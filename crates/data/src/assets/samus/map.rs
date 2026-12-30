@@ -109,8 +109,10 @@ const fn check_pose_order(mut remaining: &[Entry]) {
     }
 }
 
+const UNFILLED: Entry = row(0, Body::Upright, Action::Still, Aim::Forward);
+
 const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
-    let mut map = [row(0, Body::Upright, Action::Still, Aim::Forward); 168];
+    let mut map = [UNFILLED; 168];
     let mut output = map.as_mut_slice();
     while let [head, tail @ ..] = rows {
         output = match (head, output) {
@@ -142,134 +144,285 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
 
 pub const MAP: [Entry; 168] = {
     use Rows::{Mirrored, Single};
-    use {Action as A, Aim as M, Body as B, Facing as F};
     expand(&[
-        Single(row(0x00, B::Upright, A::Still, M::Forward).facing(F::Screen)),
-        Mirrored(row(0x01, B::Upright, A::Still, M::Forward)),
-        Mirrored(row(0x03, B::Upright, A::Still, M::Up)),
-        Mirrored(row(0x05, B::Upright, A::Still, M::UpForward)),
-        Mirrored(row(0x07, B::Upright, A::Still, M::DownForward)),
-        Mirrored(row(0x09, B::Upright, A::Running, M::Forward)),
-        Mirrored(row(0x0B, B::Upright, A::Running, M::Forward).drawn()),
-        Mirrored(row(0x0F, B::Upright, A::Running, M::UpForward)),
-        Mirrored(row(0x11, B::Upright, A::Running, M::DownForward)),
-        Mirrored(row(0x13, B::Upright, A::Jumping, M::Forward).drawn()),
-        Mirrored(row(0x15, B::Upright, A::Jumping, M::Up)),
-        Mirrored(row(0x17, B::Upright, A::Jumping, M::Down)),
-        Mirrored(row(0x19, B::Upright, A::Spinning, M::Forward)),
-        Mirrored(row(0x1B, B::Upright, A::Spinning, M::Forward).sprite(Sprite::SpaceJump)),
-        Single(row(0x1D, B::Ball, A::Still, M::Forward)),
-        Mirrored(row(0x1E, B::Ball, A::Rolling, M::Forward)),
-        Mirrored(row(0x25, B::Upright, A::Turning(Turn::Ground), M::Forward).facing(F::Left)),
-        Mirrored(row(0x27, B::Crouched, A::Still, M::Forward)),
-        Mirrored(row(0x29, B::Upright, A::Falling, M::Forward)),
-        Mirrored(row(0x2B, B::Upright, A::Falling, M::Up)),
-        Mirrored(row(0x2D, B::Upright, A::Falling, M::Down)),
-        Mirrored(row(0x2F, B::Upright, A::Turning(Turn::Jump), M::Forward).facing(F::Left)),
-        Mirrored(row(0x31, B::Ball, A::Falling, M::Forward)),
-        Mirrored(row(0x35, B::Crouched, A::Crouching, M::Forward)),
-        Mirrored(row(0x37, B::Ball, A::Morphing, M::Forward)),
-        Mirrored(row(0x3B, B::Upright, A::StandingUp, M::Forward)),
-        Mirrored(row(0x3D, B::Crouched, A::Unmorphing, M::Forward)),
-        Single(row(0x41, B::Ball, A::Still, M::Forward).facing(F::Left)),
-        Mirrored(row(0x43, B::Crouched, A::Turning(Turn::Ground), M::Forward).facing(F::Left)),
-        Mirrored(row(0x49, B::Upright, A::Moonwalking, M::Forward)),
-        Mirrored(row(0x4B, B::Upright, A::TakingOff, M::Forward)),
-        Mirrored(row(0x4D, B::Upright, A::Jumping, M::Forward)),
-        Mirrored(row(0x4F, B::Upright, A::Leaping, M::Forward).facing(F::Left)),
-        Mirrored(row(0x51, B::Upright, A::Jumping, M::Forward).striding()),
-        Mirrored(row(0x53, B::Upright, A::Recoiling, M::Forward)),
-        Mirrored(row(0x55, B::Upright, A::TakingOff, M::Up)),
-        Mirrored(row(0x57, B::Upright, A::TakingOff, M::UpForward)),
-        Mirrored(row(0x59, B::Upright, A::TakingOff, M::DownForward)),
-        Mirrored(row(0x67, B::Upright, A::Falling, M::Forward).drawn()),
-        Mirrored(row(0x69, B::Upright, A::Jumping, M::UpForward)),
-        Mirrored(row(0x6B, B::Upright, A::Jumping, M::DownForward)),
-        Mirrored(row(0x6D, B::Upright, A::Falling, M::UpForward)),
-        Mirrored(row(0x6F, B::Upright, A::Falling, M::DownForward)),
-        Mirrored(row(0x71, B::Crouched, A::Still, M::UpForward)),
-        Mirrored(row(0x73, B::Crouched, A::Still, M::DownForward)),
-        Mirrored(row(0x75, B::Upright, A::Moonwalking, M::UpForward)),
-        Mirrored(row(0x77, B::Upright, A::Moonwalking, M::DownForward)),
-        Mirrored(row(0x79, B::SpringBall, A::Still, M::Forward)),
-        Mirrored(row(0x7B, B::SpringBall, A::Rolling, M::Forward)),
-        Mirrored(row(0x7D, B::SpringBall, A::Falling, M::Forward)),
-        Mirrored(row(0x7F, B::SpringBall, A::Jumping, M::Forward)),
-        Mirrored(row(0x81, B::Upright, A::Spinning, M::Forward).sprite(Sprite::ScrewAttack)),
-        Mirrored(row(0x83, B::Upright, A::WallJumping, M::Forward)),
-        Mirrored(row(0x85, B::Crouched, A::Still, M::Up)),
-        Mirrored(row(0x87, B::Upright, A::Turning(Turn::Fall), M::Forward).facing(F::Left)),
-        Mirrored(row(0x89, B::Upright, A::AgainstWall, M::Forward)),
-        Mirrored(row(0x8B, B::Upright, A::Turning(Turn::Ground), M::Up).facing(F::Left)),
-        Mirrored(row(0x8D, B::Upright, A::Turning(Turn::Ground), M::DownForward).facing(F::Left)),
-        Mirrored(row(0x8F, B::Upright, A::Turning(Turn::Jump), M::Up).facing(F::Left)),
-        Mirrored(row(0x91, B::Upright, A::Turning(Turn::Jump), M::Down).facing(F::Left)),
-        Mirrored(row(0x93, B::Upright, A::Turning(Turn::Fall), M::Up).facing(F::Left)),
-        Mirrored(row(0x95, B::Upright, A::Turning(Turn::Fall), M::Down).facing(F::Left)),
-        Mirrored(row(0x97, B::Crouched, A::Turning(Turn::Ground), M::Up).facing(F::Left)),
-        Mirrored(row(0x99, B::Crouched, A::Turning(Turn::Ground), M::DownForward).facing(F::Left)),
+        Single(row(0x00, Body::Upright, Action::Still, Aim::Forward).facing(Facing::Screen)),
+        Mirrored(row(0x01, Body::Upright, Action::Still, Aim::Forward)),
+        Mirrored(row(0x03, Body::Upright, Action::Still, Aim::Up)),
+        Mirrored(row(0x05, Body::Upright, Action::Still, Aim::UpForward)),
+        Mirrored(row(0x07, Body::Upright, Action::Still, Aim::DownForward)),
+        Mirrored(row(0x09, Body::Upright, Action::Running, Aim::Forward)),
+        Mirrored(row(0x0B, Body::Upright, Action::Running, Aim::Forward).drawn()),
+        Mirrored(row(0x0F, Body::Upright, Action::Running, Aim::UpForward)),
+        Mirrored(row(0x11, Body::Upright, Action::Running, Aim::DownForward)),
+        Mirrored(row(0x13, Body::Upright, Action::Jumping, Aim::Forward).drawn()),
+        Mirrored(row(0x15, Body::Upright, Action::Jumping, Aim::Up)),
+        Mirrored(row(0x17, Body::Upright, Action::Jumping, Aim::Down)),
+        Mirrored(row(0x19, Body::Upright, Action::Spinning, Aim::Forward)),
+        Mirrored(
+            row(0x1B, Body::Upright, Action::Spinning, Aim::Forward).sprite(Sprite::SpaceJump),
+        ),
+        Single(row(0x1D, Body::Ball, Action::Still, Aim::Forward)),
+        Mirrored(row(0x1E, Body::Ball, Action::Rolling, Aim::Forward)),
+        Mirrored(
+            row(
+                0x25,
+                Body::Upright,
+                Action::Turning(Turn::Ground),
+                Aim::Forward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(row(0x27, Body::Crouched, Action::Still, Aim::Forward)),
+        Mirrored(row(0x29, Body::Upright, Action::Falling, Aim::Forward)),
+        Mirrored(row(0x2B, Body::Upright, Action::Falling, Aim::Up)),
+        Mirrored(row(0x2D, Body::Upright, Action::Falling, Aim::Down)),
+        Mirrored(
+            row(
+                0x2F,
+                Body::Upright,
+                Action::Turning(Turn::Jump),
+                Aim::Forward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(row(0x31, Body::Ball, Action::Falling, Aim::Forward)),
+        Mirrored(row(0x35, Body::Crouched, Action::Crouching, Aim::Forward)),
+        Mirrored(row(0x37, Body::Ball, Action::Morphing, Aim::Forward)),
+        Mirrored(row(0x3B, Body::Upright, Action::StandingUp, Aim::Forward)),
+        Mirrored(row(0x3D, Body::Crouched, Action::Unmorphing, Aim::Forward)),
+        Single(row(0x41, Body::Ball, Action::Still, Aim::Forward).facing(Facing::Left)),
+        Mirrored(
+            row(
+                0x43,
+                Body::Crouched,
+                Action::Turning(Turn::Ground),
+                Aim::Forward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(row(0x49, Body::Upright, Action::Moonwalking, Aim::Forward)),
+        Mirrored(row(0x4B, Body::Upright, Action::TakingOff, Aim::Forward)),
+        Mirrored(row(0x4D, Body::Upright, Action::Jumping, Aim::Forward)),
+        Mirrored(row(0x4F, Body::Upright, Action::Leaping, Aim::Forward).facing(Facing::Left)),
+        Mirrored(row(0x51, Body::Upright, Action::Jumping, Aim::Forward).striding()),
+        Mirrored(row(0x53, Body::Upright, Action::Recoiling, Aim::Forward)),
+        Mirrored(row(0x55, Body::Upright, Action::TakingOff, Aim::Up)),
+        Mirrored(row(0x57, Body::Upright, Action::TakingOff, Aim::UpForward)),
+        Mirrored(row(
+            0x59,
+            Body::Upright,
+            Action::TakingOff,
+            Aim::DownForward,
+        )),
+        Mirrored(row(0x67, Body::Upright, Action::Falling, Aim::Forward).drawn()),
+        Mirrored(row(0x69, Body::Upright, Action::Jumping, Aim::UpForward)),
+        Mirrored(row(0x6B, Body::Upright, Action::Jumping, Aim::DownForward)),
+        Mirrored(row(0x6D, Body::Upright, Action::Falling, Aim::UpForward)),
+        Mirrored(row(0x6F, Body::Upright, Action::Falling, Aim::DownForward)),
+        Mirrored(row(0x71, Body::Crouched, Action::Still, Aim::UpForward)),
+        Mirrored(row(0x73, Body::Crouched, Action::Still, Aim::DownForward)),
+        Mirrored(row(
+            0x75,
+            Body::Upright,
+            Action::Moonwalking,
+            Aim::UpForward,
+        )),
+        Mirrored(row(
+            0x77,
+            Body::Upright,
+            Action::Moonwalking,
+            Aim::DownForward,
+        )),
+        Mirrored(row(0x79, Body::SpringBall, Action::Still, Aim::Forward)),
+        Mirrored(row(0x7B, Body::SpringBall, Action::Rolling, Aim::Forward)),
+        Mirrored(row(0x7D, Body::SpringBall, Action::Falling, Aim::Forward)),
+        Mirrored(row(0x7F, Body::SpringBall, Action::Jumping, Aim::Forward)),
+        Mirrored(
+            row(0x81, Body::Upright, Action::Spinning, Aim::Forward).sprite(Sprite::ScrewAttack),
+        ),
+        Mirrored(row(0x83, Body::Upright, Action::WallJumping, Aim::Forward)),
+        Mirrored(row(0x85, Body::Crouched, Action::Still, Aim::Up)),
+        Mirrored(
+            row(
+                0x87,
+                Body::Upright,
+                Action::Turning(Turn::Fall),
+                Aim::Forward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(row(0x89, Body::Upright, Action::AgainstWall, Aim::Forward)),
+        Mirrored(
+            row(0x8B, Body::Upright, Action::Turning(Turn::Ground), Aim::Up).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(
+                0x8D,
+                Body::Upright,
+                Action::Turning(Turn::Ground),
+                Aim::DownForward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(
+            row(0x8F, Body::Upright, Action::Turning(Turn::Jump), Aim::Up).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(0x91, Body::Upright, Action::Turning(Turn::Jump), Aim::Down).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(0x93, Body::Upright, Action::Turning(Turn::Fall), Aim::Up).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(0x95, Body::Upright, Action::Turning(Turn::Fall), Aim::Down).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(0x97, Body::Crouched, Action::Turning(Turn::Ground), Aim::Up).facing(Facing::Left),
+        ),
+        Mirrored(
+            row(
+                0x99,
+                Body::Crouched,
+                Action::Turning(Turn::Ground),
+                Aim::DownForward,
+            )
+            .facing(Facing::Left),
+        ),
         Single(
-            row(0x9B, B::Upright, A::Still, M::Forward)
-                .facing(F::Screen)
+            row(0x9B, Body::Upright, Action::Still, Aim::Forward)
+                .facing(Facing::Screen)
                 .sprite(Sprite::OtherSuit),
         ),
-        Mirrored(row(0x9C, B::Upright, A::Turning(Turn::Ground), M::UpForward).facing(F::Left)),
-        Mirrored(row(0x9E, B::Upright, A::Turning(Turn::Jump), M::UpForward).facing(F::Left)),
-        Mirrored(row(0xA0, B::Upright, A::Turning(Turn::Fall), M::UpForward).facing(F::Left)),
-        Mirrored(row(0xA2, B::Crouched, A::Turning(Turn::Ground), M::UpForward).facing(F::Left)),
+        Mirrored(
+            row(
+                0x9C,
+                Body::Upright,
+                Action::Turning(Turn::Ground),
+                Aim::UpForward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(
+            row(
+                0x9E,
+                Body::Upright,
+                Action::Turning(Turn::Jump),
+                Aim::UpForward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(
+            row(
+                0xA0,
+                Body::Upright,
+                Action::Turning(Turn::Fall),
+                Aim::UpForward,
+            )
+            .facing(Facing::Left),
+        ),
+        Mirrored(
+            row(
+                0xA2,
+                Body::Crouched,
+                Action::Turning(Turn::Ground),
+                Aim::UpForward,
+            )
+            .facing(Facing::Left),
+        ),
         Mirrored(row(
             0xA4,
-            B::Upright,
-            A::Landing(LandedFrom::Jump),
-            M::Forward,
+            Body::Upright,
+            Action::Landing(LandedFrom::Jump),
+            Aim::Forward,
         )),
         Mirrored(row(
             0xA6,
-            B::Upright,
-            A::Landing(LandedFrom::Spin),
-            M::Forward,
+            Body::Upright,
+            Action::Landing(LandedFrom::Spin),
+            Aim::Forward,
         )),
-        Mirrored(row(0xBF, B::Upright, A::Turning(Turn::MoonwalkJump), M::Forward).facing(F::Left)),
+        Mirrored(
+            row(
+                0xBF,
+                Body::Upright,
+                Action::Turning(Turn::MoonwalkJump),
+                Aim::Forward,
+            )
+            .facing(Facing::Left),
+        ),
         Mirrored(
             row(
                 0xC1,
-                B::Upright,
-                A::Turning(Turn::MoonwalkJump),
-                M::UpForward,
+                Body::Upright,
+                Action::Turning(Turn::MoonwalkJump),
+                Aim::UpForward,
             )
-            .facing(F::Left),
+            .facing(Facing::Left),
         ),
         Mirrored(
             row(
                 0xC3,
-                B::Upright,
-                A::Turning(Turn::MoonwalkJump),
-                M::DownForward,
+                Body::Upright,
+                Action::Turning(Turn::MoonwalkJump),
+                Aim::DownForward,
             )
-            .facing(F::Left),
+            .facing(Facing::Left),
         ),
-        Mirrored(row(0xCF, B::Upright, A::AgainstWall, M::UpForward)),
-        Mirrored(row(0xD1, B::Upright, A::AgainstWall, M::DownForward)),
-        Mirrored(row(0xE0, B::Upright, A::Landing(LandedFrom::Jump), M::Up)),
+        Mirrored(row(
+            0xCF,
+            Body::Upright,
+            Action::AgainstWall,
+            Aim::UpForward,
+        )),
+        Mirrored(row(
+            0xD1,
+            Body::Upright,
+            Action::AgainstWall,
+            Aim::DownForward,
+        )),
+        Mirrored(row(
+            0xE0,
+            Body::Upright,
+            Action::Landing(LandedFrom::Jump),
+            Aim::Up,
+        )),
         Mirrored(row(
             0xE2,
-            B::Upright,
-            A::Landing(LandedFrom::Jump),
-            M::UpForward,
+            Body::Upright,
+            Action::Landing(LandedFrom::Jump),
+            Aim::UpForward,
         )),
         Mirrored(row(
             0xE4,
-            B::Upright,
-            A::Landing(LandedFrom::Jump),
-            M::DownForward,
+            Body::Upright,
+            Action::Landing(LandedFrom::Jump),
+            Aim::DownForward,
         )),
-        Mirrored(row(0xE6, B::Upright, A::Landing(LandedFrom::Jump), M::Forward).drawn()),
-        Mirrored(row(0xF1, B::Crouched, A::Crouching, M::Up)),
-        Mirrored(row(0xF3, B::Crouched, A::Crouching, M::UpForward)),
-        Mirrored(row(0xF5, B::Crouched, A::Crouching, M::DownForward)),
-        Mirrored(row(0xF7, B::Upright, A::StandingUp, M::Up)),
-        Mirrored(row(0xF9, B::Upright, A::StandingUp, M::UpForward)),
-        Mirrored(row(0xFB, B::Upright, A::StandingUp, M::DownForward)),
+        Mirrored(
+            row(
+                0xE6,
+                Body::Upright,
+                Action::Landing(LandedFrom::Jump),
+                Aim::Forward,
+            )
+            .drawn(),
+        ),
+        Mirrored(row(0xF1, Body::Crouched, Action::Crouching, Aim::Up)),
+        Mirrored(row(0xF3, Body::Crouched, Action::Crouching, Aim::UpForward)),
+        Mirrored(row(
+            0xF5,
+            Body::Crouched,
+            Action::Crouching,
+            Aim::DownForward,
+        )),
+        Mirrored(row(0xF7, Body::Upright, Action::StandingUp, Aim::Up)),
+        Mirrored(row(0xF9, Body::Upright, Action::StandingUp, Aim::UpForward)),
+        Mirrored(row(
+            0xFB,
+            Body::Upright,
+            Action::StandingUp,
+            Aim::DownForward,
+        )),
     ])
 };
 
