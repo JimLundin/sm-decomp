@@ -99,6 +99,24 @@ impl Start {
             | Self::NativeSeed { .. } => None,
         }
     }
+
+    #[must_use]
+    pub fn native_seed(&self) -> Option<SeedFile<'_>> {
+        match self {
+            Self::NativeSeed { path, sha256 } => Some(SeedFile { path, sha256 }),
+            Self::PlayedContinuation { .. }
+            | Self::NativeOpportunity { .. }
+            | Self::NativeSenderOffer { .. }
+            | Self::ConstructedSenderOffer { .. }
+            | Self::CacheCut { .. } => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SeedFile<'start> {
+    pub path: &'start Path,
+    pub sha256: &'start str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
