@@ -3,6 +3,7 @@ use super::{
     TileRef, TileSheet, VideoFault, VramTransfer, install_tiles,
 };
 use crate::exact::encode::display::RoomDisplay;
+use crate::state::video::{VRAM_WORDS, Vram};
 use data::assets::actors::{CERES_DOOR, EnemyTileSource};
 use data::assets::art::Tile;
 use std::array::repeat;
@@ -237,14 +238,19 @@ fn check_placement(
 ) {
     let page = super::index(super::Room(super::RoomTarget::SpritePage));
     let mut staged = staged(requests);
-    let mut words: Vec<u16> = std::iter::repeat_n(0x369c, page.checked_add(64).unwrap()).collect();
+    let mut vram = Vram::try_from(Vec::from_iter(std::iter::repeat_n(0x369c, VRAM_WORDS))).unwrap();
     assert_eq!(staged.prepare(sheets), Ok(()));
     assert_eq!(
-        install_tiles(&mut words, &direct(requests), sheets, RoomDisplay::Encode),
+        install_tiles(
+            vram.as_mut_slice(),
+            &direct(requests),
+            sheets,
+            RoomDisplay::Encode
+        ),
         Ok(())
     );
     let bytes = staged.staged().unwrap();
-    let written = words.get(page..).unwrap();
+    let written = vram.as_slice().get(page..).unwrap();
     for ExpectedPlacement {
         byte_at,
         bytes: expected_bytes,
@@ -325,7 +331,7 @@ fn configured_enemy_sheets_overwrite_a_shared_tile() {
     );
 }
 
-fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16], fault: VideoFault) {
+fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &Vram, fault: VideoFault) {
     let requests = [
         RequestedSheet {
             source: COPPER,
@@ -340,19 +346,18 @@ fn check_late_refusal(sheets: &EnemySheets, last: TileRef, prior: &[u16], fault:
     assert_eq!(uploads.prepare(sheets), Err(fault));
     assert_eq!(uploads, staged(requests));
     for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
-        let mut actual = prior.to_vec();
+        let mut actual = prior.clone();
         assert_eq!(
-            install_tiles(&mut actual, &direct(requests), sheets, display),
+            install_tiles(actual.as_mut_slice(), &direct(requests), sheets, display),
             Err(fault)
         );
-        assert_eq!(actual.as_slice(), prior);
+        assert_eq!(&actual, prior);
     }
 }
 
 #[test]
 fn late_sheet_refusal_preserves_waiting_plan_and_direct_memory() {
-    let page = super::index(super::Room(super::RoomTarget::SpritePage));
-    let prior: Vec<u16> = std::iter::repeat_n(0x1734, page.checked_add(64).unwrap()).collect();
+    let prior = Vram::try_from(Vec::from_iter(std::iter::repeat_n(0x1734, VRAM_WORDS))).unwrap();
     check_late_refusal(
         &trial_sheets(Tile(repeat([19; 8]))),
         TileRef(3),

@@ -4,9 +4,9 @@ use super::{
     OAM_SPRITES, Outcome, SHAFT_HUD_LINES, SpritePicture, TiledLayer, Video, compare_arrival_hud,
     compare_shaft_backdrop, is_lit, picture_origin, read_tile, texel_address,
 };
-use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::RowLocation;
 use crate::replay::played::tests::flipped_words;
+use crate::replay::played::{NoWitness, ReplayStop, Witness, WitnessedCut};
 use crate::replay::played::{
     rows::Playback, rows::Turn, seed_controller, tests::RoomFixture, tests::play_span,
 };
@@ -424,11 +424,15 @@ fn check_dormant_bank(
     Ok(())
 }
 
-fn check_first_light(current: &crate::replay::played::Run<'_>, cut: u64) -> Result<(), Outcome> {
+fn check_first_light(
+    unwitnessed: NoWitness,
+    current: &crate::replay::played::Run<'_>,
+    WitnessedCut { cut, .. }: WitnessedCut,
+) -> Result<NoWitness, Outcome> {
     if cut >= 192 {
         assert_eq!(is_lit(&current.view()?.video.video.committed), cut == 194);
     }
-    Ok(())
+    Ok(unwitnessed)
 }
 
 #[test]
@@ -437,11 +441,16 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let controller = seed_controller(&seed)?;
-    let ReplayStop { held, stop } = run.witness_through(
-        &mut rows,
-        Playback::new(seed, controller, 1..=194),
-        |current, cut, _| check_first_light(current, cut),
-    )?;
+    let ReplayStop { held, stop } = run
+        .witness_through(
+            &mut rows,
+            Witness {
+                playback: Playback::new(seed, controller, 1..=194),
+                value: NoWitness,
+            },
+            check_first_light,
+        )?
+        .replay;
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(194));
     let sample = rows.record(194)?;
     let native = crate::ppu::registers(&sample.ppu);

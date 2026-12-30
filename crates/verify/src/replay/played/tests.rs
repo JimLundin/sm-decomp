@@ -448,7 +448,7 @@ fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
     let expected = defeat_after_warning(run.view().unwrap().progress.clone(), &ready, &active);
     check_dormant_countdown(&run, &ready, &active, &next);
     let ready_controller = super::seed_controller(&ready).unwrap();
-    let mut watch = EscapeWatch {
+    let watch = EscapeWatch {
         row,
         expected,
         before_passage: None,
@@ -456,12 +456,19 @@ fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
     let result = run
         .witness_through(
             &mut rows,
-            Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
-            |played, cut, _| watch.carried(played, cut),
+            super::Witness {
+                playback: Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
+                value: watch,
+            },
+            EscapeWatch::carried,
         )
         .unwrap();
     let restored_turns = end.strict_sub(ready_cut);
-    assert_eq!(result, ReplayStop::expected_end(restored_turns), "{row}");
+    assert_eq!(
+        result.replay,
+        ReplayStop::expected_end(restored_turns),
+        "{row}"
+    );
     held_native_defeat(row, &active, &next);
     diagnostic(&format!(
         "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={restored_turns}"
@@ -475,20 +482,27 @@ struct EscapeWatch<'row> {
 }
 
 impl EscapeWatch<'_> {
-    fn carried(&mut self, played: &super::Run<'_>, cut: u64) -> Result<(), super::Outcome> {
+    fn carried(
+        self,
+        played: &super::Run<'_>,
+        super::WitnessedCut { cut, .. }: super::WitnessedCut,
+    ) -> Result<Self, super::Outcome> {
         let row = self.row;
         assert_eq!(
             played.view()?.progress,
             &self.expected,
             "{row} {cut} carried MainBoss"
         );
-        self.before_passage = check_escape_clock(
+        let before_passage = check_escape_clock(
             played.view()?.state.hud.countdown,
             cut,
             row,
             self.before_passage,
         );
-        Ok(())
+        Ok(Self {
+            before_passage,
+            ..self
+        })
     }
 }
 
