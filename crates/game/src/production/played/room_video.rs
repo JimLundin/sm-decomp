@@ -26,26 +26,22 @@ const fn flyby_fault() -> Fault {
     Fault::Actor(super::station::ActorFault::RIDLEY_PICTURE)
 }
 
-pub struct ShaftOverlay;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StandardObjects {
     Loading,
     Published,
 }
 
-impl ShaftOverlay {
-    pub fn publish(video: &mut Video, content: &Shaft) -> Result<(), VideoFault> {
-        room::shaft::install_overlay(video, &content.overlay, super::RoomDisplay::Encode)
-    }
+pub fn publish_shaft_overlay(video: &mut Video, content: &Shaft) -> Result<(), VideoFault> {
+    room::shaft::install_overlay(video, &content.overlay, super::RoomDisplay::Encode)
+}
 
-    pub(super) fn install(
-        video: &mut Video,
-        content: &Shaft,
-        display: super::RoomDisplay,
-    ) -> Result<(), Fault> {
-        room::shaft::install_overlay(video, &content.overlay, display).map_err(|_| Fault::Escape)
-    }
+pub(super) fn install_shaft_overlay(
+    video: &mut Video,
+    content: &Shaft,
+    display: super::RoomDisplay,
+) -> Result<(), Fault> {
+    room::shaft::install_overlay(video, &content.overlay, display).map_err(|_| Fault::Escape)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
