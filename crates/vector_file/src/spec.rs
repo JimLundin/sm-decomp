@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use serde::Deserializer;
+use serde::de::DeserializeOwned;
 use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +40,14 @@ impl Entry {
     fn is_uncited(&self, cited: &BTreeSet<&str>) -> bool {
         self.checked == Checked::ByVectors && !cited.contains(self.id.as_str())
     }
+}
+
+pub fn cut_vectors<Start: DeserializeOwned, Cut: DeserializeOwned>(
+    text: &str,
+) -> Result<Vec<crate::cut_vectors::CutVector<Start, Cut>>, String> {
+    let file: crate::cut_vectors::File<Start, Cut> =
+        toml::from_str(text).map_err(|error| error.to_string())?;
+    file.into_vectors()
 }
 
 pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
