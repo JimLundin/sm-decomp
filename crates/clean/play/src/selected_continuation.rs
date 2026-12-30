@@ -1,6 +1,6 @@
 use std::num::Wrapping;
 
-use hud::{FrameOutputs, HudState};
+use hud::{FrameOutputs, HudState, PassageInputs};
 use player::appearance::BoostStage;
 use player::equipment::Equipment;
 use player::movement::Samus;
@@ -225,17 +225,16 @@ pub fn ordinary_doors<R: OrdinaryRoom>(
 
 pub trait PassageRoom {
     type Pad;
-    type Hud;
 
     fn jump_history(&mut self, player: &mut player::State, report: &Report);
     fn pad(&mut self, movement: &mut Samus, report: &Report) -> Self::Pad;
-    fn hud(&mut self, report: &Report) -> Self::Hud;
+    fn hud(&mut self, report: &Report) -> PassageInputs;
 }
 
 pub struct PassageSamples<R: PassageRoom> {
     pub drawn: player::State,
     pub pad: R::Pad,
-    pub hud: R::Hud,
+    pub hud: PassageInputs,
 }
 
 pub fn passage_samples<R: PassageRoom>(
