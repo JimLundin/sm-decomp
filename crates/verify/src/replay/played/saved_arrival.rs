@@ -107,9 +107,24 @@ fn opening_choice(
 
 fn opening(
     production: &mut Production,
-    mut language: LanguageChoice,
+    language: LanguageChoice,
     room: FirstCut<'_>,
 ) -> Result<(), Outcome> {
+    let Released { report, cut } = released_opening(production, language, room)?;
+    check_saved_report(&report, cut);
+    Ok(())
+}
+
+struct Released {
+    report: Box<front_end::FrameReport>,
+    cut: u64,
+}
+
+fn released_opening(
+    production: &mut Production,
+    mut language: LanguageChoice,
+    room: FirstCut<'_>,
+) -> Result<Released, Outcome> {
     for cut in 1..=5_000 {
         let menu_cut =
             |button| SceneFrame::FrontEnd(front_cut(menu_end(button), DriverUpload::Continuing));
@@ -137,8 +152,7 @@ fn opening(
             .advance(frame.into())
             .map_err(|_| data_failure(Some(cut), "opening cut refused"))?;
         if let Some(report) = released_arrival(outcome.scene) {
-            check_saved_report(&report, cut);
-            return Ok(());
+            return Ok(Released { report, cut });
         }
     }
     Err(data_failure(None, "opening never releases saved Arrival"))
@@ -825,23 +839,52 @@ fn assert_idle_cartridge(
 
 fn continue_in_rooms(
     production: &mut Production,
-    mut restored: Production,
+    restored: Production,
     first_cut: FirstCut<'_>,
     saved: &Selected,
 ) -> Result<(), Outcome> {
+    match rooms_until_handoff(production, restored, first_cut, saved)? {
+        RoomsEnd::Handed {
+            hud_seen,
+            output,
+            prior_play_time,
+        } => {
+            check_single_handoff(production, &output, prior_play_time);
+            assert_rooms_handoff(hud_seen, RoomsHandoff::Sent);
+        }
+        RoomsEnd::Exhausted { hud_seen, handoff } => assert_rooms_handoff(hud_seen, handoff),
+    }
+    Ok(())
+}
+
+enum RoomsEnd {
+    Handed {
+        hud_seen: ArrivalHud,
+        output: Box<played::Outputs>,
+        prior_play_time: types::PlayTime,
+    },
+    Exhausted {
+        hud_seen: ArrivalHud,
+        handoff: RoomsHandoff,
+    },
+}
+
+fn rooms_until_handoff(
+    production: &mut Production,
+    mut restored: Production,
+    first_cut: FirstCut<'_>,
+    saved: &Selected,
+) -> Result<RoomsEnd, Outcome> {
     let before_hud = room(production).hud.explored;
     let mut hud_seen = ArrivalHud::Waiting;
     let mut handoff = RoomsHandoff::Waiting;
     for cut in 0..180 {
         let passing = saved_passing(production, hud_seen, readiness_at(cut));
-        let seed = first_cut.frame;
-        let work = SceneFrame::Played(
-            played::Frame {
-                passing: &passing,
-                ..seed
-            }
-            .into(),
-        );
+        let frame = played::Frame {
+            passing: &passing,
+            ..first_cut.frame
+        };
+        let work = SceneFrame::Played(frame.into());
         let prior_play_time = room(production).play_time;
         let out = advance_both(production, &mut restored, work, cut)?;
         let room_output = room_work(out, cut);
@@ -851,16 +894,18 @@ fn continue_in_rooms(
             check_saved_hud(production, saved, &before_hud, cut);
         }
         if handoff == RoomsHandoff::Sent {
-            check_single_handoff(production, &room_output, prior_play_time);
-            break;
+            return Ok(RoomsEnd::Handed {
+                hud_seen,
+                output: Box::new(room_output),
+                prior_play_time,
+            });
         }
         if room_output.next_mode == Some(front_end::Mode::Rooms) {
             check_full_light(production, cut);
             handoff = RoomsHandoff::Sent;
         }
     }
-    assert_rooms_handoff(hud_seen, handoff);
-    Ok(())
+    Ok(RoomsEnd::Exhausted { hud_seen, handoff })
 }
 
 const SAVED_READINESS: [Readiness; 6] = [

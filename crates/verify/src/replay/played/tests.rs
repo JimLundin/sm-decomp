@@ -399,23 +399,23 @@ fn check_escape_clock(
     let begun = begun_countdown(countdown);
     assert_ne!(begun, None, "{row} cut {cut} countdown dormant");
     let timer = begun.expect("a begun countdown");
-    match cut {
-        COUNTDOWN_START_CUT => {
+    match (cut, row) {
+        (COUNTDOWN_START_CUT, _) => {
             assert_eq!(timer.time_left.hundredths(), 6000);
             assert_eq!(timer.age, ::hud::CountdownAge::BEGUN);
             before_passage
         }
-        1587 => {
+        (1587, _) => {
             assert_eq!(timer.age.frames(), 1);
             before_passage
         }
-        1610 => Some(timer),
-        1611 | 1612 if row == MAIN_ESCAPE_ROUTE => {
+        (1610, _) => Some(timer),
+        (1611 | 1612, MAIN_ESCAPE_ROUTE) => {
             assert_eq!(timer.time_left.hundredths(), 5987);
             assert_eq!(Some(timer), before_passage);
             before_passage
         }
-        1611 => {
+        (1611, _) => {
             assert_eq!(
                 timer
                     .time_left
@@ -1023,11 +1023,20 @@ fn check_selector_children(listed: &super::declarations::Listed) -> Result<(), S
         ),
     )?;
     expect_selector_rejection(OsStr::new(" \t "), "SM_PLAYED contains no selectors")?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        expect_selector_rejection(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode")?;
-    }
+    reject_non_unicode()
+}
+
+#[cfg(unix)]
+fn reject_non_unicode() -> Result<(), String> {
+    use std::os::unix::ffi::OsStrExt;
+    expect_selector_rejection(
+        std::ffi::OsStr::from_bytes(b"\xff"),
+        "SM_PLAYED is not Unicode",
+    )
+}
+
+#[cfg(not(unix))]
+const fn reject_non_unicode() -> Result<(), String> {
     Ok(())
 }
 
