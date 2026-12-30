@@ -30,7 +30,7 @@ impl ClipPlay<'_> {
     ) -> Result<PlayedClip, EffectRefusal> {
         let mut turn = ClipTurn {
             playing: self,
-            offers: sound,
+            offers: sound.reborrow(),
             animation,
             pace: stride(&self.inputs, animation.stage),
             sound: None,
@@ -59,16 +59,16 @@ impl ClipPlay<'_> {
     }
 }
 
-struct ClipTurn<'a, 'turn> {
+struct ClipTurn<'a> {
     playing: &'a ClipPlay<'a>,
-    offers: &'a mut BoostSound<'turn>,
+    offers: BoostSound<'a>,
     animation: Animation,
     pace: Option<RunPace>,
     sound: Option<EffectOffer>,
     refused: Option<EffectRefusal>,
 }
 
-impl ClipTurn<'_, '_> {
+impl ClipTurn<'_> {
     fn slowed_show(&self, shown: ClipProgress) -> ClipProgress {
         let step = shown.step();
         let hold = self
@@ -86,7 +86,7 @@ impl ClipTurn<'_, '_> {
             &self.playing.inputs,
             self.animation,
             self.playing.rules,
-            self.offers,
+            &mut self.offers,
         ) {
             Ok(LapEnd::RestartPlain) => Some(RunPace::Plain),
             Ok(LapEnd::Boosted { after, restart }) => {
@@ -136,7 +136,7 @@ impl ClipTurn<'_, '_> {
     }
 }
 
-impl program::Owner<AppearanceProgram> for ClipTurn<'_, '_> {
+impl program::Owner<AppearanceProgram> for ClipTurn<'_> {
     fn frames(&self, hold: &Hold) -> Frames {
         Frames::new(u16::from(hold.get())).unwrap_or(Frames::ONE)
     }

@@ -104,7 +104,7 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
         .collect();
     let timing = match part.cut {
         CutKind::Ordinary => IntroCutTiming::Ordinary,
-        CutKind::Exceptional => IntroCutTiming::Exceptional(&declarations),
+        CutKind::Exceptional => IntroCutTiming::exceptional(&declarations),
     };
     let Ok(admission) = admit_intro_cut(
         part.active,
@@ -147,7 +147,7 @@ fn a_cut_that_withholds_work_still_reports_its_completion() {
     let admitted = admit_intro_cut(
         Mode::Title,
         FirstIntroWork::Eligible,
-        IntroCutTiming::Exceptional(&[]),
+        IntroCutTiming::exceptional(&[]),
         IntroWorkTiming {
             completion: CutEnd::Finished,
             work: OpeningWorkTiming::AtFrameEnd,

@@ -150,7 +150,7 @@ const fn opening_fault(failure: OpeningCutFailure<Fault>) -> Fault {
 }
 
 impl ScriptCut {
-    fn timing(self, work: &IntroWork<()>) -> Result<OpeningCut<'static>, Fault> {
+    fn timing(self, work: &IntroWork<()>) -> Result<OpeningCut, Fault> {
         const START: &[CutPermissions] = &[CutPermissions {
             new_work: Offer::Offered,
             ..CutPermissions::NONE
@@ -165,7 +165,7 @@ impl ScriptCut {
         match (self.turn, work) {
             (ScriptTurn::Frame(frames, _), IntroWork::AtRest) => Ok(OpeningCut { frames, ..cut }),
             (ScriptTurn::Interrupted(_), IntroWork::AtRest) => Ok(OpeningCut {
-                intro: IntroCutTiming::Exceptional(START),
+                intro: IntroCutTiming::exceptional(START),
                 ..cut
             }),
             (ScriptTurn::Resume(_), IntroWork::AwaitingRoom { .. }) => Ok(OpeningCut {

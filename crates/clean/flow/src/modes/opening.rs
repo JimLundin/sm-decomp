@@ -37,10 +37,10 @@ pub enum MusicLoadTiming {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OpeningCut<'a> {
+pub struct OpeningCut {
     pub recipient: OpeningRecipient,
     pub frames: FrameEnd,
-    pub intro: IntroCutTiming<'a>,
+    pub intro: IntroCutTiming,
     pub work: OpeningWorkTiming,
     pub load: MusicLoadTiming,
 }
@@ -53,7 +53,7 @@ pub struct OpeningMusicContext<'a> {
 
 pub fn take_opening_cut<E>(
     state: &mut OpeningMusicState,
-    cut: OpeningCut<'_>,
+    cut: OpeningCut,
     context: OpeningMusicContext<'_>,
     work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
 ) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
@@ -63,7 +63,7 @@ pub fn take_opening_cut<E>(
 impl OpeningMusicState {
     fn take_cut<E>(
         &mut self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         context: OpeningMusicContext<'_>,
         mut work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
     ) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
@@ -106,7 +106,7 @@ struct CutRun<'a, E> {
 }
 
 impl<E> CutRun<'_, E> {
-    fn take(&mut self, cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+    fn take(&mut self, cut: OpeningCut) -> Result<(), OpeningCutFailure<E>> {
         self.check_timing(cut)?;
         match self.state.continuation {
             Continuation::OptionsDispatched(_) => {
@@ -125,7 +125,7 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn take_recipient(&mut self, cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+    fn take_recipient(&mut self, cut: OpeningCut) -> Result<(), OpeningCutFailure<E>> {
         let recipient = if cut.recipient == OpeningRecipient::PowerOn {
             self.boot(cut.frames.cut())?
         } else {
@@ -141,7 +141,7 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn take_admitted(&mut self, admitted_cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+    fn take_admitted(&mut self, admitted_cut: OpeningCut) -> Result<(), OpeningCutFailure<E>> {
         if has_unscheduled_exit(admitted_cut.recipient) {
             Err(OpeningCutRefusal::UnscheduledWayOut.into())
         } else {
@@ -149,7 +149,7 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn take_frames(&mut self, admitted_cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
+    fn take_frames(&mut self, admitted_cut: OpeningCut) -> Result<(), OpeningCutFailure<E>> {
         match admitted_cut.frames {
             FrameEnd::TwoFinished([first, last]) => {
                 self.opportunity(admitted_cut, FrameEnd::OneFinished(first))?;
@@ -191,7 +191,7 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn check_timing(&self, cut: OpeningCut<'_>) -> Result<(), OpeningCutRefusal> {
+    fn check_timing(&self, cut: OpeningCut) -> Result<(), OpeningCutRefusal> {
         if (cut.work == OpeningWorkTiming::MayEnd
             && (cut.frames.cut() == CutEnd::Finished
                 || !matches!(
@@ -219,7 +219,7 @@ impl<E> CutRun<'_, E> {
 
     fn opportunity(
         &mut self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         frame: FrameEnd,
     ) -> Result<(), OpeningCutFailure<E>> {
         let completion = frame.cut();
@@ -240,11 +240,7 @@ impl<E> CutRun<'_, E> {
         }
     }
 
-    fn advance(
-        &mut self,
-        cut: OpeningCut<'_>,
-        frame: FrameEnd,
-    ) -> Result<(), OpeningCutFailure<E>> {
+    fn advance(&mut self, cut: OpeningCut, frame: FrameEnd) -> Result<(), OpeningCutFailure<E>> {
         let intro = self.intro_permissions(cut, frame.cut())?;
         if self.service(cut.load, frame.cut())? == OpeningMusicWork::WaitingForSet {
             Ok(())
@@ -255,7 +251,7 @@ impl<E> CutRun<'_, E> {
 
     fn advance_available(
         &mut self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         frame: FrameEnd,
         intro: CutPermissions,
     ) -> Result<(), OpeningCutFailure<E>> {
@@ -274,7 +270,7 @@ impl<E> CutRun<'_, E> {
 
     fn intro_permissions(
         &self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         completion: CutEnd,
     ) -> Result<CutPermissions, OpeningCutRefusal> {
         let admitted = admit_intro_cut(
@@ -294,7 +290,7 @@ impl<E> CutRun<'_, E> {
 
     fn scene_work(
         &self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         frame: FrameEnd,
         intro: CutPermissions,
     ) -> Option<OpeningSceneWork> {
@@ -396,7 +392,7 @@ impl<E> CutRun<'_, E> {
 
     fn continue_finished_work(
         &mut self,
-        cut: OpeningCut<'_>,
+        cut: OpeningCut,
         completion: CutEnd,
     ) -> Result<(), OpeningCutFailure<E>> {
         let permissions = self.intro_permissions(cut, completion)?;

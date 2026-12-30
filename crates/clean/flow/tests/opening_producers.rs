@@ -44,7 +44,7 @@ fn bank() -> MusicBank {
 
 fn play(
     state: &mut OpeningMusicState,
-    cut: OpeningCut<'_>,
+    cut: OpeningCut,
     producer: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, Infallible>,
 ) -> Result<OpeningCutReport, OpeningCutFailure<Infallible>> {
     let bank = bank();
@@ -59,7 +59,7 @@ fn play(
     )
 }
 
-fn ordinary(recipient: OpeningRecipient, frames: FrameEnd) -> OpeningCut<'static> {
+fn ordinary(recipient: OpeningRecipient, frames: FrameEnd) -> OpeningCut {
     OpeningCut {
         recipient,
         frames,
@@ -621,7 +621,7 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
     let permissions = PUBLICATION_WITHHELD;
     let frame_end = FrameEnd::NoneFinished;
     let cut = OpeningCut {
-        intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
+        intro: IntroCutTiming::exceptional(core::slice::from_ref(&permissions)),
         work: OpeningWorkTiming::MayEnd,
         ..ordinary(OpeningRecipient::Intro(intro.publication()), frame_end)
     };
@@ -829,7 +829,7 @@ fn final_flight_admits_arrival_on_the_following_cut() {
     assert_eq!(flight_report.events.len(), 1);
 }
 
-fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut<'_>) {
+fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut) {
     let before = state.clone();
     assert_eq!(
         play(&mut state, cut, unexpected_work),
@@ -858,7 +858,7 @@ fn intro_cut(
     permissions: CutPermissions,
 ) -> Result<IntroReport, OpeningCutFailure<Infallible>> {
     let cut = OpeningCut {
-        intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
+        intro: IntroCutTiming::exceptional(core::slice::from_ref(&permissions)),
         ..ordinary(OpeningRecipient::Intro(intro.publication()), frames)
     };
     play_intro(state, intro, cut)
@@ -867,7 +867,7 @@ fn intro_cut(
 fn play_intro(
     state: &mut OpeningMusicState,
     intro: IntroTiming<()>,
-    cut: OpeningCut<'_>,
+    cut: OpeningCut,
 ) -> Result<IntroReport, OpeningCutFailure<Infallible>> {
     let mut staged = StagedIntro {
         timing: intro,

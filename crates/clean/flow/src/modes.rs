@@ -14,8 +14,8 @@ pub use departure::{
 pub use file_start::file_start_end;
 pub use hand_on::{Admission, FirstWork, HandOn, WorkOpportunity, hand_on};
 pub use intro_cut::{
-    AdmittedIntroCut, FirstIntroWork, IntroAdmission, IntroCutTiming, IntroWorkTiming,
-    OpeningWorkTiming, UnsupportedCutCoverage, admit_intro_cut,
+    AdmittedIntroCut, CutDeclaration, FirstIntroWork, IntroAdmission, IntroCutTiming,
+    IntroWorkTiming, OpeningWorkTiming, UnsupportedCutCoverage, admit_intro_cut,
 };
 pub use opening::{
     BootProgress, IntroCompletion, IntroOpeningReport, MusicLoadTiming, OpeningCut,

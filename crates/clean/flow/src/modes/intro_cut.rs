@@ -21,9 +21,46 @@ pub enum FirstIntroWork {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroCutTiming<'declared> {
+pub enum IntroCutTiming {
     Ordinary,
-    Exceptional(&'declared [CutPermissions]),
+    Exceptional(CutDeclaration),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CutDeclaration {
+    Missing,
+    Conflicting,
+    Agreed(CutPermissions),
+}
+
+impl IntroCutTiming {
+    #[must_use]
+    pub fn exceptional(declared: &[CutPermissions]) -> Self {
+        Self::Exceptional(CutDeclaration::from(declared))
+    }
+}
+
+impl From<&[CutPermissions]> for CutDeclaration {
+    fn from(declared: &[CutPermissions]) -> Self {
+        let Some((&first, rest)) = declared.split_first() else {
+            return Self::Missing;
+        };
+        if rest.iter().any(|&other| is_conflicting(first, other)) {
+            Self::Conflicting
+        } else {
+            Self::Agreed(first)
+        }
+    }
+}
+
+impl CutDeclaration {
+    const fn permissions(self) -> Result<CutPermissions, UnsupportedCutCoverage> {
+        match self {
+            Self::Missing => Err(UnsupportedCutCoverage::DeclarationMissing),
+            Self::Conflicting => Err(UnsupportedCutCoverage::DeclarationsConflict),
+            Self::Agreed(permissions) => Ok(permissions),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +85,7 @@ pub enum UnsupportedCutCoverage {
 pub fn admit_intro_cut(
     active: Mode,
     first_work: FirstIntroWork,
-    timing: IntroCutTiming<'_>,
+    timing: IntroCutTiming,
     end: IntroWorkTiming,
 ) -> Result<AdmittedIntroCut, UnsupportedCutCoverage> {
     let admission = match (active, first_work) {
@@ -64,7 +101,7 @@ pub fn admit_intro_cut(
 }
 
 fn permissions(
-    timing: IntroCutTiming<'_>,
+    timing: IntroCutTiming,
     end: IntroWorkTiming,
 ) -> Result<CutPermissions, UnsupportedCutCoverage> {
     let scene_work_end = match (end.completion, end.work) {
@@ -76,7 +113,7 @@ fn permissions(
     let permissions = match (timing, end.completion) {
         (IntroCutTiming::Ordinary, CutEnd::Finished) => CutPermissions::ALL,
         (IntroCutTiming::Ordinary, CutEnd::Unfinished) => CutPermissions::NONE,
-        (IntroCutTiming::Exceptional(declared), _) => declaration(declared)?,
+        (IntroCutTiming::Exceptional(declared), _) => declared.permissions()?,
     };
     Ok(CutPermissions {
         scene_work_end,
@@ -88,15 +125,4 @@ fn is_conflicting(first: CutPermissions, other: CutPermissions) -> bool {
     other.new_work != first.new_work
         || other.room_advance != first.room_advance
         || other.publication != first.publication
-}
-
-fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, UnsupportedCutCoverage> {
-    let Some((&first, rest)) = declared.split_first() else {
-        return Err(UnsupportedCutCoverage::DeclarationMissing);
-    };
-    if rest.iter().any(|&other| is_conflicting(first, other)) {
-        Err(UnsupportedCutCoverage::DeclarationsConflict)
-    } else {
-        Ok(first)
-    }
 }

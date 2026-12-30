@@ -175,7 +175,7 @@ pub enum SceneFrame<'a> {
         passing: &'a played::passage::Passing,
     },
     RidleyFlyby(&'a played::passage::Passing),
-    FrontEnd(front_end::Cut<'a>),
+    FrontEnd(front_end::Cut),
     Blackout(blackout::Cut),
     CeresFlight(flight_admission::Cut),
     SavedArrival(super::saved_arrival::FirstCut<'a>),

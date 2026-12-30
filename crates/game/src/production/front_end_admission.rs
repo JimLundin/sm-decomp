@@ -50,7 +50,7 @@ impl Production {
 
     pub fn advance_front_end(
         &mut self,
-        cut: front_end::Cut<'_>,
+        cut: front_end::Cut,
     ) -> Result<front_end::FrameReport, front_end::Fault> {
         match self.advance(SceneFrame::FrontEnd(cut).into()) {
             Ok(super::Bus {

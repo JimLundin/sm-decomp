@@ -72,8 +72,9 @@ pub(super) fn decode(
         let name = cue_name(cue);
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
         let definition = decoding.alias(cue, parts).map_err(in_cue)?;
-        let library = cue_library(common, area, definition.alias.group).map_err(in_cue)?;
-        let clip = clip(library, definition, resources, &mut decoding.used).map_err(in_cue)?;
+        let library = cue_library(area, definition.alias.group).map_err(in_cue)?;
+        let clip =
+            clip(common, library, definition, resources, &mut decoding.used).map_err(in_cue)?;
         let _ = decoding.clips.insert(cue, clip);
     }
     Ok(DecodedEffects {
@@ -106,38 +107,27 @@ impl Decoding {
     }
 }
 
-#[derive(Clone, Copy)]
-struct CueLibrary<'rom> {
-    region: Region<'rom>,
-    directory_end: usize,
-}
-
-fn cue_library<'upload>(
-    common: &'upload Upload<'_>,
-    area: &Upload<'_>,
-    group: SoundGroup,
-) -> Result<CueLibrary<'upload>, Refused> {
+fn cue_library(area: &Upload<'_>, group: SoundGroup) -> Result<Library, Refused> {
     let library = library(group);
     if area.has_block_overlap(&library.range) {
         Err(cue_fault())
     } else {
-        Ok(CueLibrary {
-            region: common.slice(library.range)?,
-            directory_end: library.directory_end,
-        })
+        Ok(library)
     }
 }
 
 fn clip(
-    source: CueLibrary<'_>,
+    common: &Upload<'_>,
+    library: Library,
     definition: ClipSource,
     resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {
-    let CueLibrary {
-        region,
+    let Library {
+        range,
         directory_end,
-    } = source;
+    } = library;
+    let region = common.slice(range)?;
     let index = usize::from(definition.alias.byte.checked_sub(1).ok_or_else(cue_fault)?);
     let entry = region.start.saturating_add(index.saturating_mul(2));
     let directory = region.slice(region.start..directory_end)?;

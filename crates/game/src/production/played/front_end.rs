@@ -187,7 +187,7 @@ impl State<OpeningMusicState> {
 pub struct Session<'a> {
     pub rules: &'a Rules,
     pub content: &'a Content,
-    pub intro_timing: flow::modes::IntroCutTiming<'a>,
+    pub intro_timing: flow::modes::IntroCutTiming,
 }
 
 pub(in crate::production) struct Producing<'a> {

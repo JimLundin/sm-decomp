@@ -257,7 +257,7 @@ pub struct CartridgeFrame<'a> {
     pub in_flight: Set<ControllerButton>,
     pub rules: &'a Rules,
     pub content: &'a Content,
-    pub intro: IntroCutTiming<'a>,
+    pub intro: IntroCutTiming,
     pub format: &'a Format,
 }
 
