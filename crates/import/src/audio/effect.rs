@@ -45,6 +45,11 @@ struct Library {
     directory_end: usize,
 }
 
+struct ShelvedClip {
+    library: Library,
+    definition: ClipSource,
+}
+
 const fn library(group: SoundGroup) -> Library {
     match group {
         SoundGroup::Action => Library {
@@ -73,8 +78,16 @@ pub(super) fn decode(
         let in_cue = |error: Refused| error.in_record(&format!("sound cue {name}"));
         let definition = decoding.alias(cue, parts).map_err(in_cue)?;
         let library = cue_library(area, definition.alias.group).map_err(in_cue)?;
-        let clip =
-            clip(common, library, definition, resources, &mut decoding.used).map_err(in_cue)?;
+        let clip = clip(
+            common,
+            ShelvedClip {
+                library,
+                definition,
+            },
+            resources,
+            &mut decoding.used,
+        )
+        .map_err(in_cue)?;
         let _ = decoding.clips.insert(cue, clip);
     }
     Ok(DecodedEffects {
@@ -118,15 +131,17 @@ fn cue_library(area: &Upload<'_>, group: SoundGroup) -> Result<Library, Refused>
 
 fn clip(
     common: &Upload<'_>,
-    library: Library,
-    definition: ClipSource,
+    shelved: ShelvedClip,
     resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) -> Result<EffectClip, Refused> {
-    let Library {
-        range,
-        directory_end,
-    } = library;
+    let ShelvedClip {
+        library: Library {
+            range,
+            directory_end,
+        },
+        definition,
+    } = shelved;
     let region = common.slice(range)?;
     let index = usize::from(definition.alias.byte.checked_sub(1).ok_or_else(cue_fault)?);
     let entry = region.start.saturating_add(index.saturating_mul(2));

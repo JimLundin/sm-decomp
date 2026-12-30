@@ -15,7 +15,7 @@ pub enum BoostSound<'turn> {
 impl BoostSound<'_> {
     pub(super) const fn reborrow(&mut self) -> BoostSound<'_> {
         match self {
-            &mut Self::Observed(waiting) => BoostSound::Observed(waiting),
+            Self::Observed(waiting) => BoostSound::Observed(*waiting),
             Self::Live(batch) => BoostSound::Live(batch),
         }
     }
