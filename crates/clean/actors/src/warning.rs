@@ -91,6 +91,14 @@ impl<T> WarningEffects<'_, T> {
         }
     }
 
+    fn offer_music(&mut self, request: MusicRequest) {
+        self.music = Some(request);
+    }
+
+    const fn offer_stroke(&mut self, stroke: Option<EffectOffer>) {
+        self.stroke = stroke;
+    }
+
     const fn start_escape(&mut self) -> WarningPhase {
         self.activation = Some(START_ESCAPE);
         WarningPhase::Escape
@@ -115,7 +123,7 @@ impl<T> WarningStep<'_, T> {
                     palette: WarningPalette::HeadingText,
                     cells: self.content.heading,
                 });
-                self.effects.music = Some(WARNING_ART);
+                self.effects.offer_music(WARNING_ART);
                 WarningPhase::Heading(HeadingHold::FULL)
             }
         }
@@ -147,8 +155,8 @@ impl<T> WarningStep<'_, T> {
         }) = ran.handed.first()
         {
             self.effects.picture.show_letter(glyph);
-            self.effects.stroke =
-                stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
+            self.effects
+                .offer_stroke(stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke)));
         }
         match (ran.after, subtitle) {
             (Some(original), Some(translated)) => WarningPhase::SubtitleWait {
