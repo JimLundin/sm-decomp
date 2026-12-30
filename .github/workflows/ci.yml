@@ -2,8 +2,9 @@ name: CI
 
 # The workflow's run steps call the repository tools (#1416). The checks job
 # verifies the configured source checks with Librarian, and runs checks with
-# missing passes. It installs the pinned ROM and replay fixtures for fresh
-# replay, content, and fault checks on every head. Nightly and dispatched
+# missing passes. Same-repository pull requests run the guards, replay,
+# content and fault checks on a separate runner at the same head. Both jobs
+# must pass for the workflow to prove that revision. Nightly and dispatched
 # nightly runs also exercise reviewed played runs and all Rust tests with the fixture environment,
 # detect new Rust clones, scan Python duplication, measure Python mutations,
 # and count Python lines. A push to main whose commit already passed as a
@@ -66,10 +67,6 @@ jobs:
             (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) ||
             ((github.event_name == 'schedule' || inputs.nightly) && github.sha) || 'origin/main' }}
     steps:
-      - name: Name the replay data folder
-        run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
-      - name: Name the runner receipt folder
-        run: echo "SM_RUN_RECEIPTS=$RUNNER_TEMP/engine-runs" >>"$GITHUB_ENV"
       # A pull request lands by fast-forward, so check its head: Librarian publishes passes for that commit.
       - uses: actions/checkout@v7
         with:
@@ -82,19 +79,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@${{ env.NEXTEST }}
-      - name: Fetch the encrypted ROM
-        uses: actions/checkout@v7
+      - uses: ./.github/actions/replay-data
         with:
-          repository: JimLundin/ci-data
-          ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
-          path: rom
-          persist-credentials: false
-      # replay-data validates the ROM and the encrypted fixture asset before
-      # installing the record cache and native fixtures under SM_REPLAY_DATA.
-      - name: Decrypt the ROM and install the replay data
-        env:
-          SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
-        run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+          deploy-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
+          rom-key: ${{ secrets.SM_ROM_KEY }}
       - name: Install the dashboard dependencies
         run: npm ci --ignore-scripts --prefix dashboard
       - name: Find a passed pull request run of this commit
@@ -134,7 +122,7 @@ jobs:
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps checks --isolated
       - name: Run the replay checks and source guards
-        if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
+        if: github.event_name != 'pull_request' && github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps required
       - name: Run the replay checks, source guards, and nightly tests
         if: github.event_name == 'schedule' || inputs.nightly
@@ -168,6 +156,38 @@ jobs:
         if: steps.proven.outputs.passed != 'true'
         with:
           cache: checks
+
+  replay:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/cargo-restore
+        with:
+          cache: checks
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@${{ env.NEXTEST }}
+      - uses: ./.github/actions/replay-data
+        with:
+          deploy-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
+          rom-key: ${{ secrets.SM_ROM_KEY }}
+      - name: Run the replay checks and source guards
+        run: uv run --project tools --locked ci-steps required
+      - name: Show how to reproduce a failed run
+        if: failure()
+        run: uv run --project tools --locked ci-steps summary
 
   fork-source:
     if: >-
@@ -239,25 +259,14 @@ jobs:
     env:
       TARGET: ${{ inputs.target }}
     steps:
-      - name: Name the replay data folder
-        run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
-      - name: Name the runner receipt folder
-        run: echo "SM_RUN_RECEIPTS=$RUNNER_TEMP/engine-runs" >>"$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: ./.github/actions/cargo-restore
         with:
           cache: checks
-      - name: Fetch the encrypted ROM
-        uses: actions/checkout@v7
+      - uses: ./.github/actions/replay-data
         with:
-          repository: JimLundin/ci-data
-          ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
-          path: rom
-          persist-credentials: false
-      - name: Decrypt the ROM and install the replay data
-        env:
-          SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
-        run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+          deploy-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
+          rom-key: ${{ secrets.SM_ROM_KEY }}
       - name: Run one verification library test
         if: contains(inputs.target, '::')
         run: uv run --project tools --locked run witnesses "$TARGET"

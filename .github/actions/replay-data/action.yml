@@ -1,0 +1,29 @@
+name: Install the pinned replay data
+description: Validate the encrypted ROM and replay fixtures for a trusted checkout.
+inputs:
+  deploy-key:
+    description: Read-only deploy key for the fixture repository
+    required: true
+  rom-key:
+    description: Key for the encrypted ROM
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Name the replay and receipt folders
+      shell: bash
+      run: |
+        echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
+        echo "SM_RUN_RECEIPTS=$RUNNER_TEMP/engine-runs" >>"$GITHUB_ENV"
+    - name: Fetch the encrypted ROM
+      uses: actions/checkout@v7
+      with:
+        repository: JimLundin/ci-data
+        ssh-key: ${{ inputs.deploy-key }}
+        path: rom
+        persist-credentials: false
+    - name: Decrypt the ROM and install the replay data
+      shell: bash
+      env:
+        SM_ROM_KEY: ${{ inputs.rom-key }}
+      run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
