@@ -543,7 +543,9 @@ fn pulse_frame(given: Inputs, pulse: PulseObservations) -> AppearanceFrame {
     frame
 }
 
-const VARIA_MARK: RowColours = RowColours([Colour::from_channels([0, 1, 0]); render::ROW_COLOURS]);
+const VARIA_GREEN: Colour = Colour::from_channels([0, 1, 0]);
+
+const VARIA_MARK: RowColours = RowColours([VARIA_GREEN; render::ROW_COLOURS]);
 
 const fn varia_marked(suit: Suit) -> RowColours {
     match suit {
