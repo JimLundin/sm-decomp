@@ -2199,7 +2199,7 @@ after = '''let mut restored_world = restore_music(*world, content)?;
             if let Some(crate::ModeState::Escape(state)) = &mut restored_world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
-                && let crate::production::played::landing_site::Phase::Sprites(progress) = &mut begun.load.phase
+                && let crate::production::played::landing_site::LoadPhase::Sprites(progress) = &mut begun.load.phase
             {
                 let mut upload = progress.upload();
                 upload.accepted.0 ^= 1;

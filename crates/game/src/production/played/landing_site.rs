@@ -15,7 +15,7 @@ use types::NamedStart;
 use super::zebes::Flow;
 use crate::exact::encode::{colours, display, room, tiles};
 use crate::state::video::Video;
-pub use rooms::landing_load::LoadPhase as Phase;
+pub use rooms::landing_load::LoadPhase;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -241,9 +241,9 @@ impl State {
     }
 
     #[must_use]
-    pub const fn phase(&self) -> Phase {
+    pub const fn phase(&self) -> LoadPhase {
         match self {
-            Self::Pending(_) => Phase::Pending,
+            Self::Pending(_) => LoadPhase::Pending,
             Self::Begun(begun) => begun.load.phase,
         }
     }
@@ -334,7 +334,7 @@ fn pending(
     let loading = display::landing(rooms::landing_load::LandingView::Loading);
     Ok(LandingLoadState {
         destination,
-        phase: Phase::Pending,
+        phase: LoadPhase::Pending,
         selection: Selection {
             area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
             entrance: RoomEntrance::CeresShaft,
