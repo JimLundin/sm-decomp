@@ -875,7 +875,7 @@ struct TerrainMove {
 }
 
 impl TerrainRoomRow {
-    fn prepare(&self) -> Result<RoomCells, MissingShape> {
+    fn prepare(&self) -> Result<RoomCells, SlopeRefusal> {
         let mut cells = empty(self.size);
         let shapes = SlopeShapes(
             self.terrain
@@ -894,11 +894,7 @@ impl TerrainRoomRow {
                 })
                 .collect(),
         );
-        match shapes.place_packed(&mut cells, &slopes) {
-            Ok(()) => Ok(cells),
-            Err(SlopeRefusal::MissingShape(shape)) => Err(shape),
-            Err(SlopeRefusal::Outside(at)) => panic!("terrain fixture outside room: {at:?}"),
-        }
+        shapes.place_packed(&mut cells, &slopes).map(|()| cells)
     }
 
     fn check(&self) -> Vec<String> {
@@ -906,7 +902,10 @@ impl TerrainRoomRow {
         match &self.outcome {
             TerrainExpectation::Loaded(checks) => self.check_loaded(room.unwrap(), checks),
             TerrainExpectation::Refused(load) => {
-                assert_eq!(room.unwrap_err(), MissingShape(load.missing_shape));
+                assert_eq!(
+                    room.unwrap_err(),
+                    SlopeRefusal::MissingShape(MissingShape(load.missing_shape))
+                );
                 Vec::new()
             }
         }
