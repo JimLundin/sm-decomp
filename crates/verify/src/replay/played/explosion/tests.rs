@@ -310,14 +310,9 @@ fn flip_cartridge_mark(
     world: &mut game::State<OpeningMusicState>,
 ) -> Box<game::production::played::front_end::Cartridge> {
     let cartridge = world.cartridge.as_mut().unwrap();
-    let mark = cartridge
-        .state
-        .cartridge
-        .mark
-        .0
-        .first_mut()
-        .expect("a cartridge mark byte");
-    *mark ^= 1;
+    let save_files::CompletionMark(mark) = &mut cartridge.state.cartridge.mark;
+    let first = mark.first_mut().expect("a cartridge mark byte");
+    *first ^= 1;
     cartridge.clone()
 }
 
