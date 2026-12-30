@@ -93,7 +93,12 @@ pub(super) fn advance(
             point_contacts: 0,
         };
         let prepared = intro_missiles::prepare(
-            content.turn(turn.update.clone(), rules, &mut terrain),
+            projectiles::IntroFightTurn::new(
+                turn.update.clone(),
+                content.weapons(),
+                rules,
+                &mut terrain,
+            ),
             weapons,
             intro_missiles::missile_supply(state.stock, state.selection, turn.release),
         )?;

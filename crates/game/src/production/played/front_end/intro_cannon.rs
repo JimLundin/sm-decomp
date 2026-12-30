@@ -182,8 +182,9 @@ impl PreparedInput {
     ) -> Result<intro_missiles::Prepared, Fault> {
         let mut world = NoTerrain;
         intro_missiles::prepare(
-            content.turn(
+            projectiles::IntroFightTurn::new(
                 self.update.clone(),
+                content.weapons(),
                 projectiles::Rules::REFERENCE,
                 &mut world,
             ),
@@ -199,8 +200,9 @@ impl PreparedInput {
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
         let mut world = NoTerrain;
-        let turn = content.turn(
+        let turn = projectiles::IntroFightTurn::new(
             self.update.clone(),
+            content.weapons(),
             projectiles::Rules::REFERENCE,
             &mut world,
         );

@@ -146,13 +146,8 @@ pub const fn missile_supply(
 }
 
 impl Content {
-    pub const fn turn<'a, W: projectiles::World>(
-        &'a self,
-        input: projectiles::UpdateInput,
-        rules: projectiles::Rules,
-        world: &'a mut W,
-    ) -> projectiles::IntroFightTurn<'a, W> {
-        projectiles::IntroFightTurn::new(input, &self.model, rules, world)
+    pub const fn weapons(&self) -> &projectiles::WeaponContent {
+        &self.model
     }
 }
 
