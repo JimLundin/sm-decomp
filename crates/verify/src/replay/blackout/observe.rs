@@ -170,26 +170,45 @@ pub(crate) fn live_scene(
     live: &crate::replay::played::Room<'_>,
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
-    let clock = live.clock;
-    let video = &live.video.video;
-    let display_mirror = super::byte(&r.wram, 0x51)?;
-    let prepared_light = ObservedLight::recorded(display_mirror);
-    let phase = match (word(&r.wram, 0x998)?, prepared_light) {
+    let prepared_light = ObservedLight::recorded(super::byte(&r.wram, 0x51)?);
+    let phase = phase_fields(r, scene, prepared_light)?;
+    let frame = frame_fields(r, scene, live.clock)?;
+    let video = video_fields(r, &live.video.video, prepared_light)?;
+    for SceneField {
+        key,
+        expected: observed,
+        actual: carried,
+    } in phase.into_iter().chain(frame).chain(video)
+    {
+        expected.push(key.observation(observed));
+        actual.push(key.observation(carried));
+    }
+    expected.push(field("frozen-clock", digits(&r.wram)?.to_le_bytes().into()));
+    actual.push(field("frozen-clock", scene.timer.time.to_le_bytes().into()));
+    Ok(())
+}
+
+fn live_phase(r: &FrameRecord, prepared_light: ObservedLight) -> Result<SceneStage, Outcome> {
+    match (word(&r.wram, 0x998)?, prepared_light) {
         (8, _) => Ok(SceneStage::Shaft),
         (32, _) => Ok(SceneStage::Hold),
         (33, ObservedLight::Lit(_)) => Ok(SceneStage::Fade),
         (33, _) => Ok(SceneStage::AwaitBlank),
         _ => Err(data_failure(Some(r.index), "live blackout phase")),
-    }?;
+    }
+}
+
+fn phase_fields(
+    r: &FrameRecord,
+    scene: &scenes::blackout::BlackoutState,
+    prepared_light: ObservedLight,
+) -> Result<[SceneField; 3], Outcome> {
+    let phase = live_phase(r, prepared_light)?;
     let PhaseReading {
         stage: carried_phase,
         wait,
     } = PhaseReading::carried(scene.phase);
-    for SceneField {
-        key,
-        expected: observed,
-        actual: carried,
-    } in [
+    Ok([
         SceneField {
             key: LiveField::Phase,
             expected: encode("blackout.phase", &phase)?,
@@ -208,6 +227,15 @@ pub(crate) fn live_scene(
                 &ObservedLight::carried(scene.light),
             )?,
         },
+    ])
+}
+
+fn frame_fields(
+    r: &FrameRecord,
+    scene: &scenes::blackout::BlackoutState,
+    clock: game::production::played::frame::State,
+) -> Result<[SceneField; 3], Outcome> {
+    Ok([
         SceneField {
             key: LiveField::DisplayLight,
             expected: encode(
@@ -229,6 +257,15 @@ pub(crate) fn live_scene(
             expected: encode("blackout.prepared-pass", &PassStage::recorded(r.cut))?,
             actual: encode("blackout.prepared-pass", &PassStage::carried(&scene.pass))?,
         },
+    ])
+}
+
+fn video_fields(
+    r: &FrameRecord,
+    video: &game::state::video::Video,
+    prepared_light: ObservedLight,
+) -> Result<[SceneField; 2], Outcome> {
+    Ok([
         SceneField {
             key: LiveField::PendingVideoLight,
             expected: encode("blackout.video-prepared-light", &prepared_light)?,
@@ -248,13 +285,7 @@ pub(crate) fn live_scene(
                 &ObservedLight::committed(&video.committed),
             )?,
         },
-    ] {
-        expected.push(key.observation(observed));
-        actual.push(key.observation(carried));
-    }
-    expected.push(field("frozen-clock", digits(&r.wram)?.to_le_bytes().into()));
-    actual.push(field("frozen-clock", scene.timer.time.to_le_bytes().into()));
-    Ok(())
+    ])
 }
 pub(super) const TIMER_END: usize = 17;
 pub(super) const BODY_END: usize = 24;
