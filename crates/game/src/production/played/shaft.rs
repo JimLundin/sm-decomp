@@ -43,6 +43,10 @@ pub fn track(shaft: &data::assets::shaft::Shaft) -> Track {
 impl EscapeShaft {
     const CENTRE_SAMPLE: usize = data::assets::shaft::ROTATION_SAMPLES / 2;
 
+    pub fn clear_effects(&mut self) {
+        self.effects = ShaftEffects::default();
+    }
+
     pub(super) fn place(entry: &crate::production::shaft_entry::View) -> Result<Self, Fault> {
         let next = Self::CENTRE_SAMPLE
             .checked_add_signed(isize::from(entry.rotation.sample))

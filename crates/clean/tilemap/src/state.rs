@@ -41,6 +41,10 @@ const SCROLL_CELL: ScrollCellLayout = ScrollCellLayout {
 };
 
 impl State {
+    pub fn hold_cells(&mut self, cells: RoomCells) {
+        self.cells = cells;
+    }
+
     pub fn start_screens(&mut self, size: ScreensSize, screens: &ScreensAtStart) {
         self.screens = Screens::at_room_start(size, screens, Some(&self.screens));
     }

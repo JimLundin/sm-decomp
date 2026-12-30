@@ -267,7 +267,7 @@ fn check_rejected_restores(
             sprites: Spritemap::default(),
         }
     }
-    restored.effects = game::production::played::shaft::ShaftEffects::default();
+    restored.clear_effects();
     let foreign = BurstArt::new(ShaftBurst {
         smoke: core::array::from_fn(vacant_effect_slot),
         small_explosion: core::array::from_fn(vacant_effect_slot),

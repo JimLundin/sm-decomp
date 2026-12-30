@@ -531,9 +531,11 @@ enum RestoreCheck {
 
 impl TerrainReplay {
     fn replace(&mut self, replacement: &Replacement, save: SaveCheck, rule: TerrainRule) {
-        self.room.blocks.cells = replace_terrain(&super::geometry(&self.room), replacement)
-            .cells()
-            .clone();
+        self.room.blocks.hold_cells(
+            replace_terrain(&super::geometry(&self.room), replacement)
+                .cells()
+                .clone(),
+        );
         assert_eq!(
             block_at(&super::geometry(&self.room), replacement.at),
             rule.meets
