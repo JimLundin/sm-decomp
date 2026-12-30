@@ -29,7 +29,7 @@ impl Appearance {
         &mut self,
         placement: Option<StandingPlacement>,
         figure: Figure,
-        content: &impl AppearanceContent,
+        content: &AppearanceContent<'_>,
     ) -> Result<Figure, MissingClip> {
         let Some(placed) = placement else {
             return Ok(figure);

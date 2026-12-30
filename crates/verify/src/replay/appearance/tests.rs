@@ -42,7 +42,7 @@ use crate::replay::{cartridge, played, readers::record, row_cache};
 use data::assets::samus::looks::{FIGURES, Fault, NamedStep, Pack, Replacement};
 use game::production::{FrameInput, Production, Rules, System};
 use player::appearance::Step;
-use player::appearance::{Ahead, AppearanceContent as _, BodyLook, Clip, Figure, MountedFrame};
+use player::appearance::{Ahead, BodyLook, Clip, Figure, MountedFrame};
 
 fn standing_run(state: Appearance, clips: AppearanceContent) -> Production {
     let world = game::State {
@@ -77,16 +77,16 @@ fn at_step(run: &Production, figure: Figure) -> Showing {
     };
     Showing {
         state,
-        ahead: Ahead::of(&state, figure, clips).unwrap(),
+        ahead: Ahead::of(&state, figure, &clips.content()).unwrap(),
         art: clips.frame(look).unwrap().clone(),
     }
 }
 
 fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceContent {
-    let &pulse = content.model.pulse_colours();
+    let &pulse = content.model.content().pulse_colours;
     AppearanceContent::new(
         Vec::from([game::production::FigureClip { figure, clip }]),
-        content.model.paces().clone(),
+        content.model.content().paces.clone(),
         pulse,
     )
     .unwrap()
@@ -153,7 +153,7 @@ fn assert_unmodified(
         "the unmodified game keeps the imported Samus uploads"
     );
     assert!(
-        plain_content.appearance.paces() == &assets.samus_body.clips.paces,
+        plain_content.appearance.content().paces == &assets.samus_body.clips.paces,
         "the unmodified game keeps the imported clip paces"
     );
 }

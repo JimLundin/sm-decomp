@@ -420,7 +420,7 @@ impl super::State {
             progress: self.samus.appearance.animation.progress,
             shoot_held: player::appearance::ButtonHold::of(inputs.held, types::button::SHOOT),
             charge: inputs.charge,
-            content: &content.appearance,
+            content: content.appearance.content(),
         };
         let sender = self.effect_sender(content)?;
         play::PassageRoomSound {

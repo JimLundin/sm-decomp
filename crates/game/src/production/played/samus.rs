@@ -1,7 +1,7 @@
 use super::{Content, Fault, Rules};
+use crate::production::MovementContent;
 use crate::production::played::Inputs;
 use crate::production::world;
-use crate::production::{AppearanceContent, MovementContent};
 use crate::state::video::SamusTileUploads;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
@@ -64,10 +64,10 @@ pub const fn frame_inputs(
 pub(super) const fn content<'a>(
     content: &'a Content,
     rules: &'a Rules,
-) -> PlayerContent<'a, MovementContent, AppearanceContent> {
+) -> PlayerContent<'a, MovementContent> {
     PlayerContent {
         movement: &content.movement,
-        appearance: &content.appearance,
+        appearance: content.appearance.content(),
         movement_rules: &rules.movement,
         appearance_rules: &rules.appearance,
     }
@@ -202,7 +202,7 @@ pub fn step_getaway(
     state: &mut player::State,
     turn: GetawayTurn<'_>,
     blocking: &[types::Hitbox],
-    content: PlayerContent<'_, MovementContent, AppearanceContent>,
+    content: PlayerContent<'_, MovementContent>,
 ) -> Result<Outcome, Fault> {
     let GetawayTurn {
         inputs,

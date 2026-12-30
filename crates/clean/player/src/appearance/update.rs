@@ -10,9 +10,7 @@ use crate::appearance::colours::{
     PulseObservations, Reading, Unrecognized, ordinary_dry_colours,
 };
 use crate::appearance::hurt::{AppearanceDraw, Pulse, Pulsed, drawn, pulse, pushed};
-use crate::appearance::inputs::{
-    AppearanceContent, Figure, Inputs, MissingClip, MoveEvent, clip_of,
-};
+use crate::appearance::inputs::{AppearanceContent, Figure, Inputs, MissingClip, MoveEvent};
 use crate::appearance::moves::{
     fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
 };
@@ -146,22 +144,22 @@ impl From<MissingClip> for AppearanceRefusal {
     }
 }
 
-pub fn update<C: AppearanceContent>(
+pub fn update(
     state: Appearance,
     frame: &AppearanceFrame,
     mut sound: BoostSound<'_>,
-    model: &AppearanceModel<'_, C>,
+    model: &AppearanceModel<'_>,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let prepared = prepare_appearance(state, frame);
     let motion = appearance_motion(&prepared, frame, &mut sound, model)?;
-    Ok(finish_appearance(prepared, &motion, frame, model.content))
+    Ok(finish_appearance(prepared, &motion, frame, &model.content))
 }
 
-fn finish_appearance<C: AppearanceContent>(
+fn finish_appearance(
     prepared: Appearance,
     motion: &AppearanceMotion,
     frame: &AppearanceFrame,
-    content: &C,
+    content: &AppearanceContent<'_>,
 ) -> AppearanceUpdate {
     let inputs = &frame.inputs;
     let parts = &frame.parts;
@@ -258,16 +256,16 @@ struct AppearanceMotion {
     sounds: PlayerSoundOffers,
 }
 
-pub struct AppearanceModel<'a, C> {
-    pub content: &'a C,
+pub struct AppearanceModel<'a> {
+    pub content: AppearanceContent<'a>,
     pub rules: &'a AppearanceRules,
 }
 
-fn appearance_motion<C: AppearanceContent>(
+fn appearance_motion(
     state: &Appearance,
     frame: &AppearanceFrame,
     sound: &mut BoostSound<'_>,
-    model: &AppearanceModel<'_, C>,
+    model: &AppearanceModel<'_>,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
     let motion = if frame.parts.contains(FramePart::Movement) {
         let moved = move_her(state.animation, frame.inputs, sound, model)?;
@@ -297,7 +295,7 @@ fn palette_pulse(
     count: HurtCount,
     opportunity: PaletteOpportunity,
     inputs: &Inputs,
-    content: &impl AppearanceContent,
+    content: &AppearanceContent<'_>,
 ) -> PalettePulse {
     let held = Pulse::held(count);
     let PaletteOpportunity::Observed(observed) = opportunity else {
@@ -306,7 +304,7 @@ fn palette_pulse(
             outcome: None,
         };
     };
-    match pulse(count, observed.pulse, inputs, content.pulse_colours()) {
+    match pulse(count, observed.pulse, inputs, content.pulse_colours) {
         Ok(pulsed) => PalettePulse {
             pulse: pulsed,
             outcome: Some(Ok(Pulsed::Hurt)),
@@ -343,14 +341,14 @@ fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipSt
     }
 }
 
-fn move_her<C: AppearanceContent>(
+fn move_her(
     at_start: Animation,
     inputs: Inputs,
     sound: &mut BoostSound<'_>,
-    &AppearanceModel { content, rules }: &AppearanceModel<'_, C>,
+    &AppearanceModel { content, rules }: &AppearanceModel<'_>,
 ) -> Result<MovedAppearance, AppearanceRefusal> {
-    let clip_at_start = clip_of(content, inputs.figure)?;
-    let clip_after = clip_of(content, inputs.figure_after)?;
+    let clip_at_start = content.clip_of(inputs.figure)?;
+    let clip_after = content.clip_of(inputs.figure_after)?;
     let FootContact { contact, footstep } = foot_contact(at_start, &inputs, clip_at_start);
     if let Some(offer) = footstep {
         let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
@@ -359,8 +357,8 @@ fn move_her<C: AppearanceContent>(
     let from = begun.from;
     let playing = ClipPlay {
         inputs,
-        clip: clip_of(content, from)?,
-        paces: content.paces(),
+        clip: content.clip_of(from)?,
+        paces: content.paces,
         rules,
     };
     let played =

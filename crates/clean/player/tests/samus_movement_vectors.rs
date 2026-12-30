@@ -5285,7 +5285,7 @@ mod spin_end_offers {
     use enum_map::EnumMap;
     use player::appearance::{
         Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
-        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
+        Charge, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Pace, Paces,
         PaletteOpportunity, PulseColours, update,
     };
     use player::pose::{Action, Gun, Sprite};
@@ -5579,12 +5579,14 @@ mod spin_end_offers {
 
     fn drawing(figure: Figure, figure_after: Figure) -> Vec<sound::EffectOffer> {
         let black = RowColours::BLACK;
-        let content = DrawingContent {
-            colours: PulseColours {
-                hurt: black,
-                suits: EnumMap::from_array(std::array::repeat(black)),
-                cinematic_grey: black,
-            },
+        let colours = PulseColours {
+            hurt: black,
+            suits: EnumMap::from_array(std::array::repeat(black)),
+            cinematic_grey: black,
+        };
+        let paces = Paces {
+            plain: Pace(Vec::new()),
+            boosted: EnumMap::from_array(std::array::repeat(Pace(Vec::new()))),
         };
         let frame = drawing_frame(figure, figure_after);
         let updated = update(
@@ -5592,7 +5594,11 @@ mod spin_end_offers {
             &frame,
             BoostSound::Observed(SoundsWaiting::NONE),
             &player::appearance::AppearanceModel {
-                content: &content,
+                content: AppearanceContent {
+                    clips: &[],
+                    paces: &paces,
+                    pulse_colours: &colours,
+                },
                 rules: &AppearanceRules::VANILLA,
             },
         )
@@ -5620,24 +5626,6 @@ mod spin_end_offers {
             parts: set_of([FramePart::Preparation, FramePart::Drawing]),
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
             palette: PaletteOpportunity::Absent,
-        }
-    }
-
-    struct DrawingContent {
-        colours: PulseColours,
-    }
-
-    impl AppearanceContent for DrawingContent {
-        fn clip(&self, _: &Figure) -> Option<&Clip> {
-            None
-        }
-
-        fn paces(&self) -> &Paces {
-            panic!("a drawing opportunity does no clip playback")
-        }
-
-        fn pulse_colours(&self) -> &PulseColours {
-            &self.colours
         }
     }
 }

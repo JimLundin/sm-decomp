@@ -276,7 +276,7 @@ fn boost(
         &frame,
         sound,
         &player::appearance::AppearanceModel {
-            content: &content,
+            content: content.view(),
             rules: &rules,
         },
     )

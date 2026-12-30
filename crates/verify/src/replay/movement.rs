@@ -499,9 +499,12 @@ pub(crate) fn input_at(
         observed_figure.figure,
     )?;
     let appearance = observed_appearance(wram, imported)?;
-    let ahead =
-        player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance.model)
-            .map_err(|_| unsupported("actual movement pose animation content"))?;
+    let ahead = player::appearance::Ahead::of(
+        &appearance,
+        imported.figure,
+        &content.appearance.model.content(),
+    )
+    .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
         cinematic: cinematic(wram)?,

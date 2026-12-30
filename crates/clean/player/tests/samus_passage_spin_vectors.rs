@@ -2,11 +2,12 @@
 
 use player::appearance::{
     Appearance, AppearanceContent, AppearanceProgram, BoostStage, Branch, Clip, ClipMarks,
-    ClipProgress, Control, Figure, Frames, Hold, Pace, Paces, PassageSpinOpportunity,
+    ClipProgress, Control, Figure, FigureClip, Frames, Hold, Pace, Paces, PassageSpinOpportunity,
     PassageSpinRefusal, PulseColours, Step, passage_spin_restart,
 };
 use player::equipment::Spin;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
+use render::RowColours;
 use serde::Deserialize;
 use sound::EffectOffer;
 use types::program::{self, Program};
@@ -120,26 +121,18 @@ fn figure_clip(Step(step): Step) -> Clip {
 }
 
 struct ClipContent {
-    figure: Figure,
-    clip: Clip,
+    clips: [FigureClip; 1],
     paces: Paces,
+    pulse_colours: PulseColours,
 }
 
-impl AppearanceContent for ClipContent {
-    fn clip(&self, &figure: &Figure) -> Option<&Clip> {
-        if self.figure == figure {
-            Some(&self.clip)
-        } else {
-            None
+impl ClipContent {
+    const fn view(&self) -> AppearanceContent<'_> {
+        AppearanceContent {
+            clips: &self.clips,
+            paces: &self.paces,
+            pulse_colours: &self.pulse_colours,
         }
-    }
-
-    fn paces(&self) -> &Paces {
-        &self.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        panic!("passage spin does not use pulse colours")
     }
 }
 
@@ -150,6 +143,10 @@ fn every_held_passage_spin_vector_passes() {
     for case in &file.vector {
         check(case, &file.clip);
     }
+}
+
+const fn black_suit(_: types::suit::Suit) -> RowColours {
+    RowColours::BLACK
 }
 
 const fn no_pace(_: BoostStage) -> Pace {
@@ -163,11 +160,15 @@ fn spin_content(case: &Case, authored: &AuthoredClip, figure: Figure) -> ClipCon
         figure_clip(case.step)
     };
     ClipContent {
-        figure,
-        clip,
+        clips: [FigureClip { figure, clip }],
         paces: Paces {
             plain: Pace(Vec::new()),
             boosted: enum_map::EnumMap::from_fn(no_pace),
+        },
+        pulse_colours: PulseColours {
+            hurt: RowColours::BLACK,
+            suits: enum_map::EnumMap::from_fn(black_suit),
+            cinematic_grey: RowColours::BLACK,
         },
     }
 }
@@ -223,8 +224,9 @@ fn check(case: &Case, authored: &AuthoredClip) {
         sprite: case.sprite,
     };
     let content = spin_content(case, authored, figure);
+    let [FigureClip { clip, .. }] = &content.clips;
     assert_eq!(
-        content.clip.admission(figure, content.paces()),
+        clip.admission(figure, &content.paces),
         Ok(()),
         "{id}: structurally valid clip"
     );
@@ -236,7 +238,7 @@ fn check(case: &Case, authored: &AuthoredClip) {
         case.restart,
         state.figure,
         state.appearance.animation.progress,
-        &content,
+        &content.view(),
     );
     assert_eq!(actual, case.expected(), "{id}");
     assert_eq!(state, before, "{id}: held player state");

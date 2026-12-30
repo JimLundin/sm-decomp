@@ -99,11 +99,7 @@ const fn is_style_drawable(tile: u16, palette: u8, priority: u8) -> bool {
         && SpritePriority::new(priority).is_some()
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
-pub struct FigureClip {
-    pub figure: Figure,
-    pub clip: Clip,
-}
+pub use player::appearance::FigureClip;
 
 const fn clip_figure(entry: &FigureClip) -> Figure {
     entry.figure
@@ -131,13 +127,15 @@ impl TryFrom<ClipRows> for Clips {
     }
 }
 
-impl FigureClip {
-    fn validate(&self, native: &map::NativeFigures, paces: &Paces) -> Result<(), InvalidContent> {
-        if native.has_figure(self.figure) && self.clip.admission(self.figure, paces).is_ok() {
-            Ok(())
-        } else {
-            Err(InvalidContent::SamusClip(self.figure))
-        }
+fn validate_clip(
+    entry: &FigureClip,
+    native: &map::NativeFigures,
+    paces: &Paces,
+) -> Result<(), InvalidContent> {
+    if native.has_figure(entry.figure) && entry.clip.admission(entry.figure, paces).is_ok() {
+        Ok(())
+    } else {
+        Err(InvalidContent::SamusClip(entry.figure))
     }
 }
 
@@ -150,13 +148,18 @@ impl Clips {
     fn validate(&self) -> Result<(), InvalidContent> {
         let native = map::NativeFigures::from_map().map_err(InvalidContent::SamusClip)?;
         for entry in &self.figures {
-            entry.validate(&native, &self.paces)?;
+            validate_clip(entry, &native, &self.paces)?;
         }
         for entry in &map::MAP {
             let figure = entry.figure();
             let _ = self.get(figure).ok_or(InvalidContent::SamusClip(figure))?;
         }
         Ok(())
+    }
+
+    #[must_use]
+    pub const fn figures(&self) -> &[FigureClip] {
+        self.figures.as_slice()
     }
 
     #[must_use]

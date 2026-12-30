@@ -348,46 +348,47 @@ fn player_content<'a>(
     clips: &'a Clips,
     movement: &'a Floor,
     rules: &'a MovementRules,
-) -> PlayerContent<'a, Floor, Clips> {
+) -> PlayerContent<'a, Floor> {
     PlayerContent {
         movement,
-        appearance: clips,
+        appearance: clips.view(),
         movement_rules: rules,
         appearance_rules: &AppearanceRules::VANILLA,
     }
 }
 
-impl Clips {
-    fn of(clip: Option<Clip>) -> Self {
-        let pace = Pace(Vec::from([hold(3), hold(3)]));
-        Self::new(
-            clip,
-            Paces {
-                boosted: EnumMap::from_array([
-                    pace.clone(),
-                    pace.clone(),
-                    pace.clone(),
-                    pace.clone(),
-                    pace.clone(),
-                ]),
-                plain: pace,
-            },
-        )
+fn even_paces() -> Paces {
+    let pace = Pace(Vec::from([hold(3), hold(3)]));
+    Paces {
+        boosted: EnumMap::from_array([
+            pace.clone(),
+            pace.clone(),
+            pace.clone(),
+            pace.clone(),
+            pace.clone(),
+        ]),
+        plain: pace,
     }
+}
 
+fn striding_clip() -> Clip {
+    Clip::new(
+        types::program::Program(Vec::from([
+            AppearanceProgram::show(hold(1), None),
+            AppearanceProgram::show(hold(1), None),
+            types::program::Step::Family(Control::Again(Step::FIRST)),
+        ])),
+        ClipMarks::default(),
+    )
+}
+
+impl Clips {
     fn striding() -> Self {
-        Self::of(Some(Clip::new(
-            types::program::Program(Vec::from([
-                AppearanceProgram::show(hold(1), None),
-                AppearanceProgram::show(hold(1), None),
-                types::program::Step::Family(Control::Again(Step::FIRST)),
-            ])),
-            ClipMarks::default(),
-        )))
+        Self::new(Some(&striding_clip()), even_paces())
     }
 
     fn missing() -> Self {
-        Self::of(None)
+        Self::new(None, even_paces())
     }
 }
 
@@ -415,7 +416,7 @@ fn running_right() -> PlayerFrame {
 
 fn her_turn(
     state: &State,
-    content: PlayerContent<'_, Floor, Clips>,
+    content: PlayerContent<'_, Floor>,
     inputs: &PlayerFrame,
     sound: BoostSound<'_>,
 ) -> Result<PlayerReport, Unplayed<tilemap::MotionRefusal>> {
@@ -829,14 +830,12 @@ fn boosted_runner(contact: Step) -> State {
 }
 
 fn boosted_clips(contact: Step, stage_two_hold: Hold, stage_three_hold: Hold) -> Clips {
-    let Clips {
-        mut clip, paces, ..
-    } = Clips::striding();
-    let _ = clip.as_mut().unwrap().marks.contacts.insert(contact);
+    let mut clip = striding_clip();
+    let _ = clip.marks.contacts.insert(contact);
     let Paces {
         plain,
         boosted: striding,
-    } = paces;
+    } = even_paces();
     let [stage_zero, stage_one, _, _, boosting] = striding.into_array();
     let boosted = EnumMap::from_array([
         stage_zero,
@@ -845,7 +844,7 @@ fn boosted_clips(contact: Step, stage_two_hold: Hold, stage_three_hold: Hold) ->
         Pace(Vec::from([stage_three_hold, hold(3)])),
         boosting,
     ]);
-    Clips::new(clip, Paces { plain, boosted })
+    Clips::new(Some(&clip), Paces { plain, boosted })
 }
 
 fn boosted_running_right() -> PlayerFrame {

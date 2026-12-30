@@ -407,7 +407,7 @@ fn still_clip() -> Clips {
     );
     let pace = Pace(Vec::from([hold]));
     Clips::new(
-        Some(clip),
+        Some(&clip),
         Paces {
             boosted: EnumMap::from_array([
                 pace.clone(),
@@ -481,7 +481,7 @@ fn movement_report(
         world,
         PlayerContent {
             movement: body,
-            appearance: &still_clip(),
+            appearance: still_clip().view(),
             movement_rules: &MovementRules::default(),
             appearance_rules: &AppearanceRules::VANILLA,
         },
