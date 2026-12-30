@@ -55,28 +55,39 @@ pub fn take_opening_cut<E>(
     state: &mut OpeningMusicState,
     cut: OpeningCut<'_>,
     context: OpeningMusicContext<'_>,
-    mut work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
+    work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
 ) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
-    let active = cut.recipient.mode();
-    if matches!(cut.recipient, OpeningRecipient::Outside(_)) && active.is_opening() {
-        Err(OpeningCutRefusal::InvalidContinuation.into())
-    } else {
-        state.validate(active, context.bank)?;
-        let mut run = CutRun {
-            state: state.clone(),
-            context,
-            active,
-            events: Vec::new(),
-            produce: &mut work,
-        };
-        run.take(cut)?;
-        let reply = run.state.music.reply();
-        *state = run.state;
-        Ok(OpeningCutReport {
-            active: run.active,
-            reply,
-            events: run.events,
-        })
+    state.take_cut(cut, context, work)
+}
+
+impl OpeningMusicState {
+    fn take_cut<E>(
+        &mut self,
+        cut: OpeningCut<'_>,
+        context: OpeningMusicContext<'_>,
+        mut work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
+    ) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
+        let active = cut.recipient.mode();
+        if matches!(cut.recipient, OpeningRecipient::Outside(_)) && active.is_opening() {
+            Err(OpeningCutRefusal::InvalidContinuation.into())
+        } else {
+            self.validate(active, context.bank)?;
+            let mut run = CutRun {
+                state: self.clone(),
+                context,
+                active,
+                events: Vec::new(),
+                produce: &mut work,
+            };
+            run.take(cut)?;
+            let reply = run.state.music.reply();
+            *self = run.state;
+            Ok(OpeningCutReport {
+                active: run.active,
+                reply,
+                events: run.events,
+            })
+        }
     }
 }
 

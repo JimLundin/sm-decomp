@@ -60,7 +60,7 @@ impl Shutter {
         }
     }
 
-    fn turn(self, presence: HerPresence) -> Self {
+    const fn turn(self, presence: HerPresence) -> Self {
         match self.opening(presence) {
             Some(_) => Self {
                 state: ShutterState::Open,

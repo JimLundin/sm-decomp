@@ -32,16 +32,14 @@ pub(crate) fn reference_rows() -> FixtureRows {
     let ridley = ridley(shaft.end(), right.entries.closed);
     let wall_left = wall(ridley.end(), DoorVariant::WallLeft);
     let wall_right = wall(wall_left.end(), DoorVariant::WallRight);
-    let goto_start = wall_right.end();
-    let gotos = Block {
-        start: goto_start,
-        steps: [
-            Step::Goto(left.entries.starting),
-            Step::Goto(right.entries.starting),
-            Step::Goto(ridley.entries),
+    let gotos = gotos(
+        wall_right.end(),
+        [
+            left.entries.starting,
+            right.entries.starting,
+            ridley.entries,
         ],
-        entries: core::array::from_fn(|offset| index_at(goto_start, offset)),
-    };
+    );
     let [left_goto, right_goto, ridley_goto] = gotos.entries;
     let entries = EnumMap::from_array([
         left_goto,
@@ -76,6 +74,14 @@ struct Block<const N: usize, Entries> {
 impl<const N: usize, Entries> Block<N, Entries> {
     fn end(&self) -> usize {
         self.start.checked_add(N).unwrap()
+    }
+}
+
+fn gotos(start: usize, targets: [StepIndex; 3]) -> Block<3, [StepIndex; 3]> {
+    Block {
+        start,
+        steps: targets.map(Step::Goto),
+        entries: core::array::from_fn(|offset| index_at(start, offset)),
     }
 }
 

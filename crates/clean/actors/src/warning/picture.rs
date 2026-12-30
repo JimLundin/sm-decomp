@@ -109,17 +109,9 @@ pub struct WarningPictureUpdates<'a, T> {
     pub(crate) letter: Option<PositionedGlyph>,
 }
 
-impl<'a, T> WarningPictureUpdates<'a, T> {
+impl<T> WarningPictureUpdates<'_, T> {
     pub(crate) const fn show_letter(&mut self, glyph: PositionedGlyph) {
         self.letter = Some(glyph);
-    }
-
-    pub(crate) const fn show_art(&mut self, art: &'a [WarningArtUpdate<'a, T>]) {
-        self.art = art;
-    }
-
-    pub(crate) const fn show_words(&mut self, words: WarningTextWrite<'a>) {
-        self.words = Some(words);
     }
 
     pub(crate) const fn unchanged() -> Self {
