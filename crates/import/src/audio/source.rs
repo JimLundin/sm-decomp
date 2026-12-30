@@ -60,46 +60,51 @@ pub(super) struct Upload<'rom> {
     blocks: Vec<Region<'rom>>,
 }
 
-impl<'rom> Upload<'rom> {
+impl Upload<'_> {
     pub(super) fn read(
-        read: crate::reader::Reader<'rom>,
+        read: crate::reader::Reader<'_>,
         pointer: RomAddress,
-    ) -> Result<Self, Refused> {
+    ) -> Result<Upload<'_>, Refused> {
         let address = crate::rom::address_from_long(read.array(pointer)?);
-        Self::parse(read.tail(address)?).map_err(|_| read.refused(Why::Layout))
+        Upload::parse(read.tail(address)?).map_err(|_| read.refused(Why::Layout))
     }
 
-    pub(super) fn parse(bytes: &'rom [u8]) -> Result<Self, Refused> {
-        let mut upload = Self { blocks: Vec::new() };
+    pub(super) fn parse(bytes: &[u8]) -> Result<Upload<'_>, Refused> {
+        let mut upload = Upload { blocks: Vec::new() };
         let mut unread = Some(bytes);
         while let Some(rest) = unread {
-            unread = upload.append(rest)?;
+            unread = append(&mut upload, rest)?;
         }
         Ok(upload)
     }
+}
 
-    fn append(&mut self, bytes: &'rom [u8]) -> Result<Option<&'rom [u8]>, Refused> {
-        let (&[lo, hi, dest_lo, dest_hi], tail) =
-            bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
-        let count = usize::from(u16::from_le_bytes([lo, hi]));
-        if count == 0 {
-            return Ok(None);
-        }
-        let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
-        let end = start.saturating_add(count);
-        if end > 0x1_0000 || self.has_block_overlap(&(start..end)) {
-            Err(upload_fault())
-        } else {
-            let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-            self.blocks.push(Region {
-                start,
-                bytes: chunk,
-            });
-            Ok(Some(rest))
-        }
+fn append<'rom>(
+    upload: &mut Upload<'rom>,
+    bytes: &'rom [u8],
+) -> Result<Option<&'rom [u8]>, Refused> {
+    let (&[lo, hi, dest_lo, dest_hi], tail) =
+        bytes.split_first_chunk::<4>().ok_or_else(upload_fault)?;
+    let count = usize::from(u16::from_le_bytes([lo, hi]));
+    if count == 0 {
+        return Ok(None);
     }
+    let start = usize::from(u16::from_le_bytes([dest_lo, dest_hi]));
+    let end = start.saturating_add(count);
+    if end > 0x1_0000 || upload.has_block_overlap(&(start..end)) {
+        Err(upload_fault())
+    } else {
+        let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
+        upload.blocks.push(Region {
+            start,
+            bytes: chunk,
+        });
+        Ok(Some(rest))
+    }
+}
 
-    pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+impl Upload<'_> {
+    pub(super) fn slice(&self, range: Range<usize>) -> Result<Region<'_>, Refused> {
         self.blocks
             .iter()
             .find_map(|block| block.bounded(range.clone()))
@@ -112,7 +117,7 @@ impl<'rom> Upload<'rom> {
             .any(|block| block.start < range.end && range.start < block.end())
     }
 
-    pub(super) fn block(&self, start: usize) -> Result<Region<'rom>, Refused> {
+    pub(super) fn block(&self, start: usize) -> Result<Region<'_>, Refused> {
         self.blocks
             .iter()
             .find(|block| block.start == start)
@@ -121,9 +126,9 @@ impl<'rom> Upload<'rom> {
     }
 }
 
-pub(super) struct Resources<'rom, 'source> {
-    common: &'source Upload<'rom>,
-    area: &'source Upload<'rom>,
+pub(super) struct Resources<'source> {
+    common: &'source Upload<'source>,
+    area: &'source Upload<'source>,
     timbres: BTreeMap<u8, TimbreId>,
     sample_ids: BTreeMap<u8, SampleId>,
     pub(super) instruments: Vec<Instrument>,
@@ -138,9 +143,12 @@ const INSTRUMENT_ENTRY: usize = 6;
 const BLOCK_BYTES: usize = 9;
 const FRAMES_PER_BLOCK: u32 = 16;
 
-impl<'rom, 'source> Resources<'rom, 'source> {
-    pub(super) const fn new(common: &'source Upload<'rom>, area: &'source Upload<'rom>) -> Self {
-        Self {
+impl Resources<'_> {
+    pub(super) const fn new<'source>(
+        common: &'source Upload<'source>,
+        area: &'source Upload<'source>,
+    ) -> Resources<'source> {
+        Resources {
             common,
             area,
             timbres: BTreeMap::new(),
@@ -211,7 +219,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
             .map_err(|_| resource_fault())
     }
 
-    fn source(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+    fn source(&self, range: Range<usize>) -> Result<Region<'_>, Refused> {
         let at = range.start;
         match self
             .area
@@ -224,7 +232,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         }
     }
 
-    fn common_source(&self, range: Range<usize>) -> Result<Region<'rom>, Refused> {
+    fn common_source(&self, range: Range<usize>) -> Result<Region<'_>, Refused> {
         let at = range.start;
         if self
             .area
@@ -272,7 +280,7 @@ impl SampleCursor {
 }
 
 fn sample_bounds(
-    resources: &Resources<'_, '_>,
+    resources: &Resources<'_>,
     start: usize,
     loop_at: usize,
 ) -> Result<SampleSource, Refused> {
