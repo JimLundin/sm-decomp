@@ -1996,38 +1996,23 @@ fn run(vector: &Vector) -> Vec<String> {
         .chain(after_pose)
         .collect();
     let initial_parity = first_parity(vector.frame.unwrap_or(Parity::Even), frames.len());
-    let play = |player: &mut Samus, step: &Step, end, n| {
-        let mut missing = None;
-        let mut body = |p| match body_size(p, step, end, &known) {
-            Some(radius) => radius,
-            None => {
-                missing = missing.or(Some(p));
-                step.body.radius
-            }
-        };
-        let cannon_heading = |p| given_heading(p, step, end);
-        let frame = MovementFrame {
-            parity: if n % 2 == 0 {
-                initial_parity
-            } else {
-                other(initial_parity)
-            },
-            cannon_heading: &cannon_heading,
-            ..vector.movement_frame(step)
-        };
-        let played = player
-            .moves(player::movement::MovementTurn::new(
-                &frame, &mut body, &room, &rules,
-            ))
-            .and_then(|moves| player.react(moves, step.hit).map_err(Unmoved::Refused));
-        match missing {
-            Some(p) => Err(FrameFailure::MissingBody(p)),
-            None => played.map_err(FrameFailure::Unmoved),
-        }
+    let play = Play {
+        vector,
+        rules: &rules,
+        room: &room,
+        known: &known,
+        initial_parity,
     };
     let mut misses = Vec::new();
     for (n, [step, next]) in frames.array_windows().enumerate() {
-        if let Err(failure) = play(&mut samus, step, Some(next.body), n) {
+        if let Err(failure) = play.frame(
+            &mut samus,
+            PlayedFrame {
+                step,
+                end: Some(next.body),
+                n,
+            },
+        ) {
             misses.push(failure.show(&name, n));
             return misses;
         }
@@ -2036,7 +2021,14 @@ fn run(vector: &Vector) -> Vec<String> {
         }
     }
     let n = lead_in.len();
-    match play(&mut samus, checked, last_next, n) {
+    match play.frame(
+        &mut samus,
+        PlayedFrame {
+            step: checked,
+            end: last_next,
+            n,
+        },
+    ) {
         Ok(outcome) => {
             if misses.is_empty() && after_pose.is_none() {
                 misses.extend(wrong_pose(&name, n, samus.pose, last_next.map(|e| e.pose)));
@@ -2049,6 +2041,56 @@ fn run(vector: &Vector) -> Vec<String> {
         Err(failure) => misses.push(failure.show(&name, n)),
     }
     misses
+}
+
+struct PlayedFrame<'run> {
+    step: &'run Step,
+    end: Option<SizedPose>,
+    n: usize,
+}
+
+struct Play<'run> {
+    vector: &'run Vector,
+    rules: &'run MovementRules,
+    room: &'run Room,
+    known: &'run [SizedPose],
+    initial_parity: Parity,
+}
+
+impl Play<'_> {
+    fn frame(
+        &self,
+        samus: &mut Samus,
+        PlayedFrame { step, end, n }: PlayedFrame,
+    ) -> Result<Outcome, FrameFailure> {
+        let mut missing = None;
+        let mut body = |p| match body_size(p, step, end, self.known) {
+            Some(radius) => radius,
+            None => {
+                missing = missing.or(Some(p));
+                step.body.radius
+            }
+        };
+        let cannon_heading = |p| given_heading(p, step, end);
+        let frame = MovementFrame {
+            parity: if n % 2 == 0 {
+                self.initial_parity
+            } else {
+                other(self.initial_parity)
+            },
+            cannon_heading: &cannon_heading,
+            ..self.vector.movement_frame(step)
+        };
+        let played = samus
+            .moves(player::movement::MovementTurn::new(
+                &frame, &mut body, self.room, self.rules,
+            ))
+            .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
+        match missing {
+            Some(p) => Err(FrameFailure::MissingBody(p)),
+            None => played.map_err(FrameFailure::Unmoved),
+        }
+    }
 }
 
 fn wrong_pose(name: &str, n: usize, actual: Pose, expected: Option<Pose>) -> Option<String> {
@@ -4674,8 +4716,7 @@ fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) 
     for turn in &vector.turns {
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
-        let play = |player: &mut Samus| turn.played(player, release);
-        let out = play(&mut samus);
+        let out = turn.played(&mut samus, release);
         turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
         if let Some(base) = stop {
             check_release_motion(&samus, &out, base, &name);
@@ -4686,10 +4727,14 @@ fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) 
             && label == GetawayTurn::Ordinary
             && let Some(expected) = comparison.take()
         {
-            expected.check(restored_state, play, &name);
+            expected.check(
+                restored_state,
+                |player: &mut Samus| turn.played(player, release),
+                &name,
+            );
         }
         if let Some(mut restored_player) = restored {
-            let resumed = play(&mut restored_player);
+            let resumed = turn.played(&mut restored_player, release);
             assert_eq!(
                 (restored_player, resumed),
                 (samus, out),

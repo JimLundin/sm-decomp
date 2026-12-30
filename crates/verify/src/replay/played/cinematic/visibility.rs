@@ -154,10 +154,7 @@ fn picture_line(
     view: &Registers,
     scene: &Scene,
     y: usize,
-    VideoWords {
-        vram,
-        palette: cgram,
-    }: &VideoWords,
+    words: &VideoWords,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let step = art::mosaic(view);
     let row = art::sample_origin(y, step).strict_add(1);
@@ -165,13 +162,46 @@ fn picture_line(
         tiled: scene.tiled,
         affine: art::PlaneRow::new(view, row)?,
     };
-    (0..WIDTH)
-        .map(|x| {
-            let plane = background(view, &sampling, [art::sample_origin(x, step), row], vram)?;
-            let object = scene.sprites.get(&[x, y]).copied();
-            Picture { plane, object }.colours(view, x, cgram)
-        })
-        .collect()
+    let line = Line {
+        view,
+        scene,
+        sampling,
+        words,
+        step,
+        row,
+        y,
+    };
+    (0..WIDTH).map(|x| line.pixel(x)).collect()
+}
+
+struct Line<'scene> {
+    view: &'scene Registers,
+    scene: &'scene Scene,
+    sampling: BackgroundSampling,
+    words: &'scene VideoWords,
+    step: std::num::NonZeroUsize,
+    row: usize,
+    y: usize,
+}
+
+impl Line<'_> {
+    fn pixel(&self, x: usize) -> Result<[Colour; 2], Outcome> {
+        let Self {
+            view,
+            scene,
+            sampling,
+            words: VideoWords {
+                vram,
+                palette: cgram,
+            },
+            step,
+            row,
+            y,
+        } = self;
+        let plane = background(view, sampling, [art::sample_origin(x, *step), *row], vram)?;
+        let object = scene.sprites.get(&[x, *y]).copied();
+        Picture { plane, object }.colours(view, x, cgram)
+    }
 }
 
 #[derive(Clone, Copy)]

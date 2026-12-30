@@ -216,7 +216,7 @@ const fn start_cut(case: &Case) -> Option<u64> {
     }
 }
 
-fn failure_text(fault: &impl std::fmt::Debug) -> String {
+fn failure_text(fault: &dyn std::fmt::Debug) -> String {
     format!("{fault:?}")
 }
 

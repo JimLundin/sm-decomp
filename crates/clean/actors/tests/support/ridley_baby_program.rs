@@ -852,14 +852,14 @@ impl BabyTrace {
         }
     }
 
-    fn check(&self, id: &str, turn_content: RidleySetup<'_>) {
+    fn check(&self, id: &str, setup: RidleySetup<'_>) {
         let Self {
             boss,
             steps,
             restore_after,
             ..
         } = self;
-        let content = turn_content.content;
+        let content = setup.content;
         let mut trace = RidleyTrace {
             id: id.to_owned(),
             initial: self.initial(content),
@@ -870,7 +870,7 @@ impl BabyTrace {
             assert_eq!(turn.body.is_none(), boss.is_some());
             assert_eq!(turn.after.boss_phase.is_some(), boss.is_some());
             let prior = trace.latest();
-            let run = turn.run(prior, cut, turn_content);
+            let run = turn.run(prior, cut, setup);
             let record = RecordedTurn {
                 row: turn.clone(),
                 after: after_turn(prior, run.as_ref()),
@@ -880,15 +880,12 @@ impl BabyTrace {
                 id: id.to_owned(),
                 cut,
             };
-            turn.after.check(&record, turn_content.content, &site);
+            turn.after.check(&record, setup.content, &site);
             trace.turns.push(record);
         }
-        let replay_turn = |turn: &Opportunity, current, step: usize| {
-            turn.run(current, step.strict_add(1), turn_content)
-        };
-        for &start in restore_after {
-            trace.check_replay(start, content, replay_turn);
-        }
+        trace.check_replays(restore_after, content, |turn, prior, step| {
+            turn.run(prior, step.strict_add(1), setup)
+        });
     }
 }
 
