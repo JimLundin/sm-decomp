@@ -1,18 +1,6 @@
 use player::appearance::{AppearanceMoves, Figure};
 use sound::EffectOffer;
 
-pub trait TouchdownReceivers {
-    type Refusal;
-
-    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal>;
-
-    fn landing_graphics(
-        &mut self,
-        moves: AppearanceMoves,
-        completed: Figure,
-    ) -> Result<(), Self::Refusal>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TouchdownPublication {
     pub offers: Vec<EffectOffer>,
@@ -20,9 +8,30 @@ pub struct TouchdownPublication {
     pub completed: Figure,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TouchdownLanding {
+    moves: AppearanceMoves,
+    completed: Figure,
+}
+
 impl TouchdownPublication {
-    pub fn publish<R: TouchdownReceivers>(&self, receivers: &mut R) -> Result<(), R::Refusal> {
-        receivers.contact(&self.offers)?;
-        receivers.landing_graphics(self.moves, self.completed)
+    pub fn contact<E, F: FnOnce(&[EffectOffer]) -> Result<(), E>>(
+        &self,
+        contact: F,
+    ) -> Result<TouchdownLanding, E> {
+        contact(&self.offers)?;
+        Ok(TouchdownLanding {
+            moves: self.moves,
+            completed: self.completed,
+        })
+    }
+}
+
+impl TouchdownLanding {
+    pub fn landing_graphics<E, F: FnOnce(AppearanceMoves, Figure) -> Result<(), E>>(
+        self,
+        landing: F,
+    ) -> Result<(), E> {
+        landing(self.moves, self.completed)
     }
 }

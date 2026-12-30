@@ -1,13 +1,13 @@
 use super::Progress;
 use super::passage::Timing;
 use super::{
-    Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
-    station, warning,
+    Content, Fault, Frame, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus, station,
+    warning,
 };
 use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState};
 use actors::shaft::pad::PadAndCover;
 use actors::shaft::rotation::ElevatorLock;
-use effects::quake::{Effects, Offset, Time};
+use effects::quake::{Offset, Time};
 use play::{RoomCounts, RoomSequences};
 use player::health::PlayedFrame;
 use player::movement::Samus;
@@ -137,29 +137,6 @@ pub struct RoomTurnFrame<'a> {
     pub sinks: PictureSinks,
 }
 
-pub(super) struct RoomWork<'a> {
-    pub state: &'a mut super::State,
-    pub frame: RoomTurnFrame<'a>,
-}
-
-impl play::RoomWork for RoomWork<'_> {
-    type Outcome = Outputs;
-    type Refusal = Fault;
-
-    fn preparation(self) -> Result<Self::Outcome, Self::Refusal> {
-        let mut frame = self.frame;
-        self.state.prepare(&mut frame)
-    }
-
-    fn passage(self) -> Result<Self::Outcome, Self::Refusal> {
-        self.state.pass(self.frame)
-    }
-
-    fn play(self) -> Result<Self::Outcome, Self::Refusal> {
-        self.state.play(self.frame)
-    }
-}
-
 pub(super) struct OrdinaryCandidate {
     pub player: samus::RoomTurn,
     pub movement: Samus,
@@ -169,9 +146,26 @@ pub(super) struct OrdinaryCandidate {
     pub palette: Palettes,
 }
 
+impl AsRef<player::PlayerReport> for OrdinaryCandidate {
+    fn as_ref(&self) -> &player::PlayerReport {
+        &self.player.report
+    }
+}
+
 impl OrdinaryCandidate {
     const fn cover(&mut self, placed: PadAndCover) {
         self.pad_cover = placed;
+    }
+
+    pub(super) fn completed_camera_subject(&self) -> Option<camera::Samus> {
+        let completed = &self.player.report;
+        let outcome = completed.outcome.as_ref()?;
+        let motion = camera::Motion::Runs(outcome.completed_motion(&completed.samus));
+        Some(camera_subject(&completed.samus, motion))
+    }
+
+    pub(super) const fn held_camera_subject(&self) -> camera::Samus {
+        camera_subject(&self.movement, camera::Motion::Held)
     }
 }
 
@@ -195,18 +189,58 @@ const fn camera_subject(
     }
 }
 
-impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
-    type Candidate = OrdinaryCandidate;
-    type Camera = camera::Camera;
-    type CameraSubject = camera::Samus;
-    type Body = super::RoomBody;
-    type Quake = effects::quake::State;
-    type DrawShake = Offset;
-    type QuakeEffects = Effects;
-    type Reach = Option<ElevatorLock>;
-    type Refusal = Fault;
+pub(super) type OrdinarySamples = play::OrdinarySamples<OrdinaryCandidate, super::RoomBody>;
 
-    fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
+pub(super) type OrdinaryDoors = play::OrdinaryDoors<
+    OrdinaryCandidate,
+    super::RoomBody,
+    effects::quake::State,
+    Offset,
+    effects::quake::Effects,
+    Option<ElevatorLock>,
+>;
+
+impl OrdinaryReceivers<'_> {
+    pub(super) const fn of<'a>(
+        state: &'a mut super::State,
+        work: &'a RoomTurnFrame<'_>,
+    ) -> OrdinaryReceivers<'a> {
+        OrdinaryReceivers {
+            state,
+            turn: work.turn,
+            clock: *work.clock,
+            progress: work.progress,
+            content: work.content,
+            rules: work.rules,
+        }
+    }
+
+    pub(super) fn samples(
+        &mut self,
+        selected: OrdinaryCandidate,
+    ) -> Result<OrdinarySamples, Fault> {
+        play::OrdinaryRoom::of(selected)
+            .pad(|candidate| self.pad(candidate))
+            .completed_subject(OrdinaryCandidate::completed_camera_subject)
+            .held_subject(OrdinaryCandidate::held_camera_subject)
+            .blocks(&self.block_opportunity(), |candidate, frame| {
+                self.blocks(candidate, frame)
+            })?
+            .camera(|subject, screens| self.camera(subject, screens))?
+            .body(|candidate, camera| self.body(candidate, camera))?
+            .hud(|candidate| self.hud(candidate))
+    }
+
+    pub(super) fn doors(&self, samples: OrdinarySamples) -> Result<OrdinaryDoors, Fault> {
+        samples
+            .flight(|candidate| self.flight(candidate))?
+            .reach(|candidate| self.reach(candidate))?
+            .quake_sample(|&quake| effects::quake::drawn_offset(quake, Time::Running))
+            .quake_advance(quake::update)?
+            .door(|candidate, camera, hud| self.door(candidate, camera, hud))
+    }
+
+    pub(super) fn pad(&self, candidate: &mut OrdinaryCandidate) {
         let placed = self.state.station.pad(
             &mut candidate.movement,
             &self.rules.ceres,
@@ -215,19 +249,14 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         candidate.cover(placed);
     }
 
-    fn player_report(candidate: &OrdinaryCandidate) -> &player::PlayerReport {
-        &candidate.player.report
+    pub(super) const fn block_opportunity(&self) -> play::BlockOpportunity {
+        play::BlockOpportunity {
+            previous: self.state.camera,
+            run: self.turn.passing.admitted.blocks,
+        }
     }
 
-    fn block_opportunity(&self) -> tilemap::Run {
-        self.turn.passing.admitted.blocks
-    }
-
-    fn previous_camera(&self) -> camera::Camera {
-        self.state.camera
-    }
-
-    fn blocks(
+    pub(super) fn blocks(
         &mut self,
         _: &mut OrdinaryCandidate,
         frame: tilemap::Frame,
@@ -239,19 +268,8 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
             .map_err(Fault::Blocks)
     }
 
-    fn completed_camera_subject(&self, candidate: &OrdinaryCandidate) -> Option<camera::Samus> {
-        let completed = &candidate.player.report;
-        let outcome = completed.outcome.as_ref()?;
-        let motion = camera::Motion::Runs(outcome.completed_motion(&completed.samus));
-        Some(camera_subject(&completed.samus, motion))
-    }
-
-    fn held_camera_subject(&self, candidate: &OrdinaryCandidate) -> camera::Samus {
-        camera_subject(&candidate.movement, camera::Motion::Held)
-    }
-
-    fn camera(
-        &mut self,
+    pub(super) fn camera(
+        &self,
         samus: camera::Samus,
         screens: &tilemap::Screens,
     ) -> Result<camera::Camera, Fault> {
@@ -269,15 +287,15 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         super::camera::follow(self.state.camera, &self.rules.camera, &frame)
     }
 
-    fn body(
-        &mut self,
+    pub(super) fn body(
+        &self,
         candidate: &OrdinaryCandidate,
         camera: &camera::Camera,
-    ) -> Result<Self::Body, Fault> {
+    ) -> Result<super::RoomBody, Fault> {
         self.play_body_picture(candidate, camera.position())
     }
 
-    fn hud(&mut self, candidate: &OrdinaryCandidate) -> Result<play::HudSample, Fault> {
+    pub(super) fn hud(&self, candidate: &OrdinaryCandidate) -> Result<play::HudSample, Fault> {
         let hud = self.turn.hud;
         self.state.hud_frame(
             super::hud::HudTurn {
@@ -296,7 +314,10 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         )
     }
 
-    fn flight(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Quake, Fault> {
+    pub(super) fn flight(
+        &self,
+        candidate: &mut OrdinaryCandidate,
+    ) -> Result<effects::quake::State, Fault> {
         ridley::flyby_effects(
             &candidate.enemies,
             &mut candidate.movement,
@@ -305,7 +326,10 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         )
     }
 
-    fn reach(&mut self, candidate: &mut OrdinaryCandidate) -> Result<Self::Reach, Fault> {
+    pub(super) fn reach(
+        &self,
+        candidate: &mut OrdinaryCandidate,
+    ) -> Result<Option<ElevatorLock>, Fault> {
         self.state.late_shaft_turn(
             candidate,
             self.turn.inputs.liquid.start_slowdown,
@@ -313,16 +337,8 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         )
     }
 
-    fn quake_sample(&mut self, &quake: &Self::Quake) -> Offset {
-        effects::quake::drawn_offset(quake, Time::Running)
-    }
-
-    fn quake_advance(&mut self, quake: &mut Self::Quake) -> Result<Effects, Fault> {
-        quake::update(quake)
-    }
-
-    fn door(
-        &mut self,
+    pub(super) fn door(
+        &self,
         candidate: &OrdinaryCandidate,
         camera: &camera::Camera,
         hud: &HudState,

@@ -2,12 +2,11 @@
 
 mod passage_fixture;
 
-use core::convert::Infallible;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use hud::{FinishedFrames, FrameCount};
-use play::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork};
+use play::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn};
 use rooms::doors::{
     Arrival, ArrivalMusic, ArrivalPlacement, ContentsProgress, Door, Doors, EscapeRoute, FadeTime,
     Finishing, ItemVisibility, Passage, PassagePublication, PassageWork, Phase, Rules, Scene,
@@ -217,58 +216,10 @@ fn vectors() -> Result<VectorFile, String> {
     toml::from_str(&vector_file::read("room-work")?).map_err(|error| error.to_string())
 }
 
-struct ChosenTurn;
-
-impl RoomWork for ChosenTurn {
-    type Outcome = RoomTurn;
-    type Refusal = Infallible;
-
-    fn preparation(self) -> Result<RoomTurn, Infallible> {
-        Ok(RoomTurn::Preparation)
-    }
-
-    fn passage(self) -> Result<RoomTurn, Infallible> {
-        Ok(RoomTurn::Passage)
-    }
-
-    fn play(self) -> Result<RoomTurn, Infallible> {
-        Ok(RoomTurn::Play)
-    }
-}
-
-struct RefusedTurn;
-
-impl RoomWork for RefusedTurn {
-    type Outcome = Infallible;
-    type Refusal = RoomTurn;
-
-    fn preparation(self) -> Result<Infallible, RoomTurn> {
-        Err(RoomTurn::Preparation)
-    }
-
-    fn passage(self) -> Result<Infallible, RoomTurn> {
-        Err(RoomTurn::Passage)
-    }
-
-    fn play(self) -> Result<Infallible, RoomTurn> {
-        Err(RoomTurn::Play)
-    }
-}
-
 fn room_case(vector: &RoomVector) {
     let id = &vector.id;
     let turn = RoomTurn::of(vector.arriving, &vector.crossing.doors());
     assert_eq!(format!("{turn:?}"), vector.turn, "{id}: chosen turn");
-    assert_eq!(
-        turn.run(ChosenTurn),
-        Ok(turn),
-        "{id}: the port ran another turn"
-    );
-    assert_eq!(
-        turn.run(RefusedTurn),
-        Err(turn),
-        "{id}: the port's refusal was not returned"
-    );
 }
 
 #[test]
