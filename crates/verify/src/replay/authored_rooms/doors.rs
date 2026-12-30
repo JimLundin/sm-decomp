@@ -646,7 +646,7 @@ impl Progress {
                 let contacts = &stage.fresh.as_ref().unwrap().contacts;
                 DoorCase::check_contacts(&self.rooms, &fresh, contacts);
                 assert!(
-                    fresh.blocks.cells.ne(&self.live.blocks.cells),
+                    fresh.blocks.cells != self.live.blocks.cells,
                     "a fresh load differs from the live room"
                 );
                 fresh.restore(self.checkpoint.as_ref().unwrap()).unwrap();

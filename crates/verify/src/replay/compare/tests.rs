@@ -75,7 +75,7 @@ fn a_rejected_encoding_cannot_match_a_valid_empty_observation() {
         skipped: Option<u8>,
     }
 
-    let empty = Observation::encoded("picture", &()).unwrap();
+    let empty = Observation::encoded("picture", &[0_u8; 0]).unwrap();
     assert_eq!(empty.bytes, 0_u32.to_le_bytes());
     let refused = Projection {
         written: 1,

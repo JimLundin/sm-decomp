@@ -146,7 +146,10 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
         fields == baseline,
         "same observations with a different channel byte"
     );
-    assert!(Turn::is_same_room(&alternate, &run));
+    assert!(
+        Turn::room(&alternate) == Turn::room(&run),
+        "the alternate channel byte keeps the room"
+    );
 
     let mut faulty = with_changed_beam(before_fault);
     let _ = turn.fields(&mut faulty)?;
@@ -945,7 +948,7 @@ fn check_reloaded_staging(
 ) -> Result<(), Outcome> {
     let _ = turn.fields(reloaded)?;
     assert!(
-        super::rows::Turn::is_same_room(reloaded, run),
+        super::rows::Turn::room(reloaded) == super::rows::Turn::room(run),
         "restore preserved the staged source"
     );
     Ok(())

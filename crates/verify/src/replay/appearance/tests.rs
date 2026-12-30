@@ -317,8 +317,14 @@ fn crouching_frame(loaded: &AppearanceContent, original: &MountedFrame) -> Mount
         .frame(Step::FIRST)
         .unwrap()
         .clone();
-    assert!(replacement.picture.ne(&original.picture));
-    assert!(replacement.tiles.ne(&original.tiles));
+    assert!(
+        replacement.picture != original.picture,
+        "the crouching picture differs"
+    );
+    assert!(
+        replacement.tiles != original.tiles,
+        "the crouching tiles differ"
+    );
     replacement
 }
 

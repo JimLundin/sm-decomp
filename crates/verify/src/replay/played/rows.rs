@@ -117,6 +117,13 @@ pub(crate) struct Rows<'a> {
     pub(super) samples: BTreeMap<u64, Option<super::tests::Handoff>>,
 }
 
+#[derive(PartialEq)]
+pub(crate) struct RoomFacts<'run> {
+    production: &'run game::production::Production,
+    return_timing: &'run super::return_timing::ReturnTiming,
+    warning_picture: &'run super::warning::Picture,
+}
+
 pub(super) struct ReportSeed {
     pub(super) row: String,
     pub(super) start: u64,
@@ -289,9 +296,15 @@ impl Turn {
     }
 
     pub(crate) fn is_same_room(restored: &super::Run, live: &super::Run) -> bool {
-        restored.production == live.production
-            && restored.return_timing == live.return_timing
-            && restored.warning_picture == live.warning_picture
+        Self::room(restored) == Self::room(live)
+    }
+
+    pub(crate) const fn room<'run>(run: &'run super::Run<'_>) -> RoomFacts<'run> {
+        RoomFacts {
+            production: &run.production,
+            return_timing: &run.return_timing,
+            warning_picture: &run.warning_picture,
+        }
     }
 
     pub(crate) fn fields(

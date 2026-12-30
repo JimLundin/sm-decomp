@@ -182,10 +182,7 @@ fn check_switched_looks(
         .frame(look(STANDING))
         .unwrap()
         .clone();
-    assert!(
-        original.ne(&expected),
-        "standing and crouching station looks"
-    );
+    assert!(original != expected, "standing and crouching station looks");
     assert!(
         shown(&mounted.restore_from(saved).unwrap()) == expected,
         "mounted restore shows the replacement"
@@ -342,9 +339,9 @@ impl StationLooks {
         let base_video = &base.video.video;
         let other_video = &other.video.video;
         if cut == LOOK_CUT {
-            assert!(vram(base_video).ne(vram(other_video)), "station body tiles");
+            assert!(vram(base_video) != vram(other_video), "station body tiles");
             assert!(
-                base_video.memory.oam.ne(&other_video.memory.oam),
+                base_video.memory.oam != other_video.memory.oam,
                 "station picture"
             );
             let saved = self.switched.save().unwrap();
@@ -493,7 +490,7 @@ fn compare_look<'a>(
         "the returned run replays the recorded fields at cut {LOOK_CUT}"
     );
     assert!(
-        Turn::is_same_room(&returned, base),
+        Turn::room(&returned) == Turn::room(base),
         "return to base at cut {LOOK_CUT}"
     );
     Ok(PendingLook {
@@ -556,7 +553,7 @@ fn check_oam(
     let span = base_span.start..usize::from(expected.sprites.count());
     let expected_pieces = pieces(&expected.oam, span.clone());
     assert!(
-        expected_pieces.ne(&pieces(&live.video.video.batch.oam, base_span)),
+        expected_pieces != pieces(&live.video.video.batch.oam, base_span),
         "the replacement must change the Samus body"
     );
     assert_eq!(
@@ -663,7 +660,7 @@ fn check_vram(
 
     let expected = uploaded_video(live_before, expected_upload, base);
     assert!(
-        vram(&expected).ne(vram(base.video()?)),
+        vram(&expected) != vram(base.video()?),
         "the replacement must change Samus tiles"
     );
     let published = mounted.video()?;
