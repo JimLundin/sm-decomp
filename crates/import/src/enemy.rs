@@ -5,6 +5,9 @@ use data::id::SpeciesId;
 const SPECIES_BANK: u8 = 0xa0;
 const PLACEMENT_BYTES: usize = 0x10;
 const END_OF_POPULATION: u16 = 0xffff;
+const SPECIES_HEADER_WORDS: usize = 32;
+const FRONT_WORDS: usize = 26;
+const PROGRAM_WORDS: usize = 14;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SpeciesKey(pub u16);
@@ -122,23 +125,43 @@ pub struct Routines {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Species {
-    pub key: SpeciesKey,
-    pub tile_bytes: u16,
-    pub palette: RomAddress,
+pub struct SpeciesBody {
     pub health: u16,
     pub damage: u16,
     pub radius_x: u16,
     pub radius_y: u16,
-    pub ai_bank: u8,
+    pub parts: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpeciesTiles {
+    pub address: RomAddress,
+    pub layer: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpeciesGraphics {
+    pub tile_bytes: u16,
+    pub palette: RomAddress,
+    pub tiles: SpeciesTiles,
     pub hurt_flash: u8,
+    pub death_animation: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpeciesAi {
+    pub bank: u8,
+    pub routines: Routines,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Species {
+    pub key: SpeciesKey,
+    pub body: SpeciesBody,
+    pub graphics: SpeciesGraphics,
+    pub ai: SpeciesAi,
     pub cry: u16,
     pub boss: u16,
-    pub parts: u16,
-    pub routines: Routines,
-    pub death_animation: u16,
-    pub tiles: RomAddress,
-    pub layer: u8,
     pub drops: u16,
     pub vulnerabilities: u16,
     pub name: u16,
@@ -220,6 +243,55 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused>
 pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
     let read = Reader::new(rom, "enemy species header");
     let [
+        front @ ..,
+        _,
+        tiles_offset,
+        tiles_bank_and_layer,
+        drops,
+        vulnerabilities,
+        name,
+    ]: [u16; SPECIES_HEADER_WORDS] = read.word_array(key.address())?;
+    let [tiles_low, tiles_high] = tiles_offset.to_le_bytes();
+    let [tiles_bank, layer] = tiles_bank_and_layer.to_le_bytes();
+    let tiles = SpeciesTiles {
+        address: crate::rom::address_from_long([tiles_low, tiles_high, tiles_bank]),
+        layer,
+    };
+    let Front {
+        body,
+        graphics,
+        ai,
+        cry,
+        boss,
+    } = front_words(front, tiles);
+    Ok(Species {
+        key,
+        body,
+        graphics,
+        ai,
+        cry,
+        boss,
+        drops,
+        vulnerabilities,
+        name,
+    })
+}
+
+struct Front {
+    body: SpeciesBody,
+    graphics: SpeciesGraphics,
+    ai: SpeciesAi,
+    cry: u16,
+    boss: u16,
+}
+
+struct Program {
+    ai: SpeciesAi,
+    death_animation: u16,
+}
+
+fn front_words(words: [u16; FRONT_WORDS], tiles: SpeciesTiles) -> Front {
+    let [
         tile_bytes,
         palette,
         health,
@@ -232,6 +304,33 @@ pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
         init,
         parts,
         _,
+        routine_words @ ..,
+    ] = words;
+    let [bank, hurt_flash] = bank_and_flash.to_le_bytes();
+    let program = program_words(bank, init, routine_words);
+    Front {
+        body: SpeciesBody {
+            health,
+            damage,
+            radius_x,
+            radius_y,
+            parts,
+        },
+        graphics: SpeciesGraphics {
+            tile_bytes,
+            palette: RomAddress::new(bank, palette),
+            tiles,
+            hurt_flash,
+            death_animation: program.death_animation,
+        },
+        ai: program.ai,
+        cry,
+        boss,
+    }
+}
+
+fn program_words(bank: u8, init: u16, words: [u16; PROGRAM_WORDS]) -> Program {
+    let [
         main,
         grapple,
         hurt,
@@ -246,48 +345,25 @@ pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
         _,
         touch,
         shot,
-        _,
-        tiles_offset,
-        tiles_bank_and_layer,
-        drops,
-        vulnerabilities,
-        name,
-    ] = read.word_array(key.address())?;
-    let [ai_bank, hurt_flash] = bank_and_flash.to_le_bytes();
-    let [tiles_low, tiles_high] = tiles_offset.to_le_bytes();
-    let [tiles_bank, layer] = tiles_bank_and_layer.to_le_bytes();
-    let routine = |pointer| Routine(RomAddress::new(ai_bank, pointer));
-    Ok(Species {
-        key,
-        tile_bytes,
-        palette: RomAddress::new(ai_bank, palette),
-        health,
-        damage,
-        radius_x,
-        radius_y,
-        ai_bank,
-        hurt_flash,
-        cry,
-        boss,
-        parts,
-        routines: Routines {
-            init: routine(init),
-            main: routine(main),
-            grapple: routine(grapple),
-            hurt: routine(hurt),
-            frozen: routine(frozen),
-            time_frozen: routine(time_frozen),
-            power_bomb: routine(power_bomb),
-            touch: routine(touch),
-            shot: routine(shot),
+    ] = words;
+    let routine = |pointer| Routine(RomAddress::new(bank, pointer));
+    Program {
+        ai: SpeciesAi {
+            bank,
+            routines: Routines {
+                init: routine(init),
+                main: routine(main),
+                grapple: routine(grapple),
+                hurt: routine(hurt),
+                frozen: routine(frozen),
+                time_frozen: routine(time_frozen),
+                power_bomb: routine(power_bomb),
+                touch: routine(touch),
+                shot: routine(shot),
+            },
         },
         death_animation,
-        tiles: crate::rom::address_from_long([tiles_low, tiles_high, tiles_bank]),
-        layer,
-        drops,
-        vulnerabilities,
-        name,
-    })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

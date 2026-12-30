@@ -1,6 +1,7 @@
 use super::{
-    Behaviour, KnownSpecies, Lorom, MappedSpecies, Placement, RomAddress, Routine, SpeciesId,
-    SpeciesKey, SpeciesMap, SpeciesTable, population, species,
+    Behaviour, KnownSpecies, Lorom, MappedSpecies, Placement, RomAddress, Routine, Routines,
+    Species, SpeciesAi, SpeciesBody, SpeciesGraphics, SpeciesId, SpeciesKey, SpeciesMap,
+    SpeciesTable, SpeciesTiles, population, species,
 };
 use crate::rom::{TestPatch, blank_image};
 
@@ -75,34 +76,51 @@ fn a_population_decodes_to_its_terminator_and_quota() {
     );
 }
 
-fn check_header_routines(decoded: &super::Species) {
-    assert_eq!(
-        decoded.routines.init,
-        Routine(RomAddress::new(0xa8, 0x8012))
-    );
-    assert_eq!(decoded.parts, 0x8014);
-    assert_eq!(
-        decoded.routines.main,
-        Routine(RomAddress::new(0xa8, 0x8018))
-    );
-    assert_eq!(
-        decoded.routines.frozen,
-        Routine(RomAddress::new(0xa8, 0x801e))
-    );
-    assert_eq!(decoded.death_animation, 0x8022);
-    assert_eq!(
-        decoded.routines.power_bomb,
-        Routine(RomAddress::new(0xa8, 0x8028))
-    );
-    assert_eq!(
-        decoded.routines.touch,
-        Routine(RomAddress::new(0xa8, 0x8030))
-    );
-    assert_eq!(
-        decoded.routines.shot,
-        Routine(RomAddress::new(0xa8, 0x8032))
-    );
+const fn header_routine(offset: u16) -> Routine {
+    Routine(RomAddress::new(0xa8, offset))
 }
+
+const HEADER_ROUTINES: Routines = Routines {
+    init: header_routine(0x8012),
+    main: header_routine(0x8018),
+    grapple: header_routine(0x801a),
+    hurt: header_routine(0x801c),
+    frozen: header_routine(0x801e),
+    time_frozen: header_routine(0x8020),
+    power_bomb: header_routine(0x8028),
+    touch: header_routine(0x8030),
+    shot: header_routine(0x8032),
+};
+
+const HEADER_SPECIES: Species = Species {
+    key: SpeciesKey::MORPH_BALL_EYE,
+    body: SpeciesBody {
+        health: 0x8004,
+        damage: 0x8006,
+        radius_x: 0x8008,
+        radius_y: 0x800a,
+        parts: 0x8014,
+    },
+    graphics: SpeciesGraphics {
+        tile_bytes: 0x8000,
+        palette: RomAddress::new(0xa8, 0x8002),
+        tiles: SpeciesTiles {
+            address: RomAddress::new(0x9a, 0xb100),
+            layer: 0x02,
+        },
+        hurt_flash: 0x05,
+        death_animation: 0x8022,
+    },
+    ai: SpeciesAi {
+        bank: 0xa8,
+        routines: HEADER_ROUTINES,
+    },
+    cry: 0x800e,
+    boss: 0x8010,
+    drops: 0x803a,
+    vulnerabilities: 0x803c,
+    name: 0x803e,
+};
 
 #[test]
 fn a_species_header_decodes_each_field_at_its_offset() {
@@ -118,21 +136,9 @@ fn a_species_header_decodes_each_field_at_its_offset() {
             put(0xa0, 0xe6f8, &[0x02]),
         ],
     );
-    let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
-    assert_eq!(decoded.tile_bytes, 0x8000);
-    assert_eq!(decoded.palette, RomAddress::new(0xa8, 0x8002));
-    assert_eq!(decoded.health, 0x8004);
-    assert_eq!(decoded.damage, 0x8006);
-    assert_eq!((decoded.radius_x, decoded.radius_y), (0x8008, 0x800a));
-    assert_eq!((decoded.ai_bank, decoded.hurt_flash), (0xa8, 0x05));
-    assert_eq!(decoded.cry, 0x800e);
-    assert_eq!(decoded.boss, 0x8010);
-    check_header_routines(&decoded);
-    assert_eq!(decoded.tiles, RomAddress::new(0x9a, 0xb100));
-    assert_eq!(decoded.layer, 0x02);
     assert_eq!(
-        (decoded.drops, decoded.vulnerabilities, decoded.name),
-        (0x803a, 0x803c, 0x803e)
+        species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE),
+        Ok(HEADER_SPECIES)
     );
 }
 
@@ -154,17 +160,27 @@ fn the_species_map_gives_dense_ids_in_load_order() {
 fn check_room_species(rom: Lorom<'_>) {
     let table = SpeciesTable::load(rom, SpeciesMap::slice_zero()).unwrap();
     let eye = table.get(SpeciesId(0)).unwrap();
-    assert_eq!((eye.ai_bank, eye.parts, eye.health), (0xa8, 2, 0x14));
-    assert_eq!((eye.tiles, eye.layer), (RomAddress::new(0xb1, 0x9a00), 5));
+    assert_eq!(
+        (eye.ai.bank, eye.body.parts, eye.body.health),
+        (0xa8, 2, 0x14)
+    );
+    assert_eq!(
+        (eye.graphics.tiles.address, eye.graphics.tiles.layer),
+        (RomAddress::new(0xb1, 0x9a00), 5)
+    );
     let elevator = table.get(SpeciesId(1)).unwrap();
     assert_eq!(
-        (elevator.ai_bank, elevator.radius_x, elevator.radius_y),
+        (
+            elevator.ai.bank,
+            elevator.body.radius_x,
+            elevator.body.radius_y
+        ),
         (0xa3, 0x10, 0x08)
     );
-    assert_eq!(elevator.layer, 5);
+    assert_eq!(elevator.graphics.tiles.layer, 5);
     let face = table.get(SpeciesId(2)).unwrap();
     assert_eq!(
-        (face.ai_bank, face.palette),
+        (face.ai.bank, face.graphics.palette),
         (0xa8, RomAddress::new(0xa8, 0xe7ac))
     );
 }
