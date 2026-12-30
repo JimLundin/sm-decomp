@@ -395,11 +395,17 @@ pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> DrawnPie
     }
 }
 
+#[derive(Clone, Copy)]
+struct Looks<'art> {
+    art: &'art RidleyArt,
+    names: &'art [&'art str],
+}
+
 fn drawn_rows(
     requests: &[SpriteDrawRequest],
-    (start, writes): (usize, &[SpritePlacedPiece]),
-    art: &RidleyArt,
-    names: &[&str],
+    start: usize,
+    writes: &[SpritePlacedPiece],
+    Looks { art, names }: Looks<'_>,
 ) -> Vec<DrawRow> {
     let figures = figure_names();
     requests
@@ -682,12 +688,13 @@ impl PictureVector {
         let body_start = early.requests().len();
         let late_start = body_start.strict_add(body.requests.len());
         let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
+        let looks = Looks { art, names };
         PictureAfter {
-            early: drawn_rows(early.requests(), (0, &frame.writes), art, names),
+            early: drawn_rows(early.requests(), 0, &frame.writes, looks),
             body: picture
                 .body
                 .map(|shown| body_row(shown, &frame.writes, &body_requests, names)),
-            late: drawn_rows(late.requests(), (late_start, &frame.writes), art, names),
+            late: drawn_rows(late.requests(), late_start, &frame.writes, looks),
             body_shake,
             colours: None,
         }
