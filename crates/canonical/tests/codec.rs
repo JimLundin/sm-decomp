@@ -151,7 +151,7 @@ fn identity_encodes_collection_lengths() {
 
     let value = Collections {
         text: "a",
-        units: Vec::from([()]),
+        units: vec![()],
         map: BTreeMap::from([(3_u8, 4_u8)]),
     };
     let expected = [

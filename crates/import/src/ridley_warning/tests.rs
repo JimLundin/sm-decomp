@@ -63,14 +63,7 @@ fn checked_warning_imports_from_the_cartridge() {
         assert_eq!(hold.get(), if index == 0 { 1 } else { 3 });
         if let WarningEnglishCell::Letter { stroke, .. } = shows {
             printed += 1;
-            assert_eq!(
-                *stroke,
-                if printed % 2 == 0 {
-                    WarningStroke::Offered
-                } else {
-                    WarningStroke::Silent
-                }
-            );
+            assert_eq!(*stroke, stroke_after(printed));
         }
     }
     assert_eq!(printed, 54);
@@ -87,6 +80,14 @@ fn checked_warning_imports_from_the_cartridge() {
     );
 }
 
+const fn stroke_after(printed: usize) -> WarningStroke {
+    if printed.is_multiple_of(2) {
+        WarningStroke::Offered
+    } else {
+        WarningStroke::Silent
+    }
+}
+
 fn first_row_letter(column: usize, glyph: Option<Cell>) -> Letter {
     Letter {
         glyph,
@@ -99,6 +100,7 @@ fn first_row_letter(column: usize, glyph: Option<Cell>) -> Letter {
 
 #[test]
 fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
+    use WarningStroke::{Offered, Silent};
     let read = Reader::new(Lorom::new(&[]), "warning pace");
     let glyph = english_glyph(read, b'A').unwrap();
     let letters = Vec::from_iter(
@@ -110,11 +112,7 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     let english = program(read, letters.clone(), 4).unwrap();
     let [
         Step::Show {
-            shows:
-                WarningEnglishCell::Letter {
-                    stroke: WarningStroke::Silent,
-                    ..
-                },
+            shows: WarningEnglishCell::Letter { stroke: Silent, .. },
             ..
         },
         Step::Show {
@@ -122,11 +120,9 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
             hold: space,
         },
         Step::Show {
-            shows:
-                WarningEnglishCell::Letter {
-                    stroke: WarningStroke::Offered,
-                    ..
-                },
+            shows: WarningEnglishCell::Letter {
+                stroke: Offered, ..
+            },
             hold: letter,
         },
         Step::End,

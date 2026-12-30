@@ -124,6 +124,16 @@ pub(crate) struct RoomFacts<'run> {
     warning_picture: &'run super::warning::Picture,
 }
 
+impl super::Run<'_> {
+    pub(crate) const fn room(&self) -> RoomFacts<'_> {
+        RoomFacts {
+            production: &self.production,
+            return_timing: &self.return_timing,
+            warning_picture: &self.warning_picture,
+        }
+    }
+}
+
 pub(super) struct ReportSeed {
     pub(super) row: String,
     pub(super) start: u64,
@@ -296,15 +306,7 @@ impl Turn {
     }
 
     pub(crate) fn is_same_room(restored: &super::Run, live: &super::Run) -> bool {
-        Self::room(restored) == Self::room(live)
-    }
-
-    pub(crate) const fn room<'run>(run: &'run super::Run<'_>) -> RoomFacts<'run> {
-        RoomFacts {
-            production: &run.production,
-            return_timing: &run.return_timing,
-            warning_picture: &run.warning_picture,
-        }
+        restored.room() == live.room()
     }
 
     pub(crate) fn fields(
