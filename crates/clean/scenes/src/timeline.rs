@@ -279,14 +279,22 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         }
     }
 
+    fn row_before(&self, index: StepIndex) -> Option<&TimelineRow<T>> {
+        let StepIndex(ordinal) = index;
+        if self.start == before(index) {
+            self.rows.get(ordinal)
+        } else {
+            None
+        }
+    }
+
     fn current_row(&self) -> Option<&TimelineRow<T>> {
         let row_at = |StepIndex(ordinal)| self.rows.get(ordinal);
         match self.start.at {
-            At::Before(index) if self.start == before(index) => row_at(index),
+            At::Before(index) => self.row_before(index),
             At::On(index) => row_at(index).filter(
                 |row| matches!(row, TimelineRow::Hold(hold) if hold.remaining(index, self.start).is_some()),
             ),
-            At::Before(_) => None,
         }
     }
 

@@ -573,13 +573,15 @@ fn every_vector_passes() {
 #[test]
 fn a_continued_vector_starts_where_its_previous_frame_ended() {
     let vectors = vectors();
-    let mut by_name = std::collections::BTreeMap::new();
-    for vector in &vectors {
+    let by_name: std::collections::BTreeMap<_, _> = vectors
+        .iter()
+        .enumerate()
+        .map(|(index, vector)| (&vector.id, index))
+        .collect();
+    for (index, vector) in vectors.iter().enumerate() {
         assert_eq!(
-            by_name
-                .insert(&vector.id, vector)
-                .map(|previous| &previous.id),
-            None,
+            by_name.get(&vector.id),
+            Some(&index),
             "duplicate arrival vector {}",
             vector.id.as_str()
         );
@@ -588,7 +590,10 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
         .iter()
         .filter_map(|vector| Some((vector, vector.continues.as_ref()?)))
     {
-        let previous_row = by_name.get(previous).expect("unknown preceding vector");
+        let previous_row = by_name
+            .get(previous)
+            .and_then(|&index| vectors.get(index))
+            .expect("unknown preceding vector");
         assert_eq!(
             previous_row.after.state(),
             vector.before.unwrap().state(),

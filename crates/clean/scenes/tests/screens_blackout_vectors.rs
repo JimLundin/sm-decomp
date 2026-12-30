@@ -25,6 +25,7 @@ const INVENTED_TIME: u32 = 4_321;
 const INVENTED_ENERGY: u16 = 99;
 const PUBLISHED_COLOURS: Colour = Colour::new(1).unwrap();
 const BLANK: u8 = 0;
+const FULL_LIGHT: u8 = Level::FULL.get();
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -342,13 +343,13 @@ fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
 
 fn state(before: &Snapshot) -> BlackoutState {
     let phase = phase(before);
-    let lit = before.light.unwrap_or(Level::FULL.get());
+    let lit = before.light.unwrap_or(FULL_LIGHT);
     BlackoutState {
         phase,
         light: light(lit),
         published: BlackoutPicture {
             light: light(before.published_light.unwrap_or(lit)),
-            timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
+            timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or_default()),
         },
         pass: pass(before, phase),
         timer: BlackoutTimer {
@@ -396,7 +397,13 @@ const fn request_name(request: &Request) -> Option<Event> {
             change: MusicChange::Silence,
             delay,
             admission: MusicAdmission::DropAtSeven,
-        }) if delay.get() == 8 => Some(Event::StopMusic),
+        }) => {
+            if delay.get() == 8 {
+                Some(Event::StopMusic)
+            } else {
+                Some(Event::Music)
+            }
+        }
         Request::Music(_) => Some(Event::Music),
         Request::Effect(EffectOffer {
             cue: CueId::SamusSilence,
@@ -458,7 +465,7 @@ fn reported_reach(input: &Input) -> ElevatorReach {
 
 fn prepared(input: &Input) -> PreparedPicture {
     PreparedPicture {
-        timer_sprites: sprites(input.prepared_timer_pieces.as_deref().unwrap_or(&[])),
+        timer_sprites: sprites(input.prepared_timer_pieces.as_deref().unwrap_or_default()),
     }
 }
 

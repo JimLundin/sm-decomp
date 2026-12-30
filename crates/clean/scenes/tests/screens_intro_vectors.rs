@@ -24,6 +24,7 @@ use types::Pair;
 use types::program::{At, Cursor, Frames, Program, Times};
 
 const BABY_X: u16 = 112;
+const FULL_LIGHT: u8 = Level::FULL.get();
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -351,7 +352,7 @@ fn build(part: &Part) -> IntroState {
         brightness: part
             .screen
             .unwrap_or(ScreenRow::Shown)
-            .at(Level::new(part.level.unwrap_or(Level::FULL.get())).unwrap()),
+            .at(Level::new(part.level.unwrap_or(FULL_LIGHT)).unwrap()),
         fade: FadeCount::new(part.count.unwrap_or(0)).unwrap(),
     }
 }
