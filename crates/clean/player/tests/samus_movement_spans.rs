@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 use player::movement::{MovementFrame, MovementRules, Outcome, Refused, Samus, Unmoved};
-use player::pose::Sprite;
+use player::pose::{Pose, Sprite};
 use types::{
     Block, Buttons, Cell, Facing, GridCell, Hitbox, Pair, Parity, Position, Radius, Set, Span,
     SpanCell, SpanLength, Way, World,
@@ -85,7 +85,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
-        cannon_heading: &|_| None,
+        cannon_heading: &no_cannon_heading,
     };
     let rules = MovementRules::default();
     let moves = samus.moves(player::movement::MovementTurn::new(
@@ -114,4 +114,8 @@ fn a_span_of_4096_cells_costs_the_cells_she_reads() {
     assert_ne!(row, None, "she reads no whole row: {refused:?}");
     let read = first_step(&SolidRoom { one_cell_row: row });
     assert_eq!(read.as_ref().err(), None, "{read:?}");
+}
+
+const fn no_cannon_heading(_: Pose) -> Option<types::weapons::FiringDirection> {
+    None
 }

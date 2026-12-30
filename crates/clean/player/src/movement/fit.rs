@@ -74,29 +74,30 @@ impl Samus {
             return Ok(Fitted::Taken);
         };
         let enemies = self.rooms(growth, Probe::Enemies, t)?;
-        if let Clearance::Shifts(far) = enemies.clearance(growth)
-            && self
-                .look(
-                    Bounds {
-                        at: self.position,
-                        r: t.radius(chosen),
-                    }
-                    .vertical(px(far), Probe::Enemies),
-                    t,
-                )?
-                .is_some()
-        {
+        let enemy_stop = match enemies.clearance(growth) {
+            Clearance::Shifts(far) => self.look(
+                Bounds {
+                    at: self.position,
+                    r: t.radius(chosen),
+                }
+                .vertical(px(far), Probe::Enemies),
+                t,
+            )?,
+            Clearance::Clear | Clearance::Blocked => None,
+        };
+        if enemy_stop.is_some() {
             return Ok(Fitted::Refused);
         }
         let blocks = self.rooms(growth, Probe::Blocks, t)?;
-        if let Clearance::Shifts(far) = blocks.clearance(growth)
-            && self
-                .look(self.bounds(t).vertical(px(far), Probe::Blocks), t)?
-                .is_some()
-        {
-            Ok(Fitted::Refused)
-        } else {
-            Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t))
+        let block_stop = match blocks.clearance(growth) {
+            Clearance::Shifts(far) => {
+                self.look(self.bounds(t).vertical(px(far), Probe::Blocks), t)?
+            }
+            Clearance::Clear | Clearance::Blocked => None,
+        };
+        match block_stop {
+            Some(_) => Ok(Fitted::Refused),
+            None => Ok(self.settle(blocks.or(enemies).clearance(growth), old.y, t)),
         }
     }
 
