@@ -166,12 +166,11 @@ impl Running {
 
     const fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
         use actors::warning::WarningTurnMode;
-        if let (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) =
-            (self.presence, timing.work_begun)
-        {
-            WarningTurnMode::Playing
-        } else {
-            WarningTurnMode::Held
+        match (self.presence, timing.work_begun) {
+            (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) => {
+                WarningTurnMode::Playing
+            }
+            _ => WarningTurnMode::Held,
         }
     }
 }

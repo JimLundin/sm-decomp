@@ -39,17 +39,13 @@ fn missile_content(art: &projectile::IntroMissile) -> Result<projectiles::Missil
             .enumerate()
             .map(|(index, frame)| exhaust_frame(index, frame)),
     )?;
+    let flight = projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?;
+    let impact = projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?;
     Ok(projectiles::MissileContent {
         damage: art.damage,
         clips: BTreeMap::from([
-            (
-                projectiles::ClipId::CinematicMissileFlight,
-                projectile_clip(&art.flight, &art.sheet, |_| Ok(Some(exhaust_id)))?,
-            ),
-            (
-                projectiles::ClipId::CinematicMissileImpact,
-                projectile_clip(&art.impact, &art.sheet, |_| Ok(None))?,
-            ),
+            (projectiles::ClipId::CinematicMissileFlight, flight),
+            (projectiles::ClipId::CinematicMissileImpact, impact),
         ]),
         flight_clip,
         impact_clip,
