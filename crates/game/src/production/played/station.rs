@@ -572,26 +572,22 @@ impl Population<'_> {
         owners: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
-        let content = self.content;
         let station = &room.station;
         let passage = running.passage();
         let start = self.frame_start(position, passage.her, owners.random.number.word());
         let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
         let warning = self.turn_warning(running)?;
-        let inputs = turn_inputs(
-            &self,
-            ridley.as_ref(),
-            warning.as_ref(),
-            ContactDraw {
-                contact: running.contact,
-                drawn: owners.random.number.next_draw().word(),
-            },
-        )?;
+        let draw = ContactDraw {
+            contact: running.contact,
+            drawn: owners.random.number.next_draw().word(),
+        };
+        let inputs = turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)?;
         let population = self.population_turn(ScopedFrameStart { start, scope }, inputs)?;
         let frame = &population.station;
         owners.resume_random(shared_random::RandomNumber(frame.random));
         let quake = followed_quake(room, frame)?;
         let overlay = population.overlay;
+        let content = self.content;
         let shaft = advanced_shaft(room, overlay, content)?;
         show_colours(&population, warning.as_ref(), content, &mut owners.palette)?;
         Enemies {
