@@ -10,8 +10,8 @@ use hud::{
 };
 use play::{
     ContactGeometry, EarlyMiniMap, OrdinarySoundOffers, OwnerCandidate, PassageRoomSound,
-    PopulationEncounter, PopulationReceipt, RoomSound, RoomSoundReport, Running, RunningCut,
-    ScheduledTurn,
+    PopulationEncounter, PopulationOffer, PopulationReceipt, RoomSound, RoomSoundReport, Running,
+    RunningCut, ScheduledTurn,
 };
 use player::appearance::{
     Animation, Appearance, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
@@ -483,7 +483,21 @@ fn boost_rules(row: &RoomOrderVector) -> AppearanceRules {
     }
 }
 
-fn scheduled_player<T>(row: &RoomOrderVector, start: &PlayerStart, player: T) -> ScheduledTurn<T> {
+type ActorsTurned = Result<PopulationReceipt<(), super::ActorPicture>, Infallible>;
+
+fn admitted_actors<T: FnOnce(PopulationOffer, &mut ()) -> ActorsTurned>(
+    actors: T,
+) -> ScheduledTurn<T> {
+    ScheduledTurn::Admitted(actors)
+}
+
+type MotionTurned = Result<Running, Unplayed<tilemap::MotionRefusal>>;
+
+fn scheduled_player<T: FnOnce(&PopulationEncounter, &mut EffectBatch) -> MotionTurned>(
+    row: &RoomOrderVector,
+    start: &PlayerStart,
+    player: T,
+) -> ScheduledTurn<T> {
     match start {
         PlayerStart::FallingSpin | PlayerStart::FallingRun => {
             assert_ne!(row.player_held, super::PlayerWork::Held);
@@ -515,22 +529,16 @@ fn run_cut(
         inputs,
     };
     let cut = RunningCut {
-        population: ScheduledTurn::Admitted(|_, (): &mut ()| {
-            Ok::<_, Infallible>(
-                ActorOffers {
-                    sounds: actors,
-                    drawing: row.discard_picture,
-                }
-                .turn(),
-            )
+        population: admitted_actors(|_, _| {
+            Ok(ActorOffers {
+                sounds: actors,
+                drawing: row.discard_picture,
+            }
+            .turn())
         }),
-        player: scheduled_player(
-            row,
-            &start,
-            |encounter: &PopulationEncounter, batch: &mut EffectBatch| {
-                player.turn(encounter, batch)
-            },
-        ),
+        player: scheduled_player(row, &start, |encounter, batch| {
+            player.turn(encounter, batch)
+        }),
         start: position,
         contact_geometry: ContactGeometry::Available,
     }
