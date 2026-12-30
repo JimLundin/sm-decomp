@@ -222,6 +222,11 @@ impl OwnerInputs {
     }
 }
 
+struct ContactDraw {
+    contact: Option<Her>,
+    drawn: u16,
+}
+
 struct EnemyVisit {
     running: Running,
     position: Position,
@@ -508,6 +513,68 @@ impl Population<'_> {
             .transpose()
     }
 
+    fn population_turn(
+        &self,
+        start: ScopedFrameStart,
+        inputs: TurnInputs<'_>,
+    ) -> Result<PopulationFrame, Fault> {
+        let station = &self.state.station;
+        take_population_turn(&station.actors, &station.supplementary, start, inputs)
+            .ok_or(Fault::Actor(ActorFault::STATION_STATE))
+    }
+
+    fn turn_warning(&self, running: Running) -> Result<Option<warning::Output>, Fault> {
+        self.state
+            .station
+            .actors
+            .warning_for_turn()
+            .map(|state| self.run_warning(state, running.warning_mode(self.timing)))
+            .transpose()
+    }
+
+    fn frame_start(&self, position: Position, presence: HerPresence, random: u16) -> FrameStart {
+        let QuakeDuration(shake_frames_left) = self.state.quake.remaining();
+        FrameStart {
+            her: Pair {
+                x: position.x.pixel(),
+                y: position.y.pixel(),
+            },
+            presence,
+            progress: progress_at(self.state.station.stage, self.progress),
+            shake_frames_left,
+            random,
+        }
+    }
+
+    fn turn_inputs<'r>(
+        &'r self,
+        ridley: Option<&'r RidleyRun>,
+        warning: Option<&warning::Output>,
+        ContactDraw { contact, drawn }: ContactDraw,
+    ) -> Result<TurnInputs<'r>, Fault> {
+        let room = self.state;
+        let content = self.content;
+        Ok(TurnInputs {
+            ridley,
+            ridley_content: &content.ridley,
+            door_program: &content.door_program,
+            vent_content: &content.vent_content,
+            overlay_program: &content.overlay_program,
+            owners: content.ceres_colours.owners,
+            warning: warning.map(warning_turn),
+            lights: room.shaft_lights(self.clock)?,
+            camera: room.vent_camera(),
+            contact,
+            view: room
+                .station
+                .escape_shaft
+                .as_ref()
+                .map(|shaft| shaft.rotation.view),
+            drawn,
+            rules: self.rules.ceres,
+        })
+    }
+
     fn enemies(
         self,
         EnemyVisit {
@@ -518,78 +585,26 @@ impl Population<'_> {
         owners: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
-        let clock = self.clock;
         let content = self.content;
         let station = &room.station;
         let passage = running.passage();
-        let QuakeDuration(shake_frames_left) = room.quake.remaining();
-        let start = FrameStart {
-            her: Pair {
-                x: position.x.pixel(),
-                y: position.y.pixel(),
-            },
-            presence: passage.her,
-            progress: progress_at(station.stage, self.progress),
-            shake_frames_left,
-            random: owners.random.number.word(),
-        };
+        let start = self.frame_start(position, passage.her, owners.random.number.word());
         let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
-        let warning = station
-            .actors
-            .warning_for_turn()
-            .map(|state| self.run_warning(state, running.warning_mode(self.timing)))
-            .transpose()?;
-        let inputs = TurnInputs {
-            ridley: ridley.as_ref(),
-            ridley_content: &content.ridley,
-            door_program: &content.door_program,
-            vent_content: &content.vent_content,
-            overlay_program: &content.overlay_program,
-            owners: content.ceres_colours.owners,
-            warning: warning
-                .as_ref()
-                .map(|output| actors::population::WarningTurn {
-                    state: output.state,
-                    defeat: output.activation.map(|activation| activation.defeat),
-                    glow: if output.glow.is_empty() {
-                        WarningGlowUpdate::Keep
-                    } else {
-                        WarningGlowUpdate::Publish
-                    },
-                    sound: output.stroke,
-                }),
-            lights: room.shaft_lights(clock)?,
-            camera: room.vent_camera(),
-            contact: running.contact,
-            view: station
-                .escape_shaft
-                .as_ref()
-                .map(|shaft| shaft.rotation.view),
-            drawn: owners.random.number.next_draw().word(),
-            rules: self.rules.ceres,
-        };
-        let population = take_population_turn(
-            &station.actors,
-            &station.supplementary,
-            ScopedFrameStart { start, scope },
-            inputs,
-        )
-        .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+        let warning = self.turn_warning(running)?;
+        let inputs = self.turn_inputs(
+            ridley.as_ref(),
+            warning.as_ref(),
+            ContactDraw {
+                contact: running.contact,
+                drawn: owners.random.number.next_draw().word(),
+            },
+        )?;
+        let population = self.population_turn(ScopedFrameStart { start, scope }, inputs)?;
         let frame = &population.station;
         owners.resume_random(shared_random::RandomNumber(frame.random));
-        let mut quake = room.quake;
-        if let Some(under_way) = frame.shake {
-            effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start)?);
-        }
-        let mut shaft = station.escape_shaft.clone();
+        let quake = followed_quake(room, frame)?;
         let overlay = population.overlay;
-        if let Some(current) = &mut shaft {
-            current.advance_effects(
-                overlay.and_then(|turn| turn.burst),
-                room.vent_camera(),
-                content.shaft_burst_art.as_ref(),
-            )?;
-        }
+        let shaft = advanced_shaft(room, overlay, content)?;
         show_colours(&population, warning.as_ref(), content, &mut owners.palette)?;
         Enemies {
             ridley,
@@ -600,6 +615,46 @@ impl Population<'_> {
         }
         .receipt(population)
     }
+}
+
+fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
+    actors::population::WarningTurn {
+        state: output.state,
+        defeat: output.activation.map(|activation| activation.defeat),
+        glow: if output.glow.is_empty() {
+            WarningGlowUpdate::Keep
+        } else {
+            WarningGlowUpdate::Publish
+        },
+        sound: output.stroke,
+    }
+}
+
+fn followed_quake(
+    room: &super::State,
+    frame: &ActorsFrame,
+) -> Result<effects::quake::State, Fault> {
+    let mut quake = room.quake;
+    if let Some(under_way) = frame.shake {
+        effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start)?);
+    }
+    Ok(quake)
+}
+
+fn advanced_shaft(
+    room: &super::State,
+    overlay: Option<OverlayTurn>,
+    content: &Content,
+) -> Result<Option<shaft::EscapeShaft>, Fault> {
+    let mut shaft = room.station.escape_shaft.clone();
+    if let Some(current) = &mut shaft {
+        current.advance_effects(
+            overlay.and_then(|turn| turn.burst),
+            room.vent_camera(),
+            content.shaft_burst_art.as_ref(),
+        )?;
+    }
+    Ok(shaft)
 }
 
 fn show_colours(
