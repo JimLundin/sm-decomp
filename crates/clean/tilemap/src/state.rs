@@ -514,16 +514,7 @@ fn answer_meeting(
             Some((key, reaction)) => rules.families[reaction.family]
                 .response(touching.contact, body)
                 .answer(body, |start| {
-                    start_reaction(
-                        places,
-                        tile,
-                        Starting {
-                            key,
-                            reaction,
-                            target: touching.target(),
-                        },
-                        start,
-                    )
+                    Starting::of(key, reaction, touching).run(places, tile, start)
                 }),
             None => Answer::by_body(body),
         },
@@ -537,20 +528,30 @@ struct Starting<'content> {
     target: ReactingCell,
 }
 
-fn start_reaction(
-    places: &mut Places,
-    tile: &mut RoomCell,
-    Starting {
-        key,
-        reaction,
-        target,
-    }: Starting,
-    start: Start,
-) -> Answer {
-    let body = target.kind.body;
-    let running = Running::started(key, reaction, start, target);
-    let change = places.start_running(running, start.change);
-    restyled(change, tile, body, reaction.whole_look)
+impl<'content> Starting<'content> {
+    const fn of(
+        key: &'content ReactionName,
+        reaction: &'content Reaction,
+        touching: Touching,
+    ) -> Self {
+        Self {
+            key,
+            reaction,
+            target: touching.target(),
+        }
+    }
+
+    fn run(self, places: &mut Places, tile: &mut RoomCell, start: Start) -> Answer {
+        let Self {
+            key,
+            reaction,
+            target,
+        } = self;
+        let body = target.kind.body;
+        let running = Running::started(key, reaction, start, target);
+        let change = places.start_running(running, start.change);
+        restyled(change, tile, body, reaction.whole_look)
+    }
 }
 
 const fn restyled(

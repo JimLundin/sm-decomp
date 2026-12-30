@@ -64,14 +64,12 @@ impl Capture {
 
 fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<EnumMap<Area, ExploredCells>> {
     let mut maps = blank_maps();
-    for (region, bytes) in AREAS.into_iter().zip(
-        crate::source::EXPLORED_MAPS
-            .read(&record.wram)
-            .ok()?
-            .as_chunks::<MAP_BYTES>()
-            .0
-            .first_chunk::<{ AREAS.len() }>()?,
-    ) {
+    let (explored, _) = crate::source::EXPLORED_MAPS
+        .read(&record.wram)
+        .ok()?
+        .as_chunks::<MAP_BYTES>();
+    let regions: &[[u8; MAP_BYTES]; AREAS.len()] = explored.first_chunk()?;
+    for (region, bytes) in AREAS.into_iter().zip(regions) {
         maps[region].as_mut_slice().copy_from_slice(bytes);
     }
     Some(maps)

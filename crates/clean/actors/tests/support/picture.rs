@@ -491,20 +491,21 @@ fn wing_figures(
 }
 
 fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
-    let figure = |wanted| picture_figure(vector, names, wanted);
     RidleyArt {
         tips: core::array::from_fn(|look| {
-            figure(PictureFigure::Tip(
-                TailTipLook::new(u8::try_from(look).unwrap()).unwrap(),
-            ))
+            picture_figure(
+                vector,
+                names,
+                PictureFigure::Tip(TailTipLook::new(u8::try_from(look).unwrap()).unwrap()),
+            )
         }),
-        links: EnumMap::from_fn(|link| figure(PictureFigure::Link(link))),
+        links: EnumMap::from_fn(|link| picture_figure(vector, names, PictureFigure::Link(link))),
         wings: WingFigures {
             left: wing_figures(Side::Left, |wanted| picture_figure(vector, names, wanted)),
             right: wing_figures(Side::Right, |wanted| picture_figure(vector, names, wanted)),
         },
-        babies: EnumMap::from_fn(|look| figure(PictureFigure::Baby(look))),
-        door: figure(PictureFigure::Door),
+        babies: EnumMap::from_fn(|look| picture_figure(vector, names, PictureFigure::Baby(look))),
+        door: picture_figure(vector, names, PictureFigure::Door),
         bodies: EnumMap::from_fn(|look| body_parts(vector, names, look)),
         body_reactions: None,
     }
