@@ -1,12 +1,12 @@
-use super::{Discovery, DiscoveryOrder, DiscoveryState, Frame};
+use super::{Discovery, DiscoveryFault, DiscoveryOrder, DiscoveryState, Frame};
 use crate::production::{AdmissionFault, Production, Rules, SceneContent, SceneFrame};
 use crate::{IntroState, ModeState};
-use data::assets::discovery::Scene;
+use data::assets::discovery::{PictureFault, Scene};
 use data::spritemap::{Spritemap, SpritemapEntry};
 use flow::modes::OpeningMusicState;
 use scenes::discovery::scene::{
-    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, ShellPictures,
-    SpriteRef, Track,
+    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, SceneFault,
+    ShellPictures, SpriteRef, Track,
 };
 use scenes::discovery::state::{
     Cohort, Coord, DropletStage, Egg, FlyingFragment, MOST_DROPLETS, MOST_FRAGMENTS, Offset,
@@ -165,8 +165,8 @@ fn discovery_admits_only_usable_referenced_art() {
     );
     let mut spent_elsewhere = with_spent_drawing(art, DrawingRef(1));
     assert_eq!(
-        Discovery::new(spent_elsewhere.clone()),
-        Err("discovery picture")
+        refusal(spent_elsewhere.clone()),
+        Some(PictureFault::Drawing.into())
     );
     let empty = spent_elsewhere.art.last_mut().unwrap();
     empty
@@ -183,7 +183,7 @@ fn discovery_admits_only_usable_referenced_art() {
         .unwrap()
         .entries
         .push(SpritemapEntry::default());
-    assert_eq!(Discovery::new(spent_elsewhere), Err("discovery picture"));
+    assert_eq!(refusal(spent_elsewhere), Some(PictureFault::Drawing.into()));
 
     let bad_palette = scene_with_shell(ShellPictures {
         closed: SpriteRef {
@@ -192,17 +192,17 @@ fn discovery_admits_only_usable_referenced_art() {
         },
         ..shell()
     });
-    assert_eq!(Discovery::new(bad_palette), Err("discovery picture"));
+    assert_eq!(refusal(bad_palette), Some(PictureFault::Palette.into()));
 }
 
 #[test]
 fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
     let mut missing = scene();
     let fragment = missing.scene.fragments.pop().unwrap();
-    assert_eq!(Discovery::new(missing), Err("discovery fragment count"));
+    assert_eq!(refusal(missing), Some(SceneFault::FragmentCount.into()));
     let mut surplus = scene();
     surplus.scene.fragments.push(fragment);
-    assert_eq!(Discovery::new(surplus), Err("discovery fragment count"));
+    assert_eq!(refusal(surplus), Some(SceneFault::FragmentCount.into()));
 
     let at_limit = hatch_markers(4, 4);
     {
@@ -217,12 +217,12 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
         );
     }
     assert_eq!(
-        Discovery::new(hatch_markers(5, 4)),
-        Err("discovery hatch marker")
+        refusal(hatch_markers(5, 4)),
+        Some(SceneFault::HatchMarker.into())
     );
     assert_eq!(
-        Discovery::new(hatch_markers(4, 5)),
-        Err("discovery hatch marker")
+        refusal(hatch_markers(4, 5)),
+        Some(SceneFault::HatchMarker.into())
     );
 
     for last in [Offset(0), Offset(-1)] {
@@ -230,7 +230,7 @@ fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
             scene(),
             Track::new(::std::vec::Vec::from([Offset(65_536), last])).unwrap(),
         );
-        assert_eq!(Discovery::new(art), Err("discovery droplet descent"));
+        assert_eq!(refusal(art), Some(SceneFault::DropletDescent.into()));
     }
 }
 
@@ -253,8 +253,8 @@ fn full_descent(level: usize) -> Scene {
 #[test]
 fn discovery_droplet_repeats_the_final_descent_at_saturation() {
     assert_eq!(
-        Discovery::new(full_descent(usize::from(u16::MAX) + 1)),
-        Err("discovery droplet descent")
+        refusal(full_descent(usize::from(u16::MAX) + 1)),
+        Some(SceneFault::DropletDescent.into())
     );
     let discovery = Discovery::new(full_descent(usize::from(u16::MAX))).unwrap();
     let mut state = DiscoveryState {
@@ -293,7 +293,7 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
         )))
         .unwrap(),
     );
-    assert_eq!(Discovery::new(too_long), Err("discovery fragment track"));
+    assert_eq!(refusal(too_long), Some(SceneFault::FragmentTrack.into()));
     let art = with_fragment_track(
         scene(),
         Track::new(Vec::from_iter(core::iter::repeat_n(Offset(0), track_len))).unwrap(),
@@ -548,4 +548,8 @@ fn discovery_window_applies_to_encounter_and_caret() {
         ]
     );
     assert_eq!(rejected.writes, []);
+}
+
+fn refusal(scene: Scene) -> Option<DiscoveryFault> {
+    Discovery::new(scene).err()
 }

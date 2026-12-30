@@ -104,6 +104,20 @@ fn has_valid_ids(ids: &[PieceId], limit: usize) -> bool {
     distinct.len() == ids.len() && ids.iter().all(|&PieceId(id)| usize::from(id) < limit)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SceneFault {
+    #[error("discovery fragment count")]
+    FragmentCount,
+    #[error("discovery hatch marker")]
+    HatchMarker,
+    #[error("discovery fragment track")]
+    FragmentTrack,
+    #[error("discovery droplet descent")]
+    DropletDescent,
+    #[error("production discovery exceeds the supported droplet count")]
+    DropletCount,
+}
+
 impl DiscoveryScene {
     #[must_use]
     pub fn can_accept_state(&self, state: &DiscoveryState) -> bool {
@@ -126,24 +140,24 @@ impl DiscoveryScene {
         )
     }
 
-    pub fn validate_production(&self) -> Result<(), &'static str> {
+    pub fn validate_production(&self) -> Result<(), SceneFault> {
         if self.fragments.len() != MOST_FRAGMENTS {
-            return Err("discovery fragment count");
+            return Err(SceneFault::FragmentCount);
         }
         if !self.shell.has_reachable_markers() {
-            return Err("discovery hatch marker");
+            return Err(SceneFault::HatchMarker);
         }
         if self.fragments.iter().any(|part| !part.track.can_run_out()) {
-            return Err("discovery fragment track");
+            return Err(SceneFault::FragmentTrack);
         }
         if self
             .droplets
             .iter()
             .any(|part| !part.track.is_repeatable_descent())
         {
-            Err("discovery droplet descent")
+            Err(SceneFault::DropletDescent)
         } else if self.droplets.len() > MOST_DROPLETS {
-            Err("production discovery exceeds the supported droplet count")
+            Err(SceneFault::DropletCount)
         } else {
             Ok(())
         }

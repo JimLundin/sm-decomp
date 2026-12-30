@@ -1,6 +1,9 @@
 #![cfg(test)]
 
-use game::production::played::discovery::{CutEnd, Discovery, DiscoveryRequest, Frame, RoomView};
+use data::assets::discovery::PictureFault;
+use game::production::played::discovery::{
+    CutEnd, Discovery, DiscoveryFault, DiscoveryRequest, Frame, RoomView,
+};
 use types::Pair;
 use verify::replay::{
     discovery::{HatchObservation, replay_hatch},
@@ -44,14 +47,14 @@ impl Hatches {
     fn scene(
         &self,
         hatch: scenes::discovery::scene::PictureShow,
-    ) -> Result<Discovery, &'static str> {
+    ) -> Result<Discovery, DiscoveryFault> {
         use data::assets::discovery::Scene;
         use data::spritemap::{Spritemap, SpritemapEntry};
         use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
         use scenes::discovery::state::{Coord, MOST_FRAGMENTS};
         use types::program::{Program, Step};
 
-        let fragment = self.fragment().ok_or("fragment track")?;
+        let fragment = self.fragment().expect("fragment track");
         Discovery::new(Scene {
             art: Vec::from([Spritemap {
                 entries: Vec::from([SpritemapEntry::default()]),
@@ -306,5 +309,8 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
         })
         .expect("quick hatch starts with a picture");
     shows.drawing = scenes::discovery::scene::DrawingRef(1);
-    assert_eq!(scenes.scene(hatch), Err("discovery picture"));
+    assert_eq!(
+        scenes.scene(hatch),
+        Err(DiscoveryFault::Picture(PictureFault::Drawing))
+    );
 }

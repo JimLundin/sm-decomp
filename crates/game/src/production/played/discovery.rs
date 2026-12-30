@@ -9,7 +9,7 @@ use render::sprite::{
     SpriteLayer, SpriteRank,
 };
 use scenes::CinematicSpritePolicy;
-use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
+use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SceneFault, SpriteRef};
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
@@ -17,6 +17,14 @@ use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use types::Pair;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum DiscoveryFault {
+    #[error("discovery scene")]
+    Scene(#[from] SceneFault),
+    #[error("discovery pictures")]
+    Picture(#[from] discovery::PictureFault),
+}
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
@@ -26,7 +34,7 @@ pub struct Discovery {
 }
 
 impl Discovery {
-    pub fn new(scene: discovery::Scene) -> Result<Self, &'static str> {
+    pub fn new(scene: discovery::Scene) -> Result<Self, DiscoveryFault> {
         scene.scene.validate_production()?;
         let figures = scene.prepare_pictures()?;
         Ok(Self {
