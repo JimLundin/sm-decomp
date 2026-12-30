@@ -78,10 +78,14 @@ pub fn draw(rules: Rules, used: &mut SlotsUsed, draw: Draw) -> Result<Drawn, Pas
     let placements = (0..requested)
         .map_while(|_| used.place(rules, placing).transpose())
         .collect::<Result<Vec<Placement>, PastTheReach>>()?;
-    let shown = u16::try_from(placements.len()).unwrap_or(requested);
+    let first_unshown = (0..requested).nth(placements.len());
     Ok(Drawn {
         placements,
-        unshown: Pieces(requested.strict_sub(shown)),
+        unshown: Pieces(
+            first_unshown
+                .map(|shown| requested.strict_sub(shown))
+                .unwrap_or_default(),
+        ),
     })
 }
 

@@ -6,29 +6,46 @@ use actors::door::{
 use types::program::{Frames, Program, Step, StepIndex};
 
 pub(crate) fn program() -> DoorProgram {
-    let mut rows = Vec::new();
-    let left = ordinary(&mut rows, DoorVariant::DoorLeft);
-    let right = ordinary(&mut rows, DoorVariant::DoorRight);
-    let shaft = shaft(&mut rows, left.entry);
-    let ridley = ridley(&mut rows, right.closed);
-    let wall_left = wall(&mut rows, DoorVariant::WallLeft);
-    let wall_right = wall(&mut rows, DoorVariant::WallRight);
-    DoorProgram::new(
-        enum_map::EnumMap::from_fn(|variant| match variant {
-            DoorVariant::DoorLeft => left.entry,
-            DoorVariant::DoorRight => right.entry,
-            DoorVariant::ShaftDoor => shaft,
-            DoorVariant::RidleyDoor => ridley,
-            DoorVariant::WallLeft => wall_left,
-            DoorVariant::WallRight => wall_right,
-        }),
-        Program(rows),
-    )
-    .expect("the population fixture has admitted door entrances")
+    let left = ordinary(0, DoorVariant::DoorLeft);
+    let right = ordinary(left.end(), DoorVariant::DoorRight);
+    let shaft = shaft(right.end(), left.entries.entry);
+    let ridley = ridley(shaft.end(), right.entries.closed);
+    let wall_left = wall(ridley.end(), DoorVariant::WallLeft);
+    let wall_right = wall(wall_left.end(), DoorVariant::WallRight);
+    let entries = enum_map::EnumMap::from_fn(|variant| match variant {
+        DoorVariant::DoorLeft => left.entries.entry,
+        DoorVariant::DoorRight => right.entries.entry,
+        DoorVariant::ShaftDoor => shaft.entries,
+        DoorVariant::RidleyDoor => ridley.entries,
+        DoorVariant::WallLeft => wall_left.entries,
+        DoorVariant::WallRight => wall_right.entries,
+    });
+    let rows = left
+        .steps
+        .into_iter()
+        .chain(right.steps)
+        .chain(shaft.steps)
+        .chain(ridley.steps)
+        .chain(wall_left.steps)
+        .chain(wall_right.steps)
+        .collect();
+    DoorProgram::new(entries, Program(rows))
+        .expect("the population fixture has admitted door entrances")
 }
 
-fn next_indices<const N: usize>(rows: &[Step<DoorFamily>]) -> [StepIndex; N] {
-    let start = rows.len();
+struct Block<const N: usize, Entries> {
+    start: usize,
+    steps: [Step<DoorFamily>; N],
+    entries: Entries,
+}
+
+impl<const N: usize, Entries> Block<N, Entries> {
+    const fn end(&self) -> usize {
+        self.start.strict_add(N)
+    }
+}
+
+fn next_indices<const N: usize>(start: usize) -> [StepIndex; N] {
     core::array::from_fn(|index| StepIndex(start.strict_add(index)))
 }
 
@@ -44,14 +61,14 @@ struct OrdinaryDoorEntries {
     closed: StepIndex,
 }
 
-fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> OrdinaryDoorEntries {
+fn ordinary(start: usize, variant: DoorVariant) -> Block<16, OrdinaryDoorEntries> {
     let show = |phase| invisible(variant, phase, DoorHold::Poll(Frames::ONE));
-    let [entry, _, closed, _, cue, _, _, _, _, open, _, closing, ..] = next_indices::<16>(rows);
+    let [entry, _, closed, _, cue, _, _, _, _, open, _, closing, ..] = next_indices::<16>(start);
     let [opening_1, opening_2, opening_3, opening_4] =
         QUARTERS.map(|quarter| sliding(variant, Phase::Opening(quarter)));
     let [closing_1, closing_2, closing_3, closing_4] =
         QUARTERS.map(|quarter| sliding(variant, Phase::Closing(quarter)));
-    rows.extend([
+    let steps = [
         show(Phase::Starting),
         choice(DoorCondition::SamusNear, open, closed),
         show(Phase::Closed),
@@ -68,47 +85,60 @@ fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> OrdinaryD
         closing_3,
         closing_4,
         Step::Goto(closed),
-    ]);
-    OrdinaryDoorEntries { entry, closed }
+    ];
+    Block {
+        start,
+        steps,
+        entries: OrdinaryDoorEntries { entry, closed },
+    }
 }
 
-fn shaft(rows: &mut Vec<Step<DoorFamily>>, ordinary_left: StepIndex) -> StepIndex {
-    let [entry, wall, _] = next_indices(rows);
-    rows.extend([
-        choice(DoorCondition::RidleyHasFled, wall, ordinary_left),
-        fixed(DoorVariant::ShaftDoor, Phase::Wall),
-        Step::Goto(wall),
-    ]);
-    entry
+fn shaft(start: usize, ordinary_left: StepIndex) -> Block<3, StepIndex> {
+    let [entry, wall, _] = next_indices(start);
+    Block {
+        start,
+        steps: [
+            choice(DoorCondition::RidleyHasFled, wall, ordinary_left),
+            fixed(DoorVariant::ShaftDoor, Phase::Wall),
+            Step::Goto(wall),
+        ],
+        entries: entry,
+    }
 }
 
-fn ridley(rows: &mut Vec<Step<DoorFamily>>, ordinary_closed: StepIndex) -> StepIndex {
+fn ridley(start: usize, ordinary_closed: StepIndex) -> Block<8, StepIndex> {
     let variant = DoorVariant::RidleyDoor;
     let [slam_1, slam_2, slam_3, slam_4] = QUARTERS.map(|quarter| slamming(variant, quarter));
-    let [entry, _, _, _, _, _, locked, _] = next_indices(rows);
-    rows.extend([
-        fixed(variant, Phase::Lingering),
-        slam_1,
-        slam_2,
-        slam_3,
-        slam_4,
-        fixed(variant, Phase::Slammed),
-        fixed(variant, Phase::Locked),
-        choice(DoorCondition::RidleyDefeated, ordinary_closed, locked),
-    ]);
-    entry
+    let [entry, _, _, _, _, _, locked, _] = next_indices(start);
+    Block {
+        start,
+        steps: [
+            fixed(variant, Phase::Lingering),
+            slam_1,
+            slam_2,
+            slam_3,
+            slam_4,
+            fixed(variant, Phase::Slammed),
+            fixed(variant, Phase::Locked),
+            choice(DoorCondition::RidleyDefeated, ordinary_closed, locked),
+        ],
+        entries: entry,
+    }
 }
 
-fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {
-    let [entry, standing, _, unseen, _] = next_indices(rows);
-    rows.extend([
-        choice(DoorCondition::Getaway, standing, unseen),
-        fixed(variant, Phase::Standing),
-        Step::Goto(entry),
-        fixed(variant, Phase::Unseen),
-        Step::Goto(entry),
-    ]);
-    entry
+fn wall(start: usize, variant: DoorVariant) -> Block<5, StepIndex> {
+    let [entry, standing, _, unseen, _] = next_indices(start);
+    Block {
+        start,
+        steps: [
+            choice(DoorCondition::Getaway, standing, unseen),
+            fixed(variant, Phase::Standing),
+            Step::Goto(entry),
+            fixed(variant, Phase::Unseen),
+            Step::Goto(entry),
+        ],
+        entries: entry,
+    }
 }
 
 fn sliding(variant: DoorVariant, phase: Phase) -> Step<DoorFamily> {
