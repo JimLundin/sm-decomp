@@ -346,6 +346,18 @@ impl Picture {
 }
 
 impl Opportunity {
+    fn cut(&self, state: &mut EncounterState, content: &EncounterContent, label: &str) -> Cut {
+        let before = state.clone();
+        let effects = run_step(state, Rules::REFERENCE, &self.inputs, content);
+        let cut = Cut {
+            drawings: pictures(state, content),
+            state: state.clone(),
+            effects,
+        };
+        self.check(&cut, &before, label);
+        cut
+    }
+
     fn check(&self, cut: &Cut, before: &EncounterState, label: &str) {
         self.expect.check(cut, label);
         assert_eq!(
@@ -372,18 +384,7 @@ impl ProgramTrace {
             .iter()
             .skip(after)
             .enumerate()
-            .map(|(index, step)| {
-                let before = state.clone();
-                let effects = run_step(&mut state, Rules::REFERENCE, &step.inputs, content);
-                let cut = Cut {
-                    drawings: pictures(&state, content),
-                    state: state.clone(),
-                    effects,
-                };
-                let label = format!("{} cut {index}", self.id);
-                step.check(&cut, &before, &label);
-                cut
-            })
+            .map(|(index, step)| step.cut(&mut state, content, &format!("{} cut {index}", self.id)))
             .collect()
     }
 
