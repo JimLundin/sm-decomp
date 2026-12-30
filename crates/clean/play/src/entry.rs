@@ -49,7 +49,7 @@ pub struct RoomEntry {
     pub area: Area,
     pub let_go: Set<Belonging>,
     pub setup: Option<RoomSetup>,
-    pub cap_behind_her: Option<types::DoorwayId>,
+    pub cap_behind_samus: Option<types::DoorwayId>,
 }
 
 impl RoomEntry {
@@ -76,7 +76,7 @@ impl RoomEntry {
         };
         let setup = version_setup(plan.setup, &mut blocks.cells);
         Self {
-            cap_behind_her: arrival
+            cap_behind_samus: arrival
                 .completion
                 .as_ref()
                 .map(|completed| completed.doorway),

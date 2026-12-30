@@ -273,7 +273,7 @@ struct AfterRecord {
     sounds: Vec<SoundName>,
     #[serde(default)]
     music: Vec<MusicRequest>,
-    her_sounds: Vec<SamusSoundName>,
+    samus_sounds: Vec<SamusSoundName>,
     finished: rooms::doors::PassagePublication,
     restart: CountRestart,
     screen: Option<ScreenName>,
@@ -650,7 +650,7 @@ impl SoundExpectations {
     }
 }
 
-fn her_sound(names: &[SamusSoundName]) -> Option<SamusSound> {
+fn samus_sound(names: &[SamusSoundName]) -> Option<SamusSound> {
     assert_eq!(
         names.get(1),
         None,
@@ -903,8 +903,8 @@ fn check_report_sounds(
     );
     found.check(
         "her_sounds",
-        &format!("{:?}", her_sound(&after.her_sounds)),
-        &format!("{:?}", report.her_sound),
+        &format!("{:?}", samus_sound(&after.samus_sounds)),
+        &format!("{:?}", report.samus_sound),
     );
     found.check(
         "finished",
@@ -1458,7 +1458,7 @@ seen = { x = 0, y = 0 }
 camera = { x = 0, y = 0 }
 runs = []
 sounds = []
-her_sounds = []
+samus_sounds = []
 finished = "Publishes"
 restart = "Continues"
 "#;

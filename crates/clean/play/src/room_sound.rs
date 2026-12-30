@@ -178,7 +178,7 @@ impl PassageRoomSound {
         appearance: Option<PassageSoundAppearance<'_>>,
     ) -> Result<RoomSoundReport, RoomSoundRefusal> {
         let mut batch = sender.batch();
-        if room.her_sound == Some(SamusSound::AtTheDoor) {
+        if room.samus_sound == Some(SamusSound::AtTheDoor) {
             let at_entry = appearance
                 .as_ref()
                 .ok_or(RoomSoundRefusal::MissingAppearance(SamusSound::AtTheDoor))?;
@@ -193,7 +193,7 @@ impl PassageRoomSound {
             service,
         } = self;
         offer_passage_room(&mut batch, room, actors, drawing)?;
-        if room.her_sound == Some(SamusSound::SpinAgain) {
+        if room.samus_sound == Some(SamusSound::SpinAgain) {
             let at_release =
                 appearance.ok_or(RoomSoundRefusal::MissingAppearance(SamusSound::SpinAgain))?;
             let restart = passage_spin_restart(

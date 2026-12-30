@@ -268,7 +268,7 @@ fn appearance_motion(
     model: &AppearanceModel<'_>,
 ) -> Result<AppearanceMotion, AppearanceRefusal> {
     let motion = if frame.parts.contains(FramePart::Movement) {
-        let moved = move_her(state.animation, frame.inputs, sound, model)?;
+        let moved = move_samus(state.animation, frame.inputs, sound, model)?;
         AppearanceMotion {
             animation: moved.animation,
             contact: moved.contact,
@@ -341,7 +341,7 @@ fn clip_start(at_start: Animation, inputs: &Inputs, clip_after: &Clip) -> ClipSt
     }
 }
 
-fn move_her(
+fn move_samus(
     at_start: Animation,
     inputs: Inputs,
     sound: &mut BoostSound<'_>,

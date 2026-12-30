@@ -1658,7 +1658,7 @@ struct Owners {
     palettes: Palettes,
     random: RandomSequence,
     intro_grid: CollisionGrid,
-    intro_her: IntroActor,
+    intro_samus: IntroActor,
 }
 
 impl Owners {
@@ -1705,7 +1705,7 @@ fn owners_with_palettes(palettes: Palettes) -> Owners {
             number: RandomNumber(FIRST_RANDOM),
         },
         intro_grid: intro_grid(INTRO_OLD_PICTURE, 1),
-        intro_her: IntroActor {
+        intro_samus: IntroActor {
             centre: Pair {
                 x: Wrapping(0),
                 y: Wrapping(0),
@@ -1763,7 +1763,7 @@ struct Seen {
     destination: Option<RoomVersion>,
     let_go: Set<Belonging>,
     setup: Option<RoomSetup>,
-    cap_behind_her: Option<DoorwayId>,
+    cap_behind_samus: Option<DoorwayId>,
     haze: Option<HazeColour>,
     population: Option<Population>,
     completion: Option<RoomLoadCompletion>,
@@ -1866,7 +1866,7 @@ fn run_flashback(before: &Before, content: &LoaderContent) -> Outcome {
     let mut owners = owners();
     let mut load = FlashbackLoad::new(before.flashback.unwrap());
     let intro_grid = load
-        .turn(&content.flashbacks, &mut owners.intro_her)
+        .turn(&content.flashbacks, &mut owners.intro_samus)
         .expect("a flashback opens its grid");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
     Outcome {
@@ -1971,7 +1971,7 @@ fn built_outcome(parts: RoomParts, owners: Owners) -> Outcome {
             destination: Some(built.arrival.destination),
             let_go: built.let_go,
             setup: built.setup,
-            cap_behind_her: built.cap_behind_her,
+            cap_behind_samus: built.cap_behind_samus,
             haze: built.arrival.haze,
             population: Some(built.arrival.population),
             completion: built.arrival.completion,
@@ -2315,7 +2315,7 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check("door_placement", &expected, &door_placement(outcome));
     }
     if let Some(cap) = after.cap {
-        let placed = match outcome.seen.cap_behind_her {
+        let placed = match outcome.seen.cap_behind_samus {
             Some(_) => CapPlacement::Placed,
             None => CapPlacement::Absent,
         };

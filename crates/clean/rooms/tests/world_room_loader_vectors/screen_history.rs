@@ -432,7 +432,7 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
     }
 
     let mut load = FlashbackLoad::new(start);
-    let mut her = owners().intro_her;
+    let mut her = owners().intro_samus;
     let grid = load.turn(rooms, &mut her).expect("the flashback opens");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
     assert_eq!(load.turn(rooms, &mut her), None);

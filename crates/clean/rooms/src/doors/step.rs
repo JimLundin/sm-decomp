@@ -38,12 +38,12 @@ impl Doors {
 }
 
 impl Scene {
-    fn place_her(&mut self, position: Position) {
+    fn place_samus(&mut self, position: Position) {
         self.her = position;
         self.seen = view::pixels(self.her);
     }
 
-    const fn move_her(&mut self, her: Position) {
+    const fn move_samus(&mut self, her: Position) {
         self.her = her;
     }
 
@@ -83,7 +83,7 @@ impl Scene {
     fn slide_along(&mut self, motion: &SlideMotion, report: &mut Report) {
         self.camera = view::plus(self.camera, motion.view_step);
         report.slid(motion.view_step, self.camera);
-        self.place_her(view::plus(self.her, motion.carried_by));
+        self.place_samus(view::plus(self.her, motion.carried_by));
     }
 }
 
@@ -189,7 +189,7 @@ impl Passage {
                     Some(spawn) => spawn,
                     None => placement::on_screen(scene.her, scene.camera),
                 };
-                scene.place_her(her);
+                scene.place_samus(her);
                 self.phase = Phase::Arriving {
                     placed: ArrivalPlacement::Placed,
                     n,
@@ -398,7 +398,7 @@ impl Passage {
             };
         };
         if let Some(arrival) = self.arrival {
-            scene.move_her(placement::settled(scene.her, arrival.way));
+            scene.move_samus(placement::settled(scene.her, arrival.way));
         }
         Phase::Landing(next)
     }
@@ -419,12 +419,12 @@ impl Report {
             PassageBoundary::Departed => {
                 self.sound_offer = Some(EffectOffer::usual(CueId::BackgroundSilence));
                 self.sound_permission = Some(PassageSoundPermission::Hold);
-                self.her_sound = Some(SamusSound::AtTheDoor);
+                self.samus_sound = Some(SamusSound::AtTheDoor);
                 self.minimap_on = PassageMiniMap::TurnOn;
             }
             PassageBoundary::Resumed => {
                 self.sound_permission = Some(PassageSoundPermission::Release);
-                self.her_sound = Some(SamusSound::SpinAgain);
+                self.samus_sound = Some(SamusSound::SpinAgain);
             }
         }
     }
@@ -472,7 +472,7 @@ fn arrive(
 fn music(started: ArrivalMusic, scene: &mut Scene, inputs: &Inputs, report: &mut Report) -> Phase {
     match (started, inputs.music_reply.waiting) {
         (ArrivalMusic::Started, _) => {
-            scene.move_her(placement::stepped_clear(scene.her));
+            scene.move_samus(placement::stepped_clear(scene.her));
             Phase::Brightening(FadeTime::START)
         }
         (ArrivalMusic::Waiting, MusicWaiting::Pending) => Phase::Music {
