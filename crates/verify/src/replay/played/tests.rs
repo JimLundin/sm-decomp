@@ -1117,24 +1117,23 @@ struct Tally {
 }
 
 fn tally(reviewed: Vec<TimedReview>) -> Tally {
-    let mut receipt = Receipt {
+    let reported: Vec<TimedReview> = reviewed.into_iter().inspect(TimedReview::report).collect();
+    let wrong = reported
+        .iter()
+        .filter(|review| review.observed.verdict == Verdict::Deviated)
+        .map(|review| review.name.clone())
+        .collect();
+    let receipt = Receipt {
         format: 1,
-        run: Vec::with_capacity(reviewed.len()),
+        run: reported.into_iter().map(|review| review.observed).collect(),
     };
-    let mut wrong = Vec::new();
-    for TimedReview {
-        name,
-        observed,
-        duration: elapsed,
-    } in reviewed
-    {
-        report_review(&name, &observed, elapsed);
-        if observed.verdict == Verdict::Deviated {
-            wrong.push(name);
-        }
-        receipt.run.push(observed);
-    }
     Tally { receipt, wrong }
+}
+
+impl TimedReview {
+    fn report(&self) {
+        report_review(&self.name, &self.observed, self.duration);
+    }
 }
 
 #[test]

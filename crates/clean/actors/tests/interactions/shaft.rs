@@ -265,14 +265,18 @@ const fn slot_order(row: &ProjectedSlot) -> usize {
 }
 
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
-    let mut ordered_rows = Vec::from_iter(rows.iter().map(|row| ProjectedSlot {
+    let projected = rows.iter().map(|row| ProjectedSlot {
         slot: row.slot,
         kind: row.kind.burst(),
         centre: point(row.centre),
         showing: row.showing,
-    }));
-    ordered_rows.sort_by_key(slot_order);
-    ordered_rows
+    });
+    sorted_by_key(projected.collect(), slot_order)
+}
+
+fn sorted_by_key<T, K: Ord>(mut items: Vec<T>, key: impl FnMut(&T) -> K) -> Vec<T> {
+    items.sort_by_key(key);
+    items
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
@@ -436,8 +440,8 @@ impl Vector {
 
     fn vent_requests(&self) -> VentVisits {
         let incoming = self.actor.map(Clock::clock).unwrap_or_default();
-        let mut vents: Vec<&VentRow> = self.vents.iter().collect();
-        vents.sort_by_key(|vent| vent.position);
+        let rows: Vec<&VentRow> = self.vents.iter().collect();
+        let vents = sorted_by_key(rows, |vent| vent.position);
         let mut content = crate::vent_fixture::vent_content();
         let placed: Vec<PlacedVisit> = vents
             .into_iter()

@@ -302,15 +302,11 @@ impl ShaftPreparation {
     #[must_use]
     pub fn compose<T, H>(
         self,
-        contributions: Vec<ShaftContribution<T, H>>,
+        mut contributions: Vec<ShaftContribution<T, H>>,
     ) -> Vec<ShaftContribution<T, H>> {
-        let mut ordered = Vec::from_iter(
-            contributions
-                .into_iter()
-                .filter(|contribution| self.has_order(contribution.order())),
-        );
-        ordered.sort_by(ShaftContribution::compare_order);
-        ordered
+        contributions.retain(|contribution| self.has_order(contribution.order()));
+        contributions.sort_by(ShaftContribution::compare_order);
+        contributions
     }
 
     #[must_use]

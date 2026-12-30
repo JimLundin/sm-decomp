@@ -606,10 +606,11 @@ impl WriteExpectations {
         writes: &[WriteRow],
         requests: &[SpriteDrawRequest],
     ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
-        let mut entries = Vec::from_iter((0..requests.len()).map(|_| RequestExpectation::EMPTY));
-        self.reject(&mut entries)?;
-        self.count(writes, &mut entries)?;
-        entries
+        let empty = (0..requests.len())
+            .map(|_| RequestExpectation::EMPTY)
+            .collect();
+        let rejected = self.reject(empty)?;
+        self.count(writes, rejected)?
             .into_iter()
             .zip(requests)
             .enumerate()
@@ -617,7 +618,10 @@ impl WriteExpectations {
             .collect()
     }
 
-    fn reject(&self, entries: &mut [RequestExpectation]) -> Result<(), OutcomeFault> {
+    fn reject(
+        &self,
+        mut entries: Vec<RequestExpectation>,
+    ) -> Result<Vec<RequestExpectation>, OutcomeFault> {
         let missing = self.missing_layers.iter().map(|&request| RequestRejection {
             request,
             status: RequestExpectation::MissingLayer,
@@ -632,14 +636,14 @@ impl WriteExpectations {
                 .ok_or(OutcomeFault::UnknownRequest(request))?;
             entry.reject(request, status)?;
         }
-        Ok(())
+        Ok(entries)
     }
 
     fn count(
         &self,
         writes: &[WriteRow],
-        entries: &mut [RequestExpectation],
-    ) -> Result<(), OutcomeFault> {
+        mut entries: Vec<RequestExpectation>,
+    ) -> Result<Vec<RequestExpectation>, OutcomeFault> {
         let written = writes.iter().map(|row| PieceContribution {
             request: row.request,
             kind: PieceExpectation::Written,
@@ -666,7 +670,7 @@ impl WriteExpectations {
                 .ok_or(OutcomeFault::UnknownRequest(request))?
                 .pieces(request, kind, count)?;
         }
-        Ok(())
+        Ok(entries)
     }
 }
 

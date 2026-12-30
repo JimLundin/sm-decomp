@@ -36,8 +36,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let art = super::cartridge::from_rom(&image)?.scenes.flashback;
     let mut stimuli = Inputs::new(&records.seed, first)?;
     let native = expected::Expectations::new(rom)?;
-    let mut expected = Vec::new();
-    intro_sources::visit(records, segments, cuts.clone(), |cut, prior, current| {
+    let expected = intro_sources::visit(records, segments, cuts.clone(), |cut, prior, current| {
         let timing = inputs::timing(prior, current, cut, cut_phase(cut, first))?;
         let record = native.read_record(prior, current, cut)?;
         let reading = inputs::CutReading {
@@ -46,8 +45,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             reached: record.reached,
         };
         stimuli.read(prior, current, reading)?;
-        expected.push(record.observations);
-        Ok(())
+        Ok(record.observations)
     })?;
     Ok(readers::AdmittedCase {
         production: flashback_production(art)?,

@@ -1259,7 +1259,7 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
         },
         profile: Box::new(profile(entry)),
     };
-    match enter::<()>(&hand_on) {
+    match enter(&hand_on) {
         Ok(entered) => check_entered(failures, expected, entered),
         Err(_) => failures
             .found

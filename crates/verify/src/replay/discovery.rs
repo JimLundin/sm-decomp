@@ -107,26 +107,48 @@ fn native_cuts(
     cuts: std::ops::RangeInclusive<u64>,
 ) -> Result<NativeCuts, Outcome> {
     let &first = cuts.start();
-    let mut inputs = Vec::new();
-    let mut expected = Vec::new();
     let mut native = observations::Native::default();
-    intro_sources::visit(records, segments, cuts, |cut, previous, current| {
-        let frame = input(previous, current);
-        if (frame.request == Some(DiscoveryRequest::StartDiscovery)) == (cut == first) {
-            Ok(())
-        } else {
-            Err(data_failure(Some(cut), "discovery room opening"))
-        }?;
-        inputs.push(frame);
-        expected.push(
-            native
-                .at(previous, current)
-                .transpose()?
-                .ok_or_else(|| data_failure(Some(cut), "discovery native observations"))?,
-        );
-        Ok(())
+    let visited = intro_sources::visit(records, segments, cuts, |cut, previous, current| {
+        native_cut(&mut native, CutPair { first, cut }, previous, current)
     })?;
+    let (inputs, expected) = visited
+        .into_iter()
+        .map(|NativeCut { input, expected }| (input, expected))
+        .unzip();
     Ok(NativeCuts { inputs, expected })
+}
+
+#[derive(Clone, Copy)]
+struct CutPair {
+    first: u64,
+    cut: u64,
+}
+
+struct NativeCut {
+    input: Frame,
+    expected: ExpectedCut,
+}
+
+fn native_cut(
+    native: &mut observations::Native,
+    CutPair { first, cut }: CutPair,
+    previous: &FrameRecord,
+    current: &FrameRecord,
+) -> Result<NativeCut, Outcome> {
+    let frame = input(previous, current);
+    if (frame.request == Some(DiscoveryRequest::StartDiscovery)) == (cut == first) {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "discovery room opening"))
+    }?;
+    let expected = native
+        .at(previous, current)
+        .transpose()?
+        .ok_or_else(|| data_failure(Some(cut), "discovery native observations"))?;
+    Ok(NativeCut {
+        input: frame,
+        expected,
+    })
 }
 
 fn require_dormant_origin(seed: &FrameRecord, origin: u64) -> Result<(), Outcome> {

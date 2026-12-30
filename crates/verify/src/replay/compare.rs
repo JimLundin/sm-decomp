@@ -1,6 +1,3 @@
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
-
 use super::{data_failure, result::Outcome};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,36 +76,34 @@ pub(crate) fn compare(
     } else {
         Ok(())
     }?;
-    let mut seen = BTreeSet::new();
-    let mut indexed = BTreeMap::new();
-    for observed in actual {
-        match indexed.entry(observed.field.as_str()) {
-            Entry::Occupied(mut repeated) => {
-                let _ = repeated.insert(None);
-            }
-            Entry::Vacant(first) => {
-                let _ = first.insert(Some(observed));
-            }
-        }
-    }
-    for observed in expected {
+    for (position, observed) in expected.iter().enumerate() {
         let field = &observed.field;
-        if seen.insert(field) {
-            Ok(())
-        } else {
+        if expected
+            .iter()
+            .take(position)
+            .any(|before| before.field == *field)
+        {
             Err(CompareFault::DuplicateField(field.clone()))
+        } else {
+            Ok(())
         }?;
-        match indexed.get(field.as_str()) {
-            None => Err(CompareFault::MissingActual(field.clone())),
-            Some(None) => Err(CompareFault::DuplicateField(field.clone())),
-            Some(Some(value)) if value.bytes == observed.bytes => Ok(()),
-            Some(Some(value)) => {
-                let suffix = difference_suffix(observed, value);
-                Err(CompareFault::Difference(format!("{field}{suffix}")))
-            }
-        }?;
+        check_actual(observed, actual)?;
     }
     Ok(())
+}
+
+fn check_actual(observed: &Observation, actual: &[Observation]) -> Result<(), CompareFault> {
+    let field = &observed.field;
+    let mut matching = actual.iter().filter(|value| value.field == *field);
+    match (matching.next(), matching.next()) {
+        (None, _) => Err(CompareFault::MissingActual(field.clone())),
+        (Some(_), Some(_)) => Err(CompareFault::DuplicateField(field.clone())),
+        (Some(value), None) if value.bytes == observed.bytes => Ok(()),
+        (Some(value), None) => {
+            let suffix = difference_suffix(observed, value);
+            Err(CompareFault::Difference(format!("{field}{suffix}")))
+        }
+    }
 }
 
 fn difference_suffix(expected: &Observation, actual: &Observation) -> String {

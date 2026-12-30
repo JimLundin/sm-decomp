@@ -2622,12 +2622,8 @@ const fn getaway_of(phase: RidleyPhase) -> Option<GetawayState> {
     }
 }
 
-fn check_warning(
-    vector: &Vector,
-    expected: &WarningRow,
-    reference: &WarningReference,
-) -> Option<String> {
-    let inputs = actors::warning::WarningInputs {
+fn warning_inputs(vector: &Vector) -> actors::warning::WarningInputs {
+    actors::warning::WarningInputs {
         mode: match (vector.ordinary, vector.passage) {
             (Some(WarningWork::Held), _) => WarningTurnMode::Held,
             (_, Some(WarningPassage::Through)) => WarningTurnMode::PlayingThroughPassage,
@@ -2641,7 +2637,15 @@ fn check_warning(
             .unwrap_or(WarningLanguage::English)
             .language(),
         foreground: support::warning::foreground(),
-    };
+    }
+}
+
+fn check_warning(
+    vector: &Vector,
+    expected: &WarningRow,
+    reference: &WarningReference,
+) -> Option<String> {
+    let inputs = warning_inputs(vector);
     let fallback = support::warning::fallback_art();
     let support::warning::WarningTurnObservation {
         state: actual,
@@ -2650,7 +2654,10 @@ fn check_warning(
         vector.warning.as_ref().unwrap(),
         inputs,
         vector.art.as_deref().unwrap_or(&fallback),
-        vector.text.as_deref().unwrap_or(&reference.text),
+        match &vector.text {
+            Some(text) => text,
+            None => &reference.text,
+        },
     );
     let expected_effects = vector.warning_effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {

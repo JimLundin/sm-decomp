@@ -29,7 +29,6 @@ pub struct Writer {
     directory: PathBuf,
     records: BufWriter<std::fs::File>,
     memories: lean::Memories,
-    scratch: Vec<u8>,
     offset: usize,
     index: String,
     frames: u64,
@@ -46,7 +45,6 @@ impl Writer {
             directory,
             records,
             memories: lean::Memories::default(),
-            scratch: Vec::with_capacity(0x6_0000),
             offset: 0,
             index: String::new(),
             frames: 0,
@@ -69,22 +67,20 @@ impl Writer {
     }
 
     pub fn push(&mut self, record: &FrameRecord) -> std::io::Result<()> {
-        self.scratch.clear();
-        lean::encode(
+        let bytes = lean::encode(
             record,
             &mut self.memories,
             lean::MemoryRecord::at(self.frames),
-            &mut self.scratch,
         )
         .map_err(std::io::Error::other)?;
         if let Some(hits) = self.hits.as_mut() {
             write_hits(hits, self.frames, record);
         }
-        self.records.write_all(&self.scratch)?;
+        self.records.write_all(&bytes)?;
         let entry = Entry {
             frame: Frame(self.frames),
             offset: self.offset,
-            length: self.scratch.len(),
+            length: bytes.len(),
             cut: CutKind::of(record.cut),
         };
         let _ = writeln!(self.index, "{entry}");

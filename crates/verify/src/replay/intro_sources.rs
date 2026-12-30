@@ -191,34 +191,64 @@ pub(crate) struct RecordedRun<'a> {
     pub seed: FrameRecord,
 }
 
-pub(crate) fn visit(
+pub(crate) fn visit<T>(
     records: RecordedRun,
     segments: &[Segment],
-    mut cuts: RangeInclusive<u64>,
-    mut compare: impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<(), Outcome>,
-) -> Result<(), Outcome> {
+    cuts: RangeInclusive<u64>,
+    mut read: impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<T, Outcome>,
+) -> Result<Vec<T>, Outcome> {
     let RecordedRun { mut rows, seed } = records;
-    let mut previous = seed;
-    let mut before = previous.index;
+    let before = seed.index;
+    let mut visit = Visit {
+        previous: seed,
+        before,
+        cuts,
+        read: Vec::new(),
+    };
     for segment in segments {
+        visit.segment(&mut rows, segment, &mut read)?;
+    }
+    visit.finish()
+}
+
+struct Visit<T> {
+    previous: FrameRecord,
+    before: u64,
+    cuts: RangeInclusive<u64>,
+    read: Vec<T>,
+}
+
+impl<T> Visit<T> {
+    fn segment(
+        &mut self,
+        rows: &mut Rows,
+        segment: &Segment,
+        read: &mut impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<T, Outcome>,
+    ) -> Result<(), Outcome> {
+        let before = self.before;
         let start = before
             .checked_add(1)
             .ok_or_else(|| data_failure(Some(before), "intro record successor"))?;
-        let last = segment.qualify(&mut rows, start)?;
+        let last = segment.qualify(rows, start)?;
         for record in start..=last {
-            let cut = cuts
+            let cut = self
+                .cuts
                 .next()
                 .ok_or_else(|| data_failure(None, "intro segment past horizon"))?;
             let current = rows.record(record)?;
-            require_consecutive(&previous, &current, cut)?;
-            compare(cut, &previous, &current)?;
-            previous = current;
+            require_consecutive(&self.previous, &current, cut)?;
+            self.read.push(read(cut, &self.previous, &current)?);
+            self.previous = current;
         }
-        before = last;
+        self.before = last;
+        Ok(())
     }
-    match cuts.next() {
-        Some(cut) => Err(data_failure(Some(cut), "incomplete intro horizon")),
-        None => Ok(()),
+
+    fn finish(mut self) -> Result<Vec<T>, Outcome> {
+        match self.cuts.next() {
+            Some(cut) => Err(data_failure(Some(cut), "incomplete intro horizon")),
+            None => Ok(self.read),
+        }
     }
 }
 

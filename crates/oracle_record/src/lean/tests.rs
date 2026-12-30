@@ -28,15 +28,12 @@ fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
 }
 
 fn encoded_at(record: &FrameRecord, memories: &mut Memories, position: usize) -> Vec<u8> {
-    let mut bytes = Vec::new();
     encode(
         record,
         memories,
         MemoryRecord::at(u64::try_from(position).unwrap()),
-        &mut bytes,
     )
-    .expect("sample record encodes");
-    bytes
+    .expect("sample record encodes")
 }
 
 #[test]

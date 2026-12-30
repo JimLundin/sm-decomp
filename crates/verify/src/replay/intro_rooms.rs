@@ -717,56 +717,90 @@ pub(crate) fn opening_fields(
     actors: &Actors,
     wram: &[u8],
 ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-    let raw = |address| raw_word(wram, address, "intro actor entry");
-    let quantity = Observation::quantity;
-    let recorded = match raw(0x0a44)? {
+    let recorded = match raw_word(wram, 0x0a44, "intro actor entry")? {
         0 => ActorAdmission::Waiting,
         _ => ActorAdmission::Admitted,
     };
     let played = played_admission(actors);
-    let mut expected = Vec::from([Observation::encoded("intro-actor.started", &recorded)?]);
-    let mut actual = Vec::from([Observation::encoded("intro-actor.started", &played)?]);
-    if matches!(recorded, ActorAdmission::Admitted) {
-        expected.extend(recorded_actor(wram)?);
-    }
-    if let Some(room) = &actors.rooms {
-        played_active_actor(actors, room, &mut actual)?;
-    }
-    for InventoryRow {
-        field,
-        address,
-        value,
-    } in inventory_rows(actors)?
-    {
-        expected.push(quantity(field, i64::from(raw(address)?)));
-        actual.push(quantity(field, i64::from(value)));
-    }
-    let moonwalk = recorded_moonwalk(wram)?;
-    expected.push(Observation::encoded("intro-actor.moonwalk", &moonwalk)?);
-    actual.push(Observation::encoded(
-        "intro-actor.moonwalk",
-        &actors.entry.settings.moonwalk,
-    )?);
-    expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
-    actual.push(played_controls("intro-actor.buttons", actors.buttons())?);
+    let started = crate::replay::compare::ObservationLanes {
+        expected: Observation::encoded("intro-actor.started", &recorded)?,
+        actual: Observation::encoded("intro-actor.started", &played)?,
+    };
+    let recorded_fields = if matches!(recorded, ActorAdmission::Admitted) {
+        recorded_actor(wram)?
+    } else {
+        Vec::new()
+    };
+    let played_fields = match &actors.rooms {
+        Some(room) => played_active_actor(actors, room)?,
+        None => Vec::new(),
+    };
+    let inventory = inventory_lanes(actors, wram)?;
+    let [moonwalks, buttons] = setting_lanes(actors, wram)?;
+    let expected = std::iter::once(started.expected)
+        .chain(recorded_fields)
+        .chain(inventory.expected)
+        .chain([moonwalks.expected, buttons.expected])
+        .collect();
+    let actual = std::iter::once(started.actual)
+        .chain(played_fields)
+        .chain(inventory.actual)
+        .chain([moonwalks.actual, buttons.actual])
+        .collect();
     Ok(crate::replay::compare::ObservationLanes { expected, actual })
+}
+
+fn inventory_lanes(
+    actors: &Actors,
+    wram: &[u8],
+) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
+    let rows = inventory_rows(actors)?;
+    let expected = rows
+        .iter()
+        .map(|row| recorded_quantity(wram, row))
+        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let actual = rows
+        .iter()
+        .map(|row| Observation::quantity(row.field, i64::from(row.value)))
+        .collect();
+    Ok(crate::replay::compare::ObservationLanes { expected, actual })
+}
+
+fn recorded_quantity(wram: &[u8], row: &InventoryRow) -> Result<Observation, Outcome> {
+    let word = raw_word(wram, row.address, "intro actor entry")?;
+    Ok(Observation::quantity(row.field, i64::from(word)))
+}
+
+fn setting_lanes(
+    actors: &Actors,
+    wram: &[u8],
+) -> Result<[crate::replay::compare::ObservationLanes<Observation>; 2], Outcome> {
+    let moonwalk = recorded_moonwalk(wram)?;
+    let moonwalks = crate::replay::compare::ObservationLanes {
+        expected: Observation::encoded("intro-actor.moonwalk", &moonwalk)?,
+        actual: Observation::encoded("intro-actor.moonwalk", &actors.entry.settings.moonwalk)?,
+    };
+    let buttons = crate::replay::compare::ObservationLanes {
+        expected: recorded_controls(wram, "intro-actor.buttons", 0x09b2)?,
+        actual: played_controls("intro-actor.buttons", actors.buttons())?,
+    };
+    Ok([moonwalks, buttons])
 }
 
 fn played_active_actor(
     actors: &Actors,
     room: &intro_rooms::State<Box<projectiles::State>>,
-    fields: &mut Vec<Observation>,
-) -> Result<(), Outcome> {
+) -> Result<Vec<Observation>, Outcome> {
     let quantity = Observation::quantity;
-    fields.push(quantity(
+    let protection = quantity(
         "intro-actor.protection",
         i64::from(room.actor.health.protection.get()),
-    ));
-    fields.push(quantity(
+    );
+    let push_hold = quantity(
         "intro-actor.push-hold",
         i64::from(room.actor.samus.movement.knockback.time_left.get()),
-    ));
-    fields.extend(actor_fields(
+    );
+    let view = actor_fields(
         &room.actor.samus.movement,
         &room.actor.samus.appearance,
         &room.actor.shots,
@@ -777,16 +811,20 @@ fn played_active_actor(
             turns: room.actor.turns,
             missiles: actors.ammunition(Ammo::Missiles).count,
         },
-    )?);
-    fields.push(quantity(
+    )?;
+    let cannon_delay = quantity(
         "intro-actor.cannon-delay",
         i64::from(room.actor.samus.appearance.cannon.remaining()),
-    ));
+    );
     let kept = actors
         .players_map()
         .ok_or_else(|| data_failure(None, "intro actor without the player's kept map"))?;
-    fields.push(played_controls("intro-actor.saved-buttons", kept)?);
-    Ok(())
+    let saved = played_controls("intro-actor.saved-buttons", kept)?;
+    Ok([protection, push_hold]
+        .into_iter()
+        .chain(view)
+        .chain([cannon_delay, saved])
+        .collect())
 }
 
 fn recorded_controls(wram: &[u8], name: &str, address: usize) -> Result<Observation, Outcome> {

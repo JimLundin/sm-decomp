@@ -28,7 +28,7 @@ fn room_slots(
     doors: Vec<actors::door::CeresDoor>,
     vents: Vec<super::steam::SlottedVent>,
 ) -> Vec<RoomSlot> {
-    let mut rest = Vec::from_iter(
+    by_room_slot(
         door_slots
             .into_iter()
             .zip(doors)
@@ -39,8 +39,12 @@ fn room_slots(
             .chain(vents.into_iter().map(|entry| RoomSlot {
                 slot: usize::from(entry.slot),
                 occupant: RoomActor::Vent(entry.vent),
-            })),
-    );
+            }))
+            .collect(),
+    )
+}
+
+fn by_room_slot(mut rest: Vec<RoomSlot>) -> Vec<RoomSlot> {
     rest.sort_by_key(room_slot);
     rest
 }

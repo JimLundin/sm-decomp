@@ -82,6 +82,11 @@ impl Brain {
     }
 }
 
+fn by_rank(mut ranked: Vec<RankedDrawing>) -> Vec<RankedDrawing> {
+    ranked.sort_by_key(RankedDrawing::rank);
+    ranked
+}
+
 #[must_use]
 pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<FightDrawing> {
     let rings = state
@@ -92,8 +97,7 @@ pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<Fight
         .bursts
         .iter()
         .filter_map(|(place, slot)| slot.and_then(|burst| burst.drawing(place, content)));
-    let mut ranked: Vec<RankedDrawing> = rings.chain(bursts).collect();
-    ranked.sort_by_key(RankedDrawing::rank);
+    let ranked = by_rank(rings.chain(bursts).collect());
     let brain = state.brain.and_then(|brain| brain.drawing(content));
     ranked
         .into_iter()

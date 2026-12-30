@@ -552,6 +552,20 @@ pub(super) struct SpriteInk {
     pub(super) address: usize,
 }
 
+struct FrontInks {
+    seen: std::collections::BTreeSet<[u8; 2]>,
+    inks: Vec<SpriteInk>,
+}
+
+impl FrontInks {
+    fn with(mut self, ink: SpriteInk) -> Self {
+        if self.seen.insert([ink.x, ink.y]) {
+            self.inks.push(ink);
+        }
+        self
+    }
+}
+
 fn hidden_after(oam: &[u8], count: usize) -> Result<Vec<u8>, Outcome> {
     use game::exact::sprites::HIDDEN_Y;
     let (low, rest) = oam
@@ -660,7 +674,6 @@ impl SpritePicture {
         banks: ObjectSelect,
         tile: impl Fn(usize, usize) -> Result<data::assets::art::Tile, Outcome>,
     ) -> Result<Vec<SpriteInk>, Outcome> {
-        let mut seen = std::collections::BTreeSet::new();
         let ObjectSelect(selected_bank) = banks;
         let read = &tile;
         let drawn = self
@@ -672,11 +685,15 @@ impl SpritePicture {
                     .map(move |banked| sprite.banked_inks(&banked, read))
             })
             .collect::<Result<Vec<Vec<SpriteInk>>, Outcome>>()?;
+        let front = FrontInks {
+            seen: std::collections::BTreeSet::new(),
+            inks: Vec::new(),
+        };
         Ok(drawn
             .into_iter()
             .flatten()
-            .filter(|ink| seen.insert([ink.x, ink.y]))
-            .collect())
+            .fold(front, FrontInks::with)
+            .inks)
     }
 
     pub(super) fn drawing(

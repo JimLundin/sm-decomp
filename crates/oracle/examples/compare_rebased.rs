@@ -56,19 +56,13 @@ fn open(root: &Path, id: &str) -> Result<Cache, Fault> {
     Cache::open(&root.join("cache"), row).map_err(Fault::Cache)
 }
 
-fn encoded(record: &FrameRecord) -> Result<Vec<u8>, codec::CodecError> {
-    let mut bytes = Vec::new();
-    codec::encode(record, &mut bytes)?;
-    Ok(bytes)
-}
-
 fn compare(expected: &FrameRecord, actual: FrameRecord, id: &str) -> Result<(), Fault> {
     let rebased = FrameRecord {
         index: expected.index,
         ..actual
     };
-    let original_bytes = encoded(expected).map_err(Fault::Codec)?;
-    let resumed_bytes = encoded(&rebased).map_err(Fault::Codec)?;
+    let original_bytes = codec::encode(expected).map_err(Fault::Codec)?;
+    let resumed_bytes = codec::encode(&rebased).map_err(Fault::Codec)?;
     if original_bytes == resumed_bytes {
         Ok(())
     } else {

@@ -194,6 +194,18 @@ struct PlayedCut<'a> {
     observed: AppearanceUpdate,
 }
 
+struct History {
+    state: Appearance,
+}
+
+impl History {
+    fn play<'cut>(&mut self, input: &'cut Cut, looks: &MountedLooks, id: &str) -> PlayedCut<'cut> {
+        let observed = input.play(self.state, looks, id);
+        self.state = observed.after;
+        PlayedCut { input, observed }
+    }
+}
+
 struct SavedCut {
     state: Appearance,
     figure: Figure,
@@ -300,15 +312,16 @@ impl ProgramLookVector {
             art: [self.initial_base.clone(), self.initial_look.clone()],
         };
         looks.check_art(initial.figure, initial.state, initial.art.each_ref());
-        let mut uninterrupted: Vec<PlayedCut<'_>> = Vec::new();
-        for input in &self.cut {
-            let state = match uninterrupted.last() {
-                None => initial.state,
-                Some(cut) => cut.observed.after,
-            };
-            let observed = input.play(state, looks, &self.id);
-            uninterrupted.push(PlayedCut { input, observed });
-        }
+        let uninterrupted: Vec<PlayedCut<'_>> = self
+            .cut
+            .iter()
+            .scan(
+                History {
+                    state: initial.state,
+                },
+                |history, input| Some(history.play(input, looks, &self.id)),
+            )
+            .collect();
         let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
             state: cut.observed.after,
             figure: inputs(&cut.input.inputs).figure_after,

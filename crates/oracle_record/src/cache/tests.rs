@@ -1,6 +1,5 @@
 use super::*;
 use crate::lock::Start;
-use std::fmt::Write;
 use std::num::TryFromIntError;
 
 const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a172";
@@ -42,27 +41,52 @@ fn row(frames: u64) -> Option<Row> {
     })
 }
 
+struct EncodedFrame {
+    number: u64,
+    bytes: Vec<u8>,
+}
+
+impl EncodedFrame {
+    fn generated(number: u64, memories: &mut lean::Memories) -> std::io::Result<Self> {
+        let bytes = lean::encode(
+            &frame(number).map_err(std::io::Error::other)?,
+            memories,
+            lean::MemoryRecord::at(number),
+        )
+        .map_err(std::io::Error::other)?;
+        Ok(Self { number, bytes })
+    }
+
+    fn index_line(&self, offset: usize) -> String {
+        format!("{} {offset} {} V\n", self.number, self.bytes.len())
+    }
+}
+
+fn offset_of(encoded: &[EncodedFrame], position: usize) -> usize {
+    encoded
+        .iter()
+        .take(position)
+        .map(|frame| frame.bytes.len())
+        .sum()
+}
+
 fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     let directory = root.join(row.id.as_str());
     std::fs::create_dir_all(&directory)?;
-    let mut records = Vec::new();
     let mut memories = lean::Memories::default();
-    let mut index = format!(
-        "{LEAN_HEAD}\nrow {}\nseed_record -\nseed_words -\npads {SHA}\nframes {frames}\nlsnes {LSNES}\nserver {SERVER}\n# frame offset length cut\n",
+    let encoded = (0..frames)
+        .map(|number| EncodedFrame::generated(number, &mut memories))
+        .collect::<std::io::Result<Vec<EncodedFrame>>>()?;
+    let lines: String = encoded
+        .iter()
+        .enumerate()
+        .map(|(position, frame)| frame.index_line(offset_of(&encoded, position)))
+        .collect();
+    let index = format!(
+        "{LEAN_HEAD}\nrow {}\nseed_record -\nseed_words -\npads {SHA}\nframes {frames}\nlsnes {LSNES}\nserver {SERVER}\n# frame offset length cut\n{lines}",
         row.id.as_str()
     );
-    for number in 0..frames {
-        let offset = records.len();
-        lean::encode(
-            &frame(number).map_err(std::io::Error::other)?,
-            &mut memories,
-            lean::MemoryRecord::at(number),
-            &mut records,
-        )
-        .map_err(std::io::Error::other)?;
-        let length = records.len().saturating_sub(offset);
-        let _ = writeln!(index, "{number} {offset} {length} V");
-    }
+    let records: Vec<u8> = encoded.into_iter().flat_map(|frame| frame.bytes).collect();
     std::fs::write(directory.join(RECORDS_FILE), records)?;
     std::fs::write(directory.join(INDEX_FILE), index)
 }

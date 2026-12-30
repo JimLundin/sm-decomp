@@ -407,6 +407,11 @@ struct Tapes {
     expected: Vec<ExpectedCut>,
 }
 
+struct TapeCut {
+    input: Cut,
+    expected: ExpectedCut,
+}
+
 struct NativeTimelines {
     battle: NativeTimeline,
     approach: NativeTimeline,
@@ -428,13 +433,16 @@ impl NativeTimelines {
         segments: &[intro_sources::Segment],
         cuts: std::ops::RangeInclusive<u64>,
     ) -> Result<Tapes, Outcome> {
-        let mut inputs = Vec::new();
-        let mut expected = Vec::new();
-        intro_sources::visit(records, segments, cuts, |_, previous, current| {
-            inputs.push(stimulus(&previous.wram, &current.wram)?);
-            expected.push(self.observe(&previous.wram, current)?);
-            Ok(())
-        })?;
+        let (inputs, expected) =
+            intro_sources::visit(records, segments, cuts, |_, previous, current| {
+                Ok(TapeCut {
+                    input: stimulus(&previous.wram, &current.wram)?,
+                    expected: self.observe(&previous.wram, current)?,
+                })
+            })?
+            .into_iter()
+            .map(|TapeCut { input, expected }| (input, expected))
+            .unzip();
         Ok(Tapes { inputs, expected })
     }
 
