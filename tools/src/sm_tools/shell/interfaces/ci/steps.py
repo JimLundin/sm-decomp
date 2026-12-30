@@ -667,12 +667,12 @@ def current() -> int:
 
 
 def proven() -> int:
+    query = "event=pull_request&status=success"
+    workflow = ".github/workflows/ci.yml"
     runs = api(
-        f"actions/runs?head_sha={variable('GITHUB_SHA')}"
-        "&event=pull_request&status=success",
+        f"actions/runs?head_sha={variable('GITHUB_SHA')}&{query}",
         "--jq",
-        '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")]'
-        " | length",
+        f'[.workflow_runs[] | select(.path == "{workflow}")] | length',
     )
     if runs.decode().strip() != "0":
         appended("GITHUB_OUTPUT", "passed=true\n")
