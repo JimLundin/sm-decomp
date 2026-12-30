@@ -128,6 +128,12 @@ pub enum Place {
     HeldUntilRun,
 }
 
+impl Place {
+    fn free(&mut self) {
+        *self = Self::Free;
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Running {
     pub reaction: ReactionName,
@@ -223,10 +229,10 @@ impl Places {
             match place {
                 Place::Free => (),
                 Place::OtherPart => room.others_draw(others.at(index)),
-                Place::HeldUntilRun => *place = Place::Free,
+                Place::HeldUntilRun => place.free(),
                 Place::Scroll(scroll) => scroll.run(screens),
                 Place::Running(running) => match running.advance(&mut room) {
-                    Progress::Ends => *place = Place::Free,
+                    Progress::Ends => place.free(),
                     Progress::Waits => (),
                 },
             }
