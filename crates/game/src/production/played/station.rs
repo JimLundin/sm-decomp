@@ -242,6 +242,22 @@ pub(super) struct Population<'a> {
     pub(super) rules: &'a Rules,
 }
 
+impl<'a> Population<'a> {
+    pub(super) const fn of_room(
+        state: &'a super::State,
+        work: &'a super::frame::RoomTurnFrame<'_>,
+    ) -> Self {
+        Self {
+            state,
+            timing: work.turn.passing.timing,
+            clock: *work.clock,
+            progress: work.progress,
+            content: work.content,
+            rules: work.rules,
+        }
+    }
+}
+
 impl Population<'_> {
     pub(super) fn turn(
         self,
@@ -546,35 +562,6 @@ impl Population<'_> {
         }
     }
 
-    fn turn_inputs<'r>(
-        &'r self,
-        ridley: Option<&'r RidleyRun>,
-        warning: Option<&warning::Output>,
-        ContactDraw { contact, drawn }: ContactDraw,
-    ) -> Result<TurnInputs<'r>, Fault> {
-        let room = self.state;
-        let content = self.content;
-        Ok(TurnInputs {
-            ridley,
-            ridley_content: &content.ridley,
-            door_program: &content.door_program,
-            vent_content: &content.vent_content,
-            overlay_program: &content.overlay_program,
-            owners: content.ceres_colours.owners,
-            warning: warning.map(warning_turn),
-            lights: room.shaft_lights(self.clock)?,
-            camera: room.vent_camera(),
-            contact,
-            view: room
-                .station
-                .escape_shaft
-                .as_ref()
-                .map(|shaft| shaft.rotation.view),
-            drawn,
-            rules: self.rules.ceres,
-        })
-    }
-
     fn enemies(
         self,
         EnemyVisit {
@@ -591,7 +578,8 @@ impl Population<'_> {
         let start = self.frame_start(position, passage.her, owners.random.number.word());
         let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
         let warning = self.turn_warning(running)?;
-        let inputs = self.turn_inputs(
+        let inputs = turn_inputs(
+            &self,
             ridley.as_ref(),
             warning.as_ref(),
             ContactDraw {
@@ -615,6 +603,35 @@ impl Population<'_> {
         }
         .receipt(population)
     }
+}
+
+fn turn_inputs<'r>(
+    population: &'r Population<'_>,
+    ridley: Option<&'r RidleyRun>,
+    warning: Option<&warning::Output>,
+    ContactDraw { contact, drawn }: ContactDraw,
+) -> Result<TurnInputs<'r>, Fault> {
+    let room = population.state;
+    let content = population.content;
+    Ok(TurnInputs {
+        ridley,
+        ridley_content: &content.ridley,
+        door_program: &content.door_program,
+        vent_content: &content.vent_content,
+        overlay_program: &content.overlay_program,
+        owners: content.ceres_colours.owners,
+        warning: warning.map(warning_turn),
+        lights: room.shaft_lights(population.clock)?,
+        camera: room.vent_camera(),
+        contact,
+        view: room
+            .station
+            .escape_shaft
+            .as_ref()
+            .map(|shaft| shaft.rotation.view),
+        drawn,
+        rules: population.rules.ceres,
+    })
 }
 
 fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
