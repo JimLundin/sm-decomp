@@ -8,18 +8,16 @@ pub const DOWN_EXTENSION: u16 = 0xb643;
 pub const UP_EXTENSION: u16 = 0xb647;
 pub const MORPH_BALL: u16 = 0xef23;
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Extension {
-    #[default]
     Right,
     Left,
     Down,
     Up,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ItemPlm {
-    #[default]
     MorphBall,
 }
 
