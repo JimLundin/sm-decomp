@@ -513,12 +513,10 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
 
 fn picture_figure(vector: &PictureVector, names: &[&str], wanted: PictureFigure) -> SpriteFigure {
     let name = figure_name(wanted);
-    let rows = vector
-        .figures
-        .get(&name)
-        .map(Vec::as_slice)
-        .unwrap_or_default();
-    sprite_figure(rows, names)
+    match vector.figures.get(&name) {
+        Some(rows) => sprite_figure(rows, names),
+        None => sprite_figure(&[], names),
+    }
 }
 
 fn body_parts(vector: &PictureVector, names: &[&str], look: RidleyLook) -> Vec<BodyPart> {

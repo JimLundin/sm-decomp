@@ -278,9 +278,13 @@ fn invalid_toml(text: &str, error: &toml::de::Error) -> LockError {
     lock_error(text, offset, ErrorKind::InvalidToml)
 }
 
+const FIRST_LINE: usize = 1;
+
 fn lock_error(text: &str, offset: usize, kind: ErrorKind) -> LockError {
-    let prefix = text.as_bytes().get(..offset).unwrap_or_default();
-    let line = prefix.split(|&byte| byte == b'\n').count();
+    let line = match text.as_bytes().get(..offset) {
+        Some(prefix) => prefix.split(|&byte| byte == b'\n').count(),
+        None => FIRST_LINE,
+    };
     LockError { line, kind }
 }
 

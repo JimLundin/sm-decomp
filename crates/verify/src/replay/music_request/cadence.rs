@@ -32,9 +32,11 @@ fn has_effects_underway(record: &FrameRecord) -> bool {
 
 fn has_effects_return(record: &FrameRecord) -> bool {
     let start = usize::from(record.cpu.s).saturating_add(1);
-    let stack = record.wram.get(start..0x2000).unwrap_or_default();
-    stack
-        .windows(3)
+    record
+        .wram
+        .get(start..0x2000)
+        .into_iter()
+        .flat_map(|stack| stack.windows(3))
         .any(|site| matches!(site, [0x75 | 0x79 | 0x7d, 0x89, 0x82]))
 }
 
