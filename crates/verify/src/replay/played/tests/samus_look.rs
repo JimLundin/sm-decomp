@@ -488,7 +488,10 @@ fn compare_look<'a>(
         production: switched.production.restore_from(&saved).unwrap(),
         ..origin
     };
-    assert!(turn.advance(&mut returned)? == recorded);
+    assert!(
+        turn.advance(&mut returned)? == recorded,
+        "the returned run replays the recorded fields at cut {LOOK_CUT}"
+    );
     assert!(
         Turn::is_same_room(&returned, base),
         "return to base at cut {LOOK_CUT}"
