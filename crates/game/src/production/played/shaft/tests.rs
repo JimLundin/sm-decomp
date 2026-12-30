@@ -16,15 +16,15 @@ use rooms::doors::{FadeTime, PassagePublication};
 use types::{Pair, Parts};
 
 fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
-    let her = fixtures::samus().position;
+    let samus = fixtures::samus().position;
     let rules = actors::population::rules::Rules {
         pad_wait: wait,
         ..actors::population::rules::Rules::default()
     };
     PadAndCover::arrival(
         Pair {
-            x: her.x.pixel(),
-            y: her.y.pixel(),
+            x: samus.x.pixel(),
+            y: samus.y.pixel(),
         },
         &rules,
     )

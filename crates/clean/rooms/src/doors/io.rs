@@ -14,7 +14,7 @@ use crate::doors::touch::FrameOfPlay;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
-    pub her: Position,
+    pub samus: Position,
     pub seen: Pair<Px>,
     pub camera: Position,
     pub palettes: Palettes,

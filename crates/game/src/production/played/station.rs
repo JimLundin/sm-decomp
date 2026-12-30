@@ -140,7 +140,7 @@ pub struct State {
 
 #[derive(Clone, Copy)]
 struct Passage {
-    her: SamusPresence,
+    samus: SamusPresence,
     ridley: RidleyPassage,
 }
 
@@ -154,11 +154,11 @@ impl Running {
     const fn passage(self) -> Passage {
         match self.presence {
             PlayerPresence::Ordinary(_) => Passage {
-                her: SamusPresence::InTheRoom,
+                samus: SamusPresence::InTheRoom,
                 ridley: RidleyPassage::Clear,
             },
             PlayerPresence::Passage => Passage {
-                her: SamusPresence::InPassage,
+                samus: SamusPresence::InPassage,
                 ridley: RidleyPassage::UnderWay,
             },
         }
@@ -489,7 +489,7 @@ impl Population<'_> {
                     ridley,
                     actors::bosses::ridley::RidleyFrame {
                         random: random.number.word(),
-                        her: contact,
+                        samus: contact,
                         fight: actors::bosses::ridley::flight::Fight {
                             samus_energy: self.state.health.energy.whole.get(),
                             hits_taken: 0,
@@ -524,11 +524,11 @@ impl Population<'_> {
         let passage = running.passage();
         let QuakeDuration(shake_frames_left) = room.quake.remaining();
         let start = FrameStart {
-            her: Pair {
+            samus: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
-            presence: passage.her,
+            presence: passage.samus,
             progress: progress_at(station.stage, self.progress),
             shake_frames_left,
             random: owners.random.number.word(),

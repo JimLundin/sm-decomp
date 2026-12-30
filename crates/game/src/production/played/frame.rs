@@ -361,7 +361,7 @@ mod tests;
 
 pub(super) struct OrdinaryEffects<'a> {
     pub admitted: &'a passage::Admitted,
-    pub her: &'a player::PlayerReport,
+    pub samus: &'a player::PlayerReport,
     pub warning: Option<sound::EffectOffer>,
     pub hud: &'a FrameOutputs,
 }
@@ -370,14 +370,14 @@ pub(super) fn ordinary_effects(
     sound: play::RoomSound,
     OrdinaryEffects {
         admitted,
-        her,
+        samus,
         warning,
         hud,
     }: OrdinaryEffects<'_>,
 ) -> Result<play::RoomSoundReport, Fault> {
     sound
         .finish(
-            Some(her),
+            Some(samus),
             &hud.events,
             play::OrdinarySoundOffers {
                 warning,

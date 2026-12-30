@@ -25,38 +25,38 @@ pub(crate) struct TailAim {
 }
 
 impl TailAim {
-    pub(crate) fn mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
+    pub(crate) fn mark(self, previous_root: Pair<Px>, samus: Pair<Px>) -> Option<u16> {
         if matches!(
             self.phase,
             RidleyPhase::InFlight(FlightPhase::Hovering) | RidleyPhase::Attacking(_)
         ) {
-            self.aimed_mark(previous_root, her)
+            self.aimed_mark(previous_root, samus)
         } else {
             None
         }
     }
 
-    const fn arc(self, her: Pair<Px>) -> Option<u16> {
+    const fn arc(self, samus: Pair<Px>) -> Option<u16> {
         match self.random % TURN {
             CHANCE_FROM.. => Some(CHANCE_ARC),
-            _ => self.forward_arc(her),
+            _ => self.forward_arc(samus),
         }
     }
 
-    const fn forward_arc(self, her: Pair<Px>) -> Option<u16> {
-        if pixel_distance(her.x, self.origin.x) < REACH {
+    const fn forward_arc(self, samus: Pair<Px>) -> Option<u16> {
+        if pixel_distance(samus.x, self.origin.x) < REACH {
             Some(FORWARD_ARC)
         } else {
             None
         }
     }
 
-    fn aimed_mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
-        let arc = self.arc(her)?;
+    fn aimed_mark(self, previous_root: Pair<Px>, samus: Pair<Px>) -> Option<u16> {
+        let arc = self.arc(samus)?;
         let Pair {
             x: Wrapping(x),
             y: Wrapping(y),
-        } = her;
+        } = samus;
         let Pair {
             x: Wrapping(root_x),
             y: Wrapping(root_y),

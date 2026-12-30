@@ -68,7 +68,7 @@ struct HitSelection {
 pub struct MovementMoves<'a, W> {
     tick: MovementTurn<'a, W>,
     start: Samus,
-    her: Samus,
+    samus: Samus,
     made: MovesMade,
     selection: Selection,
     inside: Vec<InsideTouch>,
@@ -106,14 +106,14 @@ impl<W: World> MovementMoves<'_, W> {
             Getaway::Idle => self.react_to_hit(hit),
             Getaway::Pending => Ok(MovementReaction {
                 change: self
-                    .her
+                    .samus
                     .start_getaway(self.selection.choice.pose, &mut self.tick),
                 push_started: PushStart::NoPush,
                 deferred_motion: DeferredMotion::Clear,
             }),
             Getaway::Travelling(_) => {
                 let change = self
-                    .her
+                    .samus
                     .take_pose(&self.made, self.selection, &mut self.tick)?;
                 Ok(MovementReaction {
                     change,
@@ -126,14 +126,14 @@ impl<W: World> MovementMoves<'_, W> {
 
     fn react_to_hit(&mut self, hit: Option<Hit>) -> Result<MovementReaction, Refused<W::Reason>> {
         let frame = self.tick.frame;
-        self.her.knockback.take(hit);
-        let hit_selection = self.her.meet_the_hit(&self.start, self.selection, frame);
+        self.samus.knockback.take(hit);
+        let hit_selection = self.samus.meet_the_hit(&self.start, self.selection, frame);
         let change = self
-            .her
+            .samus
             .take_pose(&self.made, hit_selection.selection, &mut self.tick)?;
-        self.her
+        self.samus
             .after_the_change(&self.start, hit_selection.push_started, self.tick.rules);
-        self.her.forget_release_speed();
+        self.samus.forget_release_speed();
         Ok(MovementReaction {
             change,
             push_started: hit_selection.push_started,
@@ -146,13 +146,13 @@ impl<W: World> MovementMoves<'_, W> {
             self.made.met,
             change.handed_over,
             self.start.pose,
-            self.her.pose,
+            self.samus.pose,
         );
         let jump_at_draw = DrawnJumpHistory {
             jump_held: self.start.jump_held,
             last_draw,
         };
-        self.her
+        self.samus
             .end_turn(jump_at_draw.played(self.tick.frame.pad, self.tick.rules, left));
     }
 
@@ -163,7 +163,7 @@ impl<W: World> MovementMoves<'_, W> {
             deferred_motion,
         } = reaction;
         let start = self.start;
-        let her = self.her;
+        let samus = self.samus;
         let made = &self.made;
         let frame = self.tick.frame;
         let TouchdownOpportunities {
@@ -181,14 +181,14 @@ impl<W: World> MovementMoves<'_, W> {
             wall_test: made.wall_test,
             recorded_choice: change.recorded,
             standing_animation: standing_animation(&start, frame),
-            sprite: sprite(her.pose, &frame.items),
-            skidding: her.run.skid(her.pose.facing),
+            sprite: sprite(samus.pose, &frame.items),
+            skidding: samus.run.skid(samus.pose.facing),
             reached: self.tick.reached,
             inside: self.inside,
             placed: change.placed,
             position_after_moves: made.left.position,
-            rising: her.vertical.ascent(),
-            dash: dash_report(start.run.dashing, made, her.run.dashing),
+            rising: samus.vertical.ascent(),
+            dash: dash_report(start.run.dashing, made, samus.run.dashing),
             handed_over: change.handed_over,
             heading_down: made.left.vertical.drawing_heading(),
             speed_y_after: made.left.reported_speed_y(),
@@ -222,22 +222,22 @@ impl Samus {
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
         let start = self;
-        let mut her = start;
+        let mut samus = start;
         let MovementSelection { made, selection } = match self.getaway {
             Getaway::Idle => {
                 let situation = classify(self.pose)?;
-                let made = her.make_moves(situation, &mut tick)?;
-                let selection = her.choose_pose(situation, &made, &tick);
+                let made = samus.make_moves(situation, &mut tick)?;
+                let selection = samus.choose_pose(situation, &made, &tick);
                 MovementSelection { made, selection }
             }
             Getaway::Pending => MovementSelection {
-                made: MovesMade::still(her),
+                made: MovesMade::still(samus),
                 selection: Selection::only(recoiling(self.pose.facing)),
             },
             Getaway::Travelling(side) => {
                 let situation = classify(self.pose)?;
-                let made = her.getaway_moves(side, &mut tick)?;
-                let chosen = her.choose_pose(situation, &made, &tick);
+                let made = samus.getaway_moves(side, &mut tick)?;
+                let chosen = samus.choose_pose(situation, &made, &tick);
                 let selection = Selection {
                     choice: getaway_choice(self.pose, Some(chosen.choice)),
                     ..chosen
@@ -248,7 +248,7 @@ impl Samus {
         Ok(MovementMoves {
             tick,
             start,
-            her,
+            samus,
             made,
             selection,
             inside,
@@ -272,7 +272,7 @@ impl Samus {
     ) -> Result<Outcome, Refused<W::Reason>> {
         let reaction = moves.react_to_getaway(hit)?;
         moves.draw_jump(&reaction.change, last_draw);
-        *self = moves.her;
+        *self = moves.samus;
         Ok(moves.outcome(reaction))
     }
 

@@ -47,11 +47,11 @@ impl TailCurl {
 
 pub(super) fn tail_hit(
     phase: RidleyPhase,
-    her: Option<&SamusTarget>,
+    samus: Option<&SamusTarget>,
     tip: Pair<Px>,
     reach: u8,
 ) -> Option<Hit> {
-    let vulnerable = her.filter(|target| phase.is_tangible() && target.is_unprotected())?;
+    let vulnerable = samus.filter(|target| phase.is_tangible() && target.is_unprotected())?;
     let distance = Wrapping(u16::from(reach));
     let tip_box = Hitbox {
         centre: tip,

@@ -197,7 +197,7 @@ pub(crate) struct DoorProgramVector {
     pub entries: Vec<String>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
-    her: Option<[Px; 2]>,
+    samus: Option<[Px; 2]>,
     restore_after: Option<Vec<usize>>,
     #[serde(default)]
     rules: RulesRow,
@@ -645,7 +645,7 @@ impl BorrowedArt {
 #[serde(deny_unknown_fields)]
 struct Opportunity {
     advance: Option<Participation>,
-    her: Option<[Px; 2]>,
+    samus: Option<[Px; 2]>,
     stage: Option<Stage>,
     ridley_outcome: Option<RidleyOutcome>,
     random: Option<u16>,
@@ -824,7 +824,7 @@ impl DoorProgramVector {
         let Receipt {
             actors: played,
             turn,
-        } = step.receipt(actors, self.her.unwrap(), content);
+        } = step.receipt(actors, self.samus.unwrap(), content);
         let door = states.last().copied().unwrap();
         assert_eq!(
             turn.door.variant, door.variant,
@@ -885,7 +885,7 @@ impl Opportunity {
 
     fn start(&self, default_samus: [Px; 2]) -> FrameStart {
         FrameStart {
-            her: position(self.her.unwrap_or(default_samus)),
+            samus: position(self.samus.unwrap_or(default_samus)),
             presence: SamusPresence::InTheRoom,
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
@@ -1123,9 +1123,9 @@ fn entering_first_shows() -> FixtureRows {
 #[test]
 fn placement_can_enter_its_first_show_directly() {
     let program = entering_first_shows().admit().unwrap();
-    let her = point([320, 144]);
+    let samus = point([320, 144]);
     let inputs = Inputs {
-        her,
+        samus,
         stage: Stage::Calm,
         random: 0,
         shake_frames_left: 0,
@@ -1137,7 +1137,7 @@ fn placement_can_enter_its_first_show_directly() {
         phase: expected,
     } in FIRST_SHOWS
     {
-        let door = CeresDoor::place(variant, her, Stage::Calm, &program).door;
+        let door = CeresDoor::place(variant, samus, Stage::Calm, &program).door;
         let entry = program.entry(variant);
         assert_eq!(door.cursor.at, At::Before(entry));
         assert_eq!(door.presentation(&program).unwrap().phase, Phase::Placed);
@@ -1147,7 +1147,7 @@ fn placement_can_enter_its_first_show_directly() {
         assert_eq!(turn.door.cursor.at, At::On(entry));
         assert_eq!(turn.door.presentation(&program).unwrap().phase, expected);
     }
-    let placed = CeresDoor::place(DoorVariant::DoorRight, her, Stage::Calm, &program).door;
+    let placed = CeresDoor::place(DoorVariant::DoorRight, samus, Stage::Calm, &program).door;
     assert_eq!(
         Some(placed.cursor).filter(|&cursor| program.can_admit(DoorVariant::RidleyDoor, cursor)),
         None

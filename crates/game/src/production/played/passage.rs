@@ -260,7 +260,7 @@ impl State {
 
     pub(super) fn in_play(
         &self,
-        her: &PlayerReport,
+        samus: &PlayerReport,
         scene: Scene,
         inputs: &super::Work<'_>,
     ) -> Result<Exports, Fault> {
@@ -274,7 +274,8 @@ impl State {
         )
         .map_err(Fault::Load)?;
         let reached = Vec::from_iter(
-            her.outcome
+            samus
+                .outcome
                 .iter()
                 .flat_map(player::movement::Outcome::reached_touches),
         );
@@ -764,7 +765,7 @@ pub(super) fn scene(
     palette: &Palettes,
 ) -> Scene {
     Scene {
-        her: samus.position,
+        samus: samus.position,
         seen: Pair {
             x: camera.seen().x.pixel(),
             y: camera.seen().y.pixel(),

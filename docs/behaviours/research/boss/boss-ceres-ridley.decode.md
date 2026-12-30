@@ -799,7 +799,7 @@ sound, `$D2AA`, needs 8 or more), the whip targets.
 2. The verify reader (`crates/verify/src/replay/ridley.rs`) decodes the tip, the segments and the
    curl, and the hit from `18A8`/`0A54`/`18AA` as above.
 3. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the
-   T- fields (`ridley.curl`, `her`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`);
+   T- fields (`ridley.curl`, `samus`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`);
    until it does, its `deny_unknown_fields` rejects the file.
 
 With part 4a, S4's knockback and samus-appearance's hurt colours, the played run's stop moves
@@ -1125,7 +1125,7 @@ plays through its cut 66 hit, stopping at 87 when Samus releases jump as her bac
 | ST14, ST15, ST16, ST17 | `chain-any-0010-DF8D`:32 (0), 22 (6), 28 (4), 52 (3) | ST-out-left, ST-view-left-edge, ST-view-right-edge, ST-out-right |
 | ST18 | `chain-any-0009-DFD7`:104 (4) | ST-view-bottom-edge |
 
-Each case's frame is the record the run ends at; the vector's `vents` and `her` are the record
+Each case's frame is the record the run ends at; the vector's `vents` and `samus` are the record
 before it, moved 1,000 px right and 600 px down with the camera.
 ## Part 4c-2, Ridley leaves the room
 

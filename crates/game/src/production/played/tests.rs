@@ -1755,7 +1755,7 @@ fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> Supplement
     let room = grounded();
     let mut plans = base_content.loader.into_plans();
     plans
-        .her
+        .samus
         .beams
         .insert(rooms::loader::BeamColours {
             switched_on: types::Set::default(),

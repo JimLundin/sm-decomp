@@ -14,7 +14,7 @@ pub(crate) const fn on_its_screen(Wrapping(pixel): Px) -> u8 {
     low
 }
 
-pub(crate) fn on_screen(her: Position, camera: Position) -> Position {
+pub(crate) fn on_screen(samus: Position, camera: Position) -> Position {
     let on_screen = |position: Fixed, origin: Fixed| {
         fixed(
             origin.pixel() + Wrapping(u16::from(on_its_screen(position.pixel()))),
@@ -22,8 +22,8 @@ pub(crate) fn on_screen(her: Position, camera: Position) -> Position {
         )
     };
     Pair {
-        x: on_screen(her.x, camera.x),
-        y: on_screen(her.y, camera.y),
+        x: on_screen(samus.x, camera.x),
+        y: on_screen(samus.y, camera.y),
     }
 }
 
@@ -43,16 +43,16 @@ const fn settle(way: Heading) -> Settle {
 
 const COLUMN_8_LAST: Px = Wrapping(7);
 
-pub(crate) fn settled(her: Position, way: Heading) -> Position {
-    let x = her.x.pixel();
+pub(crate) fn settled(samus: Position, way: Heading) -> Position {
+    let x = samus.x.pixel();
     let settled_x = match settle(way) {
         Settle::Stays => x,
         Settle::LeftEdge => x & !COLUMN_8_LAST,
         Settle::RightEdge => x | COLUMN_8_LAST,
     };
     Pair {
-        x: fixed(settled_x, her.x.sub()),
-        y: her.y,
+        x: fixed(settled_x, samus.x.sub()),
+        y: samus.y,
     }
 }
 
@@ -63,10 +63,10 @@ const CELL_15_LAST: u8 = 239;
 const CELL_LAST: Px = Wrapping(15);
 const HALF_CELL: Px = Wrapping(8);
 
-pub(crate) fn stepped_clear(her: Position) -> Position {
+pub(crate) fn stepped_clear(samus: Position) -> Position {
     let Pair { x, y } = Pair {
-        x: her.x.pixel(),
-        y: her.y.pixel(),
+        x: samus.x.pixel(),
+        y: samus.y.pixel(),
     };
     let adjusted_x = match on_its_screen(x) {
         CELL_2_FIRST..=CELL_2_LAST => (x | CELL_LAST) + HALF_CELL,
@@ -82,6 +82,6 @@ pub(crate) fn stepped_clear(her: Position) -> Position {
             x: adjusted_x,
             y: adjusted_y,
         },
-        her,
+        samus,
     )
 }

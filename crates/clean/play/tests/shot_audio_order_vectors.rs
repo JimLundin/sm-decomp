@@ -765,7 +765,7 @@ fn passage_cut(doors: Doors, turn_ready: PassageWork, sounds_sent: PassageSounds
 
 fn quiet_scene() -> Scene {
     Scene {
-        her: Pair { x: ZERO, y: ZERO },
+        samus: Pair { x: ZERO, y: ZERO },
         seen: Pair {
             x: Wrapping(0),
             y: Wrapping(0),

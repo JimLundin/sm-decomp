@@ -31,7 +31,7 @@ pub struct LoaderPlans {
     pub named_starts: EnumMap<NamedStart, Option<NamedPlace>>,
     pub tilesets: BTreeMap<TilesetId, Tileset>,
     pub species: BTreeMap<Species, SeenColours>,
-    pub her: SamusColours,
+    pub samus: SamusColours,
     pub slope_shapes: SlopeShapes,
     pub flashbacks: FlashbackRooms,
 }
@@ -63,7 +63,7 @@ pub struct RoomPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct StartPlacePlan {
     pub doorway: Option<DoorwayId>,
-    pub her: Position,
+    pub samus: Position,
     pub view: ViewPosition,
 }
 

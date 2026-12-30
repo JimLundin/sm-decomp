@@ -74,7 +74,7 @@ pub fn loader_content(
                  }| Some((Species(id), palette?.seen())),
             )
             .collect(),
-        her: samus_colours(&rooms.samus, &rooms.actors)?,
+        samus: samus_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,
         flashbacks,
     }
@@ -212,7 +212,7 @@ fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
     };
     StartPlacePlan {
         doorway: None,
-        her: whole(place.her),
+        samus: whole(place.samus),
         view: camera::ViewPosition(whole(place.view)),
     }
 }

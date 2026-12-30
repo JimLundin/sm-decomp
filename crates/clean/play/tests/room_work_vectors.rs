@@ -194,7 +194,7 @@ impl ClockPassagePhase {
             y: Wrapping(0),
         };
         let scene = Scene {
-            her: origin,
+            samus: origin,
             seen,
             camera: origin,
             palettes: dark_palettes(),

@@ -1120,7 +1120,7 @@ const HALL_SIZE: Pair<u8> = Pair { x: 2, y: 1 };
 fn place(doorway_name: Option<&str>) -> StartPlacePlan {
     StartPlacePlan {
         doorway: doorway_name.map(doorway),
-        her: Pair {
+        samus: Pair {
             x: Wrapping(0),
             y: Wrapping(0),
         },
@@ -1594,7 +1594,7 @@ fn plans() -> LoaderPlans {
             .filter(|row| row.name != "Ghost")
             .map(|row| (Species(row.number), species_colours(row)))
             .collect(),
-        her: samus_colours(),
+        samus: samus_colours(),
         slope_shapes: SlopeShapes(
             std::iter::once(ShapeNumber(KNOWN_SHAPE))
                 .map(|shape| (shape, solid_square()))

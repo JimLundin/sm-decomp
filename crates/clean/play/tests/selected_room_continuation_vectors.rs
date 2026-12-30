@@ -115,7 +115,7 @@ fn door_exports() -> Exports {
         ContentsProgress::Population,
     );
     let scene = Scene {
-        her: at(EXPORTED_AT.x, EXPORTED_AT.y),
+        samus: at(EXPORTED_AT.x, EXPORTED_AT.y),
         seen: Pair {
             x: Wrapping(EXPORTED_AT.x),
             y: Wrapping(EXPORTED_AT.y),

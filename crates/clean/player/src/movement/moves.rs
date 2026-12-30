@@ -26,8 +26,8 @@ pub(crate) struct MovesMade {
 }
 
 impl MovesMade {
-    pub(crate) fn still(her: Samus) -> Self {
-        Self::without_pose_contacts(her, her, DirectionalTravels::default())
+    pub(crate) fn still(samus: Samus) -> Self {
+        Self::without_pose_contacts(samus, samus, DirectionalTravels::default())
     }
 
     const fn without_pose_contacts(

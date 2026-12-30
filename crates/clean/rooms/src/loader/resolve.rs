@@ -238,7 +238,7 @@ impl Entering {
         };
         let built = content.geometry(destination)?;
         let beam = content
-            .her
+            .samus
             .beam(&run.inventory.beams_switched_on)
             .copied()
             .ok_or(RoomLoadRefusal::NoBeamColours)?;

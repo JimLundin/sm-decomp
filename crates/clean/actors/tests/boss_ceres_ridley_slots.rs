@@ -135,7 +135,7 @@ fn roster(head: Option<StationActor>, doors: usize) -> Vec<StationActor> {
 
 const fn start() -> FrameStart {
     FrameStart {
-        her: PLACE,
+        samus: PLACE,
         presence: SamusPresence::InPassage,
         progress: CALM,
         shake_frames_left: 0,
@@ -151,7 +151,7 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: Rules) -> Ri
     ridley.run(
         RidleyFrame {
             random: 0,
-            her: None,
+            samus: None,
             fight: Fight {
                 samus_energy: 99,
                 hits_taken: 0,

@@ -135,12 +135,12 @@ fn sound_start(start: SoundStart) -> State {
     let mut room = state(Vec::new());
     match start {
         SoundStart::OnPad => {
-            let her = room.samus.movement.position;
+            let samus = room.samus.movement.position;
             room.station.place_pad(
                 actors::shaft::pad::PadAndCover::arrival(
                     Pair {
-                        x: her.x.pixel(),
-                        y: her.y.pixel(),
+                        x: samus.x.pixel(),
+                        y: samus.y.pixel(),
                     },
                     &rules().ceres,
                 )

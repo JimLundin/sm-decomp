@@ -39,12 +39,12 @@ impl Doors {
 
 impl Scene {
     fn place_samus(&mut self, position: Position) {
-        self.her = position;
-        self.seen = view::pixels(self.her);
+        self.samus = position;
+        self.seen = view::pixels(self.samus);
     }
 
-    const fn move_samus(&mut self, her: Position) {
-        self.her = her;
+    const fn move_samus(&mut self, samus: Position) {
+        self.samus = samus;
     }
 
     const fn move_camera(&mut self, camera: Position) {
@@ -83,7 +83,7 @@ impl Scene {
     fn slide_along(&mut self, motion: &SlideMotion, report: &mut Report) {
         self.camera = view::plus(self.camera, motion.view_step);
         report.slid(motion.view_step, self.camera);
-        self.place_samus(view::plus(self.her, motion.carried_by));
+        self.place_samus(view::plus(self.samus, motion.carried_by));
     }
 }
 
@@ -185,11 +185,11 @@ impl Passage {
                 placed: ArrivalPlacement::Pending,
                 n,
             } => {
-                let her = match self.arrival.and_then(|arrival| arrival.spawn) {
+                let samus = match self.arrival.and_then(|arrival| arrival.spawn) {
                     Some(spawn) => spawn,
-                    None => placement::on_screen(scene.her, scene.camera),
+                    None => placement::on_screen(scene.samus, scene.camera),
                 };
-                scene.place_samus(her);
+                scene.place_samus(samus);
                 self.phase = Phase::Arriving {
                     placed: ArrivalPlacement::Placed,
                     n,
@@ -398,7 +398,7 @@ impl Passage {
             };
         };
         if let Some(arrival) = self.arrival {
-            scene.move_samus(placement::settled(scene.her, arrival.way));
+            scene.move_samus(placement::settled(scene.samus, arrival.way));
         }
         Phase::Landing(next)
     }
@@ -472,7 +472,7 @@ fn arrive(
 fn music(started: ArrivalMusic, scene: &mut Scene, inputs: &Inputs, report: &mut Report) -> Phase {
     match (started, inputs.music_reply.waiting) {
         (ArrivalMusic::Started, _) => {
-            scene.move_samus(placement::stepped_clear(scene.her));
+            scene.move_samus(placement::stepped_clear(scene.samus));
             Phase::Brightening(FadeTime::START)
         }
         (ArrivalMusic::Waiting, MusicWaiting::Pending) => Phase::Music {

@@ -432,10 +432,10 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
     }
 
     let mut load = FlashbackLoad::new(start);
-    let mut her = owners().intro_samus;
-    let grid = load.turn(rooms, &mut her).expect("the flashback opens");
+    let mut samus = owners().intro_samus;
+    let grid = load.turn(rooms, &mut samus).expect("the flashback opens");
     assert_eq!(load.done, FlashbackLoadProgress::Placed);
-    assert_eq!(load.turn(rooms, &mut her), None);
+    assert_eq!(load.turn(rooms, &mut samus), None);
     let picture = grid
         .cells
         .first()
@@ -459,7 +459,7 @@ fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
         start: opened,
         centre,
     } = found.expect("a flashback picture");
-    assert_eq!(pixels(her.centre), centre);
+    assert_eq!(pixels(samus.centre), centre);
     opened
 }
 

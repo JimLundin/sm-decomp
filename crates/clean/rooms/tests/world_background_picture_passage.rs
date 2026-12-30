@@ -48,7 +48,7 @@ fn setting_off() -> Doors {
 
 fn departure_scene() -> Scene {
     Scene {
-        her: at(0x80, 0x2A0),
+        samus: at(0x80, 0x2A0),
         seen: Pair {
             x: Wrapping(0x80),
             y: Wrapping(0x2A0),

@@ -82,12 +82,12 @@ struct PadRun {
 }
 
 impl Pad {
-    fn place(her: Pair<Px>, wait: PadWait) -> Self {
+    fn place(samus: Pair<Px>, wait: PadWait) -> Self {
         Self {
             wait,
             position: Pair {
-                x: her.x,
-                y: her.y + PAD_BELOW_SAMUS,
+                x: samus.x,
+                y: samus.y + PAD_BELOW_SAMUS,
             },
             cursor: clip::START,
         }
@@ -152,10 +152,10 @@ pub struct Cover {
 }
 
 impl Cover {
-    const fn place(her: Pair<Px>) -> Self {
+    const fn place(samus: Pair<Px>) -> Self {
         Self {
             position: Pair {
-                x: her.x,
+                x: samus.x,
                 y: COVER_Y,
             },
         }
@@ -195,13 +195,13 @@ pub struct PadCoverStep {
 
 impl PadAndCover {
     #[must_use]
-    pub fn arrival(her: Pair<Px>, rules: &Rules) -> PadCoverStep {
+    pub fn arrival(samus: Pair<Px>, rules: &Rules) -> PadCoverStep {
         PadCoverStep {
             pad_cover: Self {
-                pad: Some(Pad::place(her, rules.pad_wait)),
-                cover: Some(Cover::place(her)),
+                pad: Some(Pad::place(samus, rules.pad_wait)),
+                cover: Some(Cover::place(samus)),
             },
-            samus_y: types::px(her.y),
+            samus_y: types::px(samus.y),
             figures: PadCoverFigures::NONE,
         }
     }

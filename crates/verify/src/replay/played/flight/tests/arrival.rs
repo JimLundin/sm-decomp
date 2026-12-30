@@ -57,7 +57,7 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
         let TileColours([RowColours(first_row), ..]) = &mut tileset.colours;
         first_row[1] = loaded;
     }
-    for SeenColours(colours) in plans.her.beams.colours_mut() {
+    for SeenColours(colours) in plans.samus.beams.colours_mut() {
         colours[0] = colour(21);
     }
     RoomAdmission::new(

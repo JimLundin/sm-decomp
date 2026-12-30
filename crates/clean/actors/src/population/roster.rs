@@ -92,7 +92,7 @@ pub enum SamusPresence {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameStart {
-    pub her: Pair<Px>,
+    pub samus: Pair<Px>,
     pub presence: SamusPresence,
     pub progress: StationProgress,
     pub shake_frames_left: u16,
@@ -297,7 +297,7 @@ pub struct StationTurn {
 }
 
 struct ContactStart {
-    her: Pair<Px>,
+    samus: Pair<Px>,
     presence: SamusPresence,
     shake_frames_left: u16,
 }
@@ -305,7 +305,7 @@ struct ContactStart {
 impl ContactStart {
     const fn read(start: &FrameStart) -> Self {
         Self {
-            her: start.her,
+            samus: start.samus,
             presence: start.presence,
             shake_frames_left: start.shake_frames_left,
         }
@@ -445,7 +445,7 @@ impl ActorsFrame {
 
     const fn door_inputs(&self, start: &ContactStart) -> Inputs {
         Inputs {
-            her: start.her,
+            samus: start.samus,
             stage: self.progress.stage,
             random: self.random,
             shake_frames_left: match self.shake {

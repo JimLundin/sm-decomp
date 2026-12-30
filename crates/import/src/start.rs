@@ -139,7 +139,7 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
             x: view_x,
             y: view_y,
         },
-        her: types::Pair {
+        samus: types::Pair {
             x: types::bounded::add_words(
                 types::bounded::add_words(view_x, MIDDLE).value.get(),
                 offset_x,
@@ -281,7 +281,7 @@ fn preview(
     let types::Pair {
         x: horizontal_pixels,
         y: vertical_pixels,
-    } = start.her;
+    } = start.samus;
     let left = usize::from(loaded.map_position.x)
         .saturating_add(usize::from(horizontal_pixels / 256))
         .checked_sub(2)

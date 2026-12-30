@@ -9,7 +9,7 @@ fn place(area: Area, number: u16, room: Option<RoomId>) -> StartPlace {
         room,
         doorway: None,
         view: types::Pair { x: number, y: 0 },
-        her: types::Pair { x: 0x80, y: 0x48 },
+        samus: types::Pair { x: 0x80, y: 0x48 },
     }
 }
 

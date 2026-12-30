@@ -290,13 +290,13 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 fn power_suit_content() -> Content {
     let base_content = content();
     let base_plans = base_content.loader.into_plans();
-    let mut suits = base_plans.her.suits;
+    let mut suits = base_plans.samus.suits;
     suits[types::suit::Suit::Power] =
         render::SeenColours(repeat(render::Colour::new(0x0123).unwrap()));
     let plans = rooms::loader::LoaderPlans {
-        her: rooms::loader::SamusColours {
+        samus: rooms::loader::SamusColours {
             suits,
-            ..base_plans.her
+            ..base_plans.samus
         },
         ..base_plans
     };
@@ -378,9 +378,9 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_samus_suits_colours_and_the
             &content,
         )
         .unwrap();
-    let her = arriving.samus.movement.position;
+    let samus = arriving.samus.movement.position;
     assert_eq!(
-        (her.x.pixel(), her.y.pixel()),
+        (samus.x.pixel(), samus.y.pixel()),
         (Wrapping(0x80), Wrapping(0))
     );
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);

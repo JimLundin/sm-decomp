@@ -18,7 +18,7 @@ impl GameFrames {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inputs {
-    pub her: Pair<Px>,
+    pub samus: Pair<Px>,
     pub stage: Stage,
     pub random: u16,
     pub shake_frames_left: u16,
@@ -28,8 +28,8 @@ pub struct Inputs {
 impl Inputs {
     #[must_use]
     pub const fn is_near(&self, door: Pair<Px>, reach: u16) -> bool {
-        types::pixel_distance(door.x, self.her.x) < reach
-            && types::pixel_distance(door.y, self.her.y) < reach
+        types::pixel_distance(door.x, self.samus.x) < reach
+            && types::pixel_distance(door.y, self.samus.y) < reach
     }
 
     #[must_use]

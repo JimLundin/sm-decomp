@@ -98,17 +98,17 @@ struct Line {
 
 impl Line {
     fn new(frame: &Frame, rules: &Rules, seen: Position, view: ViewLine) -> Self {
-        let her = frame.samus.position;
+        let samus = frame.samus.position;
         let last = frame.room.last;
         let input = match view.axis {
             Axis::Across => AxisInput {
-                player: her.x,
+                player: samus.x,
                 previous: seen.x,
                 far: last.x,
                 margin: NO_MARGIN,
             },
             Axis::Down => AxisInput {
-                player: her.y,
+                player: samus.y,
                 previous: seen.y,
                 far: last.y,
                 margin: rules.margin,

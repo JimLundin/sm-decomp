@@ -173,20 +173,23 @@ impl HudState {
         inputs: &MiniMapInputs,
         frame: FrameCount,
     ) {
-        let her = screen_cell(inputs.room.cell, samus_screen(inputs.position));
-        self.explored.insert(her);
-        let reading = reading(her.x);
+        let samus = screen_cell(inputs.room.cell, samus_screen(inputs.position));
+        self.explored.insert(samus);
+        let reading = reading(samus.x);
         for offset in window_offsets() {
             let place = plus(SAMUS_CELL, offset);
-            let cell =
-                self.window_cell(content, inputs.map_collected, reading.at(plus(her, offset)));
+            let cell = self.window_cell(
+                content,
+                inputs.map_collected,
+                reading.at(plus(samus, offset)),
+            );
             self.grid.set(place, cell.tile(content.look.pictures));
         }
         if matches!(
-            self.window_cell(content, inputs.map_collected, reading.at(her)),
+            self.window_cell(content, inputs.map_collected, reading.at(samus)),
             WindowCell::Explored(look) if is_diagonal(look.picture, content.look.pictures.diagonal)
         ) {
-            self.explored.insert(plus(her, ABOVE));
+            self.explored.insert(plus(samus, ABOVE));
         }
         self.samus_blink(content.look.rules, frame);
     }
