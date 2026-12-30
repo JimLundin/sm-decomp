@@ -380,9 +380,13 @@ struct ObservedCut<'a> {
     ending: CutEnd,
 }
 
-impl<'a> ObservedCut<'a> {
-    const fn new(previous: &'a FrameRecord, record: &'a FrameRecord, cut: u64) -> Self {
-        Self {
+impl ObservedCut<'_> {
+    const fn new<'a>(
+        previous: &'a FrameRecord,
+        record: &'a FrameRecord,
+        cut: u64,
+    ) -> ObservedCut<'a> {
+        ObservedCut {
             previous,
             record,
             cut,
