@@ -188,7 +188,10 @@ fn advance(actors: &mut StationActors, start: FrameStart) -> PopulationFrame {
         .ridley_for_turn()
         .map(|ridley| ridley_run(ridley, &content, rules));
     let fixture = ShaftTurnContent::with_ridley(content);
-    let inputs = fixture.inputs(actors, ridley.as_ref(), start.progress.stage);
+    let inputs = TurnInputs {
+        ridley: ridley.as_ref(),
+        ..fixture.inputs(actors, start.progress.stage)
+    };
     let frame = isolated_room_turn(actors, start, inputs).unwrap();
     actors.clone_from(&frame.actors);
     frame
@@ -737,7 +740,7 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
             &placed.actors,
             &placed.supplementary,
             ScopedFrameStart { start, scope },
-            content.inputs(&placed.actors, None, Stage::Calm),
+            content.inputs(&placed.actors, Stage::Calm),
         )
         .unwrap()
     };
@@ -813,7 +816,7 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
     ]))
     .unwrap();
     let content = ShaftTurnContent::reference();
-    let calm = content.inputs(&actors, None, Stage::Calm);
+    let calm = content.inputs(&actors, Stage::Calm);
     let next = WarningState {
         phase: actors::warning::state::WarningPhase::Escape,
         ..WarningState::ready()
@@ -1024,14 +1027,9 @@ impl ShaftTurnContent {
         }
     }
 
-    fn inputs<'a>(
-        &'a self,
-        actors: &StationActors,
-        ridley: Option<&'a RidleyRun>,
-        stage: Stage,
-    ) -> TurnInputs<'a> {
+    fn inputs(&self, actors: &StationActors, stage: Stage) -> TurnInputs<'_> {
         TurnInputs {
-            ridley,
+            ridley: None,
             ridley_content: &self.ridley,
             door_program: &self.doors,
             vent_content: &self.vents,
@@ -1064,7 +1062,7 @@ impl ShaftTurnContent {
     }
 
     fn escape_inputs(&self, actors: &StationActors) -> TurnInputs<'_> {
-        self.inputs(actors, None, Stage::Escape)
+        self.inputs(actors, Stage::Escape)
     }
 }
 
@@ -1143,7 +1141,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
         ..start()
     };
     let content = ShaftTurnContent::reference();
-    let calm = content.inputs(&actors, None, Stage::Calm);
+    let calm = content.inputs(&actors, Stage::Calm);
     let inputs = TurnInputs {
         contact: Some(Her {
             position: PLACE,
@@ -1547,7 +1545,10 @@ fn check_frame_offers(case: &RidleyOfferCase, with_baby: CeresRidley, run: &Ridl
     let cry = EffectOffer::usual(CueId::CeresBabyCry);
     let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
     let fixture = ShaftTurnContent::reference();
-    let inputs = fixture.inputs(&actors, Some(run), Stage::Escape);
+    let inputs = TurnInputs {
+        ridley: Some(run),
+        ..fixture.inputs(&actors, Stage::Escape)
+    };
     let frame = isolated_room_turn(&actors, start(), inputs).unwrap();
     let turn_cry = if opportunity == RoomLayerOrder::Before {
         Some(cry)
