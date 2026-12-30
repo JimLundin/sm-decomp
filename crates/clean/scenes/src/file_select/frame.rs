@@ -9,20 +9,24 @@ use crate::file_select::report::{FileSelectReport, UnsupportedWayOut};
 use crate::file_select::rules::Rules;
 use crate::menu;
 
-pub fn frame_end(
-    state: &mut FileSelectState,
-    end: FrameEnd,
-    save: &impl SaveMemory,
-    &rules: &Rules,
-) -> Result<Vec<FileSelectReport>, UnsupportedWayOut> {
-    let mut playing = *state;
-    still_in(playing)?;
-    let reports = menu::finished_frames(&end)
-        .iter()
-        .map(|&pressed| still_in(playing).map(|()| playing.finished_frame(pressed, save, rules)))
-        .collect::<Result<Vec<FileSelectReport>, UnsupportedWayOut>>()?;
-    *state = playing;
-    Ok(reports)
+impl FileSelectState {
+    pub fn frame_end(
+        &mut self,
+        end: FrameEnd,
+        save: &impl SaveMemory,
+        &rules: &Rules,
+    ) -> Result<Vec<FileSelectReport>, UnsupportedWayOut> {
+        let mut playing = *self;
+        still_in(playing)?;
+        let reports = menu::finished_frames(&end)
+            .iter()
+            .map(|&pressed| {
+                still_in(playing).map(|()| playing.finished_frame(pressed, save, rules))
+            })
+            .collect::<Result<Vec<FileSelectReport>, UnsupportedWayOut>>()?;
+        *self = playing;
+        Ok(reports)
+    }
 }
 
 const fn still_in(state: FileSelectState) -> Result<(), UnsupportedWayOut> {

@@ -292,7 +292,7 @@ There are no open integration gaps.
   - `MenuBrightens` (`frame`)
   - `MenuDims` (`frame`)
 - [src/file_select/frame.rs](../../../crates/clean/scenes/src/file_select/frame.rs)
-  - Order that matters (`frame_end`)
+  - Order that matters (`FileSelectState::frame_end`)
 - [src/menu.rs](../../../crates/clean/scenes/src/menu.rs)
   - `MenuButtons` (`action_of`, `actions`)
 - [src/file_select/load.rs](../../../crates/clean/scenes/src/file_select/load.rs)

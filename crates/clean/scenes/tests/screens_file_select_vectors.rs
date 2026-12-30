@@ -8,7 +8,7 @@ use std::fmt;
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
-    begin_after_title, frame_end,
+    begin_after_title,
 };
 use scenes::file_select::{FileEdits, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
@@ -536,7 +536,7 @@ fn played_failures(
 
 fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> {
     let mut state = state(before);
-    let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
+    let result = state.frame_end(frame_end_of(vector), save, &rules(vector));
     match (result, vector.after.support) {
         (Err(UnsupportedWayOut(_)), Support::Unsupported) => Vec::new(),
         (Err(UnsupportedWayOut(way)), Support::Supported) => {
