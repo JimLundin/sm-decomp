@@ -1304,23 +1304,49 @@ const fn held_contents(doors: &Doors) -> Option<ContentsProgress> {
 }
 
 fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
-    let mut found = Vec::new();
-    if exports.report.contents != step.offers {
-        found.push(format!(
+    [
+        offers_difference(step, exports),
+        draws_difference(exports),
+        held_difference(step, exports),
+        music_difference(step, exports),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn offers_difference(step: &ContentsStep, exports: &Exports) -> Option<String> {
+    if exports.report.contents == step.offers {
+        None
+    } else {
+        Some(format!(
             "offers: expected {:?}, got {:?}",
             step.offers, exports.report.contents
-        ));
+        ))
     }
-    if exports.report.population_draws != 0 {
-        found.push(format!(
+}
+
+fn draws_difference(exports: &Exports) -> Option<String> {
+    if exports.report.population_draws == 0 {
+        None
+    } else {
+        Some(format!(
             "population draws: expected 0, got {}",
             exports.report.population_draws
-        ));
+        ))
     }
+}
+
+fn held_difference(step: &ContentsStep, exports: &Exports) -> Option<String> {
     let held = held_contents(exports.doors());
-    if held != Some(step.after) {
-        found.push(format!("held: expected {:?}, got {held:?}", step.after));
+    if held == Some(step.after) {
+        None
+    } else {
+        Some(format!("held: expected {:?}, got {held:?}", step.after))
     }
+}
+
+fn music_difference(step: &ContentsStep, exports: &Exports) -> Option<String> {
     let declared_requests = if step.set_music == ExpectedSetMusic::Asked {
         Some([
             MusicRequest::stop(),
@@ -1332,13 +1358,14 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
         None
     };
     let set_requests = declared_requests.as_slice().as_flattened();
-    if exports.report.music != set_requests {
-        found.push(format!(
+    if exports.report.music == set_requests {
+        None
+    } else {
+        Some(format!(
             "music: expected {set_requests:?}, got {:?}",
             exports.report.music
-        ));
+        ))
     }
-    found
 }
 
 #[test]
