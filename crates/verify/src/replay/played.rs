@@ -201,11 +201,11 @@ fn warning_vram(seed: &FrameRecord) -> Result<game::state::video::Vram, Outcome>
         .map_err(|_| data_failure(None, "warning admitted drawing"))
 }
 
-pub(crate) fn open_rows(
-    sources: &Sources,
-    lock: &crate::lock::Lock,
+pub(crate) fn open_rows<'a>(
+    sources: &'a Sources,
+    lock: &'a crate::lock::Lock,
     row: &str,
-) -> Result<rows::Rows<'static>, Outcome> {
+) -> Result<rows::Rows<'a>, Outcome> {
     rows::Rows::open(lock, lock_root(sources)?, &sources.cache, row)
 }
 
