@@ -7,8 +7,8 @@ use types::{Facing, Item, Pair, Set, WholeEnergy};
 
 use crate::countdown::{CountdownInputs, PassageDraws};
 use crate::grid::Place;
-use crate::her_control::MovedBy;
 use crate::map::MapCellSet;
+use crate::samus_control::MovedBy;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FrameCount(pub u8);

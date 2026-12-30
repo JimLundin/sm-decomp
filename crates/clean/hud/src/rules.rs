@@ -38,7 +38,7 @@ const SAMUS_BLINK_FRAMES: u8 = 8;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
     pub one_shot_flash: Alternation,
-    pub her_blink: Alternation,
+    pub samus_blink: Alternation,
     pub boss_screens: EnumMap<Boss, Vec<Screen>>,
 }
 
@@ -49,7 +49,7 @@ impl Rules {
             one_shot_flash: Alternation {
                 frames_each_way: FLASH_PHASE_FRAMES,
             },
-            her_blink: Alternation {
+            samus_blink: Alternation {
                 frames_each_way: SAMUS_BLINK_FRAMES,
             },
             boss_screens: EnumMap::from_fn(boss_screens),

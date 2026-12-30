@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::{Pair, bounded_quantity};
 
-use crate::her_control::MovedBy;
+use crate::samus_control::MovedBy;
 
 const STILL_FRAMES: u8 = 16;
 const SLIDE_AGE: u16 = 96;
