@@ -810,7 +810,8 @@ fn test_glow(colours: BabyColours) -> SeenColours {
         BabyColours::Glow3 => 43,
         BabyColours::Rest => 44,
     };
-    SeenColours([Colour::new(shade).unwrap(); 15])
+    let colour = Colour::new(shade).unwrap();
+    SeenColours([colour; 15])
 }
 
 impl BabyProgramVector {
