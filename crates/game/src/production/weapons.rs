@@ -277,7 +277,7 @@ impl projectiles::World for &QuietBeamWorld {
     }
 }
 
-impl ShotOwner<'_, '_> {
+impl ShotOwner<'_> {
     pub(super) fn advance(
         mut self,
         drawing: Option<<Self as play::ShotOwner>::Draw>,
@@ -309,16 +309,16 @@ pub(super) struct FlyingPicture {
     pub batch: NmiBatch,
 }
 
-pub(super) struct ShotOwner<'state, 'input> {
-    pub state: &'state mut projectiles::State,
-    pub shot: Opportunity<'input>,
-    pub content: &'state PowerContent,
+pub(super) struct ShotOwner<'a> {
+    pub state: &'a mut projectiles::State,
+    pub shot: Opportunity<'a>,
+    pub content: &'a PowerContent,
     pub rules: projectiles::Rules,
 }
 
-impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
+impl<'a> play::ShotOwner for ShotOwner<'a> {
     type Contact = DoorOpportunity;
-    type Draw = FlyingDraw<'input>;
+    type Draw = FlyingDraw<'a>;
     type ContactReceipt = DoorReceipt;
     type DrawOutput = FlyingPicture;
     type Refusal = ProductionFault;
@@ -331,7 +331,7 @@ impl<'input> play::ShotOwner for ShotOwner<'_, 'input> {
         contact(self.state, opportunity)
     }
 
-    fn draw(&mut self, drawing: FlyingDraw<'input>) -> Result<FlyingPicture, Self::Refusal> {
+    fn draw(&mut self, drawing: FlyingDraw<'a>) -> Result<FlyingPicture, Self::Refusal> {
         draw_flying(self.state, self.content, drawing)
     }
 }
