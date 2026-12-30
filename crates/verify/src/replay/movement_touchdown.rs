@@ -86,7 +86,6 @@ const fn captured_cut(window: &observations::Captured) -> u64 {
 struct Borrowed {
     cut: u64,
     movement_seed_cut: u64,
-    #[serde(rename = "room_terrain_source_cut")]
     terrain_cut: u64,
     held: Vec<Control>,
     pressed: Vec<Control>,
@@ -94,17 +93,13 @@ struct Borrowed {
     current_action: ObservedAction,
     previous_action: ObservedAction,
     prior_selected_sprite: Sprite,
-    #[serde(rename = "movement_entry_x_fp16")]
     entry_x_fp16: u32,
-    #[serde(rename = "movement_entry_y_fp16")]
     entry_y_fp16: u32,
-    #[serde(rename = "movement_entry_downward_speed_fp16")]
     entry_speed_fp16: u32,
     cinematic_active: movement::MovementCinematic,
     contact_offer_permission: OfferPermission,
     contact_seed_queue: fixture_cue::Queue,
     contact_seed_progress: fixture_cue::Progress,
-    #[serde(rename = "contact_seed_master_ticks")]
     seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],
 }

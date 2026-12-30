@@ -43,7 +43,6 @@ enum SelectedAction {
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 enum GraphicsPlacement {
-    #[serde(rename = "ClearAtmosphericSlots2And3")]
     ClearAtmosphericPair,
 }
 
@@ -78,18 +77,12 @@ struct GraphicsPublication {
 pub(crate) struct Captured {
     pub(crate) cut: u64,
     selected_action: SelectedAction,
-    #[serde(rename = "movement_floor_clipped_down_fp16")]
     floor_clip_fp16: i64,
-    #[serde(rename = "body_before_fit_x_fp16")]
     unfit_x_fp16: i64,
-    #[serde(rename = "body_before_fit_y_fp16")]
     unfit_y_fp16: i64,
-    #[serde(rename = "body_after_fit_x_fp16")]
     fitted_x_fp16: i64,
-    #[serde(rename = "body_after_fit_y_fp16")]
     fitted_y_fp16: i64,
     accepted_floor: FloorResponseKind,
-    #[serde(rename = "pulled_speed_before_response_fp16")]
     pulled_speed_fp16: i64,
     cue: fixture_cue::Cue,
     group: SoundGroup,
@@ -98,7 +91,6 @@ pub(crate) struct Captured {
     graphics_placement: GraphicsPlacement,
     contact_service_queue: fixture_cue::Queue,
     contact_service_progress: fixture_cue::Progress,
-    #[serde(rename = "contact_service_master_ticks")]
     service_master_ticks: u64,
     observed: Markers,
 }

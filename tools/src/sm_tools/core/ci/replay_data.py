@@ -11,12 +11,12 @@ lazy from std.collections import OrderedSequence
 
 ROW: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DEFAULT_ROM: Final = "rom/sm.smc"
-ASSET: Final = "replay-data-26d6661431deb759.tar.xz.enc"
+ASSET: Final = "replay-data-17344e4164546efb.tar.xz.enc"
 ASSET_SHA256: Final = (
-    "fe2fcb74ad01679297895c9a13d12fd535575c8cbb52335108248a32aaae0ee4"
+    "b7fe8b79868c30c1307487843ac613f480ecf0895f519361a1359323879f8c7f"
 )
 FILE_MANIFEST_SHA256: Final = (
-    "365e91d843f6c17f4b15080090b5af84cf1a84a23c269e182254973ea6b0477b"
+    "33c73f9cd7de66f2c274c9fe4d776a2578907e8f36a5e48351f8bdb2c0722cff"
 )
 ROM_SHA256: Final = (
     "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"

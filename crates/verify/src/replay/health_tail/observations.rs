@@ -78,7 +78,6 @@ struct Status {
 pub(crate) struct Expected {
     pub(crate) end_cut: u64,
     protection_after_impact: u8,
-    #[serde(rename = "protection_after_late_tick")]
     late_tick_protection: u8,
     after_maintenance: Maintenance,
     previous_energy_after: u16,
