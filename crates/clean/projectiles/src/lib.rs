@@ -773,7 +773,18 @@ enum Release<'a> {
     Missile(&'a MissileContent, MissileSupply),
 }
 
-impl<'a, W: World> UpdatePass<'a, W> {
+fn shot_clips<'content>(
+    kind: ShotKind,
+    beam: &'content PowerBeam,
+    missile: Option<&'content MissileContent>,
+) -> Option<&'content ClipLibrary> {
+    match kind {
+        ShotKind::Beam => Some(&beam.clips),
+        ShotKind::Missile(_) => missile.map(|content| &content.clips),
+    }
+}
+
+impl<W: World> UpdatePass<'_, W> {
     fn transact(
         self,
         state: &mut State,
@@ -815,12 +826,6 @@ impl<'a, W: World> UpdatePass<'a, W> {
         }
         self.update_slots(state)
     }
-    fn clips(&self, kind: ShotKind) -> Option<&'a ClipLibrary> {
-        match kind {
-            ShotKind::Beam => Some(&self.beam.clips),
-            ShotKind::Missile(_) => self.missile.map(|missile| &missile.clips),
-        }
-    }
     fn update_slots(&mut self, state: &mut State) -> ContactResult<(), W> {
         for slot in ShotSlot::DESCENDING {
             self.update_slot(state, slot)?;
@@ -831,7 +836,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let Some(kind) = state.slots[slot].body().map(|body| body.kind) else {
             return Ok(());
         };
-        let Some(clips) = self.clips(kind) else {
+        let Some(clips) = shot_clips(kind, self.beam, self.missile) else {
             return Ok(());
         };
         let removal = match &state.slots[slot] {
@@ -1066,14 +1071,14 @@ fn expire_outside_view(
 }
 #[must_use]
 pub struct BeamTurn<'a, W>(UpdatePass<'a, W>);
-impl<'a, W: World> BeamTurn<'a, W> {
-    pub const fn new(
+impl<W: World> BeamTurn<'_, W> {
+    pub const fn new<'a>(
         input: UpdateInput,
         beam: &'a PowerBeam,
         rules: Rules,
         world: &'a mut W,
-    ) -> Self {
-        Self(UpdatePass {
+    ) -> BeamTurn<'a, W> {
+        BeamTurn(UpdatePass {
             input,
             beam,
             missile: None,
@@ -1092,14 +1097,14 @@ pub struct IntroFightTurn<'a, W> {
     pass: UpdatePass<'a, W>,
     missile: &'a MissileContent,
 }
-impl<'a, W: World> IntroFightTurn<'a, W> {
-    pub const fn new(
+impl<W: World> IntroFightTurn<'_, W> {
+    pub const fn new<'a>(
         input: UpdateInput,
         content: &'a WeaponContent,
         rules: Rules,
         world: &'a mut W,
-    ) -> Self {
-        Self {
+    ) -> IntroFightTurn<'a, W> {
+        IntroFightTurn {
             pass: UpdatePass {
                 input,
                 beam: &content.beam,
