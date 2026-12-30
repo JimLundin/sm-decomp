@@ -184,9 +184,9 @@ impl station::State {
         ceres: &actors::population::rules::Rules,
         program: &actors::shaft::pad::PadProgram,
     ) -> PadAndCover {
-        let step = self.pad_and_cover.run(samus.position.y, ceres, program);
+        let step = self.pad_cover.run(samus.position.y, ceres, program);
         samus.place_at_height(step.her_y);
-        step.pad_and_cover
+        step.pad_cover
     }
 }
 

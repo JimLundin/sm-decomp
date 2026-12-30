@@ -22,7 +22,7 @@ mod vertical;
 
 pub use types::VerticalSpeed;
 
-pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
+pub use travel::{DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 
 pub use chart::{Choice, Decider, Moment, PoseSupport};
 pub use created::NewSamus;

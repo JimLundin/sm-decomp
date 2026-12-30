@@ -1,4 +1,4 @@
-use super::{Fault, FlightWork, Journey, Stage, State, WorkStart};
+use super::{Fault, FlightWork, Journey, Stage, State};
 use crate::production::flight_admission::Cut;
 use flow::modes::{MusicLoadTiming, OpeningMusicState};
 use render::budget;
@@ -63,7 +63,7 @@ fn authored_flight() -> Flight {
 
 fn cut(end: FrameEnd) -> Cut {
     Cut {
-        work: Some(WorkStart),
+        work: session::modes::WorkStart::Began,
         end,
         load: MusicLoadTiming::MayReturn,
     }

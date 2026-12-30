@@ -79,7 +79,7 @@ until its subtitle art, timing and foreground writes have an independent replay.
 - **Pad and cover in published sprites.** Native draws both after their first
   opportunity. The existing clean pad turn returns their figure receipt but
   the played caller carries its state and height only. This slice verifies
-  the picture rows at `PadAndCoverStep::figures`. Native prepared and physical
+  the picture rows at `PadCoverStep::figures`. Native prepared and physical
   table comparisons are observer evidence for the drawing owner.
 - **Out-of-range initial wait.** A synthetic native wait of 32,769 immediately
   lowers her once and carries 32,768, which the next turn counts down. The

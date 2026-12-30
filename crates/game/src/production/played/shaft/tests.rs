@@ -28,7 +28,7 @@ fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
         },
         &rules,
     )
-    .pad_and_cover
+    .pad_cover
 }
 
 #[test]
@@ -51,15 +51,12 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
     );
     assert_eq!(held.samus.appearance, starting_appearance);
     assert_eq!(
-        held.station.pad_and_cover.pad_hold(),
+        held.station.pad_cover.pad_hold(),
         types::PadHold::Holding,
         "she reaches the floor held"
     );
     let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
-    assert_eq!(
-        held.station.pad_and_cover.pad_hold(),
-        types::PadHold::Released
-    );
+    assert_eq!(held.station.pad_cover.pad_hold(), types::PadHold::Released);
     assert_eq!(held.samus.movement.position.x, starting_x);
     let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert_eq!(

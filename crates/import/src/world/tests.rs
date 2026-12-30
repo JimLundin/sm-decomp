@@ -501,8 +501,8 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
     for NativeLocation { id, .. } in DOORWAYS {
         let rule = world.doorway(id).map(|doorway| doorway.rule);
         let expected = match id {
-            elevator::TO_FALLING_TILE => DoorRule::FromCeresElevatorShaft,
-            falling_tile::TO_ELEVATOR => DoorRule::ToCeresElevatorShaft,
+            elevator::TO_FALLING_TILE => DoorRule::FromCeresShaft,
+            falling_tile::TO_ELEVATOR => DoorRule::ToCeresShaft,
             _ => DoorRule::Nothing,
         };
         assert_eq!(rule, Some(expected), "{:?}", doorways::DOORWAYS.name(id));
@@ -603,7 +603,7 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
 fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
     let entry = ShaftEntrance {
         id: falling_tile::TO_ELEVATOR,
-        rule: DoorRule::ToCeresElevatorShaft,
+        rule: DoorRule::ToCeresShaft,
     };
     let by_rule = shaft(world::VentMount::ShaftLeft, &[entry]);
     assert_eq!(

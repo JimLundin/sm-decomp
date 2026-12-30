@@ -246,7 +246,7 @@ fn calm_station(doors: Vec<CeresDoor>, stage: Stage) -> station::State {
                 .collect(),
         )
         .unwrap(),
-        pad_and_cover: crate::production::shaft::GONE,
+        pad_cover: crate::production::shaft::GONE,
         escape_shaft: None,
         stage,
     }
@@ -993,7 +993,7 @@ impl station::State {
     }
 
     pub(crate) fn place_pad(&mut self, pad: actors::shaft::pad::PadAndCover) {
-        self.pad_and_cover = pad;
+        self.pad_cover = pad;
     }
 }
 

@@ -105,7 +105,7 @@ fn pad(wram: &[u8], slot: u16) -> Result<RecordedPad, Outcome> {
     }
 }
 
-pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
+pub(crate) fn pad_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
     let ShaftReading { state, look } = read(wram, ElevatorAtStart::Unlocked)?;
     if !state.is_admitted_by(program) || shown(&state, program) != look {
         Err(unsupported("Ceres pad's imported picture"))

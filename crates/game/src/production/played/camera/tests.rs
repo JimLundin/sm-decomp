@@ -26,14 +26,14 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     let mut state = super::super::State {
         camera: restored(initial.camera, LeadSetting::Ahead, last_read),
         station: crate::production::played::station::State {
-            pad_and_cover: PadAndCover::arrival(
+            pad_cover: PadAndCover::arrival(
                 Pair {
                     x: samus.x.pixel(),
                     y: samus.y.pixel(),
                 },
                 &rules().ceres,
             )
-            .pad_and_cover,
+            .pad_cover,
             ..station
         },
         ..initial

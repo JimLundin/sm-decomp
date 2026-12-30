@@ -2,7 +2,7 @@
 
 This note covers the [shaft entry](../../world/world-shaft-entry.md). The frozen movement
 implementation at `c44e3bcef` holds room 2 through cut 221 and the continuous escape
-through cut 1,075. It reports `Load(DoorRule(ToCeresElevatorShaft))` on cuts 222
+through cut 1,075. It reports `Load(DoorRule(ToCeresShaft))` on cuts 222
 and 1,076, respectively. The room 2 row is `chain-any-0010-DF8D`. The following
 shaft row is `chain-any-0011-DF45`. Vectors name the room 2 row `rS2`. The new game's
 shaft row `chain-any-0001-DF45` leaves the shaft for the hall through door rule `$8F:E513`.
@@ -86,7 +86,7 @@ where their owners put them.
 
 ## Production join
 
-The door rule and room setup already have typed variants `ToCeresElevatorShaft` and
+The door rule and room setup already have typed variants `ToCeresShaft` and
 `ShutHazeDoor`. The loader can run this static setup from those variants. Its
 current `PlmPopulation::placed_blocks` sees only population scroll and extension
 entries, so filtering that population cannot find this separate room setup. The

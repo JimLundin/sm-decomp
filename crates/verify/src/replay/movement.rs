@@ -792,19 +792,19 @@ pub(crate) fn expected(
 
 pub(crate) const POSITION: [&str; 2] = ["movement.position.x", "movement.position.y"];
 pub(crate) const TRAVELS: [&str; 4] = [
-    travel_field(player::movement::Direction::Left),
-    travel_field(player::movement::Direction::Right),
-    travel_field(player::movement::Direction::Up),
-    travel_field(player::movement::Direction::Down),
+    travel_field(types::Heading::Left),
+    travel_field(types::Heading::Right),
+    travel_field(types::Heading::Up),
+    travel_field(types::Heading::Down),
 ];
 
-pub(crate) const fn travel_field(direction: player::movement::Direction) -> &'static str {
-    use player::movement::Direction;
+pub(crate) const fn travel_field(direction: types::Heading) -> &'static str {
+    use types::Heading;
     match direction {
-        Direction::Left => "movement.travel.Left",
-        Direction::Right => "movement.travel.Right",
-        Direction::Up => "movement.travel.Up",
-        Direction::Down => "movement.travel.Down",
+        Heading::Left => "movement.travel.Left",
+        Heading::Right => "movement.travel.Right",
+        Heading::Up => "movement.travel.Up",
+        Heading::Down => "movement.travel.Down",
     }
 }
 pub(crate) const LANDING_FLOOR: &str = "movement.landing.floor";
@@ -832,10 +832,10 @@ fn expected_field(
     field: &str,
     travels: &player::movement::DirectionalTravels,
 ) -> Result<Observation, Outcome> {
-    use player::movement::Direction;
+    use types::Heading;
 
     let fixed_at = |whole, fraction| Ok(fixed_observation(field, fixed(wram, whole, fraction)?));
-    let travel = |direction: Direction| {
+    let travel = |direction: Heading| {
         Ok(fixed_observation(
             field,
             travel_distance(travels[direction]),
@@ -846,10 +846,10 @@ fn expected_field(
         "movement.position.y" => fixed_at(source::SAMUS_Y_POS, source::SAMUS_Y_SUBPOS),
         "movement.vertical_speed" => fixed_at(source::SAMUS_Y_SPEED, source::SAMUS_Y_SUBSPEED),
         "movement.base-speed" => fixed_at(source::SAMUS_BASE_SPEED, source::SAMUS_BASE_SUBSPEED),
-        "movement.travel.Left" => travel(Direction::Left),
-        "movement.travel.Right" => travel(Direction::Right),
-        "movement.travel.Up" => travel(Direction::Up),
-        "movement.travel.Down" => travel(Direction::Down),
+        "movement.travel.Left" => travel(Heading::Left),
+        "movement.travel.Right" => travel(Heading::Right),
+        "movement.travel.Up" => travel(Heading::Up),
+        "movement.travel.Down" => travel(Heading::Down),
         "movement.landing.pose" | "movement.pose" => pose_field(wram, field),
         "movement.drawn-jump-held" => jump_part(jump_held(wram)?),
         LANDING_FLOOR => landing_floor(recorded_floor(wram)?),

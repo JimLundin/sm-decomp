@@ -3,11 +3,12 @@ use core::convert::Infallible;
 use core::num::Wrapping;
 use player::appearance::TouchdownGraphics;
 use player::movement::{
-    Direction, DrawnJumpHistory, FrameBefore, Getaway, JumpButton, JumpHeld, MovementFrame,
-    MovementRules, Samus, TravelDistance, TravelledDistances,
+    DrawnJumpHistory, FrameBefore, Getaway, JumpButton, JumpHeld, MovementFrame, MovementRules,
+    Samus, TravelDistance, TravelledDistances,
 };
 use player::pose::{Action, Body, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use types::Heading;
 use types::weapons::FiringDirection;
 use types::{
     Block, Buttons, Cell, Fixed, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanCell, Way,
@@ -261,7 +262,7 @@ fn start_getaway(
     frame: &MovementFrame<'_>,
     content: &Content,
 ) -> player::movement::Outcome {
-    assert_eq!(prior[Direction::Right], TravelDistance(Wrapping(0x3000)));
+    assert_eq!(prior[Heading::Right], TravelDistance(Wrapping(0x3000)));
 
     let start = continue_after_restore(samus, prior, frame, content);
     assert_eq!(start.travelled, TravelledDistances::fresh().travels);
@@ -297,10 +298,10 @@ fn check_released(samus: &Samus, release: &player::movement::Outcome) {
     assert_eq!(samus.pose.action, Action::Recoiling);
     assert_eq!(release.floor_response, None);
     assert_eq!(
-        release.travelled[Direction::Left],
+        release.travelled[Heading::Left],
         TravelDistance(Wrapping(0xFFFF_0000))
     );
-    assert_eq!(release.travelled[Direction::Down], TravelDistance::ZERO);
+    assert_eq!(release.travelled[Heading::Down], TravelDistance::ZERO);
 }
 
 fn check_next_jump(samus: &mut Samus, next_frame: &MovementFrame<'_>, wall: &Content) {

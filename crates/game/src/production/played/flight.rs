@@ -12,9 +12,6 @@ use scenes::flight::state::State;
 use scenes::flight::{Flight, FlightReport, RandomDraws};
 use sound::{DemoPlayback, MusicBank};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorkStart;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
     pub scene: Option<FlightReport>,
@@ -115,7 +112,7 @@ impl Journey {
         let draws = if flow.active == Mode::Arrival {
             let light = self.pending_arrival().ok_or(Fault::HandedOn)?;
             self.stage = Stage::Arrival(light);
-            cut.work.is_some()
+            cut.work == session::modes::WorkStart::Began
         } else {
             self.stage = Stage::Flight(state);
             self.takes_flight_draw(report.as_ref())

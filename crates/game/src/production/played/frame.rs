@@ -173,7 +173,7 @@ impl play::RoomWork for RoomWork<'_> {
 pub(super) struct OrdinaryCandidate {
     pub player: samus::RoomTurn,
     pub movement: Samus,
-    pub pad_and_cover: PadAndCover,
+    pub pad_cover: PadAndCover,
     pub enemies: station::Enemies,
     pub health: PlayedFrame,
     pub palette: Palettes,
@@ -181,7 +181,7 @@ pub(super) struct OrdinaryCandidate {
 
 impl OrdinaryCandidate {
     const fn cover(&mut self, placed: PadAndCover) {
-        self.pad_and_cover = placed;
+        self.pad_cover = placed;
     }
 }
 
@@ -366,7 +366,7 @@ impl play::PassageRoom for PassageReceivers<'_> {
     }
 
     fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
-        play::passage_pad(report, self.state.station.pad_and_cover, |_| {
+        play::passage_pad(report, self.state.station.pad_cover, |_| {
             self.state.station.pad(moved, &self.ceres, self.pad_program)
         })
     }

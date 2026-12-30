@@ -3,7 +3,8 @@ mod content;
 use crate::decode::{DecodeError, directional_travel};
 use crate::source::{self, SlotField, WramArray, WramBlock, WramByte, WramTable, WramWord};
 use core::num::Wrapping;
-use player::movement::{Direction, TravelDistance};
+use player::movement::TravelDistance;
+use types::Heading;
 
 struct Word {
     offset: usize,
@@ -102,10 +103,10 @@ fn directional_observations_preserve_sign_fraction_and_direction() {
     let wram = filled(0x10000, &TRAVEL_WORDS);
     let actual = directional_travel(&wram).unwrap();
     for (direction, expected) in [
-        (Direction::Left, 0xFFFF_8000),
-        (Direction::Right, 0x0002_2345),
-        (Direction::Up, 0xFFFE_FFFF),
-        (Direction::Down, 1),
+        (Heading::Left, 0xFFFF_8000),
+        (Heading::Right, 0x0002_2345),
+        (Heading::Up, 0xFFFE_FFFF),
+        (Heading::Down, 1),
     ] {
         assert_eq!(actual[direction], TravelDistance(Wrapping(expected)));
     }

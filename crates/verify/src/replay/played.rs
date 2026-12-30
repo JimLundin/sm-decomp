@@ -2030,7 +2030,7 @@ impl Run<'_> {
             self.actual_station(state, &mut fields)?;
         }
         fields.extend(shaft::actual(
-            &state.station.pad_and_cover,
+            &state.station.pad_cover,
             &self.played.content().pad_program,
         )?);
         fields.extend(health::parts(&state.health)?);

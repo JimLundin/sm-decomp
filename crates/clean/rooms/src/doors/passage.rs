@@ -85,9 +85,9 @@ impl ItemVisibility {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DoorRule {
-    FromCeresElevatorShaft,
+    FromCeresShaft,
     Nothing,
-    ToCeresElevatorShaft,
+    ToCeresShaft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -178,7 +178,7 @@ pub struct Arrival {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EscapeRoute {
     Elsewhere,
-    FallingTilesToElevator,
+    FallingTiles,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,7 +193,7 @@ impl Arrival {
             (self.way, self.escape_route, escape),
             (
                 Heading::Left,
-                EscapeRoute::FallingTilesToElevator,
+                EscapeRoute::FallingTiles,
                 EscapeContext::Escaping
             )
         )

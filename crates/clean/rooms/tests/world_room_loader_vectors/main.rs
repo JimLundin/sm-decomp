@@ -1481,7 +1481,7 @@ fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
             DoorwayFixture {
                 id: doorway("IntoShaft"),
                 room: room_id("Hall"),
-                rule: DoorRule::ToCeresElevatorShaft,
+                rule: DoorRule::ToCeresShaft,
             },
             DoorwayFixture {
                 id: doorway("FromVault"),

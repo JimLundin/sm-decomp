@@ -2,12 +2,12 @@
 
 use core::num::Wrapping;
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, FrameBefore, JumpHeld,
-    Knockback, Phase, Push, PushFrames, Run, Samus, Seat, TravelDistance, TravelKind,
-    TravelledDistances, Vertical,
+    Bounces, Carry, Choices, Dashing, DirectionalTravels, FrameBefore, JumpHeld, Knockback, Phase,
+    Push, PushFrames, Run, Samus, Seat, TravelDistance, TravelKind, TravelledDistances, Vertical,
 };
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Turn};
 use serde::{Deserialize, Serialize};
+use types::Heading;
 use types::{Facing, Position, Side};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,12 +48,12 @@ const PRIOR_POSE: player::pose::Pose = player::pose::Pose {
     legs: Legs::Together,
 };
 
-const fn saved_travel(direction: Direction) -> TravelDistance {
+const fn saved_travel(direction: Heading) -> TravelDistance {
     TravelDistance(Wrapping(match direction {
-        Direction::Down => 0x0001_2000,
-        Direction::Left => 0xFFFF_C000,
-        Direction::Right => 0x0003_E000,
-        Direction::Up => 0xFFFD_8000,
+        Heading::Down => 0x0001_2000,
+        Heading::Left => 0xFFFF_C000,
+        Heading::Right => 0x0003_E000,
+        Heading::Up => 0xFFFD_8000,
     }))
 }
 
@@ -105,22 +105,22 @@ fn complete_state_round_trip_and_retention() {
     assert_eq!(restored, saved, "no remembered value may be dropped");
     restored
         .distances
-        .record(TravelKind::Look, Direction::Up, TravelDistance::ZERO);
+        .record(TravelKind::Look, Heading::Up, TravelDistance::ZERO);
     assert_eq!(
         restored.distances, saved.distances,
         "a look preserves the interval"
     );
     restored
         .distances
-        .record(TravelKind::Walk, Direction::Right, TravelDistance::ZERO);
-    for direction in [Direction::Left, Direction::Up, Direction::Down] {
+        .record(TravelKind::Walk, Heading::Right, TravelDistance::ZERO);
+    for direction in [Heading::Left, Heading::Up, Heading::Down] {
         assert_eq!(
             restored.distances.travels[direction],
             saved.distances.travels[direction]
         );
     }
     assert_eq!(
-        restored.distances.travels[Direction::Right],
+        restored.distances.travels[Heading::Right],
         TravelDistance::ZERO
     );
     assert_eq!(restored.samus, saved.samus);

@@ -3,8 +3,9 @@ use crate::production::played::{Content, Fault, Inputs, Rules, tests};
 use crate::production::tests::empty_world;
 use crate::production::world::MovementWorld;
 use core::num::Wrapping;
-use player::movement::{Direction, Getaway, Outcome};
+use player::movement::{Getaway, Outcome};
 use player::pose::Action;
+use types::Heading;
 use types::room_cell::CellKind;
 use types::{Parts, Side, ZERO, button, fixed};
 
@@ -94,7 +95,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let armed = fixture.step(&mut her, &inputs, arm).unwrap();
     assert_eq!(armed, expected);
     assert_eq!(her.travelled.travels, armed.travelled);
-    assert_eq!(armed.travelled[Direction::Right].0, types::px(Wrapping(1)));
+    assert_eq!(armed.travelled[Heading::Right].0, types::px(Wrapping(1)));
     assert_eq!(her.movement.position.x, fixed(Wrapping(128), 0x8000));
     assert_eq!(her.movement.getaway, Getaway::Pending);
     let state = her.movement;
@@ -166,7 +167,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let first = fixture.advance_right(&mut her);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
-    assert_eq!(first.travelled[Direction::Down].0, types::px(Wrapping(3)));
+    assert_eq!(first.travelled[Heading::Down].0, types::px(Wrapping(3)));
     assert_eq!(first.floor_response, None);
     assert_others_kept(&first, previous);
     let floor_y = her.movement.position.y;
@@ -179,8 +180,8 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     assert_eq!(resumed, her);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(her.movement.position.y, floor_y);
-    assert_eq!(next.travelled[Direction::Left].0, leftward(3));
-    assert_eq!(next.travelled[Direction::Down].0, ZERO);
+    assert_eq!(next.travelled[Heading::Left].0, leftward(3));
+    assert_eq!(next.travelled[Heading::Down].0, ZERO);
     assert_eq!(adjusted.movement.position.x, types::px(Wrapping(94)));
     assert_eq!(her.movement.position.x, fixed(Wrapping(95), 0x8000));
     assert_released(&fixture, &mut her, &mut resumed, floor_y);
@@ -271,8 +272,8 @@ fn assert_released(
     assert_eq!(her.movement.position.y, floor_y);
     assert_eq!(her.movement.run.speed, ZERO);
     assert_eq!(her.movement.vertical.speed, ZERO);
-    assert_eq!(direct.travelled[Direction::Down].0, ZERO);
-    assert_eq!(direct.travelled[Direction::Left].0, leftward(1));
+    assert_eq!(direct.travelled[Heading::Down].0, ZERO);
+    assert_eq!(direct.travelled[Heading::Left].0, leftward(1));
     assert_eq!(her.travelled.travels, direct.travelled);
     assert_ne!(
         fixture.advance_right(her).deferred_motion,
@@ -449,8 +450,8 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let right = fixed(Wrapping(1), 0x4000);
     assert_eq!(her.movement.position.x, x_before + right);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(outcome.travelled[Direction::Right].0, right);
-    assert_eq!(outcome.travelled[Direction::Left].0, ZERO);
+    assert_eq!(outcome.travelled[Heading::Right].0, right);
+    assert_eq!(outcome.travelled[Heading::Left].0, ZERO);
 
     let blocked_fixture = GetawayFixture {
         room: Some(seventh_column_wall()),
@@ -461,6 +462,6 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         .unwrap();
     assert_eq!(at_block.movement.position.x, fixed(Wrapping(107), u16::MAX));
     assert_eq!(at_block.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(output.travelled[Direction::Right].0, ZERO);
-    assert_eq!(output.travelled[Direction::Down].0, types::px(Wrapping(5)));
+    assert_eq!(output.travelled[Heading::Right].0, ZERO);
+    assert_eq!(output.travelled[Heading::Down].0, types::px(Wrapping(5)));
 }

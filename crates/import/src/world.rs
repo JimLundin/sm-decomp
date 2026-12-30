@@ -208,8 +208,8 @@ fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
     let pointer = read.word(read.advance(at, 10)?)?;
     match pointer {
         0 => Ok(DoorRule::Nothing),
-        0xe4e0 => Ok(DoorRule::ToCeresElevatorShaft),
-        0xe513 => Ok(DoorRule::FromCeresElevatorShaft),
+        0xe4e0 => Ok(DoorRule::ToCeresShaft),
+        0xe513 => Ok(DoorRule::FromCeresShaft),
         _ => Err(read.refused(Why::Unknown)),
     }
 }
@@ -589,7 +589,7 @@ fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
 }
 
 fn is_shaft_turn(world: &World, door: DoorwayId) -> bool {
-    matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresElevatorShaft)
+    matches!(world.doorway(door), Some(doorway) if doorway.rule == DoorRule::ToCeresShaft)
 }
 
 fn has_mounted_vents(room: &Room) -> bool {

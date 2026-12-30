@@ -49,7 +49,7 @@ impl Doorway {
     #[must_use]
     pub fn escape_route(&self) -> EscapeRoute {
         if self.id == doorways::falling_tile::TO_ELEVATOR {
-            EscapeRoute::FallingTilesToElevator
+            EscapeRoute::FallingTiles
         } else {
             EscapeRoute::Elsewhere
         }

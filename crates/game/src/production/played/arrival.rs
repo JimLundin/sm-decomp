@@ -197,7 +197,7 @@ impl super::State {
             arrived.facing,
         );
         self.station
-            .cover(PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover);
+            .cover(PadAndCover::arrival(arrived.place, &rules.ceres).pad_cover);
         self.palette.show(arrived.colours);
     }
 
