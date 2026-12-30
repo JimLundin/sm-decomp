@@ -436,7 +436,7 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   The station's per-door turn receipt records the offer. Sound resolves its usual
   allowance of six.
 - `Opening(n)` steps, `n` under 4 → `Opening(n + 1)`, its wait `h`, whether she is near or not
-  [D-opening-step, D-opening-ignores-her, D-hold-adjusted-opening-step]
+  [D-opening-step, D-opening-ignores-samus, D-hold-adjusted-opening-step]
 - `Opening(4)` steps → `Open`, its wait the poll [D-opening-last, D-opening-last-left,
   D-poll-adjusted-opened]
 - So the door takes `4 × h` frames, 20, from the hiss to being passable, solid and shown all that
@@ -452,10 +452,10 @@ The station gives `actors::population::inputs::Inputs` for each turn.
 - `Open` steps, she isn't near → `Closing(1)`, its wait `h`, no sound [D-open-far-closes,
   D-hold-adjusted-closing]
 - `Closing(n)` steps, `n` under 4 → `Closing(n + 1)`, its wait `h`, whether she is near or not
-  [D-closing-step, D-closing-ignores-her, D-hold-adjusted-closing-step]
+  [D-closing-step, D-closing-ignores-samus, D-hold-adjusted-closing-step]
 - `Closing(4)` steps → `Closed`, its wait the poll [D-closing-last, D-poll-adjusted-closed]
 - So a door she turns back to while it closes finishes closing, then opens again at its next look
-  (D-closing-ignores-her, then D-closed-near-opens).
+  (D-closing-ignores-samus, then D-closed-near-opens).
 - checked: oracle (the closings in the cached rows); constructed.
 
 ### ShaftWall
@@ -1725,7 +1725,7 @@ keep their incoming values through these runs.
 - switch: Fixed.
 - `Hovers` selects the real retreat, or he starts the run `Retreating` → pull each speed by
   `PulledToHisPoint` using the retreat's point and divisor, including its odd unit, turn and caps.
-  Move by `Flies` with the retreat's upper bound [RT-first-pull, RT-pull-divisor, RT-near-her]
+  Move by `Flies` with the retreat's upper bound [RT-first-pull, RT-pull-divisor, RT-near-samus]
 - His whole y before that move is at or below the height of his point
   (`signed16(y + 128) >= 0`, y increasing down) → stay `Retreating`, even when this move
   crosses the point [RT-at-height, RT-crosses]
@@ -1736,7 +1736,7 @@ keep their incoming values through these runs.
   other [RT-momentum, RT-ceiling, RT-last-coast]
 - On these rising and coasting runs → swing the tail at the position left by his move, as in
   §17. He cannot aim a new whip in either phase. A whip already in motion can finish, and the
-  usual curl, recovery, swish, stretch and hit still apply [RT-first-pull, RT-near-her]
+  usual curl, recovery, swish, stretch and hit still apply [RT-first-pull, RT-near-samus]
 - `CoastingAbove` with zero runs left at the start → stop both speeds before his move and
   prepare the room by `GetawayBackdrop` [RT-walls]
 - checked: oracle (real retreat, crossing the point, coasting, upper bound and stop). Constructed

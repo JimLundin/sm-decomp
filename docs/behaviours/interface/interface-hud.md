@@ -489,12 +489,12 @@ this spec chooses instead:
 - Her cell is column `cx = (rx + x div 256) mod 64` and row `cy = ry + y div 256` of her map:
   `rx`, `ry` her room's top-left cell, `x`, `y` where she is.
 - The mini-map updates (`MiniMapStill`), her cell `(cx, cy)` on the map (§1.5) → it joins the
-  explored cells [C-R16, C-R17, C-mm-diagonal-512-apart, C-mm-her-cell-outside,
+  explored cells [C-R16, C-R17, C-mm-diagonal-512-apart, C-mm-samus-cell-outside,
   C-mm-column-wraps]
 - So her room's cell in column 63 and she in its second screen across puts her cell in column 0
   (C-mm-column-wraps).
 - checked: oracle (the harness cases R16, R17); constructed (C-R16, C-R17,
-  C-mm-her-cell-outside, C-mm-column-wraps).
+  C-mm-samus-cell-outside, C-mm-column-wraps).
 
 ### MiniMapWindow
 - kind: mechanic.

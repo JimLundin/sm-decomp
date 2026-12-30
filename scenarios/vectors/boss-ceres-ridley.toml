@@ -266,7 +266,7 @@ after = { phase = "Opening", step = 3, wait = 2, figure = { look = "Ajar3", faci
 
 [[vector]]
 # an opening door goes on opening when she has gone
-id = "D-opening-ignores-her"
+id = "D-opening-ignores-samus"
 entries = ["Opening"]
 door = { kind = "Door", facing = "Right", position = [0x0140, 0x0090] }
 before = { phase = "Opening", step = 2, wait = 1 }
@@ -334,7 +334,7 @@ after = { phase = "Closing", step = 2, wait = 5, figure = { look = "Ajar3", faci
 
 [[vector]]
 # she is back beside it while it closes: it goes on closing
-id = "D-closing-ignores-her"
+id = "D-closing-ignores-samus"
 entries = ["Closing"]
 door = { kind = "Door", facing = "Left", position = [0x0300, 0x0190] }
 before = { phase = "Closing", step = 3, wait = 1 }
@@ -2380,7 +2380,7 @@ segments = [
 ]
 
 [[vector]]
-id = "RT-near-her"
+id = "RT-near-samus"
 entries = ["FliesOutOfReach"]
 ridley = { phase = "Retreating", position = [192, 49], fraction = [0, 0], speed = [0, 0], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 samus = { position = [228, 65], body = [12, 20], protection = 0 }

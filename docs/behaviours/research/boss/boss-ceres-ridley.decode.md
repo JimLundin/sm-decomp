@@ -1202,7 +1202,7 @@ fault was applied in the reference, on both rows. Production fault planting rema
 of the integration. No recorded retreat hit occurs. The constructed contact cases make
 the shared hit positive and test its side, push and worth.
 
-In RT-near-her the last base is at x 227, her x is 228 and the chance-to-whip draw
+In RT-near-samus the last base is at x 227, her x is 228 and the chance-to-whip draw
 would accept mark 16,385 while hovering. The retreat keeps pace 2 and no mark. In
 RT-walls-and-tip the base is held on its existing mark, the next segment grows, the third
 shrinks, and the tip stays within its 5 px cap. Retaining the chain's offsets still puts
