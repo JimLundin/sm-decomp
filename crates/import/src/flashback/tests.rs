@@ -33,11 +33,7 @@ struct ClipCase {
     span: std::ops::Range<u16>,
     record: &'static str,
 }
-const RING_CASE: ClipCase = ClipCase {
-    span: RING.span,
-    record: "flashback ring",
-};
-const CLIP_CASES: [ClipCase; 5] = [
+const CLIP_CASES: &[ClipCase] = &[
     ClipCase {
         span: BRAIN.span,
         record: "flashback brain",
@@ -46,7 +42,10 @@ const CLIP_CASES: [ClipCase; 5] = [
         span: RETURN.span,
         record: "flashback returning brain",
     },
-    RING_CASE,
+    ClipCase {
+        span: RING.span,
+        record: "flashback ring",
+    },
     ClipCase {
         span: SMALL.span,
         record: "flashback small burst",
@@ -86,7 +85,7 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
     let rom = crate::rom::test_image();
     let scene = load(Lorom::new(&rom)).unwrap();
     for case in CLIP_CASES {
-        let span = case.span;
+        let span = &case.span;
         assert_eq!(
             change_word(&rom, span.start, 0).err(),
             Some(Refused::new(case.record, Why::Range))
@@ -112,7 +111,7 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
     }
     assert_eq!(
         change_word(&rom, RING.span.end - 2, RING.span.start).err(),
-        Some(Refused::new(RING_CASE.record, Why::Layout))
+        Some(Refused::new("flashback ring", Why::Layout))
     );
     check_scene_motion(&scene);
 }

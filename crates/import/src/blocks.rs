@@ -100,105 +100,254 @@ const REVEAL_SUPER: u16 = 0xc922;
 
 const BOMB_HIT_AFTER: u16 = 0x20;
 
-const fn entry(name: &'static str, setup: Setup, plm: u16, revealed: Revealed) -> Entry {
+const ENTRIES: &[Entry] = &[
     Entry {
-        name,
-        setup,
-        plm,
-        revealed,
+        name: "crumble-1x1-regrows",
+        setup: CRUMBLE,
+        plm: 0xd044,
+        revealed: Revealed::Plm(REVEAL_1X1),
         touched: None,
-    }
-}
-
-const fn bomb(name: &'static str, touch: u16) -> Entry {
+    },
     Entry {
-        name,
-        setup: BOMB_HIT,
-        plm: types::bounded::add_words(touch, BOMB_HIT_AFTER).value.get(),
+        name: "crumble-2x1-regrows",
+        setup: CRUMBLE,
+        plm: 0xd048,
+        revealed: Revealed::Plm(REVEAL_2X1),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-1x2-regrows",
+        setup: CRUMBLE,
+        plm: 0xd04c,
+        revealed: Revealed::Plm(REVEAL_1X2),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-2x2-regrows",
+        setup: CRUMBLE,
+        plm: 0xd050,
+        revealed: Revealed::Plm(REVEAL_2X2),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-1x1",
+        setup: CRUMBLE,
+        plm: 0xd054,
+        revealed: Revealed::Plm(REVEAL_1X1),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-2x1",
+        setup: CRUMBLE,
+        plm: 0xd058,
+        revealed: Revealed::Plm(REVEAL_2X1),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-1x2",
+        setup: CRUMBLE,
+        plm: 0xd05c,
+        revealed: Revealed::Plm(REVEAL_1X2),
+        touched: None,
+    },
+    Entry {
+        name: "crumble-2x2",
+        setup: CRUMBLE,
+        plm: 0xd060,
+        revealed: Revealed::Plm(REVEAL_2X2),
+        touched: None,
+    },
+    Entry {
+        name: "speed-regrows-slow",
+        setup: SPEED,
+        plm: 0xd030,
+        revealed: Revealed::Plm(REVEAL_SPEED),
+        touched: None,
+    },
+    Entry {
+        name: "speed-slow",
+        setup: SPEED,
+        plm: 0xd034,
+        revealed: Revealed::Plm(REVEAL_SPEED),
+        touched: None,
+    },
+    Entry {
+        name: "speed-regrows",
+        setup: SPEED,
+        plm: 0xd038,
+        revealed: Revealed::Plm(REVEAL_SPEED),
+        touched: None,
+    },
+    Entry {
+        name: "speed-regrows-b",
+        setup: SPEED,
+        plm: 0xd03c,
+        revealed: Revealed::Plm(REVEAL_SPEED),
+        touched: None,
+    },
+    Entry {
+        name: "speed",
+        setup: SPEED,
+        plm: 0xd040,
+        revealed: Revealed::Plm(REVEAL_SPEED),
+        touched: None,
+    },
+    Entry {
+        name: "shot-1x1-regrows",
+        setup: SHOT_REGROWS,
+        plm: 0xd064,
         revealed: Revealed::None,
-        touched: Some(touch),
-    }
-}
-
-const ENTRIES: [Entry; 33] = [
-    entry(
-        "crumble-1x1-regrows",
-        CRUMBLE,
-        0xd044,
-        Revealed::Plm(REVEAL_1X1),
-    ),
-    entry(
-        "crumble-2x1-regrows",
-        CRUMBLE,
-        0xd048,
-        Revealed::Plm(REVEAL_2X1),
-    ),
-    entry(
-        "crumble-1x2-regrows",
-        CRUMBLE,
-        0xd04c,
-        Revealed::Plm(REVEAL_1X2),
-    ),
-    entry(
-        "crumble-2x2-regrows",
-        CRUMBLE,
-        0xd050,
-        Revealed::Plm(REVEAL_2X2),
-    ),
-    entry("crumble-1x1", CRUMBLE, 0xd054, Revealed::Plm(REVEAL_1X1)),
-    entry("crumble-2x1", CRUMBLE, 0xd058, Revealed::Plm(REVEAL_2X1)),
-    entry("crumble-1x2", CRUMBLE, 0xd05c, Revealed::Plm(REVEAL_1X2)),
-    entry("crumble-2x2", CRUMBLE, 0xd060, Revealed::Plm(REVEAL_2X2)),
-    entry(
-        "speed-regrows-slow",
-        SPEED,
-        0xd030,
-        Revealed::Plm(REVEAL_SPEED),
-    ),
-    entry("speed-slow", SPEED, 0xd034, Revealed::Plm(REVEAL_SPEED)),
-    entry("speed-regrows", SPEED, 0xd038, Revealed::Plm(REVEAL_SPEED)),
-    entry(
-        "speed-regrows-b",
-        SPEED,
-        0xd03c,
-        Revealed::Plm(REVEAL_SPEED),
-    ),
-    entry("speed", SPEED, 0xd040, Revealed::Plm(REVEAL_SPEED)),
-    entry("shot-1x1-regrows", SHOT_REGROWS, 0xd064, Revealed::None),
-    entry("shot-2x1-regrows", SHOT_REGROWS, 0xd068, Revealed::None),
-    entry("shot-1x2-regrows", SHOT_REGROWS, 0xd06c, Revealed::None),
-    entry("shot-2x2-regrows", SHOT_REGROWS, 0xd070, Revealed::None),
-    entry("shot-1x1", SHOT, 0xd074, Revealed::None),
-    entry("shot-2x1", SHOT, 0xd078, Revealed::None),
-    entry("shot-1x2", SHOT, 0xd07c, Revealed::None),
-    entry("shot-2x2", SHOT, 0xd080, Revealed::None),
-    entry(
-        "power-bomb-regrows",
-        POWER_BOMB,
-        0xd084,
-        Revealed::List(REVEAL_POWER_BOMB),
-    ),
-    entry(
-        "power-bomb",
-        POWER_BOMB,
-        0xd088,
-        Revealed::List(REVEAL_POWER_BOMB),
-    ),
-    entry(
-        "super-regrows",
-        SUPER_MISSILE,
-        0xd08c,
-        Revealed::List(REVEAL_SUPER),
-    ),
-    entry("super", SUPER_MISSILE, 0xd090, Revealed::List(REVEAL_SUPER)),
-    bomb("bomb-1x1-regrows", 0xd098),
-    bomb("bomb-2x1-regrows", 0xd09c),
-    bomb("bomb-1x2-regrows", 0xd0a0),
-    bomb("bomb-2x2-regrows", 0xd0a4),
-    bomb("bomb-1x1", 0xd0a8),
-    bomb("bomb-2x1", 0xd0ac),
-    bomb("bomb-1x2", 0xd0b0),
-    bomb("bomb-2x2", 0xd0b4),
+        touched: None,
+    },
+    Entry {
+        name: "shot-2x1-regrows",
+        setup: SHOT_REGROWS,
+        plm: 0xd068,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-1x2-regrows",
+        setup: SHOT_REGROWS,
+        plm: 0xd06c,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-2x2-regrows",
+        setup: SHOT_REGROWS,
+        plm: 0xd070,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-1x1",
+        setup: SHOT,
+        plm: 0xd074,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-2x1",
+        setup: SHOT,
+        plm: 0xd078,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-1x2",
+        setup: SHOT,
+        plm: 0xd07c,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "shot-2x2",
+        setup: SHOT,
+        plm: 0xd080,
+        revealed: Revealed::None,
+        touched: None,
+    },
+    Entry {
+        name: "power-bomb-regrows",
+        setup: POWER_BOMB,
+        plm: 0xd084,
+        revealed: Revealed::List(REVEAL_POWER_BOMB),
+        touched: None,
+    },
+    Entry {
+        name: "power-bomb",
+        setup: POWER_BOMB,
+        plm: 0xd088,
+        revealed: Revealed::List(REVEAL_POWER_BOMB),
+        touched: None,
+    },
+    Entry {
+        name: "super-regrows",
+        setup: SUPER_MISSILE,
+        plm: 0xd08c,
+        revealed: Revealed::List(REVEAL_SUPER),
+        touched: None,
+    },
+    Entry {
+        name: "super",
+        setup: SUPER_MISSILE,
+        plm: 0xd090,
+        revealed: Revealed::List(REVEAL_SUPER),
+        touched: None,
+    },
+    Entry {
+        name: "bomb-1x1-regrows",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd098, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd098),
+    },
+    Entry {
+        name: "bomb-2x1-regrows",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd09c, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd09c),
+    },
+    Entry {
+        name: "bomb-1x2-regrows",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0a0, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0a0),
+    },
+    Entry {
+        name: "bomb-2x2-regrows",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0a4, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0a4),
+    },
+    Entry {
+        name: "bomb-1x1",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0a8, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0a8),
+    },
+    Entry {
+        name: "bomb-2x1",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0ac, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0ac),
+    },
+    Entry {
+        name: "bomb-1x2",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0b0, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0b0),
+    },
+    Entry {
+        name: "bomb-2x2",
+        setup: BOMB_HIT,
+        plm: types::bounded::add_words(0xd0b4, BOMB_HIT_AFTER)
+            .value
+            .get(),
+        revealed: Revealed::None,
+        touched: Some(0xd0b4),
+    },
 ];
 
 mod table {

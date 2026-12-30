@@ -18,34 +18,30 @@ impl SetNumber {
 
 const SETS: [SetNumber; 24] = [
     SetNumber::new(MusicSet::TITLE, 0x03),
-    SetNumber::new(set("empty_crateria"), 0x06),
-    SetNumber::new(set("lower_crateria"), 0x09),
-    SetNumber::new(set("upper_crateria"), 0x0c),
-    SetNumber::new(set("green_brinstar"), 0x0f),
-    SetNumber::new(set("red_brinstar"), 0x12),
-    SetNumber::new(set("upper_norfair"), 0x15),
-    SetNumber::new(set("lower_norfair"), 0x18),
-    SetNumber::new(set("maridia"), 0x1b),
-    SetNumber::new(set("tourian"), 0x1e),
-    SetNumber::new(set("mother_brain"), 0x21),
-    SetNumber::new(set("boss_fight_1"), 0x24),
-    SetNumber::new(set("boss_fight_2"), 0x27),
-    SetNumber::new(set("miniboss_fight"), 0x2a),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("empty_crateria")), 0x06),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("lower_crateria")), 0x09),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("upper_crateria")), 0x0c),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("green_brinstar")), 0x0f),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("red_brinstar")), 0x12),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("upper_norfair")), 0x15),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("lower_norfair")), 0x18),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("maridia")), 0x1b),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("tourian")), 0x1e),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("mother_brain")), 0x21),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("boss_fight_1")), 0x24),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("boss_fight_2")), 0x27),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("miniboss_fight")), 0x2a),
     SetNumber::new(MusicSet::CERES, 0x2d),
-    SetNumber::new(set("wrecked_ship"), 0x30),
-    SetNumber::new(set("zebes_explosion"), 0x33),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("wrecked_ship")), 0x30),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("zebes_explosion")), 0x33),
     SetNumber::new(MusicSet::INTRO_PAGES, 0x36),
-    SetNumber::new(set("death"), 0x39),
-    SetNumber::new(set("credits"), 0x3c),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("death")), 0x39),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("credits")), 0x3c),
     SetNumber::new(MusicSet::OPENING_FIRST, 0x3f),
     SetNumber::new(MusicSet::OPENING_SECOND, 0x42),
-    SetNumber::new(set("baby_metroid"), 0x45),
-    SetNumber::new(set("samus_theme"), 0x48),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("baby_metroid")), 0x45),
+    SetNumber::new(MusicSet::new(Cow::Borrowed("samus_theme")), 0x48),
 ];
-
-const fn set(name: &'static str) -> MusicSet {
-    MusicSet::new(Cow::Borrowed(name))
-}
 
 struct SharedTrack {
     track: MusicTrack,

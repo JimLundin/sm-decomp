@@ -627,20 +627,66 @@ enum ActorAdmission {
     Admitted,
 }
 
-struct InventoryRow {
-    field: &'static str,
-    address: usize,
-    value: u16,
+enum InventoryField {
+    CurrentEnergy,
+    EnergyCapacity,
+    CurrentMissiles,
+    MissileCapacity,
+    SuperMissiles,
+    SuperMissileCapacity,
+    PowerBombs,
+    PowerBombCapacity,
+    ReserveEnergy,
+    ReserveCapacity,
+    OwnedItems,
+    EquippedItems,
+    OwnedBeams,
+    EquippedBeams,
 }
 
-impl InventoryRow {
-    const fn new(field: &'static str, address: usize, value: u16) -> Self {
-        Self {
-            field,
-            address,
-            value,
+impl InventoryField {
+    const fn label(&self) -> &'static str {
+        match self {
+            Self::CurrentEnergy => "intro-actor.current-energy",
+            Self::EnergyCapacity => "intro-actor.energy-capacity",
+            Self::CurrentMissiles => "intro-actor.current-missiles",
+            Self::MissileCapacity => "intro-actor.missile-capacity",
+            Self::SuperMissiles => "intro-actor.super-missiles",
+            Self::SuperMissileCapacity => "intro-actor.super-missile-capacity",
+            Self::PowerBombs => "intro-actor.power-bombs",
+            Self::PowerBombCapacity => "intro-actor.power-bomb-capacity",
+            Self::ReserveEnergy => "intro-actor.reserve-energy",
+            Self::ReserveCapacity => "intro-actor.reserve-capacity",
+            Self::OwnedItems => "intro-actor.owned-items",
+            Self::EquippedItems => "intro-actor.equipped-items",
+            Self::OwnedBeams => "intro-actor.owned-beams",
+            Self::EquippedBeams => "intro-actor.equipped-beams",
         }
     }
+
+    const fn address(&self) -> usize {
+        match self {
+            Self::CurrentEnergy => 0x09c2,
+            Self::EnergyCapacity => 0x09c4,
+            Self::CurrentMissiles => 0x09c6,
+            Self::MissileCapacity => 0x09c8,
+            Self::SuperMissiles => 0x09ca,
+            Self::SuperMissileCapacity => 0x09cc,
+            Self::PowerBombs => 0x09ce,
+            Self::PowerBombCapacity => 0x09d0,
+            Self::ReserveEnergy => 0x09d6,
+            Self::ReserveCapacity => 0x09d4,
+            Self::OwnedItems => 0x09a4,
+            Self::EquippedItems => 0x09a2,
+            Self::OwnedBeams => 0x09a8,
+            Self::EquippedBeams => 0x09a6,
+        }
+    }
+}
+
+struct InventoryRow {
+    field: InventoryField,
+    value: u16,
 }
 
 fn recorded_actor(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
@@ -674,28 +720,62 @@ fn inventory_rows(actors: &Actors) -> Result<[InventoryRow; 14], Outcome> {
     let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
     let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
     Ok([
-        InventoryRow::new("intro-actor.current-energy", 0x09c2, health.count),
-        InventoryRow::new("intro-actor.energy-capacity", 0x09c4, health.capacity),
-        InventoryRow::new("intro-actor.current-missiles", 0x09c6, missiles.count),
-        InventoryRow::new("intro-actor.missile-capacity", 0x09c8, missiles.capacity),
-        InventoryRow::new("intro-actor.super-missiles", 0x09ca, super_missiles.count),
-        InventoryRow::new(
-            "intro-actor.super-missile-capacity",
-            0x09cc,
-            super_missiles.capacity,
-        ),
-        InventoryRow::new("intro-actor.power-bombs", 0x09ce, power_bombs.count),
-        InventoryRow::new(
-            "intro-actor.power-bomb-capacity",
-            0x09d0,
-            power_bombs.capacity,
-        ),
-        InventoryRow::new("intro-actor.reserve-energy", 0x09d6, reserves.count),
-        InventoryRow::new("intro-actor.reserve-capacity", 0x09d4, reserves.capacity),
-        InventoryRow::new("intro-actor.owned-items", 0x09a4, owned_items),
-        InventoryRow::new("intro-actor.equipped-items", 0x09a2, equipped_items),
-        InventoryRow::new("intro-actor.owned-beams", 0x09a8, owned_beams),
-        InventoryRow::new("intro-actor.equipped-beams", 0x09a6, equipped_beams),
+        InventoryRow {
+            field: InventoryField::CurrentEnergy,
+            value: health.count,
+        },
+        InventoryRow {
+            field: InventoryField::EnergyCapacity,
+            value: health.capacity,
+        },
+        InventoryRow {
+            field: InventoryField::CurrentMissiles,
+            value: missiles.count,
+        },
+        InventoryRow {
+            field: InventoryField::MissileCapacity,
+            value: missiles.capacity,
+        },
+        InventoryRow {
+            field: InventoryField::SuperMissiles,
+            value: super_missiles.count,
+        },
+        InventoryRow {
+            field: InventoryField::SuperMissileCapacity,
+            value: super_missiles.capacity,
+        },
+        InventoryRow {
+            field: InventoryField::PowerBombs,
+            value: power_bombs.count,
+        },
+        InventoryRow {
+            field: InventoryField::PowerBombCapacity,
+            value: power_bombs.capacity,
+        },
+        InventoryRow {
+            field: InventoryField::ReserveEnergy,
+            value: reserves.count,
+        },
+        InventoryRow {
+            field: InventoryField::ReserveCapacity,
+            value: reserves.capacity,
+        },
+        InventoryRow {
+            field: InventoryField::OwnedItems,
+            value: owned_items,
+        },
+        InventoryRow {
+            field: InventoryField::EquippedItems,
+            value: equipped_items,
+        },
+        InventoryRow {
+            field: InventoryField::OwnedBeams,
+            value: owned_beams,
+        },
+        InventoryRow {
+            field: InventoryField::EquippedBeams,
+            value: equipped_beams,
+        },
     ])
 }
 
@@ -732,14 +812,9 @@ pub(crate) fn opening_fields(
     if let Some(room) = &actors.rooms {
         played_active_actor(actors, room, &mut actual)?;
     }
-    for InventoryRow {
-        field,
-        address,
-        value,
-    } in inventory_rows(actors)?
-    {
-        expected.push(quantity(field, i64::from(raw(address)?)));
-        actual.push(quantity(field, i64::from(value)));
+    for InventoryRow { field, value } in inventory_rows(actors)? {
+        expected.push(quantity(field.label(), i64::from(raw(field.address())?)));
+        actual.push(quantity(field.label(), i64::from(value)));
     }
     let moonwalk = recorded_moonwalk(wram)?;
     expected.push(Observation::encoded("intro-actor.moonwalk", &moonwalk)?);
