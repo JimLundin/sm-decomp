@@ -697,7 +697,10 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
         types::RoomPreparation::Preparing
     );
     assert_ne!(run.view()?.video.standard_objects(), None);
-    assert!(run.view()?.video.video.memory.vram.ne(&initial.vram));
+    assert!(
+        run.view()?.video.video.memory.vram != initial.vram,
+        "the arrival uploads tiles"
+    );
     assert_ne!(run.view()?.video.video.committed.brightness, initial_light);
     Ok(())
 }

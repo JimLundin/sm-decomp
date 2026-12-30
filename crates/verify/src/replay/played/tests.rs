@@ -99,7 +99,7 @@ fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
         }
     }
 
-    let empty = canonical::try_to_bytes(&()).unwrap();
+    let empty = canonical::try_to_bytes(&[0_u8; 0]).unwrap();
     let refused = Saved;
     assert_eq!(canonical::from_bytes::<Saved>(&empty).unwrap(), refused);
     assert_eq!(

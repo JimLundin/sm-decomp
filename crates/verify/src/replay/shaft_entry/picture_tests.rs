@@ -174,7 +174,7 @@ fn check_shaft_pivot(shaft: &FrameRecord) -> Result<(), Outcome> {
         expected: expected_live,
         actual: actual_live,
     } = affine_publication(shaft, &live)?;
-    assert!(expected_live.ne(&actual_live), "an active tilted pivot");
+    assert!(expected_live != actual_live, "an active tilted pivot");
     Ok(())
 }
 

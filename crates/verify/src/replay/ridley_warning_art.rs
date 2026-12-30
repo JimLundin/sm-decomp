@@ -29,7 +29,7 @@ impl WarningReplay {
         let span = tiles::warning_sheet(&mut self.drawing, patch).unwrap();
         let held = before.vram.get(span.clone()).expect("held sheet span");
         let expected = self.drawing.get(span.clone()).expect("drawn sheet span");
-        assert!(held.ne(expected), "{row} {number} held art");
+        assert!(held != expected, "{row} {number} held art");
         assert!(
             after.vram.get(span) == Some(expected),
             "{row} {number} transferred art"
