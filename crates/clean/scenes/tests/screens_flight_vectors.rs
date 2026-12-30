@@ -1227,11 +1227,10 @@ fn flight_display_selects_picture() {
     let mut state = State::begins();
     let origin = whole([56, 24]);
     let reference = reference_flight(scene);
-    let mut finish = |queue: &MusicReply| reference.step(&mut state, queue);
     let waiting = queue_status(MusicWaiting::Pending);
     let ready = queue_status(MusicWaiting::Ready);
     for _ in 0..2 {
-        let report = finish(&waiting);
+        let report = reference.step(&mut state, &waiting);
         check_picture(
             &report,
             FlightView::GunshipPlane,
@@ -1239,19 +1238,19 @@ fn flight_display_selects_picture() {
             ScreenRow::Blanked,
         );
     }
-    let first_visible = finish(&ready);
+    let first_visible = reference.step(&mut state, &ready);
     check_picture(
         &first_visible,
         FlightView::GunshipPlane,
         origin,
         ScreenRow::Shown,
     );
-    let turned = finish(&ready);
+    let turned = reference.step(&mut state, &ready);
     check_picture(&turned, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
 
     for _ in 0..351 {
-        let flying = finish(&ready);
+        let flying = reference.step(&mut state, &ready);
         check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     }
     check_station_arrival(&reference, &mut state, &ready, origin);
