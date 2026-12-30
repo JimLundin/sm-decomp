@@ -10,7 +10,7 @@ new_press = "New"
 previous_new_press = "None"
 draw_camera = [0, 0]
 draw_phase = "Even"
-scoped_insertion_cursor_bytes = 4
+insertion_cursor_bytes = 4
 [[cut.actor]]
 kind = "CeresDoor"
 slot = 1
@@ -49,7 +49,7 @@ admission_cut = 4
 [[cut]]
 number = 5
 events = ["Trail"]
-hit_actor_and_shot = []
+actor_shot_hits = []
 [cut.sprite]
 shot_slot = 1
 picture = 7

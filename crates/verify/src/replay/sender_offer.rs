@@ -163,9 +163,7 @@ struct NativeOffer {
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
     current: OfferCurrent,
-    #[serde(rename = "previous_group_service_id")]
     previous_service_id: Option<u64>,
-    #[serde(rename = "previous_group_service_end_master_ticks")]
     previous_end_ticks: Option<u64>,
     seed: Seed,
 }
@@ -194,17 +192,9 @@ struct Seed {
 }
 
 #[derive(Deserialize)]
-enum FifoBoundary {
-    #[serde(rename = "NextSelectedGroupServiceEntry")]
-    NextServiceEntry,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fifo {
     source_id: usize,
-    #[serde(rename = "boundary")]
-    _boundary: FifoBoundary,
     group_service_id: u64,
     master_ticks: u64,
     queue: fixture_cue::Queue,

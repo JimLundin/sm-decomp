@@ -76,7 +76,6 @@ pub(crate) struct InputCut {
     previous_new_press: projectiles::ShootPress,
     draw_camera: [u16; 2],
     draw_phase: projectiles::FlickerPhase,
-    #[serde(rename = "scoped_insertion_cursor_bytes")]
     insertion_cursor_bytes: u16,
     actor: Vec<DoorActor>,
 }
@@ -269,7 +268,6 @@ impl InputCut {
 pub(crate) struct ExpectedCut {
     pub(crate) number: u64,
     events: Vec<Event>,
-    #[serde(rename = "hit_actor_and_shot")]
     actor_shot_hits: Vec<[u8; 2]>,
     sprite: Option<Sprite>,
 }
