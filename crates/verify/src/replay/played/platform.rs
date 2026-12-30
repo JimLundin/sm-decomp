@@ -145,14 +145,8 @@ pub(crate) fn door_enemy_tiles(
     let ready = |record: &FrameRecord| {
         matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x0082_e02c..=0x0082_e02f))
             && matches!(word(&record.wram, source::ROOM_PTR), Ok(0xe0b5))
-            && matches!(
-                word(&record.wram, source::DOOR_VRAM_UPDATE_DEST),
-                Ok(0x6d00)
-            )
-            && matches!(
-                word(&record.wram, source::DOOR_VRAM_UPDATE_SIZE),
-                Ok(0x0600)
-            )
+            && matches!(word(&record.wram, source::DOOR_UPLOAD_TARGET), Ok(0x6d00))
+            && matches!(word(&record.wram, source::DOOR_UPLOAD_SIZE), Ok(0x0600))
     };
     if ready(current) && !ready(previous) {
         EnemyTileTransfer::Published
@@ -282,7 +276,7 @@ pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBack
     if is_fetch_active(doors) {
         match record.nmi().map(|nmi| nmi.interrupted_pc) {
             Some(0x0082_e06b | 0x0082_e06e) => {
-                match word(&record.wram, source::DOOR_VRAM_UPDATE_DEST) {
+                match word(&record.wram, source::DOOR_UPLOAD_TARGET) {
                     Ok(0x5880) => ShaftBackground::EffectsPrepared,
                     Ok(_) | Err(_) => ShaftBackground::Pending,
                 }

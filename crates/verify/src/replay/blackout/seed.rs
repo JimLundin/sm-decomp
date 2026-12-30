@@ -276,9 +276,9 @@ fn transfer_failure(record: &FrameRecord) -> Outcome {
 }
 
 fn uploads(record: &FrameRecord) -> Result<Vec<VramTransfer>, Outcome> {
-    use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
+    use crate::source::{VRAM_QUEUE_TAIL, VRAM_WRITE_QUEUE};
     let ram = &record.wram;
-    let length = VRAM_WRITE_QUEUE_TAIL
+    let length = VRAM_QUEUE_TAIL
         .read(ram)
         .map_err(|_| transfer_failure(record))?;
     let (queue, partial) = VRAM_WRITE_QUEUE
