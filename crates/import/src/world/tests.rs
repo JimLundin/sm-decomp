@@ -146,9 +146,9 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         };
         let [_, _, _, way, _, _, x, y, speed_low, speed_high]: [u8; 10] =
             header.try_into().unwrap();
-        assert!(direction.eq(&(way % 4)), "{id:?}: way");
-        assert!(held.view.x.0.eq(&x), "{id:?}: view.x");
-        assert!(held.view.y.0.eq(&y), "{id:?}: view.y");
+        assert!(direction == (way % 4), "{id:?}: way");
+        assert!(held.view.x.0 == x, "{id:?}: view.x");
+        assert!(held.view.y.0 == y, "{id:?}: view.y");
         let speed = i16::from_le_bytes([speed_low, speed_high]);
         match held.speed {
             Some(current) => assert!(
@@ -303,10 +303,10 @@ fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Roo
     for ((place, state), held) in decoded.states().into_iter().enumerate().zip(&places) {
         let version = room.version(place).unwrap();
         assert!(
-            room.level(place).unwrap().eq(&state.layers.layer1),
+            room.level(place).unwrap() == state.layers.layer1,
             "{id:?}: version {place} level"
         );
-        assert!(version.plms.eq(&state.plms), "{id:?}: version {place} plms");
+        assert!(version.plms == state.plms, "{id:?}: version {place} plms");
         assert_eq!(
             version.music,
             data::assets::music::room_music(state.music.data, state.music.track).unwrap(),
@@ -318,7 +318,7 @@ fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Roo
         assert_eq!(version.back == Back::Level, state.layers.layer2.is_some());
         assert_eq!(held.state, state.at);
         assert!(
-            held.scroll_lists.eq(&state.scroll_lists),
+            held.scroll_lists == state.scroll_lists,
             "{id:?}: version {place} scroll lists"
         );
     }
@@ -398,20 +398,16 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
     let dark = imported(1);
     assert_eq!(lit.item_lighting, world::ItemLighting::Lit);
     assert_eq!(dark.item_lighting, world::ItemLighting::Dark);
+    assert!(imported(0xfe) == lit, "unrelated flags change the lit room");
     assert!(
-        imported(0xfe).eq(&lit),
-        "unrelated flags change the lit room"
-    );
-    assert!(
-        imported(0xff).eq(&dark),
+        imported(0xff) == dark,
         "unrelated flags change the dark room"
     );
     assert!(
         Room {
             item_lighting: world::ItemLighting::Lit,
             ..dark
-        }
-        .eq(&lit),
+        } == lit,
         "lighting is not the only difference between the rooms"
     );
 }
