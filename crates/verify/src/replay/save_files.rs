@@ -5,7 +5,9 @@ use game::production::played::save_snapshot::SaveLocation;
 use types::save_files::{ExploredCells, MAP_BYTES};
 use types::{Area, StationId};
 
-const AREAS: [Area; 7] = [
+const AREA_COUNT: usize = 7;
+
+const AREAS: [Area; AREA_COUNT] = [
     Area::Crateria,
     Area::Brinstar,
     Area::Norfair,
@@ -64,13 +66,10 @@ impl Capture {
 
 fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<EnumMap<Area, ExploredCells>> {
     let mut maps = blank_maps();
-    for (region, bytes) in AREAS.into_iter().zip(
-        crate::source::EXPLORED_MAPS
-            .read(&record.wram)
-            .ok()?
-            .as_chunks::<MAP_BYTES>()
-            .0,
-    ) {
+    let explored = crate::source::EXPLORED_MAPS.read(&record.wram).ok()?;
+    let regions: &[[u8; MAP_BYTES]; AREA_COUNT] =
+        explored.as_chunks::<MAP_BYTES>().0.try_into().ok()?;
+    for (region, bytes) in AREAS.into_iter().zip(regions) {
         maps[region].as_mut_slice().copy_from_slice(bytes);
     }
     Some(maps)
