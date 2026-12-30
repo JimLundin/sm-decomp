@@ -277,23 +277,25 @@ impl projectiles::World for &QuietBeamWorld {
     }
 }
 
-pub(super) fn advance<'input>(
-    mut owner: ShotOwner<'_, 'input>,
-    drawing: Option<FlyingDraw<'input>>,
-) -> Result<ShotTurn, ProductionFault> {
-    let contacts = owner.shot.contacts;
-    let report = play::ShotWork {
-        contacts: contacts.iter().copied(),
-        draw: drawing,
+impl ShotOwner<'_, '_> {
+    pub(super) fn advance(
+        mut self,
+        drawing: Option<<Self as play::ShotOwner>::Draw>,
+    ) -> Result<ShotTurn, ProductionFault> {
+        let contacts = self.shot.contacts;
+        let report = play::ShotWork {
+            contacts: contacts.iter().copied(),
+            draw: drawing,
+        }
+        .run(&mut self)?;
+        Ok(ShotTurn {
+            weapons: WeaponsOutputs {
+                events: report.events,
+                contacts: report.contacts,
+            },
+            drawing: report.drawing,
+        })
     }
-    .run(&mut owner)?;
-    Ok(ShotTurn {
-        weapons: WeaponsOutputs {
-            events: report.events,
-            contacts: report.contacts,
-        },
-        drawing: report.drawing,
-    })
 }
 
 pub(super) struct ShotTurn {

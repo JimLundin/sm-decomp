@@ -1312,15 +1312,13 @@ impl FrameWork<'_> {
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
-            ) => super::weapons::advance(
-                super::weapons::ShotOwner {
-                    state,
-                    shot,
-                    content: ordinary,
-                    rules,
-                },
-                drawing,
-            )
+            ) => super::weapons::ShotOwner {
+                state,
+                shot,
+                content: ordinary,
+                rules,
+            }
+            .advance(drawing)
             .map(Self::shot_outputs),
             (
                 ProjectileContent::IntroMissiles(missiles),
