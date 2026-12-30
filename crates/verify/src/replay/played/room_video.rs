@@ -824,10 +824,10 @@ fn resume_enemy_staging(run: &mut super::Run, rows: &mut super::rows::Rows) {
     for cut in replay.cuts() {
         let turn = replay.turn_at(rows, cut).unwrap();
         check_enemy_upload(run, &mut occupied, turn).unwrap();
-        match &mut restored {
-            Some(reloaded) => check_reloaded_staging(reloaded, run, turn).unwrap(),
-            None if turn.cut == 185 => restored = Some(run.restore_room(turn.cut).unwrap()),
-            None => {}
+        match (&mut restored, turn.cut) {
+            (Some(reloaded), _) => check_reloaded_staging(reloaded, run, turn).unwrap(),
+            (None, 185) => restored = Some(run.restore_room(turn.cut).unwrap()),
+            (None, _) => {}
         }
     }
 }
