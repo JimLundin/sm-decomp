@@ -184,15 +184,15 @@ impl Content {
     }
 }
 
-pub fn prepare<W: projectiles::World>(
-    turn: projectiles::IntroFightTurn<'_, W>,
+pub fn prepare<Refusal>(
     state: &projectiles::State,
-    supply: projectiles::MissileSupply,
-) -> Result<Prepared, W::Refusal> {
+    update: impl FnOnce(
+        &mut projectiles::State,
+    )
+        -> Result<projectiles::IntroFightUpdate, projectiles::ContactRefusal<Refusal>>,
+) -> Result<Prepared, Refusal> {
     let mut next_state = state.clone();
-    let output = turn
-        .update(&mut next_state, supply)
-        .map_err(projectiles::ContactRefusal::into_reason)?;
+    let output = update(&mut next_state).map_err(projectiles::ContactRefusal::into_reason)?;
     Ok(Prepared {
         state: next_state,
         output,
