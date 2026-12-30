@@ -7,13 +7,13 @@ use super::{
     IntroPictures, IntroPresentation, MISSILE_PROTECTION, MISSILE_SPACING, MissileCandidate,
     MissileContent, MissileLaunch, MissileRelease, MissileSelection, MissileSupply,
     MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PROTECTION, Pair, PictureId,
-    PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId, Radius,
-    RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
-    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot, ShotState,
-    SpacedWeaponsTurn, State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World,
-    WrappingTimer, accelerate, cannon_origin, contact_response, edge_geometry, encounter_hit,
-    inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible, missile_travel,
-    pictures, prepare_shot, space_discovery_release, update_spacing, update_trail,
+    PictureIntent, PictureIntents, PixelFraction, PowerBeam, PowerClipId, PowerTrailId,
+    PreparedShot, Radius, RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton,
+    ShootPress, ShotBody, ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot,
+    ShotState, SpacedWeaponsTurn, State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent,
+    World, WrappingTimer, accelerate, cannon_origin, contact_response, edge_geometry,
+    encounter_hit, inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible,
+    missile_travel, pictures, prepare_shot, space_discovery_release, update_spacing, update_trail,
 };
 use collision::ProtectionFrames;
 use core::num;
@@ -2161,8 +2161,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         UpdateMode::WithCannon,
         CannonClock::Running,
     );
-    let mut events = Vec::new();
-    let spawned = prepare_shot(&mut state, &cinput, &content, &mut events);
+    let spawned = prepare_shot(&mut state, &cinput, &content);
     let out = SpawnAfter {
         launch: Some(CannonLaunch::NoShot),
         cooldown: Some(state.cooldown.frames()),
@@ -2170,15 +2169,12 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         ..SpawnAfter::default()
     };
     match spawned {
-        None => {
-            assert_eq!(events.len(), 0, "a refused beam spawn emits no events");
-            Ok(out)
-        }
-        Some(s) => {
-            let b = state.slots[s]
+        None => Ok(out),
+        Some(PreparedShot { slot, events }) => {
+            let b = state.slots[slot]
                 .body()
                 .ok_or("the spawned shot has no body")?;
-            spawned_after(s, b, &events, &out)
+            spawned_after(slot, b, &events, &out)
         }
     }
 }
@@ -2401,10 +2397,9 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
         body: body(r)?,
         consumed: ShotConsumption::Available,
     };
-    let mut events = Vec::new();
-    shot.burst(ShotSlot::Slot0, IMPACT, &mut events);
+    let events = shot.burst(ShotSlot::Slot0, IMPACT);
     Ok(BodyAfter {
-        impact_sound: Some(impact_sound(&events)),
+        impact_sound: Some(impact_sound(events.as_slice())),
         ..body_after(shot.body().ok_or("burst lost body")?, &shot)
     })
 }
@@ -2446,14 +2441,12 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
 }
 fn trail(r: &BodyRecord, rules: Rules) -> Result<TrailAfter, String> {
     let mut b = body(r)?;
-    let mut events = Vec::new();
-    update_trail(&mut b, ShotSlot::Slot0, rules, &mut events);
+    let event = update_trail(&mut b, ShotSlot::Slot0, rules);
     Ok(TrailAfter {
         trail: Some(b.trail.counter_word()),
-        publication: Some(if events.is_empty() {
-            TrailPublication::Waiting
-        } else {
-            TrailPublication::Emitted
+        publication: Some(match event {
+            None => TrailPublication::Waiting,
+            Some(_) => TrailPublication::Emitted,
         }),
     })
 }
@@ -3110,14 +3103,13 @@ fn restored_count_wraps() -> Result<(), String> {
         damage: Damage::new(0).unwrap(),
         ..beam_with_hold(radius(TEST_RADIUS), FrameHold::new(0).unwrap())
     };
-    let mut events = Vec::new();
-    let first = prepare_shot(&mut state, &cannon, &content, &mut events);
+    let first = prepare_shot(&mut state, &cannon, &content).map(|shot| shot.slot);
     assert_eq!(first, Some(ShotSlot::Slot0));
     let mut spaced = State {
         cooldown: ShotCooldown(0),
         ..state
     };
-    let second = prepare_shot(&mut spaced, &cannon, &content, &mut events);
+    let second = prepare_shot(&mut spaced, &cannon, &content).map(|shot| shot.slot);
     assert_eq!(second, first);
     assert_eq!(
         spaced.count.0,

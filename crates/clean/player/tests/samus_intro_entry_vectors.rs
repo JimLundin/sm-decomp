@@ -486,25 +486,29 @@ fn mismatches(
         .collect()
 }
 
-fn check_vector(
-    results: &mut HashMap<String, IntroEntryState>,
-    vector: Vector,
-) -> Result<(), String> {
-    let start = continued_state(&vector, results);
-    let EntryResult { state, creation } = run(&vector, start);
-    let differences = mismatches(&state, creation, &vector.after);
-    let result = vector_file::case_result(&vector.id, &differences);
-    let _ = results.insert(vector.id, state);
-    result
+#[derive(Default)]
+struct Completed {
+    states: HashMap<String, IntroEntryState>,
+}
+
+impl Completed {
+    fn check_vector(&mut self, vector: Vector) -> Result<(), String> {
+        let start = continued_state(&vector, &self.states);
+        let EntryResult { state, creation } = run(&vector, start);
+        let differences = mismatches(&state, creation, &vector.after);
+        let result = vector_file::case_result(&vector.id, &differences);
+        let _ = self.states.insert(vector.id, state);
+        result
+    }
 }
 
 #[test]
 fn every_vector_passes() {
-    let mut results: HashMap<String, IntroEntryState> = HashMap::new();
+    let mut completed = Completed::default();
     let _ = vector_file::check_cases(
         vectors()
             .into_iter()
-            .map(|vector| check_vector(&mut results, vector)),
+            .map(|vector| completed.check_vector(vector)),
     )
     .expect("every vector case passes");
 }

@@ -101,6 +101,8 @@ pub struct VentDrawing<'figure, Style> {
     pub style: Style,
 }
 
+struct UnmountedVent;
+
 struct MountedVentVisit {
     slot: Slot,
     participation: Participation,
@@ -118,9 +120,9 @@ impl MountedVentVisit {
         &self,
         actors: &mut StationActors,
         drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
-    ) -> Option<Option<VentPicture>> {
-        let vent = actors.mounted_vent_mut(self.slot)?;
-        Some(self.vent_picture(vent, drawing).map(|request| VentPicture {
+    ) -> Result<Option<VentPicture>, UnmountedVent> {
+        let vent = actors.mounted_vent_mut(self.slot).ok_or(UnmountedVent)?;
+        Ok(self.vent_picture(vent, drawing).map(|request| VentPicture {
             slot: self.slot,
             request,
         }))
@@ -175,7 +177,8 @@ impl ActorPictures {
         }
         let vents = mounted
             .map(|visit| visit.picture(actors, drawing))
-            .collect::<Option<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, UnmountedVent>>()
+            .ok()?;
         Some(Self {
             overlay: picture,
             vents: vents.into_iter().flatten().collect(),

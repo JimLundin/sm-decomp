@@ -55,16 +55,18 @@ struct ArtRows {
 impl TryFrom<ArtRows> for ClipArt {
     type Error = String;
     fn try_from(rows: ArtRows) -> Result<Self, Self::Error> {
-        let mut art = BTreeMap::new();
-        if rows
-            .rows
-            .into_iter()
-            .any(|row| art.insert(row.step, row.art).is_some())
-        {
-            Err(String::from("duplicate art for a clip step"))
-        } else {
-            Ok(Self { by_step: art })
-        }
+        let by_step = rows.rows.into_iter().try_fold(BTreeMap::new(), with_art)?;
+        Ok(Self { by_step })
+    }
+}
+
+fn with_art(
+    mut by_step: BTreeMap<Step, Art>,
+    row: MountedArt,
+) -> Result<BTreeMap<Step, Art>, String> {
+    match by_step.insert(row.step, row.art) {
+        Some(_) => Err(String::from("duplicate art for a clip step")),
+        None => Ok(by_step),
     }
 }
 

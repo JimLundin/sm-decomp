@@ -561,6 +561,9 @@ pub trait World: Clone {
         slot: ShotSlot,
         centre: Pair<u16>,
     ) -> Result<ContactResponse, Self::Refusal>;
+    fn commit(&mut self, next: Self) {
+        *self = next;
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {

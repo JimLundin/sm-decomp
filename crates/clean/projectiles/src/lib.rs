@@ -240,23 +240,31 @@ pub fn inherited_motion(heading: FiringDirection, movement: Inheritance) -> Pair
     };
     Pair { x, y }
 }
+#[derive(Debug, PartialEq, Eq)]
+pub struct PreparedShot {
+    pub slot: ShotSlot,
+    pub events: Vec<Event>,
+}
+
 pub fn prepare_shot(
     state: &mut State,
     input: &CannonInput,
     content: &PowerBeam,
-    events: &mut Vec<Event>,
-) -> Option<ShotSlot> {
+) -> Option<PreparedShot> {
     let admission = state.beam_admission(input, content);
     let slot = state.admit(admission)?;
-    events.push(Event::FireSound {
+    let fired = [
+        Event::FireSound {
+            slot,
+            offer: EffectOffer::usual(CueId::Beam),
+        },
+        Event::Protection(PROTECTION),
+    ];
+    let aimed = input.pending_aim.map(|_| Event::PendingAimConsumed);
+    Some(PreparedShot {
         slot,
-        offer: EffectOffer::usual(CueId::Beam),
-    });
-    events.push(Event::Protection(PROTECTION));
-    if input.pending_aim.is_some() {
-        events.push(Event::PendingAimConsumed);
-    }
-    Some(slot)
+        events: fired.into_iter().chain(aimed).collect(),
+    })
 }
 fn prepared_body(
     old: &ShotState,
@@ -554,16 +562,17 @@ fn contact_response<W: World>(
     (0..contact.cell_count).try_fold(ContactResponse::Blocks, scan_cell)
 }
 impl ShotState {
-    pub fn burst(&mut self, slot: ShotSlot, impact_clip: ClipId, events: &mut Vec<Event>) {
-        if let Self::Flying { body, .. } = self {
-            body.shift_to_impact();
-            body.start_impact(impact_clip);
-            *self = Self::Impact { body: body.clone() };
-            events.push(Event::ImpactSound {
-                slot,
-                offer: EffectOffer::usual(CueId::BeamImpact),
-            });
-        }
+    pub fn burst(&mut self, slot: ShotSlot, impact_clip: ClipId) -> Option<Event> {
+        let Self::Flying { body, .. } = self else {
+            return None;
+        };
+        body.shift_to_impact();
+        body.start_impact(impact_clip);
+        *self = Self::Impact { body: body.clone() };
+        Some(Event::ImpactSound {
+            slot,
+            offer: EffectOffer::usual(CueId::BeamImpact),
+        })
     }
 
     pub fn remove(&mut self, count: &mut ShotCount) {
@@ -597,10 +606,8 @@ impl ShotState {
         }
     }
 }
-pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
-    if let Some(event) = body.beam_trail(slot, rules.trail_interval) {
-        events.push(event);
-    }
+pub const fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules) -> Option<Event> {
+    body.beam_trail(slot, rules.trail_interval)
 }
 #[must_use]
 pub fn is_lifetime_visible(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
@@ -799,7 +806,7 @@ impl<W: World> UpdatePass<'_, W> {
         update(&mut pass, &mut next)?;
         let events = pass.events;
         state.commit(next);
-        *self.world = world;
+        self.world.commit(world);
         Ok(events)
     }
 
@@ -866,7 +873,7 @@ impl<W: World> UpdatePass<'_, W> {
     }
     fn fly_beam(&mut self, projectile: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
         if let ShotState::Flying { body, .. } = projectile {
-            update_trail(body, slot, self.rules, &mut self.events);
+            self.events.extend(update_trail(body, slot, self.rules));
             accelerate(body, self.rules);
         }
         self.move_beam(projectile, slot)
@@ -891,7 +898,8 @@ impl<W: World> UpdatePass<'_, W> {
             None => None,
         };
         if response == Some(ContactResponse::Blocks) {
-            projectile.burst(slot, self.beam.impact_clip, &mut self.events);
+            self.events
+                .extend(projectile.burst(slot, self.beam.impact_clip));
         }
         Ok(())
     }
@@ -937,10 +945,12 @@ impl<W: World> UpdatePass<'_, W> {
         Ok(())
     }
     fn launch_beam(&mut self, state: &mut State) -> ContactResult<(), W> {
-        let Some(slot) = prepare_shot(state, &self.input.cannon, self.beam, &mut self.events)
+        let Some(PreparedShot { slot, events }) =
+            prepare_shot(state, &self.input.cannon, self.beam)
         else {
             return Ok(());
         };
+        self.events.extend(events);
         self.muzzle_contact(&mut state.slots[slot], slot)?;
         if matches!(state.slots[slot], ShotState::Impact { .. }) {
             let _ =
