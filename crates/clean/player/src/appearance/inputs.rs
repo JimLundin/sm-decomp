@@ -27,21 +27,35 @@ pub struct PulseColours {
     pub cinematic_grey: RowColours,
 }
 
-pub trait AppearanceContent {
-    fn clip(&self, figure: &Figure) -> Option<&Clip>;
-    fn paces(&self) -> &Paces;
-    fn pulse_colours(&self) -> &PulseColours;
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct FigureClip {
+    pub figure: Figure,
+    pub clip: Clip,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppearanceContent<'content> {
+    pub clips: &'content [FigureClip],
+    pub paces: &'content Paces,
+    pub pulse_colours: &'content PulseColours,
+}
+
+impl AppearanceContent<'_> {
+    #[must_use]
+    pub fn clip(&self, figure: &Figure) -> Option<&Clip> {
+        self.clips
+            .iter()
+            .find(|entry| &entry.figure == figure)
+            .map(|entry| &entry.clip)
+    }
+
+    pub(crate) fn clip_of(&self, figure: Figure) -> Result<&Clip, MissingClip> {
+        self.clip(&figure).ok_or(MissingClip(figure))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MissingClip(pub Figure);
-
-pub(crate) fn clip_of(
-    content: &impl AppearanceContent,
-    figure: Figure,
-) -> Result<&Clip, MissingClip> {
-    content.clip(&figure).ok_or(MissingClip(figure))
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Enum, Serialize, Deserialize)]
 pub enum MoveEvent {

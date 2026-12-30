@@ -184,7 +184,7 @@ impl<Shots> Actor<Shots> {
                     start_slowdown: player::appearance::ClipSlowdown::NONE,
                 }),
                 self.samus.figure,
-                appearance,
+                &appearance.content(),
             )
             .map_err(unclipped)?;
         self.samus.movement.stand_facing_left();
@@ -448,7 +448,7 @@ impl<Shots> State<Shots> {
                 &world,
                 player::PlayerContent {
                     movement: motion.movement,
-                    appearance: motion.appearance,
+                    appearance: motion.appearance.content(),
                     movement_rules: motion.movement_rules,
                     appearance_rules: motion.appearance_rules,
                 },

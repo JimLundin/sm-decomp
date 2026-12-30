@@ -1540,7 +1540,7 @@ fn spin_cues(
         &turn_frame,
         player::appearance::BoostSound::Observed(change.waiting),
         &player::appearance::AppearanceModel {
-            content: &run.played.content().appearance,
+            content: run.played.content().appearance.content(),
             rules: &run.played.rules().appearance,
         },
     )

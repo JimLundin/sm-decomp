@@ -52,8 +52,8 @@ pub use flicker::{OrdinaryBodyDraw, TimedSpecialColour, push_at_draw};
 pub use hurt::Pulsed;
 pub use inputs::{
     Activity, AppearanceContent, ButtonHold, Charge, Dash, DashDuringMoves, DashEnd, DashReport,
-    DashStart, DrawVerticalHeading, Figure, GrappleActivity, Inputs, Liquid, MissingClip,
-    MoveEvent, PulseColours, Submersion,
+    DashStart, DrawVerticalHeading, Figure, FigureClip, GrappleActivity, Inputs, Liquid,
+    MissingClip, MoveEvent, PulseColours, Submersion,
 };
 pub use passage::{
     PassageBodies, PassageDrawing, PassageSpinOpportunity, PassageSpinRefusal, passage_spin_restart,

@@ -173,7 +173,7 @@ fn elevator_reach_vectors() {
         let before = appearance_with_progress(untouched(), vector.before.progress());
         let mut state = before;
         let drawn = state
-            .reach_elevator(reach, vector.figure, &content)
+            .reach_elevator(reach, vector.figure, &content.view())
             .expect("expected the standing clip");
         let ReachVector { id, source, .. } = vector;
         assert_eq!(drawn, vector.figure_after, "{id} ({source}): her figure");
@@ -246,7 +246,7 @@ impl PlacementVector {
         let mut state = before;
         let was = self.figure;
         let drawn = state
-            .place_standing(placement, was, &content)
+            .place_standing(placement, was, &content.view())
             .expect("expected the placed pose's clip");
         let Self { id, source, .. } = self;
         assert_eq!(

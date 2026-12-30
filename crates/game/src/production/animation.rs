@@ -69,19 +69,14 @@ impl AppearanceContent {
     pub fn get(&self, figure: Figure) -> Option<&Clip> {
         self.clips.get(figure)
     }
-}
 
-impl player::appearance::AppearanceContent for AppearanceContent {
-    fn clip(&self, &figure: &Figure) -> Option<&Clip> {
-        self.get(figure)
-    }
-
-    fn paces(&self) -> &Paces {
-        &self.clips.paces
-    }
-
-    fn pulse_colours(&self) -> &PulseColours {
-        &self.pulse
+    #[must_use]
+    pub const fn content(&self) -> player::appearance::AppearanceContent<'_> {
+        player::appearance::AppearanceContent {
+            clips: self.clips.figures(),
+            paces: &self.clips.paces,
+            pulse_colours: &self.pulse,
+        }
     }
 }
 
@@ -96,7 +91,7 @@ pub const fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
 
 pub(super) fn play(
     state: Appearance,
-    model: &player::appearance::AppearanceModel<'_, AppearanceContent>,
+    model: &player::appearance::AppearanceModel<'_>,
     super::ObservedAppearance { frame, waiting }: super::ObservedAppearance<'_>,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     let updated = player::appearance::update(state, frame, BoostSound::Observed(waiting), model)?;

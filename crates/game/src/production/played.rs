@@ -729,8 +729,12 @@ impl State {
             clip,
         };
         let her = &mut candidate.player.report;
-        her.reach_elevator(&mut candidate.movement, reach, &content.appearance)
-            .map_err(missing_clip)?;
+        her.reach_elevator(
+            &mut candidate.movement,
+            reach,
+            &content.appearance.content(),
+        )
+        .map_err(missing_clip)?;
         Ok(Some(lock))
     }
 

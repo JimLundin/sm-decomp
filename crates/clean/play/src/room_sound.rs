@@ -11,12 +11,12 @@ use sound::{
     EffectServiceResult, EffectWork, PopulationSoundOffers, Request, SoundGroup,
 };
 
-pub struct PassageSoundAppearance<'a, A> {
+pub struct PassageSoundAppearance<'a> {
     pub figure: Figure,
     pub progress: ClipProgress,
     pub shoot_held: ButtonHold,
     pub charge: Charge,
-    pub content: &'a A,
+    pub content: AppearanceContent<'a>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,11 +171,11 @@ pub struct PassageRoomSound {
 }
 
 impl PassageRoomSound {
-    pub fn run<A: AppearanceContent>(
+    pub fn run(
         self,
         sender: EffectSender,
         room: &Report,
-        appearance: Option<PassageSoundAppearance<'_, A>>,
+        appearance: Option<PassageSoundAppearance<'_>>,
     ) -> Result<RoomSoundReport, RoomSoundRefusal> {
         let mut batch = sender.batch();
         if room.her_sound == Some(HerSound::AtTheDoor) {
@@ -200,7 +200,7 @@ impl PassageRoomSound {
                 PassageSpinOpportunity::Restart,
                 at_release.figure,
                 at_release.progress,
-                at_release.content,
+                &at_release.content,
             )
             .map_err(RoomSoundRefusal::SpinRestart)?;
             offer_all(&mut batch, restart.as_slice())?;

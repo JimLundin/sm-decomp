@@ -1513,8 +1513,8 @@ impl ShutterEntry {
 }
 
 fn without_clips(base: Content) -> Content {
-    let paces = player::appearance::AppearanceContent::paces(&base.appearance).clone();
-    let &pulse_colours = player::appearance::AppearanceContent::pulse_colours(&base.appearance);
+    let paces = base.appearance.content().paces.clone();
+    let &pulse_colours = base.appearance.content().pulse_colours;
     Content {
         appearance: AppearanceContent::new(Vec::new(), paces, pulse_colours).unwrap(),
         ..base
