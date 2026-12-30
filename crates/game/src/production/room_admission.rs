@@ -256,40 +256,44 @@ impl Production {
         &mut self,
         departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        use super::escape_departure::{self, Shaft};
-        use crate::{ModeState, VideoState};
-
         systems::check_scope(self.selection, systems::scene_selection())
             .map_err(|_| ShaftAdmissionFault::Scope)?;
         let mut world = self.state.as_ref().clone();
-        let Some(ModeState::Played(mut room)) = world.mode.take() else {
+        let Some(crate::ModeState::Played(mut room)) = world.mode.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let Some(VideoState::Room(mut video)) = world.video.take() else {
+        let Some(crate::VideoState::Room(mut video)) = world.video.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let Some(_) = world.frame_clock else {
+        let (Some(_), Some(progress)) = (world.frame_clock, world.progress.as_ref()) else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let progress = world.progress.as_ref().ok_or(ShaftAdmissionFault::Scope)?;
         let cartridge = world
             .cartridge
             .as_deref()
             .ok_or(ShaftAdmissionFault::Cartridge)?;
-        let played::departure::DepartureRoom {
-            room: placement,
-            entered_through: entry_door,
-            area,
-            maps,
-        } = cartridge
-            .started()
-            .and_then(|selected| room.departure_room(selected, progress))
-            .filter(|leaving| leaving.area == played::landing_site::Area::Ceres)
-            .ok_or(ShaftAdmissionFault::Placement)?;
+        let leaving = ceres_departure(&room, cartridge, progress)?;
         let shadows = room
             .departure_shadows(&video)
             .ok_or(ShaftAdmissionFault::Shadows)?;
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
+        let (assets, rules) = self.played_context()?;
+        let hud = room.locked_hud();
+        let pictures = room.locked_hud_content(assets, rules, progress);
+        let content = departure_content(assets, pictures, &live, departure);
+        let leaving_room = blackout::RoomDeparture {
+            room: &mut room,
+            room_video: &mut video,
+            progress,
+        };
+        let transferred = live
+            .into_blackout(leaving_room, cartridge, hud)
+            .map_err(ShaftAdmissionFault::Transfer)?;
+        let shaft = departure_shaft(leaving, shadows, transferred.state);
+        self.admit_departure(shaft_world(world, shaft, transferred.video), content)
+    }
+
+    fn played_context(&self) -> Result<(&played::Content, &played::Rules), ShaftAdmissionFault> {
         let Some(SceneContent::Played(assets)) = &self.context.content.scene else {
             return Err(ShaftAdmissionFault::Scope);
         };
@@ -299,46 +303,14 @@ impl Production {
             .played
             .as_ref()
             .ok_or(ShaftAdmissionFault::Scope)?;
-        let hud = room.locked_hud();
-        let pictures = room.locked_hud_content(assets, rules, progress);
-        let content = super::escape_departure::Content {
-            shaft: super::blackout::Content {
-                figures: assets.clock_figures.clone(),
-                format: assets.cartridge_format.clone(),
-                standing: assets.standing.clone(),
-                hud: Some(pictures),
-                ordinary: Some(live.ordinary().clone()),
-                scoped_supplies: None,
-            },
-            departure: departure.clone(),
-        };
-        let blackout::Transferred {
-            state: blackout,
-            video: live_video,
-        } = live
-            .into_blackout(
-                blackout::RoomDeparture {
-                    room: &mut room,
-                    room_video: &mut video,
-                    progress,
-                },
-                cartridge,
-                hud,
-            )
-            .map_err(ShaftAdmissionFault::Transfer)?;
-        let shaft = Shaft {
-            blackout,
-            room: placement,
-            entry_door,
-            landing: played::landing_site::State::new(area, maps, shadows),
-        };
-        let admitted = crate::State {
-            mode: Some(ModeState::Escape(Box::new(escape_departure::State::Shaft(
-                Box::new(shaft),
-            )))),
-            video: Some(live_video.into()),
-            ..world
-        };
+        Ok((assets, rules))
+    }
+
+    fn admit_departure(
+        &mut self,
+        admitted: crate::State<OpeningMusicState>,
+        content: super::escape_departure::Content,
+    ) -> Result<(), ShaftAdmissionFault> {
         let loaded_content = Content {
             scene: Some(SceneContent::Escape(Box::new(content))),
             ..self.context.content.clone()
@@ -351,6 +323,69 @@ impl Production {
             .map_err(ShaftAdmissionFault::Admission)?;
         self.commit(next);
         Ok(())
+    }
+}
+
+fn ceres_departure(
+    room: &played::State,
+    cartridge: &front_end::Cartridge,
+    progress: &Progress,
+) -> Result<played::departure::DepartureRoom, ShaftAdmissionFault> {
+    cartridge
+        .started()
+        .and_then(|selected| room.departure_room(selected, progress))
+        .filter(|leaving| leaving.area == played::landing_site::Area::Ceres)
+        .ok_or(ShaftAdmissionFault::Placement)
+}
+
+fn departure_shaft(
+    played::departure::DepartureRoom {
+        room,
+        entered_through,
+        area,
+        maps,
+    }: played::departure::DepartureRoom,
+    shadows: played::landing_site::ShadowTilemaps,
+    blackout: blackout::State,
+) -> super::escape_departure::Shaft {
+    super::escape_departure::Shaft {
+        blackout,
+        room,
+        entry_door: entered_through,
+        landing: played::landing_site::State::new(area, maps, shadows),
+    }
+}
+
+fn shaft_world(
+    world: crate::State<OpeningMusicState>,
+    shaft: super::escape_departure::Shaft,
+    video: Box<crate::state::video::Video>,
+) -> crate::State<OpeningMusicState> {
+    crate::State {
+        mode: Some(crate::ModeState::Escape(Box::new(
+            super::escape_departure::State::Shaft(Box::new(shaft)),
+        ))),
+        video: Some(video.into()),
+        ..world
+    }
+}
+
+fn departure_content(
+    assets: &played::Content,
+    pictures: blackout::HudContent,
+    live: &LiveRoom,
+    departure: &played::departure::Content,
+) -> super::escape_departure::Content {
+    super::escape_departure::Content {
+        shaft: blackout::Content {
+            figures: assets.clock_figures.clone(),
+            format: assets.cartridge_format.clone(),
+            standing: assets.standing.clone(),
+            hud: Some(pictures),
+            ordinary: Some(live.ordinary().clone()),
+            scoped_supplies: None,
+        },
+        departure: departure.clone(),
     }
 }
 
