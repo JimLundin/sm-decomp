@@ -148,13 +148,16 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     fn visit_slot(&mut self, slot: Slot, turn: &mut impl FnMut(Slot, T) -> Turned<T>) {
-        if let Some(place) = self.places.get_mut(slot.index())
-            && let Some(occupant) = place.take()
-        {
-            let Turned { stays, arrivals } = turn(slot, occupant);
-            stay(place, stays);
-            self.place(arrivals);
+        if let Some(occupant) = self.places.get_mut(slot.index()).and_then(Option::take) {
+            self.turned(slot, turn(slot, occupant));
         }
+    }
+
+    fn turned(&mut self, slot: Slot, Turned { stays, arrivals }: Turned<T>) {
+        if let Some(place) = self.places.get_mut(slot.index()) {
+            stay(place, stays);
+        }
+        self.place(arrivals);
     }
 }
 
@@ -165,11 +168,10 @@ fn stay<T>(place: &mut Option<T>, stays: Option<T>) {
 }
 
 fn fill<T>(free: Vec<&mut Option<T>>, arrivals: Vec<T>) {
-    let mut pending = arrivals.into_iter();
-    for place in free {
-        let Some(arrival) = pending.next() else {
-            break;
-        };
-        let _ = place.replace(arrival);
+    let mut places = free.into_iter();
+    for arrival in arrivals {
+        if let Some(place) = places.next() {
+            let _ = place.replace(arrival);
+        }
     }
 }

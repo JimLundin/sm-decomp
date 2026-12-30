@@ -206,53 +206,79 @@ fn ordinary(
     let mut video = Video::default();
     assert_eq!(uploads.len(), pointers.len());
     assert_eq!(uploads.len(), places.samus_sources.len());
-    let mut observed_spans = BTreeSet::new();
-    for (id, ((upload, &pointer), source)) in uploads
+    uploads
         .iter()
         .zip(pointers)
         .zip(places.samus_sources.iter())
         .enumerate()
-    {
-        let TileSource { first, second } = TileSource::read(rom, pointer);
-        assert_eq!(
-            *source, first.address,
-            "{} Samus ordinary source {id}",
-            check.path
-        );
-        video
-            .batch
-            .queue_samus_tiles(game::state::video::SamusTileUploads {
-                top: Some(TilesId(u16::try_from(id).unwrap())),
-                ..video.batch.samus_tiles
-            });
-        video.transfer_samus_tiles(uploads).unwrap();
-        check.planar_4.bytes(
-            &format!("Samus ordinary first {id}"),
-            uploaded(&video, 0x6000, first, upload.first.tiles().as_slice().len()),
-            first.expected(rom),
-        );
-        assert_eq!(
-            upload.second.is_some(),
-            second.is_some(),
-            "{} Samus ordinary second {id} presence",
-            check.path
-        );
-        let _ = observed_spans.insert(first);
-        if let Some((strip, second_source)) = upload.second.as_ref().zip(second) {
-            second_upload(
-                check,
-                rom,
-                &video,
-                &SecondUpload {
-                    id,
-                    span: second_source,
-                    tiles: strip.tiles().as_slice().len(),
-                },
-            );
-            let _ = observed_spans.insert(second_source);
-        }
+        .map(|(id, ((upload, &pointer), &source))| OrdinaryUpload {
+            id,
+            upload,
+            uploads,
+            pointer,
+            source,
+        })
+        .flat_map(|item| ordinary_upload(check, rom, &mut video, &item))
+        .collect()
+}
+
+struct OrdinaryUpload<'content> {
+    id: usize,
+    upload: &'content data::assets::samus::TileUpload,
+    uploads: &'content [data::assets::samus::TileUpload],
+    pointer: u16,
+    source: GraphicsRef,
+}
+
+fn transfer_ordinary(video: &mut Video, item: &OrdinaryUpload<'_>) {
+    video
+        .batch
+        .queue_samus_tiles(game::state::video::SamusTileUploads {
+            top: Some(TilesId(u16::try_from(item.id).unwrap())),
+            ..video.batch.samus_tiles
+        });
+    video.transfer_samus_tiles(item.uploads).unwrap();
+}
+
+fn ordinary_upload(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    video: &mut Video,
+    item: &OrdinaryUpload<'_>,
+) -> impl Iterator<Item = Span> + use<> {
+    let id = item.id;
+    let upload = item.upload;
+    let TileSource { first, second } = TileSource::read(rom, item.pointer);
+    assert_eq!(
+        item.source, first.address,
+        "{} Samus ordinary source {id}",
+        check.path
+    );
+    transfer_ordinary(video, item);
+    check.planar_4.bytes(
+        &format!("Samus ordinary first {id}"),
+        uploaded(video, 0x6000, first, upload.first.tiles().as_slice().len()),
+        first.expected(rom),
+    );
+    assert_eq!(
+        upload.second.is_some(),
+        second.is_some(),
+        "{} Samus ordinary second {id} presence",
+        check.path
+    );
+    let second_strip = upload
+        .second
+        .as_ref()
+        .zip(second)
+        .map(|(strip, span)| SecondUpload {
+            id,
+            span,
+            tiles: strip.tiles().as_slice().len(),
+        });
+    if let Some(strip) = &second_strip {
+        second_upload(check, rom, video, strip);
     }
-    observed_spans
+    core::iter::once(first).chain(second_strip.map(|strip| strip.span))
 }
 
 fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {

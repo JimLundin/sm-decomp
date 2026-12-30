@@ -403,14 +403,7 @@ impl LookRun {
             "the paired runs save the same game"
         );
         let shown = replaced_showings(&plain, &other, look);
-        assert!(
-            plain.advance(turn).unwrap() == other.advance(turn).unwrap(),
-            "the paired runs advance alike"
-        );
-        assert!(
-            plain.state() == other.state(),
-            "the paired runs reach the same state"
-        );
+        advance_alike(&mut plain, &mut other, turn);
         assert_matches_record(&plain, &now, content);
         Self {
             prior: now,
@@ -419,6 +412,17 @@ impl LookRun {
             differences: differences.saturating_add(shown),
         }
     }
+}
+
+fn advance_alike(plain: &mut Production, other: &mut Production, turn: FrameInput<'_>) {
+    assert!(
+        plain.advance(turn).unwrap() == other.advance(turn).unwrap(),
+        "the paired runs advance alike"
+    );
+    assert!(
+        plain.state() == other.state(),
+        "the paired runs reach the same state"
+    );
 }
 
 fn restored_with(plain: &Production, content_of: &Production) -> Production {

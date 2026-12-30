@@ -140,14 +140,21 @@ impl Measurements {
                 },
                 end: None,
             });
-        } else if DECOMPRESSION_RETURNS.contains(&pc)
-            && let Some(open) = self.open_decompression.take()
-            && let Some(call) = self.decompressions.get_mut(open)
-        {
-            call.returned_at(BeamMoment {
+        } else if DECOMPRESSION_RETURNS.contains(&pc) {
+            self.decompression_returned(BeamMoment {
                 frame: index,
                 line: beam.v,
             });
+        }
+    }
+
+    fn decompression_returned(&mut self, moment: BeamMoment) {
+        if let Some(call) = self
+            .open_decompression
+            .take()
+            .and_then(|open| self.decompressions.get_mut(open))
+        {
+            call.returned_at(moment);
         }
     }
 

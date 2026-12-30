@@ -134,9 +134,7 @@ impl MovieSaves {
                 target.display()
             )?;
         }
-        if let Some(PendingRung { frame, record }) = save.rung
-            && let Some(plan) = &mut self.cutting
-        {
+        if let (Some(PendingRung { frame, record }), Some(plan)) = (save.rung, &mut self.cutting) {
             plan.ladder.add(frame, &record, &save.state)?;
             write!(
                 Output::Line,
@@ -288,16 +286,7 @@ impl MovieTiming {
         request: &requests::MovieRequest,
     ) -> Result<(), String> {
         self.observe(sample);
-        if let Some(log) = &self.expected_lag
-            && let Some(detail) = movie_report::lag_difference(
-                frame,
-                sample,
-                log.get(frame).ok_or("missing lag frame")?,
-                request.lag_comparison,
-            )?
-        {
-            self.show_lag(&detail)?;
-        }
+        self.report_lag(frame, sample, request)?;
         if matches!(request.trace.as_ref(), Some(trace) if trace.frames.contains(&frame)) {
             show_trace(frame, sample)?;
         }
@@ -308,6 +297,22 @@ impl MovieTiming {
             show_watch(frame, sample)?;
         }
         Ok(())
+    }
+
+    fn report_lag(
+        &mut self,
+        frame: usize,
+        sample: &FrameRecord,
+        request: &requests::MovieRequest,
+    ) -> Result<(), String> {
+        let Some(log) = &self.expected_lag else {
+            return Ok(());
+        };
+        let logged = log.get(frame).ok_or("missing lag frame")?;
+        match movie_report::lag_difference(frame, sample, logged, request.lag_comparison)? {
+            Some(detail) => self.show_lag(&detail),
+            None => Ok(()),
+        }
     }
 
     fn observe(&mut self, record: &FrameRecord) {

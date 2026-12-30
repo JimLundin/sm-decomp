@@ -685,16 +685,18 @@ fn announced_size(
             Err(RecvTimeoutError::Disconnected) => Err(Cause::Exited),
             Err(RecvTimeoutError::Timeout) => Err(Cause::Silent(waited)),
         }?;
-        let size = match line.strip_prefix("R ") {
-            Some(size) => size,
-            None => match line.as_str() {
-                "R" => "",
-                _ => continue,
-            },
-        };
-        return dec_uint::<_, usize, ()>
-            .parse(size)
-            .map_err(|_| Cause::Record(format!("announced {line}")));
+        if let Some(size) = size_announced(&line) {
+            return dec_uint::<_, usize, ()>
+                .parse(size)
+                .map_err(|_| Cause::Record(format!("announced {line}")));
+        }
+    }
+}
+
+fn size_announced(line: &str) -> Option<&str> {
+    match line {
+        "R" => Some(""),
+        _ => line.strip_prefix("R "),
     }
 }
 

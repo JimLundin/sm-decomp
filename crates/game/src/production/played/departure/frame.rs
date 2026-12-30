@@ -165,12 +165,10 @@ impl Run {
         if let Scene::Station(station) = &self.scene {
             check_station(station, content, rules)?;
         }
-        if let Scene::Station(station) = &self.scene
-            && let Output::Explosion(out) = &output
-            && let Some(display) = opening
-            && let Publication::Publish(picture) = display.publication(done.end(), out)
+        if let (Scene::Station(station), Output::Explosion(out), Some(display)) =
+            (&self.scene, &output, opening)
         {
-            display::station(video, station, picture);
+            publish_station(video, station, display.publication(done.end(), out));
         }
         if done.end() == CutEnd::Finished {
             video.publish_committed();
@@ -243,4 +241,14 @@ pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State 
         },
         start.destination,
     )
+}
+
+fn publish_station(
+    video: &mut Video,
+    station: &explosion::State,
+    publication: Publication<&explosion::Output>,
+) {
+    if let Publication::Publish(picture) = publication {
+        display::station(video, station, picture);
+    }
 }

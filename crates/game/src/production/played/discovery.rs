@@ -220,8 +220,8 @@ pub struct Publication {
 }
 
 impl Publication {
-    pub(crate) fn show_caret(&mut self, caret: Option<ShownPicture>) {
-        self.caret = caret;
+    pub(crate) fn with_caret(self, caret: Option<ShownPicture>) -> Self {
+        Self { caret, ..self }
     }
 
     #[must_use]

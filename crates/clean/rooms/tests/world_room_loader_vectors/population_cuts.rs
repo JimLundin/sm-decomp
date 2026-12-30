@@ -26,6 +26,8 @@ use super::{
     load_cases, old_palette, owner, owner_sets, owners, placement_doors, room_music, run_of,
 };
 
+const FIRST_NUMBER: RandomNumber = RandomNumber(FIRST_RANDOM);
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PopulationCuts {
@@ -565,7 +567,7 @@ impl Load {
         };
         let live = LivePassage::new(
             Doors::Passing(passage),
-            self.carried.unwrap_or(RandomNumber(FIRST_RANDOM)),
+            self.carried.unwrap_or(FIRST_NUMBER),
         );
         self.phase.check(live.passage(), None, id);
         live

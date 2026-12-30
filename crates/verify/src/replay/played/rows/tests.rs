@@ -96,14 +96,13 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
 const BAD_RECORD: &[u8] = b"FAIL";
 
 fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
-    use crate::cache::{CutKind, Entry, Header, Recorder};
+    use crate::cache::{Header, Recorder};
     use crate::lock::{Frame, RowId, Sha256};
-    use std::fmt::Write;
 
     let RowId(id) = &row.id;
     let directory = root.join(id);
     std::fs::create_dir(&directory).unwrap();
-    let mut index = Header {
+    let header = Header {
         row: row.id.clone(),
         seed_record: row.seed_record,
         seed_words: row.seed_words,
@@ -113,23 +112,27 @@ fn recording(root: &std::path::Path, row: &crate::lock::Row, bytes: &[u8]) {
             lsnes: Sha256::of(b"recorder"),
             server: Sha256::of(b"server"),
         },
-    }
-    .to_string();
-    let length = BAD_RECORD.len();
-    for number in 0..row.frames.count() {
-        let entry = Entry {
-            frame: Frame(number),
-            offset: usize::try_from(number)
-                .unwrap()
-                .checked_mul(length)
-                .unwrap(),
-            length,
-            cut: CutKind::Requested,
-        };
-        writeln!(index, "{entry}").unwrap();
-    }
+    };
+    let entries: String = (0..row.frames.count())
+        .flat_map(|number| [bad_entry(Frame(number)).to_string(), String::from("\n")])
+        .collect();
+    let index = format!("{header}{entries}");
     std::fs::write(directory.join("lean.txt"), index).unwrap();
     std::fs::write(directory.join("lean.bin"), bytes).unwrap();
+}
+
+fn bad_entry(frame: crate::lock::Frame) -> crate::cache::Entry {
+    let crate::lock::Frame(number) = frame;
+    let length = BAD_RECORD.len();
+    crate::cache::Entry {
+        frame,
+        offset: usize::try_from(number)
+            .unwrap()
+            .checked_mul(length)
+            .unwrap(),
+        length,
+        cut: crate::cache::CutKind::Requested,
+    }
 }
 
 #[test]

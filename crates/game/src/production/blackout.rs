@@ -345,18 +345,20 @@ impl Step<'_> {
     ) -> Result<Option<Box<Dispatch>>, Fault> {
         let o = &mut self.state.owners;
         match request {
-            Request::PrepareSpriteOnly => display::blackout_sprites_only(self.video),
+            Request::PrepareSpriteOnly => {
+                display::blackout_sprites_only(self.video);
+                Ok(None)
+            }
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
-                self.capture_escape_save(&content.format)?;
+                self.capture_escape_save(&content.format).map(|()| None)
             }
-            Request::FinishSaveWrite => {
-                let _ = save_files::advance(
-                    &mut self.cartridge.state,
-                    &content.format,
-                    save_files::Input::FinishWrite,
-                )
-                .map_err(Fault::Save)?;
-            }
+            Request::FinishSaveWrite => save_files::advance(
+                &mut self.cartridge.state,
+                &content.format,
+                save_files::Input::FinishWrite,
+            )
+            .map(|_| None)
+            .map_err(Fault::Save),
             Request::PrepareStationExplosion(_) => {
                 let countdown = self
                     .state
@@ -365,15 +367,15 @@ impl Step<'_> {
                     .map(|hud| &mut hud.model.countdown)
                     .unwrap_or(&mut o.countdown);
                 *countdown = Countdown::Dormant;
+                Ok(None)
             }
-            Request::DispatchExplosion(run) => return self.dispatch(run).map(Some),
+            Request::DispatchExplosion(run) => self.dispatch(run).map(Some),
             Request::RoomPass(_)
             | Request::StandAndLock
             | Request::DisableShaftInterrupts
             | Request::Music(_)
-            | Request::Effect(_) => {}
+            | Request::Effect(_) => Ok(None),
         }
-        Ok(None)
     }
 
     fn capture_escape_save(&mut self, format: &Format) -> Result<(), Fault> {

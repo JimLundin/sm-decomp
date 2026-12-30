@@ -340,12 +340,14 @@ impl<Picture> CutRun<'_, Picture> {
     }
 
     fn end_scene_work(&mut self, state: &mut IntroTiming<Picture>) {
-        if matches!(state.work, IntroWork::AwaitingSceneEnd { .. })
-            && let IntroWork::AwaitingSceneEnd {
-                kind,
-                frame,
-                sample,
-            } = core::mem::replace(&mut state.work, IntroWork::AtRest)
+        if !matches!(state.work, IntroWork::AwaitingSceneEnd { .. }) {
+            return;
+        }
+        if let IntroWork::AwaitingSceneEnd {
+            kind,
+            frame,
+            sample,
+        } = core::mem::replace(&mut state.work, IntroWork::AtRest)
         {
             let delivered = Delivered::before_scene_end(&frame.stage_step, kind);
             let report = frame.finish(&mut state.scene, self.script, EncounterReplies::QUIET);
@@ -425,9 +427,11 @@ impl<Picture> CutRun<'_, Picture> {
     }
 
     fn publish(&mut self, state: &mut IntroTiming<Picture>) {
-        if matches!(state.work, IntroWork::AwaitingPublication(_))
-            && let IntroWork::AwaitingPublication(frame) =
-                core::mem::replace(&mut state.work, IntroWork::AtRest)
+        if !matches!(state.work, IntroWork::AwaitingPublication(_)) {
+            return;
+        }
+        if let IntroWork::AwaitingPublication(frame) =
+            core::mem::replace(&mut state.work, IntroWork::AtRest)
         {
             self.events.push(IntroCutEvent::Published(frame));
         }

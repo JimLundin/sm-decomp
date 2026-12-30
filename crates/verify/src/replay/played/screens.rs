@@ -10,7 +10,7 @@ use oracle_record::FrameRecord;
 use scenes::file_select::{self, MenuItem, MenuPhase};
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
-use scenes::title::TitleStage;
+use scenes::title::{TitleStage, TitleState};
 use sound::SoundGroup;
 use types::options::{Language, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
@@ -327,9 +327,10 @@ fn opening_pairs(
         i64::from(word(wram, source::NMI_FRAME_COUNTER)?),
         i64::from(finished_frames),
     );
-    if let Screen::Title(title) = &screens.screen
-        && let TitleStage::TitleScreen { countdown } | TitleStage::Leaving { countdown, .. } =
-            title.stage
+    if let Screen::Title(TitleState {
+        stage: TitleStage::TitleScreen { countdown } | TitleStage::Leaving { countdown, .. },
+        ..
+    }) = &screens.screen
     {
         pairs.push(
             "title.countdown",
