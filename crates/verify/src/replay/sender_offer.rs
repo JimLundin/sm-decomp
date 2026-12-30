@@ -356,10 +356,10 @@ fn native_records(
     let header: Recording = packet.expected.read(path)?;
     let fifos = ordered_fifos(packet, header, &offers)?;
     uninterrupted_contact(&offers, &fifos, selected)?;
-    offers
-        .into_iter()
-        .zip(fifos)
-        .nth(source_id)
+    let selected_offer = offers.into_iter().nth(source_id);
+    let selected_fifo = fifos.into_iter().nth(source_id);
+    selected_offer
+        .zip(selected_fifo)
         .filter(|(offer, _)| offer.cut == cut)
         .map(|(offer, fifo)| OfferBracket { offer, fifo })
         .ok_or_else(|| data_failure(Some(cut), "sender offer source identity"))
