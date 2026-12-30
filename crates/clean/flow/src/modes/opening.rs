@@ -457,7 +457,7 @@ impl<E> CutRun<'_, E> {
     }
 
     const fn continue_as(&mut self, continuation: Continuation) {
-        self.state.continuation = continuation;
+        self.state.continue_as(continuation);
     }
 
     fn finish_work(&mut self, completion: CutEnd) {
