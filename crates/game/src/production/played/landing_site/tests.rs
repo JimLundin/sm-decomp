@@ -1,6 +1,6 @@
 use super::{
-    Area, AreaMaps, Bytes, Graphics, Loader, Phase, RandomSequence, ShadowTilemaps, State, Video,
-    Work,
+    Area, AreaMaps, Bytes, Graphics, LoadPhase, Loader, RandomSequence, ShadowTilemaps, State,
+    Video, Work,
 };
 use crate::state::video::{ColourWrite, FixedColour};
 use data::assets::art::{Tile, TileSheet};
@@ -118,9 +118,9 @@ struct ProgressWire {
 fn the_landing_checkpoint_checks_sprite_progress_and_colour_rows() {
     let length = Bytes(6);
     for accepted in [Bytes(2), length] {
-        let phase = Phase::Sprites(SpriteProgress::new(length, accepted).unwrap());
+        let phase = LoadPhase::Sprites(SpriteProgress::new(length, accepted).unwrap());
         let saved = canonical::try_to_bytes(&phase).unwrap();
-        assert_eq!(canonical::from_bytes::<Phase>(&saved).unwrap(), phase);
+        assert_eq!(canonical::from_bytes::<LoadPhase>(&saved).unwrap(), phase);
     }
     let invalid = canonical::try_to_bytes(&ProgressWire {
         length,

@@ -11,7 +11,7 @@ use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::played::landing_site::{
-    Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State, Work,
+    Area, AreaMaps, Entrance, ExploredMap, LoadPhase, Placement, Run, ShadowTilemaps, State, Work,
 };
 use game::production::played::zebes::Flow;
 use game::production::{Production, SceneContent, SceneFrame};
@@ -650,11 +650,11 @@ impl PipelineReading {
     }
 }
 
-pub(crate) fn upload(phase: Phase) -> Result<Observation, Outcome> {
+pub(crate) fn upload(phase: LoadPhase) -> Result<Observation, Outcome> {
     match phase {
-        Phase::Pending => PipelineReading::Pending,
-        Phase::Sprites(progress) => PipelineReading::Sprites(progress.upload()),
-        Phase::Ready => PipelineReading::Ready,
+        LoadPhase::Pending => PipelineReading::Pending,
+        LoadPhase::Sprites(progress) => PipelineReading::Sprites(progress.upload()),
+        LoadPhase::Ready => PipelineReading::Ready,
     }
     .observation()
 }

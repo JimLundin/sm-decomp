@@ -466,9 +466,9 @@ const SHAFT_SEED: &[&str] = &[
 
 fn landing_work(run: &Run, record: &FrameRecord) -> Result<Work, Outcome> {
     match run.carry.landing.phase() {
-        landing_site::Phase::Pending => Ok(Work::Open(opening_work(record)?)),
-        landing_site::Phase::Sprites(_) => Ok(Work::Hold),
-        landing_site::Phase::Ready => Err(data_failure(
+        landing_site::LoadPhase::Pending => Ok(Work::Open(opening_work(record)?)),
+        landing_site::LoadPhase::Sprites(_) => Ok(Work::Hold),
+        landing_site::LoadPhase::Ready => Err(data_failure(
             Some(record.index),
             "Landing Site graphics already drained",
         )),

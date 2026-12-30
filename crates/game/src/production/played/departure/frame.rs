@@ -179,8 +179,8 @@ impl Run {
     }
 }
 
-const fn pending_start(phase: landing_site::Phase) -> Result<(), Fault> {
-    if matches!(phase, landing_site::Phase::Pending) {
+const fn pending_start(phase: landing_site::LoadPhase) -> Result<(), Fault> {
+    if matches!(phase, landing_site::LoadPhase::Pending) {
         Ok(())
     } else {
         Err(Fault::LandingSiteStart)
