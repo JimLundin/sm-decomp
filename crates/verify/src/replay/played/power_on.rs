@@ -7,7 +7,7 @@ use super::{
     rows::{ReportSeed, Rows},
     word,
 };
-use crate::replay::compare::{CompareFault, Observation, compare};
+use crate::replay::compare::{CompareFault, Observation, ObservationLanes, compare};
 use crate::replay::flashback::expected;
 use crate::replay::light::ObservedLight;
 use crate::replay::played::ReplayStop;
@@ -972,14 +972,47 @@ impl Run<'_> {
         counts: frame::State,
         observed: ObservedCut<'_>,
     ) -> Result<screens::Pairs, Outcome> {
-        use game::production::played::intro_rooms;
         use scenes::intro::state::FightVisibility;
 
         let record = observed.record;
-        let cut = observed.cut;
         let mut pairs = screens::Pairs::default();
         self.compare_intro_random(observed, counts, &mut pairs)?;
         let picture = super::intro::delivery::selected_picture(&record.wram)?;
+        self.compare_intro_scene(intro, observed, &mut pairs)?;
+        add_lanes(&mut pairs, self.intro_population(intro, observed, picture)?);
+        let fight = shown_fight(intro);
+        let visibility = crate::replay::intro_rooms::fight_visibility(&record.wram)?;
+        let encounter = intro
+            .actors
+            .battle
+            .as_ref()
+            .filter(|_| fight == FightVisibility::InFront)
+            .map(|battle| &battle.encounter);
+        let active_fight = match picture {
+            Some(scenes::intro::ScenePicture::Discovery) => FightVisibility::Hidden,
+            _ => visibility,
+        };
+        add_lanes(
+            &mut pairs,
+            crate::replay::flashback::played_state(record, active_fight, encounter)?,
+        );
+        add_lanes(
+            &mut pairs,
+            crate::replay::intro_rooms::opening_fields(&intro.actors, &record.wram)?,
+        );
+        add_lanes(&mut pairs, self.intro_discovery(intro, observed)?);
+        self.compare_weapons(intro, observed, &mut pairs)?;
+        Ok(pairs)
+    }
+
+    fn compare_intro_scene(
+        &mut self,
+        intro: &front_end::PlayingIntro,
+        observed: ObservedCut<'_>,
+        pairs: &mut screens::Pairs,
+    ) -> Result<(), Outcome> {
+        let record = observed.record;
+        let cut = observed.cut;
         let scene_observations = self
             .scenes
             .compared(record, &intro.scene)
@@ -995,12 +1028,21 @@ impl Run<'_> {
             pairs.expected.push(flashback.expected);
             pairs.actual.push(flashback.actual);
         }
+        Ok(())
+    }
+
+    fn intro_population(
+        &self,
+        intro: &front_end::PlayingIntro,
+        observed: ObservedCut<'_>,
+        picture: Option<scenes::intro::ScenePicture>,
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
+        use game::production::played::intro_rooms;
+        use scenes::intro::state::FightVisibility;
+
+        let record = observed.record;
         let actors = &intro.actors;
-        let fight = if is_fight_pending(actors.rooms.as_ref()) {
-            FightVisibility::InFront
-        } else {
-            intro.scene.intro.fight
-        };
+        let fight = shown_fight(intro);
         let room = actors
             .rooms
             .as_ref()
@@ -1011,9 +1053,9 @@ impl Run<'_> {
             .scenes
             .actors
             .as_ref()
-            .ok_or_else(|| data_failure(Some(cut), "power-on intro room content"))?;
+            .ok_or_else(|| data_failure(Some(observed.cut), "power-on intro room content"))?;
         let visibility = crate::replay::intro_rooms::fight_visibility(&record.wram)?;
-        let population = crate::replay::intro_rooms::populated(
+        crate::replay::intro_rooms::populated(
             room,
             &content.room.rooms,
             &record.wram,
@@ -1024,29 +1066,18 @@ impl Run<'_> {
                 }
                 (FightVisibility::InFront, _) => Some(intro_rooms::RoomStart::Fight),
             },
-        )?;
-        pairs.expected.extend(population.expected);
-        pairs.actual.extend(population.actual);
-        let encounter = actors
-            .battle
-            .as_ref()
-            .filter(|_| fight == FightVisibility::InFront)
-            .map(|battle| &battle.encounter);
-        let active_fight = match picture {
-            Some(scenes::intro::ScenePicture::Discovery) => FightVisibility::Hidden,
-            _ => visibility,
-        };
-        let station = crate::replay::flashback::played_state(record, active_fight, encounter)?;
-        pairs.expected.extend(station.expected);
-        pairs.actual.extend(station.actual);
-        let opening = crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
-        pairs.expected.extend(opening.expected);
-        pairs.actual.extend(opening.actual);
-        let discovery = self
-            .discovery_observations
+        )
+    }
+
+    fn intro_discovery(
+        &mut self,
+        intro: &front_end::PlayingIntro,
+        observed: ObservedCut<'_>,
+    ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
+        self.discovery_observations
             .compared(
                 observed.previous,
-                record,
+                observed.record,
                 crate::replay::discovery::PlayedScene {
                     art: self
                         .admitted
@@ -1061,11 +1092,7 @@ impl Run<'_> {
                         .map(front_end::DiscoveryRoom::encounter),
                 },
             )
-            .map_err(|outcome| super::at(cut, outcome))?;
-        pairs.expected.extend(discovery.expected);
-        pairs.actual.extend(discovery.actual);
-        self.compare_weapons(intro, observed, &mut pairs)?;
-        Ok(pairs)
+            .map_err(|outcome| super::at(observed.cut, outcome))
     }
 
     fn compare_weapons(
@@ -1359,3 +1386,16 @@ impl Fields {
 
 #[cfg(test)]
 mod tests;
+
+fn add_lanes(pairs: &mut screens::Pairs, lanes: ObservationLanes<Vec<Observation>>) {
+    pairs.expected.extend(lanes.expected);
+    pairs.actual.extend(lanes.actual);
+}
+
+fn shown_fight(intro: &front_end::PlayingIntro) -> scenes::intro::state::FightVisibility {
+    if is_fight_pending(intro.actors.rooms.as_ref()) {
+        scenes::intro::state::FightVisibility::InFront
+    } else {
+        intro.scene.intro.fight
+    }
+}
