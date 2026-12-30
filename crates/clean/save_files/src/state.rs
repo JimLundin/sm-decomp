@@ -177,6 +177,10 @@ impl PlayerProfile {
         self.settings = settings;
     }
 
+    pub const fn follow_controls(&mut self, controls: ControlBindings) {
+        self.controls = controls;
+    }
+
     pub const fn record_play_time(&mut self, play_time: PlayTime) {
         self.play_time = play_time;
     }
