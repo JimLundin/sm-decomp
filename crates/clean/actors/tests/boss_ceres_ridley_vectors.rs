@@ -2159,7 +2159,7 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         (&None, None),
         "a run's vents carry their own counts, so none is drawn from a random number"
     );
-    let vents: Vec<Vent> = vector
+    let room_vents: Vec<Vent> = vector
         .vents
         .as_ref()
         .expect("a run names the room's vents")
@@ -2168,7 +2168,7 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         .collect();
     let camera = point(vector.camera.expect("a run names the camera"));
     let RanVents { vents, hit } = run_vents(
-        vents,
+        room_vents,
         camera,
         vector.hitter_her().as_ref(),
         VentSetup {

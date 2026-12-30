@@ -529,7 +529,7 @@ fn run_cut(
         inputs,
     };
     let cut = RunningCut {
-        population: admitted_actors(|_, _| {
+        population: admitted_actors(|_, ()| {
             Ok(ActorOffers {
                 sounds: actors,
                 drawing: row.discard_picture,
