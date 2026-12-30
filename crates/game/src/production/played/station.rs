@@ -491,7 +491,7 @@ impl Population<'_> {
                         random: random.number.word(),
                         her: contact,
                         fight: actors::bosses::ridley::flight::Fight {
-                            her_energy: self.state.health.energy.whole.get(),
+                            samus_energy: self.state.health.energy.whole.get(),
                             hits_taken: 0,
                         },
                         passage,

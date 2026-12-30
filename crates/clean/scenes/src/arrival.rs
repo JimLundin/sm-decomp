@@ -1,9 +1,9 @@
 mod arrive;
 mod entry;
 mod fade;
-mod samus_block;
 mod new_game;
 mod report;
+mod samus_block;
 mod saved;
 mod start;
 pub mod state;

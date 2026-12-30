@@ -548,7 +548,7 @@ impl Room {
     }
 
     fn take_turn(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> StationDraw {
-        let her = turn_her(row);
+        let her = turn_samus(row);
         let RandomNumber(drawn) = self.random;
         let start = self.frame_start(her.map(|player| player.position).unwrap_or(camera));
         let rules = turn_rules(row);
@@ -697,7 +697,7 @@ const fn floor_vent(actor: RoomActor) -> Option<Vent> {
     }
 }
 
-fn turn_her(row: &TurnRow) -> Option<SamusTarget> {
+fn turn_samus(row: &TurnRow) -> Option<SamusTarget> {
     row.her.as_ref().map(|her| SamusTarget {
         position: point(her.position),
         body: point(her.body),

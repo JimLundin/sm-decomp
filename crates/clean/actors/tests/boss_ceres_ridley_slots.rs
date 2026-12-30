@@ -153,7 +153,7 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: Rules) -> Ri
             random: 0,
             her: None,
             fight: Fight {
-                her_energy: 99,
+                samus_energy: 99,
                 hits_taken: 0,
             },
             passage: RidleyPassage::Clear,

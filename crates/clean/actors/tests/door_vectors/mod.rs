@@ -850,7 +850,7 @@ impl Opportunity {
     fn receipt(
         &self,
         actors: StationActors,
-        default_her: [Px; 2],
+        default_samus: [Px; 2],
         content: &TurnContent,
     ) -> Receipt {
         if self.advance == Some(Participation::Skipped) {
@@ -864,7 +864,7 @@ impl Opportunity {
                 actors,
             }
         } else {
-            let start = self.start(default_her);
+            let start = self.start(default_samus);
             let StationTurn {
                 actors: next,
                 frame,
@@ -883,9 +883,9 @@ impl Opportunity {
         }
     }
 
-    fn start(&self, default_her: [Px; 2]) -> FrameStart {
+    fn start(&self, default_samus: [Px; 2]) -> FrameStart {
         FrameStart {
-            her: position(self.her.unwrap_or(default_her)),
+            her: position(self.her.unwrap_or(default_samus)),
             presence: SamusPresence::InTheRoom,
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),

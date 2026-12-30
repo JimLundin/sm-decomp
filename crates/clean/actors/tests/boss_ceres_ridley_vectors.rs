@@ -243,8 +243,8 @@ struct Vector {
     arrival: Option<[u16; 2]>,
     pad: Option<SavedPad>,
     cover: Option<[u16; 2]>,
-    her_y: Option<u16>,
-    her_fraction: Option<u16>,
+    samus_y: Option<u16>,
+    samus_fraction: Option<u16>,
     shaft_after: Option<ShaftAfter>,
     lights: Option<LightsRow>,
     lights_after: Option<LightsAfter>,
@@ -393,19 +393,19 @@ impl Vector {
             self.id
         );
         Fight {
-            her_energy: self.energy.unwrap_or(0),
+            samus_energy: self.energy.unwrap_or(0),
             hits_taken: self.hits_taken.unwrap_or(0),
         }
     }
 
-    fn door_her(&self) -> Option<&[Px; 2]> {
+    fn door_samus(&self) -> Option<&[Px; 2]> {
         match &self.her {
             Some(SamusField::Door(her)) => Some(her),
             Some(SamusField::Hitter(_)) | None => None,
         }
     }
 
-    fn hitter_her(&self) -> Option<SamusTarget> {
+    fn hitter_samus(&self) -> Option<SamusTarget> {
         match &self.her {
             Some(SamusField::Hitter(row)) => Some(SamusTarget {
                 position: point(row.position),
@@ -430,8 +430,8 @@ impl Vector {
                 &self.arrival,
                 &self.pad,
                 &self.cover,
-                &self.her_y,
-                &self.her_fraction,
+                &self.samus_y,
+                &self.samus_fraction,
                 &self.shaft_after
             ),
             (None, None, None, None, None, None)
@@ -446,9 +446,9 @@ impl Vector {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ShaftAfter {
-    her_y: u16,
+    samus_y: u16,
     #[serde(default)]
-    her_fraction: u16,
+    samus_fraction: u16,
     held: PadHold,
     pad: Option<SavedPad>,
     cover: Option<[u16; 2]>,
@@ -836,7 +836,7 @@ fn placed(vector: &Vector) -> After {
 
 fn run(vector: &Vector) -> After {
     let before = vector.before.as_ref().expect("a run starts from a before");
-    let &her = vector.door_her().expect("a run reads where she was");
+    let &her = vector.door_samus().expect("a run reads where she was");
     let inputs = Inputs {
         her: position(her),
         stage: door_stage(vector),
@@ -941,18 +941,18 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadCoverStep {
     if matches!(vector.placing, Some(PlacementVisit::Place)) {
         assert_eq!(vector.pad, None, "a placing names no saved pad");
         assert_eq!(vector.cover, None, "a placing names no cover");
-        assert_eq!(vector.her_y, None, "a placing names no height");
+        assert_eq!(vector.samus_y, None, "a placing names no height");
         assert_eq!(
-            vector.her_fraction, None,
+            vector.samus_fraction, None,
             "vector.her_fraction must be None"
         );
         let arrival = vector.arrival.expect("a placing names the arrival");
         PadAndCover::arrival(point(arrival), &rules)
     } else {
         assert_eq!(vector.arrival, None, "vector.arrival must be None");
-        let her_y = vector.her_y.expect("a run reads her height");
-        let her_height = types::fixed(Wrapping(her_y), vector.her_fraction.unwrap_or(0));
-        restore_elevator(vector, program).run(her_height, &rules, program)
+        let samus_y = vector.samus_y.expect("a run reads her height");
+        let samus_height = types::fixed(Wrapping(samus_y), vector.samus_fraction.unwrap_or(0));
+        restore_elevator(vector, program).run(samus_height, &rules, program)
     }
 }
 
@@ -970,11 +970,11 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     let program = pad_fixture::reference();
     let step = pad_step(vector, &program);
     let state = step.pad_cover;
-    let Wrapping(her_y) = step.her_y.pixel();
+    let Wrapping(samus_y) = step.samus_y.pixel();
     let actual = ShaftAfter {
-        her_y,
-        her_fraction: step.her_y.sub(),
-        held: if state.is_holding_her() {
+        samus_y,
+        samus_fraction: step.samus_y.sub(),
+        held: if state.is_holding_samus() {
             PadHold::Holds
         } else {
             PadHold::Free
@@ -1768,7 +1768,7 @@ fn run_ridley_vector(vector: &Vector, content: &RidleyContent) -> RidleyRun {
     ridley(vector, content).run(
         actors::bosses::ridley::RidleyFrame {
             random: vector.random(),
-            her: vector.hitter_her(),
+            her: vector.hitter_samus(),
             fight: vector.fight(),
             passage: vector.passing.unwrap_or(RidleyPassage::Clear),
             finished: GameFrames(0),
@@ -1834,7 +1834,7 @@ fn content_run_after(
             ..part_4a
         }
     } else {
-        assert_eq!(vector.hitter_her(), None, "the tail's her is part 4b's");
+        assert_eq!(vector.hitter_samus(), None, "the tail's her is part 4b's");
         part_4a
     }
 }
@@ -2170,7 +2170,7 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
     let RanVents { vents, hit } = run_vents(
         room_vents,
         camera,
-        vector.hitter_her().as_ref(),
+        vector.hitter_samus().as_ref(),
         VentSetup {
             content,
             rules: rules(&vector.rules),
@@ -2748,7 +2748,7 @@ fn takeoff_hit_reads_the_new_tip() {
     let rules = Rules::default();
     let content = ridley_content(&stand_in_content());
     let fight = Fight {
-        her_energy: 54,
+        samus_energy: 54,
         hits_taken: 11,
     };
     let run = ridley.run(
@@ -2787,7 +2787,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     let content = ridley_content(&stand_in_content());
     let saved = ridley(seed, &content);
     let fight = Fight {
-        her_energy: 24,
+        samus_energy: 24,
         hits_taken: 100,
     };
     let rules = Rules::default();
@@ -3275,7 +3275,7 @@ impl FightPictureVector {
             curl: curl(seed, seed.ridley.as_ref().unwrap()),
             ..body
         };
-        let her = seed.hitter_her();
+        let her = seed.hitter_samus();
         with_tail.run(
             actors::bosses::ridley::RidleyFrame {
                 picture: self.inputs(),
@@ -3396,7 +3396,7 @@ fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
                 0,
                 None,
                 Fight {
-                    her_energy: 99,
+                    samus_energy: 99,
                     hits_taken: 0,
                 },
             )

@@ -538,8 +538,8 @@ name = "played-pad-carry-dropped"
 rule = "boss-ceres-ridley/PadCarries"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = "samus.place_at_height(step.her_y);"
-after = "drop(step.her_y);"
+before = "samus.place_at_height(step.samus_y);"
+after = "drop(step.samus_y);"
 case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
@@ -3067,9 +3067,9 @@ name = "shaft-pad-picture-held"
 rule = "boss-ceres-ridley/PadFlickers"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
-before = '''        samus.place_at_height(step.her_y);
+before = '''        samus.place_at_height(step.samus_y);
         step.pad_cover'''
-after = '''        samus.place_at_height(step.her_y);
+after = '''        samus.place_at_height(step.samus_y);
         let mut carried = step.pad_cover;
         if let (Some(previous), Some(next)) = (self.pad_cover.pad, &mut carried.pad) {
             next.cursor = previous.cursor;

@@ -668,9 +668,9 @@ after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }
 # - arrival (placing vectors): [x, y], her position in pixels when the arrival places the pad.
 # - pad (optional, absent when gone): wait in frames and position = [x, y] in pixels.
 #   An active show has a one-based row and remaining hold in frames. Look describes its figure.
-#   cover (optional): [x, y] in pixels. her_y: her y in pixels when they run (spec §7.3).
-#   her_fraction (default 0): the fraction below her y in 1/65,536 px, before and in shaft_after.
-# - shaft_after: her_y, held ("Holds" or "Free"), pad and cover as above, after one step of the pad and the
+#   cover (optional): [x, y] in pixels. samus_y: her y in pixels when they run (spec §7.3).
+#   samus_fraction (default 0): the fraction below her y in 1/65,536 px, before and in shaft_after.
+# - shaft_after: samus_y, held ("Holds" or "Free"), pad and cover as above, after one step of the pad and the
 #   cover: one run of the pad and then the cover, or the placing. drawn (optional, compared when
 #   present): the figures that step reports (spec §7.4): pad = { look, position } as above, and
 #   cover = [x, y], each absent for none.
@@ -696,7 +696,7 @@ source = "constructed"
 entries = ["PadPlaced"]
 placing = "Place"
 arrival = [320, 0]
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 60, position = [320, 28] }, cover = [320, 97] }
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 60, position = [320, 28] }, cover = [320, 97] }
 
 [[vector]]
 # placed with her above the room's top: the pad's height wraps
@@ -705,7 +705,7 @@ source = "constructed"
 entries = ["PadPlaced"]
 placing = "Place"
 arrival = [512, 65520]
-shaft_after = { her_y = 65520, held = "Holds", pad = { wait = 60, position = [512, 12] }, cover = [512, 97] }
+shaft_after = { samus_y = 65520, held = "Holds", pad = { wait = 60, position = [512, 12] }, cover = [512, 97] }
 
 [[vector]]
 # wait 10: the pad is placed with a wait of 10
@@ -715,7 +715,7 @@ entries = ["PadPlaced", "PadWaits"]
 rules = { wait = 10 }
 placing = "Place"
 arrival = [320, 0]
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 10, position = [320, 28] }, cover = [320, 97] }
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 10, position = [320, 28] }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A1, the first of the steps after the arrival: the placing draws neither the pad
@@ -725,7 +725,7 @@ source = "constructed"
 entries = ["PadPlaced"]
 placing = "Place"
 arrival = [320, 0]
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 60, position = [320, 28] }, cover = [320, 97], drawn = {} }
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 60, position = [320, 28] }, cover = [320, 97], drawn = {} }
 
 [[vector]]
 # recorded case A2, the next step: the first run, on the frame after the placing, draws the
@@ -735,8 +735,8 @@ source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 60, position = [320, 28] }
 cover = [320, 97]
-her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97], drawn = { pad = { look = "First", position = [320, 28] }, cover = [320, 97] } }
+samus_y = 0
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97], drawn = { pad = { look = "First", position = [320, 28] }, cover = [320, 97] } }
 
 # ---------------------------------------------------------------- the wait
 
@@ -747,8 +747,8 @@ source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 60, position = [320, 28] }
 cover = [320, 97]
-her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
+samus_y = 0
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A3: counting, the first look turns to the second
@@ -757,8 +757,8 @@ source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 29, position = [320, 28], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
-her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 28, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
+samus_y = 0
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 28, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A4: wait 2 drops to 1; she doesn't move yet
@@ -767,8 +767,8 @@ source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 2, position = [320, 28], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
-her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 1, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
+samus_y = 0
+shaft_after = { samus_y = 0, held = "Holds", pad = { wait = 1, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A5: wait 1 runs out and the same run lowers her her first pixel
@@ -777,8 +777,8 @@ source = "constructed"
 entries = ["PadWaits", "PadCarries", "PadFlickers"]
 pad = { wait = 1, position = [320, 28], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
-her_y = 0
-shaft_after = { her_y = 1, held = "Holds", pad = { wait = 0, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
+samus_y = 0
+shaft_after = { samus_y = 1, held = "Holds", pad = { wait = 0, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 # ---------------------------------------------------------------- the carry
 
@@ -789,8 +789,8 @@ source = "constructed"
 entries = ["PadWaits", "PadCarries", "PadFlickers", "CoverHides"]
 pad = { wait = 0, position = [320, 28], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
-her_y = 1
-shaft_after = { her_y = 2, held = "Holds", pad = { wait = 0, position = [320, 29], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
+samus_y = 1
+shaft_after = { samus_y = 2, held = "Holds", pad = { wait = 0, position = [320, 29], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A7: from 71 to the floor at 72; the cover sees her there and is gone
@@ -799,8 +799,8 @@ source = "constructed"
 entries = ["PadCarries", "PadFlickers", "CoverHides"]
 pad = { wait = 0, position = [320, 98], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
-her_y = 71
-shaft_after = { her_y = 72, held = "Holds", pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" } }
+samus_y = 71
+shaft_after = { samus_y = 72, held = "Holds", pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" } }
 
 [[vector]]
 # recorded case A8: at the floor, the pad leaves her there, ends and lets her go
@@ -808,8 +808,8 @@ id = "E-floor"
 source = "constructed"
 entries = ["PadCarries"]
 pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" }
-her_y = 72
-shaft_after = { her_y = 72, held = "Free" }
+samus_y = 72
+shaft_after = { samus_y = 72, held = "Free" }
 
 [[vector]]
 # lowered a pixel: her fraction of a pixel stays
@@ -818,9 +818,9 @@ source = "constructed"
 entries = ["PadCarries", "PadFlickers"]
 pad = { wait = 0, position = [320, 40], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
-her_y = 12
-her_fraction = 40960
-shaft_after = { her_y = 13, her_fraction = 40960, held = "Holds", pad = { wait = 0, position = [320, 40], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
+samus_y = 12
+samus_fraction = 40960
+shaft_after = { samus_y = 13, samus_fraction = 40960, held = "Holds", pad = { wait = 0, position = [320, 40], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 [[vector]]
 # set on the floor: her fraction of a pixel stays
@@ -828,9 +828,9 @@ id = "E-floor-fraction"
 source = "constructed"
 entries = ["PadCarries"]
 pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" }
-her_y = 75
-her_fraction = 1
-shaft_after = { her_y = 72, her_fraction = 1, held = "Free" }
+samus_y = 75
+samus_fraction = 1
+shaft_after = { samus_y = 72, samus_fraction = 1, held = "Free" }
 
 [[vector]]
 # past the floor (lower on the screen): she is put on it at once, and the cover goes
@@ -839,8 +839,8 @@ source = "constructed"
 entries = ["PadCarries", "CoverHides"]
 pad = { wait = 0, position = [320, 283], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
-her_y = 256
-shaft_after = { her_y = 72, held = "Free" }
+samus_y = 256
+shaft_after = { samus_y = 72, held = "Free" }
 
 [[vector]]
 # 32,767 past the floor (lower on the screen), by the 16-bit difference: on the floor at once
@@ -848,8 +848,8 @@ id = "E-wrap-below"
 source = "constructed"
 entries = ["PadCarries"]
 pad = { wait = 0, position = [320, 32866], row = 2, remaining = 1, look = "Second" }
-her_y = 32839
-shaft_after = { her_y = 72, held = "Free" }
+samus_y = 32839
+shaft_after = { samus_y = 72, held = "Free" }
 
 [[vector]]
 # 32,768 past the floor, by the 16-bit difference: counts as above it, lowered as any other
@@ -857,8 +857,8 @@ id = "E-wrap-above"
 source = "constructed"
 entries = ["PadCarries", "PadFlickers"]
 pad = { wait = 0, position = [320, 32867], row = 2, remaining = 1, look = "Second" }
-her_y = 32840
-shaft_after = { her_y = 32841, held = "Holds", pad = { wait = 0, position = [320, 32868], row = 1, remaining = 1, look = "First" } }
+samus_y = 32840
+shaft_after = { samus_y = 32841, held = "Holds", pad = { wait = 0, position = [320, 32868], row = 1, remaining = 1, look = "First" } }
 
 [[vector]]
 # floor 40: at 40 the pad lets her go (with 72 it would lower her)
@@ -867,8 +867,8 @@ source = "constructed"
 entries = ["PadCarries"]
 rules = { floor = 40 }
 pad = { wait = 0, position = [320, 67], row = 1, remaining = 1, look = "First" }
-her_y = 40
-shaft_after = { her_y = 40, held = "Free" }
+samus_y = 40
+shaft_after = { samus_y = 40, held = "Free" }
 
 [[vector]]
 # floor 40: from 39 to 40, and the cover goes there
@@ -878,8 +878,8 @@ entries = ["PadCarries", "CoverHides"]
 rules = { floor = 40 }
 pad = { wait = 0, position = [320, 66], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
-her_y = 39
-shaft_after = { her_y = 40, held = "Holds", pad = { wait = 0, position = [320, 67], row = 2, remaining = 1, look = "Second" } }
+samus_y = 39
+shaft_after = { samus_y = 40, held = "Holds", pad = { wait = 0, position = [320, 67], row = 2, remaining = 1, look = "Second" } }
 
 # ---------------------------------------------------------------- the cover alone
 
@@ -889,8 +889,8 @@ id = "E-cover-alone"
 source = "constructed"
 entries = ["CoverHides"]
 cover = [768, 97]
-her_y = 72
-shaft_after = { her_y = 72, held = "Free" }
+samus_y = 72
+shaft_after = { samus_y = 72, held = "Free" }
 
 [[vector]]
 # the pad gone, her anywhere but the floor: the cover stays
@@ -898,8 +898,8 @@ id = "E-cover-stays"
 source = "constructed"
 entries = ["CoverHides"]
 cover = [768, 97]
-her_y = 48
-shaft_after = { her_y = 48, held = "Free", cover = [768, 97] }
+samus_y = 48
+shaft_after = { samus_y = 48, held = "Free", cover = [768, 97] }
 
 [[vector]]
 # floor 40: the cover goes with her at 40 (with 72 it would stay)
@@ -908,8 +908,8 @@ source = "constructed"
 entries = ["CoverHides", "PadCarries"]
 rules = { floor = 40 }
 cover = [768, 97]
-her_y = 40
-shaft_after = { her_y = 40, held = "Free" }
+samus_y = 40
+shaft_after = { samus_y = 40, held = "Free" }
 
 # ---------------------------------------------------------------- the beacon and the platform
 
@@ -8505,7 +8505,7 @@ content_admission = [
 # Advance defaults to "Ran". Entries in restore_after count completed opportunities.
 # For each restore, serialize and admit the actor's picture and phase state, then continue
 # with the same content. All visible state and action outputs are compared without reinjection.
-# A fight table supplies the boss turn its existing her_energy and hits_taken. The random number, when set,
+# A fight table supplies the boss turn its existing samus_energy and hits_taken. The random number, when set,
 # is the same turn input used by the existing attack choice. Compare cue presence in RidleyRun.
 # Hop and Lift in the private sequence expectations identify the edge compared by position,
 # fractions, parts anchor, baby, phase and speed. They require no separate output receipt.
@@ -8612,8 +8612,8 @@ entries = ["TakesOff", "Hovers", "FliesOutOfReach", "RidleyPictureRestores"]
 restore_after = [0, 1, 2]
 before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
 steps = [
-  { fight = { her_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 148], fraction = [2, 93], speed = [2, -419], baby_held = [135, 170], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
-  { fight = { her_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 146], fraction = [6, 167], speed = [4, -438], baby_held = [135, 168], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 148], fraction = [2, 93], speed = [2, -419], baby_held = [135, 170], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 24, hits_taken = 11 }, after = { phase = "Retreating", position = [151, 146], fraction = [6, 167], speed = [4, -438], baby_held = [135, 168], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
 ]
 
 [[ridley_picture_program]]
@@ -8624,8 +8624,8 @@ entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
 restore_after = [0, 1, 2]
 before = { phase = "Hovering", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 2 } }
 steps = [
-  { fight = { her_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
-  { fight = { her_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 54, hits_taken = 11 }, random = 4, after = { phase = "Lunge", position = [192, 100], fraction = [0, 0], speed = [0, 0], baby_held = [176, 122], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
 ]
 
 [[ridley_picture_program]]
@@ -8636,8 +8636,8 @@ entries = ["TakesOff", "Hovers", "RidleyPictureRestores"]
 restore_after = [0, 1]
 before = { phase = "Hovering", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 } }
 steps = [
-  { fight = { her_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
-  { fight = { her_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
+  { fight = { samus_energy = 24, hits_taken = 100 }, after = { phase = "FakeRetreat", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", roaring = "Quiet", events = [] } },
 ]
 
 [[ridley_picture_program]]
@@ -9019,7 +9019,7 @@ invalid = [
 # is separate. before and after name the pad's carried wait, location, and
 # optionally its current show and hold. The supplied row determines the look.
 #
-# her_y and her_fraction carry in order. The latter is in 1/65,536 px.
+# samus_y and samus_fraction carry in order. The latter is in 1/65,536 px.
 # A placement uses the arrival entry. `advance = "Skipped"` withholds the program and
 # carry opportunity. Any current look remains available in the saved projection.
 # drawn is the pad-and-cover turn receipt, empty when the running turn leaves
@@ -9037,14 +9037,14 @@ source = "constructed"
 entries = ["PadPlaced", "PadWaits", "PadCarries", "PadFlickers", "PadPictureRestores"]
 authored = [{ row = 1, look = "Second", hold = 2 }, { row = 2, look = "First", hold = 1 }]
 rules = { wait = 0, floor = 8 }
-before = { her_y = 65530, held = "Free", released = "Held" }
+before = { samus_y = 65530, held = "Free", released = "Held" }
 restore_after = [0, 1, 2, 3, 4, 5]
 steps = [
-  { arrival = [14, 65530], after = { her_y = 65530, held = "Holds", pad = { wait = 0, position = [14, 22] }, cover = [14, 97], released = "Held" } },
-  { advance = "Skipped", after = { her_y = 65530, held = "Holds", pad = { wait = 0, position = [14, 22] }, cover = [14, 97], released = "Held" } },
-  { after = { her_y = 65531, held = "Holds", pad = { wait = 0, position = [14, 22], row = 1, remaining = 2, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 22] }, cover = [14, 97] }, released = "Held" } },
-  { after = { her_y = 65532, held = "Holds", pad = { wait = 0, position = [14, 23], row = 1, remaining = 1, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 23] }, cover = [14, 97] }, released = "Held" } },
-  { after = { her_y = 65533, held = "Holds", pad = { wait = 0, position = [14, 24], row = 2, remaining = 1, look = "First" }, cover = [14, 97], drawn = { pad = { look = "First", position = [14, 24] }, cover = [14, 97] }, released = "Held" } },
+  { arrival = [14, 65530], after = { samus_y = 65530, held = "Holds", pad = { wait = 0, position = [14, 22] }, cover = [14, 97], released = "Held" } },
+  { advance = "Skipped", after = { samus_y = 65530, held = "Holds", pad = { wait = 0, position = [14, 22] }, cover = [14, 97], released = "Held" } },
+  { after = { samus_y = 65531, held = "Holds", pad = { wait = 0, position = [14, 22], row = 1, remaining = 2, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 22] }, cover = [14, 97] }, released = "Held" } },
+  { after = { samus_y = 65532, held = "Holds", pad = { wait = 0, position = [14, 23], row = 1, remaining = 1, look = "Second" }, cover = [14, 97], drawn = { pad = { look = "Second", position = [14, 23] }, cover = [14, 97] }, released = "Held" } },
+  { after = { samus_y = 65533, held = "Holds", pad = { wait = 0, position = [14, 24], row = 2, remaining = 1, look = "First" }, cover = [14, 97], drawn = { pad = { look = "First", position = [14, 24] }, cover = [14, 97] }, released = "Held" } },
 ]
 
 [[elevator_pad_program]]
@@ -9052,15 +9052,15 @@ id = "AP-independent"
 source = "constructed"
 entries = ["PadWaits", "PadCarries", "PadFlickers", "PadPictureRestores"]
 authored = [{ row = 1, look = "Second", hold = 3 }, { row = 2, look = "First", hold = 2 }]
-before = { her_y = 21, her_fraction = 4660, held = "Holds", pad = { wait = 2, position = [37, 49], row = 1, remaining = 3 }, cover = [38, 97], released = "Held" }
+before = { samus_y = 21, samus_fraction = 4660, held = "Holds", pad = { wait = 2, position = [37, 49], row = 1, remaining = 3 }, cover = [38, 97], released = "Held" }
 restore_after = [0, 1, 2, 3, 4, 5, 6]
 steps = [
-  { after = { her_y = 21, her_fraction = 4660, held = "Holds", pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] }, released = "Held" } },
-  { advance = "Skipped", after = { her_y = 21, her_fraction = 4660, held = "Holds", pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97], released = "Held" } },
-  { after = { her_y = 22, her_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 49], row = 1, remaining = 1, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] }, released = "Held" } },
-  { after = { her_y = 23, her_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 50], row = 2, remaining = 2, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 50] }, cover = [38, 97] }, released = "Held" } },
-  { after = { her_y = 24, her_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 51], row = 2, remaining = 1, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 51] }, cover = [38, 97] }, released = "Held" } },
-  { after = { her_y = 25, her_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 52], row = 1, remaining = 3, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 52] }, cover = [38, 97] }, released = "Held" } },
+  { after = { samus_y = 21, samus_fraction = 4660, held = "Holds", pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] }, released = "Held" } },
+  { advance = "Skipped", after = { samus_y = 21, samus_fraction = 4660, held = "Holds", pad = { wait = 1, position = [37, 49], row = 1, remaining = 2, look = "Second" }, cover = [38, 97], released = "Held" } },
+  { after = { samus_y = 22, samus_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 49], row = 1, remaining = 1, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 49] }, cover = [38, 97] }, released = "Held" } },
+  { after = { samus_y = 23, samus_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 50], row = 2, remaining = 2, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 50] }, cover = [38, 97] }, released = "Held" } },
+  { after = { samus_y = 24, samus_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 51], row = 2, remaining = 1, look = "First" }, cover = [38, 97], drawn = { pad = { look = "First", position = [37, 51] }, cover = [38, 97] }, released = "Held" } },
+  { after = { samus_y = 25, samus_fraction = 4660, held = "Holds", pad = { wait = 0, position = [37, 52], row = 1, remaining = 3, look = "Second" }, cover = [38, 97], drawn = { pad = { look = "Second", position = [37, 52] }, cover = [38, 97] }, released = "Held" } },
 ]
 
 [[elevator_pad_program]]
@@ -9068,13 +9068,13 @@ id = "AP-duplicate-look"
 source = "constructed"
 entries = ["PadFlickers", "PadPictureRestores"]
 authored = [{ row = 1, look = "Second", hold = 4 }, { row = 2, look = "Second", hold = 2 }]
-before = { her_y = 12, held = "Holds", pad = { wait = 7, position = [82, 40], row = 1, remaining = 1 }, released = "Held" }
+before = { samus_y = 12, held = "Holds", pad = { wait = 7, position = [82, 40], row = 1, remaining = 1 }, released = "Held" }
 restore_after = [0, 1, 2, 3, 4]
 steps = [
-  { after = { her_y = 12, held = "Holds", pad = { wait = 6, position = [82, 40], row = 2, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
-  { after = { her_y = 12, held = "Holds", pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
-  { advance = "Skipped", after = { her_y = 12, held = "Holds", pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" }, released = "Held" } },
-  { after = { her_y = 12, held = "Holds", pad = { wait = 4, position = [82, 40], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
+  { after = { samus_y = 12, held = "Holds", pad = { wait = 6, position = [82, 40], row = 2, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
+  { after = { samus_y = 12, held = "Holds", pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
+  { advance = "Skipped", after = { samus_y = 12, held = "Holds", pad = { wait = 5, position = [82, 40], row = 2, remaining = 1, look = "Second" }, released = "Held" } },
+  { after = { samus_y = 12, held = "Holds", pad = { wait = 4, position = [82, 40], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [82, 40] } }, released = "Held" } },
 ]
 
 [[elevator_pad_program]]
@@ -9082,12 +9082,12 @@ id = "AP-row-identity"
 source = "constructed"
 entries = ["PadFlickers", "PadPictureRestores"]
 authored = [{ row = 1, look = "Second", hold = 4 }, { row = 2, look = "First", hold = 2 }]
-before = { her_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1 }, released = "Held" }
+before = { samus_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1 }, released = "Held" }
 restore_after = [0, 1, 2, 3]
 steps = [
-  { advance = "Skipped", after = { her_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1, look = "First" }, released = "Held" } },
-  { after = { her_y = 13, held = "Holds", pad = { wait = 4, position = [107, 41], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } }, released = "Held" } },
-  { after = { her_y = 13, held = "Holds", pad = { wait = 3, position = [107, 41], row = 1, remaining = 3, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } }, released = "Held" } },
+  { advance = "Skipped", after = { samus_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1, look = "First" }, released = "Held" } },
+  { after = { samus_y = 13, held = "Holds", pad = { wait = 4, position = [107, 41], row = 1, remaining = 4, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } }, released = "Held" } },
+  { after = { samus_y = 13, held = "Holds", pad = { wait = 3, position = [107, 41], row = 1, remaining = 3, look = "Second" }, drawn = { pad = { look = "Second", position = [107, 41] } }, released = "Held" } },
 ]
 
 [[elevator_pad_program]]
@@ -9096,13 +9096,13 @@ source = "constructed"
 entries = ["PadCarries", "PadFlickers", "PadPictureRestores", "CoverHides"]
 authored = [{ row = 1, look = "Second", hold = 4 }]
 rules = { floor = 40 }
-before = { her_y = 39, her_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 59], row = 1, remaining = 3 }, cover = [84, 97], released = "Held" }
+before = { samus_y = 39, samus_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 59], row = 1, remaining = 3 }, cover = [84, 97], released = "Held" }
 restore_after = [0, 1, 2, 3, 4]
 steps = [
-  { after = { her_y = 40, her_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [84, 67] } }, released = "Held" } },
-  { advance = "Skipped", after = { her_y = 40, her_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" }, released = "Held" } },
-  { after = { her_y = 40, her_fraction = 62044, held = "Free", released = "Released", drawn = {} } },
-  { her_y = 41, after = { her_y = 41, her_fraction = 62044, held = "Free", drawn = {}, released = "Held" } },
+  { after = { samus_y = 40, samus_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" }, drawn = { pad = { look = "Second", position = [84, 67] } }, released = "Held" } },
+  { advance = "Skipped", after = { samus_y = 40, samus_fraction = 62044, held = "Holds", pad = { wait = 0, position = [84, 67], row = 1, remaining = 2, look = "Second" }, released = "Held" } },
+  { after = { samus_y = 40, samus_fraction = 62044, held = "Free", released = "Released", drawn = {} } },
+  { samus_y = 41, after = { samus_y = 41, samus_fraction = 62044, held = "Free", drawn = {}, released = "Held" } },
 ]
 
 [[elevator_pad_program]]
@@ -9130,11 +9130,11 @@ source = "constructed"
 entries = ["CoverHides", "PadWaits", "PadCarries", "PadPictureRestores"]
 authored = [{ row = 2, look = "First", hold = 3 }]
 rules = { floor = 38 }
-before = { her_y = 38, her_fraction = 8192, held = "Holds", pad = { wait = 2, position = [94, 60], row = 1, remaining = 1 }, cover = [94, 97], released = "Held" }
+before = { samus_y = 38, samus_fraction = 8192, held = "Holds", pad = { wait = 2, position = [94, 60], row = 1, remaining = 1 }, cover = [94, 97], released = "Held" }
 restore_after = [0, 1, 2]
 steps = [
-  { after = { her_y = 38, her_fraction = 8192, held = "Holds", pad = { wait = 1, position = [94, 60], row = 2, remaining = 3, look = "First" }, drawn = { pad = { look = "First", position = [94, 60] } }, released = "Held" } },
-  { after = { her_y = 38, her_fraction = 8192, held = "Free", released = "Released", drawn = {} } },
+  { after = { samus_y = 38, samus_fraction = 8192, held = "Holds", pad = { wait = 1, position = [94, 60], row = 2, remaining = 3, look = "First" }, drawn = { pad = { look = "First", position = [94, 60] } }, released = "Held" } },
+  { after = { samus_y = 38, samus_fraction = 8192, held = "Free", released = "Released", drawn = {} } },
 ]
 
 # [[shaft_overlay_program]] varies one supplied show and its loop using

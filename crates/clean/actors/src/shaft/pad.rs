@@ -78,7 +78,7 @@ pub struct PadFigure {
 
 struct PadRun {
     pad: Option<Pad>,
-    her_y: Px,
+    samus_y: Px,
 }
 
 impl Pad {
@@ -93,33 +93,33 @@ impl Pad {
         }
     }
 
-    fn run(self, her_y: Px, floor: Px) -> PadRun {
+    fn run(self, samus_y: Px, floor: Px) -> PadRun {
         match self.wait.counted_down() {
             Some(wait) => PadRun {
                 pad: Some(Self { wait, ..self }),
-                her_y,
+                samus_y,
             },
-            None => self.run_out(her_y, floor),
+            None => self.run_out(samus_y, floor),
         }
     }
 
-    fn run_out(self, her_y: Px, floor: Px) -> PadRun {
-        if is_pixel_below(her_y, floor) {
+    fn run_out(self, samus_y: Px, floor: Px) -> PadRun {
+        if is_pixel_below(samus_y, floor) {
             PadRun {
                 pad: Some(Self {
                     wait: PadWait::OVER,
                     position: Pair {
                         x: self.position.x,
-                        y: her_y + PAD_BELOW_SAMUS,
+                        y: samus_y + PAD_BELOW_SAMUS,
                     },
                     ..self
                 }),
-                her_y: her_y + ONE_PIXEL,
+                samus_y: samus_y + ONE_PIXEL,
             }
         } else {
             PadRun {
                 pad: None,
-                her_y: floor,
+                samus_y: floor,
             }
         }
     }
@@ -161,8 +161,8 @@ impl Cover {
         }
     }
 
-    fn run(self, her_y: Px, floor: Px) -> Option<Self> {
-        if her_y == floor { None } else { Some(self) }
+    fn run(self, samus_y: Px, floor: Px) -> Option<Self> {
+        if samus_y == floor { None } else { Some(self) }
     }
 }
 
@@ -189,7 +189,7 @@ impl PadCoverFigures {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadCoverStep {
     pub pad_cover: PadAndCover,
-    pub her_y: Fixed,
+    pub samus_y: Fixed,
     pub figures: PadCoverFigures,
 }
 
@@ -201,31 +201,31 @@ impl PadAndCover {
                 pad: Some(Pad::place(her, rules.pad_wait)),
                 cover: Some(Cover::place(her)),
             },
-            her_y: types::px(her.y),
+            samus_y: types::px(her.y),
             figures: PadCoverFigures::NONE,
         }
     }
 
     #[must_use]
-    pub fn run(self, her_height: Fixed, rules: &Rules, program: &PadProgram) -> PadCoverStep {
-        let starting_y = her_height.pixel();
+    pub fn run(self, samus_height: Fixed, rules: &Rules, program: &PadProgram) -> PadCoverStep {
+        let starting_y = samus_height.pixel();
         let PadRun {
             pad: carried_pad,
-            her_y,
+            samus_y,
         } = match self.pad {
             Some(pad) => pad.run(starting_y, rules.floor),
             None => PadRun {
                 pad: None,
-                her_y: starting_y,
+                samus_y: starting_y,
             },
         };
         let next_state = Self {
             pad: carried_pad.map(|pad| pad.advance_picture(program)),
-            cover: self.cover.and_then(|cover| cover.run(her_y, rules.floor)),
+            cover: self.cover.and_then(|cover| cover.run(samus_y, rules.floor)),
         };
         PadCoverStep {
             pad_cover: next_state,
-            her_y: types::fixed(her_y, her_height.sub()),
+            samus_y: types::fixed(samus_y, samus_height.sub()),
             figures: PadCoverFigures {
                 pad: next_state.pad.and_then(|pad| pad.figure(program)),
                 cover: next_state.cover.map(|cover| cover.position),
@@ -241,7 +241,7 @@ impl PadAndCover {
     }
 
     #[must_use]
-    pub const fn is_holding_her(&self) -> bool {
+    pub const fn is_holding_samus(&self) -> bool {
         matches!(self.pad_hold(), types::PadHold::Holding)
     }
 

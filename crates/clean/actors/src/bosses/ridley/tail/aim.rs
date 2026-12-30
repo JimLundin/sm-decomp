@@ -61,9 +61,9 @@ impl TailAim {
             x: Wrapping(root_x),
             y: Wrapping(root_y),
         } = previous_root;
-        let Wrapping(down_from_her) = DOWN_FROM_SAMUS;
+        let Wrapping(down_from_samus) = DOWN_FROM_SAMUS;
         let dx = subtract_words(x, root_x).cast_signed();
-        let target_y = add_words(y, down_from_her).value.get();
+        let target_y = add_words(y, down_from_samus).value.get();
         let dy = subtract_words(target_y, root_y).cast_signed();
         let bearing = bearing(dx, dy);
         let offset = if is_forbidden_bearing(bearing) {
