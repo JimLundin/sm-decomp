@@ -358,6 +358,10 @@ impl Block {
     pub fn word(self) -> u16 {
         self.tile.word() | (u16::from(self.kind.nybble()) << TYPE_SHIFT)
     }
+
+    pub const fn retype(&mut self, kind: BlockKind) {
+        self.kind = kind;
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

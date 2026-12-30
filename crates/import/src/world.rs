@@ -409,7 +409,7 @@ fn door_footprints(
                 cell,
                 flag,
             });
-            block.kind = BlockKind::default();
+            block.retype(BlockKind::default());
         }
     }
     Ok(())
