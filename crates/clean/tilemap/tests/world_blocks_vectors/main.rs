@@ -2190,12 +2190,13 @@ fn check(
         state: expected,
         report: expected_report,
     } = after(reactions, vector);
-    let places = state
-        .places
-        .iter()
-        .zip(expected.places.iter())
-        .enumerate()
-        .filter_map(|(number, (got, want))| differ(&format!("place {number}"), got, want));
+    let places = state.places.iter().enumerate().filter_map(|(number, got)| {
+        differ(
+            &format!("place {number}"),
+            &Some(got),
+            &expected.places.0.get(number),
+        )
+    });
     cell_differences(&state.cells, &expected.cells)
         .chain(places)
         .chain(
