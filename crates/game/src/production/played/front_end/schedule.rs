@@ -92,9 +92,7 @@ impl State<OpeningMusicState> {
 
     fn begin_step<A: Answers>(&mut self, answers: &A) -> Result<TakenOpening, Fault> {
         let taken = self.take_opening()?;
-        if let Self::Screens(screens) = self
-            && matches!(taken.recipient, OpeningRecipient::Options(_))
-        {
+        if let (Self::Screens(screens), OpeningRecipient::Options(_)) = (self, &taken.recipient) {
             screens.screen.admit_options(answers)?;
         }
         Ok(taken)
