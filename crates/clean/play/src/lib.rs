@@ -41,7 +41,7 @@ pub use room_sound::{
 pub use room_work::{
     RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork, SelectedSystems,
 };
-pub use running_frame::{EarlyMiniMap, Player, PlayerTurn, Running, RunningFrame};
+pub use running_frame::{EarlyMiniMap, Running};
 pub use running_population::{
     EncounteredPlayerTurn, RunningCandidates, RunningCut, RunningOutcome, RunningRefusal,
     ScheduledTurn,

@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 use enum_map::EnumMap;
-use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
+use play::{EarlyMiniMap, Running};
 use player::appearance::{
     Animation, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, Charge, Clip, ClipMarks,
     ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid, Pace, Paces,
@@ -10,7 +10,7 @@ use player::appearance::{
 };
 use player::movement::{FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
-use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
+use player::{FrameTurn, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use serde::Deserialize;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectDisposition, EffectOccasion,
@@ -19,7 +19,6 @@ use sound::{
 use std::cmp::Ordering;
 use std::collections::VecDeque;
 use std::iter::repeat_n;
-use std::sync::mpsc::{Sender, channel};
 use types::item_controls::ItemControlOutcome;
 use types::{Buttons, Facing, Item, Pair, Position, Set, VerticalSpeed, WholeEnergy, ZERO, set_of};
 
@@ -414,47 +413,29 @@ fn running_right() -> PlayerFrame {
     }
 }
 
-struct CountedPlayerTurn<T> {
-    turn: T,
-    player_turns: Sender<PlayerFrame>,
-}
-
-impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<T> {
-    type Refusal = T::Refusal;
-
-    fn turn(
-        self,
-        inputs: &PlayerFrame,
-        sound: BoostSound<'_>,
-    ) -> Result<PlayerReport, Self::Refusal> {
-        let &frame = inputs;
-        self.player_turns
-            .send(frame)
-            .expect("expected the row runner to count the player turns");
-        self.turn.turn(inputs, sound)
-    }
-}
-
-struct ReportedTurn(PlayerReport);
-
-impl PlayerTurn for ReportedTurn {
-    type Refusal = core::convert::Infallible;
-
-    fn turn(self, _: &PlayerFrame, _: BoostSound<'_>) -> Result<PlayerReport, Self::Refusal> {
-        Ok(self.0)
-    }
+fn her_turn(
+    state: &State,
+    content: PlayerContent<'_, Floor, Clips>,
+    inputs: &PlayerFrame,
+    sound: BoostSound<'_>,
+) -> Result<PlayerReport, Unplayed<tilemap::MotionRefusal>> {
+    state.frame(
+        FrameTurn { inputs, sound },
+        &content.movement.world(),
+        content,
+    )
 }
 
 fn reported(state: &State, early: Position, completed: Position) -> PlayerReport {
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let floor = Floor::new(None);
-    let report = Player {
+    let report = her_turn(
         state,
-        world: &floor.world(),
-        content: player_content(&clips, &floor, &rules),
-    }
-    .turn(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
+        player_content(&clips, &floor, &rules),
+        &running_right(),
+        BoostSound::Observed(SoundsWaiting::NONE),
+    )
     .expect("expected her turn on open floor");
     let samus = report.samus;
     let outcome = report.outcome.expect("expected a movement outcome");
@@ -488,24 +469,7 @@ fn check_admitted_frame(row: &Constructed) {
     let completed = at(row.completed_position.unwrap(), COMPLETED_FRACTION);
     let state = upright_from(at(row.previous_position, 0), Action::Running);
     let report = reported(&state, early, completed);
-    let (player_turns, turns_taken) = channel();
-    let frame = RunningFrame {
-        player: CountedPlayerTurn {
-            turn: ReportedTurn(reported(&state, early, completed)),
-            player_turns,
-        },
-        map: row.map,
-    };
-    let running = frame
-        .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
-        .unwrap();
-    assert_eq!(
-        turns_taken.try_iter().count(),
-        1,
-        "{id} ({}, entries {:?}) gets one player turn",
-        row.source,
-        row.entries
-    );
+    let running = Running::new(reported(&state, early, completed), row.map);
     let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
     assert_eq!(
         running.mini_map(),
@@ -547,30 +511,20 @@ fn check_refused_turn(row: &Constructed) {
     let state = upright_from(at(row.previous_position, 0), Action::Running);
     let clips = Clips::missing();
     let rules = MovementRules::default();
-    let (player_turns, turns_taken) = channel();
     let floor = Floor::new(None);
-    let world = floor.world();
-    let frame = RunningFrame {
-        player: CountedPlayerTurn {
-            turn: Player {
-                state: &state,
-                world: &world,
-                content: player_content(&clips, &floor, &rules),
-            },
-            player_turns,
-        },
-        map: row.map,
-    };
-    let refusal = frame
-        .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
-        .err();
+    let refusal = her_turn(
+        &state,
+        player_content(&clips, &floor, &rules),
+        &running_right(),
+        BoostSound::Observed(SoundsWaiting::NONE),
+    )
+    .map(|report| Running::new(report, row.map))
+    .err();
     assert_eq!(
         refusal,
         Some(Unplayed::Clip(RUNNING)),
         "{id}: the carried clip refusal"
     );
-    let turns = turns_taken.try_iter().count();
-    assert_eq!(turns, 1, "{id}: one refused player turn");
 }
 
 #[test]
@@ -586,31 +540,17 @@ fn check_real_turn(map: EarlyMiniMap) {
     let rules = MovementRules::default();
     let inputs = running_right();
     let floor = Floor::new(None);
-    let world = floor.world();
-    let expected = Player {
-        state: &state,
-        world: &world,
-        content: player_content(&clips, &floor, &rules),
-    }
-    .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
-    .unwrap();
-    let (player_turns, turns_taken) = channel();
-    let frame = RunningFrame {
-        player: CountedPlayerTurn {
-            turn: Player {
-                state: &state,
-                world: &world,
-                content: player_content(&clips, &floor, &rules),
-            },
-            player_turns,
-        },
-        map,
+    let turn = || {
+        her_turn(
+            &state,
+            player_content(&clips, &floor, &rules),
+            &inputs,
+            BoostSound::Observed(SoundsWaiting::NONE),
+        )
+        .unwrap()
     };
-    let running = frame
-        .run(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
-        .unwrap();
-    let turns = turns_taken.try_iter().count();
-    assert_eq!(turns, 1, "{map:?}: one player turn");
+    let expected = turn();
+    let running = Running::new(turn(), map);
     check_real_running(map, running, &expected, &state);
 }
 
@@ -760,12 +700,12 @@ fn spin_turn(floor: &Floor, inputs: &PlayerFrame) -> PlayerReport {
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let state = falling_spinner(energy());
-    Player {
-        state: &state,
-        world: &floor.world(),
-        content: player_content(&clips, floor, &rules),
-    }
-    .turn(inputs, BoostSound::Observed(SoundsWaiting::NONE))
+    her_turn(
+        &state,
+        player_content(&clips, floor, &rules),
+        inputs,
+        BoostSound::Observed(SoundsWaiting::NONE),
+    )
     .unwrap()
 }
 
@@ -854,28 +794,23 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let clips = boosted_clips(contact, stage_two_hold, stage_three_hold);
     let rules = MovementRules::default();
     let floor = Floor::new(Some(10));
-    let world = floor.world();
     let state = boosted_runner(contact);
-    let frame = || RunningFrame {
-        player: Player {
-            state: &state,
-            world: &world,
-            content: player_content(&clips, &floor, &rules),
-        },
-        map: EarlyMiniMap::Absent,
-    };
     let inputs = boosted_running_right();
+    let frame = |sound: BoostSound<'_>| {
+        let report = her_turn(
+            &state,
+            player_content(&clips, &floor, &rules),
+            &inputs,
+            sound,
+        )
+        .unwrap();
+        Running::new(report, EarlyMiniMap::Absent).into_candidate()
+    };
     let measured = SoundsWaiting::new(2).unwrap();
-    let observed = frame()
-        .run(&inputs, BoostSound::Observed(measured))
-        .unwrap()
-        .into_candidate();
+    let observed = frame(BoostSound::Observed(measured));
     assert_boost(&observed, stage_two_hold, Laps::ONE);
     let mut sound = sender.clone().batch();
-    let live = frame()
-        .run(&inputs, BoostSound::Live(&mut sound))
-        .unwrap()
-        .into_candidate();
+    let live = frame(BoostSound::Live(&mut sound));
     assert_eq!(sender.state(), &carried);
     assert_boost(&live, stage_three_hold, Laps::ONE);
     assert_live_offers(live, &observed);

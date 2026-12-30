@@ -10,8 +10,8 @@ use hud::{
 };
 use play::{
     ContactGeometry, EarlyMiniMap, EncounteredPlayerTurn, OrdinarySoundOffers, OwnerCandidate,
-    PassageRoomSound, Player, PopulationEncounter, PopulationOffer, PopulationReceipt,
-    PopulationTurn, RoomSound, RoomSoundReport, Running, RunningCut, RunningFrame, ScheduledTurn,
+    PassageRoomSound, PopulationEncounter, PopulationOffer, PopulationReceipt, PopulationTurn,
+    RoomSound, RoomSoundReport, Running, RunningCut, ScheduledTurn,
 };
 use player::appearance::{
     Animation, Appearance, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
@@ -20,7 +20,7 @@ use player::appearance::{
 };
 use player::health::{self, HealthRules, Impact};
 use player::movement::{GetawaySlowdown, MovementRules};
-use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
+use player::{FrameTurn, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectOccasion, EffectOffer,
@@ -164,27 +164,25 @@ impl EncounteredPlayerTurn for Motion {
         encounter: &PopulationEncounter,
         sound: &mut EffectBatch,
     ) -> Result<Running, Self::Refusal> {
-        let inputs = self.inputs;
-        RunningFrame {
-            player: Player {
-                state: &self.state,
-                world: &self.floor.world(),
-                content: PlayerContent {
+        let inputs = PlayerFrame {
+            hit: encounter.hit.map(|hit| hit.hit),
+            ..self.inputs
+        };
+        self.state
+            .frame(
+                FrameTurn {
+                    inputs: &inputs,
+                    sound: BoostSound::Live(sound),
+                },
+                &self.floor.world(),
+                PlayerContent {
                     movement: &self.floor,
                     appearance: &self.clips,
                     movement_rules: &self.movement_rules,
                     appearance_rules: &self.appearance_rules,
                 },
-            },
-            map: EarlyMiniMap::Present,
-        }
-        .run(
-            &PlayerFrame {
-                hit: encounter.hit.map(|hit| hit.hit),
-                ..inputs
-            },
-            BoostSound::Live(sound),
-        )
+            )
+            .map(|report| Running::new(report, EarlyMiniMap::Present))
     }
 }
 

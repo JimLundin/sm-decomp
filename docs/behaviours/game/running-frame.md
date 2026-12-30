@@ -73,7 +73,7 @@ their owners.
 ## Source references
 
 - [play's running frame](../../../crates/clean/play/src/running_frame.rs)
-  holds the player turn and the two samples in `RunningFrame::run`.
+  takes the player turn's report and holds the two samples in `Running::new`.
 
 - [Passage jump history](passage-jump-history.md) covers jump history
   during a room passage.

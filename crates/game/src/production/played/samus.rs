@@ -173,24 +173,23 @@ impl MovingPlayer<'_> {
             enemies: &room.enemies,
         };
         let world = super::ceres_doors::WithDoors::new(terrain, blocking);
-        let player = play::Player {
-            state: &self.state.samus,
-            world: &world,
-            content: content(self.content, self.rules),
+        let inputs = PlayerFrame {
+            view_left: self.state.camera.position().x.pixel(),
+            ..frame_inputs(self.inputs, hit.map(|contact| contact.hit), energy)
         };
-        play::RunningFrame {
-            player,
-            map: play::EarlyMiniMap::Present,
-        }
-        .run(
-            &PlayerFrame {
-                view_left: self.state.camera.position().x.pixel(),
-                ..frame_inputs(self.inputs, hit.map(|contact| contact.hit), energy)
-            },
-            player::appearance::BoostSound::Live(sound),
-        )
-        .map_err(Fault::Player)
-        .and_then(RoomTurn::running)
+        self.state
+            .samus
+            .frame(
+                player::FrameTurn {
+                    inputs: &inputs,
+                    sound: player::appearance::BoostSound::Live(sound),
+                },
+                &world,
+                content(self.content, self.rules),
+            )
+            .map(|report| play::Running::new(report, play::EarlyMiniMap::Present))
+            .map_err(Fault::Player)
+            .and_then(RoomTurn::running)
     }
 }
 

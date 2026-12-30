@@ -153,12 +153,13 @@ name = "connected-playhead-reseed"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''        let player = play::Player {
-            state: &self.state.samus,'''
+before = '''        self.state
+            .samus
+            .frame('''
 after = '''        let mut reseeded = self.state.samus.clone();
         reseeded.appearance.animation.progress = player::appearance::ClipProgress::INITIAL;
-        let player = play::Player {
-            state: &reseeded,'''
+        reseeded
+            .frame('''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -574,12 +575,13 @@ case = "chain-any-0001-DF45/0-300"
 name = "played-movement-choices-forgotten"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
-before = '''        let player = play::Player {
-            state: &self.state.samus,'''
+before = '''        self.state
+            .samus
+            .frame('''
 after = '''        let mut forgetful = self.state.samus.clone();
         forgetful.movement.choices = player::movement::Choices::starting_in(forgetful.movement.pose);
-        let player = play::Player {
-            state: &forgetful,'''
+        forgetful
+            .frame('''
 case = "chain-any-0002-DF8D/0-30"
 
 [[fault]]
