@@ -112,6 +112,28 @@ pub struct Prepared {
     output: projectiles::IntroFightUpdate,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct NoTerrain;
+
+impl projectiles::World for NoTerrain {
+    type Refusal = super::intro::Fault;
+
+    fn contact_cell(
+        &mut self,
+        _: &projectiles::Contact,
+        _: u16,
+    ) -> Result<projectiles::ContactResponse, super::intro::Fault> {
+        Err(super::intro::Fault::IntroShotContact)
+    }
+    fn contact_point(
+        &mut self,
+        _: projectiles::ShotSlot,
+        _: types::Pair<u16>,
+    ) -> Result<projectiles::ContactResponse, super::intro::Fault> {
+        Err(super::intro::Fault::IntroShotContact)
+    }
+}
+
 pub(super) struct SpacedRelease {
     state: projectiles::State,
     turn: projectiles::SpacedWeaponsTurn,
@@ -127,11 +149,11 @@ impl SpacedRelease {
         }
     }
 
-    pub(super) fn prepare<W: projectiles::World>(
+    pub(super) fn prepare(
         mut self,
-        turn: projectiles::IntroFightTurn<'_, W>,
+        turn: projectiles::IntroFightTurn<'_, NoTerrain>,
         supply: projectiles::MissileSupply,
-    ) -> Result<Prepared, W::Refusal> {
+    ) -> Result<Prepared, super::intro::Fault> {
         let output = self
             .turn
             .continue_release(turn, &mut self.state, supply)
