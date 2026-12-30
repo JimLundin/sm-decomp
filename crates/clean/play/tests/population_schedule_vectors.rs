@@ -2,10 +2,10 @@
 
 use core::num::Wrapping;
 use play::{
-    ContactGeometry, DoorExport, EncounteredPlayerTurn, FrameStartBlocking, OwnerCandidate,
-    PassageCandidates, PassageCut, PassageRefusal, PlayerPresence, PopulationEncounter,
-    PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
-    PopulationView, RoomSound, RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn,
+    ContactGeometry, FrameStartBlocking, OwnerCandidate, PassageCandidates, PassageCut,
+    PassageRefusal, PlayerPresence, PopulationEncounter, PopulationHit, PopulationOffer,
+    PopulationOpportunity, PopulationReceipt, PopulationView, RoomSound, RunningCandidates,
+    RunningCut, RunningRefusal, ScheduledTurn,
 };
 use rooms::doors::{
     Activity, Door, Doors, FadeTime, ItemVisibility, Passage, PassageWork, Phase, Report,
@@ -218,6 +218,12 @@ struct ExportCandidate {
     report: Report,
 }
 
+impl AsRef<Report> for ExportCandidate {
+    fn as_ref(&self) -> &Report {
+        &self.report
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Refused {
     Owner,
@@ -335,12 +341,7 @@ struct Actors {
     answer: Answer,
 }
 
-impl PopulationTurn for Actors {
-    type Inputs = OwnerInputs;
-    type Candidate = ActorCandidate;
-    type Deferred = DeferredDraws;
-    type Refusal = Refused;
-
+impl Actors {
     fn turn(
         self,
         offer: PopulationOffer,
@@ -377,10 +378,7 @@ enum PlayerMoved {
     Moved,
 }
 
-impl EncounteredPlayerTurn for Movement {
-    type Candidate = PlayerMoved;
-    type Refusal = Refused;
-
+impl Movement {
     fn turn(
         self,
         encounter: &PopulationEncounter,
@@ -397,11 +395,7 @@ struct Export {
     answer: Answer,
 }
 
-impl DoorExport for Export {
-    type Inputs = OwnerInputs;
-    type Candidate = ExportCandidate;
-    type Refusal = Refused;
-
+impl Export {
     fn export(
         self,
         doors: &Doors,
@@ -422,10 +416,6 @@ impl DoorExport for Export {
         self.answer.give(ExportCandidate {
             report: self.report,
         })
-    }
-
-    fn report(candidate: &ExportCandidate) -> &Report {
-        &candidate.report
     }
 }
 
@@ -564,7 +554,10 @@ struct ObservedCut<R> {
     result: R,
 }
 
-fn run_running(row: &RunningVector) -> ObservedCut<play::RunningOutcome<Actors, Movement>> {
+type RunningObserved =
+    play::RunningOutcome<OwnerInputs, ActorCandidate, DeferredDraws, PlayerMoved, Refused, Refused>;
+
+fn run_running(row: &RunningVector) -> ObservedCut<RunningObserved> {
     let (log, transcript) = channel();
     let refused = row.refused;
     let population = Actors {
@@ -577,8 +570,15 @@ fn run_running(row: &RunningVector) -> ObservedCut<play::RunningOutcome<Actors, 
         answer: Answer::of(refused, Owner::Player),
     };
     let cut = RunningCut {
-        population: scheduled(row.population, population),
-        player: scheduled(row.player, player),
+        population: scheduled(row.population, |offer, inputs: &mut OwnerInputs| {
+            population.turn(offer, inputs)
+        }),
+        player: scheduled(
+            row.player,
+            |encounter: &PopulationEncounter, sound: &mut sound::EffectBatch| {
+                player.turn(encounter, sound)
+            },
+        ),
         start: start(),
         contact_geometry: row.contact_geometry,
     };
@@ -684,7 +684,16 @@ fn doors_in(name: PhaseName) -> Doors {
     })
 }
 
-fn run_passage(row: &PassageVector) -> ObservedCut<play::PassageOutcome<Actors, Export>> {
+type PassageObserved = play::PassageOutcome<
+    OwnerInputs,
+    ActorCandidate,
+    DeferredDraws,
+    ExportCandidate,
+    Refused,
+    Refused,
+>;
+
+fn run_passage(row: &PassageVector) -> ObservedCut<PassageObserved> {
     let (log, transcript) = channel();
     let refused = row.refused;
     let doors = doors_in(row.phase);
@@ -693,15 +702,21 @@ fn run_passage(row: &PassageVector) -> ObservedCut<play::PassageOutcome<Actors, 
         work: row.work_start,
         fade: row.fade_ready,
         start: start(),
-        population: Actors {
-            log: log.clone(),
-            reply: encounter_named(EncounterName::BlockingContact),
-            answer: Answer::of(refused, Owner::Population),
+        population: |offer, inputs: &mut OwnerInputs| {
+            Actors {
+                log: log.clone(),
+                reply: encounter_named(EncounterName::BlockingContact),
+                answer: Answer::of(refused, Owner::Population),
+            }
+            .turn(offer, inputs)
         },
-        export: Export {
-            log,
-            report: row.report(),
-            answer: Answer::of(refused, Owner::Export),
+        export: |passing: &Doors, fade, inputs: &mut OwnerInputs| {
+            Export {
+                log: log.clone(),
+                report: row.report(),
+                answer: Answer::of(refused, Owner::Export),
+            }
+            .export(passing, fade, inputs)
         },
     };
     let original = carried();

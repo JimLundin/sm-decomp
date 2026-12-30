@@ -4,24 +4,13 @@ use types::Position;
 
 use crate::population::{
     ContactGeometry, OwnerCandidate, PlayerPresence, PopulationEncounter, PopulationOffer,
-    PopulationOpportunity, PopulationTurn, PopulationView,
+    PopulationOpportunity, PopulationReceipt, PopulationView,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScheduledTurn<T> {
     Admitted(T),
     Held,
-}
-
-pub trait EncounteredPlayerTurn {
-    type Candidate;
-    type Refusal;
-
-    fn turn(
-        self,
-        encounter: &PopulationEncounter,
-        sound: &mut EffectBatch,
-    ) -> Result<Self::Candidate, Self::Refusal>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,15 +28,8 @@ pub struct RunningCandidates<I, C, D, R> {
     pub player: Option<R>,
 }
 
-pub type RunningOutcome<A, P> = Result<
-    RunningCandidates<
-        <A as PopulationTurn>::Inputs,
-        <A as PopulationTurn>::Candidate,
-        <A as PopulationTurn>::Deferred,
-        <P as EncounteredPlayerTurn>::Candidate,
-    >,
-    RunningRefusal<<A as PopulationTurn>::Refusal, <P as EncounteredPlayerTurn>::Refusal>,
->;
+pub type RunningOutcome<I, C, D, R, A, P> =
+    Result<RunningCandidates<I, C, D, R>, RunningRefusal<A, P>>;
 
 struct Populated<C, D> {
     owner: Option<OwnerCandidate<C, D>>,
@@ -61,14 +43,20 @@ pub struct RunningCut<A, P> {
     pub contact_geometry: ContactGeometry,
 }
 
-impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
-    pub fn run(self, mut inputs: A::Inputs, sound: &mut RoomSound) -> RunningOutcome<A, P> {
+impl<A, P> RunningCut<A, P> {
+    pub fn run<I, C, D, R, AR, PR>(
+        self,
+        mut inputs: I,
+        sound: &mut RoomSound,
+    ) -> RunningOutcome<I, C, D, R, AR, PR>
+    where
+        A: FnOnce(PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+    {
         let offer = running_offer(self.start, self.contact_geometry);
         let populated = match self.population {
             ScheduledTurn::Admitted(population) => {
-                let receipt = population
-                    .turn(offer, &mut inputs)
-                    .map_err(RunningRefusal::Population)?;
+                let receipt = population(offer, &mut inputs).map_err(RunningRefusal::Population)?;
                 sound
                     .population(receipt.sounds)
                     .map_err(RunningRefusal::Sound)?;
@@ -83,11 +71,9 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
             },
         };
         let player = match self.player {
-            ScheduledTurn::Admitted(player) => Some(
-                player
-                    .turn(&populated.encounter, sound.player())
-                    .map_err(RunningRefusal::Player)?,
-            ),
+            ScheduledTurn::Admitted(player) => {
+                Some(player(&populated.encounter, sound.player()).map_err(RunningRefusal::Player)?)
+            }
             ScheduledTurn::Held => None,
         };
         Ok(RunningCandidates {
@@ -98,7 +84,6 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
         })
     }
 }
-
 const fn running_offer(start: Position, contact_geometry: ContactGeometry) -> PopulationOffer {
     PopulationOffer {
         opportunity: PopulationOpportunity::BeforePlayer,

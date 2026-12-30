@@ -19,7 +19,7 @@ use actors::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population
 use effects::quake::QuakeDuration;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
-    PopulationOffer, PopulationReceipt, PopulationTurn,
+    PopulationOffer, PopulationReceipt,
 };
 use render::Palettes;
 use session::progress::Progress;
@@ -238,13 +238,8 @@ pub(super) struct Population<'a> {
     pub(super) rules: &'a Rules,
 }
 
-impl PopulationTurn for Population<'_> {
-    type Inputs = OwnerInputs;
-    type Candidate = Enemies;
-    type Deferred = Deferred;
-    type Refusal = Fault;
-
-    fn turn(
+impl Population<'_> {
+    pub(super) fn turn(
         self,
         offer: PopulationOffer,
         inputs: &mut OwnerInputs,

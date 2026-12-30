@@ -666,22 +666,30 @@ impl State {
         } = work.turn;
         let clock = *work.clock;
         let admission = self.room_player_admission();
+        let population = station::Population {
+            state: self,
+            timing: passing.timing,
+            clock,
+            progress: work.progress,
+            content: work.content,
+            rules: work.rules,
+        };
+        let moving = samus::MovingPlayer {
+            state: self,
+            inputs,
+            content: work.content,
+            rules: work.rules,
+        };
+        let player_turn = |encounter: &play::PopulationEncounter,
+                           batch: &mut sound::EffectBatch| {
+            moving.turn(encounter, batch)
+        };
         let turn = admission
             .running_cut(
-                play::ScheduledTurn::Admitted(station::Population {
-                    state: self,
-                    timing: passing.timing,
-                    clock,
-                    progress: work.progress,
-                    content: work.content,
-                    rules: work.rules,
+                play::ScheduledTurn::Admitted(|offer, owners: &mut station::OwnerInputs| {
+                    population.turn(offer, owners)
                 }),
-                || samus::MovingPlayer {
-                    state: self,
-                    inputs,
-                    content: work.content,
-                    rules: work.rules,
-                },
+                || player_turn,
                 self.samus.movement.position,
             )
             .run(self.owner_inputs(clock, passing.timing), sound)?;
@@ -896,19 +904,25 @@ impl State {
             work: passing.timing.work_begun,
             fade: passing.timing.work_done,
             start: self.samus.movement.position,
-            population: station::Population {
-                state: self,
-                timing: passing.timing,
-                clock: *work.clock,
-                progress: work.progress,
-                content: work.content,
-                rules: work.rules,
+            population: |offer, owners: &mut station::OwnerInputs| {
+                station::Population {
+                    state: self,
+                    timing: passing.timing,
+                    clock: *work.clock,
+                    progress: work.progress,
+                    content: work.content,
+                    rules: work.rules,
+                }
+                .turn(offer, owners)
             },
-            export: passage::ExportTurn {
-                state: self,
-                passing,
-                content: work.content,
-                rules: work.rules,
+            export: |doors: &rooms::doors::Doors, fade, owners: &mut station::OwnerInputs| {
+                passage::ExportTurn {
+                    state: self,
+                    passing,
+                    content: work.content,
+                    rules: work.rules,
+                }
+                .export(doors, fade, owners)
             },
         }
         .run(station::OwnerInputs {

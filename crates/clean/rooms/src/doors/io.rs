@@ -290,6 +290,12 @@ pub struct Exports {
     room_load: RoomLoadRequest,
 }
 
+impl AsRef<Report> for Exports {
+    fn as_ref(&self) -> &Report {
+        &self.report
+    }
+}
+
 impl Exports {
     pub(crate) const fn of_step(
         doors: Doors,

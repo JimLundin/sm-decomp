@@ -25,13 +25,10 @@ pub use late_reach::{LateRoomReach, late_room_reach};
 pub use passage_hud::{passage_draws, passage_minimap, passage_timer};
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
 pub use passage_load::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
-pub use passage_population::{
-    DoorExport, PassageCandidates, PassageCut, PassageOutcome, PassageRefusal,
-};
+pub use passage_population::{PassageCandidates, PassageCut, PassageOutcome, PassageRefusal};
 pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
-    PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
-    PopulationView,
+    PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationView,
 };
 pub use room_admission::{PadHold, RoomLock, RoomPlayerAdmission, passage_pad};
 pub use room_sound::{
@@ -43,8 +40,7 @@ pub use room_work::{
 };
 pub use running_frame::{EarlyMiniMap, Running};
 pub use running_population::{
-    EncounteredPlayerTurn, RunningCandidates, RunningCut, RunningOutcome, RunningRefusal,
-    ScheduledTurn,
+    RunningCandidates, RunningCut, RunningOutcome, RunningRefusal, ScheduledTurn,
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{

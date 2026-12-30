@@ -77,16 +77,3 @@ pub struct PopulationReceipt<C, D> {
     pub encounter: PopulationEncounter,
     pub sounds: PopulationSoundOffers,
 }
-
-pub trait PopulationTurn {
-    type Inputs;
-    type Candidate;
-    type Deferred;
-    type Refusal;
-
-    fn turn(
-        self,
-        offer: PopulationOffer,
-        inputs: &mut Self::Inputs,
-    ) -> Result<PopulationReceipt<Self::Candidate, Self::Deferred>, Self::Refusal>;
-}

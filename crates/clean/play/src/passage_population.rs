@@ -7,23 +7,8 @@ use crate::after_door::{ActorsAfterDoor, actors_after_door};
 use crate::brightening::{BrighteningTurn, admitted_brightening_turns};
 use crate::population::{
     OwnerCandidate, PlayerPresence, PopulationOffer, PopulationOpportunity, PopulationReceipt,
-    PopulationTurn, PopulationView,
+    PopulationView,
 };
-
-pub trait DoorExport {
-    type Inputs;
-    type Candidate;
-    type Refusal;
-
-    fn export(
-        self,
-        doors: &Doors,
-        fade: PassageWork,
-        inputs: &mut Self::Inputs,
-    ) -> Result<Self::Candidate, Self::Refusal>;
-
-    fn report(candidate: &Self::Candidate) -> &Report;
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PassageRefusal<A, E> {
@@ -65,15 +50,8 @@ impl<I, C, D, X> PassageCandidates<I, C, D, X> {
     }
 }
 
-pub type PassageOutcome<A, E> = Result<
-    PassageCandidates<
-        <A as PopulationTurn>::Inputs,
-        <A as PopulationTurn>::Candidate,
-        <A as PopulationTurn>::Deferred,
-        <E as DoorExport>::Candidate,
-    >,
-    PassageRefusal<<A as PopulationTurn>::Refusal, <E as DoorExport>::Refusal>,
->;
+pub type PassageOutcome<I, C, D, X, A, E> =
+    Result<PassageCandidates<I, C, D, X>, PassageRefusal<A, E>>;
 
 pub struct PassageCut<'a, A, E> {
     pub doors: &'a Doors,
@@ -89,8 +67,13 @@ enum PopulationTiming<A, R> {
     Waiting(A),
 }
 
-impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> {
-    pub fn run(self, mut inputs: A::Inputs) -> PassageOutcome<A, E> {
+impl<A, E> PassageCut<'_, A, E> {
+    pub fn run<I, C, D, X, AR, ER>(self, mut inputs: I) -> PassageOutcome<I, C, D, X, AR, ER>
+    where
+        A: FnOnce(PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
+        E: FnOnce(&Doors, PassageWork, &mut I) -> Result<X, ER>,
+        X: AsRef<Report>,
+    {
         let Self {
             doors,
             work,
@@ -101,29 +84,25 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
         } = self;
         let timing = if has_preexport_offer(doors, work, fade) {
             PopulationTiming::Turned(
-                population
-                    .turn(
-                        passage_offer(PopulationOpportunity::BeforeExport, start),
-                        &mut inputs,
-                    )
-                    .map_err(PassageRefusal::Population)?,
+                population(
+                    passage_offer(PopulationOpportunity::BeforeExport, start),
+                    &mut inputs,
+                )
+                .map_err(PassageRefusal::Population)?,
             )
         } else {
             PopulationTiming::Waiting(population)
         };
-        let exported = export
-            .export(doors, fade, &mut inputs)
-            .map_err(PassageRefusal::Export)?;
-        let after = actors_after_door(doors, E::report(&exported));
+        let exported = export(doors, fade, &mut inputs).map_err(PassageRefusal::Export)?;
+        let after = actors_after_door(doors, exported.as_ref());
         let receipt = match (timing, after) {
             (PopulationTiming::Turned(receipt), _) => Some(receipt),
             (PopulationTiming::Waiting(placed), ActorsAfterDoor::Opportunity) => Some(
-                placed
-                    .turn(
-                        passage_offer(PopulationOpportunity::AfterExport, start),
-                        &mut inputs,
-                    )
-                    .map_err(PassageRefusal::Population)?,
+                placed(
+                    passage_offer(PopulationOpportunity::AfterExport, start),
+                    &mut inputs,
+                )
+                .map_err(PassageRefusal::Population)?,
             ),
             (PopulationTiming::Waiting(_), ActorsAfterDoor::Held) => None,
         };
