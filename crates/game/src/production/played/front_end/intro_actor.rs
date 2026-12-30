@@ -87,6 +87,15 @@ pub(in crate::production) struct FightTurn {
     pub(in crate::production) sounds: Vec<sound::EffectOffer>,
 }
 
+impl FightTurn {
+    const WAITING: Self = Self {
+        reply: FightReply::Fighting,
+        flash: None,
+        suit: None,
+        sounds: Vec::new(),
+    };
+}
+
 impl Battle {
     pub(crate) fn drawn(
         &mut self,
@@ -275,7 +284,7 @@ impl Actors {
             controls: file.controls,
             samus: Presence::Waiting { energy: 0 },
         };
-        let _: Option<_> = entry.receive(
+        let _: Option<player::intro_entry::Creation> = entry.receive(
             &player::intro_entry::IntroEntryRules::reference(),
             IntroInput::File(intro_file),
         );
@@ -419,64 +428,20 @@ impl Actors {
         content: &ActorsContent,
     ) -> Result<FightTurn, Fault> {
         let Some(battle) = &mut self.battle else {
-            return Ok(FightTurn {
-                reply: FightReply::Fighting,
-                flash: None,
-                suit: None,
-                sounds: Vec::new(),
-            });
+            return Ok(FightTurn::WAITING);
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         let participation = turn.participation;
-        let samus = if participation.should_play() {
-            let mut owners = TurnOwners {
-                room,
-                entry: &mut self.entry,
-                cannon: &mut self.cannon,
-                entry_items: self.gear.items,
-            };
-            battle.actor_turn(
-                &mut owners,
-                ActorTiming {
-                    dissolve: playback::CrossfadeCount(turn.dissolve),
-                    parity: turn.actor_parity,
-                },
-                content,
-            )?
-        } else {
-            SamusTurn::default()
+        let owners = TurnOwners {
+            room,
+            entry: &mut self.entry,
+            cannon: &mut self.cannon,
+            entry_items: self.gear.items,
         };
-        let play = flashback::RoomPlay {
-            samus_x: room.actor.samus.movement.position.x.pixel(),
-            shots: samus
-                .missiles
-                .into_iter()
-                .map(|candidate| flashback::ShotCandidate {
-                    id: flashback::ShotId(intro_missiles::slot_id(candidate.slot)),
-                    kind: flashback::ShotKind::Missile,
-                    x: Wrapping(candidate.whole_x),
-                })
-                .collect(),
-        };
+        let samus = battle.fight_samus(owners, turn, content)?;
+        let play = room_play(&room.actor, samus.missiles);
         let effects = battle.encounter_turn(turn, &play, &content.encounter.scene);
-        if let Some(flashback::ShotId(hit)) = effects.missile_impact {
-            apply_impact(&mut room.actor.shots, hit, &content.missiles)?;
-        }
-        if participation.should_play() {
-            room.actor
-                .health
-                .count_down_protection(&player::health::HealthRules::REFERENCE);
-        }
-        if let Some(ring) = effects.ring_knockback {
-            let protection = player::health::ProtectionFrames::new(ring.invincible_beats)
-                .ok_or(Fault::IntroRoomTurn)?;
-            let hit = types::Hit {
-                side: ring.direction,
-                push: types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?,
-            };
-            room.actor.health.ring_protect(protection);
-            room.actor.samus.movement.apply_ring_push(hit);
-        }
+        follow_encounter(&mut room.actor, &effects, participation, &content.missiles)?;
         let weapon_draws = if turn.participation.should_draw_after(effects.intro) {
             self.cannon.drawn(turn.movie_pressed);
             intro_missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
@@ -484,25 +449,110 @@ impl Actors {
         } else {
             Default::default()
         };
-        let projectiles::ScreenOrigin(view) = VIEW;
-        let encounter_draw = flashback::draw(
-            &battle.encounter,
-            &content.encounter,
-            types::Pair {
-                x: Wrapping(view.x),
-                y: Wrapping(view.y),
-            },
-        );
+        let encounter_draw = encounter_picture(&battle.encounter, &content.encounter);
         battle.drawn(weapon_draws, encounter_draw);
         Ok(FightTurn {
-            reply: if effects.intro == Some(flashback::FightCue::CuePageTwo) {
-                FightReply::ReadyToReturn
-            } else {
-                FightReply::Fighting
-            },
+            reply: fight_reply(effects.intro),
             sounds: samus.sounds,
             suit: samus.suit,
             flash: effects.palette,
         })
+    }
+}
+
+fn room_play(
+    actor: &intro_rooms::Actor<Box<projectiles::State>>,
+    missiles: Vec<projectiles::MissileCandidate>,
+) -> flashback::RoomPlay {
+    flashback::RoomPlay {
+        samus_x: actor.samus.movement.position.x.pixel(),
+        shots: missiles
+            .into_iter()
+            .map(|candidate| flashback::ShotCandidate {
+                id: flashback::ShotId(intro_missiles::slot_id(candidate.slot)),
+                kind: flashback::ShotKind::Missile,
+                x: Wrapping(candidate.whole_x),
+            })
+            .collect(),
+    }
+}
+
+fn follow_encounter(
+    actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
+    effects: &flashback::Effects,
+    participation: scenes::intro::SamusTurn,
+    missiles: &intro_missiles::Content,
+) -> Result<(), Fault> {
+    if let Some(flashback::ShotId(hit)) = effects.missile_impact {
+        apply_impact(&mut actor.shots, hit, missiles)?;
+    }
+    if participation.should_play() {
+        actor
+            .health
+            .count_down_protection(&player::health::HealthRules::REFERENCE);
+    }
+    if let Some(ring) = effects.ring_knockback {
+        knock_back(actor, ring)?;
+    }
+    Ok(())
+}
+
+fn knock_back(
+    actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
+    ring: flashback::RingKnockback,
+) -> Result<(), Fault> {
+    let protection =
+        player::health::ProtectionFrames::new(ring.invincible_beats).ok_or(Fault::IntroRoomTurn)?;
+    let hit = types::Hit {
+        side: ring.direction,
+        push: types::PushFrames::new(ring.knockback_beats).ok_or(Fault::IntroRoomTurn)?,
+    };
+    actor.health.ring_protect(protection);
+    actor.samus.movement.apply_ring_push(hit);
+    Ok(())
+}
+
+fn encounter_picture(
+    encounter: &flashback::EncounterState,
+    content: &data::assets::flashback::Scene,
+) -> SpriteDraw {
+    let projectiles::ScreenOrigin(view) = VIEW;
+    flashback::draw(
+        encounter,
+        content,
+        types::Pair {
+            x: Wrapping(view.x),
+            y: Wrapping(view.y),
+        },
+    )
+}
+
+impl Battle {
+    fn fight_samus(
+        &mut self,
+        mut owners: TurnOwners<'_>,
+        turn: FightWork,
+        content: &ActorsContent,
+    ) -> Result<SamusTurn, Fault> {
+        if turn.participation.should_play() {
+            self.actor_turn(
+                &mut owners,
+                ActorTiming {
+                    dissolve: playback::CrossfadeCount(turn.dissolve),
+                    parity: turn.actor_parity,
+                },
+                content,
+            )
+        } else {
+            Ok(SamusTurn::default())
+        }
+    }
+}
+
+fn fight_reply(cue: Option<flashback::FightCue>) -> FightReply {
+    if cue == Some(flashback::FightCue::CuePageTwo) {
+        FightReply::ReadyToReturn
+    } else {
+        FightReply::Fighting
     }
 }

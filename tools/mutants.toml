@@ -1684,8 +1684,8 @@ name = "played-intro-missile-impact-state-discarded"
 rule = "weapons-projectiles/MissileBurst"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''apply_impact(&mut room.actor.shots, hit, &content.missiles)'''
-after = '''apply_impact(&mut room.actor.shots.clone(), hit, &content.missiles)'''
+before = '''apply_impact(&mut actor.shots, hit, missiles)'''
+after = '''apply_impact(&mut actor.shots.clone(), hit, missiles)'''
 case = "any-power-on/0-2329"
 
 [[fault]]
