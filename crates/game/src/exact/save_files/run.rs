@@ -614,10 +614,12 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     }
 }
 
+fn low_bytes(words: &[u16]) -> Vec<u8> {
+    words.iter().copied().map(low_byte).collect()
+}
+
 fn encode_progress(progress: &Progress, raw: &mut [u8]) {
-    for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
-        *out = low_byte(value);
-    }
+    crate::exact::copy_prefix(raw, &low_bytes(progress.pass_through.words()));
     for EventFlag { bit, event } in EVENTS {
         write_progress_event(progress, raw, bit, event);
     }
@@ -801,9 +803,8 @@ impl Format {
         }
         write_tail(bytes.get_mut(TAIL..).unwrap_or_default(), &run.tail);
         let (pairs, _) = bytes.as_chunks::<2>();
-        for (out, &pair) in words.iter_mut().zip(pairs) {
-            *out = u16::from_le_bytes(pair);
-        }
+        let encoded: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+        crate::exact::copy_prefix(words, &encoded);
         payload
     }
 }
@@ -832,12 +833,12 @@ fn area_word(area: StoredArea) -> u16 {
 }
 
 fn write_tail(tail_slot: &mut [u8], retained: &RetainedWords) {
-    for (out, value) in tail_slot
-        .iter_mut()
-        .zip(retained.words().iter().flat_map(|word| word.to_le_bytes()))
-    {
-        *out = value;
-    }
+    let bytes: Vec<u8> = retained
+        .words()
+        .iter()
+        .flat_map(|word| word.to_le_bytes())
+        .collect();
+    crate::exact::copy_prefix(tail_slot, &bytes);
 }
 
 #[must_use]
@@ -856,10 +857,7 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Une
     let mut words = [0; PROFILE];
     encode_profile(profile, &mut words)?;
     let mut bytes = [0; PROFILE_BYTES];
-    let (pairs, _) = bytes.as_chunks_mut::<2>();
-    for (out, word) in pairs.iter_mut().zip(words) {
-        *out = word.to_le_bytes();
-    }
+    crate::exact::copy_prefix(&mut bytes, words.map(u16::to_le_bytes).as_flattened());
     Ok(bytes)
 }
 
