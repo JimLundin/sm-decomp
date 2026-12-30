@@ -465,7 +465,67 @@ pub(super) fn advance_room(
     content: &played::Content,
     played_rules: Option<&played::Rules>,
 ) -> Result<RoomOutput, super::ProductionFault> {
-    use super::ProductionFault;
+    let mut played = played_world(world)?;
+    let rules = played_rules.ok_or(super::ProductionFault::WrongScope)?;
+    let held = HeldRoom::of(played.room, played.progress, played.cartridge.as_deref());
+    let timing = cut.frame.passing.timing;
+    let reach = room_reach(*played.clock, timing, cut.pictures.display);
+    let stepped = played.step(&cut, content, rules)?;
+    let output = with_arrival_receipt(
+        stepped,
+        played.cartridge.filter(|_| timing.is_publishing()),
+        &content.cartridge_format,
+    )?;
+    let blackout = BlackoutTurn {
+        room: played.room,
+        room_video: played.video,
+        progress: played.progress,
+        clock: *played.clock,
+        reach,
+        language: cut.language,
+        held,
+        timing,
+    }
+    .step(&output)?;
+    Ok(RoomOutput {
+        room: output,
+        blackout,
+    })
+}
+
+struct PlayedWorld<'a> {
+    room: &'a mut played::State,
+    video: &'a mut RoomVideo,
+    cartridge: Option<&'a mut front_end::Cartridge>,
+    clock: &'a mut played::frame::State,
+    progress: &'a mut Progress,
+}
+
+impl PlayedWorld<'_> {
+    fn step(
+        &mut self,
+        cut: &RoomCut<'_>,
+        content: &played::Content,
+        rules: &played::Rules,
+    ) -> Result<played::Outputs, super::ProductionFault> {
+        self.room
+            .step(played::frame::RoomTurnFrame {
+                room_video: self.video,
+                clock: self.clock,
+                progress: self.progress,
+                turn: cut.frame,
+                content,
+                rules,
+                sinks: cut.pictures,
+            })
+            .map_err(played_fault)
+    }
+}
+
+fn played_world(
+    world: &mut crate::State<OpeningMusicState>,
+) -> Result<PlayedWorld<'_>, super::ProductionFault> {
+    let wrong_scope = super::ProductionFault::WrongScope;
     let crate::State {
         mode,
         video: current_video,
@@ -474,7 +534,6 @@ pub(super) fn advance_room(
         progress: current_progress,
         ..
     } = world;
-    let wrong_scope = ProductionFault::WrongScope;
     let Some(crate::ModeState::Played(room)) = mode else {
         return Err(wrong_scope);
     };
@@ -485,84 +544,124 @@ pub(super) fn advance_room(
     let cartridge = current_cartridge.as_deref_mut();
     let clock = frame_clock.as_mut().ok_or(wrong_scope)?;
     let progress = current_progress.as_mut().ok_or(wrong_scope)?;
-    let rules = played_rules.ok_or(wrong_scope)?;
-    let view = room.passage.room.entry.view.transform();
-    let room_id = room.passage.room.id;
-    let selected = cartridge.as_deref().and_then(front_end::Cartridge::started);
-    let equipped = equipment_at_start(progress, selected);
-    let timing = cut.frame.passing.timing;
+    Ok(PlayedWorld {
+        room,
+        video,
+        cartridge,
+        clock,
+        progress,
+    })
+}
+
+struct HeldRoom {
+    view: crate::state::video::Mode7,
+    room_id: rooms::loader::RoomId,
+    equipped: ::save_files::Gear,
+}
+
+impl HeldRoom {
+    fn of(
+        room: &played::State,
+        progress: &Progress,
+        cartridge: Option<&front_end::Cartridge>,
+    ) -> Self {
+        let selected = cartridge.and_then(front_end::Cartridge::started);
+        Self {
+            view: room.passage.room.entry.view.transform(),
+            room_id: room.passage.room.id,
+            equipped: equipment_at_start(progress, selected),
+        }
+    }
+}
+
+const fn room_reach(
+    clock: played::frame::State,
+    timing: played::passage::Timing,
+    display: played::RoomDisplay,
+) -> blackout::RoomCut {
     let hud::FrameCount(status_bar_frames) = clock.count;
-    let reach = blackout::RoomCut {
+    blackout::RoomCut {
         finished_before_work: FinishedPasses(clock.finished_frames),
         status_before_work: StatusBarFrames(status_bar_frames),
         publication: timing.publishes,
-        display: cut.pictures.display,
-    };
-    let stepped = room
-        .step(played::frame::RoomTurnFrame {
-            room_video: video,
-            clock,
-            progress,
-            turn: cut.frame,
-            content,
-            rules,
-            sinks: cut.pictures,
-        })
-        .map_err(played_fault)?;
-    let output = with_arrival_receipt(
-        stepped,
-        cartridge.filter(|_| timing.is_publishing()),
-        &content.cartridge_format,
-    )?;
-    let worked = *clock;
-    let blackout = match (
-        &room.blackout,
-        output.blackout_handoff.as_ref(),
-        output.next_mode,
-    ) {
-        (None, Some(handoff), Some(front_end::Mode::Blackout)) => enter_blackout(BlackoutEntry {
-            room,
-            room_video: video,
-            clock: worked,
-            handoff,
-            reach,
-            language: cut.language,
-            room_id,
-            equipped: &equipped,
-        }),
-        (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
-        (Some(_), None, _) if timing.work_begun.has_begun() => {
-            let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout(
-                blackout::RoomMachine {
-                    room_video: video,
-                    clock: worked,
-                    progress,
-                },
-                standing,
-                reach,
-            )
-            .map_err(blackout_fault)
+        display,
+    }
+}
+
+struct BlackoutTurn<'a> {
+    room: &'a mut played::State,
+    room_video: &'a mut RoomVideo,
+    progress: &'a mut Progress,
+    clock: played::frame::State,
+    reach: blackout::RoomCut,
+    language: Option<types::options::Language>,
+    held: HeldRoom,
+    timing: played::passage::Timing,
+}
+
+impl BlackoutTurn<'_> {
+    fn step(self, output: &played::Outputs) -> Result<Option<Blank>, super::ProductionFault> {
+        match (
+            &self.room.blackout,
+            output.blackout_handoff.as_ref(),
+            output.next_mode,
+        ) {
+            (None, Some(handoff), Some(front_end::Mode::Blackout)) => self.enter(handoff),
+            (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
+            (Some(_), None, _) if self.timing.work_begun.has_begun() => self.advance(),
+            (Some(live), None, _)
+                if self.reach.publication.should_publish() && live.is_publication_pending() =>
+            {
+                self.publish()
+            }
+            _ => Ok(None),
         }
-        (Some(live), None, _)
-            if reach.publication.should_publish() && live.is_publication_pending() =>
-        {
-            room.publish_blackout(
+    }
+
+    fn enter(
+        self,
+        handoff: &flow::modes::HandOn<actors::shaft::rotation::ElevatorLock>,
+    ) -> Result<Option<Blank>, super::ProductionFault> {
+        enter_blackout(BlackoutEntry {
+            room: self.room,
+            room_video: self.room_video,
+            clock: self.clock,
+            handoff,
+            reach: self.reach,
+            language: self.language,
+            room_id: self.held.room_id,
+            equipped: &self.held.equipped,
+        })
+    }
+
+    fn advance(self) -> Result<Option<Blank>, super::ProductionFault> {
+        let room = self.room;
+        let standing =
+            StandingFrame::from_locked(&room.samus, room.camera.position(), self.held.view);
+        room.advance_blackout(
+            blackout::RoomMachine {
+                room_video: self.room_video,
+                clock: self.clock,
+                progress: self.progress,
+            },
+            standing,
+            self.reach,
+        )
+        .map_err(blackout_fault)
+    }
+
+    fn publish(self) -> Result<Option<Blank>, super::ProductionFault> {
+        self.room
+            .publish_blackout(
                 blackout::RoomScreen {
-                    room_video: video,
-                    clock: worked,
+                    room_video: self.room_video,
+                    clock: self.clock,
                 },
-                reach,
+                self.reach,
             )
             .map_err(blackout_fault)?;
-            Ok(None)
-        }
-        (Some(_) | None, None, _) => Ok(None),
-    }?;
-    Ok(RoomOutput {
-        room: output,
-        blackout,
-    })
+        Ok(None)
+    }
 }
 
 fn same_format(
