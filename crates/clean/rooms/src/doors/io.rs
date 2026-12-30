@@ -269,6 +269,12 @@ pub(super) enum RoomLoadRequest {
     AwaitingReply(DoorwayId),
 }
 
+impl RoomLoadRequest {
+    const fn settle(&mut self) {
+        *self = Self::None;
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct StepParts {
     pub doors: Doors,
@@ -351,7 +357,7 @@ impl PendingRoomLoad<'_> {
     }
 
     pub fn loaded(self, reply: Option<RoomLoadCompletion>) -> Result<(), CompletionRefusal> {
-        *self.request = RoomLoadRequest::None;
+        self.request.settle();
         let completion = reply.ok_or(CompletionRefusal::Missing)?;
         let asked = self.doorway;
         if completion.doorway == asked {
@@ -366,7 +372,7 @@ impl PendingRoomLoad<'_> {
     }
 
     pub const fn failed(self) {
-        *self.request = RoomLoadRequest::None;
+        self.request.settle();
     }
 }
 
