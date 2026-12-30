@@ -48,6 +48,18 @@ OFFSET_DIGITS: Final = 4
 H: Final = "[0-9A-Fa-f]"
 END: Final = r"(?!\w)"
 OBSERVER: Final = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
+IDENTIFIERS: Final = FrozenOrderedSet((
+    "identifier",
+    "type_identifier",
+    "field_identifier",
+    "shorthand_field_identifier",
+))
+CAMEL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+HER: Final = "her"
+HER_DETAIL: Final = (
+    "this name says her for Samus; fix: name it samus_… or player_…"
+    " (SamusPoses, player_height)"
+)
 ADDRESS_FORMS: Final = "|".join((
     rf"0x7[EeFf]_?{H}{{4}}",
     rf"\${H}{{2}}:?{H}{{4}}",
@@ -106,6 +118,13 @@ def first_line(node: Node) -> str:
 
 def named(pattern: Pattern[str], *, node: Node) -> bool:
     return node.child_count == 0 and pattern.search(spelling(node)) is not None
+
+
+def says_her(node: Node) -> bool:
+    name = spelling(node).removeprefix("r#")
+    return node.type in IDENTIFIERS and HER in CAMEL.sub(
+        "_", name
+    ).lower().split("_")
 
 
 def hex_width(node: Node) -> int | None:
@@ -224,6 +243,7 @@ def crate_of(git_name: str) -> str:
 
 class Kind(Enum):
     OBSERVER = auto()
+    HER = auto()
     ROUTINE = auto()
     EXPECT = auto()
     ADDRESS = auto()
@@ -257,6 +277,12 @@ RULES: Final = FrozenList((
         name="rule 4 (no probe or observer)",
         kind=Kind.OBSERVER,
         crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(
+        name="Samus naming (no her)",
+        kind=Kind.HER,
+        crates=CrateScope.ALL,
         owners=NONE,
     ),
     Rule(
@@ -303,6 +329,8 @@ def detail(kind: Kind, *, node: Node) -> str | None:
     match kind:
         case Kind.OBSERVER:
             found = named(OBSERVER, node=node)
+        case Kind.HER:
+            return f"{spelling(node)}: {HER_DETAIL}" if says_her(node) else None
         case Kind.ROUTINE:
             found = named(ROUTINE, node=node)
         case Kind.ADDRESS:

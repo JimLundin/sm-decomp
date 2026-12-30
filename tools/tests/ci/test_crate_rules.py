@@ -16,6 +16,7 @@ from tests.samples import Sample, rust_text, sample
 ASSET: Final = "crates/data/src/assets/scene.rs"
 GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
+HER: Final = "Samus naming (no her)"
 
 
 def rules(text: str, source_name: str = GAME) -> Iterator[str]:
@@ -87,6 +88,14 @@ def lines(text: str, source_name: str) -> Iterator[int]:
             "rule 5 (no raw WRAM slice)",
         ),
         ("pub(super) struct r#Colour;", "Colour"),
+        ("struct HerPoses;", HER),
+        ("enum Footing { OnHerFeet }", HER),
+        ("struct XHerY;", HER),
+        ("fn her_x() {}", HER),
+        ("fn cap_behind_her() {}", HER),
+        ("struct S { x_her_y: u8 }", HER),
+        ("fn f(her: u8) {}", HER),
+        ("const PAD_BELOW_HER: u8 = 0;", HER),
     )),
 )
 def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
@@ -110,6 +119,10 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         "let _: [u16; 2] = [0x7e, 0xffff];",
         "fn publish(source: &[u8], wram: Buffer) {}",
         "use render::Colour;\n// struct Colour;\nstruct Colourful;",
+        "fn f(other: u8, cipher: u8) {}",
+        "struct There { hero: u8, further: u8, whether: u8 }",
+        "fn where_ciphers() {}\nstruct Heroes;\nconst OTHER: u8 = 0;",
+        '// her\nconst SAYS: &str = "her";',
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
@@ -125,6 +138,20 @@ def test_rules_keep_to_their_crates() -> None:
     assert FrozenList(rules(code, "crates/data/src/lib.rs")) == FrozenList((
         "rule 4 (no probe or observer)",
         "K8 (no expect)",
+    ))
+
+
+def test_her_names_are_found_in_every_crate_with_their_fix() -> None:
+    found = source_findings(
+        FrozenOrderedDict((
+            ("crates/clean/hud/src/lib.rs", "mod her_control;"),
+        ))
+    )
+    assert FrozenList(item.detail for item in found) == FrozenList((
+        (
+            "her_control: this name says her for Samus; fix: name it samus_… or"
+            " player_… (SamusPoses, player_height)"
+        ),
     ))
 
 
