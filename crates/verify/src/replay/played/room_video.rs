@@ -178,7 +178,9 @@ fn with_changed_beam(run: super::Run) -> super::Run {
     use game::production::RoomAdmission;
     let mut changed = run.played.content().clone();
     let graphics = std::sync::Arc::make_mut(changed.graphics.as_mut().unwrap());
-    graphics.beam.0.first_mut().expect("a beam tile").0[0][0] ^= 1;
+    let data::assets::art::TileSheet(beam) = &mut graphics.beam;
+    let data::assets::art::Tile(rows) = beam.first_mut().expect("a beam tile");
+    rows[0][0] ^= 1;
     let played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
     let snapshot = RoomAdmission::into_room(run.production).unwrap();
     let production = played.admit(snapshot).unwrap();
@@ -1280,12 +1282,23 @@ fn fresh_arrival_produces_retained_bg1() {
         ReplayStop::expected_end(end)
     );
     let played = &run.view().unwrap().video.video.memory.vram;
-    let actual = played.as_slice().get(0x5000..0x5800).expect("played BG1");
+    let actual = played
+        .as_slice()
+        .get(0x5000..0x5800)
+        .and_then(<[u16]>::as_array::<BG1_WORDS>)
+        .expect("played BG1");
     let native = rows.record(end).unwrap();
-    let expected = native.vram.get(0x5000..0x5800).expect("native BG1 page");
+    let expected = native
+        .vram
+        .get(0x5000..0x5800)
+        .and_then(<[u16]>::as_array::<BG1_WORDS>)
+        .expect("native BG1 page");
     let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
     assert_eq!(differs, 0, "room-video.bg1 at hall endpoint");
 }
+
+#[cfg(test)]
+const BG1_WORDS: usize = 0x800;
 
 #[cfg(test)]
 fn assert_bg1(row: &str, origin: u64, end: u64) {
@@ -1309,9 +1322,17 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
         play_span(&mut run, &mut rows, previous, cut..=cut).unwrap();
-        let expected = current.vram.get(page.clone()).expect("native BG1 page");
+        let expected = current
+            .vram
+            .get(page.clone())
+            .and_then(<[u16]>::as_array::<BG1_WORDS>)
+            .expect("native BG1 page");
         let played = &run.view().unwrap().video.video.memory.vram;
-        let actual = played.as_slice().get(page.clone()).expect("played BG1");
+        let actual = played
+            .as_slice()
+            .get(page.clone())
+            .and_then(<[u16]>::as_array::<BG1_WORDS>)
+            .expect("played BG1");
         let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
         assert_eq!(differs, 0, "room-video.bg1 at {row} cut {cut}");
         previous = current;
