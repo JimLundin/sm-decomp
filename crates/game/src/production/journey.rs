@@ -173,7 +173,7 @@ impl Production {
     }
 
     pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        let borrowed = input.borrowed;
+        let borrowed = input;
         let phase = self.journey.as_ref().map(|run| &run.file);
         match (borrowed.scene, phase) {
             (Some(SceneFrame::SavedArrival(cut)), None) => self.start_saved_arrival(borrowed, cut),
@@ -185,7 +185,7 @@ impl Production {
                     .and_then(front_end::Cartridge::started)
                     .ok_or(ProductionFault::WrongScope)?;
                 let station = self.station_turn(pad, &file.profile.controls)?;
-                let active_input = super::Borrowed {
+                let active_input = super::FrameInput {
                     scene: Some(SceneFrame::Played(super::RoomCut {
                         frame: played::Frame {
                             inputs: &station.inputs,
@@ -209,7 +209,7 @@ impl Production {
         }
     }
 
-    fn advance_active(&mut self, active_input: super::Borrowed) -> Result<Bus, ProductionFault> {
+    fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let mut state = self.state.clone();
         let Context { content, rules, .. } = self.context.as_ref();
         let mut bus = systems::FrameWork::systems(&mut state, content, rules)

@@ -39,7 +39,7 @@ fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
 
 use crate::replay::{cartridge, played, readers::record, row_cache};
 use data::assets::samus::looks::{FIGURES, Fault, NamedStep, Pack, Replacement};
-use game::production::{Borrowed, FrameInput, Production, Rules, System};
+use game::production::{FrameInput, Production, Rules, System};
 use player::appearance::Step;
 use player::appearance::{Ahead, AppearanceContent as _, BodyLook, Clip, Figure, MountedFrame};
 
@@ -388,13 +388,11 @@ impl LookRun {
         validate_step(&prior.wram, &now.wram).unwrap();
         let frame = input(&prior.wram, content).unwrap();
         let turn = FrameInput {
-            borrowed: Borrowed {
-                appearance: Some(game::production::ObservedAppearance {
-                    frame: &frame,
-                    waiting: sounds_waiting(&prior.wram).unwrap(),
-                }),
-                ..Borrowed::default()
-            },
+            appearance: Some(game::production::ObservedAppearance {
+                frame: &frame,
+                waiting: sounds_waiting(&prior.wram).unwrap(),
+            }),
+            ..FrameInput::default()
         };
         let mut plain = before.restore_from(&before.save().unwrap()).unwrap();
         let mut other = restored_with(&plain, &before_other);

@@ -42,9 +42,9 @@ pub use content::MovementContent;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
-    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementAudioWork, MovementFrame,
-    ObservedAppearance, ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent,
-    SceneFrame, SceneOutputs, Selection, System,
+    AudioFrame, Bus, Content, FrameInput, MovementAudioWork, MovementFrame, ObservedAppearance,
+    ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame,
+    SceneOutputs, Selection, System,
 };
 
 #[derive(Debug, PartialEq, Eq)]

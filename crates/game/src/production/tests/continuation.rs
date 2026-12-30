@@ -1,5 +1,5 @@
 use super::super::{
-    AdmissionFault, AppearanceContent, Borrowed, Content, FigureClip, FrameInput, Production,
+    AdmissionFault, AppearanceContent, Content, FigureClip, FrameInput, Production,
     ProductionFault, Rules, State, System, Unsupported,
 };
 use flow::modes::OpeningMusicState;
@@ -157,10 +157,8 @@ fn quarter_lower(frame: camera::Frame<'_>) -> camera::Frame<'_> {
 
 fn camera_frame(frame: camera::Frame<'_>) -> FrameInput<'_> {
     FrameInput {
-        borrowed: Borrowed {
-            camera: Some(frame),
-            ..Borrowed::default()
-        },
+        camera: Some(frame),
+        ..FrameInput::default()
     }
 }
 
@@ -175,10 +173,8 @@ fn quiet_appearance(
 
 fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> FrameInput<'_> {
     FrameInput {
-        borrowed: Borrowed {
-            appearance: Some(quiet_appearance(frame)),
-            ..Borrowed::default()
-        },
+        appearance: Some(quiet_appearance(frame)),
+        ..FrameInput::default()
     }
 }
 
@@ -379,13 +375,13 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
 
     let room = camera_room();
     let camera_frame = stopped_camera(camera, &room);
-    let borrowed = Borrowed {
+    let borrowed = FrameInput {
         appearance: Some(quiet_appearance(&frame)),
         camera: Some(camera_frame),
-        ..Borrowed::default()
+        ..FrameInput::default()
     };
     assert_eq!(
-        production.advance(FrameInput { borrowed }),
+        production.advance(borrowed),
         Err(missing_input(System::Progress)),
     );
     assert_eq!(production.save().unwrap(), saved);
@@ -393,10 +389,8 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let reports = [session::progress::Report::ZebetiteDestroyed];
     let bus = production
         .advance(FrameInput {
-            borrowed: Borrowed {
-                progress: Some(&reports),
-                ..borrowed
-            },
+            progress: Some(&reports),
+            ..borrowed
         })
         .unwrap();
     assert_eq!(bus.appearance, Some(quiet_outputs()));

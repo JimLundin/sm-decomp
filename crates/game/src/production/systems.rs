@@ -93,7 +93,7 @@ pub struct ObservedAppearance<'a> {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Borrowed<'a> {
+pub struct FrameInput<'a> {
     pub movement_audio: MovementAudioWork<'a>,
     pub appearance: Option<ObservedAppearance<'a>>,
     pub camera: Option<camera::Frame<'a>>,
@@ -184,10 +184,8 @@ pub enum SceneFrame<'a> {
 impl<'a> From<SceneFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: SceneFrame<'a>) -> Self {
         Self {
-            borrowed: Borrowed {
-                scene: Some(frame),
-                ..Borrowed::default()
-            },
+            scene: Some(frame),
+            ..Self::default()
         }
     }
 }
@@ -278,10 +276,8 @@ impl<'a> From<super::weapons::Opportunity<'a>> for super::FrameInput<'a> {
 impl<'a> From<ProjectileFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: ProjectileFrame<'a>) -> Self {
         Self {
-            borrowed: Borrowed {
-                projectiles: Some(frame),
-                ..Borrowed::default()
-            },
+            projectiles: Some(frame),
+            ..Self::default()
         }
     }
 }
@@ -293,21 +289,14 @@ pub enum ProjectileOutputs {
     IntroMissiles(Box<super::intro_missile_scope::Output>),
 }
 
-#[derive(Clone, Copy, Debug, Default)]
-pub struct FrameInput<'a> {
-    pub borrowed: Borrowed<'a>,
-}
-
 impl<'a> From<MovementFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: MovementFrame<'a>) -> Self {
         Self {
-            borrowed: Borrowed {
-                movement_audio: MovementAudioWork::Separate {
-                    movement: Some(frame),
-                    audio: None,
-                },
-                ..Borrowed::default()
+            movement_audio: MovementAudioWork::Separate {
+                movement: Some(frame),
+                audio: None,
             },
+            ..Self::default()
         }
     }
 }
@@ -315,13 +304,11 @@ impl<'a> From<MovementFrame<'a>> for super::FrameInput<'a> {
 impl<'a> From<AudioFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: AudioFrame<'a>) -> Self {
         Self {
-            borrowed: Borrowed {
-                movement_audio: MovementAudioWork::Separate {
-                    movement: None,
-                    audio: Some(frame),
-                },
-                ..Borrowed::default()
+            movement_audio: MovementAudioWork::Separate {
+                movement: None,
+                audio: Some(frame),
             },
+            ..Self::default()
         }
     }
 }
@@ -329,10 +316,8 @@ impl<'a> From<AudioFrame<'a>> for super::FrameInput<'a> {
 impl<'a> From<&'a [session::progress::Report]> for super::FrameInput<'a> {
     fn from(reports: &'a [session::progress::Report]) -> Self {
         Self {
-            borrowed: Borrowed {
-                progress: Some(reports),
-                ..Borrowed::default()
-            },
+            progress: Some(reports),
+            ..Self::default()
         }
     }
 }
@@ -956,9 +941,9 @@ impl FrameWork<'_> {
         rules: &camera::Rules,
         &frame: &camera::Frame<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
-        let borrowed = Borrowed {
+        let borrowed = FrameInput {
             camera: Some(frame),
-            ..Borrowed::default()
+            ..FrameInput::default()
         };
         let selected = Self::selected(types::set_of([System::Camera]));
         if selected.systems.camera.is_some() {
@@ -973,9 +958,9 @@ impl FrameWork<'_> {
         rules: &session::progress::Rules,
         reports: &[session::progress::Report],
     ) -> Result<session::progress::Asked, ProductionFault> {
-        let borrowed = Borrowed {
+        let borrowed = FrameInput {
             progress: Some(reports),
-            ..Borrowed::default()
+            ..FrameInput::default()
         };
         Self::step_progress(state, rules, borrowed)
     }
@@ -983,7 +968,7 @@ impl FrameWork<'_> {
     pub(super) fn advance(
         mut self,
         selection: Selection,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
             == (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
@@ -1001,7 +986,7 @@ impl FrameWork<'_> {
     fn run_selected(
         &mut self,
         selection: Selection,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         let selected = Self::selected(selection);
         let mut turns = selected.systems.in_order().chain(selected.scene);
@@ -1012,7 +997,7 @@ impl FrameWork<'_> {
     fn step(
         &mut self,
         system: System,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
         bus: Bus,
     ) -> Result<Bus, ProductionFault> {
         match system {
@@ -1070,7 +1055,7 @@ impl FrameWork<'_> {
 
     fn step_appearance(
         &mut self,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
         missing: ProductionFault,
     ) -> Result<appearance::FrameOutputs, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
@@ -1086,7 +1071,7 @@ impl FrameWork<'_> {
         Ok(updated.outputs)
     }
 
-    fn camera_bus(&mut self, borrowed: Borrowed<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
+    fn camera_bus(&mut self, borrowed: FrameInput<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
         let camera = Self::step_camera(
             self.world.camera.ok_or(ProductionFault::WrongScope)?,
             &self.rules.camera,
@@ -1099,7 +1084,7 @@ impl FrameWork<'_> {
     fn step_camera(
         state: camera::Camera,
         rules: &camera::Rules,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Camera));
         Ok(state.step(rules, &borrowed.camera.ok_or(missing)?))
@@ -1108,7 +1093,7 @@ impl FrameWork<'_> {
     fn step_progress(
         state: &mut Progress,
         rules: &session::progress::Rules,
-        borrowed: Borrowed<'_>,
+        borrowed: FrameInput<'_>,
     ) -> Result<session::progress::Asked, ProductionFault> {
         let missing =
             ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Progress));

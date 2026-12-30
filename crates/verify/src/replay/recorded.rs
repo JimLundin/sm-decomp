@@ -13,8 +13,8 @@ use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::{
-    self, Borrowed, Bus, Content, FrameInput, Production, ProjectileContent, ProjectileOutputs,
-    Rules, Selection, System,
+    self, Bus, Content, FrameInput, Production, ProjectileContent, ProjectileOutputs, Rules,
+    Selection, System,
 };
 use game::production::{SceneContent, SceneFrame};
 
@@ -660,10 +660,8 @@ fn advance_camera(
     let input = camera::input(&pair.prior.wram)?;
     advanced(
         production.advance(FrameInput {
-            borrowed: Borrowed {
-                camera: Some(input.frame()),
-                ..Borrowed::default()
-            },
+            camera: Some(input.frame()),
+            ..FrameInput::default()
         }),
         cut,
     )
@@ -680,13 +678,11 @@ fn advance_appearance(
     let input = appearance::input(&pair.prior.wram, content)?;
     advanced(
         production.advance(FrameInput {
-            borrowed: Borrowed {
-                appearance: Some(game::production::ObservedAppearance {
-                    frame: &input,
-                    waiting: appearance::sounds_waiting(&pair.prior.wram)?,
-                }),
-                ..Borrowed::default()
-            },
+            appearance: Some(game::production::ObservedAppearance {
+                frame: &input,
+                waiting: appearance::sounds_waiting(&pair.prior.wram)?,
+            }),
+            ..FrameInput::default()
         }),
         cut,
     )
