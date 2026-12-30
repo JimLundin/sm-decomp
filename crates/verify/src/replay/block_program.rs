@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::cmp::Ordering;
 use import::rom::{Lorom, Rom, RomAddress};
 use tilemap::{
     Direction, DoorExits, Frame, Line, Meeting, OtherParts, Place, Places, Report, Request,
@@ -43,7 +44,8 @@ fn native_show_looks(rom: Lorom<'_>) -> Vec<NativeShow> {
 
 fn native_show(rom: Lorom<'_>, at: u16, turn: &mut usize) -> NativeShow {
     let hold = source_word(rom, at);
-    assert!((1..=32767).contains(&hold));
+    assert_ne!(hold, 0);
+    assert_ne!(hold.cmp(&32767), Ordering::Greater);
     let pattern = source_word(rom, at.checked_add(2).unwrap());
     assert!(source_word(rom, pattern) == 1, "expected a one-cell draw");
     let look = source_look(rom, pattern.checked_add(2).unwrap());

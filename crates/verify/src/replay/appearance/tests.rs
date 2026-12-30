@@ -3,6 +3,7 @@ use super::{
     validate_step,
 };
 use crate::replay::tests::FixtureWram;
+use core::cmp::Ordering;
 
 #[test]
 fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
@@ -278,7 +279,10 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let initial = seed(&prior.wram, &content).unwrap();
     let figure = content.standing_figure(&prior.wram).unwrap().figure;
     let step = initial.animation.progress.step();
-    assert!(initial.animation.progress.time_left() > Frames::LAST);
+    assert_eq!(
+        initial.animation.progress.time_left().cmp(&Frames::LAST),
+        Ordering::Greater
+    );
     let base = content.model.get(figure).unwrap();
     let original = base.frame(step).unwrap();
     let AppearanceInstallation {
@@ -301,8 +305,12 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     reject_pack_edits(&mut other, &pack);
     assert!(plain.save().unwrap() == other.save().unwrap(), "same save");
     let start = LookRun::start(prior, plain, other);
-    let mut finished = replay_cuts(&mut cache, start, &content, &look);
-    assert!((1..16).contains(&finished.differences));
+    check_switch_back(replay_cuts(&mut cache, start, &content, &look));
+}
+
+fn check_switch_back(mut finished: LookRun) {
+    assert_ne!(finished.differences, 0);
+    assert_eq!(finished.differences.cmp(&16), Ordering::Less);
     finished.other.switch_look(None).unwrap();
     assert!(
         finished.other == finished.plain,

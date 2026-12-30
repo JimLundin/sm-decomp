@@ -1,5 +1,5 @@
 use super::{body::Clips, map};
-use crate::assets::registry::{Registered, Registry};
+use crate::assets::registry::{Names, Registered, Registry};
 use player::appearance::{BodyLook, Figure, Hold, Step};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use serde::{Deserialize, Serialize};
@@ -7,24 +7,31 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use types::Facing;
 
-pub const FIGURES: Registry<Figure> = Registry::new(&[
-    Registered {
-        key: still_figure(Body::Upright, Facing::Right),
-        name: "samus.standing.right",
-    },
-    Registered {
-        key: still_figure(Body::Upright, Facing::Left),
-        name: "samus.standing.left",
-    },
-    Registered {
-        key: still_figure(Body::Crouched, Facing::Right),
-        name: "samus.crouching.right",
-    },
-    Registered {
-        key: still_figure(Body::Crouched, Facing::Left),
-        name: "samus.crouching.left",
-    },
-]);
+pub const FIGURES: Registry<Figure> = {
+    let registry = Registry::new(&[
+        Registered {
+            key: still_figure(Body::Upright, Facing::Right),
+            name: "samus.standing.right",
+        },
+        Registered {
+            key: still_figure(Body::Upright, Facing::Left),
+            name: "samus.standing.left",
+        },
+        Registered {
+            key: still_figure(Body::Crouched, Facing::Right),
+            name: "samus.crouching.right",
+        },
+        Registered {
+            key: still_figure(Body::Crouched, Facing::Left),
+            name: "samus.crouching.left",
+        },
+    ]);
+    assert!(
+        matches!(registry.names(), Names::Unique),
+        "duplicate registry name"
+    );
+    registry
+};
 
 const fn still_figure(body: Body, facing: Facing) -> Figure {
     Figure {
