@@ -185,8 +185,9 @@ integrator writes game code only of those four kinds. Where a model's output or 
 the wiring needs is missing, the integration returns a typed Unsupported and reports a finding,
 which goes back to a clean round through the observer. The `game-boundary` suite refuses a
 module added to game outside the platform and a decision added to a module outside it. Its
-ledger, `tools/ledgers/game_boundary.toml`, counts the decisions of each module there today and
-only shrinks.
+ledger, `tools/ledgers/game_boundary.toml`, counts the decisions of each module there today. A
+change that adds decisions rewrites the ledger in the same commit, so the rise is reviewed in its
+diff; it is taken only when the code is better for it.
 
 ## A round
 

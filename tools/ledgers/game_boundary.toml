@@ -1,4 +1,4 @@
-# The decisions of each module of game outside its platform; it only shrinks.
+# The decisions of each module of game outside its platform; a rise is reviewed in the diff.
 # `game-boundary --write` rewrites it from the working tree.
 
 ["crates/game/src/production.rs"]

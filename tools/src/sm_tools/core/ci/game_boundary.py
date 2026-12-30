@@ -17,8 +17,8 @@ USAGE: Final = "usage: game-boundary BASE|--write\n"
 LEDGER: Final = "tools/ledgers/game_boundary.toml"
 REWRITE: Final = "`game-boundary --write` rewrites the ledger"
 HEADER: Final = (
-    "# The decisions of each module of game outside its platform; it only"
-    " shrinks.\n# `game-boundary --write` rewrites it from the working tree.\n"
+    "# The decisions of each module of game outside its platform; a rise is"
+    " reviewed in the diff.\n# `game-boundary --write` rewrites it from the working tree.\n"
 )
 PLATFORM: Final = FrozenList((
     "lib.rs",
@@ -161,12 +161,10 @@ def against_ledger(
             return None
 
 
-def against_base(ledger_key: str, *, count: int, at_base: Ledger) -> str | None:
+def against_base(ledger_key: str, *, at_base: Ledger) -> str | None:
     match at_base.get(ledger_key):
         case None:
-            return f"game boundary: the ledger adds {ledger_key}, and it only shrinks. {FIX}"
-        case before if count > before:
-            return f"game boundary: the ledger lists {count} decisions in {ledger_key}, {before} at the base, and it only shrinks. {FIX}"
+            return f"game boundary: the ledger adds {ledger_key}, a module outside game's platform. {FIX}"
         case _:
             return None
 
@@ -188,8 +186,8 @@ def findings(
         if path not in found
     )
     shrunk = (
-        against_base(path, count=count, at_base=at_base)
-        for path, count in sorted(ledger.items())
+        against_base(path, at_base=at_base)
+        for path in sorted(ledger)
         if at_base is not None
     )
     return FrozenList(
