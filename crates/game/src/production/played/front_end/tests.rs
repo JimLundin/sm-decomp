@@ -153,9 +153,10 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     let lit = power_on(&state);
     assert_eq!(lit.screen, ScreenLight::Lit(Level::new(1).unwrap()));
     assert_eq!(lit.frames, FinishedFrames(1));
-    while power_on(&state).position != SOUND_LOADING {
+    for _ in 0..149 {
         let _ = step(&mut state, &mut clock, finished()).unwrap();
     }
+    assert_eq!(power_on(&state).position, SOUND_LOADING);
     let _ = step(&mut state, &mut clock, unfinished()).unwrap();
     let _ = step(&mut state, &mut clock, driver_ended()).unwrap();
     assert_eq!(power_on(&state).position, SETTLING);
