@@ -689,6 +689,12 @@ struct InventoryRow {
     value: u16,
 }
 
+impl InventoryRow {
+    const fn new(field: InventoryField, value: u16) -> Self {
+        Self { field, value }
+    }
+}
+
 fn recorded_actor(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let raw = |address| raw_word(wram, address, "intro actor entry");
     let quantity = Observation::quantity;
@@ -720,62 +726,23 @@ fn inventory_rows(actors: &Actors) -> Result<[InventoryRow; 14], Outcome> {
     let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
     let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
     Ok([
-        InventoryRow {
-            field: InventoryField::CurrentEnergy,
-            value: health.count,
-        },
-        InventoryRow {
-            field: InventoryField::EnergyCapacity,
-            value: health.capacity,
-        },
-        InventoryRow {
-            field: InventoryField::CurrentMissiles,
-            value: missiles.count,
-        },
-        InventoryRow {
-            field: InventoryField::MissileCapacity,
-            value: missiles.capacity,
-        },
-        InventoryRow {
-            field: InventoryField::SuperMissiles,
-            value: super_missiles.count,
-        },
-        InventoryRow {
-            field: InventoryField::SuperMissileCapacity,
-            value: super_missiles.capacity,
-        },
-        InventoryRow {
-            field: InventoryField::PowerBombs,
-            value: power_bombs.count,
-        },
-        InventoryRow {
-            field: InventoryField::PowerBombCapacity,
-            value: power_bombs.capacity,
-        },
-        InventoryRow {
-            field: InventoryField::ReserveEnergy,
-            value: reserves.count,
-        },
-        InventoryRow {
-            field: InventoryField::ReserveCapacity,
-            value: reserves.capacity,
-        },
-        InventoryRow {
-            field: InventoryField::OwnedItems,
-            value: owned_items,
-        },
-        InventoryRow {
-            field: InventoryField::EquippedItems,
-            value: equipped_items,
-        },
-        InventoryRow {
-            field: InventoryField::OwnedBeams,
-            value: owned_beams,
-        },
-        InventoryRow {
-            field: InventoryField::EquippedBeams,
-            value: equipped_beams,
-        },
+        InventoryRow::new(InventoryField::CurrentEnergy, health.count),
+        InventoryRow::new(InventoryField::EnergyCapacity, health.capacity),
+        InventoryRow::new(InventoryField::CurrentMissiles, missiles.count),
+        InventoryRow::new(InventoryField::MissileCapacity, missiles.capacity),
+        InventoryRow::new(InventoryField::SuperMissiles, super_missiles.count),
+        InventoryRow::new(
+            InventoryField::SuperMissileCapacity,
+            super_missiles.capacity,
+        ),
+        InventoryRow::new(InventoryField::PowerBombs, power_bombs.count),
+        InventoryRow::new(InventoryField::PowerBombCapacity, power_bombs.capacity),
+        InventoryRow::new(InventoryField::ReserveEnergy, reserves.count),
+        InventoryRow::new(InventoryField::ReserveCapacity, reserves.capacity),
+        InventoryRow::new(InventoryField::OwnedItems, owned_items),
+        InventoryRow::new(InventoryField::EquippedItems, equipped_items),
+        InventoryRow::new(InventoryField::OwnedBeams, owned_beams),
+        InventoryRow::new(InventoryField::EquippedBeams, equipped_beams),
     ])
 }
 

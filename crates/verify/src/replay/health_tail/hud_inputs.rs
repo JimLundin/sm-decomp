@@ -101,7 +101,7 @@ enum Refill {
 enum Drop {
     Nothing,
     Selection,
-    OneShotItemAlone,
+    OneShotItem,
 }
 
 #[derive(Deserialize)]
@@ -359,6 +359,6 @@ const fn dropped(drop: Drop) -> Dropped {
     match drop {
         Drop::Nothing => Dropped::Nothing,
         Drop::Selection => Dropped::Selection,
-        Drop::OneShotItemAlone => Dropped::OneShotItem,
+        Drop::OneShotItem => Dropped::OneShotItem,
     }
 }

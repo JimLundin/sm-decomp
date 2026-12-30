@@ -13,7 +13,8 @@ use crate::source::WramWord;
 use core::num::Wrapping;
 use game::production::played;
 use game::production::played::Inputs;
-use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
+use game::production::played::samus::{GetawayInputs, GetawayPass};
+use game::production::{AppearanceContent, MovementContent};
 use player::movement::{Getaway, TravelDistance};
 use types::Parts;
 
@@ -252,7 +253,7 @@ fn actual(
 }
 
 struct GetawayContent<'a> {
-    turn: TurnContent<'a>,
+    turn: player::PlayerContent<'a, MovementContent, AppearanceContent>,
     door_rules: actors::population::rules::Rules,
     door_program: &'a actors::door::DoorProgram,
 }
@@ -320,7 +321,7 @@ pub(crate) fn run(
     let movement_rules = player::movement::MovementRules::default();
     let appearance_rules = player::appearance::AppearanceRules::VANILLA;
     let content = GetawayContent {
-        turn: TurnContent {
+        turn: player::PlayerContent {
             movement: &movement.movement,
             appearance: &appearance.model,
             movement_rules: &movement_rules,

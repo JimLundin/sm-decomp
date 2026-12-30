@@ -90,14 +90,17 @@ use crate::replay::played::rows::{Playback, Replay};
 fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
     use crate::replay::result::Outcome;
 
-    #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-    struct Saved {
-        #[serde(skip_serializing_if = "Option::is_none", skip_deserializing)]
-        skipped: Option<u8>,
+    #[derive(Debug, PartialEq, serde::Deserialize)]
+    struct Saved;
+
+    impl serde::Serialize for Saved {
+        fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom("the write is refused"))
+        }
     }
 
     let empty = canonical::try_to_bytes(&()).unwrap();
-    let refused = Saved { skipped: None };
+    let refused = Saved;
     assert_eq!(canonical::from_bytes::<Saved>(&empty).unwrap(), refused);
     assert_eq!(
         super::flight::restored(&refused, 17, "test checkpoint", Ok),
