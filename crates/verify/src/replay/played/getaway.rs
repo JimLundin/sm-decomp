@@ -257,6 +257,51 @@ struct GetawayContent<'a> {
     door_program: &'a actors::door::DoorProgram,
 }
 
+struct Loaded {
+    movement: ordinary::Content,
+    movement_rules: player::movement::MovementRules,
+    appearance_rules: player::appearance::AppearanceRules,
+}
+
+impl Loaded {
+    fn content(&self) -> GetawayContent<'_> {
+        GetawayContent {
+            turn: TurnContent {
+                movement: &self.movement.movement,
+                appearance: &self.movement.appearance.model,
+                movement_rules: &self.movement_rules,
+                appearance_rules: &self.appearance_rules,
+            },
+            door_rules: self.movement.assets.rooms.actors.population_rules(),
+            door_program: &self.movement.assets.looks.door_program,
+        }
+    }
+}
+
+fn unarmed(wram: &[u8], start: u64) -> Result<(), Outcome> {
+    if movement::getaway(wram)? == Getaway::Idle {
+        Ok(())
+    } else {
+        Err(data_failure(Some(start), "getaway seed before arming"))
+    }
+}
+
+fn seeded_replay(
+    seed: oracle_record::FrameRecord,
+    cuts: core::ops::RangeInclusive<u64>,
+) -> Result<super::rows::Replay, Outcome> {
+    let controller = super::Controller::seeded(&seed.wram)?;
+    Ok(super::rows::Replay::new(super::rows::Playback::new(
+        seed, controller, cuts,
+    )))
+}
+
+fn saved_state(state: &player::State, prior: u64) -> Result<player::State, Outcome> {
+    let bytes =
+        canonical::try_to_bytes(state).map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
+    canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut: prior })
+}
+
 fn advance(
     state: &mut player::State,
     input: &Opportunity,
@@ -313,45 +358,23 @@ pub(crate) fn run(
     let lock = read_lock(sources)?;
     let mut inputs = open_rows(sources, &lock, &case.row)?;
     let mut records = open_rows(sources, &lock, &case.row)?;
-    let movement = ordinary::Content::load(&sources.rom)?;
-    let appearance = &movement.appearance;
-    let door_rules = movement.assets.rooms.actors.population_rules();
-    let program = &movement.assets.looks.door_program;
-    let movement_rules = player::movement::MovementRules::default();
-    let appearance_rules = player::appearance::AppearanceRules::VANILLA;
-    let content = GetawayContent {
-        turn: TurnContent {
-            movement: &movement.movement,
-            appearance: &appearance.model,
-            movement_rules: &movement_rules,
-            appearance_rules: &appearance_rules,
-        },
-        door_rules,
-        door_program: program,
+    let loaded = Loaded {
+        movement: ordinary::Content::load(&sources.rom)?,
+        movement_rules: player::movement::MovementRules::default(),
+        appearance_rules: player::appearance::AppearanceRules::VANILLA,
     };
+    let appearance = &loaded.movement.appearance;
+    let content = loaded.content();
     let seed = inputs.record(start)?;
     let mut state = samus::seed(&seed.wram, appearance)?;
-    if movement::getaway(&seed.wram)? == Getaway::Idle {
-        Ok(())
-    } else {
-        Err(data_failure(Some(start), "getaway seed before arming"))
-    }?;
+    unarmed(&seed.wram, start)?;
     let mut restored = runner::Continuations::new();
-    let controller = super::Controller::seeded(&seed.wram)?;
-    let mut replay = crate::replay::played::rows::Replay::new(super::rows::Playback::new(
-        seed,
-        controller,
-        start.saturating_add(1)..=case.end.cut_inclusive,
-    ));
+    let mut replay = seeded_replay(seed, start.saturating_add(1)..=case.end.cut_inclusive)?;
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut inputs, cut)?;
-        let prior = cut.saturating_sub(1);
-        let bytes = canonical::try_to_bytes(&state)
-            .map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
-        let saved =
-            canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut: prior })?;
-        let input = input(&turn.previous.wram, &movement)?;
-        let body = body_radius(&movement, &state)?;
+        let saved = saved_state(&state, cut.saturating_sub(1))?;
+        let input = input(&turn.previous.wram, &loaded.movement)?;
+        let body = body_radius(&loaded.movement, &state)?;
         let null = actual(&state, appearance, body)?;
         let publication = advance(&mut state, &input, &content, cut)?;
         let expected = expected(&records.record(cut)?.wram, appearance)?;
