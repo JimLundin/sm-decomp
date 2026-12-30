@@ -4,17 +4,17 @@ use render::colour_effects::ColourEffectsState;
 use scenes::explosion::state::ExplosionState;
 use scenes::explosion::{HandOn, StationState};
 use scenes::zebes::content::SubtitleChoice;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 use types::NamedStart;
 
 #[derive(Serialize, Deserialize)]
-struct Colours<Palette, Effects> {
+pub(crate) struct Colours<Palette, Effects> {
     palette: Palette,
     effects: Effects,
 }
 
 #[derive(Serialize, Deserialize)]
-struct StoredStation<Scene, Sprites, Palette, Effects> {
+pub(crate) struct StoredStation<Scene, Sprites, Palette, Effects> {
     scene: Scene,
     destination: NamedStart,
     health: player::health::State,
@@ -23,47 +23,60 @@ struct StoredStation<Scene, Sprites, Palette, Effects> {
     colours: Colours<Palette, Effects>,
 }
 
-pub(crate) fn serialize<S: Serializer>(
-    state: &StationState<player::health::State, Oam>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    let carried = &state.carried;
-    StoredStation {
-        scene: &state.scene,
-        destination: carried.destination,
-        health: carried.health,
-        subtitles: carried.subtitles,
-        oam: &carried.sprites,
-        colours: Colours {
-            palette: carried.palette.as_ref(),
-            effects: &state.places,
-        },
-    }
-    .serialize(serializer)
+#[derive(Serialize, Deserialize)]
+pub(crate) struct SavedState<Station> {
+    model: Station,
 }
 
-pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<StationState<player::health::State, Oam>, D::Error> {
-    let StoredStation {
-        scene,
-        destination,
-        health,
-        subtitles,
-        oam,
-        colours,
-    } = StoredStation::<ExplosionState, Oam, Palette, ColourEffectsState>::deserialize(
-        deserializer,
-    )?;
-    Ok(StationState {
-        scene,
-        carried: HandOn {
-            health,
-            subtitles,
-            palette: Box::new(colours.palette),
-            sprites: oam,
-            destination,
-        },
-        places: colours.effects,
-    })
+impl Serialize for crate::production::played::explosion::State {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let state = &self.model;
+        let carried = &state.carried;
+        SavedState {
+            model: StoredStation {
+                scene: &state.scene,
+                destination: carried.destination,
+                health: carried.health,
+                subtitles: carried.subtitles,
+                oam: &carried.sprites,
+                colours: Colours {
+                    palette: carried.palette.as_ref(),
+                    effects: &state.places,
+                },
+            },
+        }
+        .serialize(serializer)
+    }
+}
+
+impl From<SavedState<StoredStation<ExplosionState, Oam, Palette, ColourEffectsState>>>
+    for crate::production::played::explosion::State
+{
+    fn from(
+        SavedState {
+            model:
+                StoredStation {
+                    scene,
+                    destination,
+                    health,
+                    subtitles,
+                    oam,
+                    colours,
+                },
+        }: SavedState<StoredStation<ExplosionState, Oam, Palette, ColourEffectsState>>,
+    ) -> Self {
+        Self {
+            model: StationState {
+                scene,
+                carried: HandOn {
+                    health,
+                    subtitles,
+                    palette: Box::new(colours.palette),
+                    sprites: oam,
+                    destination,
+                },
+                places: colours.effects,
+            },
+        }
+    }
 }

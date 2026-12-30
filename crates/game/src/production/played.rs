@@ -109,7 +109,6 @@ pub struct Content {
     pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
     pub standing: Option<data::assets::samus::body::Standing>,
-    #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<Box<data::assets::RoomGraphics>>,
     pub jump_dust_art: Option<data::assets::samus::JumpDustArt>,
@@ -145,17 +144,6 @@ const fn admitted_population<
     population: A,
 ) -> play::ScheduledTurn<A> {
     play::ScheduledTurn::Admitted(population)
-}
-
-fn serialize_track<S: serde::Serializer>(
-    track: impl core::borrow::Borrow<Option<shaft::Track>>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    track
-        .borrow()
-        .as_ref()
-        .map(shaft::Track::as_slice)
-        .serialize(serializer)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

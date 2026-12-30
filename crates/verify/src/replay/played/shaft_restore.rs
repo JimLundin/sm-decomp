@@ -213,8 +213,14 @@ fn refuse_changed_rules(live: &Run, saved: &game::production::SavedProduction) {
 fn refuse_corrupt_cursor(live: &Run) {
     let current = live.view().unwrap();
     let mut corrupt = current.state.clone();
-    corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
-        live.played.content().shaft_track.as_ref().unwrap().len();
+    corrupt.station.escape_shaft.as_mut().unwrap().rotation.next = live
+        .played
+        .content()
+        .shaft_track
+        .as_ref()
+        .unwrap()
+        .samples()
+        .len();
     let live_saved = live
         .played
         .save(&game::production::RoomSnapshot {
