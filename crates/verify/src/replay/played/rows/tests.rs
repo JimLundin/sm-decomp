@@ -11,8 +11,8 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
     let frames = |id: &str| lock.row(&RowId(id.into())).unwrap().frames.count();
     let first = frames("chain-any-0003-DFD7");
     let second = frames("chain-any-0004-E021");
-    let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
-    let mut chain = super::Chain::new(&lock, root, "chain-any-0003-DFD7").unwrap();
+    let repository = super::super::test_repository_root();
+    let mut chain = super::Chain::new(&lock, &repository, "chain-any-0003-DFD7").unwrap();
     assert_eq!(
         chain.place(0).unwrap(),
         super::RowPosition { index: 0, local: 0 }
@@ -76,7 +76,8 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
         .unwrap()
         .frames
         .count();
-    let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
+    let repository = super::super::test_repository_root();
+    let root = repository.as_path();
     let mut chain = super::Chain::new(&lock, root, "any-ceres-arrival").unwrap();
     assert_eq!(
         chain.place(arrival).unwrap(),
@@ -138,7 +139,8 @@ fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
     use crate::lock::{Lock, RowId};
     use crate::replay::readers::record;
 
-    let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
+    let repository = super::super::test_repository_root();
+    let root = repository.as_path();
     let text = std::fs::read_to_string(root.join("scenarios/locks/lsnes.toml")).unwrap();
     let lock = Lock::parse(&text).unwrap();
     let opening = lock.row(&RowId("any-power-on".into())).unwrap();

@@ -7,7 +7,8 @@ struct Committed {
 }
 
 fn committed() -> Committed {
-    let root = std::path::Path::new(super::super::super::TEST_REPOSITORY_ROOT);
+    let repository = super::super::super::test_repository_root();
+    let root = repository.as_path();
     let text = std::fs::read_to_string(root.join(PATH)).unwrap();
     Committed {
         root: root.to_path_buf(),

@@ -2271,7 +2271,9 @@ fn comparison_failure(cut: u64, fault: CompareFault) -> Outcome {
 #[cfg(test)]
 mod saved_arrival;
 #[cfg(test)]
-const TEST_REPOSITORY_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+fn test_repository_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
 
 #[cfg(test)]
 struct RoomTurnCursor {
