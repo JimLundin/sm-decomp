@@ -167,9 +167,21 @@ pub struct CheckpointContent {
     bank: Arc<sound::MusicBank>,
 }
 
+#[derive(Serialize)]
+struct CheckpointIdentity<'content> {
+    scene: &'content Scene,
+    format: &'content Format,
+    bank: &'content Arc<sound::MusicBank>,
+}
+
 impl Serialize for CheckpointContent {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (&self.flight.scene, &self.format, &self.bank).serialize(serializer)
+        CheckpointIdentity {
+            scene: &self.flight.scene,
+            format: &self.format,
+            bank: &self.bank,
+        }
+        .serialize(serializer)
     }
 }
 
