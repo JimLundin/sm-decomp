@@ -380,7 +380,8 @@ fn compare_cartridge_strips(
                 .iter()
                 .copied()
                 .flat_map(u16::to_le_bytes)
-                .eq(rom_bytes.iter().copied()),
+                .collect::<Vec<_>>()
+                == rom_bytes,
             "published strip matches independent ROM source at fight cut {cut}"
         );
     }
