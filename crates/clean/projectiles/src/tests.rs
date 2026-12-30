@@ -946,10 +946,31 @@ fn beam_with_hold(radius: Pair<Radius>, flight_hold: FrameHold) -> PowerBeam {
         damage: Damage::new(TEST_DAMAGE).unwrap(),
         flying_clips: power_clips(),
         impact_clip: IMPACT,
-        clips: BTreeMap::from([
-            (POWER, invented_power_clip(radius, flight_hold)),
-            (IMPACT, impact),
-        ]),
+        clips: [
+            InventedClip {
+                id: POWER,
+                clip: invented_power_clip(radius, flight_hold),
+            },
+            InventedClip {
+                id: IMPACT,
+                clip: impact,
+            },
+        ]
+        .into_iter()
+        .try_fold(ClipLibrary::new(), with_invented_clip)
+        .expect("expected distinct invented clip ids"),
+    }
+}
+
+struct InventedClip {
+    id: ClipId,
+    clip: Clip,
+}
+
+fn with_invented_clip(mut clips: ClipLibrary, invented: InventedClip) -> Option<ClipLibrary> {
+    match clips.insert(invented.id, invented.clip) {
+        Some(_) => None,
+        None => Some(clips),
     }
 }
 
