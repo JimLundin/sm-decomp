@@ -99,7 +99,7 @@ pub fn take_population_turn(
     inputs: TurnInputs<'_>,
 ) -> Option<PopulationFrame> {
     let turns = ActorTurns {
-        inputs,
+        inputs: &inputs,
         presence: start.presence,
     };
     let StationTurn {
@@ -108,8 +108,8 @@ pub fn take_population_turn(
     } = actors.take_turns(
         &start,
         DoorRules {
-            rules: turns.inputs.rules,
-            program: turns.inputs.door_program,
+            rules: inputs.rules,
+            program: inputs.door_program,
         },
         |at, actor, _, hit| turns.answer(at, actor, hit),
     )?;
@@ -163,7 +163,7 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
 }
 
 struct ActorTurns<'a> {
-    inputs: TurnInputs<'a>,
+    inputs: &'a TurnInputs<'a>,
     presence: HerPresence,
 }
 
@@ -174,7 +174,7 @@ impl ActorTurns<'_> {
         actor: &mut StationActor,
         hit: Option<FrameHit>,
     ) -> Option<ActorTurn> {
-        let inputs = &self.inputs;
+        let inputs = self.inputs;
         let contact = match (self.presence, hit) {
             (HerPresence::InTheRoom, None) => inputs.contact.as_ref(),
             (HerPresence::InPassage, _) | (HerPresence::InTheRoom, Some(_)) => None,
