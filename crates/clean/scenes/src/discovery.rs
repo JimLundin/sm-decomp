@@ -14,7 +14,7 @@ pub use crate::cut::CutEnd;
 pub use crate::intro::{DiscoveryReply, DiscoveryRequest};
 pub use drawing::{DiscoveryDrawing, Figure, PictureGroup, Publication};
 pub use encounter::{Cut, DiscoveryReport, Encounter};
-pub use room::{DiscoveryRoom, RoomView};
+pub use room::RoomView;
 
 impl state::FlyingFragment {
     fn fragment_content(

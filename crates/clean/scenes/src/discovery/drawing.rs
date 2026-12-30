@@ -10,19 +10,19 @@ use crate::discovery::{egg, pulse};
 const DRAWING_GROUPS: usize = 2;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Publication<F> {
+pub enum Publication {
     Unpublished,
     Empty,
     Visible {
         scroll: Pair<i32>,
-        groups: [PictureGroup<F>; DRAWING_GROUPS],
+        groups: [PictureGroup; DRAWING_GROUPS],
     },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PictureGroup<F> {
+pub enum PictureGroup {
     Encounter(Vec<DiscoveryDrawing>),
-    Room(F),
+    Room,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

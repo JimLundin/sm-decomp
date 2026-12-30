@@ -7,7 +7,7 @@ use types::Pair;
 use crate::discovery::baby::{BabyCall, HatchRelease};
 use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};
 use crate::discovery::egg::{self, EggAdvance, EggTurn};
-use crate::discovery::room::{DiscoveryRoom, RoomView};
+use crate::discovery::room::RoomView;
 use crate::discovery::rules::Rules;
 use crate::discovery::scene::DiscoveryScene;
 use crate::discovery::{pulse, shell, slime};
@@ -19,15 +19,15 @@ pub struct Cut {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DiscoveryReport<F> {
+pub struct DiscoveryReport {
     pub state: DiscoveryState,
     pub sounds: Vec<EffectOffer>,
     pub reply: DiscoveryReply,
-    pub picture: Publication<F>,
+    pub picture: Publication,
 }
 
-impl<F> DiscoveryReport<F> {
-    const fn quiet(state: DiscoveryState, picture: Publication<F>) -> Self {
+impl DiscoveryReport {
+    const fn quiet(state: DiscoveryState, picture: Publication) -> Self {
         Self {
             state,
             sounds: Vec::new(),
@@ -52,12 +52,12 @@ impl Encounter {
         }
     }
 
-    pub fn step<R: DiscoveryRoom>(
+    pub fn step<Refusal>(
         &self,
         state: &DiscoveryState,
-        room: &mut R,
         Cut { request, end }: Cut,
-    ) -> Result<DiscoveryReport<R::Figures>, R::Error> {
+        room_turn: impl FnOnce() -> Result<RoomView, Refusal>,
+    ) -> Result<DiscoveryReport, Refusal> {
         let current =
             if request == Some(DiscoveryRequest::StartDiscovery) && state.egg == Egg::Absent {
                 self.placed()
@@ -65,7 +65,7 @@ impl Encounter {
                 state.clone()
             };
         let view = if end == CutEnd::Finished && Self::has_room_turn(&current) {
-            Some(room.turn()?)
+            Some(room_turn()?)
         } else {
             None
         };
@@ -82,7 +82,7 @@ impl Encounter {
             current.finished(self, centre)
         };
         Ok(DiscoveryReport {
-            picture: self.publish(&report.state, room, scroll),
+            picture: self.publish(&report.state, scroll),
             ..report
         })
     }
@@ -95,28 +95,16 @@ impl Encounter {
         )
     }
 
-    fn publish<R: DiscoveryRoom>(
-        &self,
-        state: &DiscoveryState,
-        room: &mut R,
-        scroll: Pair<i32>,
-    ) -> Publication<R::Figures> {
+    fn publish(&self, state: &DiscoveryState, scroll: Pair<i32>) -> Publication {
         match state.order {
             DiscoveryOrder::Hidden => Publication::Empty,
-            DiscoveryOrder::SceneFirst | DiscoveryOrder::SamusFirst => {
-                self.visible(state, room, scroll)
-            }
+            DiscoveryOrder::SceneFirst | DiscoveryOrder::SamusFirst => self.visible(state, scroll),
         }
     }
 
-    fn visible<R: DiscoveryRoom>(
-        &self,
-        state: &DiscoveryState,
-        room: &mut R,
-        scroll: Pair<i32>,
-    ) -> Publication<R::Figures> {
+    fn visible(&self, state: &DiscoveryState, scroll: Pair<i32>) -> Publication {
         let encounter = PictureGroup::Encounter(self.drawings(state));
-        let room_group = PictureGroup::Room(room.figures());
+        let room_group = PictureGroup::Room;
         let groups = if state.order == DiscoveryOrder::SceneFirst {
             [encounter, room_group]
         } else {
@@ -145,7 +133,7 @@ impl Encounter {
 }
 
 impl DiscoveryState {
-    fn finished<F>(mut self, encounter: &Encounter, samus: Pair<i32>) -> DiscoveryReport<F> {
+    fn finished(mut self, encounter: &Encounter, samus: Pair<i32>) -> DiscoveryReport {
         let FinishedFrame { reply, sounds } = self.finished_frame(encounter, samus);
         DiscoveryReport {
             state: self,

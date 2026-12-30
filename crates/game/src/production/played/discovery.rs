@@ -14,7 +14,7 @@ use scenes::discovery::scene::{
 };
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
-use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
+use scenes::discovery::{DiscoveryDrawing, Encounter, PictureGroup};
 use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
 use types::Pair;
@@ -59,13 +59,12 @@ impl Discovery {
         &self,
         state: &mut DiscoveryState,
         cut: Cut,
-        turn: impl FnMut() -> Result<RoomView, E>,
+        turn: impl FnOnce() -> Result<RoomView, E>,
     ) -> Result<Publication, E> {
-        let mut room = RoomTurn {
-            turn,
-            participation: Participation::Skipped,
-        };
-        let report = self.encounter.step(state, &mut room, cut)?;
+        let mut participation = Participation::Skipped;
+        let report = self
+            .encounter
+            .step(state, cut, || ran(&mut participation, turn))?;
         *state = report.state;
         let picture = match report.picture {
             scenes::discovery::Publication::Unpublished => None,
@@ -78,13 +77,13 @@ impl Discovery {
                         PictureGroup::Encounter(figures) => {
                             DrawGroup::Encounter(self.draw(figures, scroll))
                         }
-                        PictureGroup::Room(()) => DrawGroup::Room,
+                        PictureGroup::Room => DrawGroup::Room,
                     })
                     .collect(),
             }),
         };
         Ok(Publication {
-            room: room.participation,
+            room: participation,
             sounds: report.sounds,
             reply: report.reply,
             picture,
@@ -130,21 +129,12 @@ impl Discovery {
     }
 }
 
-struct RoomTurn<T> {
-    turn: T,
-    participation: Participation,
-}
-
-impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
-    type Error = E;
-    type Figures = ();
-
-    fn turn(&mut self) -> Result<RoomView, E> {
-        self.participation = Participation::Ran;
-        (self.turn)()
-    }
-
-    fn figures(&mut self) {}
+fn ran<E>(
+    participation: &mut Participation,
+    turn: impl FnOnce() -> Result<RoomView, E>,
+) -> Result<RoomView, E> {
+    *participation = Participation::Ran;
+    turn()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
