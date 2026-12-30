@@ -53,7 +53,7 @@ fn checked_warning_imports_from_the_cartridge() {
     );
     assert_eq!(art.foreground.len(), 8);
     let (end, rows) = art.english.cells.steps().split_last().unwrap();
-    assert!(end.eq(&Step::End), "the English cells do not end");
+    assert!(*end == Step::End, "the English cells do not end");
     assert_eq!(rows.len(), 58);
     let mut printed = 0;
     for (index, row) in rows.iter().enumerate() {
