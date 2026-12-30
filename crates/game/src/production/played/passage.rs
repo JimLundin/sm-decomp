@@ -808,7 +808,7 @@ const fn doors_inputs(turn: DoorsTurn<'_>) -> rooms::doors::Inputs<'_> {
         timer_running,
         doorway: None,
         escape: rooms::doors::EscapeContext::NoEscape,
-        groups: content.colour_groups,
+        groups: content.colour_groups.groups,
         music_reply: &passing.admitted.audio.music,
         room_music,
     }

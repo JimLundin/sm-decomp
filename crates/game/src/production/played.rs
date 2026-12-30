@@ -72,7 +72,7 @@ use passage::Passing;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
 use render::Palettes;
-use rooms::doors::{ColourGroup, Exports, StepParts};
+use rooms::doors::{Exports, StepParts};
 use serde::{Deserialize, Serialize};
 use types::suit::Suit;
 use types::{Buttons, Parity, Set};
@@ -123,8 +123,7 @@ pub struct Content {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
     pub samus_uploads: Option<Vec<data::assets::samus::TileUpload>>,
-    #[serde(with = "serde_big_array::BigArray")]
-    pub colour_groups: [ColourGroup; 256],
+    pub colour_groups: data::assets::hud::PassageColourGroups,
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub owner_sets: render::OwnerSets,

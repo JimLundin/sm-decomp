@@ -1,8 +1,8 @@
 use super::passage::Timing;
 use super::{
-    ColourGroup, Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing,
-    PictureSinks, Progress, RoomDisplay, RoomVideo, Rules, State, UnproducedInput, arrival, frame,
-    front_end, passage, station,
+    Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing, PictureSinks, Progress,
+    RoomDisplay, RoomVideo, Rules, State, UnproducedInput, arrival, frame, front_end, passage,
+    station,
 };
 use crate::production::FigureClip;
 use crate::production::RoomSnapshot;
@@ -506,7 +506,9 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         shaft_burst_art: None,
         movement: plain_movement(&poses),
         appearance: looping_appearance(poses, palettes),
-        colour_groups: repeat(ColourGroup::Other),
+        colour_groups: data::assets::hud::PassageColourGroups {
+            groups: repeat(rooms::doors::ColourGroup::Other),
+        },
         rooms,
         hud: hud_pictures(),
         opening_hud: None,

@@ -19,9 +19,17 @@ pub struct HudPictures {
     pub diagonal: Picture,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct PassageColourGroups {
+    #[serde(with = "serde_big_array::BigArray")]
+    pub groups: [ColourGroup; 256],
+}
+
 #[must_use]
-pub fn passage_colour_groups() -> [ColourGroup; render::PALETTE_SLOTS] {
-    std::array::from_fn(passage_colour_group)
+pub fn passage_colour_groups() -> PassageColourGroups {
+    PassageColourGroups {
+        groups: std::array::from_fn(passage_colour_group),
+    }
 }
 
 const fn passage_colour_group(index: usize) -> ColourGroup {
