@@ -63,11 +63,15 @@ fn shaft_to_flight(
     crate::replay::zebes::assert_admitted_picture(&sources.rom, &flight_seed);
 }
 
+fn platform_video(video: &mut Option<game::VideoState>) -> Option<&mut game::state::video::Video> {
+    match video {
+        Some(game::VideoState::Platform(platform)) => Some(platform),
+        Some(game::VideoState::Room(_)) | None => None,
+    }
+}
+
 fn copy_bg2_scroll(world: &mut game::State<OpeningMusicState>, room: &game::state::video::Video) {
-    let shaft_video = match world.video.as_mut().unwrap() {
-        game::VideoState::Platform(platform) => platform,
-        game::VideoState::Room(_) => panic!("shaft uses platform video"),
-    };
+    let shaft_video = platform_video(&mut world.video).expect("shaft uses platform video");
     shaft_video.committed.scroll[1] = room.committed.scroll[1];
     shaft_video.batch.registers.scroll[1] = room.batch.registers.scroll[1];
 }

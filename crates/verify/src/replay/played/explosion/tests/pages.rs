@@ -73,9 +73,9 @@ impl StandalonePages {
         let current = rows.record(cut).unwrap();
         let input = SceneFrame::Zebes(zebes::cadence(&current));
         let output = replayed_cut(&mut self.production, input);
-        let Some(Output::Zebes(zebes)) = output.escape() else {
-            panic!("standalone Zebes cut {cut}");
-        };
+        let found = zebes_output(output.escape());
+        assert_ne!(found, None, "standalone Zebes cut {cut}");
+        let zebes = found.expect("a standalone Zebes output");
         compared(
             cut,
             &zebes::expected(&self.previous, &current).unwrap().fields,
@@ -83,6 +83,13 @@ impl StandalonePages {
         )
         .unwrap();
         self.previous = current;
+    }
+}
+
+fn zebes_output(output: Option<&Output>) -> Option<&game::production::played::zebes::Output> {
+    match output {
+        Some(Output::Zebes(zebes)) => Some(zebes),
+        Some(Output::Blackout(_) | Output::Explosion(_) | Output::LandingSite) | None => None,
     }
 }
 
@@ -399,12 +406,20 @@ fn project_page(
     output: &game::production::ProductionOutputs,
     cut: u64,
 ) -> Vec<Observation> {
-    match output.escape() {
-        Some(Output::Explosion(out)) => page_writes(played, &out.pages).unwrap(),
-        Some(Output::Zebes(_)) => page_observations(played.video().unwrap().memory.vram.as_slice())
-            .unwrap()
-            .to_vec(),
-        _ => panic!("departure art cut {cut}"),
+    let projected = projected_page(played, output.escape());
+    assert_ne!(projected, None, "departure art cut {cut}");
+    projected.expect("a departure art page")
+}
+
+fn projected_page(played: &Production, output: Option<&Output>) -> Option<Vec<Observation>> {
+    match output {
+        Some(Output::Explosion(out)) => Some(page_writes(played, &out.pages).unwrap()),
+        Some(Output::Zebes(_)) => Some(
+            page_observations(played.video().unwrap().memory.vram.as_slice())
+                .unwrap()
+                .to_vec(),
+        ),
+        Some(Output::Blackout(_) | Output::LandingSite) | None => None,
     }
 }
 
@@ -462,9 +477,9 @@ impl PageChange {
     fn applied(&self, production: &Production, cut: u64) -> Production {
         let &Self { word, mask, field } = self;
         let mut world = production.world().clone();
-        let Some(game::VideoState::Platform(video)) = world.video.as_mut() else {
-            panic!("departure video at cut {cut}");
-        };
+        let found = super::platform_video(&mut world.video);
+        assert_ne!(found, None, "departure video at cut {cut}");
+        let video = found.expect("a departure platform video");
         let vram = video.memory.vram.as_mut_slice();
         assert_ne!(
             vram.get(word),
