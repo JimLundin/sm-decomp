@@ -79,7 +79,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         "song graph"
     );
     assert!(
-        imported.content.effects == observed.content.effects,
+        imported.content.effects == *observed.content.effects.by_cue(),
         "cue graphs"
     );
     assert!(

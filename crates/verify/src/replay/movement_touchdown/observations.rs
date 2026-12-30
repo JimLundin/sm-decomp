@@ -8,7 +8,6 @@ use player::movement::{TravelDistance, VerticalSpeed};
 use player::pose::Action;
 use serde::{Deserialize, Serialize};
 use sound::{CueAllowance, CueId, SenderProgress, SoundGroup};
-use std::collections::VecDeque;
 use std::num::Wrapping;
 use types::Fixed;
 use types::Heading;
@@ -26,12 +25,8 @@ fn speed_fp16(VerticalSpeed(speed): VerticalSpeed) -> i64 {
 }
 
 use super::super::{
-    audio::fixture_cue,
-    compare::Observation,
-    data_failure,
-    readers::ExpectedCut,
-    result::Outcome,
-    sender_offer::{self, RecordedProgress},
+    audio::fixture_cue, compare::Observation, data_failure, readers::ExpectedCut, result::Outcome,
+    sender_offer,
 };
 
 const CLIP: &str = "movement.touchdown.floor_clip";
@@ -89,16 +84,13 @@ pub(crate) struct Captured {
     body_after_fit_y_fp16: i64,
     accepted_floor: FloorResponseKind,
     pulled_speed_before_response_fp16: i64,
-    #[serde(deserialize_with = "fixture_cue::cue")]
-    cue: CueId,
+    cue: fixture_cue::Cue,
     group: SoundGroup,
     allowance: CueAllowance,
     touchdown_graphics: TouchdownGraphics,
     graphics_placement: GraphicsPlacement,
-    #[serde(deserialize_with = "fixture_cue::queue")]
-    contact_service_queue: VecDeque<CueId>,
-    #[serde(with = "RecordedProgress")]
-    contact_service_progress: SenderProgress,
+    contact_service_queue: fixture_cue::Queue,
+    contact_service_progress: fixture_cue::Progress,
     contact_service_master_ticks: u64,
     observed: Markers,
 }
@@ -139,7 +131,7 @@ impl Captured {
             OFFER,
             std::slice::from_ref(&ContactPublication {
                 index: 0,
-                cue: self.cue,
+                cue: self.cue.id(),
                 allowance: self.allowance,
             }),
         )?;
@@ -175,8 +167,8 @@ impl Captured {
                 < self.observed.clear_vertical_motion.master_ticks
             && self.observed.clear_vertical_motion.master_ticks < self.contact_service_master_ticks
             && fifo.service_master_ticks == self.contact_service_master_ticks
-            && fifo.queue == self.contact_service_queue
-            && fifo.progress == self.contact_service_progress
+            && fifo.queue == *self.contact_service_queue.cues()
+            && fifo.progress == SenderProgress::from(self.contact_service_progress)
     }
 
     fn fields(&self, fifo: &sender_offer::ContactFifo) -> Result<Vec<Observation>, Outcome> {

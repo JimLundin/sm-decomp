@@ -5,11 +5,11 @@ use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    CueId, EffectClip, EffectOffer, EffectWork, GroupState, MusicWaiting, Request,
-    ResidentMusicReply, SongState, SoundGroup, TrackContent,
+    CueId, EffectOffer, EffectWork, GroupState, MusicWaiting, Request, ResidentMusicReply,
+    SongState, SoundGroup, TrackContent,
 };
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 pub(crate) mod fixture_cue;
@@ -203,8 +203,7 @@ struct Presentation {
 struct Alias {
     group: u8,
     byte: u8,
-    #[serde(deserialize_with = "fixture_cue::cue")]
-    cue: CueId,
+    cue: fixture_cue::Cue,
 }
 
 #[derive(Deserialize)]
@@ -247,19 +246,8 @@ enum ReplayExtent {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ObservedGraph {
-    #[serde(deserialize_with = "effect_clips")]
-    pub effects: BTreeMap<CueId, EffectClip>,
+    pub effects: fixture_cue::Clips,
     pub tracks: Vec<TrackContent>,
-}
-
-fn effect_clips<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<BTreeMap<CueId, EffectClip>, D::Error> {
-    let clips = BTreeMap::<fixture_cue::Cue, EffectClip>::deserialize(deserializer)?;
-    Ok(clips
-        .into_iter()
-        .map(|(fixture_cue::Cue(cue), clip)| (cue, clip))
-        .collect())
 }
 
 #[derive(Deserialize)]
@@ -349,7 +337,7 @@ fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
         Request::Absent => Some(0),
         Request::Cue(cue) => aliases
             .iter()
-            .find(|alias| alias.cue == cue && group(alias.group).ok() == Some(line))
+            .find(|alias| alias.cue.id() == cue && group(alias.group).ok() == Some(line))
             .map(|alias| alias.byte),
     }
 }
@@ -358,11 +346,11 @@ fn is_alias_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
     aliases.len() == observed.len()
         && observed
             .iter()
-            .map(|alias| cue_name(alias.cue))
+            .map(|alias| cue_name(alias.cue.id()))
             .collect::<BTreeSet<&str>>()
             .len()
             == aliases.len()
-        && observed.iter().all(|expected| matches!(aliases.get(cue_name(expected.cue)),
+        && observed.iter().all(|expected| matches!(aliases.get(cue_name(expected.cue.id())),
                 Some(actual) if group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte))
 }
 
@@ -652,7 +640,7 @@ fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId,
     aliases
         .iter()
         .find(|alias| group(alias.group).ok() == Some(line) && alias.byte == byte)
-        .map(|alias| alias.cue)
+        .map(|alias| alias.cue.id())
         .ok_or(ProviderFault::Admission(AdmissionError::PresentationByte))
 }
 

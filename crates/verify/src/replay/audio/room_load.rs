@@ -85,7 +85,7 @@ pub(crate) struct Admitted {
 
 fn is_native_graph(bank: &data::assets::audio::ResidentAudio, tape: &InputTape) -> bool {
     bank.content.tracks == tape.content.tracks
-        && bank.content.effects == tape.content.effects
+        && bank.content.effects == *tape.content.effects.by_cue()
         && bank.music_reply == tape.seed.resident_music_reply
         && bank.echo_delay == tape.seed.song.mix.echo_delay
         && is_alias_match(&bank.aliases, &tape.aliases)
@@ -94,7 +94,7 @@ fn is_native_graph(bank: &data::assets::audio::ResidentAudio, tape: &InputTape) 
 
 fn is_routed(bank: &data::assets::audio::ResidentAudio, alias: &super::Alias) -> bool {
     matches!(
-        (super::group(alias.group), bank.content.effect_bank.queue(alias.cue)),
+        (super::group(alias.group), bank.content.effect_bank.queue(alias.cue.id())),
         (Ok(observed), Ok(admitted)) if observed == admitted
     )
 }

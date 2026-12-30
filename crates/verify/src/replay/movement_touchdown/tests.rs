@@ -1,6 +1,6 @@
 use super::super::index::Index;
 use super::{
-    AdmittedCase, CueId, Input, InputReader, Inputs, MovementInputs, OfferCurrent, OfferPermission,
+    AdmittedCase, Input, InputReader, Inputs, MovementInputs, OfferCurrent, OfferPermission,
     Outputs, Production, Sources, Sprite, admit, outputs,
 };
 use game::production::{
@@ -8,6 +8,7 @@ use game::production::{
     world::MovementWorld,
 };
 use player::appearance::TouchdownGraphics;
+use sound::CueId;
 
 fn admitted_windows() -> [AdmittedCase; 2] {
     let cases = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();

@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::num::NonZeroU8;
 use std::path::Path;
 
 use game::production::{AudioFrame, Bus, Production, audio};
@@ -57,7 +56,7 @@ impl OfferOrder {
             .filter(|offer| offer.cut == self.cut)
             .map(|offer| OrderedOffer {
                 group: offer.group,
-                cue: offer.cue,
+                cue: offer.cue.id(),
             })
             .eq(self.offers.iter().copied())
     }
@@ -158,8 +157,7 @@ struct NativeOffer {
     source_id: usize,
     cut: u64,
     group: SoundGroup,
-    #[serde(deserialize_with = "fixture_cue::cue")]
-    cue: CueId,
+    cue: fixture_cue::Cue,
     allowance: CueAllowance,
     permission: OfferPermission,
     prefetch_master_ticks: u64,
@@ -189,10 +187,8 @@ struct Seed {
     boundary: StartBoundary,
     cut: Option<u64>,
     service: Service,
-    #[serde(deserialize_with = "fixture_cue::queue")]
-    queue: VecDeque<CueId>,
-    #[serde(with = "RecordedProgress")]
-    progress: SenderProgress,
+    queue: fixture_cue::Queue,
+    progress: fixture_cue::Progress,
 }
 
 #[derive(Deserialize)]
@@ -208,21 +204,8 @@ struct Fifo {
     _boundary: FifoBoundary,
     group_service_id: u64,
     master_ticks: u64,
-    #[serde(deserialize_with = "fixture_cue::queue")]
-    queue: VecDeque<CueId>,
-    #[serde(with = "RecordedProgress")]
-    progress: SenderProgress,
-}
-
-#[derive(Deserialize)]
-#[serde(remote = "SenderProgress")]
-pub(super) enum RecordedProgress {
-    Ready,
-    AwaitCue(#[serde(deserialize_with = "fixture_cue::cue")] CueId),
-    ClearDelay(NonZeroU8),
-    AwaitClear,
-    ResetDelay(NonZeroU8),
-    AwaitInterruptedClear,
+    queue: fixture_cue::Queue,
+    progress: fixture_cue::Progress,
 }
 
 impl NativeOffer {
@@ -455,13 +438,13 @@ fn native(
     Ok(Window {
         group: offer.group,
         work: Vec::from([EffectWork::SampledOffer {
-            offer: EffectOffer::usual(offer.cue),
+            offer: EffectOffer::usual(offer.cue.id()),
             current: offer.checked_current(cut)?,
         }]),
         seed: offer.seed.decode(cut)?,
-        expected: observations(&fifo.queue, &fifo.progress)?,
+        expected: observations(fifo.queue.cues(), &SenderProgress::from(fifo.progress))?,
         observed_offer: Some(ObservedOffer {
-            cue: offer.cue,
+            cue: offer.cue.id(),
             allowance: offer.allowance,
             permission: offer.permission,
         }),
@@ -471,9 +454,9 @@ fn native(
 impl Seed {
     fn decode(self, cut: u64) -> Result<SenderState, Outcome> {
         Ok(SenderState {
-            queue: CueQueue::try_from(self.queue)
+            queue: CueQueue::try_from(self.queue.into_cues())
                 .map_err(|_| data_failure(Some(cut), "sender seed queue length"))?,
-            progress: self.progress,
+            progress: self.progress.into(),
         })
     }
 }
@@ -538,8 +521,8 @@ pub(crate) fn contact_fifo(
     Ok(ContactFifo {
         ingress_prefetch: offer.prefetch_master_ticks,
         service_master_ticks: fifo.master_ticks,
-        queue: fifo.queue,
-        progress: fifo.progress,
+        queue: fifo.queue.into_cues(),
+        progress: fifo.progress.into(),
     })
 }
 

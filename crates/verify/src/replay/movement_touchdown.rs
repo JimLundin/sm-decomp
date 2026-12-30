@@ -1,5 +1,5 @@
 use flow::modes::OpeningMusicState;
-use std::{collections::VecDeque, path::PathBuf};
+use std::path::PathBuf;
 
 use game::production::{
     Bus, Content, MovementFrame, MovementInputs, Production, Rules, System,
@@ -9,7 +9,7 @@ use game::production::{
 use player::appearance::Figure;
 use player::pose::{Action, Sprite};
 use serde::Deserialize;
-use sound::{CueId, EffectBank, OfferCurrent, OfferPermission, SenderProgress};
+use sound::{EffectBank, OfferCurrent, OfferPermission, SenderProgress};
 use std::num::Wrapping;
 use types::{Buttons, Facing, Hitbox, Pair, button};
 
@@ -21,7 +21,7 @@ use super::{
     movement, production_failure,
     readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record},
     result::Outcome,
-    sender_offer::{self, RecordedProgress},
+    sender_offer,
 };
 use crate::source;
 
@@ -97,10 +97,8 @@ struct Borrowed {
     movement_entry_downward_speed_fp16: u32,
     cinematic_active: movement::MovementCinematic,
     contact_offer_permission: OfferPermission,
-    #[serde(deserialize_with = "fixture_cue::queue")]
-    contact_seed_queue: VecDeque<CueId>,
-    #[serde(with = "RecordedProgress")]
-    contact_seed_progress: SenderProgress,
+    contact_seed_queue: fixture_cue::Queue,
+    contact_seed_progress: fixture_cue::Progress,
     contact_seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],
 }
@@ -282,8 +280,8 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || first.roster_slot >= 32
         || second.roster_slot >= 32
         || first.roster_slot == second.roster_slot
-        || owned_contact.seed.queue.cues() != &observed.contact_seed_queue
-        || owned_contact.seed.progress != observed.contact_seed_progress
+        || owned_contact.seed.queue.cues() != observed.contact_seed_queue.cues()
+        || owned_contact.seed.progress != SenderProgress::from(observed.contact_seed_progress)
         || observed.contact_offer_permission != OfferPermission::Enabled
         || owned_contact.current.permission() != observed.contact_offer_permission
     {
