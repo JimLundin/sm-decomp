@@ -359,7 +359,7 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
         run.played.content(),
     )
     .unwrap();
-    run.edit_room(|RoomSnapshot { room: state, .. }| state.station = station);
+    run.edit_room(|RoomSnapshot { room: state, .. }| state.place_station(station));
     assert_eq!(run.view().unwrap().state.station, carried.station);
     play_span(&mut run, &mut rows, stopped, 1158..=1261).unwrap();
     let flying = rows.record(1261).unwrap();

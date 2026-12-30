@@ -118,6 +118,13 @@ pub enum Fault {
 }
 
 impl State {
+    pub const fn leave(&mut self) {
+        self.scene = scenes::zebes::ZebesState {
+            stage: scenes::zebes::ZebesStage::Leaving,
+            ..self.scene
+        };
+    }
+
     #[must_use]
     pub fn start(seed: SceneSeed, destination: NamedStart) -> Self {
         Self {

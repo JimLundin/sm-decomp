@@ -2,7 +2,6 @@ use super::super::{Continuation, seeded};
 use crate::replay::{played, result::Outcome};
 use game::production::flight_admission::RoomGoal;
 use game::production::flight_admission::{self, CheckpointContent};
-use game::production::played::flight::Stage;
 use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
 use game::state::video::{NmiBatch, Video, VideoMemory};
 use render::{Colour, Palette, RowColours, SeenColours, TileColours, light::ScreenLight};
@@ -74,7 +73,7 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
 fn arrival_seed(seed: Continuation, goal: RoomGoal) -> Continuation {
     let owners = seed.owners;
     let mut journey = owners.journey;
-    journey.stage = Stage::Arrival(ScreenLight::FULL);
+    journey.arrive_in(ScreenLight::FULL);
     Continuation {
         owners: flight_admission::Continuation {
             journey,
