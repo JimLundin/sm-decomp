@@ -2,13 +2,11 @@
 
 mod screens_intro_fixture;
 
-use core::convert::Infallible;
 use scenes::intro::state::{FightVisibility, IntroStage};
 use scenes::intro::{
-    DiscoveryPicture, EncounterReplies, Installation, IntroCutEvent, IntroInstallation,
-    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, PreparedFrame,
-    RoomContributions, Rules, SamusTurn, ScriptContext, discovery_picture_clear, encounter_parity,
-    take_cut,
+    DiscoveryPicture, EncounterReplies, Installation, IntroCutEvent, IntroRoomTurn,
+    IntroRoomTurned, PreparedFrame, RoomContributions, Rules, SamusTurn, ScriptContext,
+    discovery_picture_clear, encounter_parity, take_cut,
 };
 use screens_intro_fixture::{discovery_cut, empty_content, returning_from_discovery};
 use types::Parity;
@@ -18,21 +16,10 @@ struct CountedDiscovery {
     turns: Vec<IntroRoomTurn>,
 }
 
-impl IntroRoomPlay for CountedDiscovery {
-    type Picture = ();
-    type Refusal = Infallible;
-
-    fn install(&mut self, _request: IntroInstallation) -> Installation {
-        Installation::Accepted
-    }
-
-    fn turn(
-        &mut self,
-        turn: IntroRoomTurn,
-        _context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, Self::Refusal> {
+impl CountedDiscovery {
+    fn turn(&mut self, turn: IntroRoomTurn) -> IntroRoomTurned<()> {
         self.turns.push(turn);
-        Ok(IntroRoomTurned {
+        IntroRoomTurned {
             replies: EncounterReplies::QUIET,
             sounds: Vec::new(),
             picture: RoomContributions {
@@ -40,7 +27,7 @@ impl IntroRoomPlay for CountedDiscovery {
                 samus: (),
                 shots: (),
             },
-        })
+        }
     }
 }
 
@@ -64,7 +51,9 @@ fn published(dissolve: u16) -> PublishedCut {
         rules: Rules::REFERENCE,
     };
     let mut room = CountedDiscovery::default();
-    let events = take_cut(&mut state, &discovery_cut(), script, &mut room);
+    let events = take_cut(&mut state, &discovery_cut(), script)
+        .install(|_| Installation::Accepted)
+        .turn(|turn, _| Some(room.turn(turn)));
     let frame = events
         .into_iter()
         .find_map(published_frame)

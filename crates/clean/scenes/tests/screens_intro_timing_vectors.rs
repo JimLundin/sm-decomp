@@ -14,8 +14,8 @@ use scenes::intro::state::{
 use scenes::intro::{
     AdvancePress, CutPermissions, DissolveSets, EncounterReplies, HandOn, HeldFrame, Installation,
     IntroContent, IntroCut, IntroCutEvent, IntroEntered, IntroEvent, IntroInstallation,
-    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroSample,
-    IntroTiming, IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, Publication,
+    IntroReport, IntroRoomContext, IntroRoomTurn, IntroRoomTurned, IntroSample, IntroTiming,
+    IntroWork, LENT_EQUIPMENT, Language, Letter, Offer, PreparedFrame, Publication,
     RoomContributions, RoomPicture, Rules, SamusTurn, Script, ScriptContext, Shows, Step, enter,
     take_cut,
 };
@@ -403,10 +403,7 @@ const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
     }
 }
 
-impl IntroRoomPlay for Room {
-    type Picture = Drawn;
-    type Refusal = IntroRoom;
-
+impl Room {
     fn install(&mut self, request: IntroInstallation) -> Installation {
         self.calls.push(Call::Install(request));
         if self.answer == Installation::Accepted {
@@ -419,7 +416,7 @@ impl IntroRoomPlay for Room {
         &mut self,
         turn: IntroRoomTurn,
         context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<Self::Picture>, Self::Refusal> {
+    ) -> Option<IntroRoomTurned<Drawn>> {
         let call = Call::Turn(turned_room(turn));
         self.calls.push(call);
         if self.installed != Some(turned_room(turn)) {
@@ -430,9 +427,9 @@ impl IntroRoomPlay for Room {
             events: context.report.events.clone(),
         });
         if self.turns == Installation::Refused {
-            Err(turned_room(turn))
+            None
         } else {
-            Ok(IntroRoomTurned {
+            Some(IntroRoomTurned {
                 replies: EncounterReplies::QUIET,
                 sounds: self.sounds.iter().map(|sound| sound.offer).collect(),
                 picture: RoomContributions {
@@ -949,7 +946,9 @@ impl Run {
             frame_count: self.frame_count,
         };
         let taken = CutTaken {
-            events: take_cut(&mut self.state, &offered, script, &mut self.room),
+            events: take_cut(&mut self.state, &offered, script)
+                .install(|request| self.room.install(request))
+                .turn(|turn, context| self.room.turn(turn, context)),
             calls: core::mem::take(&mut self.room.calls),
         };
         taken.check_calls(failures, &cut.expect);
@@ -1529,7 +1528,9 @@ impl FightTurn {
             content: &content,
             rules: Rules::REFERENCE,
         };
-        self.events = take_cut(&mut self.state, &cut, script, &mut self.room);
+        self.events = take_cut(&mut self.state, &cut, script)
+            .install(|request| self.room.install(request))
+            .turn(|turn, context| self.room.turn(turn, context));
     }
 }
 

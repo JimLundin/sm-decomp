@@ -142,8 +142,9 @@ impl PlayingIntro {
                 content: &context.content.intro,
                 rules: context.rules.intro,
             },
-            &mut recipient,
-        );
+        )
+        .install(|request| recipient.install(request))
+        .turn(|turn, room| recipient.turn(turn, room));
         intro_fault(recipient.fault)?;
         Ok(events)
     }
@@ -415,10 +416,7 @@ impl Receiver<'_> {
     }
 }
 
-impl scenes::intro::IntroRoomPlay for Receiver<'_> {
-    type Picture = Picture;
-    type Refusal = intro::Fault;
-
+impl Receiver<'_> {
     fn install(
         &mut self,
         request: scenes::intro::IntroInstallation,
@@ -441,17 +439,14 @@ impl scenes::intro::IntroRoomPlay for Receiver<'_> {
         &mut self,
         work: scenes::intro::IntroRoomTurn,
         context: scenes::intro::IntroRoomContext<'_>,
-    ) -> Result<scenes::intro::IntroRoomTurned<Picture>, Self::Refusal> {
+    ) -> Option<scenes::intro::IntroRoomTurned<Picture>> {
         let result = match work {
             scenes::intro::IntroRoomTurn::Fight { samus, encounter } => {
                 self.fight(samus, encounter, &context)
             }
             scenes::intro::IntroRoomTurn::Discovery => self.discovery(&context),
         };
-        if let Err(fault) = result {
-            self.fault = Some(fault);
-        }
-        result
+        result.map_err(|fault| self.fault = Some(fault)).ok()
     }
 }
 

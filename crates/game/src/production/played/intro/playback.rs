@@ -6,9 +6,9 @@ use flow::modes::{
 };
 use scenes::intro::state::{IntroRoom, IntroStage};
 use scenes::intro::{
-    CutPermissions, Installation, IntroContent, IntroCut, IntroCutEvent, IntroInstallation,
-    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
-    IntroWork, Offer, Publication, RoomContributions, Rules, ScriptContext, take_cut,
+    CutPermissions, Installation, IntroContent, IntroCut, IntroCutEvent, IntroReport,
+    IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer, Publication, RoomContributions,
+    Rules, ScriptContext, take_cut,
 };
 use scenes::menu::FrameEnd;
 use serde::{Deserialize, Serialize};
@@ -126,8 +126,9 @@ impl Playback<OpeningMusicState> {
                     content: script.content,
                     rules: script.rules,
                 },
-                &mut cut.turn.receiver(),
-            );
+            )
+            .install(|_| Installation::Accepted)
+            .turn(|turn, _| cut.turn.receiver().turn(turn));
             let report = IntroOpeningReport::from_events(&events, timing_state.publication());
             completed = Some(receipt(events, &mut timing_state.work)?);
             Ok(OpeningWorkReport::Intro(report))
@@ -209,33 +210,17 @@ impl ScriptTurn {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FightTurnRefusal {
-    OutOfScope,
-}
-
-impl IntroRoomPlay for FightInput {
-    type Picture = ();
-    type Refusal = FightTurnRefusal;
-
-    fn install(&mut self, _: IntroInstallation) -> Installation {
-        Installation::Accepted
-    }
-
-    fn turn(
-        &mut self,
-        turn: IntroRoomTurn,
-        _: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, FightTurnRefusal> {
-        let replies = match (*self, turn) {
-            (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
+impl FightInput {
+    fn turn(self, turn: IntroRoomTurn) -> Option<IntroRoomTurned<()>> {
+        let replies = match (self, turn) {
+            (Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Some(EncounterReplies {
                 fight,
                 ..EncounterReplies::QUIET
             }),
-            (Self::ScopedScene(replies), _) => Ok(replies),
-            _ => Err(FightTurnRefusal::OutOfScope),
+            (Self::ScopedScene(replies), _) => Some(replies),
+            _ => None,
         }?;
-        Ok(IntroRoomTurned {
+        Some(IntroRoomTurned {
             replies,
             sounds: Vec::new(),
             picture: RoomContributions {

@@ -17,9 +17,8 @@ use scenes::file_select::{
 use scenes::flight::Completion;
 use scenes::intro::state::{IntroStage, IntroState};
 use scenes::intro::{
-    self, AdvancePress, CutPermissions, DissolveSets, Installation, IntroContent, IntroCut,
-    IntroCutEvent, IntroInstallation, IntroRoomContext, IntroRoomPlay, IntroRoomTurn,
-    IntroRoomTurned, IntroTiming, Offer, Publication, ScriptContext,
+    self, AdvancePress, CutPermissions, DissolveSets, IntroContent, IntroCut, IntroCutEvent,
+    IntroTiming, Offer, Publication, ScriptContext,
 };
 use scenes::menu::FrameEnd;
 use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
@@ -904,7 +903,9 @@ impl StagedIntro {
             content: &content,
             rules: intro::Rules::REFERENCE,
         };
-        self.events = intro::take_cut(&mut self.timing, &input, script, &mut NoRoom);
+        self.events = intro::take_cut(&mut self.timing, &input, script)
+            .install(|_| panic!("scene-only work has no room"))
+            .turn(|_, _| panic!("scene-only work has no room"));
         OpeningWorkReport::Intro(IntroOpeningReport::from_events(
             &self.events,
             self.timing.publication(),
@@ -946,24 +947,5 @@ fn content() -> IntroContent {
             x: core::num::Wrapping(0),
             y: core::num::Wrapping(0),
         },
-    }
-}
-
-struct NoRoom;
-
-impl IntroRoomPlay for NoRoom {
-    type Picture = ();
-    type Refusal = core::convert::Infallible;
-
-    fn install(&mut self, _request: IntroInstallation) -> Installation {
-        panic!("scene-only work has no room")
-    }
-
-    fn turn(
-        &mut self,
-        _turn: IntroRoomTurn,
-        _context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<()>, Self::Refusal> {
-        panic!("scene-only work has no room")
     }
 }

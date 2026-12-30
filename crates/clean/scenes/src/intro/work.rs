@@ -238,19 +238,6 @@ pub struct IntroRoomContext<'a> {
     pub report: &'a IntroReport,
 }
 
-pub trait IntroRoomPlay {
-    type Picture;
-    type Refusal;
-
-    fn install(&mut self, request: IntroInstallation) -> Installation;
-
-    fn turn(
-        &mut self,
-        turn: IntroRoomTurn,
-        context: IntroRoomContext<'_>,
-    ) -> Result<IntroRoomTurned<Self::Picture>, Self::Refusal>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IntroCutEvent<Picture> {
     Sampled {
@@ -269,30 +256,89 @@ pub enum IntroCutEvent<Picture> {
     Published(Box<PreparedFrame<Picture>>),
 }
 
-pub fn take_cut<Room: IntroRoomPlay>(
-    state: &mut IntroTiming<Room::Picture>,
-    cut: &IntroCut,
-    script: ScriptContext<'_>,
-    room: &mut Room,
-) -> Vec<IntroCutEvent<Room::Picture>> {
+pub fn take_cut<'cut, Picture>(
+    state: &'cut mut IntroTiming<Picture>,
+    cut: &'cut IntroCut,
+    script: ScriptContext<'cut>,
+) -> CutInstallation<'cut, Picture> {
     let mut run = CutRun {
         content: script.content,
         rules: script.rules,
         events: Vec::new(),
     };
-    if cut.permissions.new_work.is_offered() && matches!(state.work, IntroWork::AtRest) {
-        run.begin_work(state, cut, room);
+    let started =
+        if cut.permissions.new_work.is_offered() && matches!(state.work, IntroWork::AtRest) {
+            run.begin_work(state, cut)
+        } else {
+            None
+        };
+    CutInstallation {
+        taking: CutTaking { state, cut, run },
+        started,
     }
-    if cut.permissions.scene_work_end.is_offered() {
-        run.end_scene_work(state);
+}
+
+struct CutTaking<'cut, Picture> {
+    state: &'cut mut IntroTiming<Picture>,
+    cut: &'cut IntroCut,
+    run: CutRun<'cut, Picture>,
+}
+
+#[must_use]
+pub struct CutInstallation<'cut, Picture> {
+    taking: CutTaking<'cut, Picture>,
+    started: Option<IntroRoom>,
+}
+
+impl<'cut, Picture> CutInstallation<'cut, Picture> {
+    pub fn install(
+        self,
+        room: impl FnOnce(IntroInstallation) -> Installation,
+    ) -> CutRoomTurn<'cut, Picture> {
+        let Self {
+            taking:
+                CutTaking {
+                    state,
+                    cut,
+                    mut run,
+                },
+            started,
+        } = self;
+        if let Some(room_started) = started {
+            run.install(state, room_started, room);
+        }
+        if cut.permissions.scene_work_end.is_offered() {
+            run.end_scene_work(state);
+        }
+        CutRoomTurn {
+            taking: CutTaking { state, cut, run },
+        }
     }
-    if cut.permissions.room_advance.is_offered() {
-        run.advance_room(state, cut, room);
+}
+
+#[must_use]
+pub struct CutRoomTurn<'cut, Picture> {
+    taking: CutTaking<'cut, Picture>,
+}
+
+impl<Picture> CutRoomTurn<'_, Picture> {
+    pub fn turn(
+        self,
+        room: impl FnOnce(IntroRoomTurn, IntroRoomContext<'_>) -> Option<IntroRoomTurned<Picture>>,
+    ) -> Vec<IntroCutEvent<Picture>> {
+        let CutTaking {
+            state,
+            cut,
+            mut run,
+        } = self.taking;
+        if cut.permissions.room_advance.is_offered() {
+            run.advance_room(state, cut, room);
+        }
+        if cut.permissions.publication.is_offered() {
+            run.publish(state);
+        }
+        run.events
     }
-    if cut.permissions.publication.is_offered() {
-        run.publish(state);
-    }
-    run.events
 }
 
 struct CutRun<'cut, Picture> {
@@ -309,12 +355,11 @@ impl<Picture> CutRun<'_, Picture> {
         }
     }
 
-    fn begin_work<Room: IntroRoomPlay<Picture = Picture>>(
+    fn begin_work(
         &mut self,
         state: &mut IntroTiming<Picture>,
         cut: &IntroCut,
-        room: &mut Room,
-    ) {
+    ) -> Option<IntroRoom> {
         let sample = IntroSample {
             pressed: cut.pressed,
             music: cut.music.clone(),
@@ -337,12 +382,11 @@ impl<Picture> CutRun<'_, Picture> {
             Delivered::NOTHING,
             Delivered::before_scene_end(&frame.stage_step, kind),
         );
-        if let Some(started) = find_room_transition(&frame.stage_step, RoomTransition::Install) {
-            self.install(state, started, room);
-        }
+        let started = find_room_transition(&frame.stage_step, RoomTransition::Install);
         let needed = find_room_transition(&frame.stage_step, RoomTransition::FinalTurn)
             .or_else(|| state.scene.stage.room());
         state.await_work(IntroWork::held(needed, kind, frame, sample));
+        started
     }
 
     fn sampled(&mut self, sample: &IntroSample) {
@@ -372,13 +416,13 @@ impl<Picture> CutRun<'_, Picture> {
         }
     }
 
-    fn install<Room: IntroRoomPlay<Picture = Picture>>(
+    fn install(
         &mut self,
         state: &mut IntroTiming<Picture>,
         started: IntroRoom,
-        room: &mut Room,
+        room: impl FnOnce(IntroInstallation) -> Installation,
     ) {
-        match room.install(IntroInstallation::starting(started, &state.scene)) {
+        match room(IntroInstallation::starting(started, &state.scene)) {
             Installation::Accepted => {
                 state.install_room(started);
                 self.events.push(IntroCutEvent::Installed(started));
@@ -390,11 +434,11 @@ impl<Picture> CutRun<'_, Picture> {
         }
     }
 
-    fn advance_room<Room: IntroRoomPlay<Picture = Picture>>(
+    fn advance_room(
         &mut self,
         state: &mut IntroTiming<Picture>,
         cut: &IntroCut,
-        room: &mut Room,
+        room: impl FnOnce(IntroRoomTurn, IntroRoomContext<'_>) -> Option<IntroRoomTurned<Picture>>,
     ) {
         let IntroWork::AwaitingRoom {
             room: needed,
@@ -410,7 +454,7 @@ impl<Picture> CutRun<'_, Picture> {
                 scene: &state.scene,
                 report: &frame.stage_step,
             };
-            match room.turn(turn, context).ok() {
+            match room(turn, context) {
                 Some(turned) => self.complete_room_turn(state, turn, turned),
                 None => self.events.push(IntroCutEvent::RoomRefused(needed)),
             }

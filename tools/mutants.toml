@@ -1126,9 +1126,9 @@ name = "intro-finishes-without-encounter-reply"
 rule = "screens-intro/PageTwoBegins"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro/playback.rs"
-before = '''(Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
+before = '''(Self::Scoped(fight), IntroRoomTurn::Fight { .. }) => Some(EncounterReplies {
                 fight,'''
-after = '''(Self::Scoped(_), IntroRoomTurn::Fight { .. }) => Ok(EncounterReplies {
+after = '''(Self::Scoped(_), IntroRoomTurn::Fight { .. }) => Some(EncounterReplies {
                 fight: scenes::intro::FightReply::Fighting,'''
 case = "intro/flashback-from-page-one"
 
@@ -1796,8 +1796,9 @@ before = '''let events = scenes::intro::take_cut(
                 content: &context.content.intro,
                 rules: context.rules.intro,
             },
-            &mut recipient,
-        );'''
+        )
+        .install(|request| recipient.install(request))
+        .turn(|turn, room| recipient.turn(turn, room));'''
 after = '''let mut replay = work.timing.clone();
         let events = scenes::intro::take_cut(
             &mut work.timing,
@@ -1806,8 +1807,9 @@ after = '''let mut replay = work.timing.clone();
                 content: &context.content.intro,
                 rules: context.rules.intro,
             },
-            &mut recipient,
-        );
+        )
+        .install(|request| recipient.install(request))
+        .turn(|turn, room| recipient.turn(turn, room));
         if work.timing.room == Some(scenes::intro::state::IntroRoom::Fight)
             && matches!(work.timing.work, IntroWork::AwaitingPublication(_))
         {
@@ -1815,8 +1817,9 @@ after = '''let mut replay = work.timing.clone();
                 &mut replay,
                 cut,
                 ScriptContext { content: &context.content.intro, rules: context.rules.intro },
-                &mut recipient,
-            );
+            )
+            .install(|request| recipient.install(request))
+            .turn(|turn, room| recipient.turn(turn, room));
         }'''
 case = "any-power-on/0-2474"
 
