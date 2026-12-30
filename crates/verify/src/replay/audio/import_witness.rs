@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use super::{AudioPacket, is_alias_match, load};
+use super::{AudioPacket, load, observed_aliases};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, SeedFile};
 use data::assets::audio::{Instrument, ResidentAudio, SampleId};
@@ -90,7 +90,10 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         imported.echo_delay == observed.seed.song.mix.echo_delay,
         "the imported echo delay matches the resident song"
     );
-    assert!(is_alias_match(&imported.aliases, &observed.aliases));
+    assert!(
+        observed_aliases(&observed.aliases).as_ref() == Some(&imported.aliases),
+        "the imported cue aliases match the resident aliases"
+    );
     check_resources(&imported, &packet);
 }
 

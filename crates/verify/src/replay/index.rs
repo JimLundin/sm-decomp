@@ -762,12 +762,14 @@ impl Case {
     }
 
     const fn is_cut_admitted(&self) -> bool {
-        let Some(cut) = self.expectations.output_cut else {
-            return true;
-        };
-        matches!(self.first_cut(), Some(first) if cut >= first)
-            && cut <= self.end.cut_inclusive
-            && !self.expectations.outputs.is_empty()
+        match self.expectations.output_cut {
+            None => true,
+            Some(cut) => {
+                matches!(self.first_cut(), Some(first) if cut >= first)
+                    && cut <= self.end.cut_inclusive
+                    && !self.expectations.outputs.is_empty()
+            }
+        }
     }
 
     fn is_start_admitted(&self) -> bool {

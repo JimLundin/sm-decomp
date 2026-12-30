@@ -66,7 +66,11 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         "hidden vent attributes do not change the visible draw"
     );
 
-    slot_mut(&mut mutated, visible).x ^= 1;
+    let visible_entry = slot_mut(&mut mutated, visible);
+    *visible_entry = OamEntry {
+        x: visible_entry.x ^ 1,
+        ..*visible_entry
+    };
     let difference = visible_difference();
     assert_eq!(compare(&mutated).map(|_| ()), difference);
 
@@ -78,8 +82,11 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
 fn hidden_changed(video: &RoomVideo, hidden: usize) -> RoomVideo {
     let mut mutated = video.clone();
     let hidden_entry = slot_mut(&mut mutated, hidden);
-    hidden_entry.tile ^= 1;
-    hidden_entry.attributes ^= 0x0e;
+    *hidden_entry = OamEntry {
+        tile: hidden_entry.tile ^ 1,
+        attributes: hidden_entry.attributes ^ 0x0e,
+        ..*hidden_entry
+    };
     mutated
 }
 
@@ -120,8 +127,7 @@ fn contested_video(video: &RoomVideo, visible: usize, first_free: usize) -> Room
     let objects = &mut contested.video.memory.oam;
     let y = objects.low.get(visible).expect("the visible vent slot").y;
     for (slot, entry) in objects.low.iter_mut().enumerate().skip(first_free) {
-        entry.x = 0;
-        entry.y = y;
+        *entry = OamEntry { x: 0, y, ..*entry };
         objects
             .high
             .get_mut(slot / 4)

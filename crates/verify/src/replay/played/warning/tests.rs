@@ -158,11 +158,13 @@ fn check_clock_mutations(
     );
 
     let mut misplaced = live.clone();
-    misplaced
+    let first_byte = misplaced
         .clock_picture
         .published
         .first_mut()
-        .expect("a published clock sprite")[0] ^= 1;
+        .and_then(|sprite| sprite.first_mut())
+        .expect("a published clock sprite");
+    *first_byte ^= 1;
     assert_eq!(
         check(&misplaced),
         Err(difference(1610, "ridley.warning.clock.published"))

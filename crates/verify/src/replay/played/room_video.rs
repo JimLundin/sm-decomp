@@ -166,7 +166,14 @@ fn residue_fields(
     turn: &super::rows::Turn,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut with_residue = turn.clone();
-    with_residue.current.ppu.dma[1][2] ^= 1;
+    let residue = with_residue
+        .current
+        .ppu
+        .dma
+        .get_mut(1)
+        .and_then(|channel| channel.get_mut(2))
+        .expect("DMA channel 1 byte 2");
+    *residue ^= 1;
     with_residue.fields(run)
 }
 
@@ -177,7 +184,11 @@ fn with_changed_beam(run: super::Run) -> super::Run {
     let graphics = changed.graphics.as_mut().unwrap();
     let data::assets::art::TileSheet(beam) = &mut graphics.beam;
     let data::assets::art::Tile(rows) = beam.first_mut().expect("a beam tile");
-    rows[0][0] ^= 1;
+    let first_byte = rows
+        .first_mut()
+        .and_then(|row| row.first_mut())
+        .expect("a beam tile row");
+    *first_byte ^= 1;
     let played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
     let snapshot = RoomAdmission::into_room(run.production).unwrap();
     let production = played.admit(snapshot).unwrap();

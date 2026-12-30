@@ -9,6 +9,7 @@ use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, fixed};
 
 const VERTICAL_FRACTION: u16 = 0x0da8;
+pub(crate) const FIELDS: usize = 9;
 
 fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
     WramWord {
@@ -244,7 +245,7 @@ struct CameraReading {
 }
 
 impl CameraReading {
-    fn observations(self) -> [Observation; 9] {
+    fn observations(self) -> [Observation; FIELDS] {
         let VerticalFraction(vertical) = self.vertical_fraction;
         [
             quantity("camera.view.x.pixel", self.view.x.pixel),
@@ -265,6 +266,10 @@ fn quantity(name: &str, value: u16) -> Observation {
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+    reading(wram).map(Vec::from)
+}
+
+pub(crate) fn reading(wram: &[u8]) -> Result<[Observation; FIELDS], Outcome> {
     let recorded = CameraReading {
         view: Pair {
             x: AxisReading::recorded(wram, VIEW_X)?,
@@ -276,7 +281,7 @@ pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
         },
         vertical_fraction: VerticalFraction(word(wram, VERTICAL_FRACTION)?),
     };
-    Ok(Vec::from(recorded.observations()))
+    Ok(recorded.observations())
 }
 
 pub(crate) fn initial(state: &Camera) -> Vec<Observation> {
