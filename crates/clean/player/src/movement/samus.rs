@@ -18,7 +18,7 @@ use core::num::Wrapping;
 use types::motion::{Ascent, MotionOutputs, PlacementY, Travel, TurnsRound};
 use types::suit::Suit;
 use types::{Buttons, Cell, Facing, Fixed, Hit, InsideTouch, Item, Parts, Position, ReachedTouch};
-use types::{Set, Touch, World, ZERO, button::SHOOT};
+use types::{Radius, Set, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Choices {
@@ -284,7 +284,10 @@ impl Samus {
         self.pose.facing == Facing::Screen && f.elevator.is_moving()
     }
 
-    pub(crate) fn bounds<W: World>(&self, t: &mut MovementTurn<W>) -> Bounds {
+    pub(crate) fn bounds<W: World, B: FnMut(Pose) -> Radius>(
+        &self,
+        t: &mut MovementTurn<W, B>,
+    ) -> Bounds {
         Bounds {
             at: self.position,
             r: t.radius(self.pose),

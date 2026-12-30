@@ -67,7 +67,6 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         Facing::Right,
     );
     let mut samus = made.samus;
-    let mut body = narrow_body;
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -81,13 +80,15 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         animation_ends: None,
         elevator: player::movement::ElevatorMotion::Held,
         parity: Parity::Even,
-        cannon_heading: &no_cannon_heading,
     };
     let rules = MovementRules::default();
     let moves = samus.moves(player::movement::MovementTurn::new(
-        &frame, &mut body, room, &rules,
+        &frame,
+        narrow_body,
+        room,
+        &rules,
     ))?;
-    Ok(samus.react(moves, None)?)
+    Ok(samus.react(moves, None, no_cannon_heading)?)
 }
 
 #[test]

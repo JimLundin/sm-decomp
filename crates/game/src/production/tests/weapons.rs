@@ -600,7 +600,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
         update: &input,
         release: projectiles::MissileRelease::Allowed,
         world: &refused_world,
-        contact: &contact_after_refusal,
+        contact: projectiles::EncounterContact::Inactive,
     };
     let attempt = intro_missile_scope::Input {
         turn: Some(turn),
@@ -615,7 +615,6 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let retry = intro_missile_scope::Input {
         turn: Some(intro_missile_scope::Turn {
             world: &good_world,
-            contact: &no_contact,
             ..turn
         }),
         ..attempt
@@ -626,14 +625,6 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     assert_eq!(production.state(), restored.state());
     assert_point_contact(output.projectiles);
     assert_missile_spent(&production);
-}
-
-fn contact_after_refusal(_: &[projectiles::MissileCandidate]) -> Option<projectiles::ShotSlot> {
-    panic!("encounter contact after refused terrain")
-}
-
-const fn no_contact(_: &[projectiles::MissileCandidate]) -> Option<projectiles::ShotSlot> {
-    None
 }
 
 const REACTIVE_WORLD: ProductionFault =
