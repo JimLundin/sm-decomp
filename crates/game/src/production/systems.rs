@@ -1074,14 +1074,16 @@ impl FrameWork<'_> {
         missing: ProductionFault,
     ) -> Result<appearance::FrameOutputs, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
-        let state = self.world.appearance.as_mut().ok_or(wrong)?;
+        let state = self.world.appearance.ok_or(wrong)?;
         let content = self.appearance.take().ok_or(wrong)?;
         let frame = borrowed.appearance.ok_or(missing)?;
         let model = player::appearance::AppearanceModel {
             content,
             rules: &self.rules.appearance,
         };
-        animation::play(state, &model, frame).map_err(ProductionFault::Appearance)
+        let updated = animation::play(state, &model, frame).map_err(ProductionFault::Appearance)?;
+        self.world.hold_appearance(updated.after);
+        Ok(updated.outputs)
     }
 
     fn camera_bus(&mut self, borrowed: Borrowed<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
