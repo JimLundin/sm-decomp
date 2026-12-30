@@ -206,6 +206,12 @@ fn apply_impact(
 }
 
 impl Actors {
+    pub fn enter_room(&mut self, room: intro_rooms::State<Box<projectiles::State>>, missiles: u16) {
+        self.rooms = Some(room);
+        self.entry.hold_missiles(missiles);
+        self.battle = None;
+    }
+
     #[must_use]
     pub const fn cannon_protection(&self) -> u16 {
         self.cannon.protection

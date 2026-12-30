@@ -731,14 +731,14 @@ fn seed_page_two(
     let screens = screens_mut(state).expect("intro front end");
     let intro = intro_mut(screens).expect("intro playing");
     let appearance = crate::replay::appearance::Content::load(&sources.rom).unwrap();
-    intro.scene = scenes.page_two_seed(seed).unwrap();
-    intro.actors.rooms = Some(game::production::played::intro_rooms::State::new(
-        intro_rooms::actor(&seed.wram, &appearance).unwrap(),
-        None,
-    ));
-    intro.actors.entry.supplies.ammunition[types::supplies::Ammo::Missiles].count =
-        super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap();
-    intro.actors.battle = None;
+    intro.resume_at(
+        scenes.page_two_seed(seed).unwrap(),
+        game::production::played::intro_rooms::State::new(
+            intro_rooms::actor(&seed.wram, &appearance).unwrap(),
+            None,
+        ),
+        super::word(&seed.wram, super::source::SAMUS_MISSILES).unwrap(),
+    );
 }
 
 fn checked_discovery_room(
