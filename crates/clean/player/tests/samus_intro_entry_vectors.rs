@@ -8,7 +8,7 @@ use enum_map::EnumMap;
 use player::intro_entry::state::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
-use player::intro_entry::{IntroEntryRules, IntroEntryState, IntroInput, receive};
+use player::intro_entry::{IntroEntryRules, IntroEntryState, IntroInput};
 use serde::Deserialize;
 use types::options::{Settings, SpecialSetting};
 use types::save_files::{Binding, Control, ControlBindings};
@@ -258,11 +258,7 @@ fn blank_state() -> IntroEntryState {
             energy: blank.energy,
         },
     };
-    let creation = receive(
-        &mut state,
-        &IntroEntryRules::reference(),
-        IntroInput::File(blank),
-    );
+    let creation = state.receive(&IntroEntryRules::reference(), IntroInput::File(blank));
     assert_eq!(creation, None, "a file creates nothing");
     state
 }
@@ -395,16 +391,12 @@ fn run(vector: &Vector, start: IntroEntryState) -> EntryResult {
     let mut state = restored(start, &vector.before);
     let rules = rules(vector);
     let fitting = match (vector.event, &vector.input) {
-        (Event::File, Some(Input::File(input))) => Some(receive(
-            &mut state,
-            &rules,
-            IntroInput::File(file(&input.file)),
-        )),
-        (Event::Lend | Event::Return, Some(Input::Change(input))) => Some(receive(
-            &mut state,
-            &rules,
-            IntroInput::Change(change(input)),
-        )),
+        (Event::File, Some(Input::File(input))) => {
+            Some(state.receive(&rules, IntroInput::File(file(&input.file))))
+        }
+        (Event::Lend | Event::Return, Some(Input::Change(input))) => {
+            Some(state.receive(&rules, IntroInput::Change(change(input))))
+        }
         (Event::Hold, None) => Some(None),
         _ => None,
     };
@@ -527,11 +519,7 @@ fn the_state_round_trips_through_serde() {
         },
         map: ControlMapChoice::Default,
     };
-    let creation = receive(
-        &mut state,
-        &IntroEntryRules::reference(),
-        IntroInput::Change(lend),
-    );
+    let creation = state.receive(&IntroEntryRules::reference(), IntroInput::Change(lend));
     assert_ne!(creation, None, "the lend creates her");
     let text = toml::to_string(&state).unwrap();
     let back: IntroEntryState = toml::from_str(&text).unwrap();

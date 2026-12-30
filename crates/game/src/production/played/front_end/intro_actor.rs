@@ -228,8 +228,7 @@ impl Actors {
             controls: file.controls,
             samus: Presence::Waiting { energy: 0 },
         };
-        let _: Option<_> = player::intro_entry::receive(
-            &mut entry,
+        let _: Option<_> = entry.receive(
             &player::intro_entry::IntroEntryRules::reference(),
             IntroInput::File(intro_file),
         );
@@ -285,8 +284,7 @@ impl Actors {
 
     pub(in crate::production) fn equip(&mut self, change: EquipmentChange) -> Result<(), Fault> {
         let mut entry = self.entry;
-        let creation = player::intro_entry::receive(
-            &mut entry,
+        let creation = entry.receive(
             &player::intro_entry::IntroEntryRules::reference(),
             IntroInput::Change(change),
         );
