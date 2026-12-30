@@ -345,20 +345,20 @@ fn hold(frames: u8) -> Hold {
     Hold::new(frames).expect("expected a hold of 1 to 127 frames")
 }
 
-impl Clips {
-    fn content<'a>(
-        &'a self,
-        movement: &'a Floor,
-        rules: &'a MovementRules,
-    ) -> PlayerContent<'a, Floor, Self> {
-        PlayerContent {
-            movement,
-            appearance: self,
-            movement_rules: rules,
-            appearance_rules: &AppearanceRules::VANILLA,
-        }
+fn player_content<'a>(
+    clips: &'a Clips,
+    movement: &'a Floor,
+    rules: &'a MovementRules,
+) -> PlayerContent<'a, Floor, Clips> {
+    PlayerContent {
+        movement,
+        appearance: clips,
+        movement_rules: rules,
+        appearance_rules: &AppearanceRules::VANILLA,
     }
+}
 
+impl Clips {
     fn of(clip: Option<Clip>) -> Self {
         let pace = Pace(Vec::from([hold(3), hold(3)]));
         Self::new(
@@ -452,7 +452,7 @@ fn reported(state: &State, early: Position, completed: Position) -> PlayerReport
     let report = Player {
         state,
         world: &floor.world(),
-        content: clips.content(&floor, &rules),
+        content: player_content(&clips, &floor, &rules),
     }
     .turn(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
     .expect("expected her turn on open floor");
@@ -555,7 +555,7 @@ fn check_refused_turn(row: &Constructed) {
             turn: Player {
                 state: &state,
                 world: &world,
-                content: clips.content(&floor, &rules),
+                content: player_content(&clips, &floor, &rules),
             },
             player_turns,
         },
@@ -590,7 +590,7 @@ fn check_real_turn(map: EarlyMiniMap) {
     let expected = Player {
         state: &state,
         world: &world,
-        content: clips.content(&floor, &rules),
+        content: player_content(&clips, &floor, &rules),
     }
     .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
     .unwrap();
@@ -600,7 +600,7 @@ fn check_real_turn(map: EarlyMiniMap) {
             turn: Player {
                 state: &state,
                 world: &world,
-                content: clips.content(&floor, &rules),
+                content: player_content(&clips, &floor, &rules),
             },
             player_turns,
         },
@@ -763,7 +763,7 @@ fn spin_turn(floor: &Floor, inputs: &PlayerFrame) -> PlayerReport {
     Player {
         state: &state,
         world: &floor.world(),
-        content: clips.content(floor, &rules),
+        content: player_content(&clips, floor, &rules),
     }
     .turn(inputs, BoostSound::Observed(SoundsWaiting::NONE))
     .unwrap()
@@ -860,7 +860,7 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
         player: Player {
             state: &state,
             world: &world,
-            content: clips.content(&floor, &rules),
+            content: player_content(&clips, &floor, &rules),
         },
         map: EarlyMiniMap::Absent,
     };
