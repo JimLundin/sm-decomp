@@ -690,7 +690,10 @@ fn advance_appearance(
     advanced(
         production.advance(FrameInput {
             borrowed: Borrowed {
-                appearance: Some((&input, appearance::sounds_waiting(&pair.prior.wram)?)),
+                appearance: Some(game::production::ObservedAppearance {
+                    frame: &input,
+                    waiting: appearance::sounds_waiting(&pair.prior.wram)?,
+                }),
                 ..Borrowed::default()
             },
         }),

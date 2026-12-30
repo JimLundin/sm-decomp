@@ -94,8 +94,8 @@ impl RoomCells {
         content: &RoomContent,
     ) -> Vec<Result<LocatedDoorContact, DoorRefusal>> {
         self.iter_cells()
-            .filter(|(_, cell)| cell.kind == CellKind::Door)
-            .map(|(at, cell)| LocatedDoorContact::of(at, cell, content))
+            .filter(|placed| placed.cell.kind == CellKind::Door)
+            .map(|placed| LocatedDoorContact::of(placed.at, placed.cell, content))
             .collect()
     }
 

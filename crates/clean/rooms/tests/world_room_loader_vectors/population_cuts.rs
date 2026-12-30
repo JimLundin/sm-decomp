@@ -512,7 +512,7 @@ fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
     let vents: Vec<VentWait> = placed
         .actors
         .occupied()
-        .filter_map(|(_, actor)| match actor {
+        .filter_map(|occupied| match occupied.occupant {
             StationActor::Room(RoomActor::Vent(vent)) => Some(VentWait {
                 position: vent.position,
                 phase: vent.phase,

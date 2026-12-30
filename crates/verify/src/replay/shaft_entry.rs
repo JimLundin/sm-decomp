@@ -532,7 +532,7 @@ fn live_grid(
 ) -> Result<Vec<u8>, Outcome> {
     let packed = cells
         .iter_cells()
-        .map(|(at, cell)| live_cell(state, slopes, at, cell))
+        .map(|placed| live_cell(state, slopes, placed.at, placed.cell))
         .collect::<Result<Vec<[u8; 3]>, Outcome>>()?;
     Ok(Vec::from_iter(
         u16::from(cells.width())

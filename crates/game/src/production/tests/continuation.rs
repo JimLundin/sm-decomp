@@ -165,10 +165,19 @@ fn camera_frame(frame: camera::Frame<'_>) -> AdvanceInput<'_> {
     }
 }
 
+fn quiet_appearance(
+    frame: &player::appearance::AppearanceFrame,
+) -> crate::production::ObservedAppearance<'_> {
+    crate::production::ObservedAppearance {
+        frame,
+        waiting: sound::SoundsWaiting::new(0).unwrap(),
+    }
+}
+
 fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput<'_> {
     FrameInput {
         borrowed: Borrowed {
-            appearance: Some((frame, sound::SoundsWaiting::new(0).unwrap())),
+            appearance: Some(quiet_appearance(frame)),
             ..Borrowed::default()
         },
     }
@@ -372,7 +381,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let room = camera_room();
     let camera_frame = stopped_camera(camera, &room);
     let borrowed = Borrowed {
-        appearance: Some((&frame, sound::SoundsWaiting::new(0).unwrap())),
+        appearance: Some(quiet_appearance(&frame)),
         camera: Some(camera_frame),
         ..Borrowed::default()
     };

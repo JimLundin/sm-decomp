@@ -49,6 +49,21 @@ impl<T> Turned<T> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Occupied<'slots, T> {
+    pub slot: Slot,
+    pub occupant: &'slots T,
+}
+
+impl<'slots, T> Occupied<'slots, T> {
+    fn at(index: usize, occupant: &'slots T) -> Option<Self> {
+        Some(Self {
+            slot: Slot(u8::try_from(index).ok()?),
+            occupant,
+        })
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slots<T, const N: usize> {
     family: Family,
@@ -101,11 +116,11 @@ impl<T, const N: usize> Slots<T, N> {
         self.places.iter().filter(|place| place.is_none()).count()
     }
 
-    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
+    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, T>> {
         self.places
             .iter()
             .enumerate()
-            .filter_map(|(index, place)| Some((Slot(u8::try_from(index).ok()?), place.as_ref()?)))
+            .filter_map(|(index, place)| Occupied::at(index, place.as_ref()?))
     }
 
     pub fn place(&mut self, arrivals: Vec<T>) {
@@ -122,7 +137,7 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
-        let scheduled: Vec<Slot> = self.occupied().map(|(slot, _)| slot).collect();
+        let scheduled: Vec<Slot> = self.occupied().map(|occupied| occupied.slot).collect();
         let visits: Vec<Slot> = match self.family.turns {
             TurnOrder::Ascending => scheduled,
             TurnOrder::Descending => scheduled.into_iter().rev().collect(),

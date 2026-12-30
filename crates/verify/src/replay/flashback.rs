@@ -77,12 +77,18 @@ fn flashback_production(art: data::assets::flashback::Scene) -> Result<Productio
     .map_err(|_| data_failure(None, "flashback production admission"))
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct Projection<'inputs> {
+    pub(crate) inputs: &'inputs Inputs,
+    pub(crate) cut: u64,
+}
+
 pub(crate) fn actual(
     production: &Production,
     output: &Publication,
-    projection: Option<(&Inputs, u64)>,
+    projection: Option<Projection<'_>>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let cut = projection.map(|(_, cut)| cut);
+    let cut = projection.map(|projected| projected.cut);
     let Some(ModeState::Intro(IntroState::Flashback(state))) = production.world().mode.as_ref()
     else {
         return Err(data_failure(cut, "flashback owned scope"));
@@ -108,14 +114,14 @@ pub(crate) fn actual(
 
 fn flash_colours(
     output: &Publication,
-    projection: Option<(&Inputs, u64)>,
+    projection: Option<Projection<'_>>,
 ) -> Result<Option<Observation>, Outcome> {
     match (
         output.effects.and_then(|effects| effects.palette),
         projection,
     ) {
-        (Some(flash), Some((inputs, scene_cut))) => Ok(inputs
-            .reached_colours(scene_cut)?
+        (Some(flash), Some(Projection { inputs, cut })) => Ok(inputs
+            .reached_colours(cut)?
             .map(|reached| reached.produced(&flashed(flash), colours::FIELD))),
         (None, _) | (Some(_), None) => Ok(None),
     }

@@ -462,7 +462,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let actual = video.memory.cgram.map(game::state::video::CgramWord::bits);
     assert_eq!(shown(&sample.cgram), render::Colour::BLACK);
     assert_eq!(shown(&actual), shown(&sample.cgram));
-    let target = run.view()?.state.palette.target.0.get(slot).copied();
+    let target = run.view()?.state.palette.target.get(slot);
     let unchanged = replaced_word(&actual, slot, target.expect("sampled colour slot").bits());
     assert_ne!(shown(&unchanged), shown(&actual));
     Ok(())

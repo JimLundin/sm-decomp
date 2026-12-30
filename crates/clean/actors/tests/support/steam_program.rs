@@ -450,7 +450,7 @@ impl Room {
         assert_ne!(
             self.actors
                 .mounted_vents()
-                .find(|&(slot, _)| slot == self.at),
+                .find(|vent| vent.slot == self.at),
             None
         );
         let place = point(replacement.anchor);

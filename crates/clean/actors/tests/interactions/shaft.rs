@@ -15,8 +15,9 @@ use actors::shaft::picture::{
     PreScrollView, RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
 };
-use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
-use actors::slots::Slot;
+use actors::shaft::{
+    ActorDrawVisit, ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing, VentPicture,
+};
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
 use actors::vent::{
@@ -26,8 +27,8 @@ use enum_map::EnumMap;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
-    SpriteLook, SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteLook,
+    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -573,12 +574,13 @@ fn resolve_vents(
         .unwrap()
         .vents
         .into_iter()
-        .map(|vent| vent_contribution(vent.slot, &vent.request))
+        .map(|picture| vent_contribution(&picture))
         .collect()
 }
 
-fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution<Picture, Picture> {
-    let figure = request
+fn vent_contribution(picture: &VentPicture) -> ShaftContribution<Picture, Picture> {
+    let figure = picture
+        .request
         .figure
         .pieces()
         .first()
@@ -587,10 +589,10 @@ fn vent_contribution(at: Slot, request: &SpriteDrawRequest) -> ShaftContribution
         .picture
         .get();
     ShaftContribution::Sprite {
-        order: ShaftPictureOrder::Vent(at),
+        order: ShaftPictureOrder::Vent(picture.slot),
         draw: Picture {
             figure: FigureId(figure),
-            place: request.place,
+            place: picture.request.place,
         },
     }
 }

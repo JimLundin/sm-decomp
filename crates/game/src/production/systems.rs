@@ -87,13 +87,16 @@ impl Default for Rules {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ObservedAppearance<'a> {
+    pub frame: &'a player::appearance::AppearanceFrame,
+    pub waiting: sound::SoundsWaiting,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
     pub movement_audio: MovementAudioWork<'a>,
-    pub appearance: Option<(
-        &'a player::appearance::AppearanceFrame,
-        sound::SoundsWaiting,
-    )>,
+    pub appearance: Option<ObservedAppearance<'a>>,
     pub camera: Option<camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
     pub projectiles: Option<ProjectileFrame<'a>>,

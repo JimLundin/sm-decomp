@@ -295,7 +295,14 @@ impl ActualReader {
                 Self::Flashback,
                 InputReader::Flashback(flashback_inputs),
                 SceneOutputs::Flashback(output),
-            ) => super::flashback::actual(production, &output, Some((flashback_inputs, cut))),
+            ) => super::flashback::actual(
+                production,
+                &output,
+                Some(super::flashback::Projection {
+                    inputs: flashback_inputs,
+                    cut,
+                }),
+            ),
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
                 super::playback::actual(production, output)
             }

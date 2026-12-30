@@ -44,8 +44,8 @@ pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
     AudioFrame, Borrowed, Bus, Content, FrameInput, MovementAudioWork, MovementFrame,
-    ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame,
-    SceneOutputs, Selection, System,
+    ObservedAppearance, ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent,
+    SceneFrame, SceneOutputs, Selection, System,
 };
 
 pub use systems::{

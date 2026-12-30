@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use actors::slots::{Family, Placement, Slots, TurnOrder, Turned};
+use actors::slots::{Family, Occupied, Placement, Slots, TurnOrder, Turned};
 use serde::Deserialize;
 
 const SPEC: &str = include_str!("../../../../docs/behaviours/enemy/actor-slots.md");
@@ -260,10 +260,15 @@ fn occupied_slots_are_listed_in_ascending_order() {
     pool.place(Vec::from(["top", "middle"]));
     let listed: Vec<Listed> = pool
         .occupied()
-        .map(|(slot, &name)| Listed {
-            slot: slot.ordinal(),
-            name: name.to_owned(),
-        })
+        .map(
+            |Occupied {
+                 slot,
+                 occupant: &name,
+             }| Listed {
+                slot: slot.ordinal(),
+                name: name.to_owned(),
+            },
+        )
         .collect();
     assert_eq!(
         listed,

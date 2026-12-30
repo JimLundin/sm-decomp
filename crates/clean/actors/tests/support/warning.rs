@@ -499,14 +499,14 @@ fn record_colours(
     }
 }
 
-struct WarningWords {
-    heading: Vec<PositionedGlyph>,
-    subtitle: Vec<PositionedGlyph>,
+struct WarningWords<'content> {
+    heading: &'content [PositionedGlyph],
+    subtitle: &'content [PositionedGlyph],
 }
 
 fn record_words(
     effects: &WarningEffects<'_, Art>,
-    words: &WarningWords,
+    words: &WarningWords<'_>,
     glyph_names: &[String],
     row: &mut WarningEffectsRow,
 ) {
@@ -615,8 +615,8 @@ fn effects_row(
     record_words(
         effects,
         &WarningWords {
-            heading: content.heading.to_vec(),
-            subtitle: subtitle.to_vec(),
+            heading: content.heading,
+            subtitle,
         },
         glyph_names,
         &mut labels,

@@ -45,7 +45,7 @@ use actors::shaft::overlay::{
 use actors::shaft::picture::{DrawView, FigureId, PreScrollView, RoomPoint};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
 use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing, VentPicture};
-use actors::slots::Slot;
+use actors::slots::{Occupied, Slot};
 use actors::vent::figures::VentDrawStyle;
 use actors::vent::puff::VentFacing;
 use actors::vent::{FirstPuffWait, MountedVent, Vent, VentContent, VentMount, VentPhase, VentTurn};
@@ -340,7 +340,11 @@ fn the_family_admits_a_full_dense_population() {
             &door_fixture::reference(),
         )
         .expect("a valid dense roster is admitted");
-        let slots: Vec<Slot> = placement.actors.occupied().map(|(at, _)| at).collect();
+        let slots: Vec<Slot> = placement
+            .actors
+            .occupied()
+            .map(|occupied| occupied.slot)
+            .collect();
         assert_eq!(
             slots,
             ascending(count),
@@ -547,8 +551,14 @@ fn the_walls_join_together_when_two_slots_are_free() {
     assert_eq!(
         tail,
         [
-            (slot(30), &StationActor::Room(RoomActor::Door(pair.left))),
-            (slot(31), &StationActor::Room(RoomActor::Door(pair.right))),
+            Occupied {
+                slot: slot(30),
+                occupant: &StationActor::Room(RoomActor::Door(pair.left)),
+            },
+            Occupied {
+                slot: slot(31),
+                occupant: &StationActor::Room(RoomActor::Door(pair.right)),
+            },
         ]
     );
     let next = advance(&mut actors, start());
@@ -783,7 +793,7 @@ fn vent_turns_use_their_slots_among_other_actors() {
     assert_eq!(
         actors
             .mounted_vents()
-            .map(|(slot, _)| slot)
+            .map(|vent| vent.slot)
             .collect::<Vec<_>>(),
         [slot(4)]
     );
