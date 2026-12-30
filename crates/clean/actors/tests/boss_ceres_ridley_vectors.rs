@@ -2313,6 +2313,24 @@ fn signed_pair([x, y]: [i16; 2]) -> Pair<i16> {
     Pair { x, y }
 }
 
+const fn getaway_state(phase: RidleyPhase) -> Option<GetawayState> {
+    match phase {
+        RidleyPhase::Getaway(getaway) => Some(getaway),
+        RidleyPhase::Attacking(_)
+        | RidleyPhase::Awake
+        | RidleyPhase::BodyFading { .. }
+        | RidleyPhase::EyeFading { .. }
+        | RidleyPhase::Retreating
+        | RidleyPhase::CoastingAbove(_)
+        | RidleyPhase::FakeRetreat
+        | RidleyPhase::Holding
+        | RidleyPhase::InFlight(_)
+        | RidleyPhase::ReadyToRoar { .. }
+        | RidleyPhase::Roaring { .. }
+        | RidleyPhase::Waiting { .. } => None,
+    }
+}
+
 fn flyby_state(row: &GetawayRow) -> GetawayState {
     match row.phase {
         GetawayPhaseRow::GetawayReady => GetawayState::GetawayReady(flyby_beats(row)),
@@ -2591,9 +2609,9 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         ..reference
     };
     let run = run_getaway(vector, restored, &content);
-    let RidleyPhase::Getaway(getaway) = run.ridley.phase else {
-        panic!("{}: lost the flyby state", vector.id)
-    };
+    let found = getaway_state(run.ridley.phase);
+    assert_ne!(found, None, "{}: lost the flyby state", vector.id);
+    let getaway = found.expect("a flyby state");
     assert_eq!(run.sounds, []);
     let tangible = Some(run.ridley.phase).filter(|phase| phase.is_tangible());
     assert_eq!((run.hit, run.shake, tangible), (None, None, None));
