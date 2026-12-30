@@ -144,24 +144,16 @@ fn assert_unmodified(
     assets: &data::assets::Content,
 ) {
     assert!(
-        plain_content
-            .standing
-            .as_ref()
-            .unwrap()
-            .eq(&assets.standing_samus)
+        plain_content.standing.as_ref().unwrap() == &assets.standing_samus,
+        "the unmodified game keeps the imported standing picture"
     );
     assert!(
-        plain_content
-            .samus_uploads
-            .as_ref()
-            .unwrap()
-            .eq(&assets.samus_body.uploads)
+        plain_content.samus_uploads.as_ref().unwrap() == &assets.samus_body.uploads,
+        "the unmodified game keeps the imported Samus uploads"
     );
     assert!(
-        plain_content
-            .appearance
-            .paces()
-            .eq(&assets.samus_body.clips.paces)
+        plain_content.appearance.paces() == &assets.samus_body.clips.paces,
+        "the unmodified game keeps the imported clip paces"
     );
 }
 
@@ -179,16 +171,13 @@ fn assert_mounted(
 ) {
     let to = named(&change.target);
     assert!(
-        mounted_content
-            .appearance
-            .frame(to)
-            .eq(&plain_content.appearance.frame(named(&change.picture)))
+        mounted_content.appearance.frame(to)
+            == plain_content.appearance.frame(named(&change.picture)),
+        "the mounted look shows the replacement picture"
     );
     assert!(
-        mounted_content
-            .appearance
-            .get(to.figure)
-            .eq(&plain_content.appearance.get(to.figure))
+        mounted_content.appearance.get(to.figure) == plain_content.appearance.get(to.figure),
+        "the mounted look keeps the clip of its figure"
     );
 }
 
@@ -276,10 +265,7 @@ fn reject_pack_edits(run: &mut Production, pack: &Pack) {
         run.switch_look(Some(&unknown)),
         Err(Fault::UnknownFigure("missing".into()))
     );
-    assert!(
-        Production::eq(run, &before),
-        "a refused pack changed the admitted game"
-    );
+    assert!(*run == before, "a refused pack changed the admitted game");
 }
 
 #[test]
@@ -299,7 +285,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         unmodified: loaded,
         pack,
     } = installed_appearance(&sources.rom);
-    assert!(loaded.eq(&content.model));
+    assert!(loaded == content.model, "the installed look");
     assert_eq!(figure, FIGURES.id("samus.standing.right").unwrap());
     assert_eq!(step, Step::FIRST);
     let look = LookStep {
@@ -313,7 +299,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let mut other = plain.clone();
     other.switch_look(Some(&pack)).unwrap();
     reject_pack_edits(&mut other, &pack);
-    assert!(plain.save().unwrap().eq(&other.save().unwrap()));
+    assert!(plain.save().unwrap() == other.save().unwrap(), "same save");
     let start = LookRun::start(prior, plain, other);
     let mut finished = replay_cuts(&mut cache, start, &content, &look);
     assert!((1..16).contains(&finished.differences));
@@ -342,7 +328,8 @@ fn reject_changed_content(initial: Appearance, content: &Content, base: &Clip, l
         changed
             .replace_frame(look.step, look.replacement.clone())
             .as_ref()
-            .eq(&Some(&look.original))
+            == Some(&look.original),
+        "replacing the frame returns the original frame"
     );
     let unmodified = standing_run(initial, one_figure(content, look.figure, base.clone()));
     let changed_run = standing_run(initial, one_figure(content, look.figure, changed));
@@ -408,15 +395,19 @@ impl LookRun {
         };
         let mut plain = before.restore_from(&before.save().unwrap()).unwrap();
         let mut other = restored_with(&plain, &before_other);
-        assert!(plain.save().unwrap().eq(&other.save().unwrap()));
+        assert!(
+            plain.save().unwrap() == other.save().unwrap(),
+            "the paired runs save the same game"
+        );
         let shown = replaced_showings(&plain, &other, look);
         assert!(
-            plain
-                .advance(turn)
-                .unwrap()
-                .eq(&other.advance(turn).unwrap())
+            plain.advance(turn).unwrap() == other.advance(turn).unwrap(),
+            "the paired runs advance alike"
         );
-        assert!(plain.state().eq(other.state()));
+        assert!(
+            plain.state() == other.state(),
+            "the paired runs reach the same state"
+        );
         assert_matches_record(&plain, &now, content);
         Self {
             prior: now,
@@ -448,12 +439,18 @@ fn assert_matches_record(plain: &Production, now: &oracle_record::FrameRecord, c
 fn replaced_showings(plain: &Production, other: &Production, look: &LookStep) -> usize {
     let shown = at_step(plain, look.figure);
     let paired = at_step(other, look.figure);
-    assert!(shown.state.eq(&paired.state) && shown.ahead.eq(&paired.ahead));
+    assert!(
+        shown.state == paired.state && shown.ahead == paired.ahead,
+        "the paired runs share the figure state"
+    );
     if shown.state.animation.progress.step() == look.step {
-        assert!(shown.art.eq(&look.original) && paired.art.eq(&look.replacement));
+        assert!(
+            shown.art == look.original && paired.art == look.replacement,
+            "the replaced step shows each run its own art"
+        );
         1
     } else {
-        assert!(shown.art.eq(&paired.art));
+        assert!(shown.art == paired.art, "other steps show the same art");
         0
     }
 }
