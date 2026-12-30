@@ -56,7 +56,7 @@ impl Explosion<'_> {
                     picture: None,
                 }
             };
-        station.scene = next;
+        station.advance_scene(next);
         finished.count_on(completed);
         Ok(ExplosionReport {
             events,

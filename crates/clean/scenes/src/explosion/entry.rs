@@ -35,6 +35,10 @@ pub struct AdmissionRefused<Health, Sprites> {
 }
 
 impl<Health, Sprites> StationState<Health, Sprites> {
+    pub(crate) fn advance_scene(&mut self, next: ExplosionState) {
+        self.scene = next;
+    }
+
     pub fn validate_bursts(
         &self,
         tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
