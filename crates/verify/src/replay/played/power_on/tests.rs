@@ -1138,8 +1138,6 @@ fn check_resumed_publication(held: &mut super::Run, controller: super::Controlle
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
-    use crate::replay::discovery;
-
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let index = discovery_cases();
@@ -1157,24 +1155,14 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     };
     let fight = &named(&index, "intro-rooms/fight-first-turn");
     let opened = opening_before_fight(fight_opening, &sources, &lock, fight);
-    let DiscoverySeed { run, scenes } = discovery_seed(opened, &sources, &previous);
-    let actors = run.admitted.scenes.actors.as_ref().unwrap();
-    let art = actors.discovery.as_ref().unwrap();
-    let controller = super::Controller::seeded(&previous.wram).unwrap();
-    let &first_cut = cuts.start();
-    let &last_cut = cuts.end();
-    let witness = discovery::PlayedWitness::new(
-        art.clone(),
+    let mut play = discovery_play(
+        discovery_seed(opened, &sources, &previous),
         &loaded.content.assets.sound.content.effect_bank,
         caret_figure,
+        &cuts,
     );
-    let mut play = DiscoveryPlay {
-        run,
-        scenes,
-        witness,
-        first_cut,
-        last_cut,
-    };
+    let controller = super::Controller::seeded(&previous.wram).unwrap();
+    let last_cut = play.last_cut;
     let tally = cuts.fold(
         DiscoveryTally::starting(previous, controller),
         |tally, cut| play.turn(tally, rows.record(cut).unwrap(), cut),
@@ -1191,6 +1179,24 @@ fn named(index: &crate::replay::index::Index, id: &str) -> crate::replay::index:
         .find(|case| case.id.as_str() == id)
         .unwrap()
         .clone()
+}
+
+fn discovery_play<'a>(
+    DiscoverySeed { run, scenes }: DiscoverySeed<'a>,
+    bank: &'a sound::EffectBank,
+    caret_figure: render::sprite::SpriteFigure,
+    cuts: &std::ops::RangeInclusive<u64>,
+) -> DiscoveryPlay<'a> {
+    let actors = run.admitted.scenes.actors.as_ref().unwrap();
+    let art = actors.discovery.as_ref().unwrap();
+    let witness = crate::replay::discovery::PlayedWitness::new(art.clone(), bank, caret_figure);
+    DiscoveryPlay {
+        run,
+        scenes,
+        witness,
+        first_cut: *cuts.start(),
+        last_cut: *cuts.end(),
+    }
 }
 
 struct DiscoveryPlay<'a> {

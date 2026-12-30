@@ -384,10 +384,10 @@ impl Passage {
     }
 
     fn has_slide_ended(&self, rules: &Rules) -> bool {
-        let Some(arrival) = self.arrival else {
-            return true;
-        };
-        self.slide_frames >= rules.slide_length[Axis::of(arrival.way)]
+        !matches!(
+            self.arrival,
+            Some(arrival) if self.slide_frames < rules.slide_length[Axis::of(arrival.way)]
+        )
     }
 
     fn land(&self, n: WorkFrames<LAST_LANDING>, scene: &mut Scene) -> Phase {

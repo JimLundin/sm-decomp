@@ -185,7 +185,8 @@ impl Run {
                     .validate(&content.flight, rules.flight)
                     .map_err(Fault::Flight)
             }
-            (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
+            (Scene::Flight(_), DepartureScene::Flight(_) | DepartureScene::Loading { .. })
+            | (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
         }
     }
 

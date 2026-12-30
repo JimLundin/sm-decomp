@@ -487,15 +487,12 @@ name = "played-ceres-doors-read-her-after-moves"
 rule = "boss-ceres-ridley/SheIsNear"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''        let health = self.health_frame(turn.encounter.hit, rules);'''
-after = '''        let health = self.health_frame(turn.encounter.hit, rules);
+before = '''        let health = self.health_frame(turn.encounter.hit, work.rules);'''
+after = '''        let health = self.health_frame(turn.encounter.hit, work.rules);
         let mut enemies = enemies;
-        let mut inputs = station::OwnerInputs {
-            random: clock.drawn(passing.timing),
-            palette: self.palette.clone(),
-        };
+        let mut inputs = self.owner_inputs(clock, passing.timing);
         let moved = play::PopulationTurn::turn(
-            station::Population { state: self, timing: passing.timing, clock, progress, content, rules },
+            station::Population { state: self, timing: passing.timing, clock, progress: work.progress, content: work.content, rules: work.rules },
             play::PopulationOffer {
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
@@ -617,8 +614,8 @@ name = "played-tail-hit-kept-from-health"
 rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "let health = self.health_frame(turn.encounter.hit, rules);"
-after = "let health = self.health_frame(None, rules);"
+before = "let health = self.health_frame(turn.encounter.hit, work.rules);"
+after = "let health = self.health_frame(None, work.rules);"
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
