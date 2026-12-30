@@ -540,9 +540,9 @@ fn is_run_at(
         .zip(&batch.oam.low)
         .enumerate()
         .all(|(offset, (&raw, entry))| {
-            let at = start.saturating_add(offset);
             raw == [entry.x, entry.y, entry.tile, entry.attributes]
-                && oam_sprite_bits(high, at) == oam_sprite_bits(&batch.oam.high, offset)
+                && oam_sprite_bits(high, start.saturating_add(offset))
+                    == oam_sprite_bits(&batch.oam.high, offset)
         })
 }
 
