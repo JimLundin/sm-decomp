@@ -92,6 +92,8 @@ pub(crate) fn drawing_depths(
 ) -> Result<data::assets::actors::DrawingDepths, Refused> {
     let depth = |key| {
         crate::enemy::species(rom, key)?
+            .graphics
+            .tiles
             .layer
             .try_into()
             .map_err(|_| Refused::new("actor drawing depth", Why::Range))
@@ -373,7 +375,7 @@ impl StartingTiles {
         } = entry?;
         let species = crate::enemy::species(rom, species_key)?;
         let row = read.word(read.advance(place, 2)?)?;
-        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
+        let transfer = GraphicsTransfer::from_word(species.graphics.tile_bytes);
         let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
         let first_byte = match transfer.placement {
             TilePlacement::Assigned => (row & 0x3000) >> 3,
@@ -431,7 +433,7 @@ impl DoorTiles {
             place,
         } = entry?;
         let species = crate::enemy::species(rom, species_key)?;
-        let transfer = GraphicsTransfer::from_word(species.tile_bytes);
+        let transfer = GraphicsTransfer::from_word(species.graphics.tile_bytes);
         let source = enemy_sheet(read, species, transfer.payload_bytes, sheets)?;
         let first_tile = match transfer.placement {
             TilePlacement::Assigned => {
@@ -483,7 +485,7 @@ fn enemy_sheet(
     );
     if let Entry::Vacant(sheet) = sheets.entry(source) {
         let byte_count = usize::from(payload_bytes);
-        let bytes = read.bytes(species.tiles, byte_count)?;
+        let bytes = read.bytes(species.graphics.tiles.address, byte_count)?;
         let _ = sheet.insert(
             crate::art::sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?,
         );
