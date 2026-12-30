@@ -83,6 +83,10 @@ impl OpeningMusicState {
         music: MusicRequestState::POWER_ON,
     };
 
+    pub(super) const fn continue_as(&mut self, continuation: Continuation) {
+        self.continuation = continuation;
+    }
+
     pub fn admit(
         checkpoint: OpeningMusicCheckpoint,
         active: Mode,
