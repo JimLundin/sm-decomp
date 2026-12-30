@@ -83,6 +83,16 @@ pub struct Cartridge {
     pub retained: RetainedCartridgeData,
 }
 
+impl Cartridge {
+    pub(crate) const fn remember(&mut self, selection: RememberedSelection) {
+        self.selection = selection;
+    }
+
+    pub(crate) const fn record_mark(&mut self, mark: CompletionMark) {
+        self.mark = mark;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Destination {
     Intro,
@@ -160,6 +170,12 @@ pub struct PlayerProfile {
     pub placement_disabled: u16,
     pub startup_word: u16,
     pub retained: RetainedWords,
+}
+
+impl PlayerProfile {
+    pub(crate) const fn follow_settings(&mut self, settings: Settings) {
+        self.settings = settings;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
