@@ -716,8 +716,8 @@ name = "played-power-on-upload-end-early"
 rule = "screens-boot/SoundLoads"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "if matches!(before, front_end::State::PowerOn(_))\n            && upload_end(&record.apu_log).is_some()\n        {"
-after = "if cut == 252 {"
+before = "if matches!(before, front_end::State::PowerOn(_))\n        && upload_end(&observed.record.apu_log).is_some()\n    {"
+after = "if observed.cut == 252 {"
 case = "any-power-on/0-567"
 
 [[fault]]
