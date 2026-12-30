@@ -13,13 +13,17 @@ from sm_tools.core.ci import named_cases
 from sm_tools.core.ci.crate_rules import (
     LEDGER,
     Finding,
+    catalogue_findings,
+    fault_findings,
     inventory_findings,
     source_findings,
 )
+from sm_tools.core.faults.check_mutants import MANIFEST
 from sm_tools.core.repository.cargo_graph import Resolved
 from sm_tools.shell.application.decoding import decoded, toml_bytes
 from sm_tools.shell.application.io import read_bytes, read_text
 from sm_tools.shell.application.process import output
+from sm_tools.shell.application.repository.behaviours import spec_paths
 from sm_tools.shell.application.repository.cargo_graph import read_graph
 from sm_tools.shell.application.repository.cargo_manifest import manifest
 from sm_tools.shell.interfaces.repository.inventory import cargo_metadata
@@ -132,6 +136,13 @@ def collect_inventory(root: Path) -> FrozenList[Finding]:
     )
 
 
+def name_findings(root: Path) -> Iterator[Finding]:
+    for spec in spec_paths(root).values():
+        relative = PurePosixPath(spec.relative_to(root))
+        yield from catalogue_findings(relative, text=read_text(spec))
+    yield from fault_findings(read_text(root / MANIFEST))
+
+
 def main() -> int:
     root = Path()
     sources = rust_sources(root, FrozenList(("crates",)))
@@ -145,6 +156,7 @@ def main() -> int:
         *crate_findings,
         *source_findings(sources),
         *fixture_findings(fixture_sources(root)),
+        *name_findings(root),
     )
     _ = sys.stdout.write("".join(f"{finding.text()}\n" for finding in found))
     _ = sys.stdout.write(f"crate-rules: {len(found)} findings\n")

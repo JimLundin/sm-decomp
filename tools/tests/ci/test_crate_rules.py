@@ -5,7 +5,11 @@ lazy from collections.abc import Iterator
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import source_findings
+from sm_tools.core.ci.crate_rules import (
+    catalogue_findings,
+    fault_findings,
+    source_findings,
+)
 from sm_tools.shell.interfaces.ci.crate_rules import (
     check_inventory,
     dependencies,
@@ -153,6 +157,45 @@ def test_her_names_are_found_in_every_crate_with_their_fix() -> None:
             " player_… (SamusPoses, player_height)"
         ),
     ))
+
+
+def test_her_rule_names_are_found_outside_fences() -> None:
+    spec = PurePosixPath("docs/behaviours/interface/interface-hud.md")
+    text = """
+### HerBlink
+### TheIntroStandsHerLeft
+### Here
+### SamusBlink
+```
+### OnHerFeet
+```
+#### Hers
+"""
+    first, second = catalogue_findings(spec, text=text)
+    assert (first.line, second.line, second.rule) == (2, 3, HER)
+    assert first.detail == (
+        "HerBlink: this name says her for Samus; fix: name it for Samus"
+        " (SamusBlink, samus-last-pose)"
+    )
+
+
+def test_her_fault_names_and_their_rules_are_found() -> None:
+    text = """
+[[fault]]
+name = "played-intro-standing-forgets-her-last-pose"
+rule = "world-camera/FollowingHer"
+case = "intro/her-case"
+before = '''name = "her"'''
+
+[[fault]]
+name = "played-fades-here-and-there"
+rule = "interface-hud/SamusBlink"
+"""
+    found = FrozenList(fault_findings(text))
+    assert FrozenList((str(item.path), item.line) for item in found) == (
+        ("tools/mutants.toml", 3),
+        ("tools/mutants.toml", 4),
+    )
 
 
 def test_colour_is_declared_only_by_its_owners() -> None:
