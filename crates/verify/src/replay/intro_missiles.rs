@@ -7,6 +7,7 @@ use super::{
     Sources, cache_failure, compare::Observation, data_failure, index::Case, readers,
     result::Outcome,
 };
+use crate::cache::CacheError;
 use game::{
     production::{
         Bus, Production, ProjectileContent, ProjectileOutputs, Rules, System,
@@ -36,18 +37,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let offset =
         usize::try_from(first).map_err(|_| data_failure(Some(first), "missile row offset"))?;
     let mut records = cache.records().skip(offset);
-    let mut read = |cut| {
-        let frame = records
-            .next()
-            .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
-            .map_err(|error| cache_failure(Some(cut), &error))?;
-        if frame.index == cut {
-            Ok(frame)
-        } else {
-            Err(data_failure(Some(cut), "missile record coordinate"))
-        }
-    };
-    let origin = read(first)?;
+    let origin = next_record(&mut records, first)?;
     let seed = seed(&origin)?;
     let world = super::weapons::terrain(&origin.wram)?;
     let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
@@ -59,9 +49,24 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         .iter()
         .skip(1)
         .copied()
-        .map(read)
+        .map(|cut| next_record(&mut records, cut))
         .try_fold(opening, |state, cut| state.record(cut?))?;
     admitted(recorded, seed, schedule, first)
+}
+
+fn next_record(
+    records: &mut impl Iterator<Item = Result<FrameRecord, CacheError>>,
+    cut: u64,
+) -> Result<FrameRecord, Outcome> {
+    let frame = records
+        .next()
+        .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
+        .map_err(|error| cache_failure(Some(cut), &error))?;
+    if frame.index == cut {
+        Ok(frame)
+    } else {
+        Err(data_failure(Some(cut), "missile record coordinate"))
+    }
 }
 
 fn admitted(
