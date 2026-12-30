@@ -680,6 +680,7 @@ impl super::State {
         flyby_ready(passing, &self.passage.doors)?;
         let FlybyPopulation { population, owners } =
             self.flyby_population(&work, content, rules)?;
+        let room_video = work.room_video;
         let mut palette = owners.palette;
         let mut enemies = population.owner.candidate;
         let mut quake = enemies.quake;
@@ -689,17 +690,16 @@ impl super::State {
         };
         let picture = flyby_moves(&enemies, content, flyby)?;
         let offsets = super::quake::update(&mut quake)?;
-        work.room_video
-            .prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
+        room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
         if passing.timing.is_publishing() {
-            work.room_video.publish_flyby()?;
+            room_video.publish_flyby()?;
         }
         enemies.shake_ridley(offsets.actor_shake);
         let effects = self.flyby_effects(content, passing, population.sounds)?;
         self.sender = effects.sender.into_state();
         self.station.ran(&mut enemies);
         self.palette = palette;
-        self.prepare_room_palette(work.room_video, passing.timing, super::RoomDisplay::Encode);
+        self.prepare_room_palette(room_video, passing.timing, super::RoomDisplay::Encode);
         self.quake = quake;
         work.clock.finish_flyby(owners.random);
         Ok(FlybyOutput {
