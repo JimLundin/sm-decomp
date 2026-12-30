@@ -93,7 +93,7 @@ impl SettingsRow {
     fn settings(self) -> Settings {
         Settings {
             language: self.language,
-            weapon_reset: self.weapon_reset.unwrap_or_default(),
+            weapon_reset: self.weapon_reset.unwrap_or(SpecialSetting::Off),
             moonwalk: self.moonwalk,
         }
     }

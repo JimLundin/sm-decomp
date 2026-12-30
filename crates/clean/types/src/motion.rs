@@ -1,25 +1,33 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Travel {
-    #[default]
     WithFacing,
     Backwards,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct TurnsRound {
     pub skid: Travel,
     pub moonwalk: Travel,
     pub push: Travel,
 }
 
+impl Default for TurnsRound {
+    fn default() -> Self {
+        Self {
+            skid: Travel::WithFacing,
+            moonwalk: Travel::WithFacing,
+            push: Travel::WithFacing,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlacementY(pub u16);
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Ascent {
-    #[default]
     NotRising,
     Rising,
 }
