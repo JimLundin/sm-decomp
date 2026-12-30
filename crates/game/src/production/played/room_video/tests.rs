@@ -370,7 +370,9 @@ fn published_platform(room: &RoomVideo, origin: usize) -> &[u16; PLATFORM_WORDS]
 
 fn publish_restored_shaft(restored_room: &mut RoomVideo, source: EnemyTileSource) {
     let tile = top_row_tile([1, 2, 4, 8, 3, 12, 0, 0]);
-    let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
+    let sheets: EnemySheets = std::iter::once(TileSheet(::std::vec::Vec::from([tile])))
+        .map(|sheet| (source, sheet))
+        .collect();
     restored_room
         .install_door_tiles(&sheets, super::super::RoomDisplay::Encode)
         .unwrap();
