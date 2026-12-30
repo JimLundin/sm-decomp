@@ -1570,27 +1570,27 @@ case = "any-power-on/0-2219"
 name = "played-intro-quiet-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let room_motion = owners
-            .room
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )'''
-after = '''        let mut discarded_actor = owners.room.clone();
-        let target = if owners.room.is_pending() { &mut *owners.room } else { &mut discarded_actor };
-        let room_motion = target
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )'''
+before = '''    let room_motion = owners
+        .room
+        .actor_turn(
+            frame,
+            intro_rooms::RoomMotion {
+                content: &content.room.rooms,
+                motion,
+            },
+            item_controls,
+        )'''
+after = '''    let mut discarded_actor = owners.room.clone();
+    let target = if owners.room.is_pending() { &mut *owners.room } else { &mut discarded_actor };
+    let room_motion = target
+        .actor_turn(
+            frame,
+            intro_rooms::RoomMotion {
+                content: &content.room.rooms,
+                motion,
+            },
+            item_controls,
+        )'''
 case = "any-power-on/0-2309"
 
 [[fault]]
@@ -1698,46 +1698,14 @@ before = '''        let control = owners
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
-            require_standing(handoff)?;
-            let standing = owners
-                .room
-                .actor
-                .stand_left(&content.room.appearance)
-                .map_err(Fault::IntroRoom)?;
-            owners.room.actor.turns.place_at_handoff(standing);
+            stand_at_handoff(owners, handoff, content)?;
         }
-        let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
-                held: playback::buttons(pad.current.held),
-                pressed: playback::buttons(pad.current.pressed),
-            }),
-            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
-            _ => Err(Fault::IntroControls),
-        }?;
-        let mode = control.weapons;
-        let previous = owners
-            .cannon
-            .last_movie_press(owners.entry.controls[Control::Shoot])?;
-        let input = owners.cannon.inputs(
-            &owners.room.actor,
-            RecordedFire::of(pad, previous, mode),
-            &content.missiles,
-        )?;
-        let item_controls = owners
-            .room
-            .actor
-            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = owners
-            .room
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )
-            .map_err(Fault::IntroRoom)?;
+        let pad = demo_pad(control.item_controls, turn.pad)?;
+        let step = DemoStep {
+            frame: intro_rooms::PadFrame { pad, parity },
+            control,
+        };
+        demo_move(owners, step, motion, content)
 '''
 after = '''        let control = owners.room
             .actor
@@ -1746,44 +1714,16 @@ after = '''        let control = owners.room
             .map_err(Fault::IntroRoom)?;
         let movement_content = motion.movement;
         if let Some(handoff) = turn.handoff {
-            require_standing(handoff)?;
-            let standing = owners.room
-                .actor
-                .stand_left(&content.room.appearance)
-                .map_err(Fault::IntroRoom)?;
-            owners.room.actor.turns.place_at_handoff(standing);
+            stand_at_handoff(owners, handoff, content)?;
         }
-        let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
-                held: playback::buttons(pad.current.held),
-                pressed: playback::buttons(pad.current.pressed),
-            }),
-            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
-            _ => Err(Fault::IntroControls),
-        }?;
-        let mode = control.weapons;
-        let previous = owners
-            .cannon
-            .last_movie_press(owners.entry.controls[Control::Shoot])?;
-        let input = owners.cannon.inputs(
-            &owners.room.actor,
-            RecordedFire::of(pad, previous, mode),
-            &content.missiles,
-        )?;
-        let item_controls = owners.room
-            .actor
-            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = owners.room
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )
-            .map_err(Fault::IntroRoom)?;
+        let pad = demo_pad(control.item_controls, turn.pad)?;
+        let step = DemoStep {
+            frame: intro_rooms::PadFrame { pad, parity },
+            control,
+        };
+        let samus_turn = demo_move(owners, step, motion, content)?;
         owners.room.actor.enter_turn(phase, movement_content).map_err(Fault::IntroRoom)?;
+        Ok(samus_turn)
 '''
 case = "any-power-on/0-2474"
 
@@ -1870,31 +1810,31 @@ case = "any-power-on/0-2866"
 name = "played-intro-locked-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let room_motion = owners
-            .room
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )'''
-after = '''        let mut discarded_actor = owners.room.clone();
-        let target = if control.item_controls == ItemControls::Ran {
-            &mut *owners.room
-        } else {
-            &mut discarded_actor
-        };
-        let room_motion = target
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )'''
+before = '''    let room_motion = owners
+        .room
+        .actor_turn(
+            frame,
+            intro_rooms::RoomMotion {
+                content: &content.room.rooms,
+                motion,
+            },
+            item_controls,
+        )'''
+after = '''    let mut discarded_actor = owners.room.clone();
+    let target = if control.item_controls == ItemControls::Ran {
+        &mut *owners.room
+    } else {
+        &mut discarded_actor
+    };
+    let room_motion = target
+        .actor_turn(
+            frame,
+            intro_rooms::RoomMotion {
+                content: &content.room.rooms,
+                motion,
+            },
+            item_controls,
+        )'''
 case = "any-power-on/0-2866"
 
 [[fault]]

@@ -115,59 +115,14 @@ impl Battle {
             .enter_turn(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
         if let Some(handoff) = turn.handoff {
-            require_standing(handoff)?;
-            let standing = owners
-                .room
-                .actor
-                .stand_left(&content.room.appearance)
-                .map_err(Fault::IntroRoom)?;
-            owners.room.actor.turns.place_at_handoff(standing);
+            stand_at_handoff(owners, handoff, content)?;
         }
-        let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
-                held: playback::buttons(pad.current.held),
-                pressed: playback::buttons(pad.current.pressed),
-            }),
-            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
-            _ => Err(Fault::IntroControls),
-        }?;
-        let mode = control.weapons;
-        let previous = owners
-            .cannon
-            .last_movie_press(owners.entry.controls[Control::Shoot])?;
-        let input = owners.cannon.inputs(
-            &owners.room.actor,
-            RecordedFire::of(pad, previous, mode),
-            &content.missiles,
-        )?;
-        let item_controls = owners
-            .room
-            .actor
-            .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let room_motion = owners
-            .room
-            .actor_turn(
-                intro_rooms::PadFrame { pad, parity },
-                intro_rooms::RoomMotion {
-                    content: &content.room.rooms,
-                    motion,
-                },
-                item_controls,
-            )
-            .map_err(Fault::IntroRoom)?;
-        let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-        let prepared = input.update(&owners.room.actor, *stock, &content.missiles)?;
-        let candidates = owners
-            .cannon
-            .publish(&mut owners.room.actor, stock, prepared)?;
-        if let Some(outcome) = &room_motion.movement {
-            owners.cannon.moved(outcome);
-        }
-        Ok(SamusTurn {
-            missiles: candidates,
-            sounds: room_motion.sounds,
-            suit: room_motion.colours,
-        })
+        let pad = demo_pad(control.item_controls, turn.pad)?;
+        let step = DemoStep {
+            frame: intro_rooms::PadFrame { pad, parity },
+            control,
+        };
+        demo_move(owners, step, motion, content)
     }
 
     fn encounter_turn(
@@ -187,6 +142,92 @@ impl Battle {
             programs,
         )
     }
+}
+
+fn stand_at_handoff(
+    owners: &mut TurnOwners<'_>,
+    handoff: playback::Handoff,
+    content: &ActorsContent,
+) -> Result<(), Fault> {
+    require_standing(handoff)?;
+    let standing = owners
+        .room
+        .actor
+        .stand_left(&content.room.appearance)
+        .map_err(Fault::IntroRoom)?;
+    owners.room.actor.turns.place_at_handoff(standing);
+    Ok(())
+}
+
+fn demo_pad(
+    item_controls: ItemControls,
+    pad: Option<scenes::playback::DemoPad>,
+) -> Result<intro_rooms::DemoPad, Fault> {
+    match (item_controls, pad) {
+        (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
+            held: playback::buttons(pad.current.held),
+            pressed: playback::buttons(pad.current.pressed),
+        }),
+        (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
+        _ => Err(Fault::IntroControls),
+    }
+}
+
+struct DemoStep {
+    frame: intro_rooms::PadFrame,
+    control: player::intro_turns::ControlTurn,
+}
+
+fn demo_move(
+    owners: &mut TurnOwners<'_>,
+    DemoStep { frame, control }: DemoStep,
+    motion: intro_rooms::Motion<'_>,
+    content: &ActorsContent,
+) -> Result<SamusTurn, Fault> {
+    let previous = owners
+        .cannon
+        .last_movie_press(owners.entry.controls[Control::Shoot])?;
+    let input = owners.cannon.inputs(
+        &owners.room.actor,
+        RecordedFire::of(frame.pad, previous, control.weapons),
+        &content.missiles,
+    )?;
+    let item_controls = owners
+        .room
+        .actor
+        .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
+    let room_motion = owners
+        .room
+        .actor_turn(
+            frame,
+            intro_rooms::RoomMotion {
+                content: &content.room.rooms,
+                motion,
+            },
+            item_controls,
+        )
+        .map_err(Fault::IntroRoom)?;
+    let candidates = publish_update(owners, input, &content.missiles)?;
+    if let Some(outcome) = &room_motion.movement {
+        owners.cannon.moved(outcome);
+    }
+    Ok(SamusTurn {
+        missiles: candidates,
+        sounds: room_motion.sounds,
+        suit: room_motion.colours,
+    })
+}
+
+fn publish_update(
+    owners: &mut TurnOwners<'_>,
+    input: super::intro_cannon::PreparedInput,
+    missiles: &intro_missiles::Content,
+) -> Result<Vec<projectiles::MissileCandidate>, Fault> {
+    let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
+    let prepared = input.update(&owners.room.actor, *stock, missiles)?;
+    owners
+        .cannon
+        .publish(&mut owners.room.actor, stock, prepared)
 }
 
 fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
