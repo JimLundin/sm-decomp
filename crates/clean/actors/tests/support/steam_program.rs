@@ -918,9 +918,9 @@ impl InvalidRestore {
 }
 
 impl AuthoredShow {
-    fn apply(&self, show: &mut VentShow) {
+    fn applied(&self, show: VentShow) -> VentShow {
         assert_ne!((self.figure, self.hold), (None, None));
-        *show = VentShow {
+        VentShow {
             figure: match self.figure {
                 Some(figure) => figure,
                 None => show.figure,
@@ -929,7 +929,7 @@ impl AuthoredShow {
                 Some(hold) => hold,
                 None => show.hold,
             },
-        };
+        }
     }
 }
 
@@ -967,12 +967,10 @@ impl SteamProgramVector {
     fn content(&self) -> VentContent {
         let mut shows = visible_vent_shows();
         for row in &self.authored {
-            let show = row.row.checked_sub(1).unwrap();
-            row.apply(
-                shows[row.facing]
-                    .get_mut(show)
-                    .expect("an authored steam show"),
-            );
+            let show = shows[row.facing]
+                .get_mut(row.row.checked_sub(1).unwrap())
+                .expect("an authored steam show");
+            *show = row.applied(*show);
         }
         VentContent {
             programs: VentPrograms::new(shows),
