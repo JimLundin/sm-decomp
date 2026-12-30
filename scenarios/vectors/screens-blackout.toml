@@ -33,7 +33,7 @@ entries = ["ElevatorStopsSamus"]
 before = { timer = 888, light = 12 }
 takes = ["Begin"]
 input = { reach = "AtPlatform", drawn_timer = 886 }
-after = { phase = "Hold", hold = 60, timer = 886, light = 12, events = ["StandAndLock"] }
+after = { phase = "Hold", hold = 60, timer = 886, light = 12, events = ["LockStanding"] }
 
 [[vector]]
 id = "B-no-reach"
@@ -221,7 +221,7 @@ entries = ["CutsMakeWork", "LockedRoomPass", "ElevatorStopsSamus"]
 before = { timer = 4916, light = 15, finished = 11957 }
 takes = ["Begin", "Publish"]
 input = { reach = "AtPlatform", drawn_timer = 4914 }
-after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, random_draws = 1, play_frames = 1, clock = "Counts", events = ["StandAndLock"] }
+after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, random_draws = 1, play_frames = 1, clock = "Counts", events = ["LockStanding"] }
 
 [[vector]]
 id = "R-wait-200"
@@ -366,7 +366,7 @@ entries = ["RoomPassExchange"]
 before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
 takes = ["Offer", "Complete", "Offer"]
 input = { reach = "AtPlatform", drawn_timer = 898, prepared_timer_pieces = [5, 7] }
-after = { phase = "Hold", hold = 60, timer = 898, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Counts", random_draws = 1, play_frames = 1, events = ["StandAndLock"], observed_requests = ["RoomPass", "StandAndLock"] }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Counts", random_draws = 1, play_frames = 1, events = ["LockStanding"], observed_requests = ["RoomPass", "LockStanding"] }
 
 [[vector]]
 id = "B-exchange-locked"

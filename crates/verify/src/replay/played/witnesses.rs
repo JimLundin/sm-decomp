@@ -309,8 +309,8 @@ struct HeldCuts {
 pub(super) enum IntroPermission {
     Hold,
     Begin,
-    BeginAndRoom,
-    RoomAndPublish,
+    BeginRoom,
+    RoomPublish,
     Publish,
 }
 
@@ -332,12 +332,12 @@ impl IntroPermission {
                 new_work: Offered,
                 ..HOLD
             },
-            Self::BeginAndRoom => CutPermissions {
+            Self::BeginRoom => CutPermissions {
                 new_work: Offered,
                 room_advance: Offered,
                 ..HOLD
             },
-            Self::RoomAndPublish => CutPermissions {
+            Self::RoomPublish => CutPermissions {
                 room_advance: Offered,
                 publication: Offered,
                 ..HOLD
@@ -352,8 +352,8 @@ impl IntroPermission {
 
 const GROUPED: [IntroPermission; 4] = [
     IntroPermission::Begin,
-    IntroPermission::BeginAndRoom,
-    IntroPermission::RoomAndPublish,
+    IntroPermission::BeginRoom,
+    IntroPermission::RoomPublish,
     IntroPermission::Publish,
 ];
 

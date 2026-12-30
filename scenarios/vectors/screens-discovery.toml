@@ -12,7 +12,7 @@
 # while in flight, and splash age (-1 for flight). A splash drops its flight age.
 # A rising baby defaults to droplets still to shed (slime = "Clinging"). An observation
 # may compare a selected subset of fields.
-# `reply` is `ReadyForPageThree` or `Playing`. `sound` lists sound identities in offer order.
+# `reply` is `PageThreeReady` or `Playing`. `sound` lists sound identities in offer order.
 # Sound offers in the sample have a queue allowance of six.
 # room_work lists the room requests in order (Turn, Figures). The test supplies inputs.centre
 # as the reply to Turn and supplies one invented RoomFigure as the reply to Figures.
@@ -233,7 +233,7 @@ id = "C-page-cue"
 source = "constructed"
 entries = ["PageThreeApproaches", "BabyFollows"]
 before = { phase = "hatching", hatch_age = 6, baby_phase = "following", x = 800, y = 1010, vx = 1, vy = 2, draw = "SceneFirst" }
-after = { phase = "spent", egg = "EmptyShell", reply = "ReadyForPageThree", x = 802, y = 1013, draw = "SamusFirst" }
+after = { phase = "spent", egg = "EmptyShell", reply = "PageThreeReady", x = 802, y = 1013, draw = "SamusFirst" }
 
 [[vector]]
 id = "C-spent"
@@ -611,7 +611,7 @@ picture = ["Room", "Encounter"]
 x = 1495
 y = 989
 draw = "SamusFirst"
-reply = "ReadyForPageThree"
+reply = "PageThreeReady"
 sound = []
 
 [[vector]]

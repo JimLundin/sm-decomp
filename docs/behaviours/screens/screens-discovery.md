@@ -16,7 +16,7 @@ the encounter publishes a picture. The owner is `scenes::discovery`.
 
 [The intro](screens-intro.md) sends `scenes::intro::DiscoveryRequest::StartDiscovery` alongside
 the room setup and `FinishDiscovery` when the return dissolve's remaining count reaches zero.
-Discovery returns `scenes::intro::DiscoveryReply::ReadyForPageThree` once. The intro prepares
+Discovery returns `scenes::intro::DiscoveryReply::PageThreeReady` once. The intro prepares
 page three on its next finished frame.
 The demo supplies Samus's whole-pixel centre and camera scroll after her room turn.
 It owns her controls, movement, appearance and projectiles. E1 draws the screen pictures.
@@ -46,7 +46,7 @@ egg and baby have no picture until their first finished frame.
 | Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Discovery uses the incoming order for the room turn and the resulting order for the picture |
 | Room work | Room turn and room figures, each requested at most once per cut | Demo and room picture producer |
 | Picture publication | No publication, empty picture, or figures with `DiscoveryOrder` | Intro and E1 |
-| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. `DiscoveryReply`, `ReadyForPageThree` on the cue's cut and `Playing` on every other | Output to audio and the intro |
+| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. `DiscoveryReply`, `PageThreeReady` on the cue's cut and `Playing` on every other | Output to audio and the intro |
 
 ## Discovery content
 
@@ -198,7 +198,8 @@ the release has already happened.
 - params: the imported hatch duration and the intro's finish signal.
 - switch: Fixed.
 - Hatch program ends → enter spent, show the spent picture and send
-  `ReadyForPageThree` on that cut. The baby and room retain their normal turns [R-page-cue, C-page-cue].
+  `PageThreeReady` on that cut. The baby and room retain their normal turns
+  [R-page-cue, C-page-cue].
 - Spent before `FinishDiscovery` → keep showing the spent picture without sending the cue
   again. The baby continues its pulse and movement [R-return-start, R-before-hide, C-spent].
 - Spent on a finished cut with `FinishDiscovery` → after the room turn, remove the drawings

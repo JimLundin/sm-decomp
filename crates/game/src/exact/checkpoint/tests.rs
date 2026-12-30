@@ -60,7 +60,7 @@ fn intro_states_round_trip() {
         },
     ));
     round_trips(&scenes::intro::FightReply::ReadyToReturn);
-    round_trips(&scenes::intro::DiscoveryReply::ReadyForPageThree);
+    round_trips(&scenes::intro::DiscoveryReply::PageThreeReady);
     round_trips(&scenes::intro::Language::Japanese);
 
     round_trips(&scenes::playback::Handoff::Release);

@@ -9,7 +9,7 @@ use crate::intro::report::{DiscoveryRequest, IntroEvent, IntroReport, ScenePictu
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscoveryReply {
     Playing,
-    ReadyForPageThree,
+    PageThreeReady,
 }
 
 impl IntroState {
@@ -30,7 +30,7 @@ pub(crate) fn discovery_signals(
     reply: DiscoveryReply,
     report: &mut IntroReport,
 ) {
-    if reply == DiscoveryReply::ReadyForPageThree {
+    if reply == DiscoveryReply::PageThreeReady {
         state.return_cued(IntroStage::Discovery, IntroStage::PageThreePending, report);
     }
 }

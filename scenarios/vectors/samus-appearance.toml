@@ -36,8 +36,8 @@
 #   pose_after and clip_after (optional, default the same): the pose she ends the frame in and
 #   its clip. energy (default 99); items (default none): "SpeedBooster", "SpaceJump",
 #   "ScrewAttack"; dash (default "Off"), the dash this frame (spec §1.3): "Off", "On", "Began",
-#   "Lost", "BeganAndLost" or "Stopped"; submerged defaults to "AboveLiquid", run_held to "Released",
-#   handed_over to "NoHandover", standing_restarts and wall_jump_readied to "Absent", heading_down to "UpOrStill"; step_slowdown (the slowdown of each step
+#   "Lost", "BeganThenLost" or "Stopped"; submerged defaults to "AboveLiquid", run_held to "Released",
+#   handed_over to "NoHandover", standing_restarts and wall_jump_readied to "Absent", heading_down to "NotDown"; step_slowdown (the slowdown of each step
 #   her clip moves on to), start_slowdown (the slowdown of the first step of the pose she takes),
 #   each default 0; sounds_waiting (default 0 in this file only: the caller supplies it on every
 #   frame);
@@ -969,7 +969,7 @@ id = "C-dash-began-and-lost"
 source = "constructed"
 entries = ["BoostStages", "RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "BeganAndLost", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "BeganThenLost", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 13, stage = 0, laps = 0 }
 
 # dashing at stage 2, her moves stop the dash (she runs into a wall) before the clip moves on:
@@ -3689,7 +3689,7 @@ entries = ["DashFromMoves"]
 dashing_after_moves = "On"
 began = "Began"
 lost = "Lost"
-dash = "BeganAndLost"
+dash = "BeganThenLost"
 
 [[dash_from_moves]]
 id = "C-dash-began"

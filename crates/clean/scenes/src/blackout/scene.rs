@@ -104,7 +104,7 @@ pub struct DepartureHandoff {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     RoomPass(RoomPass),
-    StandAndLock,
+    LockStanding,
     DisableShaftInterrupts,
     PrepareSpriteOnly,
     CaptureEscapeSave(FlightRoute),
@@ -174,7 +174,7 @@ impl RoomGrant {
     #[must_use]
     pub fn complete(self, scene: &mut BlackoutState, result: RoomPassResult) -> Vec<Request> {
         match scene.complete_pass(&self.pass, self.end, result) {
-            RoomFollowUp::LockPlayer => Vec::from([Request::StandAndLock]),
+            RoomFollowUp::LockPlayer => Vec::from([Request::LockStanding]),
             RoomFollowUp::PassOnly => Vec::new(),
         }
     }
@@ -183,7 +183,7 @@ impl RoomGrant {
     pub fn finish(self, scene: &mut BlackoutState, result: RoomPassResult) -> Vec<Request> {
         match scene.complete_pass(&self.pass, self.end, result) {
             RoomFollowUp::LockPlayer => {
-                Vec::from([Request::RoomPass(self.pass), Request::StandAndLock])
+                Vec::from([Request::RoomPass(self.pass), Request::LockStanding])
             }
             RoomFollowUp::PassOnly => Vec::from([Request::RoomPass(self.pass)]),
         }

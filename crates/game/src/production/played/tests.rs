@@ -1040,7 +1040,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     let mut room = grounded();
     room.samus.movement.hold_jump(JumpHeld {
         frames: Wrapping(5),
-        before: FrameBefore::LandedOrEnded,
+        before: FrameBefore::Settled,
     });
     let mut fixture = RoomFixture::new(clock(), room);
     let input = Inputs {

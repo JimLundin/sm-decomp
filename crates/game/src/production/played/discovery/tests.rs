@@ -351,7 +351,7 @@ fn discovery_fires_saturated_hatch_marker_once() {
         );
     }
     let ended = discovery.scoped(&mut state, FRAME);
-    assert_eq!(ended.reply, DiscoveryReply::ReadyForPageThree);
+    assert_eq!(ended.reply, DiscoveryReply::PageThreeReady);
     assert_eq!(state.egg, Egg::Spent);
 }
 

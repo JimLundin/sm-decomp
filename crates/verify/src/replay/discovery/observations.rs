@@ -61,7 +61,7 @@ impl Native {
         let offers = sounds(prev, r)?;
         let semantics = self.semantic(r, &offers)?;
         let reply = if word(r, 0x1f51) == 0xb370 && word(prev, 0x1f51) != 0xb370 {
-            DiscoveryReply::ReadyForPageThree
+            DiscoveryReply::PageThreeReady
         } else {
             DiscoveryReply::Playing
         };

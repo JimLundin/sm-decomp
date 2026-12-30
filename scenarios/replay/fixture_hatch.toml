@@ -9,7 +9,7 @@ clip = [{ Show = { shows = { drawing = 0, palette = 7 }, hold = 1 } }, "End"]
 expected = [
     { egg = "Waiting", reply = "Playing" },
     { egg = { Hatching = 0 }, reply = "Playing" },
-    { egg = "Spent", reply = "ReadyForPageThree" },
+    { egg = "Spent", reply = "PageThreeReady" },
 ]
 
 [slow]
@@ -19,5 +19,5 @@ expected = [
     { egg = "Waiting", reply = "Playing" },
     { egg = { Hatching = 0 }, reply = "Playing" },
     { egg = { Hatching = 1 }, reply = "Playing" },
-    { egg = "Spent", reply = "ReadyForPageThree" },
+    { egg = "Spent", reply = "PageThreeReady" },
 ]

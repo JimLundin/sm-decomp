@@ -206,7 +206,7 @@ pub(crate) fn jump_held(wram: &[u8]) -> Result<JumpHeld, Outcome> {
     Ok(JumpHeld {
         frames: Wrapping(word(wram, source::SAMUS_JUMP_HELD)?),
         before: if word(wram, source::SAMUS_INPUT_HANDLER)? == 0xE926 {
-            FrameBefore::LandedOrEnded
+            FrameBefore::Settled
         } else {
             FrameBefore::Other
         },

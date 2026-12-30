@@ -9,7 +9,7 @@ use types::button::JUMP;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum FrameBefore {
-    LandedOrEnded,
+    Settled,
     Other,
 }
 
@@ -33,7 +33,7 @@ impl JumpHeld {
     }
 
     fn should_repeat_jump(self, r: &MovementRules) -> bool {
-        self.before == FrameBefore::LandedOrEnded && is_repeat_window(self.frames, r)
+        self.before == FrameBefore::Settled && is_repeat_window(self.frames, r)
     }
 
     pub(crate) fn pressed(self, pressed: Buttons, r: &MovementRules) -> Buttons {
@@ -124,7 +124,7 @@ impl FrameBefore {
             || handed_over == AnimationHandover::HandedOver
                 && matches!(was.action, Action::Turning(_) | Action::Landing(_))
         {
-            Self::LandedOrEnded
+            Self::Settled
         } else {
             Self::Other
         }

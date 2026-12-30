@@ -5608,7 +5608,7 @@ mod spin_end_offers {
                 moves: Set::default(),
                 dash: Dash::Off,
                 run_held: ButtonHold::Released,
-                heading_down: DrawVerticalHeading::UpOrStill,
+                heading_down: DrawVerticalHeading::NotDown,
                 vertical_speed: ZERO,
                 energy: WholeEnergy::ZERO,
                 items: Set::default().into(),

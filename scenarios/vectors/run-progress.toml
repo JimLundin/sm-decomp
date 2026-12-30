@@ -71,7 +71,7 @@
 #     entrance she came in by; answers room_state, the index of the state it
 #     loads, from 0 (RoomStates). A condition is { when = "Always" }, { when = "Happened", event },
 #     { when = "Defeated", bosses = [kinds] }, { when = "Has", item },
-#     { when = "MorphBallAndMissiles" }, { when = "PowerBombs" } or
+#     { when = "MorphWithMissiles" }, { when = "PowerBombs" } or
 #     { when = "EnteredBy", entrance }. An entrance is the way she came into the room, a whole
 #     number from 0 in a space of its own: it is never one of opened's door ids.
 #   - percentage, "Read" or "Skip": "Read" answers percentage, the item percentage (ItemPercentage).
@@ -700,7 +700,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 } }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphWithMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 1 }
 
 [[vector]]
@@ -710,7 +710,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Brinstar"
 before = { capacity = { missiles = 5 }, missiles = 5 }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphWithMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]
@@ -720,7 +720,7 @@ source = "constructed"
 entries = ["RoomStates"]
 area = "Crateria"
 before = { items = ["MorphBall"], equipped = ["MorphBall"], defeated = { Ceres = ["MainBoss"] }, stations = { Crateria = [0] } }
-asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphBallAndMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
+asks = { room_states = [{ when = "Happened", event = "RidleyStatueGrey" }, { when = "MorphWithMissiles" }, { when = "Always" }], percentage = "Skip", zebetites = "Skip" }
 answers = { room_state = 2 }
 
 [[vector]]

@@ -1035,7 +1035,7 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
     use super::super::witnesses::IntroPermission;
     let offer = match cut.checked_sub(first) {
         Some(0) => Some(IntroPermission::Begin),
-        Some(1) => Some(IntroPermission::RoomAndPublish),
+        Some(1) => Some(IntroPermission::RoomPublish),
         _ => None,
     };
     offer.map(|permission| Vec::from([permission.permissions()]))

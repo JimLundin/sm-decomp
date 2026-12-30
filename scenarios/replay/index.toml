@@ -149,11 +149,11 @@ permission = "Begin"
 cuts = [569, 2219, 2350, 2739, 3517, 3646, 4323, 4941, 5070, 5344, 6012, 6141, 6415]
 
 [[played_witnesses.front_end.intro_permissions.granted]]
-permission = "BeginAndRoom"
+permission = "BeginRoom"
 cuts = [2320, 2325]
 
 [[played_witnesses.front_end.intro_permissions.granted]]
-permission = "RoomAndPublish"
+permission = "RoomPublish"
 cuts = [2220, 2351, 2740, 3518, 3647, 4324]
 
 [[played_witnesses.front_end.intro_permissions.granted]]

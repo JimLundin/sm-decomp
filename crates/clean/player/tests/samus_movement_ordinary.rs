@@ -314,7 +314,7 @@ fn check_next_jump(samus: &mut Samus, next_frame: &MovementFrame<'_>, wall: &Con
         .unwrap();
     assert_eq!(samus.pose.action, Action::Landing(LandedFrom::Jump));
     assert_eq!(samus.jump_held.frames.0, 0);
-    assert_eq!(samus.jump_held.before, FrameBefore::LandedOrEnded);
+    assert_eq!(samus.jump_held.before, FrameBefore::Settled);
     assert_eq!(continued.pose_change, Some(samus.pose));
     assert_ne!(
         continued.floor_response, None,
@@ -372,7 +372,7 @@ const HELD_5: JumpHeld = JumpHeld {
 };
 const LANDED_3: JumpHeld = JumpHeld {
     frames: Wrapping(3),
-    before: FrameBefore::LandedOrEnded,
+    before: FrameBefore::Settled,
 };
 
 const AFTER_PASSAGE: &[AfterPassage] = &[

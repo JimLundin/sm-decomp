@@ -471,7 +471,7 @@ enum When {
     Happened { event: Event },
     Defeated { bosses: UniqueMembers<BossKind> },
     Has { item: Item },
-    MorphBallAndMissiles(vector_file::EmptyTable),
+    MorphWithMissiles(vector_file::EmptyTable),
     PowerBombs(vector_file::EmptyTable),
     EnteredBy { entrance: u16 },
 }
@@ -483,7 +483,7 @@ impl When {
             &Self::Happened { event } => Some(Condition::Happened(event)),
             Self::Defeated { bosses } => Some(Condition::Defeated(bosses.enum_set())),
             &Self::Has { item } => Some(Condition::Has(item)),
-            Self::MorphBallAndMissiles(_) => Some(Condition::MorphBallAndMissiles),
+            Self::MorphWithMissiles(_) => Some(Condition::MorphWithMissiles),
             Self::PowerBombs(_) => Some(Condition::PowerBombs),
             &Self::EnteredBy { entrance } => Some(Condition::EnteredBy(DoorwayId(entrance))),
         }
