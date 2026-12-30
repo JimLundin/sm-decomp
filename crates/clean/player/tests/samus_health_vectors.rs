@@ -62,19 +62,19 @@ struct RuleOverrides {
     warning_threshold: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Refill {
     capacity: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct PlayStart {
     energy: WholeEnergy,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct RingProtection {
     frames: Option<ProtectionFrames>,
@@ -214,6 +214,7 @@ fn verify_frame(vector: &Vector, start: State) -> State {
     played.state
 }
 
+#[derive(Debug, PartialEq)]
 enum OwnerUpdate {
     Refill(Refill),
     Start(PlayStart),
@@ -254,16 +255,23 @@ fn verify_owner_update(vector: &Vector, start: State, operation: &OwnerUpdate) -
 }
 
 fn verify(vector: &Vector, start: State) -> State {
-    match (vector.refill, vector.start, vector.ring_protection) {
-        (None, None, None) => verify_frame(vector, start),
-        (Some(refill), None, None) => {
-            verify_owner_update(vector, start, &OwnerUpdate::Refill(refill))
-        }
-        (None, Some(play_start), None) => {
-            verify_owner_update(vector, start, &OwnerUpdate::Start(play_start))
-        }
-        (None, None, Some(ring)) => verify_owner_update(vector, start, &OwnerUpdate::Ring(ring)),
-        _ => panic!("{} has multiple owner updates", vector.id),
+    let updates: Vec<OwnerUpdate> = [
+        vector.refill.map(OwnerUpdate::Refill),
+        vector.start.map(OwnerUpdate::Start),
+        vector.ring_protection.map(OwnerUpdate::Ring),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    assert_eq!(
+        updates.get(1),
+        None,
+        "{} has multiple owner updates",
+        vector.id
+    );
+    match updates.first() {
+        None => verify_frame(vector, start),
+        Some(update) => verify_owner_update(vector, start, update),
     }
 }
 
