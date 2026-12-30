@@ -511,7 +511,7 @@ fn pending_standing() -> Pending {
 
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
-    use crate::state::video::OamEntry;
+    use crate::state::video::{Oam, OamEntry};
 
     let Pending {
         mut state,
@@ -519,12 +519,17 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         content,
     } = pending_standing();
     machine.video.memory.vram.write_word(0x6100, 0x55);
-    machine.video.batch.oam.low[2] = OamEntry {
+    let mut low = machine.video.batch.oam.low;
+    low[2] = OamEntry {
         x: 11,
         y: 18,
         tile: 29,
         attributes: 33,
     };
+    machine.video.batch.stage_oam(&Oam {
+        low,
+        ..machine.video.batch.oam
+    });
     let live = machine.video.memory.clone();
     let prepared = state
         .advance(
@@ -606,7 +611,7 @@ fn check_standing_publication(
     assert_eq!(held.standing_publication, StandingStrips::default());
     let mut expected_oam = pending_oam;
     for unused in expected_oam.low.iter_mut().skip(2) {
-        unused.y = 240;
+        *unused = crate::state::video::OamEntry { y: 240, ..*unused };
     }
     check_publishing_standing(&mut checkpoint, content, strips, &expected_oam);
 }

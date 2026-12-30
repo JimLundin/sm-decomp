@@ -1422,7 +1422,7 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         restored.as_ref() == published.as_ref(),
         "the physical video checkpoint preserves both sheets"
     );
-    run.edit_room(|game::production::RoomSnapshot { video: room, .. }| room.video = restored);
+    run.edit_room(|snapshot| snapshot.video.restore_video(restored));
     play_span(&mut run, &mut rows, current, 179..=181).unwrap();
     let native = rows.record(181).unwrap();
     let vram = run.view().unwrap().video.video.memory.vram.as_slice();
@@ -1448,8 +1448,8 @@ fn warning_object_upload_restores_the_live_video() {
     );
     let mut restored = run.clone();
     let mut published_room = restored.room_snapshot();
-    published_room.video.video =
-        canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
+    let video = canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
+    published_room.video.restore_video(video);
     restored.admit_room(published_room);
     let previous_controller = seed_controller(&previous).unwrap();
     for current in [&mut run, &mut restored] {

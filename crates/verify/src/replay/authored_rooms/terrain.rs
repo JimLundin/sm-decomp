@@ -357,11 +357,14 @@ fn place(
             .and_then(|row| row.checked_add(x))
             .and_then(|index| level.get_mut(index))
             .ok_or(LoadFault::Geometry)?;
-        block.kind = BlockKind::Slope(level::Slope::packed(
-            placement.shape,
-            placement.flip,
-            RoomMarkFlag::Clear,
-        ));
+        *block = data::level::Block {
+            kind: BlockKind::Slope(level::Slope::packed(
+                placement.shape,
+                placement.flip,
+                RoomMarkFlag::Clear,
+            )),
+            ..*block
+        };
         Ok(())
     }
 }

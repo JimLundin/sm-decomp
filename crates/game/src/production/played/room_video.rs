@@ -82,6 +82,14 @@ impl Default for RoomVideo {
 }
 
 impl RoomVideo {
+    pub const fn show_picture(&mut self, picture: BackgroundPicture) {
+        self.picture = picture;
+    }
+
+    pub fn restore_video(&mut self, video: Box<Video>) {
+        self.video = video;
+    }
+
     pub(crate) const fn record_published_light(&mut self, light: render::light::ScreenLight) {
         self.published_light = Some(light);
     }

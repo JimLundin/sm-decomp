@@ -42,9 +42,12 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
 
     let absent = shaft_entry_view(state(Vec::new()));
     let mut absent_video = super::room_video::RoomVideo::default();
-    absent_video.picture.anchor = Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels()));
     let prior = Scroll { x: 7, y: 9 };
-    absent_video.picture.prepared = prior.pixels();
+    absent_video.show_picture(render::level_lines::BackgroundPicture {
+        anchor: Some(ShaftAnchor(Scroll { x: 16, y: 32 }.pixels())),
+        prepared: prior.pixels(),
+        ..absent_video.picture
+    });
     absent_video.video.batch.registers.set_back_scroll(prior);
     let quiet = absent.clone();
     let mut quiet_video = absent_video.clone();
