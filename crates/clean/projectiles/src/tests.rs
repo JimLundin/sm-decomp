@@ -214,31 +214,43 @@ exact!(
     TrailAppearanceId,
     PictureRow
 );
-fn check_items<T: Expect>(expected: &[T], actual: &[T], path: &str) -> Result<(), String> {
-    if expected.len() == actual.len() {
-        Ok(())
-    } else {
-        Err(format!(
-            "{path} expected {} items actual {}",
-            expected.len(),
-            actual.len()
-        ))
-    }?;
-    for (i, (e, a)) in expected.iter().zip(actual).enumerate() {
-        e.check(a, &format!("{path}[{i}]"))?;
-    }
-    Ok(())
+macro_rules! items {
+    ($($t:ty),* $(,)?) => {$(
+        impl Expect for $t {
+            fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+                if self.len() == actual.len() {
+                    Ok(())
+                } else {
+                    Err(format!(
+                        "{path} expected {} items actual {}",
+                        self.len(),
+                        actual.len()
+                    ))
+                }?;
+                for (i, (e, a)) in self.iter().zip(actual).enumerate() {
+                    e.check(a, &format!("{path}[{i}]"))?;
+                }
+                Ok(())
+            }
+        }
+    )*};
 }
-impl<T: Expect, const N: usize> Expect for [T; N] {
-    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        check_items(self, actual, path)
-    }
-}
-impl<T: Expect> Expect for Vec<T> {
-    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
-        check_items(self, actual, path)
-    }
-}
+items!(
+    [u8; 2],
+    [u16; 2],
+    [u32; 2],
+    [usize; 2],
+    [usize; 3],
+    [Vec<PictureRow>; 2],
+    Vec<u16>,
+    Vec<Axis>,
+    Vec<SoundRequest>,
+    Vec<[usize; 2]>,
+    Vec<[usize; 3]>,
+    Vec<IntroShotRecord>,
+    Vec<PuffRecord>,
+    Vec<PictureRow>,
+);
 macro_rules! observation {
     ($name:ident { $($field:ident: $t:ty),* $(,)? }) => {
         #[derive(Deserialize, Debug, Default, Clone, PartialEq)]
