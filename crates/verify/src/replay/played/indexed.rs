@@ -403,7 +403,11 @@ pub(crate) const TAIL_NAMES: [&str; 10] = [
 fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     let start = room.origin;
     let retreat = tail_coverage(case)?;
-    let mut held = tail_held(&room.run, retreat)?;
+    let mut witness = TailWitness {
+        retreat,
+        held: tail_held(&room.run, retreat)?,
+        result,
+    };
     let played = room.run.witness_through(
         &mut room.rows,
         Playback::new(
@@ -411,18 +415,29 @@ fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Re
             room.controller,
             start.saturating_add(1)..=case.end.cut_inclusive,
         ),
-        |run, cut, fields| {
-            paced(&fields, cut)?;
-            let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
-            result.record(&observed, &held, cut)?;
-            held = tail_held(run, retreat)?;
-            result.restored(1)
-        },
+        |run, cut, fields| witness.matched(run, cut, fields),
     );
 
     match played?.stop {
         Stop::End => Ok(()),
         Stop::At(outcome) => Err(outcome),
+    }
+}
+
+struct TailWitness<'receipt> {
+    retreat: TailCoverage,
+    held: Vec<Observation>,
+    result: &'receipt mut runner::Receipt,
+}
+
+impl TailWitness<'_> {
+    fn matched(&mut self, run: &Run, cut: u64, fields: Vec<Observation>) -> Result<(), Outcome> {
+        paced(&fields, cut)?;
+        let retreat = self.retreat;
+        let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
+        self.result.record(&observed, &self.held, cut)?;
+        self.held = tail_held(run, retreat)?;
+        self.result.restored(1)
     }
 }
 
@@ -492,11 +507,7 @@ fn flyby(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> R
             seed: room.seed,
             cuts: first..=case.end.cut_inclusive,
         },
-        |cut, fields, held| {
-            let observed = ExpectedCut::select(fields, flyby_selection);
-            result.record(&observed, &held, cut)?;
-            result.restored(1)
-        },
+        |cut, fields, held| record_flyby(result, cut, fields, &held),
     )?;
 
     if result.counts.outputs == output_fields {
@@ -507,6 +518,17 @@ fn flyby(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> R
             "flyby output witnesses",
         ))
     }
+}
+
+fn record_flyby(
+    result: &mut runner::Receipt,
+    cut: u64,
+    fields: Vec<Observation>,
+    held: &[Observation],
+) -> Result<(), Outcome> {
+    let observed = ExpectedCut::select(fields, flyby_selection);
+    result.record(&observed, held, cut)?;
+    result.restored(1)
 }
 
 fn is_semantic_warning(field: &str) -> bool {

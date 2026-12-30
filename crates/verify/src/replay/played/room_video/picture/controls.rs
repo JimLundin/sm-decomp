@@ -424,6 +424,13 @@ fn check_dormant_bank(
     Ok(())
 }
 
+fn check_first_light(current: &crate::replay::played::Run<'_>, cut: u64) -> Result<(), Outcome> {
+    if cut >= 192 {
+        assert_eq!(is_lit(&current.view()?.video.video.committed), cut == 194);
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
@@ -433,12 +440,7 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let ReplayStop { held, stop } = run.witness_through(
         &mut rows,
         Playback::new(seed, controller, 1..=194),
-        |current, cut, _| {
-            if cut >= 192 {
-                assert_eq!(is_lit(&current.view()?.video.video.committed), cut == 194);
-            }
-            Ok(())
-        },
+        |current, cut, _| check_first_light(current, cut),
     )?;
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(194));
     let sample = rows.record(194)?;

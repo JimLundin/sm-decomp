@@ -241,19 +241,7 @@ impl Publication {
             .caret
             .as_ref()
             .zip(caret_figure)
-            .map(|(shown, figure)| {
-                let Wrapping(x) = shown.place.x;
-                let Wrapping(y) = shown.place.y;
-                let place = Pair {
-                    x: scene_coordinate(i32::from(x.cast_signed()).wrapping_sub(picture.scroll.x)),
-                    y: scene_coordinate(i32::from(y.cast_signed()).wrapping_sub(picture.scroll.y)),
-                };
-                CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
-                    figure.clone(),
-                    place,
-                    CARET_COLOUR_ROW,
-                )
-            });
+            .map(|(shown, figure)| caret_request(shown, figure, picture.scroll));
         let mut requests = Vec::from_iter(caret);
         for group in &picture.groups {
             group.append(&mut layers, &mut requests, room);
@@ -264,6 +252,24 @@ impl Publication {
         let order = SpriteFrameOrder::new(layers)?;
         Some(sprite::frame(Rules::REFERENCE, &order, &requests))
     }
+}
+
+fn caret_request(
+    shown: &ShownPicture,
+    figure: &SpriteFigure,
+    scroll: Pair<i32>,
+) -> SpriteDrawRequest {
+    let Wrapping(x) = shown.place.x;
+    let Wrapping(y) = shown.place.y;
+    let place = Pair {
+        x: scene_coordinate(i32::from(x.cast_signed()).wrapping_sub(scroll.x)),
+        y: scene_coordinate(i32::from(y.cast_signed()).wrapping_sub(scroll.y)),
+    };
+    CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
+        figure.clone(),
+        place,
+        CARET_COLOUR_ROW,
+    )
 }
 
 fn scene_request(rank: usize, figure: &SceneFigure) -> Option<SpriteDrawRequest> {
