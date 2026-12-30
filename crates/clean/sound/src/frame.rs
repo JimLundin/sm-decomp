@@ -158,23 +158,23 @@ impl AudioContent {
     }
 }
 
-impl<'a> AudioPlayback<'a> {
-    pub fn restore(
+impl AudioPlayback<'_> {
+    pub fn restore<'a>(
         content: &'a Content,
         admission: Admission,
         state: State,
         resident: Option<&ResidentMusicReply>,
-    ) -> Result<Self, Inadmissible> {
+    ) -> Result<AudioPlayback<'a>, Inadmissible> {
         Admission::resident(&state, resident)?;
         admission.content(content)?;
-        Self::restore_checked(content, admission, state)
+        AudioPlayback::restore_checked(content, admission, state)
     }
 
     fn restore_checked(
-        content: &'a Content,
+        content: &Content,
         admission: Admission,
         state: State,
-    ) -> Result<Self, Inadmissible> {
+    ) -> Result<AudioPlayback<'_>, Inadmissible> {
         let State {
             sender,
             groups,
@@ -185,7 +185,7 @@ impl<'a> AudioPlayback<'a> {
         } = state;
         let admitted_song = admission.song(song, &content.tracks)?;
         let admitted_groups = Admission::driver(&sender, groups, &reservations, content)?;
-        Ok(Self {
+        Ok(AudioPlayback {
             content,
             state: LiveState {
                 sender,
