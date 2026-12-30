@@ -177,22 +177,28 @@ fn shutter_replay(
     let mut replay = crate::replay::played::rows::Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).expect(SINGLE_OFFER);
-        shutter_turn(&mut run, turn).expect(SINGLE_OFFER);
+        run = run.shutter_turn(turn).expect(SINGLE_OFFER);
     }
 }
 
-fn shutter_turn(run: &mut Run, turn: &rows::Turn) -> Result<(), Outcome> {
-    let resumed = match turn.cut {
-        147 | 185 | 321 | 322 => Some(run.restore_room(turn.cut.saturating_sub(1))?),
-        _ => None,
-    };
-    let direct = turn.advance(run)?;
-    if let Some(mut resumed_state) = resumed {
-        turn.check_continuation(&mut resumed_state, run, &direct)?;
-        *run = resumed_state;
+impl Run<'_> {
+    fn shutter_turn(mut self, turn: &rows::Turn) -> Result<Self, Outcome> {
+        let resumed = match turn.cut {
+            147 | 185 | 321 | 322 => Some(self.restore_room(turn.cut.saturating_sub(1))?),
+            _ => None,
+        };
+        let direct = turn.advance(&mut self)?;
+        let current = match resumed {
+            Some(mut resumed_state) => {
+                turn.check_continuation(&mut resumed_state, &self, &direct)?;
+                resumed_state
+            }
+            None => self,
+        };
+        room_population(&current, turn, 184)?;
+        check_shutter(&current, &direct.outputs, turn.cut)?;
+        Ok(current)
     }
-    room_population(run, turn, 184)?;
-    check_shutter(run, &direct.outputs, turn.cut)
 }
 
 fn check_shutter(run: &Run, output: &Outputs, cut: u64) -> Result<(), Outcome> {
