@@ -831,15 +831,23 @@ const fn require_image(video: Option<&Video>) -> Result<(), AdmissionFault> {
     }
 }
 
+struct EscapeWork<'turn> {
+    video: Option<&'turn mut Video>,
+    progress: Option<&'turn Progress>,
+    cartridge: Option<&'turn mut front_end::Cartridge>,
+    clock: Option<&'turn mut played::frame::State>,
+    content: &'turn SceneContent,
+}
+
 fn advance_escape(
     state: &mut escape_departure::State,
-    (video, progress, cartridge, clock, content): (
-        Option<&mut Video>,
-        Option<&Progress>,
-        Option<&mut front_end::Cartridge>,
-        Option<&mut played::frame::State>,
-        &SceneContent,
-    ),
+    EscapeWork {
+        video,
+        progress,
+        cartridge,
+        clock,
+        content,
+    }: EscapeWork<'_>,
     rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<escape_departure::Output, ProductionFault> {
@@ -1182,7 +1190,11 @@ impl<'a> FrameWork<'a> {
                 let figure = self.world.figure.as_mut().ok_or(missing)?;
                 state
                     .advance(
-                        (movement, appearance, figure),
+                        intro_rooms::ScopedActor {
+                            movement,
+                            appearance,
+                            figure,
+                        },
                         intro_input,
                         intro_rooms::RoomMotion {
                             content: rooms,
@@ -1228,18 +1240,25 @@ impl<'a> FrameWork<'a> {
                 Some(SceneContent::Intro(content, bank)),
                 SceneFrame::Intro(cut),
             ) => state
-                .advance((content, rules.intro), bank, cut)
+                .advance(
+                    scenes::intro::ScriptContext {
+                        content,
+                        rules: rules.intro,
+                    },
+                    bank,
+                    cut,
+                )
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
             (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
                 escape,
-                (
-                    self.world.video.as_mut().and_then(VideoState::platform_mut),
-                    self.world.progress.as_ref(),
-                    self.world.cartridge.as_deref_mut(),
-                    self.world.frame_clock.as_mut(),
+                EscapeWork {
+                    video: self.world.video.as_mut().and_then(VideoState::platform_mut),
+                    progress: self.world.progress.as_ref(),
+                    cartridge: self.world.cartridge.as_deref_mut(),
+                    clock: self.world.frame_clock.as_mut(),
                     content,
-                ),
+                },
                 rules,
                 frame,
             )
@@ -1279,14 +1298,30 @@ impl<'a> FrameWork<'a> {
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
-            ) => super::weapons::advance(state, (shot, drawing), ordinary, rules)
-                .map(Self::shot_outputs),
+            ) => super::weapons::advance(
+                state,
+                shot,
+                drawing,
+                super::weapons::PowerModel {
+                    content: ordinary,
+                    rules,
+                },
+            )
+            .map(Self::shot_outputs),
             (
                 ProjectileContent::IntroMissiles(missiles),
                 ProjectileFrame::IntroMissiles(input),
                 Some(ModeState::Intro(IntroState::Missiles(mode))),
-            ) => super::intro_missile_scope::advance((state, mode), input, missiles, rules)
-                .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
+            ) => super::intro_missile_scope::advance(
+                super::intro_missile_scope::MissileOwners {
+                    weapons: state,
+                    state: mode,
+                },
+                input,
+                missiles,
+                rules,
+            )
+            .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
             _ => Err(ProductionFault::WrongScope),
         }
     }

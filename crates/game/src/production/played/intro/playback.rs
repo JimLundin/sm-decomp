@@ -6,9 +6,9 @@ use flow::modes::{
 };
 use scenes::intro::state::{IntroRoom, IntroStage};
 use scenes::intro::{
-    CutPermissions, Installation, IntroContent, IntroCut, IntroCutEvent, IntroInstallation,
-    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
-    IntroWork, Offer, Publication, RoomContributions, Rules, ScriptContext, take_cut,
+    CutPermissions, Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroReport,
+    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer,
+    Publication, RoomContributions, ScriptContext, take_cut,
 };
 use scenes::menu::FrameEnd;
 use serde::{Deserialize, Serialize};
@@ -89,7 +89,7 @@ impl Playback<OpeningMusicState> {
 
     pub(in crate::production) fn advance(
         &mut self,
-        (content, rules): (&IntroContent, Rules),
+        ScriptContext { content, rules }: ScriptContext<'_>,
         bank: &MusicBank,
         cut: ScriptCut,
     ) -> Result<Option<IntroReport>, Fault> {

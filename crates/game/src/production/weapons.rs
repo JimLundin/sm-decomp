@@ -277,11 +277,16 @@ impl projectiles::World for &QuietBeamWorld {
     }
 }
 
+pub(super) struct PowerModel<'content> {
+    pub content: &'content PowerContent,
+    pub rules: projectiles::Rules,
+}
+
 pub(super) fn advance(
     state: &mut projectiles::State,
-    (shot, drawing): (Opportunity<'_>, Option<FlyingDraw<'_>>),
-    content: &PowerContent,
-    rules: projectiles::Rules,
+    shot: Opportunity<'_>,
+    drawing: Option<FlyingDraw<'_>>,
+    PowerModel { content, rules }: PowerModel<'_>,
 ) -> Result<ShotTurn, ProductionFault> {
     let mut owner = ShotOwner {
         state,

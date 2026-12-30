@@ -81,8 +81,13 @@ impl projectiles::World for Terrain<'_> {
     }
 }
 
+pub(super) struct MissileOwners<'turn> {
+    pub weapons: &'turn mut projectiles::State,
+    pub state: &'turn mut State,
+}
+
 pub(super) fn advance(
-    (weapons, state): (&mut projectiles::State, &mut State),
+    MissileOwners { weapons, state }: MissileOwners<'_>,
     input: Input<'_>,
     content: &intro_missiles::Content,
     rules: projectiles::Rules,

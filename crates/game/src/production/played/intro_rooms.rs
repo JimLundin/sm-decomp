@@ -432,6 +432,12 @@ impl<Shots> State<Shots> {
     }
 }
 
+pub struct ScopedActor<'turn> {
+    pub movement: &'turn mut player::movement::Samus,
+    pub appearance: &'turn mut player::appearance::Appearance,
+    pub figure: &'turn mut Figure,
+}
+
 pub struct RoomMotion<'a> {
     pub content: &'a Content,
     pub motion: Motion<'a>,
@@ -608,11 +614,11 @@ impl Scoped {
 
     pub(crate) fn advance(
         &mut self,
-        (movement, appearance, figure): (
-            &mut player::movement::Samus,
-            &mut player::appearance::Appearance,
-            &mut Figure,
-        ),
+        ScopedActor {
+            movement,
+            appearance,
+            figure,
+        }: ScopedActor<'_>,
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
