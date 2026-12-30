@@ -548,10 +548,7 @@ fn refused_positions(
         playback,
     }: RoomPlayback,
 ) {
-    use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
-    use actors::warning::text::WarningTerminalRest;
     use game::production::{AdmissionFault, RoomAdmission};
-    use types::program::{At, Cursor, Frames, StepIndex};
     crate::replay::played::rows::Replay::new(playback)
         .advance(&mut rows, &mut run)
         .unwrap();
@@ -559,19 +556,7 @@ fn refused_positions(
     let restored = run.production.restore_from(&saved).unwrap();
     assert!(restored == run.production, "restored production");
     let snapshot = RoomAdmission::into_room(restored).unwrap();
-    let running = |at| {
-        Running(Cursor {
-            at,
-            hold: Frames::of::<2>(),
-            counter: None,
-        })
-    };
-    for progress in [
-        running(At::Before(StepIndex(1))),
-        running(At::On(StepIndex(58))),
-        running(At::On(StepIndex(0))),
-        EarlyEnd(WarningTerminalRest::new(2).unwrap()),
-    ] {
+    for progress in refused_progress() {
         let mut changed = snapshot.clone();
         set_warning_typing(&mut changed.room.station.actors, progress);
         assert_eq!(
@@ -581,6 +566,25 @@ fn refused_positions(
             )))
         );
     }
+}
+
+fn refused_progress() -> [actors::warning::state::WarningTypingProgress; 4] {
+    use actors::warning::state::WarningTypingProgress::{EarlyEnd, Running};
+    use actors::warning::text::WarningTerminalRest;
+    use types::program::{At, Cursor, Frames, StepIndex};
+    let running = |at| {
+        Running(Cursor {
+            at,
+            hold: Frames::of::<2>(),
+            counter: None,
+        })
+    };
+    [
+        running(At::Before(StepIndex(1))),
+        running(At::On(StepIndex(58))),
+        running(At::On(StepIndex(0))),
+        EarlyEnd(WarningTerminalRest::new(2).unwrap()),
+    ]
 }
 
 fn set_warning_typing(
