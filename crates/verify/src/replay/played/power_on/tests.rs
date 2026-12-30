@@ -662,7 +662,7 @@ fn discovery_seed(
     let mut state = run.state().unwrap().clone();
     seed_page_two(sources, &mut scenes, &mut state, seed);
     let clock = Some(super::frame::State::opening(
-        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER_WORD).unwrap(),
+        super::word(&seed.wram, super::source::NMI_FRAME_COUNTER).unwrap(),
         crate::replay::played::frame::random(&seed.wram).unwrap(),
     ));
 

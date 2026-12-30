@@ -34,7 +34,7 @@ fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome>
     let fields: Vec<Observation> = grid_fields(size, cells)
         .into_iter()
         .chain(ActorView::read(wram)?.observations()?)
-        .chain([clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?)])
+        .chain([clock(word(wram, source::NMI_FRAME_COUNTER)?)])
         .collect();
     Ok(ExpectedCut {
         semantics: fields.clone(),
@@ -168,7 +168,7 @@ fn room_production(
     sources: &Sources,
     origin: u64,
 ) -> Result<RoomProduction, Outcome> {
-    let clock = word(previous, source::NMI_FRAME_COUNTER_WORD)?;
+    let clock = word(previous, source::NMI_FRAME_COUNTER)?;
     let imported = super::ordinary::Content::load(&sources.rom)?;
     let rooms = room_content(&imported.assets)?;
     let appearance = imported.appearance;
@@ -323,8 +323,8 @@ struct GridReading {
 
 fn recorded_grid(wram: &[u8]) -> Result<GridReading, Outcome> {
     let size = GridSize {
-        columns: word(wram, source::ROOM_WIDTH_IN_BLOCKS)?,
-        rows: word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?,
+        columns: word(wram, source::ROOM_BLOCK_WIDTH)?,
+        rows: word(wram, source::ROOM_BLOCK_HEIGHT)?,
     };
     let words = source::LEVEL_DATA
         .read(wram)
@@ -822,8 +822,8 @@ fn native_room_fields(
     initial: Observation,
 ) -> Result<Vec<Observation>, Outcome> {
     let quantity = Observation::quantity;
-    let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
-    let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
+    let width = word(wram, source::ROOM_BLOCK_WIDTH)?;
+    let height = word(wram, source::ROOM_BLOCK_HEIGHT)?;
     let populated_rows = match native {
         intro_rooms::Start::Discovery => 12,
         intro_rooms::Start::Fight => 14,

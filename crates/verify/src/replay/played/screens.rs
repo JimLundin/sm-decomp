@@ -117,9 +117,8 @@ pub(crate) fn finished_frames(
     current: &FrameRecord,
     completion: Completion,
 ) -> Result<u16, Outcome> {
-    let interrupts = word(&current.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?.wrapping_sub(
-        word(&previous.wram, source::NMI_FRAME_COUNTER_INCLUDING_LAG)?,
-    );
+    let interrupts = word(&current.wram, source::NMI_FRAME_TOTAL)?
+        .wrapping_sub(word(&previous.wram, source::NMI_FRAME_TOTAL)?);
     match (FrameState::of(current), interrupts, completion) {
         (FrameState::Open, 0..=2, Completion::Native) => Ok(0),
         (FrameState::Finished, 1 | 2, Completion::Native) => Ok(1),
@@ -325,7 +324,7 @@ fn opening_pairs(
     }
     pairs.push(
         "front-end.finished-frames",
-        i64::from(word(wram, source::NMI_FRAME_COUNTER_WORD)?),
+        i64::from(word(wram, source::NMI_FRAME_COUNTER)?),
         i64::from(finished_frames),
     );
     if let Screen::Title(title) = &screens.screen
