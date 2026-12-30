@@ -553,20 +553,48 @@ fn contact_response<W: World>(
     };
     (0..contact.cell_count).try_fold(ContactResponse::Blocks, scan_cell)
 }
-pub fn burst(
-    projectile: &mut ShotState,
-    slot: ShotSlot,
-    impact_clip: ClipId,
-    events: &mut Vec<Event>,
-) {
-    if let ShotState::Flying { body, .. } = projectile {
-        body.shift_to_impact();
-        body.start_impact(impact_clip);
-        *projectile = ShotState::Impact { body: body.clone() };
-        events.push(Event::ImpactSound {
-            slot,
-            offer: EffectOffer::usual(CueId::BeamImpact),
-        });
+impl ShotState {
+    pub fn burst(&mut self, slot: ShotSlot, impact_clip: ClipId, events: &mut Vec<Event>) {
+        if let Self::Flying { body, .. } = self {
+            body.shift_to_impact();
+            body.start_impact(impact_clip);
+            *self = Self::Impact { body: body.clone() };
+            events.push(Event::ImpactSound {
+                slot,
+                offer: EffectOffer::usual(CueId::BeamImpact),
+            });
+        }
+    }
+
+    pub fn remove(&mut self, count: &mut ShotCount) {
+        if let Some(body) = self.body() {
+            *self = Self::Free {
+                trail: body.trail,
+                retained_fraction: Pair {
+                    x: PixelFraction(0),
+                    y: PixelFraction(0),
+                },
+            };
+            count.end_shot();
+        }
+    }
+
+    pub fn missile_burst(
+        &mut self,
+        cooldown: &mut ShotCooldown,
+        impact_clip: ClipId,
+    ) -> Result<(), BurstRefusal> {
+        let Self::Flying { body, .. } = self else {
+            return Err(BurstRefusal::NotFlying);
+        };
+        if body.kind == ShotKind::Beam {
+            Err(BurstRefusal::Beam)
+        } else {
+            body.start_impact(impact_clip);
+            *self = Self::Impact { body: body.clone() };
+            cooldown.cap_burst_cooldown();
+            Ok(())
+        }
     }
 }
 pub fn update_trail(body: &mut ShotBody, slot: ShotSlot, rules: Rules, events: &mut Vec<Event>) {
@@ -581,18 +609,6 @@ pub fn is_lifetime_visible(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
 #[must_use]
 pub fn is_inside_view(centre: Pair<u16>, camera: ScreenOrigin) -> bool {
     is_lifetime_visible(centre, camera)
-}
-pub fn remove_shot(shot: &mut ShotState, count: &mut ShotCount) {
-    if let Some(body) = shot.body() {
-        *shot = ShotState::Free {
-            trail: body.trail,
-            retained_fraction: Pair {
-                x: PixelFraction(0),
-                y: PixelFraction(0),
-            },
-        };
-        count.end_shot();
-    }
 }
 #[derive(Debug, PartialEq, Eq)]
 enum ClipProgress {
@@ -823,7 +839,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
                 consumed: ShotConsumption::Consumed,
                 ..
             } => {
-                remove_shot(&mut state.slots[slot], &mut state.count);
+                state.slots[slot].remove(&mut state.count);
                 ShotRemoval::Removed
             }
             ShotState::Flying { .. } => {
@@ -840,7 +856,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             && let Some(body) = projectile.body_mut()
             && matches!(body.advance_clip(clips), ClipProgress::Remove)
         {
-            remove_shot(projectile, &mut state.count);
+            projectile.remove(&mut state.count);
         }
         Ok(())
     }
@@ -869,7 +885,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if let Some(contact) = body.step_axis(slot, axis, self.input.room)
             && contact_response(&contact, self.world)? == ContactResponse::Blocks
         {
-            burst(projectile, slot, self.beam.impact_clip, &mut self.events);
+            projectile.burst(slot, self.beam.impact_clip, &mut self.events);
         }
         Ok(())
     }
@@ -910,11 +926,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
                 })?
                 == ContactResponse::Blocks
         {
-            let _ = missile_burst(
-                &mut state.slots[slot],
-                &mut state.cooldown,
-                missile.impact_clip,
-            );
+            let _ = state.slots[slot].missile_burst(&mut state.cooldown, missile.impact_clip);
         }
         Ok(())
     }
@@ -990,33 +1002,12 @@ pub enum BurstRefusal {
     NotFlying,
     Beam,
 }
-pub fn missile_burst(
-    shot: &mut ShotState,
-    cooldown: &mut ShotCooldown,
-    impact_clip: ClipId,
-) -> Result<(), BurstRefusal> {
-    let ShotState::Flying { body, .. } = shot else {
-        return Err(BurstRefusal::NotFlying);
-    };
-    if body.kind == ShotKind::Beam {
-        Err(BurstRefusal::Beam)
-    } else {
-        body.start_impact(impact_clip);
-        *shot = ShotState::Impact { body: body.clone() };
-        cooldown.cap_burst_cooldown();
-        Ok(())
-    }
-}
 pub fn encounter_hit(
     state: &mut State,
     slot: ShotSlot,
     missile: &MissileContent,
 ) -> Result<(), BurstRefusal> {
-    missile_burst(
-        &mut state.slots[slot],
-        &mut state.cooldown,
-        missile.impact_clip,
-    )
+    state.slots[slot].missile_burst(&mut state.cooldown, missile.impact_clip)
 }
 fn place_puff(
     exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
@@ -1069,7 +1060,7 @@ fn expire_outside_view(
     if is_lifetime_visible(body.centre(), camera) {
         ShotRemoval::Unchanged
     } else {
-        remove_shot(shot, count);
+        shot.remove(count);
         ShotRemoval::Removed
     }
 }
@@ -1209,6 +1200,11 @@ fn flying_missile_picture(
     }
 }
 
+impl ExhaustSlot {
+    const fn clear(&mut self) {
+        *self = Self::Free;
+    }
+}
 fn visit_puff(
     exhaust: &mut ExhaustSlot,
     position: usize,
@@ -1219,7 +1215,7 @@ fn visit_puff(
         return None;
     };
     if matches!(puff.advance_clip(missile), ClipProgress::Remove) {
-        *exhaust = ExhaustSlot::Free;
+        exhaust.clear();
         None
     } else {
         puff_intent(puff, position, view)

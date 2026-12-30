@@ -11,10 +11,9 @@ use super::{
     RoomScreens, Rules, SamusCentre, ScreenCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
     ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotOrigin, ShotSlot, ShotState,
     SpacedWeaponsTurn, State, TrailAppearanceId, UpdateInput, UpdateMode, WeaponContent, World,
-    WrappingTimer, accelerate, burst, cannon_origin, contact_response, edge_geometry,
-    encounter_hit, inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible,
-    missile_travel, pictures, prepare_shot, remove_shot, space_discovery_release, update_spacing,
-    update_trail,
+    WrappingTimer, accelerate, cannon_origin, contact_response, edge_geometry, encounter_hit,
+    inherited_motion, intro_pictures, intro_presentation, is_lifetime_visible, missile_travel,
+    pictures, prepare_shot, space_discovery_release, update_spacing, update_trail,
 };
 use collision::ProtectionFrames;
 use core::num;
@@ -2391,7 +2390,7 @@ fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
         consumed: ShotConsumption::Available,
     };
     let mut events = Vec::new();
-    burst(&mut shot, ShotSlot::Slot0, IMPACT, &mut events);
+    shot.burst(ShotSlot::Slot0, IMPACT, &mut events);
     Ok(BodyAfter {
         impact_sound: Some(impact_sound(&events)),
         ..body_after(shot.body().ok_or("burst lost body")?, &shot)
@@ -3130,7 +3129,7 @@ fn removal_clamps(spaced: State) {
         count: ShotCount(REMOVAL_COUNT),
         ..spaced
     };
-    remove_shot(&mut removing.slots[ShotSlot::Slot0], &mut removing.count);
+    removing.slots[ShotSlot::Slot0].remove(&mut removing.count);
     assert_eq!(removing.count, ShotCount(CLAMP_BOUNDARY));
 }
 
