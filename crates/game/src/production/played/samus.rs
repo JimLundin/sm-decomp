@@ -93,11 +93,8 @@ impl From<play::RunningRefusal<Self, Self>> for Fault {
     }
 }
 
-impl play::EncounteredPlayerTurn for MovingPlayer<'_> {
-    type Candidate = RoomTurn;
-    type Refusal = Fault;
-
-    fn turn(
+impl MovingPlayer<'_> {
+    pub(super) fn turn(
         self,
         encounter: &play::PopulationEncounter,
         sound: &mut sound::EffectBatch,

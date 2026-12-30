@@ -9,9 +9,9 @@ use hud::{
     MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, MovedBy, SelectButton, StockAtStart,
 };
 use play::{
-    ContactGeometry, EarlyMiniMap, EncounteredPlayerTurn, OrdinarySoundOffers, OwnerCandidate,
-    PassageRoomSound, PopulationEncounter, PopulationOffer, PopulationReceipt, PopulationTurn,
-    RoomSound, RoomSoundReport, Running, RunningCut, ScheduledTurn,
+    ContactGeometry, EarlyMiniMap, OrdinarySoundOffers, OwnerCandidate, PassageRoomSound,
+    PopulationEncounter, PopulationReceipt, RoomSound, RoomSoundReport, Running, RunningCut,
+    ScheduledTurn,
 };
 use player::appearance::{
     Animation, Appearance, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
@@ -107,25 +107,16 @@ struct ActorOffers {
     drawing: super::ActorPicture,
 }
 
-impl PopulationTurn for ActorOffers {
-    type Inputs = ();
-    type Candidate = ();
-    type Deferred = super::ActorPicture;
-    type Refusal = Infallible;
-
-    fn turn(
-        self,
-        _: PopulationOffer,
-        (): &mut Self::Inputs,
-    ) -> Result<PopulationReceipt<Self::Candidate, Self::Deferred>, Self::Refusal> {
-        Ok(PopulationReceipt {
+impl ActorOffers {
+    fn turn(self) -> PopulationReceipt<(), super::ActorPicture> {
+        PopulationReceipt {
             owner: OwnerCandidate {
                 candidate: (),
                 deferred: self.drawing,
             },
             encounter: PopulationEncounter::QUIET,
             sounds: self.sounds,
-        })
+        }
     }
 }
 
@@ -155,15 +146,12 @@ struct Motion {
     inputs: PlayerFrame,
 }
 
-impl EncounteredPlayerTurn for Motion {
-    type Candidate = Running;
-    type Refusal = Unplayed<tilemap::MotionRefusal>;
-
+impl Motion {
     fn turn(
         self,
         encounter: &PopulationEncounter,
         sound: &mut EffectBatch,
-    ) -> Result<Running, Self::Refusal> {
+    ) -> Result<Running, Unplayed<tilemap::MotionRefusal>> {
         let inputs = PlayerFrame {
             hit: encounter.hit.map(|hit| hit.hit),
             ..self.inputs
@@ -527,11 +515,22 @@ fn run_cut(
         inputs,
     };
     let cut = RunningCut {
-        population: ScheduledTurn::Admitted(ActorOffers {
-            sounds: actors,
-            drawing: row.discard_picture,
+        population: ScheduledTurn::Admitted(|_, (): &mut ()| {
+            Ok::<_, Infallible>(
+                ActorOffers {
+                    sounds: actors,
+                    drawing: row.discard_picture,
+                }
+                .turn(),
+            )
         }),
-        player: scheduled_player(row, &start, player),
+        player: scheduled_player(
+            row,
+            &start,
+            |encounter: &PopulationEncounter, batch: &mut EffectBatch| {
+                player.turn(encounter, batch)
+            },
+        ),
         start: position,
         contact_geometry: ContactGeometry::Available,
     }

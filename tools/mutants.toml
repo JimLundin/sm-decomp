@@ -492,8 +492,7 @@ before = '''        let health = self.health_frame(turn.encounter.hit, work.rule
 after = '''        let health = self.health_frame(turn.encounter.hit, work.rules);
         let mut enemies = enemies;
         let mut inputs = self.owner_inputs(clock, passing.timing);
-        let moved = play::PopulationTurn::turn(
-            station::Population { state: self, timing: passing.timing, clock, progress: work.progress, content: work.content, rules: work.rules },
+        let moved = station::Population { state: self, timing: passing.timing, clock, progress: work.progress, content: work.content, rules: work.rules }.turn(
             play::PopulationOffer {
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {

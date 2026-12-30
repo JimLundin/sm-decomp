@@ -94,16 +94,12 @@ pub(super) struct ExportTurn<'a> {
     pub(super) rules: &'a Rules,
 }
 
-impl play::DoorExport for ExportTurn<'_> {
-    type Inputs = super::station::OwnerInputs;
-    type Candidate = Exports;
-    type Refusal = Fault;
-
-    fn export(
+impl ExportTurn<'_> {
+    pub(super) fn export(
         self,
         doors: &Doors,
         fade: PassageWork,
-        inputs: &mut Self::Inputs,
+        inputs: &mut super::station::OwnerInputs,
     ) -> Result<Exports, Fault> {
         let state = self.state;
         let content = self.content;
@@ -130,10 +126,6 @@ impl play::DoorExport for ExportTurn<'_> {
         );
         inputs.follow_palette(&candidate.scene.palettes);
         Ok(candidate)
-    }
-
-    fn report(candidate: &Exports) -> &rooms::doors::Report {
-        &candidate.report
     }
 }
 
