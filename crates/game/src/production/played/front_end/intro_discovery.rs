@@ -10,13 +10,50 @@ use scenes::playback::ScenePhase;
 use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "SavedDiscoveryRoom")]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
-    #[serde(skip)]
     publication: Option<discovery::Publication>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedDiscoveryRoom {
+    playback: Playback,
+    encounter: discovery::DiscoveryState,
+}
+
+#[derive(serde::Serialize)]
+struct SavingDiscoveryRoom<'room> {
+    playback: &'room Playback,
+    encounter: &'room discovery::DiscoveryState,
+}
+
+impl From<SavedDiscoveryRoom> for DiscoveryRoom {
+    fn from(
+        SavedDiscoveryRoom {
+            playback,
+            encounter,
+        }: SavedDiscoveryRoom,
+    ) -> Self {
+        Self {
+            playback,
+            encounter,
+            publication: None,
+        }
+    }
+}
+
+impl serde::Serialize for DiscoveryRoom {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        SavingDiscoveryRoom {
+            playback: &self.playback,
+            encounter: &self.encounter,
+        }
+        .serialize(serializer)
+    }
 }
 
 pub(in crate::production) struct DiscoveryTurn {
