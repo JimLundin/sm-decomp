@@ -181,7 +181,15 @@ fn refuse_changed_content(live: &Run, saved: &game::production::SavedProduction)
     );
     let mut live_content = live.played.content().clone();
     let graphics = live_content.graphics.as_mut().unwrap();
-    graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
+    let first_byte = graphics
+        .shaft
+        .overlay
+        .0
+        .first_mut()
+        .and_then(|tile| tile.0.first_mut())
+        .and_then(|row| row.first_mut())
+        .unwrap();
+    *first_byte ^= 1;
     assert_restore_fault(
         &admit(live_content, live.played.rules().clone()).restore(saved),
         &AdmissionFault::ContentChanged,

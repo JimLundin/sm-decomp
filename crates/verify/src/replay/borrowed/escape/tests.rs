@@ -28,7 +28,13 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
         borrowed: locked.borrowed.clone(),
         ..standing.clone()
     };
-    assert!(borrowed::is_valid(&suspended, &index.operations));
+    assert_eq!(
+        Origin::candidates(&suspended)
+            .into_iter()
+            .filter(|&origin| borrowed::is_valid_for(&suspended, &index.operations, Some(origin)))
+            .collect::<Vec<Origin>>(),
+        [Origin::Standing]
+    );
     let expected = Outcome::DataFailure {
         cut: Some(0),
         source: "borrowed operations for the admitted escape origin".into(),

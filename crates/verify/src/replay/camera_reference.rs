@@ -33,7 +33,10 @@ fn first_change(left: &[Observation], right: &[Observation]) -> Option<String> {
         .map(|before| before.field.clone())
 }
 
-fn changes(prior: &[Observation], current: &[Observation]) -> BTreeMap<String, String> {
+fn changes(
+    prior: &[Observation; camera::FIELDS],
+    current: &[Observation; camera::FIELDS],
+) -> BTreeMap<String, String> {
     prior
         .iter()
         .zip(current)
@@ -46,8 +49,8 @@ fn change_digest(previous: &Observation, next: &Observation) -> String {
     Sha256::of(&[previous.bytes.as_slice(), next.bytes.as_slice()].concat()).to_string()
 }
 
-fn expected(wram: &[u8]) -> Result<Vec<Observation>, String> {
-    camera::expected(wram).map_err(|error| failure_text(&error))
+fn expected(wram: &[u8]) -> Result<[Observation; camera::FIELDS], String> {
+    camera::reading(wram).map_err(|error| failure_text(&error))
 }
 
 struct CutReference {
@@ -58,7 +61,7 @@ struct CutReference {
 fn reference(
     candidate: &mut Cache,
     cut: u64,
-    control: Option<&[Observation]>,
+    control: Option<&[Observation; camera::FIELDS]>,
 ) -> Result<CutReference, String> {
     let preceding = cut
         .checked_sub(1)

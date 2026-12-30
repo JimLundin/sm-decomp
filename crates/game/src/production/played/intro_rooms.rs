@@ -301,7 +301,7 @@ impl Serialize for Room {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-enum Phase {
+pub enum Phase {
     Pending(RoomStart),
     Played(RoomStart),
 }
@@ -335,6 +335,11 @@ impl<Shots> State<Shots> {
     #[must_use]
     pub const fn active(&self) -> Option<RoomStart> {
         self.room.active()
+    }
+
+    #[must_use]
+    pub const fn phase(&self) -> Option<Phase> {
+        self.room.phase
     }
 
     #[must_use]

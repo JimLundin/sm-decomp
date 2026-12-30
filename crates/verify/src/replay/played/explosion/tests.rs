@@ -287,7 +287,14 @@ fn edit_preserved(
     world.start_clock(admitted_clock);
     let clock = dispatched_clock(admitted_clock, input);
     let cartridge = world.cartridge.as_mut().unwrap();
-    cartridge.state.cartridge.mark.0[0] ^= 1;
+    let mark = cartridge
+        .state
+        .cartridge
+        .mark
+        .0
+        .first_mut()
+        .expect("a cartridge mark byte");
+    *mark ^= 1;
     let saved_cartridge = cartridge.clone();
     let kept = world.progress.clone().unwrap();
     let progress = session::progress::Progress {

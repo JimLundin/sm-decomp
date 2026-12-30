@@ -55,10 +55,12 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     let mut plans = content.loader.into_plans();
     for tileset in plans.tilesets.values_mut() {
         let TileColours([RowColours(first_row), ..]) = &mut tileset.colours;
-        first_row[1] = loaded;
+        let second = first_row.get_mut(1).expect("a second tileset colour");
+        *second = loaded;
     }
     for SeenColours(colours) in plans.her.beams.colours_mut() {
-        colours[0] = colour(21);
+        let first = colours.first_mut().expect("a seen beam colour");
+        *first = colour(21);
     }
     RoomAdmission::new(
         game::production::played::Content {

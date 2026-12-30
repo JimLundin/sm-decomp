@@ -1,7 +1,7 @@
 use super::audio_projection::SemanticObservation;
 use super::compare::Observation;
 use super::index::{FixtureFile, is_valid_hash};
-use data::assets::audio::{CueAliases, cue_name};
+use data::assets::audio::{CueAlias, CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
@@ -343,15 +343,27 @@ fn encode(aliases: &[Alias], line: SoundGroup, request: Request) -> Option<u8> {
 }
 
 fn is_alias_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
-    aliases.len() == observed.len()
-        && observed
-            .iter()
-            .map(|alias| cue_name(alias.cue.id()))
-            .collect::<BTreeSet<&str>>()
-            .len()
-            == aliases.len()
-        && observed.iter().all(|expected| matches!(aliases.get(cue_name(expected.cue.id())),
-                Some(actual) if group(expected.group).ok() == Some(actual.group) && expected.byte == actual.byte))
+    observed_aliases(observed).as_ref() == Some(aliases)
+}
+
+fn observed_aliases(observed: &[Alias]) -> Option<CueAliases> {
+    let aliases = observed
+        .iter()
+        .map(|alias| {
+            Some((
+                cue_name(alias.cue.id()).to_owned(),
+                CueAlias {
+                    group: group(alias.group).ok()?,
+                    byte: alias.byte,
+                },
+            ))
+        })
+        .collect::<Option<CueAliases>>()?;
+    if aliases.len() == observed.len() {
+        Some(aliases)
+    } else {
+        None
+    }
 }
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {

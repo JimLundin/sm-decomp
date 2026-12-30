@@ -307,7 +307,10 @@ fn an_unresolved_hatch_drawing_is_refused_at_admission() {
             | types::program::Step::End => None,
         })
         .expect("quick hatch starts with a picture");
-    shows.drawing = scenes::discovery::scene::DrawingRef(1);
+    *shows = scenes::discovery::scene::SpriteRef {
+        drawing: scenes::discovery::scene::DrawingRef(1),
+        ..*shows
+    };
     assert_eq!(
         scenes.scene(hatch),
         Err(DiscoveryError::Picture(

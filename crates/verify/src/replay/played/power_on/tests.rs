@@ -783,14 +783,13 @@ fn check_discovery_start(
     first: u64,
     intro: &super::front_end::PlayingIntro,
 ) {
-    use game::production::played::intro_rooms::RoomStart;
+    use game::production::played::intro_rooms::{Phase, RoomStart};
 
     let room = intro.actors.rooms.as_ref().unwrap();
     match observed.cut {
         first_cut if first_cut == first => {
             assert_eq!(observed.ending, CutEnd::Unfinished);
-            assert!(room.is_pending());
-            assert_eq!(room.active(), Some(RoomStart::Discovery));
+            assert_eq!(room.phase(), Some(Phase::Pending(RoomStart::Discovery)));
             assert_eq!(
                 intro.scene.intro.stage,
                 scenes::intro::state::IntroStage::IntoDiscovery
@@ -798,7 +797,7 @@ fn check_discovery_start(
         }
         following if following == first.saturating_add(1) => {
             assert_eq!(observed.ending, CutEnd::Finished);
-            assert!(!room.is_pending());
+            assert_eq!(room.phase(), Some(Phase::Played(RoomStart::Discovery)));
         }
         _ => {}
     }
@@ -1578,11 +1577,12 @@ fn unsampled_encounter(current: &oracle_record::FrameRecord) -> oracle_record::F
         .get_mut(..512)
         .expect("low OAM")
         .as_chunks_mut::<4>();
-    let hidden = chunks
+    let hidden_tile = chunks
         .iter_mut()
         .find(|piece| piece[1] == game::exact::sprites::HIDDEN_Y)
+        .and_then(|piece| piece.get_mut(2))
         .unwrap();
-    hidden[2] ^= 1;
+    *hidden_tile ^= 1;
     changed
 }
 
@@ -1640,11 +1640,12 @@ fn move_encounter_piece(encounter: &super::expected::Expectations, oam: &mut [u8
     let draw = encounter.oam(oam).unwrap();
     let &[x, y, tile, attributes, ..] = draw.first_chunk::<5>().unwrap();
     let (chunks, _) = oam.get_mut(..512).expect("low OAM").as_chunks_mut::<4>();
-    let first = chunks
+    let first_x = chunks
         .iter_mut()
         .find(|piece| piece.as_slice() == [x, y, tile, attributes])
+        .and_then(|piece| piece.first_mut())
         .unwrap();
-    first[0] = first[0].wrapping_add(1);
+    *first_x = first_x.wrapping_add(1);
 }
 
 #[test]
