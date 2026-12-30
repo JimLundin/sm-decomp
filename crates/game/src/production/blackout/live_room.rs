@@ -86,6 +86,10 @@ impl RoomCut {
 }
 
 impl LiveRoom {
+    fn show_scene(&mut self, scene: BlackoutState) {
+        self.scene = scene;
+    }
+
     #[must_use]
     pub const fn scene(&self) -> &BlackoutState {
         &self.scene
@@ -326,6 +330,10 @@ impl RoomPublication {
 }
 
 impl played::State {
+    pub(in crate::production) fn hold_blackout(&mut self, live: LiveRoom) {
+        self.blackout = Some(live);
+    }
+
     pub fn publish_blackout(
         &mut self,
         RoomScreen { room_video, clock }: RoomScreen<'_>,
@@ -333,7 +341,7 @@ impl played::State {
     ) -> Result<(), Fault> {
         let live = self.blackout.as_mut().ok_or(Fault::State)?;
         let publication = prepare_light(cut, live.scene.clone(), room_video, clock)?;
-        live.scene = publication.encode(room_video);
+        live.show_scene(publication.encode(room_video));
         Ok(())
     }
 

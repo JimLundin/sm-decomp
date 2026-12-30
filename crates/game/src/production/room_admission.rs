@@ -564,19 +564,18 @@ fn enter_blackout(
         reach,
         ..
     } = entry;
-    room.blackout = Some(
-        LiveRoom::reached(
-            blackout::RoomEntry {
-                room,
-                room_video,
-                clock,
-            },
-            handoff,
-            reach,
-            inputs,
-        )
-        .map_err(blackout_fault)?,
-    );
+    let live = LiveRoom::reached(
+        blackout::RoomEntry {
+            room,
+            room_video,
+            clock,
+        },
+        handoff,
+        reach,
+        inputs,
+    )
+    .map_err(blackout_fault)?;
+    room.hold_blackout(live);
     Ok(None)
 }
 

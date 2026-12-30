@@ -121,6 +121,10 @@ impl ShaftEffects {
         &self.slots
     }
 
+    const fn adopt_art(&mut self, art: ContentFingerprint) {
+        self.art = Some(art);
+    }
+
     fn has_no_bursts(&self) -> bool {
         self.slots().places().iter().all(Option::is_none)
     }
@@ -151,7 +155,7 @@ impl EscapeShaft {
             return Ok(());
         }
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
-        self.effects.art = Some(effects.fingerprint);
+        self.effects.adopt_art(effects.fingerprint);
         let arriving = arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,
