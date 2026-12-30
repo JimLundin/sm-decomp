@@ -595,7 +595,8 @@ encounter's burst request.
   - `ShotContact` (`EdgeGeometry::from_motion`, `EdgeGeometry::is_requested`,
     `FixedPosition::shift_integer`, `Radius::along`, `Radius::far_edge`, `ShotBody::centre`,
     `UpdatePass`, `UpdatePass<'a, W>::fly_beam`, `UpdatePass<'a, W>::update_slots`,
-    `ShotState::burst`, `ShotBody::contact`, `Contact::blocked`, `edge_geometry`, `within_room_screens`)
+    `ShotState::burst`, `ShotBody::contact`, `Contact::blocked`, `edge_geometry`,
+    `within_room_screens`)
   - `ShotSpacing` (`UpdatePass<'a, W>::run`, `BeamTurn::update`, `update_spacing`,
     `space_discovery_release`, `SpacedWeaponsTurn`)
   - `MissileRelease` (`SpacedWeaponsTurn::continue_release`, `UpdatePass::fire_and_move`)
