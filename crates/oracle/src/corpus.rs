@@ -1,7 +1,7 @@
 use crate::lock::{self, Row, Sha256};
 use crate::lsnes::{Capture, Lsnes, NativeSeed};
-use crate::record::{Cut, FrameRecord, NmiKind, Pad};
 use crate::{OracleError, Start, Streams};
+use oracle_record::{Cut, FrameRecord, NmiKind, Pad};
 use std::path::Path;
 use std::time::Instant;
 

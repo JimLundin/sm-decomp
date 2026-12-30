@@ -5,7 +5,7 @@ use super::requests::{
 };
 use super::{MovieSaves, MovieStep, NativeSeeds, RoomSeed, movie};
 use crate::lsnes::protocol_tests::Setting;
-use crate::record::room_seeds::Room;
+use oracle_record::room_seeds::Room;
 use std::path::{Path, PathBuf};
 
 const fn room_seed(room_index: u32, room: u32, movie_frame: u64) -> RoomSeed {
@@ -595,14 +595,14 @@ fn write(bytes: &mut [u8], at: usize, value: &[u8]) {
         .copy_from_slice(value);
 }
 
-fn lag_record() -> crate::record::FrameRecord {
+fn lag_record() -> oracle_record::FrameRecord {
     let mut wram = [0; 0x1000];
     write(wram.as_mut_slice(), 0x05b6, &41267_u16.to_le_bytes());
     write(wram.as_mut_slice(), 0x0af6, &54128_u16.to_le_bytes());
-    crate::record::FrameRecord {
+    oracle_record::FrameRecord {
         wram: Vec::from(wram),
         wait_entry: Some(crate::Beam { v: 283, h: 1179 }),
-        ..crate::record::lsnes::blank()
+        ..oracle_record::lsnes::blank()
     }
 }
 
@@ -849,7 +849,7 @@ fn lag_seed(room_index: u32, frame: u16) -> RoomSeed {
 }
 
 fn check_lag_seeds(directory: &Path, expected: &[RoomSeed]) -> Result<(), String> {
-    use crate::record::room_seeds::RoomSeeds;
+    use oracle_record::room_seeds::RoomSeeds;
 
     let seeds = RoomSeeds::read_for(&directory.join("rooms.toml"), directory).unwrap();
     assert_eq!(seeds.seed, expected, "Lua seed records");

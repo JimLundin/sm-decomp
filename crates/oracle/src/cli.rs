@@ -6,8 +6,8 @@ pub use requests::watch_pc;
 mod tests;
 
 use crate::lsnes::{Capture, Lsnes};
-use crate::record::room_seeds::{RoomSeed, RoomSeeds};
 use crate::{FrameRecord, NmiKind, Start, Streams};
+use oracle_record::room_seeds::{RoomSeed, RoomSeeds};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -643,7 +643,7 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
             .map_err(|error| error.to_string())?;
         input.apply(&mut lsnes).map_err(|error| error.to_string())?;
         Ok(lsnes
-            .step(crate::record::Pad(0))
+            .step(oracle_record::Pad(0))
             .map_err(|error| error.to_string())?
             .wram
             .clone())

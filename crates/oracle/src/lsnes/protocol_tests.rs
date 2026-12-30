@@ -1,6 +1,6 @@
 use super::{Capture, Pad, Streams, step_request, stream_request};
-use crate::record::lsnes::{RawError, blank, decode, decode_selected, read};
-use crate::record::{
+use oracle_record::lsnes::{RawError, blank, decode, decode_selected, read};
+use oracle_record::{
     ApuAccess, ApuAccessKind, Beam, CpuMode, Cut, FrameRecord, Nmi, NmiKind, PadPoll, ScanHeight,
 };
 use std::io::{ErrorKind, Write};

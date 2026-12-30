@@ -1,8 +1,8 @@
 use crate::corpus::{InputPin, RowError};
 use crate::lock::Sha256;
-pub use crate::record::lsnes::Capture;
-use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, Start, Streams};
+pub use oracle_record::lsnes::Capture;
+use oracle_record::{Beam, Cut, FrameRecord, Hit, Pad};
 use std::io::{self, BufRead, BufReader, ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -851,7 +851,7 @@ impl Lsnes {
             requests,
             replies,
             directory,
-            record: crate::record::lsnes::blank(),
+            record: oracle_record::lsnes::blank(),
             steps: 0,
             saves: 0,
             raw: Vec::new(),
@@ -918,7 +918,7 @@ impl Lsnes {
     }
 
     fn decode(&mut self, bytes: &[u8]) -> Result<(), Cause> {
-        crate::record::lsnes::decode_selected(bytes, &mut self.record, self.capture, self.streams)
+        oracle_record::lsnes::decode_selected(bytes, &mut self.record, self.capture, self.streams)
             .map_err(|error| Cause::Record(error.to_string()))
     }
 

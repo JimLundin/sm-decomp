@@ -64,7 +64,7 @@ impl Ladder {
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let sha = hex(&Sha256::digest(&bytes));
         if self.record_sha256(frame) == Some(sha.as_str()) {
-            let streams = crate::record::lsnes::read_with_streams(&bytes)
+            let streams = oracle_record::lsnes::read_with_streams(&bytes)
                 .map_err(|error| format!("rung {frame}'s record: {error}"))?
                 .streams;
             Ok(StoredRung { bytes, streams })
