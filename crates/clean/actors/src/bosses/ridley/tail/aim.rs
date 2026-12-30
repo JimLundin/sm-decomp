@@ -9,7 +9,7 @@ const TURN: u16 = 256;
 const RIGHT: u16 = 64;
 const UP: u16 = 128;
 const OCTANT_DIVISOR: u16 = 8;
-const DOWN_FROM_HER: Px = core::num::Wrapping(24);
+const DOWN_FROM_SAMUS: Px = core::num::Wrapping(24);
 const REACH: u16 = 128;
 const CHANCE_FROM: u16 = 240;
 const FORWARD_ARC: u16 = 16_128;
@@ -61,7 +61,7 @@ impl TailAim {
             x: Wrapping(root_x),
             y: Wrapping(root_y),
         } = previous_root;
-        let Wrapping(down_from_her) = DOWN_FROM_HER;
+        let Wrapping(down_from_her) = DOWN_FROM_SAMUS;
         let dx = subtract_words(x, root_x).cast_signed();
         let target_y = add_words(y, down_from_her).value.get();
         let dy = subtract_words(target_y, root_y).cast_signed();

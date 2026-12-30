@@ -120,7 +120,7 @@ pub(crate) const fn icon_top_left(item: Selectable) -> Place {
     }
 }
 
-pub(crate) const HER_CELL: Place = at(28, 1);
+pub(crate) const SAMUS_CELL: Place = at(28, 1);
 
 pub(crate) struct PictureCell {
     pub place: Place,

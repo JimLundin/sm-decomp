@@ -11,7 +11,7 @@ use crate::refusal::ActorContentError;
 use crate::shaft::look::AlternatingLook;
 use crate::shaft::pad::wait::PadWait;
 
-const PAD_BELOW_HER: Px = Wrapping(28);
+const PAD_BELOW_SAMUS: Px = Wrapping(28);
 const COVER_Y: Px = Wrapping(97);
 const ONE_PIXEL: Px = Wrapping(1);
 
@@ -87,7 +87,7 @@ impl Pad {
             wait,
             position: Pair {
                 x: her.x,
-                y: her.y + PAD_BELOW_HER,
+                y: her.y + PAD_BELOW_SAMUS,
             },
             cursor: clip::START,
         }
@@ -110,7 +110,7 @@ impl Pad {
                     wait: PadWait::OVER,
                     position: Pair {
                         x: self.position.x,
-                        y: her_y + PAD_BELOW_HER,
+                        y: her_y + PAD_BELOW_SAMUS,
                     },
                     ..self
                 }),
