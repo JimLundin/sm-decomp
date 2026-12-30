@@ -55,18 +55,18 @@ fn options(args: &[String]) -> Result<IndexOptions, String> {
     };
     let mut filters = CaseFilters::default();
     let mut entire_index = None;
-    let mut arguments = args.iter();
-    while let Some(flag) = arguments.next() {
-        match (flag.as_str(), &entire_index) {
-            ("--all", Some(_)) => Err("duplicate --all".to_owned()),
-            ("--all", None) => {
+    let mut rest = args;
+    while let [flag, tail @ ..] = rest {
+        rest = match (flag.as_str(), &entire_index, tail) {
+            ("--all", Some(_), _) => Err("duplicate --all".to_owned()),
+            ("--all", None, _) => {
                 entire_index = Some(Selection::EntireIndex);
-                Ok(())
+                Ok(tail)
             }
-            _ => {
-                let value = arguments.next().ok_or_else(|| USAGE.to_owned())?;
-                parse_flag(&mut filters, &mut options, flag, value)
+            (_, _, [value, after @ ..]) => {
+                parse_flag(&mut filters, &mut options, flag, value).map(|()| after)
             }
+            (_, _, []) => Err(USAGE.to_owned()),
         }?;
     }
     let selection = match entire_index {
@@ -702,10 +702,13 @@ fn is_misscheduled(
     row: &str,
     cuts: [u64; 2],
 ) -> bool {
-    (schedule.is_some() || census_path.is_some())
-        && (row != lag_schedule::ROW
-            || cuts != [0, lag_schedule::LAST]
-            || (schedule.is_some() && census_path.is_some()))
+    match (schedule, census_path) {
+        (None, None) => false,
+        (Some(_), Some(_)) => true,
+        (Some(_), None) | (None, Some(_)) => {
+            row != lag_schedule::ROW || cuts != [0, lag_schedule::LAST]
+        }
+    }
 }
 
 fn is_incomplete(remainder: &[String], sources: &Sources) -> bool {

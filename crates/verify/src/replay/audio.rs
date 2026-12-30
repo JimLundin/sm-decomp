@@ -105,15 +105,18 @@ struct Instant {
 }
 
 #[derive(Deserialize)]
-struct Integer(i8, Vec<u32>);
+struct Integer {
+    sign: i8,
+    limbs: Vec<u32>,
+}
 
 impl Integer {
     fn value(&self) -> Option<u128> {
-        if self.0 < 0 || self.1.len() > 2 {
+        if self.sign < 0 || self.limbs.len() > 2 {
             None
         } else {
             Some(
-                self.1
+                self.limbs
                     .iter()
                     .rev()
                     .fold(0, |value, &limb| (value << 32) | u128::from(limb)),

@@ -345,6 +345,8 @@ fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<OpeningCue>> {
     Some(events.into_iter().flatten().collect())
 }
 
+const QUEUE_SLOTS: core::num::NonZeroUsize = core::num::NonZeroUsize::new(16).unwrap();
+
 fn queue_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -355,14 +357,9 @@ fn queue_sounds(
     if head >= 16 || stop >= 16 {
         None
     } else {
-        let bytes = super::super::ring_span(
-            usize::from(head),
-            usize::from(stop),
-            const { core::num::NonZeroUsize::new(16).unwrap() },
-            1,
-        )
-        .map(|slot| current.wram.get(queue.slots.checked_add(slot)?).copied())
-        .collect::<Option<Vec<u8>>>()?;
+        let bytes = super::super::ring_span(usize::from(head), usize::from(stop), QUEUE_SLOTS, 1)
+            .map(|slot| current.wram.get(queue.slots.checked_add(slot)?).copied())
+            .collect::<Option<Vec<u8>>>()?;
         Some(
             bytes
                 .into_iter()
