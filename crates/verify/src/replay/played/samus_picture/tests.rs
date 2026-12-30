@@ -7,7 +7,7 @@ use super::{
 };
 
 #[test]
-fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
+fn samus_picture_accepts_valid_span_pairs() {
     assert_eq!(
         compare_spans(&(0..0), &(OAM_SPRITES..OAM_SPRITES), 20),
         Ok(PairedSpans {
@@ -33,6 +33,10 @@ fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
             pieces: 1,
         })
     );
+}
+
+#[test]
+fn samus_picture_rejects_invalid_span_pairs() {
     let reversed = Range { start: 3, end: 2 };
     let beyond = OAM_SPRITES..usize::MAX;
     for (active, native) in [
