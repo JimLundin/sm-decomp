@@ -67,6 +67,10 @@ pub struct Appearance {
 }
 
 impl Appearance {
+    pub const fn hold_cannon(&mut self, cannon: CannonDelay) {
+        self.cannon = cannon;
+    }
+
     #[must_use]
     pub const fn initialized(energy: WholeEnergy) -> Self {
         Self {

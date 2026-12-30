@@ -55,6 +55,16 @@ pub struct IntroEntryState {
     pub samus: Presence,
 }
 
+impl IntroEntryState {
+    pub fn rebind(
+        &mut self,
+        control: types::save_files::Control,
+        binding: types::save_files::Binding,
+    ) {
+        self.controls[control] = binding;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Creation {
     pub energy: u16,

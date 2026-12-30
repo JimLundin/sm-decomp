@@ -458,6 +458,11 @@ pub struct State {
     pub exhaust: [ExhaustSlot; EXHAUST_POSITIONS],
 }
 impl State {
+    pub fn hold_shot(&mut self, slot: ShotSlot, shot: ShotState, count: ShotCount) {
+        self.slots[slot] = shot;
+        self.count = count;
+    }
+
     #[must_use]
     pub fn newly_created() -> Self {
         Self::reset(EnumMap::from_array(std::array::repeat(Pair {

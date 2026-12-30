@@ -69,6 +69,12 @@ pub struct Brain {
     pub breath: Cursor,
 }
 
+impl Brain {
+    pub const fn hold_breath(&mut self, breath: Cursor) {
+        self.breath = breath;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum RingPair {
     First,
