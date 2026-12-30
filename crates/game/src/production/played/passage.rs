@@ -128,7 +128,7 @@ impl play::DoorExport for ExportTurn<'_> {
             },
             &self.rules.doors,
         );
-        inputs.palette = candidate.scene.palettes.clone();
+        inputs.follow_palette(&candidate.scene.palettes);
         Ok(candidate)
     }
 

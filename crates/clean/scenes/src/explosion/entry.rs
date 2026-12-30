@@ -48,6 +48,10 @@ impl<Health, Sprites> StationState<Health, Sprites> {
 }
 
 impl<Health, Sprites> HandOn<Health, Sprites> {
+    pub fn show_sprites(&mut self, sprites: Sprites) {
+        self.sprites = sprites;
+    }
+
     pub fn admit(
         self,
         places: num::NonZeroU8,

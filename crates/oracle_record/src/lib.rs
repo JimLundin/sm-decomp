@@ -235,6 +235,14 @@ impl FrameRecord {
         }
     }
 
+    pub fn record_hits(&mut self, hits: Vec<Hit>) {
+        self.hits = hits;
+    }
+
+    pub const fn renumber(&mut self, index: u64) {
+        self.index = index;
+    }
+
     pub const fn nmi(&self) -> Option<Nmi> {
         match self.cut {
             Cut::NmiReturn(nmi) => Some(nmi),

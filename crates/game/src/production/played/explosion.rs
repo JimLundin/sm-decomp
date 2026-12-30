@@ -245,7 +245,7 @@ impl State {
         batch
             .write_sprite_frame(sprite_frame)
             .map_err(Fault::Sprites)?;
-        self.model.carried.sprites = batch.oam;
+        self.model.carried.show_sprites(batch.oam);
         Ok(())
     }
 }
