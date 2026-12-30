@@ -1059,9 +1059,12 @@ fn reviewed_runs_hold() -> Result<(), String> {
     }?;
     let sources = sources();
     let pool = review_pool();
-    let review = |run| timed_review(&listed, &sources, run);
-    let reviewed: Vec<TimedReview> =
-        pool.install(|| selected.into_par_iter().map(review).collect());
+    let reviewed: Vec<TimedReview> = pool.install(|| {
+        selected
+            .into_par_iter()
+            .map(|run| timed_review(&listed, &sources, run))
+            .collect()
+    });
     let Tally { receipt, wrong } = tally(reviewed);
     if let Some(path) = std::env::var_os("SM_PLAYED_RECEIPT") {
         let text = toml::to_string(&receipt).unwrap();

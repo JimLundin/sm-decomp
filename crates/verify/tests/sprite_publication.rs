@@ -185,6 +185,18 @@ impl AppendFigure {
     }
 }
 
+fn append_figure(
+    input: &mut impl Iterator<Item = SpritePiece>,
+    &Run { mode, count }: &Run,
+) -> AppendFigure {
+    let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
+    assert_eq!(pieces.len(), count);
+    AppendFigure {
+        figure: SpriteFigure::new(pieces, Vec::new()).unwrap(),
+        placing: mode,
+    }
+}
+
 fn append_figures(group: &Group) -> Vec<AppendFigure> {
     let mut input = group
         .pieces
@@ -195,14 +207,7 @@ fn append_figures(group: &Group) -> Vec<AppendFigure> {
     let figures = group
         .runs
         .iter()
-        .map(|&Run { mode, count }| {
-            let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
-            assert_eq!(pieces.len(), count);
-            AppendFigure {
-                figure: SpriteFigure::new(pieces, Vec::new()).unwrap(),
-                placing: mode,
-            }
-        })
+        .map(|run| append_figure(&mut input, run))
         .collect();
     assert_eq!(input.len(), 0);
     figures
