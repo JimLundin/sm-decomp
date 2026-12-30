@@ -51,15 +51,15 @@ pub struct MovementTurn<'a, W> {
     pub(crate) reached: Vec<ReachedTouch>,
 }
 
-impl<'a, W: World> MovementTurn<'a, W> {
+impl<W: World> MovementTurn<'_, W> {
     #[must_use]
-    pub const fn new(
+    pub const fn new<'a>(
         frame: &'a MovementFrame<'a>,
         body: &'a mut dyn FnMut(Pose) -> Radius,
         world: &'a W,
         rules: &'a MovementRules,
-    ) -> Self {
-        Self {
+    ) -> MovementTurn<'a, W> {
+        MovementTurn {
             frame,
             body,
             world,
