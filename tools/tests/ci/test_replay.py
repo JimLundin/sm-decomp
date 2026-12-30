@@ -323,7 +323,7 @@ def test_rule_selection_builds_once_and_merges_the_same_cases(
 ) -> None:
     log = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt.toml"
-    selection = ("--rule", "world-camera/FollowingHer")
+    selection = ("--rule", "world-camera/FollowingSamus")
     done = replay(
         tmp_path,
         "selected",

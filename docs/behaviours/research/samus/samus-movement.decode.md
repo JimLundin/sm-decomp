@@ -128,11 +128,11 @@ and `cleanroom mirror` agrees.
 | SolidEnemies | `$A0:AAC8`, `$A0:AA53`, `$A0:AABC` (overlapped: next enemy, then 0 so blocks run), `$90:9D80`, `$90:9DF8`, `$90:93B1`, `$90:93EC` and `$90:9440` (enemy test first; on a hit the move skips block collision, as the bank log's zebetite-skip note says) |
 | SlopesCarry | `$90:9376`, `$94:87F4` (seat after every horizontal move, sets `0DBA`), `$90:924C` (the pull reads `0DBA`), `$94:976B` (a 0.0 vertical move skips block collision), `$94:976F` (cleared by a non-zero vertical move), `$94:8E38` (square slope stop sets it), `$94:86FE` (rising into a non-square ceiling slope: `$12 = max(0, ...)` and `$14 = 0`, so no move), `$94:87E4` (the floor slope stop is `max(0, ...)` too: never upward); the carry: `$94:95A1` (`$18` = y + `$12.$14` with the subpixel carry, so the target row includes it) and `$94:879E`..`$94:87EE` (`$12 = max(0, $12 + top − 1 − ($18 + 0B00 − 1) % 16)`, `$14 = 0`: the move is the uncarried pixel part corrected by the carried row); `$94:8790`/`$94:8717` (only the block at her centre column), `$94:87B9`/`$94:8742` (a ceiling never stops a downward move, a floor never a rise) |
 | WordwiseTopSpeed* | `$90:9A99` |
-| PoseFollows | `$91:EB88` (one change a frame: super special `0A2C`, then special `0A2A`, then `0A28`), `$91:E8B6` (the vertical collision result `0DC6` overwrites the pad's `0A28` and sets command 5), `$91:EADE` (the wall stop overrides both); the spec's three items fold the wall stop into `WhatHerMovesMet` and the lookup failure into the chart's last rows, `$91:EC85` falling into `$91:EC8E` (the dash goes with the speed); the morph ball: `$91:F404` runs `$91:FDAE` then the pose's initialisation, and for the morphing transition 37h/38h `$91:F7CE` tests `09A2` bit 0004: without it `$91:F7EC` puts the old pose back, so `$91:F404` returns carry set (the pose changed under it) and `$91:EBEE` skips the lowering and `$91:ED0E`'s write: no lowering, no placement, no fall-back row (r02:489, pose 28h with 0600h pressed and `09A2` = 0, stays 28h at y 00B0) |
+| PoseFollows | `$91:EB88` (one change a frame: super special `0A2C`, then special `0A2A`, then `0A28`), `$91:E8B6` (the vertical collision result `0DC6` overwrites the pad's `0A28` and sets command 5), `$91:EADE` (the wall stop overrides both); the spec's three items fold the wall stop into `WhatSamusMovesMet` and the lookup failure into the chart's last rows, `$91:EC85` falling into `$91:EC8E` (the dash goes with the speed); the morph ball: `$91:F404` runs `$91:FDAE` then the pose's initialisation, and for the morphing transition 37h/38h `$91:F7CE` tests `09A2` bit 0004: without it `$91:F7EC` puts the old pose back, so `$91:F404` returns carry set (the pose changed under it) and `$91:EBEE` skips the lowering and `$91:ED0E`'s write: no lowering, no placement, no fall-back row (r02:489, pose 28h with 0600h pressed and `09A2` = 0, stays 28h at y 00B0) |
 | PadChart, discovery release | At `any-intro-4323:127`, the prospective-pose words $0A28/$0A2A/$0A2C are absent and the ordinary command $0A2E is clear. At 128, only the ordinary pose and its command are present. The proposal is the current running-left pose. The base speed in $0B46/$0B48 is 2.75 px/frame on both cuts and at 129, when the proposal carries. $91:8304 chooses to keep running and decelerate when this speed is positive. The cache has no watch for that branch. $91:8682..8693 restores the ordinary selector while the current update is in flight. The neutral current sample reaches ordinary pose input, and the later resolver at $91:EB88 is skipped. The current pose and both remembered poses carry. See [screens-playback](../screens/screens-playback.decode.md#sources-and-observations). |
 | PadChart | `$91:81A9` (a row fits when its newly-pressed and held masks are all set; first fit wins; same pose: no change), `$91:81F4` (bindings to default bits), the transition table `$91:9EE2`..`$91:B00F`, `$91:F404` (crouched into standing: the bottom edge kept, y − 5; `$91:8087`'s own y − 5 is dead); the last rows: `$91:81DB` (pad 0 or no fit, unless the pose's table is empty), `$91:82D9`, `$91:8304` and `$91:8332` (the effect per movement type), the pose definitions `$91:B629` byte 2 (the pose with no buttons), `$91:EC50` (decelerate), `$91:ECD0` (stop), `$91:EC85`, `$91:EC8E`; `$91:8146` (movement type Fh: no lookup at all, the changing-body row) |
 | Aiming | the table's aim rows per pose, `$91:E9F3` (landing keeps the aim, down becomes forward), `$91:EB74` (the wall stop keeps the aim) |
-| WhatHerMovesMet | `$91:E8F2` (falling poses, `$91:E921`), `$91:E95D`..`$91:EA47` (landing poses, ball bounces), `$91:EABE` (wall-jump pose), `$91:EADE` (ran-into-wall poses, the aim step's block); walking off from the crouch: `$90:E65A` gives 00 (airborne) for movement type 5 as for 0, 1, 10h and 15h, so `$91:E921` hands over 29h/2Ah, upright falling (item-charge-beam 7 → 8: 28h → 2Ah) |
+| WhatSamusMovesMet | `$91:E8F2` (falling poses, `$91:E921`), `$91:E95D`..`$91:EA47` (landing poses, ball bounces), `$91:EABE` (wall-jump pose), `$91:EADE` (ran-into-wall poses, the aim step's block); walking off from the crouch: `$90:E65A` gives 00 (airborne) for movement type 5 as for 0, 1, 10h and 15h, so `$91:E921` hands over 29h/2Ah, upright falling (item-charge-beam 7 → 8: 28h → 2Ah) |
 | AnimationEnds | the end unless a jump: instruction 8 `$90:8370` (`$90:8378`..`$90:838D`: `0A28` ∈ {4Bh, 4Ch, 19h, 1Ah} returns with no request; in the demos, `0A60` = E91Dh, it never does); `handed over` is `0A32` = 3 with `0A2C` bit 15 clear; the animation delay table `$91:B010` (its go-to-pose instructions), `$91:EB88` (the super special pose wins); the unmorph's end: 3Dh/3Eh's sequences `$91:B4E6`/`$91:B4EA` end in instruction Dh (`$90:84B6`) to 27h/28h, the crouch, with no test of the air (records: boss-kraid-defeated 779-782, item-charge-beam 5-7, item-reserve-tank 1115-1116); the morph's end: instruction 9 (`$90:839A`) chooses the ground ball when the speed magnitude `0B2E`.`0B2C` is 0 and the air ball otherwise (spec question 20) |
 
 **The pose chart (spec §7).** The pad chart is the transition table regrouped by situation, with
@@ -225,7 +225,7 @@ the vector had them together.
   whatever the rows' results; `desc` now carries the legs (51h/52h "moving forward" → `/S`).
   Every pad: 0 ties; the only mismatches (1,080) are the take-off's facing-left hold right → 30h
   row above, left out as unreachable. Pose steps: 36 decided by the chart, 0 ties, 0 mismatches
-  against the vectors or the table; 12 are decided by `AnimationEnds` or `WhatHerMovesMet`.
+  against the vectors or the table; 12 are decided by `AnimationEnds` or `WhatSamusMovesMet`.
 - A spin reversed early. `$91:F624` skids (base += extra, extra 0, `0B4A` = 1) when the old
   movement type `0A23` is 3 or 14h. `$91:EB88` writes the old pose after every pose it sets
   (`$91:EBF8`), so `0A20` is the spin itself from the spin's first frame: every reversal skids. Only
@@ -297,7 +297,7 @@ the vector had them together.
   `$91:EFC4` (`$91:F010`: `0B4A`, `0B46`/`0B48` = 0; `$91:F1EC`: the vertical stop) included.
   C-fit-tunnel can't show it with a speed: the crouched handler halts her in the move
   (`$90:A337`), so C-fit-land-tunnel (a spin landing crouched instead) carries it.
-- The shrink (`ShrinkingLowersHer`): `$91:F433`'s init sets command 7 for the transition poses
+- The shrink (`ShrinkingLowersSamus`): `$91:F433`'s init sets command 7 for the transition poses
   (`$91:F758`), and `$91:ECDA` runs `$94:96AB` at the new radius for `$91:ED36`'s distance (35h/36h
   5, 37h/38h 9; F1h-F6h 5) and adds the `$12` it returns to `0AFA` (adversary 19: the room on a
   stop, the distance otherwise); it clears the bounce state
@@ -413,7 +413,7 @@ a type 8 block; `slope_ceiling` a non-square slope with BTS bit 7; `frame` the p
 | TouchedCells | `$94:9543`, `$94:959E`, `$94:95F5` (the scans, stop at the first carry set), `$94:9515`/`$94:952C` and the reaction tables `$94:94D5`/`$94:94F5`; `$94:9B60` (inside points bottom, centre, top at `0AF6`; the chained XOR at `$94:9BEB`), called from `$90:E6BC` in the current state handler, which game state 8 runs (`$82:8B58`) before the new state handler's movement (`$82:8B69`) | the collision direction `0B02` is what the reactions read |
 | OtherBlockKinds | `$94:938B`/`$94:93CE` (door: destination ≥ 8000h starts game state 9 and returns carry clear, else solid), `$94:904B`/`$94:905D` (spike: its BTS table, then solid), `$94:9018`/`$94:901A` (spike air), `$94:906F`/`$94:909D` (special air: PLM, carry clear), `$94:90CB`/`$94:9102` (special block: the PLM's carry decides), `$94:92F9`/`$94:9313` (bombable air), `$94:932D`/`$94:934C` (bomb block: the PLM's carry, area-dependent BTS solid), `$94:9411`/`$94:9447` (extensions: block index ± BTS, re-dispatch; BTS 0 air) | the item's block is BTS 45h (`$84:EE64`, `$84:EE8E`, setup `$84:EEAB` returns carry clear); scroll cells BTS 46h (`$84:B393`) |
 | PoseFitAfterMoves | `$90:E725` (movement `$90:E94B`, then `$91:E8B6`, then `$91:EB88`), `$91:F404` (`$91:FDAE` pose fit, then `$91:F433` initialise, then `$91:FBBB` the jump transition with `$91:FC8A` the 10 px lift); the push itself `$91:FDAE`..`$91:FFED` with `$94:96AB` and `$A0:A8F0`; the camera: `$91:FF42`, `$91:FF6F`, `$91:FF89`, `$91:FF98` and `$91:FFE9` write `0B14` = `0AFA` after the push (not `0B16`); `$91:FF87` (nothing found) and a refusal write nothing; `$90:96FF` makes the camera's speed from `0B14`.`0B16`, and `$90:957A` sets them to her y at the frame's end | `$91:EADE` (the aim step) runs before `$91:F404` |
-| ShrinkingLowersHer | `$91:F758` (transition poses set command 7), `$91:ECDA` with its table `$91:ED36` and `$94:96AB` (the look, result ignored); the placement: `$91:ED0E` writes `0B14` after the lowering for the poses below DBh (35h-38h lowered, 3Bh-3Eh by 0) and F1h-F6h (5 px, `$91:ED2D`); F7h-FCh (standing up aimed) and the rest from DBh return at `$91:ED26`/`$91:ED2B` with no write | runs after `$91:F404` only when the pose stands (`$91:EBEE`) |
+| ShrinkingLowersSamus | `$91:F758` (transition poses set command 7), `$91:ECDA` with its table `$91:ED36` and `$94:96AB` (the look, result ignored); the placement: `$91:ED0E` writes `0B14` after the lowering for the poses below DBh (35h-38h lowered, 3Bh-3Eh by 0) and F1h-F6h (5 px, `$91:ED2D`); F7h-FCh (standing up aimed) and the rest from DBh return at `$91:ED26`/`$91:ED2B` with no write | runs after `$91:F404` only when the pose stands (`$91:EBEE`) |
 
 **The inside point (gap 36).** Read the point write before each inside dispatch:
 `$94:9B72` sets bottom, whose y is Samus y + radius − 1, `$94:9BA4` sets centre,
@@ -1841,7 +1841,7 @@ other entry.
 
 ## Her motion's spans and the room's refusals (#1062, #1090; spec §8)
 
-`HerMotionAsksSpans` restates, as spans of her body, the questions the block collision already
+`SamusMotionAsksSpans` restates, as spans of her body, the questions the block collision already
 asks one block at a time. `TheRoomRefuses` has no counterpart in the original, which reads
 whatever memory a block index reaches: it is the interface by which a room that can't answer
 (world-blocks' `PastTheEdges` outside the room; a touch of an answered cell with no producer,
@@ -1852,7 +1852,7 @@ whatever memory a block index reaches: it is the interface by which a room that 
 
 | Entry | Source |
 | --- | --- |
-| HerMotionAsksSpans | the spans' lengths: `$94:9495` (Y span: `((0AFA + 0B00 − 1) − ((0AFA − 0B00) & FFF0h)) >> 4`, 16-bit, the count of blocks less 1) and `$94:94B5` (X span, the same with `0AF6`/`0AFE`); horizontal `$94:9543`: the top boundary's row `(0AFA − 0B00) >> 4` multiplied by the room width `07A5` through `$4202`/`$4203` (8 bits by 8 bits, so the row counts mod 256), plus the target edge `$20 >> 4`, then `X += 2 × width` per block (way `Down`); vertical `$94:959E` (left to right: the target row times the width plus `(0AF6 − 0AFE) >> 4`, `X += 2`, way `Right`) and `$94:95F5` (right to left: plus `(0AF6 + 0AFE − 1) >> 4`, `X −= 2`, way `Left`), chosen by `05B6` bit 0 in `$94:9763` (moves) and `$94:96E3` (looks); the near-wall test `$94:967F` and the aim step `$94:971E` both run `$94:9543`; pose fit's and the shrink's looks `$94:96AB` → `$94:96E3`; each scan stops at the first carry set (`$94:952C`/`$94:9515`); the inside points `$94:9B60`, one block each through `$94:9C1D`; the slope checks `$94:87F4` (one block at `0AF6` and the edge's row); the stand-ins `$94:9411`/`$94:9447` (block index ± BTS, or ± BTS × width, then re-dispatch) |
+| SamusMotionAsksSpans | the spans' lengths: `$94:9495` (Y span: `((0AFA + 0B00 − 1) − ((0AFA − 0B00) & FFF0h)) >> 4`, 16-bit, the count of blocks less 1) and `$94:94B5` (X span, the same with `0AF6`/`0AFE`); horizontal `$94:9543`: the top boundary's row `(0AFA − 0B00) >> 4` multiplied by the room width `07A5` through `$4202`/`$4203` (8 bits by 8 bits, so the row counts mod 256), plus the target edge `$20 >> 4`, then `X += 2 × width` per block (way `Down`); vertical `$94:959E` (left to right: the target row times the width plus `(0AF6 − 0AFE) >> 4`, `X += 2`, way `Right`) and `$94:95F5` (right to left: plus `(0AF6 + 0AFE − 1) >> 4`, `X −= 2`, way `Left`), chosen by `05B6` bit 0 in `$94:9763` (moves) and `$94:96E3` (looks); the near-wall test `$94:967F` and the aim step `$94:971E` both run `$94:9543`; pose fit's and the shrink's looks `$94:96AB` → `$94:96E3`; each scan stops at the first carry set (`$94:952C`/`$94:9515`); the inside points `$94:9B60`, one block each through `$94:9C1D`; the slope checks `$94:87F4` (one block at `0AF6` and the edge's row); the stand-ins `$94:9411`/`$94:9447` (block index ± BTS, or ± BTS × width, then re-dispatch) |
 | TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (production/world.rs: `MotionRefusal::Outside` and `MissingTouchAnswer`) |
 
 **The length.** The span's length is the count `$9495`/`$94B5` leaves plus 1. Across the room's
@@ -1903,7 +1903,7 @@ header), so the edge-crossing count stays world-blocks' to check (its `C-span-*`
 
 ## Stood facing left by the intro (spec §1.6)
 
-`TheIntroStandsHerLeft` replaces the movement lines of game's `Actor::stand_left`
+`TheIntroStandsSamusLeft` replaces the movement lines of game's `Actor::stand_left`
 (`crates/game/src/production/played/intro_rooms.rs`): `body.pose`, `choices.before` and
 `choices.latest`. Its clip restart and figure (samus-appearance, #1064) and the carry's
 `prior_pose`/`older_pose` (samus-intro-turns) stay. Records: lean cache, `any-intro-0568` cut
@@ -1915,7 +1915,7 @@ only).
 
 | Entry | Records | Original sources |
 | --- | --- | --- |
-| TheIntroStandsHerLeft | `any-intro-2219`:0 (the fight's start), :396 (the hand-off, samus-intro-turns' R-lock-handoff), :1298 (the discovery's start) | the hand-off: `$91:8739..8773` (`0A1C` = 2, `$91:F433` and `$91:FB08`, `0A20`/`0A22` → `0A24`/`0A26`, `0A1C`/`0A1E` → `0A20`/`0A22`, `0A60` = `E90E`); the room starts: `$8B:AECF..AF04` (the pose and the whole centres, samus-intro-entry decode) |
+| TheIntroStandsSamusLeft | `any-intro-2219`:0 (the fight's start), :396 (the hand-off, samus-intro-turns' R-lock-handoff), :1298 (the discovery's start) | the hand-off: `$91:8739..8773` (`0A1C` = 2, `$91:F433` and `$91:FB08`, `0A20`/`0A22` → `0A24`/`0A26`, `0A1C`/`0A1E` → `0A20`/`0A22`, `0A60` = `E90E`); the room starts: `$8B:AECF..AF04` (the pose and the whole centres, samus-intro-entry decode) |
 
 **RAM mapping.** Her latest pose choice is `0A20`/`0A22` and the one before it `0A24`/`0A26`; pose 0
 in `0A24` right after a creation reads as none (§1.5's convention). Between the lend's creation and
@@ -1950,9 +1950,9 @@ locked turn after the stand, which changes nothing of her State at rest.
 ### The reference model
 
 $TEMP/collab/samus-movement-1062-ref/model.py (local only) runs `NewlyCreated` on every
-`[[created]]` vector, `TheIntroStandsHerLeft` on every `[[stood]]` vector and on the decoded
+`[[created]]` vector, `TheIntroStandsSamusLeft` on every `[[stood]]` vector and on the decoded
 records at the three stands against a do-nothing model, and, for `TheRoomRefuses` and
-`HerMotionAsksSpans`, the spans each refusal vector's frame asks up to its refusal, from its
+`SamusMotionAsksSpans`, the spans each refusal vector's frame asks up to its refusal, from its
 start and its move's target, with its State unchanged. At the fight's start it reads
 `0A24` = 0 as either facing the screen or none, which no rule tells apart. Its counts are in the
 round's report.

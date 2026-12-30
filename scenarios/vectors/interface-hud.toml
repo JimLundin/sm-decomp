@@ -17,7 +17,7 @@
 #   game's own (the reference). Each key can be given alone; one left out is the game's:
 #   - one_shot_flash: the frames each way of the one-shot item's flash (spec OneShotFlash; the
 #     game's 16).
-#   - samus_blink: the frames each way of her cell's blink (spec HerBlink; the game's 8).
+#   - samus_blink: the frames each way of her cell's blink (spec SamusBlink; the game's 8).
 #   - boss_screens = { <boss> = [[across, down], ...] }: the screens a boss explores (spec
 #     BossBlanksTheMap), the boss named as in boss below or "MotherBrain"; a boss not named
 #     keeps the game's screens.
@@ -124,7 +124,7 @@ XRayScope = [[{ picture = 0x0F5, flip = "None" }, { picture = 0x1C9, flip = "Non
 # the scene four map rows down, invented pictures
 id = "C-R1"
 source = "constructed"
-entries = ["AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 244
 [vector.before]
@@ -216,7 +216,7 @@ explored = [[32, 20], [33, 19], [33, 20]]
 # the scene four map rows down, invented pictures
 id = "C-R2"
 source = "constructed"
-entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 149
 [vector.before]
@@ -320,7 +320,7 @@ explored = [[22, 7], [23, 7], [24, 6], [24, 7], [25, 6], [26, 6]]
 # the scene four map rows down, invented pictures
 id = "C-R3"
 source = "constructed"
-entries = ["AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 29
 [vector.before]
@@ -435,7 +435,7 @@ explored = [[11, 14], [11, 15], [12, 14], [14, 13], [14, 14], [14, 15]]
 # the scene four map rows down, invented pictures
 id = "C-R4"
 source = "constructed"
-entries = ["AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 27
 [vector.before]
@@ -548,7 +548,7 @@ explored = [[32, 11], [32, 12], [33, 11], [33, 12], [34, 11]]
 # the scene four map rows down, invented pictures
 id = "C-R5"
 source = "constructed"
-entries = ["EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 18
 [vector.before]
@@ -609,7 +609,7 @@ explored = [[26, 13]]
 # the scene four map rows down, invented pictures
 id = "C-R6"
 source = "constructed"
-entries = ["AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 18
 [vector.before]
@@ -717,7 +717,7 @@ explored = [[10, 23], [11, 23], [12, 23]]
 # the scene four map rows down, invented pictures
 id = "C-R7"
 source = "constructed"
-entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 247
 [vector.before]
@@ -829,7 +829,7 @@ explored = [[38, 11], [39, 11], [40, 11]]
 # the scene four map rows down, invented pictures
 id = "C-R8"
 source = "constructed"
-entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "HerBlink", "MiniMapWindow"]
+entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 201
 [vector.before]
@@ -921,7 +921,7 @@ explored = [[32, 20], [33, 19], [33, 20]]
 # the scene four map rows down, invented pictures
 id = "C-R9"
 source = "constructed"
-entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 218
 [vector.before]
@@ -1037,7 +1037,7 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 # the scene four map rows down, invented pictures
 id = "C-R10"
 source = "constructed"
-entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 166
 [vector.before]
@@ -1142,7 +1142,7 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }]
 # the scene four map rows down, invented pictures
 id = "C-R11"
 source = "constructed"
-entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 221
 [vector.before]
@@ -1262,7 +1262,7 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }, { Click = { cue 
 # the scene four map rows down, invented pictures
 id = "C-R12"
 source = "constructed"
-entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 108
 [vector.before]
@@ -1386,7 +1386,7 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }, { Click = { cue 
 # the scene four map rows down, invented pictures
 id = "C-R13"
 source = "constructed"
-entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 25
 [vector.before]
@@ -1484,7 +1484,7 @@ events = [{ Switched = {} }, { Click = { cue = "ItemSwitchClick", occasion = "Us
 # the scene four map rows down, invented pictures
 id = "C-R14"
 source = "constructed"
-entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 22
 [vector.before]
@@ -1585,7 +1585,7 @@ events = [{ Switched = {} }, { Click = { cue = "ItemSwitchClick", occasion = "Us
 # the scene four map rows down, invented pictures
 id = "C-R15"
 source = "constructed"
-entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "HerBlink", "MiniMapWindow", "SelectionHighlight", "SwitchClick"]
+entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 214
 [vector.before]
@@ -1707,7 +1707,7 @@ events = [{ Switched = {} }]
 # the scene four map rows down, invented pictures
 id = "C-R16"
 source = "constructed"
-entries = ["EnergyGauge", "Exploring", "HerBlink", "MiniMapWindow"]
+entries = ["EnergyGauge", "Exploring", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 187
 [vector.before]
@@ -1772,7 +1772,7 @@ explored = [[26, 13], [26, 14]]
 # the scene four map rows down, invented pictures
 id = "C-R17"
 source = "constructed"
-entries = ["EnergyGauge", "Exploring", "HerBlink", "MiniMapWindow"]
+entries = ["EnergyGauge", "Exploring", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 184
 [vector.before]
@@ -4152,7 +4152,7 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # longer off
 id = "C-mm-turned-on"
 source = "constructed"
-entries = ["MiniMapStill", "MiniMapWindow", "Exploring", "HerBlink"]
+entries = ["MiniMapStill", "MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 16
 [vector.before]
@@ -4702,7 +4702,7 @@ explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 # charted colours, explored cells in the explored colours
 id = "C-mm-charted"
 source = "constructed"
-entries = ["MiniMapWindow", "Exploring", "HerBlink"]
+entries = ["MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 0
 [vector.before]
@@ -4812,7 +4812,7 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # The same cells charted, the map not collected: blank
 id = "C-mm-charted-uncollected"
 source = "constructed"
-entries = ["MiniMapWindow", "Exploring", "HerBlink"]
+entries = ["MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 8
 [vector.before]
@@ -7585,11 +7585,11 @@ shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selec
 selection = { OneShot = { Ammo = "Missiles" } }
 
 [[vector]]
-# HerBlink adjusted: 4 frames each way, on C-R16's frame. The frame count 187 is 3 into its 8,
+# SamusBlink adjusted: 4 frames each way, on C-R16's frame. The frame count 187 is 3 into its 8,
 # so her cell takes the blink colours (the reference's 8 leaves it as drawn, 187 mod 16 being 11)
 id = "C-blink-adjusted"
 source = "constructed"
-entries = ["HerBlink", "MiniMapWindow", "Exploring"]
+entries = ["SamusBlink", "MiniMapWindow", "Exploring"]
 step = "Frame"
 rules = { samus_blink = 4 }
 frame = 187
@@ -10234,7 +10234,7 @@ preview_colours = [[3, 3, 3, 3, 3], [3, 3, 7, 3, 3], [3, 3, 3, 3, 3]]
 [[startup]]
 id = "C-new-file-energy"
 source = "constructed"
-entries = ["NewFileStatusBar", "NewFileMiniMap", "EnergyGauge", "HerBlink"]
+entries = ["NewFileStatusBar", "NewFileMiniMap", "EnergyGauge", "SamusBlink"]
 frame = 16
 energy = [237, 399]
 opening_fill = { look = { picture = 0x300, flip = "Down" }, colours = 6 }
@@ -10280,7 +10280,7 @@ replaced = [
 [[startup]]
 id = "C-new-file-zero"
 source = "constructed"
-entries = ["NewFileStatusBar", "NewFileMiniMap", "HerBlink"]
+entries = ["NewFileStatusBar", "NewFileMiniMap", "SamusBlink"]
 rules = { samus_blink = 4 }
 frame = 4
 energy = [0, 399]

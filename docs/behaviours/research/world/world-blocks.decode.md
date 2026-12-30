@@ -392,8 +392,8 @@ delete themselves at the next pass (`$84:AAE3`), so they hold a place until it a
 | PowerBombBlocks | `$94:9EA6` BTS 8/9; setup `$84:CF2E` |
 | BombsReveal | Block bombed reaction pointers `$94:A032` (special block → `$94:9D71`, `$94:9DA4`); setup `$84:CFA0`; the lists `$84:C8EC`..`$84:C8FE`, `$84:C928` |
 | BlocksMarkedNothing | `$B62F`, `$B633`, `$B653`..`$B65B`, `$84:B3CF`, `$84:B3D0`, `$84:AAE3`; the reaction pointers above (§The importer's mapping, what asks a cell's PLM); the PLM tables' `$B62F` entries (`$94:9139`, `$94:9DA4`, `$94:9EA6`, `$94:936B`, `$94:A012`); inside, special air `$94:9B16` (BTS 80h and up, the area's inside table `$94:9A06`..`$9AE6`) at each point (`$94:9B72`, `$9BA4`, `$9BD9`); `Inert`, `$94:9E5C`, `$94:9348`, `$94:9FF4`; `Other` met as `Crumble`, the bombed reaction `$94:9D71` reading `$9DA4 + 2 × BTS` past its 16 entries (`$9E32`..`$9E3E` for 47h..4Dh, all `$B62F`) or the area's table, on the cells the stations' setups write (§The importer's scan); her touch of an `Other` cell spawns its part's PLM, whose setup gives her answer |
-| AnswersToHerMotion | the carries of the setups above and of the collision routines (`$94:90E1`, `$94:9343`, `$94:906F`'s `CLC`, `$94:92F9`'s `CLC`), Samus block collision reaction pointers `$94:94D5`/`$94:94F5`; `$B62F`'s setup `$84:B3CF` (an RTS: carry from `$84:8500`'s `ASL`, clear) |
-| FullPlacesLetHerThrough | `$84:84F9` returns without touching the carry, which the `ASL` before the spawn cleared (`$94:90D8`, `$94:9339`), so `$94:90E1`'s `BCC` lets her through |
+| AnswersToSamusMotion | the carries of the setups above and of the collision routines (`$94:90E1`, `$94:9343`, `$94:906F`'s `CLC`, `$94:92F9`'s `CLC`), Samus block collision reaction pointers `$94:94D5`/`$94:94F5`; `$B62F`'s setup `$84:B3CF` (an RTS: carry from `$84:8500`'s `ASL`, clear) |
+| FullPlacesLetSamusThrough | `$84:84F9` returns without touching the carry, which the `ASL` before the spawn cleared (`$94:90D8`, `$94:9339`), so `$94:90E1`'s `BCC` lets her through |
 | WhatTheScreenRedraws | Draw PLM `$84:8DAA` from `$84:861A` and `$84:8B50` only; the setups write level data without drawing |
 | Sounds | the queue sound instructions `$84:8C10`, `$84:8C46`, `$84:8C7C` (`$80:90CB`, `$80:90B7`, `$80:90C1`) |
 
@@ -401,7 +401,7 @@ delete themselves at the next pass (`$84:AAE3`), so they hold a place until it a
 `$0B3E & 0F00h = 0400h`. They never read the ordinary momentum flag `$0B3C`
 or the extra run speed. The shinespark poses are independently accepted by both.
 The two active screw attack poses are independently accepted by the bomb setup.
-The initial reaction also depends on a free place, as `FullPlacesLetHerThrough`
+The initial reaction also depends on a free place, as `FullPlacesLetSamusThrough`
 describes. A bomb or power bomb hit uses the separate hit setup.
 
 Ordinary travel and its wall-jump look run under `$90:E731`, before animation at
@@ -430,7 +430,7 @@ content is the draw routine's, which the format names by what each cell becomes.
 
 - **The places' numbers** (for the adversary). The spec numbers the places 0 to 39 and starts a
   reaction in the highest free one because that is what can be seen: 40 at once and no more
-  (`FullPlacesLetHerThrough`), and the run's order, which orders the written cells (the tile
+  (`FullPlacesLetSamusThrough`), and the run's order, which orders the written cells (the tile
   encoder's queue) and decides between two scroll cells naming one screen (C-scroll-order). The
   number is the slot index halved, not the slot's byte offset, and nothing in the spec indexes by
   it.
@@ -690,7 +690,7 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
   bomb's start), `BombBlocks` (the blasts' starts, and with no vector the refusals); new since the
   32 rows: `SuperMissileBlocks` and `BombBlocks`. Vectors only: `SpeedBlocks`, `BombsReveal` (its
   start; its refusal is on record with no vector), `BlocksMarkedNothing`,
-  `FullPlacesLetHerThrough`, `RoomStart`, `AnswersToHerMotion`, the grapple's arms, the paused
+  `FullPlacesLetSamusThrough`, `RoomStart`, `AnswersToSamusMotion`, the grapple's arms, the paused
   scroll touch, the outputs.
 - **Rows to cache** for the vectors-only entries: chain rows of the 100% route through the speed
   blocks of Crateria's and Brinstar's dash rooms, the bomb blocks of the Morph Ball's way out
@@ -800,7 +800,7 @@ doorways are #1022's.
 
 | Entry | Source |
 | --- | --- |
-| WhatHerMotionMeets | Samus block collision reaction pointers `$94:94D5` (horizontal) and `$94:94F5` (vertical), by the level word's type: 0, 4, 6 `$8F47` (carry clear: she passes); 2 `$9018`/`$901A` (passes; its BTS routine is part 3's); 3 `$906F`/`$909D` and 7 `$92F9`/`$9313` (spawn their PLM, pass); 8, Ch, Eh `$8F49`/`$8F82` (carry set: solid, no spawn); Ah `$904B`/`$905D` (solid; its hurt is part 3's); Bh `$90CB`/`$9102` and Fh `$932D`/`$934C` (spawn the PLM of `$9139`/`$936B` or the area's, and pass on its carry clear: this domain's answer); 1 `$8FBB`/`$8FDA`; 9 `$938B`/`$93CE`; 5 `$9411`, Dh `$9447`. Just after the grapple lets her go, her motion reads other tables (`$94:82E1`, `$94:8301`): types 0 to 7 air (5 included, with no stand-in followed) except a slope, type 1, which is read by its shape (`$94:82A9`/`$82C5`), and 8 to Fh solid, so a door, Bh, Fh and Dh are solid there. That reading is weapons-projectiles' grapple's, out of this spec's scope (§8) |
+| WhatSamusMotionMeets | Samus block collision reaction pointers `$94:94D5` (horizontal) and `$94:94F5` (vertical), by the level word's type: 0, 4, 6 `$8F47` (carry clear: she passes); 2 `$9018`/`$901A` (passes; its BTS routine is part 3's); 3 `$906F`/`$909D` and 7 `$92F9`/`$9313` (spawn their PLM, pass); 8, Ch, Eh `$8F49`/`$8F82` (carry set: solid, no spawn); Ah `$904B`/`$905D` (solid; its hurt is part 3's); Bh `$90CB`/`$9102` and Fh `$932D`/`$934C` (spawn the PLM of `$9139`/`$936B` or the area's, and pass on its carry clear: this domain's answer); 1 `$8FBB`/`$8FDA`; 9 `$938B`/`$93CE`; 5 `$9411`, Dh `$9447`. Just after the grapple lets her go, her motion reads other tables (`$94:82E1`, `$94:8301`): types 0 to 7 air (5 included, with no stand-in followed) except a slope, type 1, which is read by its shape (`$94:82A9`/`$82C5`), and 8 to Fh solid, so a door, Bh, Fh and Dh are solid there. That reading is weapons-projectiles' grapple's, out of this spec's scope (§8) |
 | DoorCells | `$94:938B`/`$93CE`: the door's entry at `$8F:[$07B5] + (BTS & 7Fh) × 2`; a destination room header pointer (`$83:0000 + X`) of 8000h or more → carry clear and the passage starts (R1); below 8000h (an elevator's) → solid, and with her pose below 9 it also writes `$0E16` = 1 (`$94:93BD`, `$9400`), the elevator's signal: R1's (§8). A place past the list reads the word after it: `docs/behaviours/research/world/world-blocks.gaps.md`, "A door block whose place is past its room's door list" |
 | SlopeCells | `$94:8FBB`/`$8FDA` and the post-grapple `$94:82A9`/`$82C5`: BTS & 1Fh below 5 → the square table `$94:8E54` (four bytes a shape, bit 7 solid, read at the shape's base plus the column bit plus twice the row bit, the bits flipped by BTS bits 6 and 7); 5 and up → the heights `$94:8B2B` (16 bytes a shape, & 1Fh) and the factor, the second word of `$94:8586`'s entry. BTS bit 5 is unread. The cap at 17 is samus-movement's representation of its `Slope` (heights of 17 and up act alike there) |
 | StandIns | `$94:9411`: BTS 0 → carry clear (air); otherwise the block index plus the sign-extended BTS, a 16-bit add, so it runs on across a row's end; `$94:9447`: the index plus or minus the room width, BTS times. The cell at the new index then reacts as its own type (a chain) |
@@ -844,7 +844,7 @@ The tools are in $TEMP/collab/world-blocks-1021-notes/tools (lean.py reads a cac
   others (miss.py): 312 with air in her row and under it (airborne frames the filter takes: the
   grapple, a shinespark's wind-up, a jump's top), 56 with no columns (a record with her width 0),
   12 in quicksand (`TouchAir`, part 4's: she sinks).
-- **Game's table** is the recorded check of `WhatHerMotionMeets`, `DoorCells`, `SlopeCells` and
+- **Game's table** is the recorded check of `WhatSamusMotionMeets`, `DoorCells`, `SlopeCells` and
   `StandIns`: `block` answers her motion on every frame of the replay baseline today, so the
   integration keeps the receipt unchanged, every change declared.
 - **The items' cells.** The 48 rooms hold 13 cells of type Bh with BTS 45h, an item's cell, in 10
