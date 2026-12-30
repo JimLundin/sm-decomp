@@ -567,12 +567,15 @@ impl Cache {
             records.forget();
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
-        let last = self
+        let mut last = None;
+        for part in self
             .entries
             .iter()
             .take(position.saturating_add(1))
             .skip(first)
-            .try_fold(None, |_, part| records.read(part).map(Some))?;
+        {
+            last = Some(records.read(part)?);
+        }
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.reached(position);
         let Frame(frame) = entry.frame;

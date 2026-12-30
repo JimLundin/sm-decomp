@@ -1,4 +1,5 @@
 use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
+use data::assets::art::{Tile, TileSheet};
 use data::assets::start::StartKey;
 use data::assets::world::{doorways::falling_tile, rooms::CERES_ELEVATOR_ROOM};
 use data::room::Area;
@@ -191,10 +192,12 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
 fn beam_source_must_match_the_published_transfer() {
     let pointer = super::RomAddress::new(0x90, 0xc3b1);
     let image = blank_image(0x10_0000, &[TestPatch::words(pointer, &[0xf200])]);
-    assert!(matches!(
+    assert_eq!(
         super::beam_tiles(Lorom::new(&image)),
-        Ok(sheet) if data::assets::landing_site::BEAM_LAYOUT.can_accept(&sheet)
-    ));
+        Ok(TileSheet(Vec::from(
+            [Tile::default(); data::assets::landing_site::BEAM_TILES]
+        )))
+    );
     let moved = patched_image(&image, &[TestPatch::words(pointer, &[0x8100])]);
     let error = super::beam_tiles(Lorom::new(&moved)).unwrap_err();
     assert_eq!(error.why, super::Why::Layout);

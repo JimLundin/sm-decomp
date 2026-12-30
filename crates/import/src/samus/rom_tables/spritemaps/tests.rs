@@ -65,15 +65,15 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
 
 fn check_offsets(offsets: &PositionOffsets) {
     assert!(
-        offsets.landing.get(..4) == Some(&[3, 6, 0, 0][..]),
+        offsets.landing.get(..4) == Some([3, 6, 0, 0].as_slice()),
         "the landing offsets begin as the bank log says"
     );
     assert!(
-        offsets.transition.get(..4) == Some(&[-8, 0, -8, 0][..]),
+        offsets.transition.get(..4) == Some([-8, 0, -8, 0].as_slice()),
         "the transition offsets begin as the bank log says"
     );
     assert!(
-        offsets.drained.get(..3) == Some(&[7, 5, -8][..]),
+        offsets.drained.get(..3) == Some([7, 5, -8].as_slice()),
         "the drained offsets begin as the bank log says"
     );
 }

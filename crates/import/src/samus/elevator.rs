@@ -12,7 +12,7 @@ use player::appearance::{
 use player::pose::Sprite;
 use types::Side;
 
-use super::rom_tables::records::animation::DelayItem;
+use super::rom_tables::records::animation::{DelayItem, DelayStep};
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::{StandingArt, Tables};
 use crate::reader::{Refused, Why};
@@ -52,21 +52,16 @@ impl Strips {
         let &StandingFigure { figure, id } = admitted;
         let pictures = body.clip(figure).ok_or_else(bad_layout)?;
         let list = tables.delays.of(id).ok_or_else(bad_layout)?;
+        let source = StandingSource {
+            tables,
+            body,
+            frames: &pictures.frames,
+        };
         let steps = list
             .steps()
             .enumerate()
             .filter(|(_, step)| matches!(step.item, DelayItem::Delay(_)))
-            .map(|(index, delay)| {
-                let step = Step(u8::try_from(index).map_err(|_| bad_layout())?);
-                let picture = pictures
-                    .frames
-                    .get(delay.frame.index())
-                    .ok_or_else(bad_layout)?;
-                Ok((
-                    step,
-                    step_art(tables, body, picture, self).ok_or_else(bad_layout)?,
-                ))
-            })
+            .map(|(index, delay)| Ok((standing_step(index)?, source.art(self, delay)?)))
             .collect::<Result<BTreeMap<_, _>, Refused>>()?;
         if steps.is_empty() {
             Err(bad_layout())
@@ -78,6 +73,30 @@ impl Strips {
             })
         }
     }
+}
+
+struct StandingSource<'a> {
+    tables: &'a Tables,
+    body: &'a SamusAssets,
+    frames: &'a [Frame],
+}
+
+impl StandingSource<'_> {
+    fn art(
+        &self,
+        strips: &mut Strips,
+        delay: DelayStep,
+    ) -> Result<StandingStepArt<StandingStripId>, Refused> {
+        let picture = self
+            .frames
+            .get(delay.frame.index())
+            .ok_or_else(bad_layout)?;
+        step_art(self.tables, self.body, picture, strips).ok_or_else(bad_layout)
+    }
+}
+
+fn standing_step(index: usize) -> Result<Step, Refused> {
+    u8::try_from(index).map(Step).map_err(|_| bad_layout())
 }
 
 struct StandingFigure {

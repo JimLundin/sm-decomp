@@ -52,9 +52,10 @@ fn frames_per_second(frames: u64, seconds: f64) -> f64 {
 
 fn differing(left: &[u8], right: &[u8]) -> usize {
     left.iter()
-        .zip(right)
         .enumerate()
-        .filter(|&(address, (a, b))| a != b && !(0x1f00..0x2000).contains(&address))
+        .filter(|&(address, a)| {
+            right.get(address) != Some(a) && !(0x1f00..0x2000).contains(&address)
+        })
         .count()
 }
 
@@ -594,19 +595,15 @@ fn read_word_options(
     rest: &[String],
     words: &mut Vec<crate::lsnes::WramWord>,
 ) -> Result<(), String> {
-    let mut options = rest.iter();
-    while let Some(option) = options.next() {
-        match option.as_str() {
-            "--word" => {
-                words.push(
-                    options
-                        .next()
-                        .ok_or("--word OFFSET=VALUE")?
-                        .parse::<crate::lsnes::WramWord>()?,
-                );
-                Ok(())
+    let mut remaining = rest;
+    while let [option, tail @ ..] = remaining {
+        remaining = match (option.as_str(), tail) {
+            ("--word", [value, after @ ..]) => {
+                words.push(value.parse::<crate::lsnes::WramWord>()?);
+                Ok(after)
             }
-            other => Err(format!("unknown option {other}")),
+            ("--word", []) => Err(String::from("--word OFFSET=VALUE")),
+            (other, _) => Err(format!("unknown option {other}")),
         }?;
     }
     Ok(())
@@ -643,7 +640,7 @@ fn derive_seed(arguments: &[String]) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     seed.write(destination)?;
-    let step = |input: &NativeSeed| -> Result<_, String> {
+    let step = |input: &NativeSeed| -> Result<Vec<u8>, String> {
         let mut lsnes = Lsnes::open(&image, Start::State(input.state.clone()))
             .map_err(|error| error.to_string())?;
         input.apply(&mut lsnes).map_err(|error| error.to_string())?;

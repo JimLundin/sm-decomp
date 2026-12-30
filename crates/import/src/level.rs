@@ -9,6 +9,17 @@ pub struct Level {
     pub layer2: Option<Vec<Layer2Block>>,
 }
 
+fn foreground(words: &[[u8; 2]], bts: &[u8]) -> Option<Vec<Block>> {
+    words
+        .iter()
+        .enumerate()
+        .map(|(index, &word)| {
+            bts.get(index)
+                .map(|&value| Block::new(u16::from_le_bytes(word), value))
+        })
+        .collect()
+}
+
 pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
     let layout = || Refused::new("level blocks", Why::Layout);
     let (&size, rest) = bytes
@@ -37,11 +48,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
             )),
             _ => Err(layout()),
         }?;
-        let words_layer = foreground_words
-            .iter()
-            .zip(bts)
-            .map(|(&word, &value)| Block::new(u16::from_le_bytes(word), value))
-            .collect();
+        let words_layer = foreground(foreground_words, bts).ok_or_else(layout)?;
         Ok(Level {
             layer1: words_layer,
             layer2: background,

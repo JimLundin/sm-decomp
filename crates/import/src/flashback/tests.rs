@@ -1,6 +1,6 @@
 use super::{
-    BRAIN, LARGE, Lorom, PROGRAM_BANK, RETURN, RING, Refused, RingLook, RingMotion, RomAddress,
-    SMALL, Scene, Step, StepIndex, Why, load,
+    BRAIN, ClipImage, LARGE, Lorom, PROGRAM_BANK, RETURN, RING, Refused, RingLook, RingMotion,
+    RomAddress, SMALL, Scene, Step, StepIndex, Why, load,
 };
 use crate::rom::{TestPatch, patched_image};
 
@@ -56,6 +56,37 @@ const CLIP_CASES: &[ClipCase] = &[
     },
 ];
 
+#[derive(Debug, PartialEq, Eq)]
+enum BurstStep {
+    Shown,
+    Hidden,
+    Restart,
+    Other,
+}
+
+type BurstFrame = Step<types::program::clip::Clip<Option<ClipImage>>>;
+
+fn burst_ends(steps: &[BurstFrame]) -> Option<[&BurstFrame; 3]> {
+    match steps {
+        [first, .., hidden, restart] => Some([first, hidden, restart]),
+        _ => None,
+    }
+}
+
+const fn burst_step(step: &BurstFrame) -> BurstStep {
+    match step {
+        Step::Show { shows: Some(_), .. } => BurstStep::Shown,
+        Step::Show { shows: None, .. } => BurstStep::Hidden,
+        Step::Goto(StepIndex(0)) => BurstStep::Restart,
+        Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::Family(_)
+        | Step::End => BurstStep::Other,
+    }
+}
+
 fn check_scene_motion(scene: &Scene) {
     let ring = &scene.scene.ring;
     let first = loop_start(ring.steps().last())
@@ -67,15 +98,10 @@ fn check_scene_motion(scene: &Scene) {
         Some(RingMotion::Forming)
     );
     for burst in [&scene.scene.small_burst, &scene.scene.large_burst] {
-        assert!(matches!(
-            burst.steps(),
-            [
-                Step::Show { shows: Some(_), .. },
-                ..,
-                Step::Show { shows: None, .. },
-                Step::Goto(StepIndex(0))
-            ]
-        ));
+        assert_eq!(
+            burst_ends(burst.steps()).map(|ends| ends.map(burst_step)),
+            Some([BurstStep::Shown, BurstStep::Hidden, BurstStep::Restart])
+        );
     }
 }
 

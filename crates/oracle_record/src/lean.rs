@@ -179,10 +179,9 @@ fn push_len(out: &mut Vec<u8>, len: usize, field: WireField) -> Result<(), Codec
 }
 
 fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {
-    old.iter()
-        .zip(new)
+    new.iter()
         .enumerate()
-        .filter(|(_, (was, is))| was != is)
+        .filter(|&(at, is)| old.get(at) != Some(is))
         .map(|(at, _)| at)
         .fold(Vec::new(), with_change)
 }

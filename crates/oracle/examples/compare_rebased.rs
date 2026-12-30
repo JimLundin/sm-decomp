@@ -228,14 +228,10 @@ fn compare_original(
             Err(Fault::Refused(RebaseError::OriginalDiffers))
         }?;
     }
-    for (a, b) in base
-        .records()
-        .zip(branch.records())
-        .take(usize::try_from(start).map_err(Fault::Count)?)
-    {
+    for frame in (0..start).map(Frame) {
         compare(
-            &a.map_err(Fault::Cache)?,
-            b.map_err(Fault::Cache)?,
+            &base.record(frame).map_err(Fault::Cache)?,
+            branch.record(frame).map_err(Fault::Cache)?,
             "common prefix",
         )?;
     }
@@ -279,12 +275,15 @@ fn compare_resumed(full: &Path, short: &Path, row: ResumedRow, start: u64) -> Re
     } else {
         Ok(())
     }?;
-    for (a, b) in expected
-        .records()
-        .skip(usize::try_from(start).map_err(Fault::Count)?)
-        .zip(actual.records())
-    {
-        compare(&a.map_err(Fault::Cache)?, b.map_err(Fault::Cache)?, &id)?;
+    for frame in 0..u64::try_from(count).map_err(Fault::Count)? {
+        let resumed = start
+            .checked_add(frame)
+            .ok_or(Fault::Refused(RebaseError::FrameCountOverflow))?;
+        compare(
+            &expected.record(Frame(resumed)).map_err(Fault::Cache)?,
+            actual.record(Frame(frame)).map_err(Fault::Cache)?,
+            &id,
+        )?;
     }
     writeln!(
         std::io::stdout().lock(),

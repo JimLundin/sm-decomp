@@ -97,10 +97,9 @@ fn baby_figure(baby: Reader<'_>, look: BabyLook) -> Result<SpriteFigure, Refused
         .map(|map| map.offset)
         .ok_or_else(|| baby.refused(Why::Unknown))?;
     let simple = baby.spritemap(RomAddress::new(BANK, offset))?;
-    if simple.entries.len() == 5 {
-        simple.figure().ok_or_else(|| baby.refused(Why::Range))
-    } else {
-        Err(baby.refused(Why::Layout))
+    match simple.entries.as_slice() {
+        [_, _, _, _, _] => simple.figure().ok_or_else(|| baby.refused(Why::Range)),
+        _ => Err(baby.refused(Why::Layout)),
     }
 }
 

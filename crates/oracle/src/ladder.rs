@@ -24,13 +24,11 @@ impl Ladder {
         let directory = root.join(name);
         let manifest = directory.join(MANIFEST);
         let rungs = match std::fs::read_to_string(&manifest) {
-            Ok(text) => Result::from_iter(
-                text.lines()
-                    .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                    .map(|line| {
-                        Rung::read(&manifest, line).map(|Rung { frame, sha }| (frame, sha))
-                    }),
-            ),
+            Ok(text) => text
+                .lines()
+                .filter(|line| !line.is_empty() && !line.starts_with('#'))
+                .map(|line| Rung::read(&manifest, line).map(|Rung { frame, sha }| (frame, sha)))
+                .collect::<Result<BTreeMap<u64, String>, String>>(),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
             Err(error) => Err(format!("{}: {error}", manifest.display())),
         }?;
@@ -183,10 +181,10 @@ fn part_difference(part: &RecordPart, left: &[u8], right: &[u8]) -> Option<PartD
     let b = present(right, start..end);
     let differing = a
         .iter()
-        .zip(b)
-        .filter(|(x, y)| x != y)
+        .enumerate()
+        .filter(|&(index, x)| b.get(index) != Some(x))
         .count()
-        .strict_add(a.len().abs_diff(b.len()));
+        .strict_add(b.len().saturating_sub(a.len()));
     if differing > 0 {
         Some(PartDifference {
             part: part.name.to_owned(),
