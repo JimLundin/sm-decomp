@@ -511,9 +511,8 @@ fn measure(
     selected: &Selected<'_>,
     sources: &Sources,
 ) -> Result<Measurement, String> {
-    let run = || run_cases(selected, sources);
     if command == Operation::Benchmark {
-        let warmup = run();
+        let warmup = run_cases(selected, sources);
         let warmup_receipt = receipt(&warmup)?;
         let output = if warmup.iter().any(|result| !result.has_passed()) {
             Err(warmup_receipt)
@@ -521,7 +520,7 @@ fn measure(
             Ok(warmup_receipt)
         }?;
         let repetitions = (0..5)
-            .map(|_| verify::timing::measured(run))
+            .map(|_| verify::timing::measured(|| run_cases(selected, sources)))
             .map(|measured| Repetition::checked(measured.result, measured.duration, &output))
             .collect::<Result<Vec<Repetition>, String>>()?;
         Ok(Measurement {
@@ -540,7 +539,7 @@ fn measure(
         let verify::timing::Measured {
             result: results,
             duration,
-        } = verify::timing::measured(run);
+        } = verify::timing::measured(|| run_cases(selected, sources));
         Measurement::encode(results, Vec::from([duration.as_micros()]))
     }
 }
