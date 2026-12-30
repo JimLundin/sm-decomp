@@ -1044,7 +1044,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
         let state = Continuation {
             state: on_screen(Screen::SavedArrival(Box::new(entry))),
         };
-        world.frame_clock = Some(fixture_clock());
+        world.start_clock(fixture_clock());
         restore_checkpoint(&opening, world.clone(), state.clone())
             .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
     };

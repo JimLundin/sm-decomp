@@ -616,7 +616,7 @@ const fn checkpoint_failure(cut: u64) -> Outcome {
 }
 
 fn restore_front_pair(run: &mut Run, cut: u64) -> Result<(), Outcome> {
-    let mut pair = run
+    let pair = run
         .paired_gameplay
         .take()
         .ok_or_else(|| checkpoint_failure(cut))?;
@@ -630,10 +630,12 @@ fn restore_front_pair(run: &mut Run, cut: u64) -> Result<(), Outcome> {
     } else {
         Err(checkpoint_failure(cut))
     })?;
-    pair.right = restored;
     let resumed = run.restore_room(cut)?;
     *run = Run {
-        paired_gameplay: Some(pair),
+        paired_gameplay: Some(Witness {
+            right: restored,
+            ..pair
+        }),
         ..resumed
     };
     Ok(())
