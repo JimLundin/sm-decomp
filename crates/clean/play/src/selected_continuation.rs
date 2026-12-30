@@ -1,12 +1,12 @@
 use std::num::Wrapping;
 
-use hud::{FrameOutputs, HudState, PassageInputs};
+use hud::{FrameOutputs, HudState};
 use player::appearance::BoostStage;
 use player::equipment::Equipment;
 use player::movement::Samus;
 use player::pose::Sprite;
 use player::{PlayerReport, State};
-use rooms::doors::{Exports, Report};
+use rooms::doors::Exports;
 use tilemap::{Frame, OtherParts, Request, Run, Screens, View};
 use types::{Item, Pair, Parts, Set};
 
@@ -223,38 +223,13 @@ pub fn ordinary_doors<R: OrdinaryRoom>(
     })
 }
 
-pub trait PassageRoom {
-    type Pad;
-
-    fn jump_history(&mut self, player: &mut player::State, report: &Report);
-    fn pad(&mut self, movement: &mut Samus, report: &Report) -> Self::Pad;
-    fn hud(&mut self, report: &Report) -> PassageInputs;
-}
-
-pub struct PassageSamples<R: PassageRoom> {
-    pub drawn: player::State,
-    pub pad: R::Pad,
-    pub hud: PassageInputs,
-}
-
-pub fn passage_samples<R: PassageRoom>(
-    room: &mut R,
-    arriving: player::State,
-    exports: &Exports,
-) -> PassageSamples<R> {
-    let mut player = State {
+#[must_use]
+pub const fn passage_player(arriving: player::State, exports: &Exports) -> player::State {
+    State {
         movement: Samus {
             position: exports.scene.her,
             ..arriving.movement
         },
         ..arriving
-    };
-    room.jump_history(&mut player, &exports.report);
-    let pad = room.pad(&mut player.movement, &exports.report);
-    let hud = room.hud(&exports.report);
-    PassageSamples {
-        drawn: player,
-        pad,
-        hud,
     }
 }

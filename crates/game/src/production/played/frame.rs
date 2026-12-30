@@ -4,13 +4,13 @@ use super::{
     Content, Fault, Frame, Outputs, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus,
     station, warning,
 };
-use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState, PassageInputs};
+use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState};
 use actors::shaft::pad::PadAndCover;
 use actors::shaft::rotation::ElevatorLock;
 use effects::quake::{Effects, Offset, Time};
 use play::{RoomCounts, RoomSequences};
 use player::health::PlayedFrame;
-use player::movement::{JumpButton, Samus};
+use player::movement::Samus;
 use render::Palettes;
 use rooms::doors::{Exports, Finishing, Report};
 use scenes::blackout::FinishedPasses;
@@ -347,32 +347,6 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
         self.state
             .passage
             .in_play(&candidate.player.report, scene, &work)
-    }
-}
-
-pub(super) struct PassageReceivers<'a> {
-    pub state: &'a super::State,
-    pub visit: play::JumpHistoryVisit,
-    pub pad_program: &'a actors::shaft::pad::PadProgram,
-    pub held: JumpButton,
-    pub ceres: actors::population::rules::Rules,
-}
-
-impl play::PassageRoom for PassageReceivers<'_> {
-    type Pad = PadAndCover;
-
-    fn jump_history(&mut self, drawn: &mut player::State, _: &Report) {
-        passage::write_jump_history(drawn, self.visit, self.held);
-    }
-
-    fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
-        play::passage_pad(report, self.state.station.pad_cover, |_| {
-            self.state.station.pad(moved, &self.ceres, self.pad_program)
-        })
-    }
-
-    fn hud(&mut self, report: &Report) -> PassageInputs {
-        super::hud::out_of_play(report)
     }
 }
 

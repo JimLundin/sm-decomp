@@ -48,9 +48,8 @@ pub use running_population::{
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{
-    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
-    ScrollPlayerUnsupported, admit_scroll_player, ordinary_doors, ordinary_samples,
-    passage_samples,
+    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, ScrollPlayerUnsupported,
+    admit_scroll_player, ordinary_doors, ordinary_samples, passage_player,
 };
 pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};
