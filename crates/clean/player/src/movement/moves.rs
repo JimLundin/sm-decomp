@@ -2,7 +2,7 @@ use crate::appearance::SpinTurn;
 use crate::movement::collide::{Moved, Probe, Stop, vertical_heading};
 use crate::movement::getaway::{Getaway, displacement};
 use crate::movement::knockback::Push;
-use crate::movement::refused::Asked;
+use crate::movement::refused::Refused;
 use crate::movement::rows::{Doing, Footing, Met, Moves, SIDES, Situation};
 use crate::movement::rules::MovementRules;
 use crate::movement::run::{RunButtonDash, Stride, StrideBasis};
@@ -112,7 +112,7 @@ impl Samus {
         &mut self,
         side: Side,
         t: &mut MovementTurn<W>,
-    ) -> Asked<MovesMade, W> {
+    ) -> Result<MovesMade, Refused<W::Reason>> {
         let &start: &Self = self;
         let mut travelled = TravelledDistances::fresh();
         self.run.pushed(t.rules);
@@ -160,7 +160,7 @@ impl Samus {
         &mut self,
         situation: &Situation,
         t: &mut MovementTurn<W>,
-    ) -> Asked<MovesMade, W> {
+    ) -> Result<MovesMade, Refused<W::Reason>> {
         let &start: &Self = self;
         let mut travelled = TravelledDistances::fresh();
         self.vertical.end_rise(situation.doing, t.frame.pad);
@@ -218,7 +218,7 @@ impl Samus {
         s: &Situation,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<PosedMovement, W> {
+    ) -> Result<PosedMovement, Refused<W::Reason>> {
         let moves = self.motion(s);
         let plan = HorizontalPlan {
             moves,
@@ -256,7 +256,7 @@ impl Samus {
         HorizontalPlan { moves, doing }: HorizontalPlan,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<HorizontalMovement, W> {
+    ) -> Result<HorizontalMovement, Refused<W::Reason>> {
         let dash = self.run.dash_for_moves(moves, t.frame, t.rules);
         let stride = self.run.stride(
             moves,
@@ -296,7 +296,7 @@ impl Samus {
         motion: VerticalMove,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<VerticalContact, W> {
+    ) -> Result<VerticalContact, Refused<W::Reason>> {
         match motion.moves {
             Moves::Pushed(push) => {
                 let by = match push {
@@ -337,7 +337,7 @@ impl Samus {
         amount: Fixed,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Met, W> {
+    ) -> Result<Met, Refused<W::Reason>> {
         self.run.head(Side::of(self.pose.facing));
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
         let by = self.pull(pull_speed, t.rules);
@@ -360,7 +360,7 @@ impl Samus {
         by: Fixed,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Option<Stop>, W> {
+    ) -> Result<Option<Stop>, Refused<W::Reason>> {
         let moved = self.move_vertical(by, t)?;
         travelled.record(TravelKind::Vertical, vertical_heading(by), moved.accepted);
         self.take_result(&moved);
@@ -378,7 +378,10 @@ impl Samus {
         }
     }
 
-    fn slope_checks<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<(), W> {
+    fn slope_checks<W: World>(
+        &mut self,
+        t: &mut MovementTurn<W>,
+    ) -> Result<(), Refused<W::Reason>> {
         for edge in [Heading::Down, Heading::Up] {
             let from = self.bounds(t);
             self.seat_on_slope(t.slope_check(from, edge)?);
@@ -393,7 +396,10 @@ impl Samus {
         }
     }
 
-    fn near_wall<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<WallTest, W> {
+    fn near_wall<W: World>(
+        &mut self,
+        t: &mut MovementTurn<W>,
+    ) -> Result<WallTest, Refused<W::Reason>> {
         let frame = t.frame;
         let heading = if frame.pad.has_any(LEFT) {
             Heading::Right
@@ -415,7 +421,7 @@ impl Samus {
         motion: VerticalMove,
         travelled: &mut TravelledDistances,
         t: &mut MovementTurn<W>,
-    ) -> Asked<VerticalContact, W> {
+    ) -> Result<VerticalContact, Refused<W::Reason>> {
         let footing = motion.footing;
         let Some(course) = self.moving_course(footing) else {
             return Ok(VerticalContact::NONE);
@@ -461,7 +467,11 @@ impl Samus {
         }
     }
 
-    fn move_vertical<W: World>(&mut self, by: Fixed, t: &mut MovementTurn<W>) -> Asked<Moved, W> {
+    fn move_vertical<W: World>(
+        &mut self,
+        by: Fixed,
+        t: &mut MovementTurn<W>,
+    ) -> Result<Moved, Refused<W::Reason>> {
         let from = self.bounds(t);
         let moved = t.probe_vertical(from.vertical(by, Probe::Move))?;
         if by != ZERO && moved.stop != Some(Stop::Enemy) {

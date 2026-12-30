@@ -5,7 +5,7 @@ use crate::movement::collide::{Probe, Stop};
 use crate::movement::fit::{Fitted, crouched};
 use crate::movement::getaway::Getaway;
 use crate::movement::moves::MovesMade;
-use crate::movement::refused::Asked;
+use crate::movement::refused::Refused;
 use crate::movement::rows::{AimStep, AnimationHandover, Effect, Footing, Met, Situation};
 use crate::movement::rules::Lowers;
 use crate::movement::rules::MovementRules;
@@ -104,7 +104,7 @@ impl Samus {
         moves: &MovesMade,
         selection: Selection,
         t: &mut MovementTurn<W>,
-    ) -> Asked<PoseChange, W> {
+    ) -> Result<PoseChange, Refused<W::Reason>> {
         let start = &moves.start;
         let Selection {
             choice: chosen,
@@ -188,7 +188,7 @@ impl Samus {
         start: &Self,
         chosen: Choice,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Choice, W> {
+    ) -> Result<Choice, Refused<W::Reason>> {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
         let from = self.bounds(t);
@@ -210,7 +210,7 @@ impl Samus {
         &mut self,
         chosen: Choice,
         t: &mut MovementTurn<W>,
-    ) -> Asked<FittedChoice, W> {
+    ) -> Result<FittedChoice, Refused<W::Reason>> {
         let Some(changing) = self.pose_to_fit(chosen) else {
             return Ok(FittedChoice {
                 accepted: chosen,
@@ -246,7 +246,11 @@ impl Samus {
         }
     }
 
-    fn lower<W: World>(&mut self, lower: Lowers, t: &mut MovementTurn<W>) -> Asked<(), W> {
+    fn lower<W: World>(
+        &mut self,
+        lower: Lowers,
+        t: &mut MovementTurn<W>,
+    ) -> Result<(), Refused<W::Reason>> {
         let from = self.bounds(t);
         let looked = t.probe_vertical(from.vertical(t.rules.lowers(lower), Probe::Blocks))?;
         self.take_result(&looked);

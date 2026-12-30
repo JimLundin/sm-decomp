@@ -1,12 +1,10 @@
 use super::start::{Look, Picture};
 use rooms::doors::ColourGroup;
 
-pub type Icon<const ACROSS: usize> = [[Look; ACROSS]; 2];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ItemIcons {
-    pub missiles: Icon<3>,
-    pub other: [Icon<2>; 4],
+    pub missiles: [[Look; 3]; 2],
+    pub other: [[[Look; 2]; 2]; 4],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
