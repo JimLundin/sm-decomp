@@ -37,10 +37,20 @@ impl ShotSlot {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WrappingTimer(pub u16);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Countdown {
+    Running,
+    Elapsed,
+}
+
 impl WrappingTimer {
-    pub(crate) const fn has_elapsed(&mut self) -> bool {
+    pub(crate) const fn tick(&mut self) -> Countdown {
         self.0 = subtract_words(self.0, 1);
-        self.0 == 0
+        if self.0 == 0 {
+            Countdown::Elapsed
+        } else {
+            Countdown::Running
+        }
     }
 
     #[must_use]

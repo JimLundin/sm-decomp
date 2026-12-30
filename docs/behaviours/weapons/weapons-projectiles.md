@@ -538,14 +538,14 @@ encounter's burst request.
   - `MissileRelease` (`ShotCount::is_below_limit`, `ShotCount::record_shot`)
 - [src/domain.rs](../../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
-    `ClipFrame::following`, `FrameHold`, `WrappingTimer::has_elapsed`, `PowerBeam`,
+    `ClipFrame::following`, `FrameHold`, `WrappingTimer::tick`, `PowerBeam`,
     `WeaponContent`, `WeaponContent::clips`)
-  - `BeamTrail` (`Event`, `WrappingTimer::has_elapsed`, `TrailAppearanceId`)
+  - `BeamTrail` (`Event`, `WrappingTimer::tick`, `TrailAppearanceId`)
   - `BeamVisibility` (`DrawView`, `FlickerPhase`, `PictureId`, `PictureIntent`, `PictureIntents`,
     `ScreenCentre`, `ScreenOrigin`, `ShotSlot::is_even`, `ShotState::body`)
   - `CannonOrigin` (`CannonInput`, `Muzzle`, `MuzzleAim`, `Offset`, `SamusCentre`)
   - `CinematicMissilePictures` (`ClipFrame::following`, `ExhaustIntent`, `ExhaustPuff`,
-    `WrappingTimer::has_elapsed`, `IntroPictures`, `IntroPresentation`)
+    `WrappingTimer::tick`, `IntroPictures`, `IntroPresentation`)
   - `EndingShot` (`ShotState`, `State`, `State::consume`)
   - `FlyingBeam` (`BeamSpeed`, `FixedPosition`, `Heading::axes`)
   - `HoldingShoot` (`CannonInput`, `Damage`, `Event`, `ShotCooldown::cooldown_ready`, `PowerBeam`,
@@ -555,7 +555,7 @@ encounter's burst request.
   - `MissileBurst` (`BURST_COOLDOWN_CAP`, `BURST_COOLDOWN_LIMIT`,
     `ShotCooldown::cap_after_missile_burst`, `MissileContent`, `ShotKind`)
   - `MissileExhaust` (`EXHAUST_POSITIONS`, `Event::PuffRequest`, `ExhaustAppearance`,
-    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `WrappingTimer::has_elapsed`, `MissileContent`,
+    `ExhaustFrame`, `ExhaustPuff`, `ExhaustSlot`, `WrappingTimer::tick`, `MissileContent`,
     `State`)
   - `MissileRelease` (`Event::ClearSelection`, `Event::MissileDebit`,
     `ShotCooldown::cooldown_ready`, `IntroFightUpdate`, `MissileContent`, `MissileSupply`)

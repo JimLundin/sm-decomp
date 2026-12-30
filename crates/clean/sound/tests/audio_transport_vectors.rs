@@ -698,16 +698,15 @@ struct TwinSongs {
 }
 impl TwinSongs {
     fn played(&mut self, content: &Content, last: Option<u16>, turn: u16) -> Option<u16> {
-        if self.has_ramp(content) {
-            Some(turn)
-        } else {
-            last
-        }
+        self.turn(content);
+        if self.has_ramp() { Some(turn) } else { last }
     }
-    fn has_ramp(&mut self, content: &Content) -> bool {
+    fn turn(&mut self, content: &Content) {
         self.first = after_turn(&self.first, content, &[], ONE_MUSIC_TURN);
         self.second = after_turn(&self.second, content, &[], ONE_MUSIC_TURN);
         assert_eq!(self.first.song, self.second.song);
+    }
+    fn has_ramp(&self) -> bool {
         self.first
             .song
             .tracks

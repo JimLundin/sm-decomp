@@ -115,7 +115,7 @@ impl Journey {
             cut.work.has_begun()
         } else {
             self.stage = Stage::Flight(state);
-            self.should_draw(report.as_ref())
+            has_one_draw(report.as_ref()) && self.take_setup_draw() == SetupDraw::Pending
         };
         let random = if draws {
             frame::draw(clock.random)
@@ -146,10 +146,13 @@ impl Journey {
         }
     }
 
-    fn should_draw(&mut self, report: Option<&FlightReport>) -> bool {
-        matches!(report, Some(observed) if observed.random_draws == RandomDraws::One)
-            && std::mem::replace(&mut self.setup_draw, SetupDraw::Pending) == SetupDraw::Pending
+    const fn take_setup_draw(&mut self) -> SetupDraw {
+        std::mem::replace(&mut self.setup_draw, SetupDraw::Pending)
     }
+}
+
+fn has_one_draw(report: Option<&FlightReport>) -> bool {
+    matches!(report, Some(observed) if observed.random_draws == RandomDraws::One)
 }
 
 const fn flight_music(work: &OpeningSceneWork) -> Result<&sound::MusicReply, OpeningCutRefusal> {
