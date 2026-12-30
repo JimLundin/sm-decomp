@@ -24,12 +24,12 @@ impl NmiBatch {
 
     #[must_use]
     pub fn is_overflowing(&self, draw: &SpriteDraw) -> bool {
-        match u16::try_from(draw.pieces.len()) {
-            Ok(pieces) => Rules::REFERENCE
-                .slots
-                .can_reach_end(self.sprites, Pieces(pieces)),
-            Err(_) => true,
-        }
+        let Ok(pieces) = u16::try_from(draw.pieces.len()) else {
+            return true;
+        };
+        Rules::REFERENCE
+            .slots
+            .can_reach_end(self.sprites, Pieces(pieces))
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {

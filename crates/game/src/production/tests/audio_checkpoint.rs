@@ -66,6 +66,19 @@ struct PitchByte {
     new: u8,
 }
 
+fn changed_bytes(saved: &[u8], alternate: &[u8]) -> Vec<PitchByte> {
+    saved
+        .iter()
+        .enumerate()
+        .map(|(offset, &old)| PitchByte {
+            offset,
+            old,
+            new: *alternate.get(offset).expect("an alternate saved byte"),
+        })
+        .filter(|change| change.old != change.new)
+        .collect()
+}
+
 fn check_rejected_pitch(
     [state, alternate]: [State; 2],
     content: Content,
@@ -81,18 +94,7 @@ fn check_rejected_pitch(
     let mut bytes = saved.state.into_vec();
     let alternate_bytes = alternate_save.state.as_slice();
     assert_eq!(bytes.len(), alternate_bytes.len());
-    let changes: Vec<PitchByte> = bytes
-        .iter()
-        .enumerate()
-        .map(|(offset, &old)| PitchByte {
-            offset,
-            old,
-            new: *alternate_bytes
-                .get(offset)
-                .expect("an alternate saved byte"),
-        })
-        .filter(|change| change.old != change.new)
-        .collect();
+    let changes = changed_bytes(&bytes, alternate_bytes);
     let &[PitchByte { offset, old, new }] = changes
         .as_array::<1>()
         .expect("expected one saved pitch byte to differ");
