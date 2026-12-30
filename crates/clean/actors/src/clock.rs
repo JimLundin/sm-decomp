@@ -11,6 +11,13 @@ pub enum Participation {
     Skipped,
 }
 
+impl Participation {
+    pub fn run<T, E>(&mut self, turn: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
+        *self = Self::Ran;
+        turn()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActorClock {
     pub count: u16,

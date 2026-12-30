@@ -1899,11 +1899,11 @@ name = "discovery-return-skips-final-room-turn"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = ".step(state, cut, || ran(&mut participation, turn))?;"
+before = ".step(state, cut, || participation.run(turn))?;"
 after = """.step(state, Cut {
             end: if cut.request == Some(DiscoveryRequest::FinishDiscovery) { CutEnd::Unfinished } else { cut.end },
             ..cut
-        }, || ran(&mut participation, turn))?;"""
+        }, || participation.run(turn))?;"""
 case = "discovery/egg-to-page-three"
 
 [[fault]]
