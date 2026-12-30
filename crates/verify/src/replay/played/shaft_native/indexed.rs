@@ -572,7 +572,7 @@ pub(crate) fn run(
         mut run,
         mut rows,
         playback,
-    } = room.playback(case);
+    } = crate::replay::played::indexed::RoomPlayback::new(room, case.end.cut_inclusive);
     let mut replay = crate::replay::played::rows::Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut)?;

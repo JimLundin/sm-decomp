@@ -81,15 +81,15 @@ pub(crate) struct RoomPlayback<'a> {
     pub(crate) playback: Playback,
 }
 
-impl<'a> AdmittedRoom<'a> {
-    pub(crate) fn playback(self, case: &Case) -> RoomPlayback<'a> {
+impl RoomPlayback<'_> {
+    pub(crate) fn new(room: AdmittedRoom<'_>, last_cut: u64) -> RoomPlayback<'_> {
         RoomPlayback {
-            run: self.run,
-            rows: self.rows,
+            run: room.run,
+            rows: room.rows,
             playback: Playback::new(
-                self.seed,
-                self.controller,
-                self.origin.saturating_add(1)..=case.end.cut_inclusive,
+                room.seed,
+                room.controller,
+                room.origin.saturating_add(1)..=last_cut,
             ),
         }
     }
@@ -337,7 +337,7 @@ fn room_outputs(
         run: mut live,
         mut rows,
         playback,
-    } = room.playback(case);
+    } = RoomPlayback::new(room, case.end.cut_inclusive);
     let mut replay = Replay::new(playback);
     replay.advance_before(&mut rows, &mut live, first)?;
     for cut in replay.cuts() {
@@ -529,7 +529,7 @@ fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Res
         mut run,
         mut rows,
         playback,
-    } = room.playback(case);
+    } = RoomPlayback::new(room, case.end.cut_inclusive);
     let mut replay = Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut)?;
