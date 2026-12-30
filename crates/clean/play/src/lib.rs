@@ -35,17 +35,17 @@ pub use room_sound::{
     OrdinarySoundOffers, PassageRoomSound, PassageSoundAppearance, RoomSound, RoomSoundRefusal,
     RoomSoundReport, RoomSoundService,
 };
-pub use room_work::{
-    RoomCounts, RoomPreparation, RoomSequences, RoomTurn, RoomWork, SelectedSystems,
-};
+pub use room_work::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn, SelectedSystems};
 pub use running_frame::{EarlyMiniMap, Running};
 pub use running_population::{
     RunningCandidates, RunningCut, RunningOutcome, RunningRefusal, ScheduledTurn,
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{
-    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, ScrollPlayerUnsupported,
-    admit_scroll_player, ordinary_doors, ordinary_samples, passage_player,
+    AdvancedQuake, BlockOpportunity, ChosenSubject, CompletedSubject, DrawnBody, FlownRoom,
+    FollowedCamera, HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PaddedRoom,
+    ReachedRoom, SampledQuake, ScrollPlayerUnsupported, ScrolledBlocks, admit_scroll_player,
+    passage_player,
 };
 pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
-pub use touchdown::{TouchdownPublication, TouchdownReceivers};
+pub use touchdown::{TouchdownLanding, TouchdownPublication};

@@ -5,10 +5,7 @@ use hud::{
     Countdown, CountdownAnswer, CountdownExpiry, CountdownPicture, FrameOutputs, HudState,
     MapCellSet, Selection,
 };
-use play::{
-    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, ordinary_doors, ordinary_samples,
-    passage_player,
-};
+use play::{BlockOpportunity, HudSample, OrdinaryRoom, passage_player};
 use player::movement::Samus;
 use rooms::doors::{
     ContentsProgress, Doors, Exports, PassagePublication, PassageWork, Rules, Scene,
@@ -163,6 +160,12 @@ struct Candidate {
     screens: Screens,
 }
 
+impl AsRef<player::PlayerReport> for Candidate {
+    fn as_ref(&self) -> &player::PlayerReport {
+        &self.report
+    }
+}
+
 impl Candidate {
     const fn moved(&mut self) {
         self.sample = self.sample.moved();
@@ -231,15 +234,21 @@ impl CameraSubject {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Camera {
-    subject: CameraSubject,
+fn followed(subject: CameraSubject) -> camera::Camera {
+    let view = match subject {
+        CameraSubject::Completed(Motion(motion)) => at(u16::from(motion), 0),
+        CameraSubject::Held(Motion(motion)) => at(u16::from(motion), 1),
+    };
+    camera::Camera::initialise(
+        camera::ViewPosition(view),
+        camera::RememberedPosition(at(0, 0)),
+    )
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Body {
     report: EarlierReport,
-    camera: Camera,
+    camera: camera::Camera,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -280,7 +289,7 @@ struct Seen {
 #[derive(Debug, PartialEq)]
 struct DoorRead {
     candidate: Sample,
-    camera: Camera,
+    camera: camera::Camera,
     hud_state: HudState,
 }
 
@@ -317,16 +326,37 @@ impl OrdinaryReceivers {
     }
 }
 
-impl OrdinaryRoom for OrdinaryReceivers {
-    type Candidate = Candidate;
-    type CameraSubject = CameraSubject;
-    type Camera = Camera;
-    type Body = Body;
-    type Quake = Quake;
-    type DrawShake = DrawShake;
-    type QuakeEffects = Shaken;
-    type Reach = Reach;
-    type Refusal = Refused;
+struct Finished(play::OrdinaryDoors<Candidate, Body, Quake, DrawShake, Shaken, Reach>);
+
+impl OrdinaryReceivers {
+    fn samples(
+        &mut self,
+        candidate: Candidate,
+    ) -> Result<play::OrdinarySamples<Candidate, Body>, Refused> {
+        OrdinaryRoom::of(candidate)
+            .pad(|unpadded| self.pad(unpadded))
+            .completed_subject(|padded| self.completed_camera_subject(padded))
+            .held_subject(|padded| self.held_camera_subject(padded))
+            .blocks(&Self::block_opportunity(), |padded, frame| {
+                self.blocks(padded, frame)
+            })?
+            .camera(|subject, screens| self.camera(subject, screens))?
+            .body(|padded, &camera| self.body(padded, camera))?
+            .hud(|padded| self.hud(padded))
+    }
+
+    fn doors(
+        &mut self,
+        samples: play::OrdinarySamples<Candidate, Body>,
+    ) -> Result<Finished, Refused> {
+        samples
+            .flight(|sampled| self.flight(sampled))?
+            .reach(|flown| self.reach(flown))?
+            .quake_sample(|quake| self.quake_sample(quake))
+            .quake_advance(|quake| self.quake_advance(quake))?
+            .door(|reached, &camera, hud_state| self.door(reached, camera, hud_state))
+            .map(Finished)
+    }
 
     fn pad(&mut self, candidate: &mut Candidate) {
         self.seen.push(Seen {
@@ -336,22 +366,17 @@ impl OrdinaryRoom for OrdinaryReceivers {
         candidate.moved();
     }
 
-    fn player_report(candidate: &Candidate) -> &player::PlayerReport {
-        &candidate.report
+    fn block_opportunity() -> BlockOpportunity {
+        BlockOpportunity {
+            previous: camera::Camera::initialise(
+                camera::ViewPosition(at(0, 0)),
+                camera::RememberedPosition(at(0, 0)),
+            ),
+            run: Run::Runs,
+        }
     }
 
-    fn block_opportunity(&self) -> Run {
-        Run::Runs
-    }
-
-    fn previous_camera(&self) -> camera::Camera {
-        camera::Camera::initialise(
-            camera::ViewPosition(at(0, 0)),
-            camera::RememberedPosition(at(0, 0)),
-        )
-    }
-
-    fn blocks(&mut self, candidate: &mut Candidate, _: tilemap::Frame) -> Result<Screens, Refused> {
+    fn blocks(&mut self, candidate: &Candidate, _: tilemap::Frame) -> Result<Screens, Refused> {
         self.visit(Visit::Blocks, None)?;
         Ok(candidate.screens)
     }
@@ -372,13 +397,13 @@ impl OrdinaryRoom for OrdinaryReceivers {
         CameraSubject::Held(candidate.sample.motion)
     }
 
-    fn camera(&mut self, subject: CameraSubject, _: &Screens) -> Result<Camera, Refused> {
+    fn camera(&mut self, subject: CameraSubject, _: &Screens) -> Result<camera::Camera, Refused> {
         self.visit(Visit::Camera, None)?;
         self.camera_read = Some(subject);
-        Ok(Camera { subject })
+        Ok(followed(subject))
     }
 
-    fn body(&mut self, candidate: &Candidate, &camera: &Camera) -> Result<Body, Refused> {
+    fn body(&mut self, candidate: &Candidate, camera: camera::Camera) -> Result<Body, Refused> {
         self.visit(Visit::Body, Some(candidate.sample))?;
         Ok(Body {
             report: candidate.sample.earlier_report,
@@ -429,7 +454,7 @@ impl OrdinaryRoom for OrdinaryReceivers {
     fn door(
         &mut self,
         candidate: &Candidate,
-        &camera: &Camera,
+        camera: camera::Camera,
         hud_state: &HudState,
     ) -> Result<Exports, Refused> {
         self.visit(Visit::Door, Some(candidate.sample))?;
@@ -463,24 +488,24 @@ struct OrdinaryRun {
     room: OrdinaryReceivers,
     sample_visits: Vec<Visit>,
     reaction_visits: Vec<Visit>,
-    outcome: Result<Option<OrdinaryDoors<OrdinaryReceivers>>, Refused>,
+    outcome: Result<Finished, Refused>,
 }
 
 fn continued(
     room: &mut OrdinaryReceivers,
-    ordinary: OrdinarySamples<OrdinaryReceivers>,
-) -> Result<Option<OrdinaryDoors<OrdinaryReceivers>>, Refused> {
+    ordinary: play::OrdinarySamples<Candidate, Body>,
+) -> Result<Finished, Refused> {
     assert_eq!(
         ordinary.hud_outputs(),
         &hud_outputs(),
         "the clock's reading"
     );
-    ordinary_doors(room, ordinary).map(Some)
+    room.doors(ordinary)
 }
 
 fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     let mut room = OrdinaryReceivers::new(player, refuses);
-    let samples = ordinary_samples(&mut room, Candidate::unsampled());
+    let samples = room.samples(Candidate::unsampled());
     let sample_visits = room.visits();
     let outcome = samples.and_then(|ordinary| continued(&mut room, ordinary));
     let reaction_visits = Vec::from_iter(room.visits().into_iter().skip(sample_visits.len()));
@@ -492,7 +517,10 @@ fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     }
 }
 
-fn check_later_work(id: &str, done: &OrdinaryDoors<OrdinaryReceivers>) {
+fn check_later_work(
+    id: &str,
+    done: &play::OrdinaryDoors<Candidate, Body, Quake, DrawShake, Shaken, Reach>,
+) {
     assert_eq!(
         done.quake,
         Quake { advances: 1 },
@@ -519,16 +547,14 @@ fn check_later_work(id: &str, done: &OrdinaryDoors<OrdinaryReceivers>) {
 }
 
 fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
-    let completed = run.outcome.as_ref().ok().and_then(Option::as_ref);
+    let completed = run.outcome.as_ref().ok().map(|Finished(done)| done);
     assert_ne!(
         completed.map(|done| &done.doors),
         None,
         "{id}: expected the completed door export"
     );
     let done = completed.expect("expected the completed door export");
-    let camera = Camera {
-        subject: CameraSubject::expected(player),
-    };
+    let camera = followed(CameraSubject::expected(player));
     assert_eq!(
         done.candidate.sample,
         sampled(AFTER_REACH),
@@ -552,7 +578,7 @@ fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
     check_door_read(id, run, camera);
 }
 
-fn check_door_read(id: &str, run: &OrdinaryRun, camera: Camera) {
+fn check_door_read(id: &str, run: &OrdinaryRun, camera: camera::Camera) {
     let read = DoorRead {
         candidate: sampled(AFTER_REACH),
         camera,

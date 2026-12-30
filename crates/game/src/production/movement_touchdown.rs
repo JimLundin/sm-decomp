@@ -75,7 +75,9 @@ pub(super) fn publish(
         },
         publications: Publications::default(),
     };
-    publication.publish(&mut visits)?;
+    publication
+        .contact(|offers| visits.contact(offers))?
+        .landing_graphics(|moves, completed| visits.landing_graphics(moves, completed))?;
     Ok(Touchdown {
         publications: visits.publications,
         figure,
@@ -101,10 +103,8 @@ struct TouchdownPublications<'a> {
     publications: Publications,
 }
 
-impl play::TouchdownReceivers for TouchdownPublications<'_> {
-    type Refusal = ProductionFault;
-
-    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
+impl TouchdownPublications<'_> {
+    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), ProductionFault> {
         let input = self.input;
         let work: Vec<EffectWork> = offers
             .iter()
@@ -122,7 +122,7 @@ impl play::TouchdownReceivers for TouchdownPublications<'_> {
         &mut self,
         moves: AppearanceMoves,
         completed: Figure,
-    ) -> Result<(), Self::Refusal> {
+    ) -> Result<(), ProductionFault> {
         let cleared = moves
             .landing_atmosphere(self.input.graphics_area, completed)
             .map_err(unsupported_air)?;

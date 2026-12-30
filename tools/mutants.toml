@@ -984,14 +984,16 @@ name = "played-quake-update-before-doors"
 rule = "world-quake/ShakeCountsDown"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
-before = '        quake::update(quake)'
-after = '''        let mut earlier = self.state.quake;
-        let shaken = quake::update(&mut earlier)?;
-        if quake.shake != self.state.quake.shake {
-            earlier.shake = quake.shake;
-        }
-        *quake = earlier;
-        Ok(shaken)'''
+before = '.quake_advance(quake::update)?'
+after = '''.quake_advance(|quake| {
+                let mut earlier = self.state.quake;
+                let shaken = quake::update(&mut earlier)?;
+                if quake.shake != self.state.quake.shake {
+                    earlier.shake = quake.shake;
+                }
+                *quake = earlier;
+                Ok::<_, Fault>(shaken)
+            })?'''
 case = "chain-any-0007-E06B/0-258"
 
 [[fault]]

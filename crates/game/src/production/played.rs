@@ -359,18 +359,20 @@ impl State {
         self.station.validate_shaft_cursor(content)?;
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
-        let output = turn.run(frame::RoomWork {
-            state: self,
-            frame: frame::RoomTurnFrame {
-                room_video,
-                clock,
-                progress,
-                turn: frame,
-                content,
-                rules,
-                sinks,
-            },
-        })?;
+        let mut room_frame = frame::RoomTurnFrame {
+            room_video,
+            clock,
+            progress,
+            turn: frame,
+            content,
+            rules,
+            sinks,
+        };
+        let output = match turn {
+            play::RoomTurn::Preparation => self.prepare(&mut room_frame),
+            play::RoomTurn::Passage => self.pass(room_frame),
+            play::RoomTurn::Play => self.play(room_frame),
+        }?;
         sinks.display.receive((), || {
             self.prepare_station(room_video, &output.station, content)
         })?;
@@ -451,15 +453,8 @@ impl State {
         let mut sound = play::RoomSound::new(self.effect_sender(work.content)?);
         let candidates = self.run_room_turn(&work, &mut sound)?;
         let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
-        let mut receivers = frame::OrdinaryReceivers {
-            state: self,
-            turn: work.turn,
-            clock: *work.clock,
-            progress: work.progress,
-            content: work.content,
-            rules: work.rules,
-        };
-        let samples = play::ordinary_samples(&mut receivers, prepared.candidate)?;
+        let mut receivers = frame::OrdinaryReceivers::of(self, &work);
+        let samples = receivers.samples(prepared.candidate)?;
         let clock_picture =
             RoomVideo::draw_clock(work.content, samples.hud_outputs().countdown.picture)?;
         let play::OrdinaryDoors {
@@ -473,7 +468,7 @@ impl State {
             shaken,
             reach,
             doors,
-        } = play::ordinary_doors(&mut receivers, samples)?;
+        } = receivers.doors(samples)?;
         let mut enemies = selected.enemies;
         let shaft_update = enemies.shaft_update(work.content)?;
         let mut her = selected.player.report;

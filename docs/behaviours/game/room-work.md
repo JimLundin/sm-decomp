@@ -36,9 +36,9 @@ and scene clocks keep their existing opportunities.
 - Arrival preparing → visit Preparation once [R-arrival-prepares, C-preparation-crossing].
 - Otherwise, carried doorway crossing → visit Passage once [R-return-crossing].
 - Otherwise → visit ordinary Play once [R-magnet-stairs-play].
-- Execute only that turn through a `play::RoomWork` receiver port and
+- Execute only the turn `play::RoomTurn` names and
   return its result or refusal. Game translates its current arrival
-  preparation fact at the port. A stopped Flow mode sends no room turn.
+  preparation fact for `play::RoomTurn::of`. A stopped Flow mode sends no room turn.
   A held player inside admitted Play continues to use the player's rule.
 - checked: oracle (R-arrival-prepares, R-return-crossing, R-magnet-stairs-play);
   constructed (C-preparation-crossing).

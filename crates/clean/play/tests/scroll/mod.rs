@@ -4,8 +4,7 @@ use crate::clip_inputs::Clips;
 pub(crate) mod scope;
 use core::num::Wrapping;
 use enum_map::EnumMap;
-use hud::HudState;
-use play::{HudSample, OrdinaryRoom, ordinary_doors, ordinary_samples};
+use play::{BlockOpportunity, HudSample, OrdinaryRoom};
 use player::appearance::{
     AppearanceProgram, AppearanceRules, BoostSound, Charge, Clip, ClipMarks, Control, Figure, Hold,
     Liquid, Pace, Paces, PulseObservations, Reading, Step,
@@ -13,7 +12,6 @@ use player::appearance::{
 use player::movement::{Choices, Dashing, GetawaySlowdown, JumpButton, MovementRules, Phase};
 use player::pose::{Action, Pose};
 use player::{FrameTurn, HerPoses, PlayerContent, PlayerFrame, PlayerReport, Unplayed};
-use rooms::doors::Exports;
 use serde::{Deserialize, Serialize};
 use sound::SoundsWaiting;
 use std::collections::BTreeMap;
@@ -516,16 +514,35 @@ impl Receivers {
     }
 }
 
-impl OrdinaryRoom for Receivers {
-    type Candidate = Candidate;
-    type CameraSubject = camera::Samus;
-    type Camera = camera::Camera;
-    type Body = ();
-    type Quake = ();
-    type DrawShake = ();
-    type QuakeEffects = ();
-    type Reach = ();
-    type Refusal = ScrollRefusal;
+impl AsRef<PlayerReport> for Candidate {
+    fn as_ref(&self) -> &PlayerReport {
+        &self.report
+    }
+}
+
+impl Receivers {
+    fn samples(
+        &mut self,
+        candidate: Candidate,
+    ) -> Result<play::OrdinarySamples<Candidate, ()>, ScrollRefusal> {
+        let opportunity = BlockOpportunity {
+            previous: self.previous,
+            run: self.run,
+        };
+        OrdinaryRoom::of(candidate)
+            .pad(|unpadded| self.pad(unpadded))
+            .completed_subject(completed_camera_subject)
+            .held_subject(held_camera_subject)
+            .blocks(&opportunity, |padded, frame| self.blocks(padded, frame))?
+            .camera(|subject, screens| Ok(self.camera(subject, screens)))?
+            .body(|_, _| Ok(()))?
+            .hud(|_| {
+                Ok(HudSample {
+                    state: hud_state(),
+                    outputs: hud_outputs(),
+                })
+            })
+    }
 
     fn pad(&mut self, candidate: &mut Candidate) {
         self.visits.push(super::Visit::Pad);
@@ -533,17 +550,6 @@ impl OrdinaryRoom for Receivers {
             .carried
             .player
             .played(candidate.report.samus, &candidate.report, JumpButton::Up);
-    }
-
-    fn player_report(candidate: &Candidate) -> &PlayerReport {
-        &candidate.report
-    }
-
-    fn block_opportunity(&self) -> Run {
-        self.run
-    }
-    fn previous_camera(&self) -> camera::Camera {
-        self.previous
     }
 
     fn blocks(
@@ -569,39 +575,9 @@ impl OrdinaryRoom for Receivers {
             .cloned()
     }
 
-    fn completed_camera_subject(&self, candidate: &Candidate) -> Option<camera::Samus> {
-        let movement = candidate.carried.player.movement;
-        candidate
-            .report
-            .outcome
-            .as_ref()
-            .map(|outcome| camera::Samus {
-                position: movement.position,
-                facing: movement.pose.facing,
-                motion: camera::Motion::Runs(outcome.completed_motion(&movement)),
-            })
-    }
-
-    fn held_camera_subject(&self, candidate: &Candidate) -> camera::Samus {
-        assert_eq!(
-            candidate.report.outcome, None,
-            "candidate.report.outcome must be None"
-        );
-        let movement = candidate.carried.player.movement;
-        camera::Samus {
-            position: movement.position,
-            facing: movement.pose.facing,
-            motion: camera::Motion::Held,
-        }
-    }
-
-    fn camera(
-        &mut self,
-        subject: camera::Samus,
-        screens: &Screens,
-    ) -> Result<camera::Camera, ScrollRefusal> {
+    fn camera(&mut self, subject: camera::Samus, screens: &Screens) -> camera::Camera {
         self.visits.push(super::Visit::Camera);
-        Ok(self.previous.step(
+        self.previous.step(
             &camera::Rules::REFERENCE,
             &camera::Frame {
                 samus: subject,
@@ -610,35 +586,33 @@ impl OrdinaryRoom for Receivers {
                 lead: camera::LeadChanges::NONE,
                 time: self.camera_time,
             },
-        ))
+        )
     }
+}
 
-    fn body(&mut self, _: &Candidate, _: &camera::Camera) -> Result<(), ScrollRefusal> {
-        Ok(())
-    }
-    fn hud(&mut self, _: &Candidate) -> Result<HudSample, ScrollRefusal> {
-        Ok(HudSample {
-            state: hud_state(),
-            outputs: hud_outputs(),
+fn completed_camera_subject(candidate: &Candidate) -> Option<camera::Samus> {
+    let movement = candidate.carried.player.movement;
+    candidate
+        .report
+        .outcome
+        .as_ref()
+        .map(|outcome| camera::Samus {
+            position: movement.position,
+            facing: movement.pose.facing,
+            motion: camera::Motion::Runs(outcome.completed_motion(&movement)),
         })
-    }
-    fn flight(&mut self, _: &mut Candidate) -> Result<(), ScrollRefusal> {
-        Ok(())
-    }
-    fn reach(&mut self, _: &mut Candidate) -> Result<(), ScrollRefusal> {
-        Ok(())
-    }
-    fn quake_sample(&mut self, (): &Self::Quake) {}
-    fn quake_advance(&mut self, (): &mut Self::Quake) -> Result<(), ScrollRefusal> {
-        Ok(())
-    }
-    fn door(
-        &mut self,
-        _: &Candidate,
-        _: &camera::Camera,
-        _: &HudState,
-    ) -> Result<Exports, ScrollRefusal> {
-        Ok(door_exports())
+}
+
+fn held_camera_subject(candidate: &Candidate) -> camera::Samus {
+    assert_eq!(
+        candidate.report.outcome, None,
+        "candidate.report.outcome must be None"
+    );
+    let movement = candidate.carried.player.movement;
+    camera::Samus {
+        position: movement.position,
+        facing: movement.pose.facing,
+        motion: camera::Motion::Held,
     }
 }
 
@@ -672,8 +646,13 @@ fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
 }
 
 fn complete(receivers: &mut Receivers, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
-    let samples = ordinary_samples(receivers, candidate)?;
-    let finished = ordinary_doors(receivers, samples)?;
+    let finished = receivers
+        .samples(candidate)?
+        .flight(|_| Ok(()))?
+        .reach(|_| Ok(()))?
+        .quake_sample(|()| ())
+        .quake_advance(|()| Ok(()))?
+        .door(|_, _, _| Ok(door_exports()))?;
     let carried = finished.candidate.carried;
     Ok(Carried {
         camera: finished.camera,
@@ -1043,13 +1022,10 @@ fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
     for player in [PlayerVisit::Admitted(Parity::Even), PlayerVisit::Held] {
         let report = player_report(&carried, &body, player).unwrap();
         let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
-        let result = ordinary_samples(
-            &mut receivers,
-            Candidate {
-                carried: carried.clone(),
-                report,
-            },
-        );
+        let result = receivers.samples(Candidate {
+            carried: carried.clone(),
+            report,
+        });
         assert_eq!(
             result.as_ref().err(),
             Some(&ScrollRefusal::Unsupported(ScrollUnsupported::Place(
@@ -1075,13 +1051,10 @@ fn an_outside_block_request_refuses_before_camera() {
         outside,
     );
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
-    let result = ordinary_samples(
-        &mut receivers,
-        Candidate {
-            carried: carried.clone(),
-            report,
-        },
-    );
+    let result = receivers.samples(Candidate {
+        carried: carried.clone(),
+        report,
+    });
     assert_eq!(
         result.as_ref().err(),
         Some(&ScrollRefusal::Refused(tilemap::Refused::OutsideTheRoom(
@@ -1229,7 +1202,7 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
     assert_ne!(carried.blocks.cells.replace(at_centre, reacting), None);
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
-    let result = ordinary_samples(&mut receivers, Candidate { carried, report });
+    let result = receivers.samples(Candidate { carried, report });
     assert_eq!(
         result.as_ref().err(),
         Some(&ScrollRefusal::Unsupported(ScrollUnsupported::Cell(

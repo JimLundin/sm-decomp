@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use play::{TouchdownPublication, TouchdownReceivers};
+use play::TouchdownPublication;
 use player::State;
 use player::appearance::{
     Air, AppearanceMoves, Figure, LandingAtmosphereCleared, TouchdownGraphics, UnsupportedAir,
@@ -87,6 +87,12 @@ struct Receivers {
 }
 
 impl Receivers {
+    fn publish(&mut self, publication: &TouchdownPublication) -> Result<(), ReceiverRefusal> {
+        publication
+            .contact(|offers| self.contact(offers))?
+            .landing_graphics(|moves, completed| self.landing_graphics(moves, completed))
+    }
+
     fn published(&self) -> Vec<Exchange> {
         let contact = self.offered.first().map(|_| Exchange::Contact);
         let graphics = self.cleared.map(|_| Exchange::Graphics);
@@ -94,10 +100,8 @@ impl Receivers {
     }
 }
 
-impl TouchdownReceivers for Receivers {
-    type Refusal = ReceiverRefusal;
-
-    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), Self::Refusal> {
+impl Receivers {
+    fn contact(&mut self, offers: &[EffectOffer]) -> Result<(), ReceiverRefusal> {
         self.visits.push(Exchange::Contact);
         if self.contact == ContactCase::Refused {
             Err(ReceiverRefusal::Contact)
@@ -111,7 +115,7 @@ impl TouchdownReceivers for Receivers {
         &mut self,
         moves: AppearanceMoves,
         completed: Figure,
-    ) -> Result<(), Self::Refusal> {
+    ) -> Result<(), ReceiverRefusal> {
         self.visits.push(Exchange::Graphics);
         self.graphics = Some(LandingGraphics { moves, completed });
         self.cleared = moves
@@ -193,8 +197,8 @@ fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
             graphics: None,
             cleared: None,
         };
-        let refusal = publication
-            .publish(&mut receivers)
+        let refusal = receivers
+            .publish(&publication)
             .err()
             .map(|refusal| refusal.exchange());
         assert_eq!(receivers.visits, row.visits, "{id}: visits");
@@ -235,7 +239,7 @@ fn a_touchdown_forwards_action_and_contact_offers_in_producer_order() {
         graphics: None,
         cleared: None,
     };
-    publication.publish(&mut receivers).unwrap();
+    receivers.publish(&publication).unwrap();
     assert_eq!(receivers.offered, offers);
     assert_eq!(receivers.visits, [Exchange::Contact, Exchange::Graphics]);
 }
