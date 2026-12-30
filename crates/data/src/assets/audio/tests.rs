@@ -9,7 +9,10 @@ fn cue_alias_keys_encode_as_registry_names() {
         group: SoundGroup::Contact,
         byte: 1,
     };
-    let aliases = CueAliases::from([(cue_name(CueId::Land).to_owned(), alias)]);
+    let aliases = cue_aliases(Vec::from([AliasRow {
+        name: cue_name(CueId::Land).to_owned(),
+        alias,
+    }]));
     let decoded = canonical::from_bytes::<BTreeMap<String, CueAlias>>(
         &canonical::try_to_bytes(&aliases).unwrap(),
     );
@@ -40,7 +43,7 @@ fn land_audio() -> ResidentAudio {
         echo_delay: 0,
         instruments: Vec::new(),
         samples: Vec::new(),
-        aliases: CueAliases::from([("Land".to_owned(), contact_alias(1))]),
+        aliases: cue_aliases(Vec::from([land_row(1)])),
     }
 }
 
@@ -48,6 +51,10 @@ fn land_audio() -> ResidentAudio {
 struct AliasRow {
     name: String,
     alias: CueAlias,
+}
+
+fn cue_aliases(rows: Vec<AliasRow>) -> CueAliases {
+    rows.into_iter().map(|row| (row.name, row.alias)).collect()
 }
 
 fn land_row(byte: u8) -> AliasRow {

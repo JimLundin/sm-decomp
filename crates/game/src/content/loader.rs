@@ -92,27 +92,36 @@ fn admit_start_places(
 ) -> Result<AdmittedStarts, ContentFault> {
     let mut named_starts = EnumMap::default();
     for place in starts.places() {
-        let Some(room) = place.room else {
-            continue;
-        };
-        let Some(plan) = plans.get_mut(&room) else {
-            continue;
-        };
-        let number =
-            u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
-        plan.start_places.push(start_place(place));
-        let named = NamedPlace {
-            room,
-            place: StartPlace(number),
-        };
-        for name in starts.names_at(place.key) {
-            named_starts[name] = Some(named);
-        }
+        admit_start_place(starts, place, &mut plans, &mut named_starts)?;
     }
     Ok(AdmittedStarts {
         plans,
         named_starts,
     })
+}
+
+fn admit_start_place(
+    starts: &Starts,
+    place: &data::assets::start::StartPlace,
+    plans: &mut BTreeMap<rooms::loader::RoomId, RoomPlan>,
+    named_starts: &mut EnumMap<types::NamedStart, Option<NamedPlace>>,
+) -> Result<(), ContentFault> {
+    let Some(room) = place.room else {
+        return Ok(());
+    };
+    let Some(plan) = plans.get_mut(&room) else {
+        return Ok(());
+    };
+    let number = u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
+    plan.start_places.push(start_place(place));
+    let named = NamedPlace {
+        room,
+        place: StartPlace(number),
+    };
+    for name in starts.names_at(place.key) {
+        named_starts[name] = Some(named);
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy, Enum)]
