@@ -282,61 +282,28 @@ impl super::State {
         content: &Content,
     ) -> Result<(), Fault> {
         match (readiness, work) {
-            (Readiness::StandardBackground, _) => {
-                let graphics = content
-                    .graphics
-                    .as_ref()
-                    .map(|graphics| &graphics.standard)
-                    .ok_or(Fault::ArrivalGraphics)?;
-                room_video
-                    .prepare_display_graphics(graphics, display)
-                    .map_err(|_| Fault::ArrivalGraphics)?;
-                display.stage(|| reset_arrival_sprites(room_video));
-            }
+            (Readiness::StandardBackground, _) => standard_background(room_video, content, display),
             (Readiness::StandardObjectsFinished, _) => {
-                let graphics = content
-                    .graphics
-                    .as_ref()
-                    .map(|graphics| &graphics.standard)
-                    .ok_or(Fault::ArrivalGraphics)?;
-                room_video
-                    .finish_display_objects(&graphics.sprites, display)
-                    .map_err(|_| Fault::ArrivalGraphics)?;
+                standard_objects_finished(room_video, content, display)
             }
             (Readiness::BeamGraphics, rooms::doors::PassageWork::Ready) => {
-                let beam = content
-                    .graphics
-                    .as_ref()
-                    .map(|graphics| &graphics.beam)
-                    .ok_or(Fault::ArrivalGraphics)?;
-                room_video
-                    .queue_objects(ObjectUpload::Beam, beam)
-                    .map_err(|_| Fault::ArrivalGraphics)?;
-                let _ = room_video.publish_room(None, display)?;
+                beam_graphics(room_video, content, display)
             }
-            (Readiness::RoomEffects, _) => {
-                room_video
-                    .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
-                    .map_err(|_| Fault::ArrivalGraphics)?;
-            }
+            (Readiness::RoomEffects, _) => room_video
+                .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
+                .map_err(|_| Fault::ArrivalGraphics),
             (Readiness::EnemyGraphics, rooms::doors::PassageWork::Ready) => {
-                room_video
-                    .queue_enemy_tiles()
-                    .map_err(|_| Fault::ArrivalGraphics)?;
-                let _ = room_video.publish_room(None, display)?;
+                enemy_graphics(room_video, display)
             }
             (Readiness::EnemyActors, rooms::doors::PassageWork::Ready) => {
-                self.prepare_actor_graphics(room_video, content, display)?;
+                self.prepare_actor_graphics(room_video, content, display)
             }
             (
                 Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors,
                 rooms::doors::PassageWork::Pending,
-            ) => {
-                return Err(Fault::ArrivalGraphics);
-            }
-            (Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready, _) => {}
+            ) => Err(Fault::ArrivalGraphics),
+            (Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready, _) => Ok(()),
         }
-        Ok(())
     }
 
     fn prepare_actor_graphics(
@@ -396,3 +363,60 @@ pub fn start(
 
 #[cfg(test)]
 mod tests;
+
+fn standard_graphics(content: &Content) -> Result<&data::assets::landing_site::Graphics, Fault> {
+    content
+        .graphics
+        .as_ref()
+        .map(|graphics| &graphics.standard)
+        .ok_or(Fault::ArrivalGraphics)
+}
+
+fn standard_background(
+    room_video: &mut RoomVideo,
+    content: &Content,
+    display: super::RoomDisplay,
+) -> Result<(), Fault> {
+    let graphics = standard_graphics(content)?;
+    room_video
+        .prepare_display_graphics(graphics, display)
+        .map_err(|_| Fault::ArrivalGraphics)?;
+    display.stage(|| reset_arrival_sprites(room_video));
+    Ok(())
+}
+
+fn standard_objects_finished(
+    room_video: &mut RoomVideo,
+    content: &Content,
+    display: super::RoomDisplay,
+) -> Result<(), Fault> {
+    let graphics = standard_graphics(content)?;
+    room_video
+        .finish_display_objects(&graphics.sprites, display)
+        .map_err(|_| Fault::ArrivalGraphics)
+}
+
+fn beam_graphics(
+    room_video: &mut RoomVideo,
+    content: &Content,
+    display: super::RoomDisplay,
+) -> Result<(), Fault> {
+    let beam = content
+        .graphics
+        .as_ref()
+        .map(|graphics| &graphics.beam)
+        .ok_or(Fault::ArrivalGraphics)?;
+    room_video
+        .queue_objects(ObjectUpload::Beam, beam)
+        .map_err(|_| Fault::ArrivalGraphics)?;
+    let _ = room_video.publish_room(None, display)?;
+    Ok(())
+}
+
+fn enemy_graphics(room_video: &mut RoomVideo, display: super::RoomDisplay) -> Result<(), Fault> {
+    room_video
+        .queue_enemy_tiles()
+        .map_err(|_| Fault::ArrivalGraphics)?;
+    let _ = room_video.publish_room(None, display)?;
+    Ok(())
+}
