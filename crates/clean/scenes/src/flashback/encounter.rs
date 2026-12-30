@@ -121,7 +121,7 @@ impl EncounterState {
             ..
         }) = impact
         {
-            bursts::reserve(self);
+            self.reserve_bursts();
         }
     }
 }
