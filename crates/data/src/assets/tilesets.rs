@@ -16,7 +16,6 @@ pub struct Tileset {
     pub sheet: TileSheet,
     pub looks: Vec<BlockLook>,
     pub palettes: PaletteSet,
-    #[serde(rename = "uses_shared")]
     pub block_source: BlockSource,
 }
 

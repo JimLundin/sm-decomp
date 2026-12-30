@@ -10,14 +10,11 @@ use types::{Buttons, Item, Parity, Radius, Set};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {
     pub sprite_before_movement: Sprite,
-    #[serde(rename = "cinematic_active")]
     pub cinematic: MovementCinematic,
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    #[serde(rename = "spin_turned_far")]
     pub spin_turn: SpinTurn,
-    #[serde(rename = "elevator_moving")]
     pub elevator: ElevatorMotion,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,

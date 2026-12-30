@@ -79,7 +79,6 @@ use types::{Buttons, Parity, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraFrame {
-    #[serde(rename = "time_stopped")]
     pub time: ::camera::CameraTime,
     pub lead_set: Option<::camera::LeadSetting>,
 }
