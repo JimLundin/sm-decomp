@@ -666,6 +666,19 @@ def current() -> int:
     return 0
 
 
+def proven() -> int:
+    runs = api(
+        f"actions/runs?head_sha={variable('GITHUB_SHA')}"
+        "&event=pull_request&status=success",
+        "--jq",
+        '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")]'
+        " | length",
+    )
+    if runs.decode().strip() != "0":
+        appended("GITHUB_OUTPUT", "passed=true\n")
+    return 0
+
+
 def caches(listing: bytes) -> OrderedSequence[Cache]:
     listed = json_bytes(listing, FrozenList[CacheRecord])
     entries = decoded(listed, "ci-steps: the cache listing", refusal=SystemExit)
@@ -760,6 +773,7 @@ def main() -> int:
             | "build-tests"
             | "summary"
             | "current"
+            | "proven"
             | "named-cases"
             | "rust-audit" as command
         ]:
@@ -778,6 +792,7 @@ def simple_step(command: object) -> int:
         "named-cases": named_cases,
         "summary": summary,
         "current": current,
+        "proven": proven,
     })
     match command:
         case str():

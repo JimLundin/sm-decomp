@@ -8,7 +8,7 @@ lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST
 
-USAGE: Final = """usage: ci-steps verify | build-tests | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
+USAGE: Final = """usage: ci-steps verify | build-tests | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current | proven
        ci-steps prune-caches FAMILY KEY
        ci-steps rust-compare BASE REPORT
 
@@ -26,6 +26,7 @@ required: run the base-sensitive guards and the checks that read installed repla
 duplication: check for new Rust clones against BASE, default origin/main.
 summary: say how to reproduce the run.
 current: write current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
+proven: write passed=true to GITHUB_OUTPUT when a pull request run of this workflow already passed on GITHUB_SHA.
 prune-caches: delete the cache family's caches on main created before the cache KEY."""
 VERIFY_ERROR: Final = (
     "::error::checks verify returned an incomplete or failed result"

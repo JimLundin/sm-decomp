@@ -94,9 +94,7 @@ jobs:
       - name: Find a passed pull request run of this commit
         id: proven
         if: github.event_name == 'push'
-        run: |
-          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=pull_request&status=success" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml")] | length')
-          if [ "$passed" -gt 0 ]; then echo "passed=true" >>"$GITHUB_OUTPUT"; else echo "passed=false" >>"$GITHUB_OUTPUT"; fi
+        run: uv run --project tools --locked ci-steps proven
       - name: Find the units without a recorded pass
         if: github.event_name != 'schedule' && !inputs.nightly
         id: verify
