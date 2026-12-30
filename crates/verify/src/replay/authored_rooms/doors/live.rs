@@ -26,6 +26,10 @@ struct PassageOwners {
 }
 
 impl PassageOwners {
+    fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     fn starting(clock: frame::State) -> Self {
         Self {
             video: RoomVideo::default(),
@@ -115,12 +119,12 @@ impl Scenario {
             progress: next_progress,
             ..
         } = RoomAdmission::into_room(production).unwrap();
-        *state = next;
-        *owners = PassageOwners {
+        state.commit(next);
+        owners.commit(PassageOwners {
             video: *next_video,
             clock: next_clock,
             progress: next_progress,
-        };
+        });
         played.room
     }
 

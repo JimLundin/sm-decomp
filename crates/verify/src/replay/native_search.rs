@@ -216,7 +216,7 @@ impl Inputs {
                 .into(),
             )
             .map_err(|fault| advance_failure(cut, initial_pose, fault))?;
-        *production = candidate;
+        production.commit(candidate);
         Ok(outputs)
     }
 }

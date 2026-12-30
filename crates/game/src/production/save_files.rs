@@ -111,7 +111,7 @@ pub fn advance(
         }
     };
     let image = format.image(&owner.state.cartridge);
-    *state = owner.state;
+    state.commit(owner.state);
     Ok(Output { image, receipt })
 }
 

@@ -249,9 +249,9 @@ impl CheckpointContent {
             flight::publish(video, scene_report).map_err(AdvanceFault::Sprites)?;
         }
         state.travelled(journey, opening);
-        *clock = next_clock;
+        clock.commit(next_clock);
         if let Some((target, next_cartridge)) = cartridge.zip(candidate) {
-            *target = next_cartridge;
+            target.commit(next_cartridge);
         }
         Ok(report)
     }

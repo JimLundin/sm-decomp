@@ -68,11 +68,14 @@ impl EnemyUploads {
         batch
             .vram
             .push(upload(source, start, end).ok_or(VideoFault::OutsideVram)?);
-        if end == ENEMY_SHEET_BYTES {
-            *self = Self::FullyQueued;
+        *self = if end == ENEMY_SHEET_BYTES {
+            Self::FullyQueued
         } else {
-            *queued = end;
-        }
+            Self::Staged {
+                source: std::mem::take(source),
+                queued: end,
+            }
+        };
         Ok(())
     }
 

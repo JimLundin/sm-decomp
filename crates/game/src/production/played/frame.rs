@@ -29,6 +29,10 @@ pub struct Screen<'a> {
 }
 
 impl State {
+    pub const fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     #[must_use]
     pub fn after_intro_frame(self, done: rooms::doors::PassageWork) -> Self {
         self.after(

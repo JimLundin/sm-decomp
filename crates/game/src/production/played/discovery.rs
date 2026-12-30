@@ -65,7 +65,7 @@ impl Discovery {
         let report = self
             .encounter
             .step(state, cut, || ran(&mut participation, turn))?;
-        *state = report.state;
+        state.commit(report.state);
         let picture = match report.picture {
             scenes::discovery::Publication::Unpublished => None,
             scenes::discovery::Publication::Empty => Some(ScenePicture::EMPTY),

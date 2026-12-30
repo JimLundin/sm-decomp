@@ -223,7 +223,7 @@ impl Prepared {
         *owners.stock = stock;
         *owners.selection = selection;
         *owners.protection = protection;
-        *state = self.state;
+        state.commit(self.state);
         Ok(self.output)
     }
 }
@@ -298,7 +298,7 @@ pub fn draw_twice(
     let presentation = projectiles::intro_presentation(&mut next, view, &content.model.missile);
     let first = draw(presentation.first, content)?;
     let second = draw(presentation.second, content)?;
-    *state = next;
+    state.commit(next);
     Ok([first, second])
 }
 
