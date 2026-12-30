@@ -25,7 +25,7 @@ pub use late_reach::{LateRoomReach, late_room_reach};
 pub use passage_hud::{passage_draws, passage_minimap, passage_timer};
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
 pub use passage_load::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
-pub use passage_population::{PassageCandidates, PassageCut, PassageOutcome, PassageRefusal};
+pub use passage_population::{PassageCandidates, PassageCut, PassageRefusal};
 pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
     PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationView,
@@ -37,9 +37,7 @@ pub use room_sound::{
 };
 pub use room_work::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn, SelectedSystems};
 pub use running_frame::{EarlyMiniMap, Running};
-pub use running_population::{
-    RunningCandidates, RunningCut, RunningOutcome, RunningRefusal, ScheduledTurn,
-};
+pub use running_population::{RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn};
 pub use save_files::SavedStart;
 pub use selected_continuation::{
     AdvancedQuake, BlockOpportunity, ChosenSubject, CompletedSubject, DrawnBody, FlownRoom,

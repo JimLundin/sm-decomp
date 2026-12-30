@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use verify::replay::{
     self, Sources,
     baseline::{BaselineFault, ValidatedBaseline},
-    index::{Case, CaseId, CaseKind, Operations},
+    index::{Borrowed, Case, CaseId, CaseKind, Operations},
     played::{Report, Stop, lag_schedule},
     result::CaseResult,
 };
@@ -262,7 +262,7 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
 }
 
 struct Selected<'index> {
-    cases: Vec<&'index Case>,
+    cases: Vec<&'index Case<Borrowed>>,
     operations: &'index Operations,
 }
 
@@ -316,8 +316,11 @@ fn require_flags(
     }
 }
 
-fn in_shard(selected: Vec<&Case>, shard: Option<Shard>) -> Result<Vec<&Case>, String> {
-    let cases: Vec<&Case> = selected
+fn in_shard(
+    selected: Vec<&Case<Borrowed>>,
+    shard: Option<Shard>,
+) -> Result<Vec<&Case<Borrowed>>, String> {
+    let cases: Vec<&Case<Borrowed>> = selected
         .into_iter()
         .enumerate()
         .filter(|&(ordinal, _)| is_in_shard(ordinal, shard))
@@ -338,7 +341,7 @@ struct Finish {
 
 fn report(
     finish: Finish,
-    cases: &[&Case],
+    cases: &[&Case<Borrowed>],
     baseline: Option<&ValidatedBaseline>,
 ) -> Result<String, String> {
     let Finish {
@@ -374,7 +377,7 @@ fn report(
 
 fn baseline_summary(
     reviewed: &ValidatedBaseline,
-    cases: &[&Case],
+    cases: &[&Case<Borrowed>],
     results: &[CaseResult],
     output: &str,
 ) -> Result<String, String> {
@@ -429,7 +432,7 @@ fn read_baseline(path: &Path) -> Result<replay::baseline::Baseline, String> {
     replay::baseline::Baseline::read(path).map_err(|fault| format!("replay baseline: {fault:?}"))
 }
 
-fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
+fn merge(selected: &[&Case<Borrowed>], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
     let shards = paths
         .iter()
         .map(|path| shard_cases(path))
@@ -454,23 +457,26 @@ fn shard_cases(path: &Path) -> Result<Vec<CaseResult>, String> {
     }
 }
 
-fn in_selection_order(selected: &[&Case], mut results: Vec<CaseResult>) -> Vec<CaseResult> {
+fn in_selection_order(
+    selected: &[&Case<Borrowed>],
+    mut results: Vec<CaseResult>,
+) -> Vec<CaseResult> {
     results.sort_by_key(|result| selection_position(selected, result));
     results
 }
 
-fn selection_position(selected: &[&Case], result: &CaseResult) -> usize {
+fn selection_position(selected: &[&Case<Borrowed>], result: &CaseResult) -> usize {
     selected
         .iter()
         .position(|case| case.id == result.id)
         .unwrap_or(usize::MAX)
 }
 
-fn list(cases: &[&Case]) -> String {
+fn list(cases: &[&Case<Borrowed>]) -> String {
     cases.iter().copied().map(listed).collect()
 }
 
-fn listed(case: &Case) -> String {
+fn listed(case: &Case<Borrowed>) -> String {
     format!(
         "{} {:?} {} {}\t{}\n",
         case.id.as_str(),

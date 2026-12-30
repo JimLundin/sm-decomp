@@ -6,11 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Activity, Arrival, Axis, ColourGroup, CompletionRefusal, ContentsOpportunity, ContentsProgress,
-    Door, DoorCell, Doors, Exports, FadeTime, Finishing, FrameOfPlay, Inputs, Leads, Passage,
-    PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds,
-    PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomMusic, Rules, SamusSound, Scene,
-    SlideScreen, StepParts, WorkFrames,
+    Activity, Arrival, ArrivingFrames, Axis, BeforeSlideFrames, ColourGroup, CompletionRefusal,
+    ContentsOpportunity, ContentsProgress, Door, DoorCell, Doors, Exports, FadeTime, Finishing,
+    FrameOfPlay, Inputs, LandingFrames, Leads, Passage, PassageLineEffects, PassageMiniMap,
+    PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Phase,
+    RoomLoadCompletion, RoomMusic, Rules, SamusSound, Scene, SlideScreen, StepParts,
 };
 use serde::Deserialize;
 use sound::{
@@ -358,14 +358,16 @@ fn phase(record: &PassageRecord) -> Option<Phase> {
         PhaseName::Play => None,
         PhaseName::Arriving => Some(Phase::Arriving {
             placed: needed(record.placed, record.phase, "placed"),
-            n: WorkFrames::new(n()).expect("n is 0 to 2"),
+            n: ArrivingFrames::new(n()).expect("n is 0 to 2"),
         }),
         PhaseName::BeforeTheSlide => Some(Phase::BeforeTheSlide(
-            WorkFrames::new(n()).expect("n is 0 to 2"),
+            BeforeSlideFrames::new(n()).expect("n is 0 to 2"),
         )),
         PhaseName::Brightening => Some(Phase::Brightening(t())),
         PhaseName::Darkening => Some(Phase::Darkening(t())),
-        PhaseName::Landing => Some(Phase::Landing(WorkFrames::new(n()).expect("n is 0 to 1"))),
+        PhaseName::Landing => Some(Phase::Landing(
+            LandingFrames::new(n()).expect("n is 0 to 1"),
+        )),
         PhaseName::Music => Some(Phase::Music {
             started: needed(record.started, record.phase, "started"),
         }),
@@ -1219,7 +1221,7 @@ fn arriving(n: u8, contents: ContentsProgress) -> Passage {
     Passage {
         phase: Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
-            n: WorkFrames::new(n).expect("n is 0 to 2"),
+            n: ArrivingFrames::new(n).expect("n is 0 to 2"),
         },
         door: UNNAMED_DOOR,
         arrival: Some(Arrival {

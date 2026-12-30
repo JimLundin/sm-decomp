@@ -3,7 +3,7 @@ use crate::replay::{
     Sources, appearance,
     compare::Observation,
     compared, data_failure,
-    index::{Case, Start},
+    index::{Borrowed, Case, Start},
     movement, ordinary,
     readers::ExpectedCut,
     result::Outcome,
@@ -349,7 +349,7 @@ fn checkpoint_matches(
 }
 
 pub(crate) fn run(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {

@@ -1,4 +1,4 @@
-use crate::replay::index::{Index, SenderOfferControl, Start};
+use crate::replay::index::{Borrowed, Index, SenderOfferControl, Start};
 use crate::replay::{Sources, admission, data_failure, result::Outcome};
 use std::ops::BitXorAssign;
 
@@ -22,7 +22,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
         ..Sources::default()
     };
     let admitted = admission::admit(&case, &index.operations, &sources).unwrap();
-    let checkpoint = |sample: &super::Case| {
+    let checkpoint = |sample: &super::Case<Borrowed>| {
         super::origin_checkpoint(
             sample,
             &admitted.inputs,
@@ -79,7 +79,7 @@ fn operations() -> crate::replay::index::Operations {
         .operations
 }
 
-fn without_checkpoints(id: &str) -> super::Case {
+fn without_checkpoints(id: &str) -> super::Case<Borrowed> {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let indexed = index
         .cases
@@ -92,7 +92,10 @@ fn without_checkpoints(id: &str) -> super::Case {
     }
 }
 
-fn with_control(case: &super::Case, control: SenderOfferControl) -> super::Case {
+fn with_control(
+    case: &super::Case<Borrowed>,
+    control: SenderOfferControl,
+) -> super::Case<Borrowed> {
     super::Case {
         start: Start::ConstructedSenderOffer { control },
         ..case.clone()
@@ -177,7 +180,7 @@ fn check_divergent(proof: &mut super::ScheduledReplay, divergent: &[super::CutCh
     assert_eq!(fresh.counts.restorations, 1);
 }
 
-fn native_control_case() -> super::Case {
+fn native_control_case() -> super::Case<Borrowed> {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let indexed_case = index
         .cases

@@ -6,7 +6,7 @@ use crate::replay::played::room_video::{Lane, Picture};
 use crate::replay::{
     compare::Observation,
     data_failure,
-    index::{Case, Start},
+    index::{Borrowed, Case, Start},
     played::{PictureScope, Run, rows::Turn},
     readers::ExpectedCut,
     result::Outcome,
@@ -557,7 +557,7 @@ fn live_picture(video: &Video, oam: &Oam, display: &Registers) -> Result<LivePic
 
 pub(crate) fn run(
     mut room: crate::replay::played::indexed::AdmittedRoom,
-    case: &Case,
+    case: &Case<Borrowed>,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let Start::PlayedContinuation { frame, .. } = case.start else {

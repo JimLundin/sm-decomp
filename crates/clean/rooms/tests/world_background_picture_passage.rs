@@ -9,8 +9,9 @@ use render::level_lines::{
     PassagePicture, PictureCut, PictureRequest, PlacedLine, ShaftDeparture,
 };
 use rooms::doors::{
-    Arrival, ColourGroup, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, FrameOfPlay,
-    Inputs, ItemVisibility, Passage, Phase, Report, RoomMusic, Rules, Scene, WorkFrames,
+    Arrival, BeforeSlideFrames, ColourGroup, ContentsProgress, Door, Doors, EscapeContext,
+    EscapeRoute, FrameOfPlay, Inputs, ItemVisibility, Passage, Phase, Report, RoomMusic, Rules,
+    Scene,
 };
 use sound::{MusicHeard, MusicReply, MusicWaiting};
 use types::{DoorwayId, Heading, Pair, Side, fixed};
@@ -24,7 +25,7 @@ fn at(x: u16, y: u16) -> types::Position {
 
 fn setting_off() -> Doors {
     Doors::Passing(Passage {
-        phase: Phase::BeforeTheSlide(WorkFrames::new(2).unwrap()),
+        phase: Phase::BeforeTheSlide(BeforeSlideFrames::new(2).unwrap()),
         door: Door {
             doorway: DoorwayId(1),
             items_dark: ItemVisibility::Visible,

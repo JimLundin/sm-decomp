@@ -1,5 +1,5 @@
 use super::compare::Observation;
-use super::index::Case;
+use super::index::{Borrowed, Case};
 use super::intro_sources::{self, Join};
 use super::readers::{
     ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader,
@@ -17,7 +17,7 @@ use scenes::playback::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 const SAMUS_POSE_UPDATE: u32 = 0x91_eb88;
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Some(Join::Playback { segments }) = &case.intro_join else {
         return Err(data_failure(None, "intro playback sources"));
     };

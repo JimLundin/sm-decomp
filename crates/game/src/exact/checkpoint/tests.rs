@@ -74,9 +74,9 @@ fn door_phases_round_trip() {
     for phase in [
         rooms::doors::Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
-            n: rooms::doors::WorkFrames::new(1).unwrap(),
+            n: rooms::doors::ArrivingFrames::new(1).unwrap(),
         },
-        rooms::doors::Phase::Landing(rooms::doors::WorkFrames::new(1).unwrap()),
+        rooms::doors::Phase::Landing(rooms::doors::LandingFrames::new(1).unwrap()),
         rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
     ] {
         round_trips(&rooms::doors::Doors::Passing(passage(phase)));
@@ -123,10 +123,7 @@ fn work_frames_past_the_last_frame_are_refused() {
         canonical::try_to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_SLIDE + 1).unwrap())
             .unwrap();
     assert_eq!(
-        canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_SLIDE }>>(
-            &past_the_slide
-        )
-        .err(),
+        canonical::from_bytes::<rooms::doors::BeforeSlideFrames>(&past_the_slide).err(),
         Some(canonical::DecodeError::Refused)
     );
 }

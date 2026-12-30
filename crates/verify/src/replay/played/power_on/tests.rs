@@ -705,7 +705,7 @@ fn opening_before_fight<'a>(
     OpeningSource { content, intro }: OpeningSource<'a>,
     sources: &crate::replay::Sources,
     lock: &crate::lock::Lock,
-    fight: &crate::replay::index::Case,
+    fight: &crate::replay::index::Case<crate::replay::index::Borrowed>,
 ) -> super::Run<'a> {
     let mut power_row = super::super::open_rows(sources, lock, "any-power-on").unwrap();
     let mut opening = start_opening(content, intro, &mut power_row);
@@ -1175,7 +1175,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     tally.report(last_cut, window.origin);
 }
 
-fn named(index: &crate::replay::index::Index, id: &str) -> crate::replay::index::Case {
+fn named(
+    index: &crate::replay::index::Index,
+    id: &str,
+) -> crate::replay::index::Case<crate::replay::index::Borrowed> {
     index
         .cases
         .iter()

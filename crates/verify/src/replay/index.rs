@@ -377,7 +377,7 @@ impl InputProvider {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct Case<Input = Borrowed> {
+pub struct Case<Input> {
     pub id: CaseId,
     pub description: String,
     pub kind: CaseKind,
@@ -401,7 +401,7 @@ pub struct Case<Input = Borrowed> {
     pub(crate) ordinary_witness: Option<super::recorded::Witness>,
     pub expectations: Expectations,
     pub limits: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub qualifications: Vec<String>,
     pub borrowed: Vec<Input>,
     pub checkpoints: Checkpoints,
@@ -424,7 +424,7 @@ pub struct Index {
     #[serde(rename = "borrowed")]
     pub operations: Operations,
     #[serde(rename = "case")]
-    pub cases: Vec<Case>,
+    pub cases: Vec<Case<Borrowed>>,
 }
 
 #[derive(Deserialize)]
@@ -444,53 +444,32 @@ struct IndexDocument {
     cases: Vec<Case<Declaration>>,
 }
 
-fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
-    let Case {
-        id,
-        description,
-        kind,
-        row,
-        start,
-        end,
-        rules,
-        profile,
-        responsibilities,
-        content,
-        inputs,
-        intro_join,
-        fixture,
-        native_packet,
-        played_witnesses,
-        ordinary_witness,
-        expectations,
-        limits,
-        qualifications,
-        borrowed,
-        checkpoints,
-    } = declared;
-    Some(Case {
-        id,
-        description,
-        kind,
-        row,
-        start,
-        end,
-        rules,
-        profile,
-        responsibilities,
-        content,
-        inputs,
-        intro_join,
-        fixture,
-        native_packet,
-        played_witnesses,
-        ordinary_witness,
-        expectations,
-        limits,
-        qualifications,
-        borrowed: operations.borrowed(borrowed)?,
-        checkpoints,
-    })
+impl Case<Declaration> {
+    fn resolved(self, operations: &Operations) -> Option<Case<Borrowed>> {
+        Some(Case {
+            borrowed: operations.borrowed(self.borrowed)?,
+            id: self.id,
+            description: self.description,
+            kind: self.kind,
+            row: self.row,
+            start: self.start,
+            end: self.end,
+            rules: self.rules,
+            profile: self.profile,
+            responsibilities: self.responsibilities,
+            content: self.content,
+            inputs: self.inputs,
+            intro_join: self.intro_join,
+            fixture: self.fixture,
+            native_packet: self.native_packet,
+            played_witnesses: self.played_witnesses,
+            ordinary_witness: self.ordinary_witness,
+            expectations: self.expectations,
+            limits: self.limits,
+            qualifications: self.qualifications,
+            checkpoints: self.checkpoints,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -521,12 +500,12 @@ impl TryFrom<IndexDocument> for Index {
         let cases = doc
             .cases
             .into_iter()
-            .map(|declared| case(declared, &doc.operations))
-            .collect::<Option<Vec<Case>>>()
+            .map(|declared| declared.resolved(&doc.operations))
+            .collect::<Option<Vec<Case<Borrowed>>>>()
             .ok_or(DocumentFault::CaseOperation)?
             .into_iter()
             .map(|case| case.inherited(shared_witnesses.as_ref(), &declarations, &by_provider))
-            .collect::<Result<Vec<Case>, DocumentFault>>()?;
+            .collect::<Result<Vec<Case<Borrowed>>, DocumentFault>>()?;
         Ok(Self {
             format: doc.format,
             engine_api: doc.engine_api,
@@ -597,7 +576,7 @@ fn validate_native_packets(packets: &[NativePacket]) -> Result<(), DocumentFault
     }
 }
 
-impl Case {
+impl Case<Borrowed> {
     fn inherited(
         self,
         shared_witnesses: Option<&Witnesses>,
@@ -688,7 +667,10 @@ pub(crate) struct Window {
 }
 
 impl Window {
-    pub(crate) fn after(case: &Case, origin: u64) -> Result<Self, super::result::Outcome> {
+    pub(crate) fn after(
+        case: &Case<Borrowed>,
+        origin: u64,
+    ) -> Result<Self, super::result::Outcome> {
         let first = origin
             .checked_add(1)
             .filter(|&cut| cut <= case.end.cut_inclusive)
@@ -701,7 +683,7 @@ impl Window {
     }
 }
 
-impl Case {
+impl Case<Borrowed> {
     #[cfg(test)]
     pub(crate) const fn sender_control(&self) -> Option<&SenderOfferControl> {
         match &self.start {
@@ -764,12 +746,14 @@ impl Case {
     const fn is_cut_admitted(&self) -> bool {
         match self.expectations.output_cut {
             None => true,
-            Some(cut) => {
-                matches!(self.first_cut(), Some(first) if cut >= first)
-                    && cut <= self.end.cut_inclusive
-                    && !self.expectations.outputs.is_empty()
-            }
+            Some(cut) => self.is_output_cut(cut),
         }
+    }
+
+    const fn is_output_cut(&self, cut: u64) -> bool {
+        matches!(self.first_cut(), Some(first) if cut >= first)
+            && cut <= self.end.cut_inclusive
+            && !self.expectations.outputs.is_empty()
     }
 
     fn is_start_admitted(&self) -> bool {
@@ -938,13 +922,13 @@ impl Index {
         ids: &[CaseId],
         rule: Option<&str>,
         kind: Option<CaseKind>,
-    ) -> Result<Vec<&Case>, IndexFault> {
+    ) -> Result<Vec<&Case<Borrowed>>, IndexFault> {
         let cases = &self.cases;
         let unique = ids
             .iter()
             .try_fold(BTreeSet::new(), |set, id| select_id(set, id, cases))?;
 
-        let selected: Vec<&Case> = self
+        let selected: Vec<&Case<Borrowed>> = self
             .cases
             .iter()
             .filter(|case| unique.is_empty() || unique.contains(&case.id))
@@ -961,7 +945,7 @@ impl Index {
     }
 }
 
-fn validate_cases(cases: &[Case], operations: &Operations) -> Result<(), IndexFault> {
+fn validate_cases(cases: &[Case<Borrowed>], operations: &Operations) -> Result<(), IndexFault> {
     if cases.is_empty() {
         Err(IndexFault::Empty)
     } else {
@@ -976,7 +960,7 @@ fn validate_cases(cases: &[Case], operations: &Operations) -> Result<(), IndexFa
 
 fn admit_case(
     mut ids: BTreeSet<CaseId>,
-    case: &Case,
+    case: &Case<Borrowed>,
     operations: &Operations,
 ) -> Result<BTreeSet<CaseId>, IndexFault> {
     if ids.insert(case.id.clone()) {
@@ -990,7 +974,7 @@ fn admit_case(
 fn select_id(
     mut unique: BTreeSet<CaseId>,
     id: &CaseId,
-    cases: &[Case],
+    cases: &[Case<Borrowed>],
 ) -> Result<BTreeSet<CaseId>, IndexFault> {
     if unique.insert(id.clone()) {
         known_selection(unique, id, cases)
@@ -1002,7 +986,7 @@ fn select_id(
 fn known_selection(
     unique: BTreeSet<CaseId>,
     id: &CaseId,
-    cases: &[Case],
+    cases: &[Case<Borrowed>],
 ) -> Result<BTreeSet<CaseId>, IndexFault> {
     if cases.iter().any(|case| &case.id == id) {
         Ok(unique)

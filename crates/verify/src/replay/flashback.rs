@@ -3,7 +3,14 @@ pub(super) mod expected;
 mod inputs;
 
 use super::intro_sources::{self, Join};
-use super::{Sources, compare::Observation, data_failure, index::Case, readers, result::Outcome};
+use super::{
+    Sources,
+    compare::Observation,
+    data_failure,
+    index::{Borrowed, Case},
+    readers::{self, AdmittedCase},
+    result::Outcome,
+};
 use game::production::{
     Production, Rules, SceneContent,
     played::flashback::{EncounterState, FlashRow, Publication, RoomBackgroundY, publish_flash},
@@ -17,7 +24,7 @@ use scenes::intro::state::FightVisibility;
 
 pub(crate) use inputs::Inputs;
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
+pub(crate) fn admit(case: &Case<Borrowed>, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Some(Join::Flashback { handoff, segments }) = &case.intro_join else {
         return Err(data_failure(None, "flashback sources"));
     };
@@ -47,7 +54,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         stimuli.read(prior, current, reading)?;
         Ok(record.observations)
     })?;
-    Ok(readers::AdmittedCase {
+    Ok(AdmittedCase {
         production: flashback_production(art)?,
         inputs: readers::InputReader::Flashback(stimuli),
         expected: readers::ExpectedReader::RecordedCuts(readers::CutTape::new(first, expected)),

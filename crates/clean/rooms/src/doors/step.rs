@@ -13,8 +13,8 @@ use crate::doors::io::{
     SlideScreen,
 };
 use crate::doors::passage::{
-    Arrival, ArrivalMusic, ArrivalPlacement, Door, Doors, LAST_ARRIVING, LAST_BEFORE_SLIDE,
-    LAST_LANDING, Passage, Phase, SilenceRequest, WorkFrames,
+    Arrival, ArrivalMusic, ArrivalPlacement, ArrivingFrames, BeforeSlideFrames, Door, Doors,
+    LandingFrames, Passage, Phase, SilenceRequest,
 };
 use crate::doors::rules::{Axis, Rules};
 use crate::doors::view;
@@ -308,7 +308,7 @@ impl Passage {
             return Phase::Squaring;
         };
         let Some(crept) = view::squared(scene.camera, arrival.way) else {
-            return Phase::BeforeTheSlide(WorkFrames::LOWEST);
+            return Phase::BeforeTheSlide(BeforeSlideFrames::LOWEST);
         };
         scene.move_camera(crept);
         Phase::Squaring
@@ -316,7 +316,7 @@ impl Passage {
 
     fn before_the_slide(
         &mut self,
-        n: WorkFrames<LAST_BEFORE_SLIDE>,
+        n: BeforeSlideFrames,
         PassageChange { scene, report }: PassageChange<'_>,
         rules: &Rules,
     ) -> Phase {
@@ -342,7 +342,7 @@ impl Passage {
         }
         Phase::Arriving {
             placed: ArrivalPlacement::Pending,
-            n: WorkFrames::LOWEST,
+            n: ArrivingFrames::LOWEST,
         }
     }
 
@@ -391,7 +391,7 @@ impl Passage {
         )
     }
 
-    fn land(&self, n: WorkFrames<LAST_LANDING>, scene: &mut Scene) -> Phase {
+    fn land(&self, n: LandingFrames, scene: &mut Scene) -> Phase {
         let Some(next) = n.successor() else {
             return Phase::Music {
                 started: ArrivalMusic::Waiting,
@@ -456,7 +456,7 @@ fn kept_lit(door: Door, timer_running: PassageTimer) -> Set<ColourGroup> {
 
 fn arrive(
     placed: ArrivalPlacement,
-    n: WorkFrames<LAST_ARRIVING>,
+    n: ArrivingFrames,
     palettes: &mut Palettes,
     inputs: &Inputs,
 ) -> Phase {
@@ -464,7 +464,7 @@ fn arrive(
         Some(next) => Phase::Arriving { placed, n: next },
         None => {
             light_visor(palettes, &inputs.groups);
-            Phase::Landing(WorkFrames::LOWEST)
+            Phase::Landing(LandingFrames::LOWEST)
         }
     }
 }
@@ -528,7 +528,7 @@ impl Phase {
         matches!(
             self,
             Self::Arriving {
-                n: WorkFrames::<LAST_ARRIVING>::HIGHEST,
+                n: ArrivingFrames::HIGHEST,
                 ..
             }
         )
@@ -544,9 +544,9 @@ impl Phase {
                 Activity::Projectiles,
                 Activity::Tiles,
             ]),
-            Self::Landing(WorkFrames::<LAST_LANDING>::HIGHEST) => set_of([Activity::Tiles]),
+            Self::Landing(LandingFrames::HIGHEST) => set_of([Activity::Tiles]),
             Self::Arriving {
-                n: WorkFrames::<LAST_ARRIVING>::HIGHEST,
+                n: ArrivingFrames::HIGHEST,
                 ..
             } => set_of([Activity::Blocks]),
             Self::Landing(_)
@@ -566,7 +566,7 @@ impl Phase {
             Self::Quieting {
                 asked: SilenceRequest::Unsent,
             } => !items_dark.is_dark(),
-            Self::Arriving { n, .. } => n == WorkFrames::LOWEST,
+            Self::Arriving { n, .. } => n == ArrivingFrames::LOWEST,
             Self::Quieting {
                 asked: SilenceRequest::Asked,
             }

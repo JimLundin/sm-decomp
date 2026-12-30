@@ -509,10 +509,10 @@ const fn return_phase_of(
     slide_status: u16,
     actors: ReturnActors,
 ) -> Option<rooms::doors::Phase> {
-    use rooms::doors::{Phase, WorkFrames};
+    use rooms::doors::{LandingFrames, Phase};
 
     if has_slide_ended(slide_status) && super::is_finished(record) {
-        Some(Phase::Landing(WorkFrames::LOWEST))
+        Some(Phase::Landing(LandingFrames::LOWEST))
     } else {
         arriving_phase(record, slide_status, actors)
     }
@@ -533,7 +533,7 @@ const fn arriving_phase(
     {
         Some(rooms::doors::Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
-            n: rooms::doors::WorkFrames::HIGHEST,
+            n: rooms::doors::ArrivingFrames::HIGHEST,
         })
     } else {
         None

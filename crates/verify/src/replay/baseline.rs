@@ -1,4 +1,4 @@
-use super::index::{Case, CaseId, IndexSnapshot, Start, is_valid_hash};
+use super::index::{Borrowed, Case, CaseId, IndexSnapshot, Start, is_valid_hash};
 use super::result::{CaseResult, Counts, Outcome};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
@@ -85,7 +85,7 @@ impl Baseline {
             .cases
             .iter()
             .map(|case| (&case.id, case))
-            .collect::<BTreeMap<&CaseId, &Case>>();
+            .collect::<BTreeMap<&CaseId, &Case<Borrowed>>>();
         let floors = self.floors(&cases)?;
         let unfloored = index
             .cases
@@ -99,7 +99,7 @@ impl Baseline {
 
     fn floors(
         &self,
-        cases: &BTreeMap<&CaseId, &Case>,
+        cases: &BTreeMap<&CaseId, &Case<Borrowed>>,
     ) -> Result<BTreeMap<CaseId, CaseFloor>, BaselineFault> {
         self.cases
             .iter()
@@ -126,13 +126,13 @@ impl Baseline {
 }
 
 struct CaseFloor {
-    case: Case,
+    case: Case<Borrowed>,
     floor: Floor,
 }
 
 fn with_floor(
     mut floors: BTreeMap<CaseId, CaseFloor>,
-    cases: &BTreeMap<&CaseId, &Case>,
+    cases: &BTreeMap<&CaseId, &Case<Borrowed>>,
     floor: &Floor,
 ) -> Result<BTreeMap<CaseId, CaseFloor>, BaselineFault> {
     let Entry::Vacant(entry) = floors.entry(floor.id.clone()) else {
@@ -318,7 +318,7 @@ fn check_floor(
     })
 }
 
-fn has_matching_metadata(case: &Case, result: &CaseResult) -> bool {
+fn has_matching_metadata(case: &Case<Borrowed>, result: &CaseResult) -> bool {
     let start_cut = match case.start {
         Start::CacheCut { frame } | Start::PlayedContinuation { frame, .. } => Some(frame),
         Start::NativeOpportunity { .. }

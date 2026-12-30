@@ -1,6 +1,6 @@
 use super::{
     Sources, data_failure,
-    index::{Case, InputProvider, Start},
+    index::{Borrowed, Case, InputProvider, Start},
     played::rows::{RowLocation, Rows},
     result::Outcome,
 };
@@ -101,7 +101,7 @@ impl Join {
         }
     }
 
-    pub(crate) fn is_valid(&self, case: &Case) -> bool {
+    pub(crate) fn is_valid(&self, case: &Case<Borrowed>) -> bool {
         let length = case
             .first_cut()
             .and_then(|first| case.end.cut_inclusive.checked_sub(first))
@@ -121,7 +121,7 @@ impl Join {
 }
 
 pub(crate) fn origin<'a>(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &'a Sources,
     lock: &'a Lock,
 ) -> Result<RecordedRun<'a>, Outcome> {

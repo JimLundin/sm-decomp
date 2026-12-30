@@ -572,8 +572,10 @@ struct ObservedCut<R> {
     result: R,
 }
 
-type RunningObserved =
-    play::RunningOutcome<OwnerInputs, ActorCandidate, DeferredDraws, PlayerMoved, Refused, Refused>;
+type RunningObserved = Result<
+    play::RunningCandidates<OwnerInputs, ActorCandidate, DeferredDraws, PlayerMoved>,
+    play::RunningRefusal<Refused, Refused>,
+>;
 
 fn run_running(row: &RunningVector) -> ObservedCut<RunningObserved> {
     let (log, transcript) = channel();
@@ -697,13 +699,9 @@ fn doors_in(name: PhaseName) -> Doors {
     })
 }
 
-type PassageObserved = play::PassageOutcome<
-    OwnerInputs,
-    ActorCandidate,
-    DeferredDraws,
-    ExportCandidate,
-    Refused,
-    Refused,
+type PassageObserved = Result<
+    play::PassageCandidates<OwnerInputs, ActorCandidate, DeferredDraws, ExportCandidate>,
+    play::PassageRefusal<Refused, Refused>,
 >;
 
 type Exported = Result<ExportCandidate, Refused>;

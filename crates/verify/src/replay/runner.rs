@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::compare::Observation;
-use super::index::{Case, Checkpoints};
+use super::index::{Borrowed, Case, Checkpoints};
 use super::readers::{
     ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Projection,
 };
@@ -169,7 +169,7 @@ impl Receipt {
 }
 
 pub(crate) fn run(
-    case: &Case,
+    case: &Case<Borrowed>,
     admitted: AdmittedCase,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
@@ -568,7 +568,7 @@ fn capture_checkpoint(
 }
 
 fn origin_checkpoint(
-    case: &Case,
+    case: &Case<Borrowed>,
     inputs: &InputReader,
     production: &Production,
     actual: &ActualReader,

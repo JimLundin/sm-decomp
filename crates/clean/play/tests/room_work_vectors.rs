@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use hud::{FinishedFrames, FrameCount};
 use play::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn};
 use rooms::doors::{
-    Arrival, ArrivalMusic, ArrivalPlacement, ContentsProgress, Door, Doors, EscapeRoute, FadeTime,
-    Finishing, ItemVisibility, Passage, PassagePublication, PassageWork, Phase, Rules, Scene,
-    SlideScreen, WorkFrames,
+    Arrival, ArrivalMusic, ArrivalPlacement, ArrivingFrames, ContentsProgress, Door, Doors,
+    EscapeRoute, FadeTime, Finishing, ItemVisibility, Passage, PassagePublication, PassageWork,
+    Phase, Rules, Scene, SlideScreen,
 };
 use serde::Deserialize;
 use session::modes::WorkStart;
@@ -159,7 +159,7 @@ impl ClockPassagePhase {
             Self::Darkening => Phase::Darkening(FadeTime::START),
             Self::Arriving => Phase::Arriving {
                 placed: ArrivalPlacement::Placed,
-                n: WorkFrames::HIGHEST,
+                n: ArrivingFrames::HIGHEST,
             },
             Self::Music => Phase::Music {
                 started: ArrivalMusic::Waiting,

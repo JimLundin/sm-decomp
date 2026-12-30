@@ -6,7 +6,7 @@ use crate::replay::{
     Sources,
     compare::{Observation, compare},
     data_failure,
-    index::{Case, Checkpoints, ExpectedProvider, InputProvider, Start},
+    index::{Borrowed, Case, Checkpoints, ExpectedProvider, InputProvider, Start},
     music_request, ordinary,
     readers::{ExpectedCut, FieldRole},
     result::Outcome,
@@ -110,7 +110,7 @@ impl RoomAdapter {
     fn run(
         self,
         room: AdmittedRoom,
-        case: &Case,
+        case: &Case<Borrowed>,
         result: &mut runner::Receipt,
     ) -> Result<(), Outcome> {
         match self {
@@ -166,7 +166,7 @@ const ADAPTERS: &[AdapterRow] = &[
 ];
 
 pub(crate) fn run_selected(
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     result: &mut runner::Receipt,
 ) -> Option<Result<(), Outcome>> {
@@ -176,7 +176,7 @@ pub(crate) fn run_selected(
 
 fn run(
     adapter: RoomAdapter,
-    case: &Case,
+    case: &Case<Borrowed>,
     sources: &Sources,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
@@ -307,7 +307,7 @@ fn latched_scroll(
 
 fn room_outputs(
     room: AdmittedRoom,
-    case: &Case,
+    case: &Case<Borrowed>,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let first = output_first_cut(case)?;
@@ -346,7 +346,7 @@ fn room_outputs(
     Ok(())
 }
 
-fn output_first_cut(case: &Case) -> Result<u64, Outcome> {
+fn output_first_cut(case: &Case<Borrowed>) -> Result<u64, Outcome> {
     let first = case
         .first_cut()
         .ok_or_else(|| data_failure(None, "room output first comparison"))?;
@@ -362,7 +362,7 @@ fn output_first_cut(case: &Case) -> Result<u64, Outcome> {
     }
 }
 
-fn output_readers(case: &Case) -> Result<Vec<&RoomOutput>, Outcome> {
+fn output_readers(case: &Case<Borrowed>) -> Result<Vec<&RoomOutput>, Outcome> {
     case.expectations
         .outputs
         .iter()
@@ -429,7 +429,11 @@ pub(crate) const TAIL_NAMES: [&str; 10] = [
     "ridley.backdrop.colours",
 ];
 
-fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
+fn tail(
+    mut room: AdmittedRoom,
+    case: &Case<Borrowed>,
+    result: &mut runner::Receipt,
+) -> Result<(), Outcome> {
     let start = room.origin;
     let retreat = tail_coverage(case)?;
     let mut witness = TailWitness {
@@ -470,7 +474,7 @@ impl TailWitness<'_> {
     }
 }
 
-fn tail_coverage(case: &Case) -> Result<TailCoverage, Outcome> {
+fn tail_coverage(case: &Case<Borrowed>) -> Result<TailCoverage, Outcome> {
     if case
         .checked_expectations(&TAIL_NAMES)?
         .has_field(RETREAT_BODY)
@@ -522,7 +526,11 @@ fn tail_held(run: &Run, retreat: TailCoverage) -> Result<Vec<Observation>, Outco
         .collect())
 }
 
-fn flyby(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
+fn flyby(
+    mut room: AdmittedRoom,
+    case: &Case<Borrowed>,
+    result: &mut runner::Receipt,
+) -> Result<(), Outcome> {
     let Some(crate::replay::index::PlayedWindow::Flyby {
         first,
         output_fields,
@@ -574,7 +582,11 @@ fn is_warning_observation(field: &str) -> bool {
         || field == "finished-frames"
 }
 
-fn warning(room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
+fn warning(
+    room: AdmittedRoom,
+    case: &Case<Borrowed>,
+    result: &mut runner::Receipt,
+) -> Result<(), Outcome> {
     check_warning_origin(&room.seed)?;
     let RoomPlayback {
         mut run,

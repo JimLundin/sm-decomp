@@ -44,7 +44,7 @@ enum Selection {
 }
 
 impl Selection {
-    fn is_applicable(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
+    fn is_applicable(&self, case: &Case<Borrowed>, origin: Option<escape::Origin>) -> bool {
         match self {
             Self::All => true,
             Self::Movement => case.responsibilities == [Responsibility::Movement],
@@ -78,7 +78,7 @@ enum Packet {
     FixtureInputs,
 }
 
-impl Case {
+impl Case<Borrowed> {
     fn input_path(&self, packet: &Packet) -> Option<&str> {
         match packet {
             Packet::SenderInputs => Some(self.sender_packet().ok()?.input_path()),
@@ -166,7 +166,7 @@ impl Borrowed {
 }
 
 impl Operation {
-    fn is_required_by(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
+    fn is_required_by(&self, case: &Case<Borrowed>, origin: Option<escape::Origin>) -> bool {
         self.readers.contains(&case.inputs)
             && self
                 .selection
@@ -175,7 +175,7 @@ impl Operation {
                 .is_applicable(case, origin)
     }
 
-    fn identity(&self, case: &Case) -> Option<OperationIdentity> {
+    fn identity(&self, case: &Case<Borrowed>) -> Option<OperationIdentity> {
         let provider = match &self.provider {
             Provider::Fixed(provider) => provider.clone(),
             Provider::Selected {
@@ -196,7 +196,7 @@ impl Operation {
     }
 }
 
-pub(crate) fn is_valid(case: &Case, operations: &Operations) -> bool {
+pub(crate) fn is_valid(case: &Case<Borrowed>, operations: &Operations) -> bool {
     let candidates = escape::Origin::candidates(case);
     let origins: Vec<Option<escape::Origin>> = if candidates.is_empty() {
         Vec::from([None])
@@ -208,7 +208,11 @@ pub(crate) fn is_valid(case: &Case, operations: &Operations) -> bool {
         .any(|origin| is_valid_for(case, operations, origin))
 }
 
-fn is_valid_for(case: &Case, operations: &Operations, origin: Option<escape::Origin>) -> bool {
+fn is_valid_for(
+    case: &Case<Borrowed>,
+    operations: &Operations,
+    origin: Option<escape::Origin>,
+) -> bool {
     let required = identity_set(
         operations
             .by_name

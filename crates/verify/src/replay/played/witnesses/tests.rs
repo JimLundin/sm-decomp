@@ -1,7 +1,7 @@
 use super::super::rows::RowLocation;
 use super::{RowWindow, Witnesses};
 use crate::replay::borrowed::Operations;
-use crate::replay::index::{Case, Index, IndexFault};
+use crate::replay::index::{Borrowed, Case, Index, IndexFault};
 use crate::replay::result::Outcome;
 use serde::Serialize;
 
@@ -15,7 +15,7 @@ struct OneCaseIndex {
     lock: std::path::PathBuf,
     played_witnesses: Option<Witnesses>,
     borrowed: Operations,
-    case: Vec<Case>,
+    case: Vec<Case<Borrowed>>,
 }
 
 impl OneCaseIndex {

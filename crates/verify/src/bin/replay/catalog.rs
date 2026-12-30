@@ -3,12 +3,12 @@ use std::path::{Path, PathBuf};
 use verify::replay::{
     self,
     baseline::{Baseline, Floor},
-    index::Case,
+    index::{Borrowed, Case},
 };
 
 #[derive(Serialize)]
 struct CatalogCase {
-    declaration: Case,
+    declaration: Case<Borrowed>,
     first_compared_cut: Option<u64>,
 }
 

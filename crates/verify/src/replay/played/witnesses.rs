@@ -272,7 +272,9 @@ pub(crate) fn indexed() -> Result<Witnesses, Outcome> {
     parse(crate::replay::REPLAY_INDEX_TEXT)
 }
 
-pub(crate) fn selected(case: &crate::replay::index::Case) -> Result<&Witnesses, Outcome> {
+pub(crate) fn selected(
+    case: &crate::replay::index::Case<crate::replay::index::Borrowed>,
+) -> Result<&Witnesses, Outcome> {
     case.played_witnesses
         .as_ref()
         .ok_or_else(|| data_failure(None, "case played witnesses"))
