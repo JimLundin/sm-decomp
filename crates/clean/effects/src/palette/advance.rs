@@ -4,13 +4,9 @@ use types::program::{Event, clip};
 
 pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
     for place in places {
-        advance_place(place, content, palette);
-    }
-}
-
-fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palette) {
-    if let Some(next) = advanced(place, content, palette) {
-        *place = next;
+        if let Some(next) = advanced(place, content, palette) {
+            *place = next;
+        }
     }
 }
 

@@ -213,8 +213,8 @@ holds this frame writes nothing, so an earlier place's write shows over it
   - `SampleShows` and `AfterTheLastSample` (`run`)
   - `RefusedInput` (`admits`)
 - [src/palette/advance.rs](../../../crates/clean/effects/src/palette/advance.rs)
-  - `AfterTheLastSample` (`advance_place`)
-  - `SampleShows` (`finished_frame`, `advance_place`, `write_colours`)
+  - `AfterTheLastSample` (`finished_frame`)
+  - `SampleShows` (`finished_frame`, `write_colours`)
 - [src/palette.rs](../../../crates/clean/effects/src/palette.rs)
   - `AfterTheLastSample`
   - `EffectStarts`
