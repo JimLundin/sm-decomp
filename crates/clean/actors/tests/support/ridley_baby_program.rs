@@ -735,25 +735,27 @@ fn check_content_edits(edits: &vector_file::NonEmpty<BabyEdit>) {
 }
 
 fn insert_step(program: &mut Program<BabyFamily>, index: StepIndex, step: Step<BabyFamily>) {
-    let shift = |target: &mut StepIndex| {
-        if *target >= index {
-            *target = target.next();
+    let shift = |target: StepIndex| {
+        if target >= index {
+            target.next()
+        } else {
+            target
         }
     };
     let Program(rows) = program;
     for row in rows.iter_mut() {
-        match row {
-            Step::Family(choice) => {
-                shift(&mut choice.odd);
-                shift(&mut choice.even);
-            }
-            Step::Goto(target) => shift(target),
+        *row = match *row {
+            Step::Family(BabyChoice { odd, even }) => Step::Family(BabyChoice {
+                odd: shift(odd),
+                even: shift(even),
+            }),
+            Step::Goto(target) => Step::Goto(shift(target)),
             Step::Show { .. }
             | Step::Repeat { .. }
             | Step::Signal(_)
             | Step::Spawn(_)
-            | Step::End => {}
-        }
+            | Step::End => row.clone(),
+        };
     }
     let StepIndex(at) = index;
     rows.insert(at, step);
