@@ -704,10 +704,10 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
                 Place::Free | Place::Running(_) | Place::OtherPart | Place::HeldUntilRun => None,
             })
             .expect("the scroll did not take the highest free place");
-        mounted.touched = match row.state {
-            Pending::Touched => Touched::Yes,
-            Pending::Untouched => Touched::No,
-        };
+        match row.state {
+            Pending::Touched => mounted.touch(),
+            Pending::Untouched => assert_eq!(mounted.touched, Touched::No),
+        }
     }
     let tilemap::Places(places) = &mut carried.blocks.places;
     for place in places

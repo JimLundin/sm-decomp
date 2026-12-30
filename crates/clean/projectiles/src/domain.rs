@@ -445,6 +445,11 @@ pub enum ExhaustSlot {
     Free,
     Puff(ExhaustPuff),
 }
+impl ExhaustSlot {
+    pub(crate) const fn hold(&mut self, puff: ExhaustPuff) {
+        *self = Self::Puff(puff);
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub cooldown: ShotCooldown,
@@ -469,9 +474,12 @@ impl State {
             exhaust: std::array::repeat(ExhaustSlot::Free),
         }
     }
+    pub(crate) const fn commit(&mut self, next: Self) {
+        *self = next;
+    }
     pub fn consume(&mut self, slot: ShotSlot) {
         if let ShotState::Flying { consumed, .. } = &mut self.slots[slot] {
-            *consumed = ShotConsumption::Consumed;
+            consumed.consume();
         }
     }
     fn door_meeting(&self, slot: ShotSlot, door_box: types::Hitbox) -> collision::DoorMeeting {

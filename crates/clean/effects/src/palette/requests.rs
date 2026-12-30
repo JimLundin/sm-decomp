@@ -21,7 +21,7 @@ pub(crate) fn apply(places: &mut [Place], request: Request) {
 
 fn start(places: &mut [Place], effect: ColourEffectRef) {
     if let Some(free) = places.iter_mut().find(|place| matches!(place, Place::Free)) {
-        *free = Place::Running(RunningEffect {
+        free.run(RunningEffect {
             effect,
             cursor: clip::START,
         });
