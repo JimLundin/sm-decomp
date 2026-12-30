@@ -206,7 +206,7 @@ impl super::super::Run<'_> {
                 restored
                     .restore_effects(&bytes, self.played.content().shaft_burst_art.as_ref())
                     .unwrap();
-                assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
+                assert!(restored.effects == shaft.effects, "restored pool at {cut}");
                 reload_video(&mut room.video, cut);
             },
         );

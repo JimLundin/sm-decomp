@@ -363,11 +363,15 @@ fn check_scoped_restoration(run: &super::Run) {
         Err(RulesChanged)
     );
     let mut assets = run.content.assets.clone();
-    let _ = assets.samus_poses.pop();
-    assert!(matches!(
-        Production::start(&assets, super::RULES),
-        Err(game::content::LoadFault::Base(_))
+    let removed = assets.samus_poses.pop().expect("a Samus pose");
+    let missing = data::cache::Fault::Content(data::assets::InvalidContent::SamusPose(
+        data::assets::samus::PoseContentFault::Missing(removed.pose),
     ));
+    assert!(
+        Production::start(&assets, super::RULES).err()
+            == Some(game::content::LoadFault::Base(missing)),
+        "a missing Samus pose refuses the base content"
+    );
 }
 
 fn check_battle_restore(run: &super::Run) {

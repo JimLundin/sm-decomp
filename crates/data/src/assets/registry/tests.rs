@@ -1,4 +1,4 @@
-use super::{Registered, Registry};
+use super::{Names, Registered, Registry};
 use crate::assets::{
     actors::SPECIES,
     tilesets::TILESETS,
@@ -61,9 +61,8 @@ fn numbered_keys_count_up_from_zero() {
 }
 
 #[test]
-#[should_panic(expected = "duplicate registry name")]
-fn a_registry_refuses_repeated_names() {
-    let _ = Registry::new(&[
+fn a_registry_names_repeated_names() {
+    let registry = Registry::new(&[
         Registered {
             key: 0_u16,
             name: "same",
@@ -77,4 +76,6 @@ fn a_registry_refuses_repeated_names() {
             name: "same",
         },
     ]);
+    assert_eq!(registry.names(), Names::Repeated);
+    assert_eq!(SPECIES.names(), Names::Unique);
 }

@@ -258,7 +258,7 @@ fn refuses_changed_inputs(
 
 #[test]
 fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
-    use crate::production::{AdmissionFault, SceneFrame, SceneOutputs, System, flight_admission};
+    use crate::production::{AdmissionFault, SceneFrame, System, flight_admission};
     let art = scene();
     let rules = flight_admission::Rules::REFERENCE;
     let arrival = waiting_owners().arrival;
@@ -280,12 +280,26 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
 
     let mut restored = restored_production(&saved, art, rules);
     let input = SceneFrame::CeresFlight(cut(FrameEnd::NoneFinished));
-    assert!(matches!(
-        restored.advance(input.into()).unwrap().scene,
-        Some(SceneOutputs::CeresFlight(report)) if report.scene.is_none()
-            && matches!(report.music.events.as_slice(), [flow::modes::OpeningEvent::Admitted(_)])
-    ));
+    let report =
+        ceres_flight(restored.advance(input.into()).unwrap().scene).expect("a Ceres flight report");
+    assert_eq!(report.scene, None);
+    assert_eq!(report.music.events.len(), 1);
+    assert_ne!(
+        report
+            .music
+            .events
+            .iter()
+            .position(|event| matches!(event, flow::modes::OpeningEvent::Admitted(_))),
+        None
+    );
     let state = restored.flight().expect("restored flight owner");
     assert_eq!(state.arrival, arrival);
     assert_eq!(state.journey.stage, Stage::Arrival(ScreenLight::BLACK));
+}
+
+fn ceres_flight(scene: Option<crate::production::SceneOutputs>) -> Option<Box<super::Report>> {
+    let Some(crate::production::SceneOutputs::CeresFlight(report)) = scene else {
+        return None;
+    };
+    Some(report)
 }

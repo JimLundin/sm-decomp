@@ -1,4 +1,5 @@
 use crate::replay::played::ReplayStop;
+use core::cmp::Ordering;
 use flow::modes::OpeningMusicState;
 use game::production::RoomSnapshot;
 use std::ops::BitXorAssign;
@@ -415,7 +416,13 @@ fn check_escape_clock(
             before_passage
         }
         1611 => {
-            assert!(timer.time_left.hundredths() < before_passage.unwrap().time_left.hundredths());
+            assert_eq!(
+                timer
+                    .time_left
+                    .hundredths()
+                    .cmp(&before_passage.unwrap().time_left.hundredths()),
+                Ordering::Less
+            );
             before_passage
         }
         _ => before_passage,
@@ -1587,7 +1594,6 @@ impl ContactSteps {
     }
 
     fn after(self, contact: player::appearance::GraphicalContact, cut: u64) -> Self {
-        use core::cmp::Ordering;
         let Self {
             contact: last,
             holds,

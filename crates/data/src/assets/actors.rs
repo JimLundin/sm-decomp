@@ -1,5 +1,5 @@
 use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
-use crate::assets::registry::{Registered, Registry};
+use crate::assets::registry::{Names, Registered, Registry};
 use crate::id::SpeciesId;
 use actors::shaft::lights::BeaconStep;
 use std::collections::BTreeMap;
@@ -16,48 +16,55 @@ pub const GEEGA: SpeciesId = SpeciesId(7);
 pub const ZOOMER: SpeciesId = SpeciesId(8);
 pub const ROACH: SpeciesId = SpeciesId(9);
 
-pub const SPECIES: Registry<SpeciesId> = Registry::new(&[
-    Registered {
-        key: MORPH_BALL_EYE,
-        name: "Morph Ball Eye",
-    },
-    Registered {
-        key: ELEVATOR,
-        name: "Elevator",
-    },
-    Registered {
-        key: BRINSTAR_FACE_BLOCK,
-        name: "Blue Brinstar Face Block",
-    },
-    Registered {
-        key: SUPER_SIDEHOPPER,
-        name: "Super Sidehopper",
-    },
-    Registered {
-        key: CERES_DOOR,
-        name: "Ceres Door",
-    },
-    Registered {
-        key: CERES_RIDLEY,
-        name: "Ceres Ridley",
-    },
-    Registered {
-        key: SIDEHOPPER,
-        name: "Sidehopper",
-    },
-    Registered {
-        key: GEEGA,
-        name: "Geega",
-    },
-    Registered {
-        key: ZOOMER,
-        name: "Zoomer",
-    },
-    Registered {
-        key: ROACH,
-        name: "Roach",
-    },
-]);
+pub const SPECIES: Registry<SpeciesId> = {
+    let registry = Registry::new(&[
+        Registered {
+            key: MORPH_BALL_EYE,
+            name: "Morph Ball Eye",
+        },
+        Registered {
+            key: ELEVATOR,
+            name: "Elevator",
+        },
+        Registered {
+            key: BRINSTAR_FACE_BLOCK,
+            name: "Blue Brinstar Face Block",
+        },
+        Registered {
+            key: SUPER_SIDEHOPPER,
+            name: "Super Sidehopper",
+        },
+        Registered {
+            key: CERES_DOOR,
+            name: "Ceres Door",
+        },
+        Registered {
+            key: CERES_RIDLEY,
+            name: "Ceres Ridley",
+        },
+        Registered {
+            key: SIDEHOPPER,
+            name: "Sidehopper",
+        },
+        Registered {
+            key: GEEGA,
+            name: "Geega",
+        },
+        Registered {
+            key: ZOOMER,
+            name: "Zoomer",
+        },
+        Registered {
+            key: ROACH,
+            name: "Roach",
+        },
+    ]);
+    assert!(
+        matches!(registry.names(), Names::Unique),
+        "duplicate registry name"
+    );
+    registry
+};
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,

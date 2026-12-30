@@ -1,5 +1,5 @@
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
-use crate::assets::registry::{Registered, Registry};
+use crate::assets::registry::{Names, Registered, Registry};
 use rooms::loader::TilesetId;
 use serde::{Deserialize, Serialize};
 
@@ -80,36 +80,43 @@ pub const CERES_ELEVATOR_ESCAPE: TilesetId = TilesetId(4);
 pub const CERES_RIDLEY: TilesetId = TilesetId(5);
 pub const CERES_RIDLEY_ESCAPE: TilesetId = TilesetId(6);
 
-pub const TILESETS: Registry<TilesetId> = Registry::new(&[
-    Registered {
-        key: BRINSTAR,
-        name: "Brinstar",
-    },
-    Registered {
-        key: CERES,
-        name: "Ceres",
-    },
-    Registered {
-        key: CERES_ESCAPE,
-        name: "Ceres, escape",
-    },
-    Registered {
-        key: CERES_ELEVATOR,
-        name: "Ceres elevator",
-    },
-    Registered {
-        key: CERES_ELEVATOR_ESCAPE,
-        name: "Ceres elevator, escape",
-    },
-    Registered {
-        key: CERES_RIDLEY,
-        name: "Ceres Ridley",
-    },
-    Registered {
-        key: CERES_RIDLEY_ESCAPE,
-        name: "Ceres Ridley, escape",
-    },
-]);
+pub const TILESETS: Registry<TilesetId> = {
+    let registry = Registry::new(&[
+        Registered {
+            key: BRINSTAR,
+            name: "Brinstar",
+        },
+        Registered {
+            key: CERES,
+            name: "Ceres",
+        },
+        Registered {
+            key: CERES_ESCAPE,
+            name: "Ceres, escape",
+        },
+        Registered {
+            key: CERES_ELEVATOR,
+            name: "Ceres elevator",
+        },
+        Registered {
+            key: CERES_ELEVATOR_ESCAPE,
+            name: "Ceres elevator, escape",
+        },
+        Registered {
+            key: CERES_RIDLEY,
+            name: "Ceres Ridley",
+        },
+        Registered {
+            key: CERES_RIDLEY_ESCAPE,
+            name: "Ceres Ridley, escape",
+        },
+    ]);
+    assert!(
+        matches!(registry.names(), Names::Unique),
+        "duplicate registry name"
+    );
+    registry
+};
 
 #[cfg(test)]
 mod tests;
