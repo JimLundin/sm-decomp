@@ -230,7 +230,7 @@ impl State {
             push_at_draw,
             appearance: shown.after,
             figure: after,
-            colours: shown.outputs.her_colours,
+            colours: shown.outputs.samus_colours,
             contact: shown.outputs.contact,
             sound_offers: shown.outputs.sounds,
         })

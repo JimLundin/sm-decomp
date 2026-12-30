@@ -1503,7 +1503,7 @@ fn doorways() -> BTreeMap<DoorwayId, DoorwayPlan> {
     )
 }
 
-fn her_colours() -> SamusColours {
+fn samus_colours() -> SamusColours {
     SamusColours {
         beams: BeamPalettes::new(&[BeamColours {
             switched_on: set_of([Beam::Wave]),
@@ -1594,7 +1594,7 @@ fn plans() -> LoaderPlans {
             .filter(|row| row.name != "Ghost")
             .map(|row| (Species(row.number), species_colours(row)))
             .collect(),
-        her: her_colours(),
+        her: samus_colours(),
         slope_shapes: SlopeShapes(
             std::iter::once(ShapeNumber(KNOWN_SHAPE))
                 .map(|shape| (shape, solid_square()))

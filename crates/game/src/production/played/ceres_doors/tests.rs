@@ -17,8 +17,8 @@ enum DoorPlacement {
 impl DoorPlacement {
     fn door(self, phase: Phase, hold: u16) -> CeresDoor {
         let her = fixtures::samus().position;
-        let Wrapping(her_x) = her.x.pixel();
-        let near = her_x.wrapping_add(13);
+        let Wrapping(samus_x) = her.x.pixel();
+        let near = samus_x.wrapping_add(13);
         let x = Wrapping(match self {
             Self::NearSamus => near,
             Self::FartherRight => near.wrapping_add(200),

@@ -851,7 +851,7 @@ mod convert {
         ) -> Result<Vec<String>, String> {
             let before = state(&self.before, pictures)?;
             let rules = rules(self.rules.as_ref());
-            let map = her_map(self.inputs.mini_map.as_ref(), pictures)?;
+            let map = samus_map(self.inputs.mini_map.as_ref(), pictures)?;
             let new_area = self
                 .inputs
                 .new_area
@@ -2065,7 +2065,7 @@ mod convert {
         }
     }
 
-    fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<SamusMap, String> {
+    fn samus_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<SamusMap, String> {
         let mut placed = MapPictures::filled(pictures.map_blank);
         let charted = match mini_map {
             Some(MiniMapIn {

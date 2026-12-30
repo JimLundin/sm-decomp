@@ -14,7 +14,7 @@ fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
     let row: Vec<u16> = (0x0100..0x0110).collect();
     let image = blank_image(0x0d_0200, &[put(0x0d_0180, &row)]);
     let start = super::import(Lorom::new(&image)).unwrap();
-    assert_eq!(start.her_row.0[3].bits(), 0x0103);
+    assert_eq!(start.samus_row.0[3].bits(), 0x0103);
     assert_eq!(
         super::import(Lorom::new(image.get(..0x4000).expect("a short image")))
             .err()

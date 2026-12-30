@@ -2466,8 +2466,8 @@ fn part<T>(name: &str, expected: Option<T>, actual: T, show: impl Fn(T) -> Strin
 }
 
 fn state_fields(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
-    let mut fields = her_motion(e, samus);
-    fields.extend(her_memory(e, samus));
+    let mut fields = samus_motion(e, samus);
+    fields.extend(samus_memory(e, samus));
     fields
 }
 
@@ -2475,7 +2475,7 @@ fn debug_value<T: core::fmt::Debug + Copy>(value: T) -> String {
     format!("{value:?}")
 }
 
-fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+fn samus_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let falling = if samus.vertical.speed == ZERO
         && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling)
     {
@@ -2509,7 +2509,7 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     ])
 }
 
-fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
+fn samus_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     push_memory(e, samus)
         .into_iter()
         .chain(choice_memory(e, samus))
@@ -2666,7 +2666,7 @@ fn contact_outputs(after: &After, outcome: &Outcome) -> [Compared; 4] {
     ]
 }
 
-fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
+fn for_samus_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
     Vec::from([
         part(
             "dashing_after_moves",
@@ -2709,7 +2709,7 @@ fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     ))
     .chain(compared_new_outputs(after, outcome))
     .chain(outputs(after, outcome))
-    .chain(for_her_animation(after, outcome))
+    .chain(for_samus_animation(after, outcome))
     .chain(compared_travels(
         after.travelled.as_ref(),
         &outcome.travelled,

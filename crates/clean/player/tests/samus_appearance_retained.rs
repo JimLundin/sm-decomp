@@ -614,7 +614,7 @@ fn ordinary_play_uses_the_pulse_suit_with_no_completed_selection() {
         outputs: shown,
     } = try_play(before, &frame, &content).unwrap();
     assert_eq!(shown.dry_colours, Some(Err(Unrecognized::Unreadable)));
-    assert_eq!(shown.her_colours, Some(VARIA_MARK));
+    assert_eq!(shown.samus_colours, Some(VARIA_MARK));
     assert_eq!(after.hurt_count, HurtCount::new(3).unwrap());
 }
 
@@ -977,7 +977,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         "expected the recoil's clip from its first step"
     );
     assert_eq!(after.hurt_count.frames(), 2, "expected the pulse begun");
-    assert_ne!(outputs.her_colours, None, "expected her hurt colours");
+    assert_ne!(outputs.samus_colours, None, "expected her hurt colours");
     assert_eq!(
         asked(&outputs),
         [CueId::Footstep],

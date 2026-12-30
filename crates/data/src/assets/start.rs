@@ -7,7 +7,7 @@ pub use types::{Flip, Look, Picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct NewGame {
-    pub her_row: RowColours,
+    pub samus_row: RowColours,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

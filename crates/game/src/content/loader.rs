@@ -74,7 +74,7 @@ pub fn loader_content(
                  }| Some((Species(id), palette?.seen())),
             )
             .collect(),
-        her: her_colours(&rooms.samus, &rooms.actors)?,
+        her: samus_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,
         flashbacks,
     }
@@ -259,7 +259,7 @@ fn tileset_colours(tileset: &data::assets::tilesets::Tileset) -> Option<Tileset>
     })
 }
 
-fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<SamusColours, ContentFault> {
+fn samus_colours(samus: &SamusPalettes, actors: &Actors) -> Result<SamusColours, ContentFault> {
     let beams = samus.beams.iter().map(|beam| BeamColours {
         switched_on: beam.beams,
         colours: beam.palette.seen(),

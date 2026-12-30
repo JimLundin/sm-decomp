@@ -39,7 +39,7 @@ impl OrdinaryBodyDraw {
 }
 
 #[must_use]
-pub fn push_at_draw(before_her_moves: PushFrames, hit: Option<PushFrames>) -> PushFrames {
+pub fn push_at_draw(before_samus_moves: PushFrames, hit: Option<PushFrames>) -> PushFrames {
     hit.filter(|&push| push != PushFrames::NONE)
-        .unwrap_or(before_her_moves)
+        .unwrap_or(before_samus_moves)
 }
