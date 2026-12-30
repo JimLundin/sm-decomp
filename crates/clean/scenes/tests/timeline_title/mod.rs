@@ -26,12 +26,17 @@ pub(crate) const LEAVE: StepIndex = StepIndex(10);
 const OPENING_PLAYS: StepIndex = StepIndex(12);
 const DEMO_BEGINS: StepIndex = StepIndex(13);
 
+pub(crate) struct TitleAdvance {
+    pub report: TimelineReport<Cue>,
+    pub countdown: Option<DemoCountdown>,
+}
+
 pub(crate) fn advance(
     state: TimelineState,
     rules: Rules,
     opportunity: TimelineOpportunity<'_, Cue>,
-    countdown: &mut Option<DemoCountdown>,
-) -> TimelineReport<Cue> {
+    countdown: Option<DemoCountdown>,
+) -> TitleAdvance {
     let buttons = set_of([
         ControllerButton::A,
         ControllerButton::B,
@@ -46,12 +51,14 @@ pub(crate) fn advance(
         work: opportunity.work,
         pressed: opportunity.pressed,
     };
-    let mut title_countdown = TitleCountdown { left: *countdown };
+    let mut title_countdown = TitleCountdown { left: countdown };
     let report = timeline::advance(&rows, state, opportunity, |cue, display| {
         title.phase(cue, display, &mut title_countdown)
     });
-    *countdown = title_countdown.left;
-    report
+    TitleAdvance {
+        report,
+        countdown: title_countdown.left,
+    }
 }
 
 struct TitleCountdown {
@@ -211,14 +218,13 @@ fn leaving(rules: Rules) -> FadeRow {
 #[test]
 fn full_brightness_publishes_the_whole_countdown_before_the_choice() {
     let rules = Rules::REFERENCE;
-    let mut countdown = None;
     let opportunity = TimelineOpportunity {
         work: scenes::cut::CutEnd::Finished,
         pressed: set_of([ControllerButton::Start]),
         music: None,
         signal: None,
     };
-    let report = advance(
+    let TitleAdvance { report, countdown } = advance(
         TimelineState {
             position: timeline::before(BRIGHTEN),
             display: TimelineLight::unpaced(ScreenLight::Lit(
@@ -227,7 +233,7 @@ fn full_brightness_publishes_the_whole_countdown_before_the_choice() {
         },
         rules,
         opportunity,
-        &mut countdown,
+        None,
     );
     assert_eq!(
         report.position,

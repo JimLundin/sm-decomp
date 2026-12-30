@@ -301,12 +301,13 @@ impl Fixture {
                 assert_eq!(work.signal, None);
                 assert_eq!(work.music, None);
                 assert_eq!(work.phase, None);
-                let report = timeline_title::advance(
+                let timeline_title::TitleAdvance { report, countdown } = timeline_title::advance(
                     state,
                     vector.title_rules(),
                     opportunity(None, work.cut(), work.buttons()),
-                    &mut self.countdown,
+                    self.countdown,
                 );
+                self.countdown = countdown;
                 self.carry(report, title_exit)
             }
             control @ (Program::PressControl | Program::TrackControl | Program::PhaseControl) => {
