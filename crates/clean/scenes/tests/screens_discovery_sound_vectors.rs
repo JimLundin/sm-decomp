@@ -290,18 +290,16 @@ fn check_queues(bank: &EffectBank, vector: &Vector, offers: Vec<EffectOffer>) {
         assert_eq!(admitted.result, EffectDisposition::Joined, "{}", vector.id);
     }
     for group in SoundGroup::IN_TURN_ORDER {
-        let expected = vector
-            .queues
-            .get(&group)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
         let queued: Vec<CueId> = sender.state().senders[group]
             .queue
             .cues()
             .iter()
             .copied()
             .collect();
-        assert_eq!(queued, expected, "{}: {group:?} queue", vector.id);
+        match vector.queues.get(&group) {
+            Some(expected) => assert_eq!(&queued, expected, "{}: {group:?} queue", vector.id),
+            None => assert_eq!(queued, Vec::new(), "{}: {group:?} queue", vector.id),
+        }
     }
 }
 

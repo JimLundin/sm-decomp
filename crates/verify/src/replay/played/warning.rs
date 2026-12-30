@@ -391,7 +391,10 @@ impl Footprint {
     }
 
     fn loaded_art(&self, phase: ridley_warning_native::Phase) -> &[Range<usize>] {
-        self.sheets.get(..self.loaded(phase)).unwrap_or_default()
+        match self.sheets.get(..self.loaded(phase)) {
+            Some(loaded) => loaded,
+            None => &[],
+        }
     }
 
     const fn caption_heading(&self, phase: ridley_warning_native::Phase) -> Option<&Range<usize>> {

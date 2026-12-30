@@ -90,10 +90,12 @@ pub(crate) fn check_offers(
     };
     checks.compare("receipts", &expected, &receipts);
     for group in SoundGroup::IN_TURN_ORDER {
-        let expected_group = after.get(&group).cloned().unwrap_or_default();
         let actual = &sender.state().senders[group].queue;
         let field = format!("{group:?} queue");
-        checks.compare(&field, &expected_group, actual);
+        match after.get(&group) {
+            Some(expected_group) => checks.compare(&field, expected_group, actual),
+            None => checks.compare(&field, &CueQueue::default(), actual),
+        }
     }
     checks.failures
 }
