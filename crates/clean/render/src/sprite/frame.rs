@@ -92,7 +92,7 @@ pub fn frame(
     requests: &[SpriteDrawRequest],
 ) -> SpriteFrame {
     let mut used = SlotsUsed::NONE;
-    budget::begin_frame(&mut used);
+    used.begin_frame();
     let SpriteContribution {
         writes,
         outcomes,

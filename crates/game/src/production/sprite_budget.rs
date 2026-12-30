@@ -19,7 +19,7 @@ pub enum Refusal {
 
 impl NmiBatch {
     pub const fn restart_sprites(&mut self) {
-        render::budget::begin_frame(&mut self.sprites);
+        self.sprites.begin_frame();
     }
 
     #[must_use]

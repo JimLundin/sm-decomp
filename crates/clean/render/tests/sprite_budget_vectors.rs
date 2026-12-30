@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use render::budget::{
-    Draw, Drawn, Pieces, Placement, Rules, SlotsUsed, TableSize, begin_frame, draw, finish_frame,
+    Draw, Drawn, Pieces, Placement, Rules, SlotsUsed, TableSize, draw, finish_frame,
 };
 use serde::Deserialize;
 
@@ -192,7 +192,7 @@ fn run_refused_draw(rules: Rules, used: &mut SlotsUsed, request: Draw) -> Result
 fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), String> {
     match step {
         Step::Begin(_) => {
-            begin_frame(used);
+            used.begin_frame();
             Ok(())
         }
         Step::Draw {
