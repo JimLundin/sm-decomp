@@ -114,6 +114,12 @@ pub enum ShotConsumption {
     Consumed,
 }
 
+impl ShotConsumption {
+    pub const fn consume(&mut self) {
+        *self = Self::Consumed;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactShot {
     Free,

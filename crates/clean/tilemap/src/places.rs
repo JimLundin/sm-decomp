@@ -435,7 +435,7 @@ impl Room<'_> {
 }
 
 impl ScrollReaction {
-    const fn touch(&mut self) {
+    pub const fn touch(&mut self) {
         self.touched = Touched::Yes;
     }
 

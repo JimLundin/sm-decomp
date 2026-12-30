@@ -147,7 +147,7 @@ pub(crate) fn laid<const ACROSS: usize, const DOWN: usize>(
         y = y.saturating_add(1);
         row.iter().map(move |&look| {
             let cell = PictureCell { place, look };
-            place.x = place.x.saturating_add(1);
+            place = at(place.x.saturating_add(1), place.y);
             cell
         })
     })

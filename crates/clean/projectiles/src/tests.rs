@@ -3656,7 +3656,7 @@ fn missile_speed_and_position_wrap_together() -> Result<(), String> {
 
 #[test]
 fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
-    let mut state = empty_state();
+    let empty = empty_state();
     let initial_puff = ExhaustPuff {
         position: Pair { x: 0, y: 0 },
         appearance: PLUME,
@@ -3664,7 +3664,9 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
         next_frame: ClipFrame::at(1),
         remaining_hold: WrappingTimer(0),
     };
-    state.exhaust[0] = ExhaustSlot::Puff(initial_puff.clone());
+    let mut exhaust = empty.exhaust;
+    exhaust[0] = ExhaustSlot::Puff(initial_puff.clone());
+    let state = State { exhaust, ..empty };
     let mut restored = roundtrip(&state)?;
     let pictures = intro_pictures(
         &mut restored,

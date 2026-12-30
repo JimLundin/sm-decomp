@@ -150,6 +150,12 @@ pub enum Place {
     Running(RunningEffect),
 }
 
+impl Place {
+    pub const fn run(&mut self, effect: RunningEffect) {
+        *self = Self::Running(effect);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColourEffectsState {
     pub places: Vec<Place>,

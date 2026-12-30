@@ -798,7 +798,7 @@ impl<W: World> UpdatePass<'_, W> {
         };
         update(&mut pass, &mut next)?;
         let events = pass.events;
-        *state = next;
+        state.commit(next);
         *self.world = world;
         Ok(events)
     }
@@ -1029,7 +1029,7 @@ fn place_puff(
         .rev()
         .find(|position| matches!(position, ExhaustSlot::Free));
     if let (Some(offset), Some(free)) = (authored, vacant) {
-        *free = ExhaustSlot::Puff(ExhaustPuff {
+        free.hold(ExhaustPuff {
             position: offset.applied_to(centre),
             appearance,
             picture: None,
