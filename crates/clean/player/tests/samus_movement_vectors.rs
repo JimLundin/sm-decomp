@@ -5190,7 +5190,7 @@ mod spin_end_offers {
     use enum_map::EnumMap;
     use player::appearance::{
         Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
-        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Pace, Paces,
+        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
         PaletteOpportunity, PulseColours, update,
     };
     use player::pose::{Action, Gun, Sprite};
@@ -5490,10 +5490,6 @@ mod spin_end_offers {
                 suits: EnumMap::from_array(std::array::repeat(black)),
                 cinematic_grey: black,
             },
-            paces: Paces {
-                plain: Pace(Vec::new()),
-                boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
-            },
         };
         let frame = drawing_frame(figure, figure_after);
         let updated = update(
@@ -5534,7 +5530,6 @@ mod spin_end_offers {
 
     struct DrawingContent {
         colours: PulseColours,
-        paces: Paces,
     }
 
     impl AppearanceContent for DrawingContent {
@@ -5543,7 +5538,7 @@ mod spin_end_offers {
         }
 
         fn paces(&self) -> &Paces {
-            &self.paces
+            panic!("a drawing opportunity does no clip playback")
         }
 
         fn pulse_colours(&self) -> &PulseColours {

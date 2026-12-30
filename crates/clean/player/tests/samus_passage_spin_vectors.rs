@@ -7,11 +7,9 @@ use player::appearance::{
 };
 use player::equipment::Spin;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
-use render::RowColours;
 use serde::Deserialize;
 use sound::EffectOffer;
 use types::program::{self, Program};
-use types::suit::Suit;
 use types::{Facing, Item, Set, WholeEnergy};
 
 #[derive(Deserialize)]
@@ -125,7 +123,6 @@ struct ClipContent {
     figure: Figure,
     clip: Clip,
     paces: Paces,
-    colours: PulseColours,
 }
 
 impl AppearanceContent for ClipContent {
@@ -142,7 +139,7 @@ impl AppearanceContent for ClipContent {
     }
 
     fn pulse_colours(&self) -> &PulseColours {
-        &self.colours
+        panic!("passage spin does not use pulse colours")
     }
 }
 
@@ -172,16 +169,7 @@ fn spin_content(case: &Case, authored: &AuthoredClip, figure: Figure) -> ClipCon
             plain: Pace(Vec::new()),
             boosted: enum_map::EnumMap::from_fn(no_pace),
         },
-        colours: PulseColours {
-            hurt: RowColours::BLACK,
-            suits: enum_map::EnumMap::from_fn(no_colours),
-            cinematic_grey: RowColours::BLACK,
-        },
     }
-}
-
-const fn no_colours(_: Suit) -> RowColours {
-    RowColours::BLACK
 }
 
 fn held_state(case: &Case, figure: Figure) -> player::State {
