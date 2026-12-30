@@ -1,7 +1,7 @@
 use super::{BABIES, BANK, BODIES};
 use crate::actors::baby_sets;
 use crate::frames::FrameList;
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use actors::bosses::ridley::baby::{
     BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyProgram, BabyShow, BabySignal,
@@ -44,7 +44,7 @@ pub(super) fn pictures(rom: Lorom<'_>) -> Result<RidleyPictures, Refused> {
 }
 
 fn roar(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
-    let mut list = FrameList::new(Place::new(BANK, ROAR_START), 0, BANK);
+    let mut list = FrameList::new(RomAddress::new(BANK, ROAR_START), 0, BANK);
     list.expect_words(read, [FACE, ROAR_END])?;
     let first = show(read, &mut list, RoarPresence::Quiet)?.step();
     list.expect_words(read, [CUE_ROAR])?;
@@ -64,14 +64,14 @@ fn roar(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
 }
 
 fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
-    let mut list = FrameList::new(Place::new(BANK, TAKEOFF_START), 0, BANK);
+    let mut list = FrameList::new(RomAddress::new(BANK, TAKEOFF_START), 0, BANK);
     list.expect_words(read, [FACE, TAKEOFF_END])?;
     let first = show(read, &mut list, RoarPresence::Quiet)?.step();
     let hops = (0..2)
         .map(|_| hop(read, &mut list))
         .collect::<Result<Vec<[Step<PictureFamily>; 2]>, Refused>>()?;
     list.expect_words(read, [LIFT])?;
-    let lift_handler = Place::new(BANK, LIFT);
+    let lift_handler = RomAddress::new(BANK, LIFT);
     if read.operand(lift_handler, LOAD_IMMEDIATE)? != RUN_LIFT
         || read.operand(read.advance(lift_handler, 3)?, STORE_ABSOLUTE)? != ACTOR_ROUTINE
         || read.operand(read.advance(lift_handler, 9)?, STORE_ABSOLUTE)? != VERTICAL_SPEED
@@ -152,7 +152,7 @@ fn settled(
 
 pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {
     let read = Reader::new(rom, "Ceres held baby program");
-    let mut list = FrameList::new(Place::new(BANK, BABY_ENTRY), 0, BANK);
+    let mut list = FrameList::new(RomAddress::new(BANK, BABY_ENTRY), 0, BANK);
     let fidgets = (0..8)
         .map(|index| fidget(read, &mut list, index))
         .collect::<Result<Vec<Step<BabyFamily>>, Refused>>()?;

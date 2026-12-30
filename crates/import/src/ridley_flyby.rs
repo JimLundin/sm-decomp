@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::art::{AffineTileIndex, Colour};
 use data::assets::ridley_flyby::{
@@ -23,7 +23,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     let path = (0..PICTURES)
         .map(|picture| path_picture(read, picture))
         .collect::<Result<Vec<PathPicture>, Refused>>()?;
-    if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? == u16::MAX {
+    if read.word(read.advance(RomAddress::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)?
+        == u16::MAX
+    {
         Ok(())
     } else {
         Err(read.refused(Why::Layout))
@@ -46,11 +48,11 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
 
 fn path_picture(read: Reader<'_>, picture: usize) -> Result<PathPicture, Refused> {
     let offset = picture.saturating_mul(2);
-    let zoom = Some(read.word(read.advance(Place::new(BANK, ZOOM), offset)?)?)
+    let zoom = Some(read.word(read.advance(RomAddress::new(BANK, ZOOM), offset)?)?)
         .filter(|zoom| zoom <= &2048)
         .ok_or_else(|| read.refused(Why::Layout))?;
     let shift = |table| {
-        read.word(read.advance(Place::new(BANK, table), offset)?)
+        read.word(read.advance(RomAddress::new(BANK, table), offset)?)
             .map(u16::cast_signed)
     };
     Ok(PathPicture {
@@ -63,7 +65,7 @@ fn path_picture(read: Reader<'_>, picture: usize) -> Result<PathPicture, Refused
 }
 
 fn body_colours(read: Reader<'_>, set: usize) -> Result<[Colour; 15], Refused> {
-    read.colours(read.advance(Place::new(BANK, BODY), set.saturating_mul(32))?)
+    read.colours(read.advance(RomAddress::new(BANK, BODY), set.saturating_mul(32))?)
 }
 
 fn look_patches(
@@ -72,12 +74,12 @@ fn look_patches(
     writes: usize,
     look: usize,
 ) -> Result<Vec<MapPatch>, Refused> {
-    let pointer = read.word(read.advance(Place::new(BANK, table), look.saturating_mul(2))?)?;
+    let pointer = read.word(read.advance(RomAddress::new(BANK, table), look.saturating_mul(2))?)?;
     let patches = (0..writes)
         .map(|index| tiles(read, pointer, index.saturating_mul(DESCRIPTOR_BYTES)))
         .collect::<Result<Vec<MapPatch>, Refused>>()?;
     let end = read.advance(
-        Place::new(BANK, pointer),
+        RomAddress::new(BANK, pointer),
         writes.saturating_mul(DESCRIPTOR_BYTES),
     )?;
     match read.byte(end)? {
@@ -99,7 +101,8 @@ fn looks<const N: usize>(
 }
 
 fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<MapPatch, Refused> {
-    let bytes = read.array::<DESCRIPTOR_BYTES>(read.advance(Place::new(BANK, table), offset)?)?;
+    let bytes =
+        read.array::<DESCRIPTOR_BYTES>(read.advance(RomAddress::new(BANK, table), offset)?)?;
     let [
         0x80,
         low,

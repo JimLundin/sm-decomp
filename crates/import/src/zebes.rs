@@ -2,7 +2,7 @@ use std::num::NonZeroU16;
 
 use crate::art::{Depth, cell};
 use crate::frames::SheetBuilder;
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::art::{AffineTileIndex, Cell};
 use data::assets::zebes::{
@@ -17,7 +17,7 @@ const SCENE: u8 = 0x8b;
 const PALETTES: u8 = 0x8d;
 
 struct GraphicsWindow {
-    source: Place,
+    source: RomAddress,
     byte_count: usize,
 }
 
@@ -32,17 +32,17 @@ impl GraphicsWindow {
 }
 
 const SHIP_MAP_WINDOW: GraphicsWindow = GraphicsWindow {
-    source: Place::new(0x96, 0xfe69),
+    source: RomAddress::new(0x96, 0xfe69),
     byte_count: 0x600,
 };
 
 const TILE_SHEET_WINDOW: GraphicsWindow = GraphicsWindow {
-    source: Place::new(0x96, 0xec76),
+    source: RomAddress::new(0x96, 0xec76),
     byte_count: 0x4000,
 };
 
 const FLAT_MAP_WINDOW: GraphicsWindow = GraphicsWindow {
-    source: Place::new(0x97, 0x8adb),
+    source: RomAddress::new(0x97, 0x8adb),
     byte_count: 0x800,
 };
 
@@ -201,15 +201,24 @@ fn drawing_pages(read: Reader<'_>) -> Result<DrawingPages, Refused> {
             graphics: TileGraphicsRef(2),
         },
         ship_origin: PixelPoint {
-            x: read.operand(Place::new(SCENE, 0xc74a), 0xa9)?.cast_signed(),
-            y: read.operand(Place::new(SCENE, 0xc752), 0xa9)?.cast_signed(),
+            x: read
+                .operand(RomAddress::new(SCENE, 0xc74a), 0xa9)?
+                .cast_signed(),
+            y: read
+                .operand(RomAddress::new(SCENE, 0xc752), 0xa9)?
+                .cast_signed(),
         },
         sprite_graphics: SpriteGraphicsRef(1),
     })
 }
 
 fn caption_holds(read: Reader<'_>) -> Result<CaptionHolds, Refused> {
-    let caption_hold = |at| hold(read.record("Zebes caption holds"), Place::new(SCENE, at));
+    let caption_hold = |at| {
+        hold(
+            read.record("Zebes caption holds"),
+            RomAddress::new(SCENE, at),
+        )
+    };
     Ok(CaptionHolds {
         hidden_lead: caption_hold(0xccbb)?,
         english_lead: caption_hold(0xccc1)?,
@@ -265,7 +274,7 @@ fn picture(
     let SpritePictureRef(id) = source.picture;
     let record = format!("Zebes drawing {id}");
     let record_reader = read.record(&record);
-    let operand = |offset| record_reader.operand(Place::new(SCENE, offset), 0xa9);
+    let operand = |offset| record_reader.operand(RomAddress::new(SCENE, offset), 0xa9);
     let anchor = PixelPoint {
         x: operand(source.initializer)?.cast_signed(),
         y: operand(source.initializer.wrapping_add(6))?.cast_signed(),
@@ -274,7 +283,10 @@ fn picture(
     if palette & !0x0e00 != 0 {
         Err(record_reader.refused(Why::Layout))
     } else {
-        let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, source.list))?);
+        let address = RomAddress::new(
+            0x8c,
+            record_reader.word(RomAddress::new(SCENE, source.list))?,
+        );
         let sprite = sheet.drawing(record_reader, address)?;
         let drawing = sheet
             .get(sprite)
@@ -310,7 +322,7 @@ const CAPTION_SHAPE: EffectShape = EffectShape {
 
 fn terminal_step(
     read: Reader<'_>,
-    cursor: Place,
+    cursor: RomAddress,
     start: u16,
     end: Ending,
 ) -> Result<Step<clip::Clip<Vec<Colour>>>, Refused> {
@@ -335,7 +347,7 @@ fn terminal_step(
 
 struct EffectRows {
     steps: Vec<Step<clip::Clip<Vec<Colour>>>>,
-    cursor: Place,
+    cursor: RomAddress,
 }
 
 impl EffectRows {
@@ -380,8 +392,8 @@ fn effect(
     }: EffectShape,
     end: Ending,
 ) -> Result<ColourEffect, Refused> {
-    let list = read.word(Place::new(PALETTES, definition.wrapping_add(2)))?;
-    let at = Place::new(PALETTES, list);
+    let list = read.word(RomAddress::new(PALETTES, definition.wrapping_add(2)))?;
+    let at = RomAddress::new(PALETTES, list);
     let first_word = read.word(read.advance(at, 2)?)?;
     let first_colour = u8::try_from(first_word / 2).map_err(|_| read.refused(Why::Layout))?;
     if read.word(at)? != 0xc655 || first_word % 2 != 0 {
@@ -391,7 +403,7 @@ fn effect(
     }?;
     let header_end = read.advance(at, 4)?;
     let first_row = if read.word(header_end)? == 0xc61e {
-        Place::new(PALETTES, read.word(read.advance(header_end, 2)?)?)
+        RomAddress::new(PALETTES, read.word(read.advance(header_end, 2)?)?)
     } else {
         header_end
     };
@@ -419,7 +431,7 @@ fn flat_map(read: Reader<'_>) -> Result<Vec<Cell>, Refused> {
         .collect())
 }
 
-fn hold(read: Reader<'_>, at: Place) -> Result<NonZeroU16, Refused> {
+fn hold(read: Reader<'_>, at: RomAddress) -> Result<NonZeroU16, Refused> {
     NonZeroU16::new(read.word(at)?).ok_or_else(|| read.refused(Why::Range))
 }
 

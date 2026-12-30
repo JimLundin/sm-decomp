@@ -1,6 +1,6 @@
 use crate::art::{Depth, sheet};
 use crate::frames::{Entry, FrameList, SheetBuilder};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
 use data::assets::art::{AffineTileIndex, TileSheet};
@@ -15,6 +15,14 @@ use types::program::{Frames, Program, Step, StepIndex, Times};
 
 const SCENE: u8 = 0x8b;
 const ART_BANK: u8 = 0x8c;
+
+fn scene_lda(read: Reader<'_>, at: u16) -> Result<u16, Refused> {
+    read.operand(RomAddress::new(SCENE, at), 0xa9)
+}
+
+fn scene_word(read: Reader<'_>, at: u16) -> Result<u16, Refused> {
+    read.word(RomAddress::new(SCENE, at))
+}
 
 fn colour_group(read: Reader<'_>, name: &str, value: u16) -> Result<PictureColours, Refused> {
     if value & !0x0e00 != 0 {
@@ -46,7 +54,9 @@ struct Drawings<'a> {
 impl Drawings<'_> {
     fn drawing(&mut self, name: String, pointer: u16) -> Result<SpriteDrawing, Refused> {
         let read = self.read.record(&name);
-        let id = self.sheet.drawing(read, Place::new(ART_BANK, pointer))?;
+        let id = self
+            .sheet
+            .drawing(read, RomAddress::new(ART_BANK, pointer))?;
         let drawing = self
             .sheet
             .get(id)
@@ -61,8 +71,8 @@ impl Drawings<'_> {
     fn asteroid(&mut self, name: &str, source: AsteroidSource) -> Result<AsteroidContent, Refused> {
         let AsteroidSource { init, speed, list } = source;
         let read = self.read.record(name);
-        let init_place = Place::new(SCENE, init);
-        let list_place = Place::new(SCENE, list);
+        let init_place = RomAddress::new(SCENE, init);
+        let list_place = RomAddress::new(SCENE, list);
         Ok(AsteroidContent {
             start: Pair {
                 x: read.operand(init_place, 0xa9)?.cast_signed(),
@@ -70,7 +80,9 @@ impl Drawings<'_> {
                     .operand(read.advance(init_place, 6)?, 0xa9)?
                     .cast_signed(),
             },
-            speed: Wrapping(u32::from(read.operand(Place::new(SCENE, speed), 0x69)?)),
+            speed: Wrapping(u32::from(
+                read.operand(RomAddress::new(SCENE, speed), 0x69)?,
+            )),
             drawing: self.drawing(name.to_owned(), read.word(read.advance(list_place, 2)?)?)?,
         })
     }
@@ -91,12 +103,12 @@ impl BurstPasses {
 }
 
 struct BurstHead {
-    first: Place,
+    first: RomAddress,
     passes: BurstPasses,
 }
 
 impl BurstHead {
-    fn read(read: Reader<'_>, at: Place) -> Result<Self, Refused> {
+    fn read(read: Reader<'_>, at: RomAddress) -> Result<Self, Refused> {
         if read.word(at)? == 0x94d6 {
             let first = read.advance(at, 4)?;
             let passes = positive(read, read.word(read.advance(at, 2)?)?)?;
@@ -162,7 +174,7 @@ fn track(
 ) -> Result<BurstTrack, Refused> {
     let record = format!("station burst track {name}");
     let read = art.read.record(&record);
-    let head = BurstHead::read(read, Place::new(SCENE, list))?;
+    let head = BurstHead::read(read, RomAddress::new(SCENE, list))?;
     let mut frames = FrameList::new(head.first, 0, ART_BANK);
     let shown = std::iter::repeat(())
         .scan(&mut frames, |cursor, ()| next_frame(read, cursor))
@@ -191,7 +203,11 @@ fn track(
     BurstTrack::new(Program(steps), colours.clone()).map_err(|_| read.refused(Why::Layout))
 }
 
-fn track_end(read: Reader<'_>, head: &BurstHead, location: Place) -> Result<Place, Refused> {
+fn track_end(
+    read: Reader<'_>,
+    head: &BurstHead,
+    location: RomAddress,
+) -> Result<RomAddress, Refused> {
     match &head.passes {
         BurstPasses::Once => Ok(location),
         BurstPasses::Repeat(_) => {
@@ -237,12 +253,12 @@ fn sky(
 ) -> Result<SkyContent, Refused> {
     let backdrop = BackdropContent {
         place: Pair {
-            x: read.operand(Place::new(SCENE, 0xbfa5), 0xa9)?.cast_signed(),
-            y: read.operand(Place::new(SCENE, 0xbfb9), 0xa9)?.cast_signed(),
+            x: scene_lda(read, 0xbfa5)?.cast_signed(),
+            y: scene_lda(read, 0xbfb9)?.cast_signed(),
         },
         drawings: EnumMap::from_array([
-            art.drawing("space-first".into(), read.word(Place::new(SCENE, 0xcc5d))?)?,
-            art.drawing("space-second".into(), read.word(Place::new(SCENE, 0xcc59))?)?,
+            art.drawing("space-first".into(), scene_word(read, 0xcc5d)?)?,
+            art.drawing("space-second".into(), scene_word(read, 0xcc59)?)?,
         ]),
     };
     let large = art.asteroid(
@@ -298,8 +314,8 @@ fn explosion_scene(
         ship_front: MapDrawing("ship-front".into()),
         empty_drawing: MapDrawing("empty".into()),
         pivot: Pair {
-            x: read.operand(Place::new(SCENE, 0xc23a), 0xa9)?.cast_signed(),
-            y: read.operand(Place::new(SCENE, 0xc242), 0xa9)?.cast_signed(),
+            x: scene_lda(read, 0xc23a)?.cast_signed(),
+            y: scene_lda(read, 0xc242)?.cast_signed(),
         },
         sky,
         tracks,
@@ -316,12 +332,12 @@ fn drawings(read: Reader<'_>) -> Drawings<'_> {
 fn station_palette(read: Reader<'_>) -> Result<Palette, Refused> {
     Ok(Palette(
         read.record("station palette")
-            .colours(Place::new(ART_BANK, 0xe5e9))?,
+            .colours(RomAddress::new(ART_BANK, 0xe5e9))?,
     ))
 }
 
 fn plane_sheet(read: Reader<'_>) -> Result<TileSheet, Refused> {
-    let plane_bytes = read.decompressed(Place::new(0x95, 0xa82f))?;
+    let plane_bytes = read.decompressed(RomAddress::new(0x95, 0xa82f))?;
     plane_bytes
         .get(..0x4000)
         .and_then(|bytes| sheet(bytes, Depth::Eight))
@@ -338,9 +354,9 @@ fn sprite_sheet(read: Reader<'_>, sprite_tiles: &[u8]) -> Result<TileSheet, Refu
 }
 
 fn sprite_bytes(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
-    let mut sprite_tiles = read.decompressed(Place::new(0x96, 0xd10a))?;
+    let mut sprite_tiles = read.decompressed(RomAddress::new(0x96, 0xd10a))?;
     sprite_tiles.truncate(0x4000);
-    let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00)?;
+    let common = read.bytes(RomAddress::new(0x9a, 0xd200), 0x1a00)?;
     sprite_tiles
         .get_mut(..common.len())
         .ok_or_else(|| read.refused(Why::Layout))?
@@ -351,17 +367,13 @@ fn sprite_bytes(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
 pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let read = Reader::new(rom, "station explosion");
     let mut art = drawings(read);
-    let sky_colours = colour_group(read, "sky", read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?;
-    let burst_colours = colour_group(
-        read,
-        "bursts",
-        read.operand(Place::new(SCENE, 0xc464), 0xa9)?,
-    )?;
+    let sky_colours = colour_group(read, "sky", scene_lda(read, 0xbfbf)?)?;
+    let burst_colours = colour_group(read, "bursts", scene_lda(read, 0xc464)?)?;
     let sky = sky(read, &mut art, sky_colours)?;
     let tracks = burst_tracks(&mut art, &burst_colours)?;
     let light = crate::zebes::navigation_light(rom)?;
     let scene = explosion_scene(read, light.reference, sky, tracks)?;
-    let maps = read.decompressed(Place::new(0x96, 0xfe69))?;
+    let maps = read.decompressed(RomAddress::new(0x96, 0xfe69))?;
     let region = |range: std::ops::Range<usize>| {
         maps.get(range)
             .map(|cells| cells.iter().copied().map(AffineTileIndex).collect())
@@ -369,7 +381,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     };
     let station_map = StationMap {
         drawing: region(0x600..0xc00)?,
-        outside: AffineTileIndex(read.byte(Place::new(0x8b, 0xc1b8))?),
+        outside: AffineTileIndex(read.byte(RomAddress::new(0x8b, 0xc1b8))?),
     };
     let sprite_tiles = sprite_bytes(read)?;
     let plane_tiles = plane_sheet(read)?;

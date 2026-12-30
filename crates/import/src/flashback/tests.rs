@@ -1,6 +1,6 @@
 use super::{
-    BRAIN, LARGE, Lorom, PROGRAM_BANK, Place, RETURN, RING, Refused, RingLook, RingMotion, SMALL,
-    Scene, Step, StepIndex, Why, load,
+    BRAIN, LARGE, Lorom, PROGRAM_BANK, RETURN, RING, Refused, RingLook, RingMotion, RomAddress,
+    SMALL, Scene, Step, StepIndex, Why, load,
 };
 use crate::rom::{TestPatch, patched_image};
 
@@ -21,7 +21,10 @@ fn ring_motion(step: Option<&Step<types::program::clip::Clip<RingLook>>>) -> Opt
 fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
     let changed = patched_image(
         rom,
-        &[TestPatch::words(Place::new(PROGRAM_BANK, at), &[value])],
+        &[TestPatch::words(
+            RomAddress::new(PROGRAM_BANK, at),
+            &[value],
+        )],
     );
     load(Lorom::new(&changed))
 }

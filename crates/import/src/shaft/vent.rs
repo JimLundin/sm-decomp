@@ -1,6 +1,6 @@
 use crate::figure::ContactFamily;
 use crate::frames::FrameList;
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use actors::population::rules::Rules;
 use actors::vent::VentContent;
@@ -12,9 +12,9 @@ use enum_map::EnumMap;
 
 const BANK: u8 = 0xa6;
 const FIGURE_BYTES: usize = 10;
-const LIST_TABLE: Place = Place::new(BANK, 0xeff5);
-const ACTOR_TABLE: Place = Place::new(BANK, 0xf001);
-const PLACED: Place = Place::new(0xa0, 0x804f);
+const LIST_TABLE: RomAddress = RomAddress::new(BANK, 0xeff5);
+const ACTOR_TABLE: RomAddress = RomAddress::new(BANK, 0xf001);
+const PLACED: RomAddress = RomAddress::new(0xa0, 0x804f);
 
 const fn picture_start(facing: VentFacing) -> u16 {
     match facing {
@@ -59,7 +59,7 @@ fn visible(
     start: u16,
     facing: VentFacing,
 ) -> Result<[VentShow; PUFF_FIGURES], Refused> {
-    let at = Place::new(BANK, start);
+    let at = RomAddress::new(BANK, start);
     let first_picture = read.advance(at, 0x14)?.offset;
     let rest = read.advance(at, 0x0c)?.offset;
     let hidden_look = picture_start(facing);
@@ -113,7 +113,7 @@ fn vent_show(
 
 fn puff_figure(
     read: Reader<'_>,
-    first: Place,
+    first: RomAddress,
     index: usize,
     puffs: &mut ContactFamily,
 ) -> Result<SpriteFigure, Refused> {
@@ -129,7 +129,7 @@ fn puff_figures(
     facing: VentFacing,
     puffs: &mut ContactFamily,
 ) -> Result<[SpriteFigure; PUFF_FIGURES], Refused> {
-    let first = Place::new(BANK, picture_start(facing));
+    let first = RomAddress::new(BANK, picture_start(facing));
     let figures = (0..PUFF_FIGURES)
         .map(|index| puff_figure(read, first, index, puffs))
         .collect::<Result<Vec<SpriteFigure>, Refused>>()?;
@@ -152,7 +152,7 @@ pub(super) fn figures(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
 
 fn figure(
     read: Reader<'_>,
-    at: Place,
+    at: RomAddress,
     family: &mut ContactFamily,
 ) -> Result<SpriteFigure, Refused> {
     if read.byte(at)? == 1 {

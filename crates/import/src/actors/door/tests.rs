@@ -1,7 +1,8 @@
 use super::{
     BANK, BORROW, DoorList, DoorShow, DoorVariant, FIRST, Figure, FigureLook, GOTO, HIDE, IF_ALIVE,
-    LEFT_CLOSED_FIGURE, Lorom, PASSABLE, Phase, Place, Presentation, QUARTERS, RELEASE,
-    RIGHT_CLOSED_ENTRY, Reader, RidleyDraw, SOLID, Side, Solidity, VISIBLE, Visibility, Why,
+    LEFT_CLOSED_FIGURE, Lorom, PASSABLE, Phase, Presentation, QUARTERS, RELEASE,
+    RIGHT_CLOSED_ENTRY, Reader, RidleyDraw, RomAddress, SOLID, Side, Solidity, VISIBLE, Visibility,
+    Why,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image};
 
@@ -58,7 +59,7 @@ fn authored_door_shows_keep_their_canonical_layout() {
 
 #[test]
 fn the_boss_lock_rejects_a_return_to_the_show_operand() {
-    let at = Place::new(BANK, FIRST);
+    let at = RomAddress::new(BANK, FIRST);
     let lock = at.advance(0x24).unwrap();
     let words: Vec<u16> = [PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE]
         .into_iter()
@@ -74,7 +75,7 @@ fn the_boss_lock_rejects_a_return_to_the_show_operand() {
     let image = blank_image(
         Rom::SIZE,
         &[
-            TestPatch::words(Place::new(BANK, LEFT_CLOSED_FIGURE), &[1]),
+            TestPatch::words(RomAddress::new(BANK, LEFT_CLOSED_FIGURE), &[1]),
             TestPatch::words(at, &words),
         ],
     );

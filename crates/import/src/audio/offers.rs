@@ -1,6 +1,6 @@
 mod sources;
 
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::{Lorom, address_from_long};
 use data::assets::audio::{
     CueAlias, CueAllowance, CueId, EffectBank, EffectBankRow, EffectOccasion, EffectOffer,
@@ -187,7 +187,7 @@ fn block_allowance(
         Err(read.refused(Why::Layout))
     }?;
     for &script in scripts {
-        let at = Place::new(BLOCK_BANK, script);
+        let at = RomAddress::new(BLOCK_BANK, script);
         if read.word(at)? != opcode || block_number(read, at)? != alias.byte {
             Err(read.refused(Why::Unknown))
         } else {
@@ -229,7 +229,7 @@ struct Enqueue {
 const ALLOWANCE_ENTRIES: [u16; 5] = [0, 0x0a, 0x14, 0x1e, 0x28];
 const ALLOWANCE_LOAD: usize = 6;
 
-fn read_enqueue(read: Reader<'_>, at: Place) -> Result<Enqueue, Refused> {
+fn read_enqueue(read: Reader<'_>, at: RomAddress) -> Result<Enqueue, Refused> {
     let [opcode, low, high, bank] = read.array(at)?;
     if opcode == CALL_LONG && bank == QUEUE_BANK {
         Ok(())
@@ -251,12 +251,12 @@ fn read_enqueue(read: Reader<'_>, at: Place) -> Result<Enqueue, Refused> {
     Ok(Enqueue { group, allowance })
 }
 
-fn before(read: Reader<'_>, at: Place, bytes: u16) -> Result<Place, Refused> {
+fn before(read: Reader<'_>, at: RomAddress, bytes: u16) -> Result<RomAddress, Refused> {
     let offset = at
         .offset
         .checked_sub(bytes)
         .ok_or_else(|| read.refused(Why::Outside))?;
-    Ok(Place::new(at.bank, offset))
+    Ok(RomAddress::new(at.bank, offset))
 }
 
 fn read_call(
@@ -284,7 +284,7 @@ fn read_call(
             } else {
                 Err(read.refused(Why::Unknown))
             }?;
-            read.word(Place::new(bank, table))?
+            read.word(RomAddress::new(bank, table))?
         }
     };
     let Enqueue { group, allowance } = read_enqueue(read, call)?;
@@ -321,7 +321,7 @@ const LAST_BLOCK_SOUND: u16 = 0x8c85;
 const BLOCK_SOUND_STRIDE: u16 = 9;
 
 fn block_dispatch(read: Reader<'_>, opcode: u16) -> Result<Enqueue, Refused> {
-    let wrapper = Place::new(BLOCK_BANK, opcode);
+    let wrapper = RomAddress::new(BLOCK_BANK, opcode);
     if read.operand(wrapper, LOAD_INDEXED_Y)? != 0 {
         Err(read.refused(Why::Unknown))
     } else {
@@ -329,13 +329,13 @@ fn block_dispatch(read: Reader<'_>, opcode: u16) -> Result<Enqueue, Refused> {
     }
 }
 
-fn block_number(read: Reader<'_>, at: Place) -> Result<u8, Refused> {
+fn block_number(read: Reader<'_>, at: RomAddress) -> Result<u8, Refused> {
     read.byte(read.advance(at, 2)?)
 }
 
 pub(crate) fn block_offer(
     read: Reader<'_>,
-    at: Place,
+    at: RomAddress,
     opcode: u16,
 ) -> Result<Option<EffectOffer>, Refused> {
     if (FIRST_BLOCK_SOUND..=LAST_BLOCK_SOUND).contains(&opcode)
@@ -349,7 +349,11 @@ pub(crate) fn block_offer(
     }
 }
 
-fn bound_block_offer(read: Reader<'_>, at: Place, opcode: u16) -> Result<EffectOffer, Refused> {
+fn bound_block_offer(
+    read: Reader<'_>,
+    at: RomAddress,
+    opcode: u16,
+) -> Result<EffectOffer, Refused> {
     let Enqueue { group, .. } = block_dispatch(read, opcode)?;
     let byte = block_number(read, at)?;
     let cue = cue_for_native(group, byte).ok_or_else(|| read.refused(Why::Unknown))?;

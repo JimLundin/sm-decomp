@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use actors::population::contact::{
     FigureContactReactions, FigureShotReaction, FigureTouchReaction,
 };
@@ -23,7 +23,7 @@ impl ContactFamily {
     pub(crate) fn part(
         &mut self,
         read: Reader<'_>,
-        map: Place,
+        map: RomAddress,
         index: usize,
     ) -> Result<PlacedFigure, Refused> {
         let at = read.advance(map, index.saturating_mul(PART_BYTES).saturating_add(2))?;
@@ -33,7 +33,7 @@ impl ContactFamily {
             x: x.cast_signed(),
             y: y.cast_signed(),
         };
-        let art = Place::new(at.bank, pieces);
+        let art = RomAddress::new(at.bank, pieces);
         let sprites = read.spritemap(art)?;
         in_bank(
             read,
@@ -41,14 +41,18 @@ impl ContactFamily {
             sprites.entries.len(),
             crate::spritemap::ENTRY_BYTES,
         )?;
-        let hitboxes = self.boxes(read, Place::new(at.bank, boxes))?;
+        let hitboxes = self.boxes(read, RomAddress::new(at.bank, boxes))?;
         Ok(PlacedFigure {
             offset,
             figure: actor_figure(read, &sprites, hitboxes)?,
         })
     }
 
-    fn boxes(&mut self, read: Reader<'_>, at: Place) -> Result<Vec<ContactBoxOffsets>, Refused> {
+    fn boxes(
+        &mut self,
+        read: Reader<'_>,
+        at: RomAddress,
+    ) -> Result<Vec<ContactBoxOffsets>, Refused> {
         let count = usize::from(read.word(at)?);
         in_bank(read, at, count, BOX_BYTES)?;
         (0..count).map(|i| self.contact_box(read, at, i)).collect()
@@ -57,7 +61,7 @@ impl ContactFamily {
     fn contact_box(
         &mut self,
         read: Reader<'_>,
-        at: Place,
+        at: RomAddress,
         i: usize,
     ) -> Result<ContactBoxOffsets, Refused> {
         let row = read.advance(at, i.saturating_mul(BOX_BYTES).saturating_add(2))?;
@@ -81,7 +85,7 @@ impl ContactFamily {
     }
 }
 
-fn in_bank(read: Reader<'_>, at: Place, count: usize, width: usize) -> Result<(), Refused> {
+fn in_bank(read: Reader<'_>, at: RomAddress, count: usize, width: usize) -> Result<(), Refused> {
     let _ = read.advance(at, count.saturating_mul(width).saturating_add(1))?;
     Ok(())
 }

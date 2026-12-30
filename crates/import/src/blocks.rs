@@ -9,7 +9,7 @@ use tilemap::block_program::{
 use types::program::{Frames, Program, Step};
 use types::room_cell::{Inside, ReactsTo, StandInWay};
 
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 
 const PLM_BANK: u8 = 0x84;
@@ -320,8 +320,8 @@ const fn word_after(at: u16) -> u16 {
 }
 
 impl PatternCursor {
-    const fn place(&self) -> Place {
-        Place::new(PLM_BANK, self.at)
+    const fn place(&self) -> RomAddress {
+        RomAddress::new(PLM_BANK, self.at)
     }
 
     const fn step_word(&mut self) {
@@ -432,7 +432,7 @@ fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
 
 fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<Frames, Refused> {
     match source {
-        Some(at) => content_frames(read.word(Place::new(PLM_BANK, at))?)
+        Some(at) => content_frames(read.word(RomAddress::new(PLM_BANK, at))?)
             .ok_or_else(|| read.refused(Why::Range)),
         None => Ok(Frames::ONE),
     }
@@ -457,13 +457,13 @@ enum Instruction {
     End,
 }
 
-fn read_next_word(read: Reader<'_>, location: Place) -> Result<u16, Refused> {
+fn read_next_word(read: Reader<'_>, location: RomAddress) -> Result<u16, Refused> {
     let types::bounded::Sum { value, carry: _ } = types::bounded::add_words(location.offset, 2);
-    read.word(Place::new(location.bank, value.get()))
+    read.word(RomAddress::new(location.bank, value.get()))
 }
 
 impl Instruction {
-    fn read(read: Reader<'_>, location: Place) -> Result<Self, Refused> {
+    fn read(read: Reader<'_>, location: RomAddress) -> Result<Self, Refused> {
         let word = read.word(location)?;
         match word {
             op::GO_TO => read_next_word(read, location).map(Self::Jump),
@@ -471,7 +471,7 @@ impl Instruction {
         }
     }
 
-    fn after_jump(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+    fn after_jump(read: Reader<'_>, location: RomAddress, word: u16) -> Result<Self, Refused> {
         match crate::audio::block_offer(read, location, word)? {
             Some(offer) => Ok(Self::Advance {
                 step: Step::Signal(offer),
@@ -481,7 +481,7 @@ impl Instruction {
         }
     }
 
-    fn after_signal(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+    fn after_signal(read: Reader<'_>, location: RomAddress, word: u16) -> Result<Self, Refused> {
         if op::REGROW.contains(&word) {
             Ok(Self::Advance {
                 step: Step::Family(OwnStep::Regrow),
@@ -492,7 +492,7 @@ impl Instruction {
         }
     }
 
-    fn after_regrow(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+    fn after_regrow(read: Reader<'_>, location: RomAddress, word: u16) -> Result<Self, Refused> {
         match word {
             op::END => Ok(Self::End),
             0..INSTRUCTION => Self::show(read, location, word),
@@ -500,7 +500,7 @@ impl Instruction {
         }
     }
 
-    fn show(read: Reader<'_>, location: Place, word: u16) -> Result<Self, Refused> {
+    fn show(read: Reader<'_>, location: RomAddress, word: u16) -> Result<Self, Refused> {
         let hold = content_frames(word).ok_or_else(|| read.refused(Why::Range))?;
         let draw = read_next_word(read, location)?;
         Ok(Self::Advance {
@@ -545,7 +545,7 @@ impl ScriptWalk {
         } else {
             self.seen.push(cursor);
             self.leading.push(cursor);
-            Instruction::read(read, Place::new(PLM_BANK, cursor))
+            Instruction::read(read, RomAddress::new(PLM_BANK, cursor))
         }
     }
 
@@ -587,7 +587,7 @@ fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
 }
 
 fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
-    read_next_word(read, Place::new(PLM_BANK, plm))
+    read_next_word(read, RomAddress::new(PLM_BANK, plm))
 }
 
 #[derive(Clone, Copy)]
@@ -604,7 +604,7 @@ fn by_bts(
     areas: BtsTable,
     area: u16,
 ) -> Result<[Option<u16>; BTS_KEY_COUNT], Refused> {
-    let area_table = read.word(Place::new(
+    let area_table = read.word(RomAddress::new(
         COLLISION_BANK,
         areas.address.wrapping_add(area.wrapping_mul(2)),
     ))?;
@@ -631,7 +631,7 @@ fn bts_plm(
     };
     let index = bts & !AREA_TABLE;
     if index < table.entries {
-        read.word(Place::new(
+        read.word(RomAddress::new(
             COLLISION_BANK,
             table.address.wrapping_add(u16::from(index).wrapping_mul(2)),
         ))
@@ -769,7 +769,7 @@ fn inside_kind(kind: u16) -> Inside {
 }
 
 fn bombable(read: Reader<'_>, places: &Places, index: u16) -> Result<Mark, Refused> {
-    let plm = read.word(Place::new(
+    let plm = read.word(RomAddress::new(
         COLLISION_BANK,
         table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
     ))?;
@@ -901,7 +901,7 @@ impl EntryScripts {
 fn entry_whole_look(read: Reader<'_>, entry: &Entry) -> Result<Option<Picture>, Refused> {
     match entry.setup.whole_look {
         Some(at) => Some(
-            whole_look(read.word(Place::new(PLM_BANK, at))?)
+            whole_look(read.word(RomAddress::new(PLM_BANK, at))?)
                 .ok_or_else(|| read.refused(Why::Layout)),
         )
         .transpose(),

@@ -1,10 +1,10 @@
 use crate::frames::{FrameList, SheetBuilder};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::room_effects::{Picture, ShaftBurst};
 
-const SMALL_EXPLOSION: Place = Place::new(0x86, 0xe138);
-const SMOKE: Place = Place::new(0x86, 0xe1ea);
+const SMALL_EXPLOSION: RomAddress = RomAddress::new(0x86, 0xe138);
+const SMOKE: RomAddress = RomAddress::new(0x86, 0xe1ea);
 const SPRITEMAP_BANK: u8 = 0x8d;
 const DELETE: u16 = 0x8154;
 
@@ -38,7 +38,7 @@ fn picture(
 
 fn finite_clip<const N: usize>(
     read: Reader<'_>,
-    start: Place,
+    start: RomAddress,
     sheet: &mut SheetBuilder,
 ) -> Result<[Picture; N], Refused> {
     let mut list = FrameList::new(start, 0, SPRITEMAP_BANK);

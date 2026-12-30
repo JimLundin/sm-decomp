@@ -1,5 +1,5 @@
 use crate::frames::FrameList;
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
@@ -15,7 +15,7 @@ use types::program::{Frames, Program, Step, StepIndex};
 pub(crate) const LEFT_CLOSED_FIGURE: u16 = 0xf95f;
 
 const BANK: u8 = 0xa6;
-const TABLE: Place = Place::new(BANK, 0xf52c);
+const TABLE: RomAddress = RomAddress::new(BANK, 0xf52c);
 const FIRST: u16 = 0xf53a;
 const OVERLAY: u16 = 0xf610;
 const SHAFT: u16 = 0xf61a;
@@ -128,14 +128,14 @@ impl DoorList<'_> {
     const fn new(read: Reader<'_>, first: u16) -> DoorList<'_> {
         DoorList {
             read,
-            source: FrameList::new(Place::new(BANK, first), 0, BANK),
+            source: FrameList::new(RomAddress::new(BANK, first), 0, BANK),
             labels: BTreeMap::new(),
             rows: Vec::new(),
         }
     }
 
     const fn start_shaft(&mut self) {
-        self.source = FrameList::new(Place::new(BANK, SHAFT), 0, BANK);
+        self.source = FrameList::new(RomAddress::new(BANK, SHAFT), 0, BANK);
     }
 
     fn expect_offset(&self, actual: u16, expected: u16) -> Result<(), Refused> {
@@ -403,7 +403,7 @@ fn figure_key(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused>
 
 fn empty_figure(read: Reader<'_>, pointer: u16) -> Result<Option<Figure>, Refused> {
     match pointer {
-        0x804d => match read.word(Place::new(0xa0, pointer))? {
+        0x804d => match read.word(RomAddress::new(0xa0, pointer))? {
             0 => Ok(None),
             _ => Err(read.refused(Why::Layout)),
         },
@@ -431,7 +431,7 @@ const fn figure_look(pointer: u16) -> Option<Figure> {
 }
 
 fn checked_figure(read: Reader<'_>, pointer: u16, figure: Figure) -> Result<Figure, Refused> {
-    let place = Place::new(BANK, pointer);
+    let place = RomAddress::new(BANK, pointer);
     let count = usize::from(read.word(place)?);
     if (1..=32).contains(&count) {
         Ok(())
