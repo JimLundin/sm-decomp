@@ -13,7 +13,7 @@ impl PlayingIntro {
     pub fn resume_at(
         &mut self,
         scene: State,
-        room: crate::production::played::intro_rooms::State<Box<projectiles::State>>,
+        room: crate::production::played::intro_rooms::State,
         missiles: u16,
     ) {
         self.scene = scene;

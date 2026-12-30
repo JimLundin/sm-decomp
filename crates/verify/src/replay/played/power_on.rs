@@ -1162,9 +1162,7 @@ impl Run<'_> {
     }
 }
 
-fn is_fight_pending(
-    rooms: Option<&game::production::played::intro_rooms::State<Box<projectiles::State>>>,
-) -> bool {
+fn is_fight_pending(rooms: Option<&game::production::played::intro_rooms::State>) -> bool {
     matches!(rooms, Some(room)
         if room.is_pending() && room.active() == Some(game::production::played::intro_rooms::RoomStart::Fight))
 }

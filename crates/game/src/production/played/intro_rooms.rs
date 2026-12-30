@@ -92,10 +92,10 @@ const STANDING_LEFT: Pose = Pose {
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct Actor<Shots> {
+pub struct Actor {
     pub samus: player::State,
     pub health: player::health::State,
-    pub shots: Shots,
+    pub shots: Box<projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
     pub turns: player::intro_turns::IntroTurnsState,
 }
@@ -116,7 +116,37 @@ const fn room_actor(
     }
 }
 
-impl<Shots> Actor<Shots> {
+struct ActorParts<'a> {
+    samus: &'a mut player::State,
+    health: &'a mut player::health::State,
+    carry: &'a mut ActorCarry,
+    turns: &'a mut IntroTurnsState,
+}
+
+fn recorded_item_controls(
+    carry: &ActorCarry,
+    samus: &player::State,
+    decision: ItemControls,
+    stock: StockAtStart,
+) -> ItemControlOutcome {
+    carry
+        .selection
+        .run_item_controls(
+            decision,
+            ItemControlInputs {
+                controls: Controls {
+                    select: SelectButton::NotPressed,
+                    cancel: CancelButton::NotPressed,
+                    facing: samus.movement.pose.facing,
+                },
+                moved_by: MovedBy::Demo,
+                stock,
+            },
+        )
+        .outcome
+}
+
+impl ActorParts<'_> {
     fn record_demo_turn(&mut self, report: &player::PlayerReport, pad: DemoPad) {
         self.turns.resolve_choice(
             report
@@ -132,22 +162,22 @@ impl<Shots> Actor<Shots> {
         self.carry.hold_demo(pad);
     }
     const fn room_actor(&self) -> IntroActor {
-        room_actor(self.samus.movement.position, &self.turns, &self.carry)
+        room_actor(self.samus.movement.position, self.turns, self.carry)
     }
 
     const fn enter_room(&mut self, placed: &IntroActor, standing: Pose, selection: Selection) {
         self.samus.movement.place_at(placed.centre);
         self.turns.start_room(standing, placed.previous);
-        self.carry = ActorCarry {
+        self.carry.enter_room(ActorCarry {
             selection,
             demo: DemoPad {
                 held: placed.pad.held,
                 pressed: placed.pad.pressed,
             },
-        };
+        });
     }
 
-    pub(super) fn enter_turn(
+    fn enter_turn(
         &mut self,
         phase: ScenePhase,
         content: &super::MovementContent,
@@ -158,32 +188,15 @@ impl<Shots> Actor<Shots> {
             .map_err(bodiless)
     }
 
-    pub(super) fn recorded_item_controls(
+    fn recorded_item_controls(
         &self,
         decision: ItemControls,
         stock: StockAtStart,
     ) -> ItemControlOutcome {
-        self.carry
-            .selection
-            .run_item_controls(
-                decision,
-                ItemControlInputs {
-                    controls: Controls {
-                        select: SelectButton::NotPressed,
-                        cancel: CancelButton::NotPressed,
-                        facing: self.samus.movement.pose.facing,
-                    },
-                    moved_by: MovedBy::Demo,
-                    stock,
-                },
-            )
-            .outcome
+        recorded_item_controls(self.carry, self.samus, decision, stock)
     }
 
-    pub(super) fn stand_left(
-        &mut self,
-        appearance: &super::AppearanceContent,
-    ) -> Result<Pose, Fault> {
+    fn stand_left(&mut self, appearance: &super::AppearanceContent) -> Result<Pose, Fault> {
         let placed = Figure {
             pose: STANDING_LEFT,
             sprite: player::pose::Sprite::Plain,
@@ -207,7 +220,39 @@ impl<Shots> Actor<Shots> {
     }
 }
 
-impl Actor<Box<projectiles::State>> {
+impl Actor {
+    const fn parts(&mut self) -> ActorParts<'_> {
+        ActorParts {
+            samus: &mut self.samus,
+            health: &mut self.health,
+            carry: &mut self.carry,
+            turns: &mut self.turns,
+        }
+    }
+
+    pub(super) fn enter_turn(
+        &mut self,
+        phase: ScenePhase,
+        content: &super::MovementContent,
+    ) -> Result<ControlTurn, Fault> {
+        self.parts().enter_turn(phase, content)
+    }
+
+    pub(super) fn recorded_item_controls(
+        &self,
+        decision: ItemControls,
+        stock: StockAtStart,
+    ) -> ItemControlOutcome {
+        recorded_item_controls(&self.carry, &self.samus, decision, stock)
+    }
+
+    pub(super) fn stand_left(
+        &mut self,
+        appearance: &super::AppearanceContent,
+    ) -> Result<Pose, Fault> {
+        self.parts().stand_left(appearance)
+    }
+
     pub fn created(creation: &player::intro_entry::Creation) -> Result<Self, Fault> {
         use player::intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
@@ -233,6 +278,10 @@ pub struct ActorCarry {
 }
 
 impl ActorCarry {
+    const fn enter_room(&mut self, entered: Self) {
+        *self = entered;
+    }
+
     pub const fn select(&mut self, selection: Selection) {
         self.selection = selection;
     }
@@ -255,8 +304,8 @@ pub struct PadFrame {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub struct State<Shots> {
-    pub actor: Actor<Shots>,
+pub struct State {
+    pub actor: Actor,
     room: Room,
 }
 
@@ -315,13 +364,13 @@ pub enum Fault {
     Samus(super::Fault),
 }
 
-impl<Shots> State<Shots> {
-    pub(crate) fn hold_actor(&mut self, actor: Actor<Shots>) {
+impl State {
+    pub(crate) fn hold_actor(&mut self, actor: Actor) {
         self.actor = actor;
     }
 
     #[must_use]
-    pub const fn new(actor: Actor<Shots>, grid: Option<CollisionGrid>) -> Self {
+    pub const fn new(actor: Actor, grid: Option<CollisionGrid>) -> Self {
         Self {
             actor,
             room: Room {
@@ -344,11 +393,56 @@ impl<Shots> State<Shots> {
 
     #[must_use]
     pub const fn is_pending(&self) -> bool {
-        matches!(self.room.phase, Some(Phase::Pending(_)))
+        self.room.is_pending()
     }
 
+    const fn turning(&mut self) -> RoomTurn<'_> {
+        RoomTurn {
+            actor: self.actor.parts(),
+            room: &mut self.room,
+        }
+    }
+
+    pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
+        self.turning().restore_movement(content)
+    }
+
+    pub fn start(
+        &mut self,
+        start: RoomStart,
+        content: &Content,
+        appearance: &super::AppearanceContent,
+    ) -> Result<(), Fault> {
+        self.turning().start(start, content, appearance)
+    }
+
+    pub fn first_turn(
+        &mut self,
+        input: Opportunity,
+        parity: Parity,
+        environment: RoomMotion<'_>,
+    ) -> Result<FirstTurn, Fault> {
+        self.turning().first_turn(input, parity, environment)
+    }
+
+    pub(super) fn actor_turn(
+        &mut self,
+        frame: PadFrame,
+        motion: RoomMotion<'_>,
+        item_controls: ItemControlOutcome,
+    ) -> Result<FirstTurn, Fault> {
+        self.turning().actor_turn(frame, motion, item_controls)
+    }
+}
+
+struct RoomTurn<'a> {
+    actor: ActorParts<'a>,
+    room: &'a mut Room,
+}
+
+impl RoomTurn<'_> {
     fn admits(&self, start: RoomStart) -> Result<(), Fault> {
-        if self.is_pending() || self.active() == Some(start) {
+        if self.room.is_pending() || self.room.active() == Some(start) {
             Err(Fault::Order)
         } else {
             Ok(())
@@ -362,11 +456,11 @@ impl<Shots> State<Shots> {
         Ok(())
     }
 
-    pub(crate) fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
+    fn restore_movement(&mut self, content: &Content) -> Result<(), Fault> {
         self.room.restore_movement(self.actor.room_actor(), content)
     }
 
-    pub fn start(
+    fn start(
         &mut self,
         start: RoomStart,
         content: &Content,
@@ -399,7 +493,7 @@ impl<Shots> State<Shots> {
         }
     }
 
-    pub fn first_turn(
+    fn first_turn(
         &mut self,
         input: Opportunity,
         parity: Parity,
@@ -424,13 +518,13 @@ impl<Shots> State<Shots> {
         )
     }
 
-    pub(super) fn actor_turn(
+    fn actor_turn(
         &mut self,
         PadFrame { pad, parity }: PadFrame,
         RoomMotion { content, motion }: RoomMotion<'_>,
         item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
-        let active = self.active().ok_or(Fault::Order)?;
+        let active = self.room.active().ok_or(Fault::Order)?;
         self.ensure_movement_world(content)?;
         let actor = &mut self.actor;
         let world = self
@@ -439,7 +533,7 @@ impl<Shots> State<Shots> {
             .as_ref()
             .ok_or(Fault::Order)?
             .room();
-        demo_selection(&actor.carry)?;
+        demo_selection(actor.carry)?;
         let samus = actor
             .samus
             .frame(
@@ -568,6 +662,10 @@ impl Room {
         self.phase = Some(Phase::Played(active));
     }
 
+    const fn is_pending(&self) -> bool {
+        matches!(self.phase, Some(Phase::Pending(_)))
+    }
+
     const fn active(&self) -> Option<RoomStart> {
         match self.phase {
             Some(Phase::Pending(room) | Phase::Played(room)) => Some(room),
@@ -613,7 +711,7 @@ pub struct Opportunity {
 impl Scoped {
     #[must_use]
     pub fn seed(
-        actor: Actor<Box<projectiles::State>>,
+        actor: Actor,
         grid: CollisionGrid,
         finished_frames: u16,
     ) -> crate::State<OpeningMusicState> {
@@ -684,28 +782,27 @@ impl Scoped {
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<ScopedTurn, Fault> {
-        let mut state = State {
-            actor: Actor {
-                samus: self.scoped_samus(samus),
-                health: self.health,
-                shots: NoShots,
-                carry: self.carry.clone(),
-                turns: self.turns,
+        let mut player = self.scoped_samus(samus);
+        let parity = super::frame::parity(self.finished_frames);
+        let mut room = RoomTurn {
+            actor: ActorParts {
+                samus: &mut player,
+                health: &mut self.health,
+                carry: &mut self.carry,
+                turns: &mut self.turns,
             },
-            room: std::mem::take(&mut self.room),
+            room: &mut self.room,
         };
-        let turn = self.advance_scoped(&mut state, input, environment)?;
-        self.room = state.room;
-        let Actor {
-            samus: player,
-            health,
-            carry,
-            turns,
-            shots: NoShots,
-        } = state.actor;
-        self.health = health;
-        self.carry = carry;
-        self.turns = turns;
+        room.begin(input, &environment)?;
+        let turn = if input.cut.is_unfinished() {
+            None
+        } else {
+            let turn = room.first_turn(input, parity, environment)?;
+            self.finished_frames = types::bounded::add_words(self.finished_frames, 1)
+                .value
+                .get();
+            Some(turn)
+        };
         self.last_draw_jump = player.last_draw_jump;
         self.travelled = player.travelled;
         Ok(ScopedTurn {
@@ -719,9 +816,6 @@ impl Scoped {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct NoShots;
-
 #[derive(Clone, Copy)]
 pub(crate) struct SamusParts {
     pub movement: player::movement::Samus,
@@ -734,31 +828,14 @@ pub(crate) struct ScopedTurn {
     pub samus: SamusParts,
 }
 
-impl Scoped {
-    fn advance_scoped(
-        &mut self,
-        state: &mut State<NoShots>,
-        input: Opportunity,
-        environment: RoomMotion<'_>,
-    ) -> Result<Option<FirstTurn>, Fault> {
+impl RoomTurn<'_> {
+    fn begin(&mut self, input: Opportunity, environment: &RoomMotion<'_>) -> Result<(), Fault> {
         match input.start {
-            Some(start) => {
-                state.start(start, environment.content, environment.motion.appearance)?;
+            Some(start) => self.start(start, environment.content, environment.motion.appearance),
+            None => {
+                self.continues();
+                Ok(())
             }
-            None => state.continues(),
-        }
-        if input.cut.is_unfinished() {
-            Ok(None)
-        } else {
-            let turn = state.first_turn(
-                input,
-                super::frame::parity(self.finished_frames),
-                environment,
-            )?;
-            self.finished_frames = types::bounded::add_words(self.finished_frames, 1)
-                .value
-                .get();
-            Ok(Some(turn))
         }
     }
 }

@@ -7,7 +7,7 @@ use crate::production::systems::intro_timing::motion;
 use core::num::Wrapping;
 
 pub(super) struct TurnOwners<'a> {
-    pub(super) room: &'a mut intro_rooms::State<Box<projectiles::State>>,
+    pub(super) room: &'a mut intro_rooms::State,
     pub(super) entry: &'a mut IntroEntryState,
     pub(super) cannon: &'a mut Cannon,
     pub(super) entry_items: Set<types::Item>,
@@ -44,7 +44,7 @@ pub struct Actors {
     pub entry: IntroEntryState,
     pub owned: Gear,
     pub gear: Gear,
-    pub rooms: Option<intro_rooms::State<Box<projectiles::State>>>,
+    pub rooms: Option<intro_rooms::State>,
     pub battle: Option<Battle>,
     pub discovery: Option<super::DiscoveryRoom>,
     cannon: Cannon,
@@ -256,7 +256,7 @@ fn apply_impact(
 }
 
 impl Actors {
-    pub fn enter_room(&mut self, room: intro_rooms::State<Box<projectiles::State>>, missiles: u16) {
+    pub fn enter_room(&mut self, room: intro_rooms::State, missiles: u16) {
         self.rooms = Some(room);
         self.entry.hold_missiles(missiles);
         self.battle = None;
@@ -461,7 +461,7 @@ impl Actors {
 }
 
 fn room_play(
-    actor: &intro_rooms::Actor<Box<projectiles::State>>,
+    actor: &intro_rooms::Actor,
     missiles: Vec<projectiles::MissileCandidate>,
 ) -> flashback::RoomPlay {
     flashback::RoomPlay {
@@ -478,7 +478,7 @@ fn room_play(
 }
 
 fn follow_encounter(
-    actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
+    actor: &mut intro_rooms::Actor,
     effects: &flashback::Effects,
     participation: scenes::intro::SamusTurn,
     missiles: &intro_missiles::Content,
@@ -497,10 +497,7 @@ fn follow_encounter(
     Ok(())
 }
 
-fn knock_back(
-    actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
-    ring: flashback::RingKnockback,
-) -> Result<(), Fault> {
+fn knock_back(actor: &mut intro_rooms::Actor, ring: flashback::RingKnockback) -> Result<(), Fault> {
     let protection =
         player::health::ProtectionFrames::new(ring.invincible_beats).ok_or(Fault::IntroRoomTurn)?;
     let hit = types::Hit {

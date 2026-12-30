@@ -100,8 +100,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
         },
     };
     let saved = canonical::try_to_bytes(&live).unwrap();
-    let mut restored: super::State<Box<projectiles::State>> =
-        canonical::from_bytes(&saved).unwrap();
+    let mut restored: super::State = canonical::from_bytes(&saved).unwrap();
     assert_eq!(
         restored.room.movement_world_cache, None,
         "restored.room.movement_world_cache must be None"
@@ -114,7 +113,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     seed_restores(live, content);
 }
 
-fn seed_restores(live: super::State<Box<projectiles::State>>, content: super::Content) {
+fn seed_restores(live: super::State, content: super::Content) {
     use crate::production::{Content, SceneContent, System};
     use crate::{IntroState, ModeState};
     let grid = content.opened.of(super::RoomStart::Fight).clone();
@@ -143,7 +142,7 @@ fn seed_restores(live: super::State<Box<projectiles::State>>, content: super::Co
     assert_eq!(actual.as_deref(), Ok(&world));
 }
 
-fn standing_left_with(radius: types::Radius) -> super::Actor<Box<projectiles::State>> {
+fn standing_left_with(radius: types::Radius) -> super::Actor {
     let created = super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
     let samus = created.samus;
     let movement = samus.movement;
