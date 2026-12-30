@@ -81,8 +81,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let graphics = super::cartridge::load(&sources.rom)?
         .ceres
         .graphics
-        .standard
-        .clone();
+        .standard;
     let arrival = rows.successor(first, &last)?;
     let accepted = opening_work(&arrival)?;
     let inputs = std::iter::once(Work::Open(accepted))

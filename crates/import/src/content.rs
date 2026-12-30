@@ -58,12 +58,12 @@ impl Lorom<'_> {
 
     fn ceres(self) -> Result<Ceres, Refused> {
         Ok(Ceres {
-            graphics: std::sync::Arc::new(RoomGraphics {
+            graphics: RoomGraphics {
                 standard: landing_site::import(self)?,
                 beam: start::beam_tiles(self)?,
                 shaft: shaft::import(self)?,
                 shaft_effects: countdown::shaft_effects(self)?,
-            }),
+            },
             wall_jump_dust: samus::dust::import(self)?,
             shaft_burst: room_effects::shaft_burst(self)?,
             flyby: ridley_flyby::import(self)?,

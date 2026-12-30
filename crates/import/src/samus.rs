@@ -102,7 +102,7 @@ pub(crate) fn art_from_tables(
     let ProjectedClips { clips, positions } = clips::project(tables, paces, &raw)?;
     Ok(ImportedArt {
         body: Body {
-            clips: clips.into(),
+            clips,
             uploads: raw.sheet.uploads,
         },
         standing,

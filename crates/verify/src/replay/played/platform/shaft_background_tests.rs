@@ -76,8 +76,7 @@ fn shaft_sources() -> ShaftSources {
         .unwrap()
         .ceres
         .graphics
-        .shaft_effects
-        .clone();
+        .shaft_effects;
     let source = rom
         .lorom()
         .read(import::rom::RomAddress::new(0x8a, 0xb279), 0x840)

@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use player::appearance::{
     BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame, Paces,
@@ -12,7 +11,7 @@ use player::pose::Sprite;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Body {
-    pub clips: Arc<Clips>,
+    pub clips: Clips,
     pub uploads: Vec<TileUpload>,
 }
 
