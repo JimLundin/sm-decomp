@@ -223,18 +223,16 @@ impl<E> CutRun<'_, E> {
         frame: FrameEnd,
     ) -> Result<(), OpeningCutFailure<E>> {
         let completion = frame.cut();
-        match self.state.continuation {
-            Continuation::IntroPublished => self
+        match (self.state.continuation, cut.recipient) {
+            (Continuation::IntroPublished, _) => self
                 .retire_intro(completion)
                 .map_err(OpeningCutFailure::Opening),
-            Continuation::WorkEnded => self.continue_finished_work(cut, completion),
-            Continuation::Ready
-                if cut.recipient == OpeningRecipient::Intro(Publication::Pending) =>
-            {
+            (Continuation::WorkEnded, _)
+            | (Continuation::Ready, OpeningRecipient::Intro(Publication::Pending)) => {
                 self.continue_finished_work(cut, completion)
             }
-            Continuation::Ready | Continuation::Open => self.advance(cut, frame),
-            Continuation::OptionsDispatched(_) | Continuation::FlightFinished => {
+            (Continuation::Ready | Continuation::Open, _) => self.advance(cut, frame),
+            (Continuation::OptionsDispatched(_) | Continuation::FlightFinished, _) => {
                 Err(OpeningCutRefusal::InvalidContinuation.into())
             }
         }
@@ -298,29 +296,27 @@ impl<E> CutRun<'_, E> {
         frame: FrameEnd,
         intro: CutPermissions,
     ) -> Option<OpeningSceneWork> {
-        match (cut.recipient, frame) {
-            (OpeningRecipient::Title(_), _) => Some(OpeningSceneWork::Title(frame)),
-            (OpeningRecipient::FileSelect(_), FrameEnd::OneFinished(pressed)) => {
+        match (cut.recipient, frame, cut.work) {
+            (OpeningRecipient::Title(_), _, _) => Some(OpeningSceneWork::Title(frame)),
+            (OpeningRecipient::FileSelect(_), FrameEnd::OneFinished(pressed), _) => {
                 Some(OpeningSceneWork::FileSelect(pressed))
             }
-            (OpeningRecipient::Options(stage), _) if stage.way_out().is_some() => {
+            (OpeningRecipient::Options(stage), _, _) if stage.way_out().is_some() => {
                 Some(OpeningSceneWork::Options(cut.frames))
             }
-            (OpeningRecipient::Options(_), FrameEnd::OneFinished(_)) => {
+            (OpeningRecipient::Options(_), FrameEnd::OneFinished(_), _) => {
                 Some(OpeningSceneWork::Options(frame))
             }
-            (OpeningRecipient::Options(_), FrameEnd::NoneFinished)
-                if cut.work == OpeningWorkTiming::MayEnd =>
-            {
+            (OpeningRecipient::Options(_), FrameEnd::NoneFinished, OpeningWorkTiming::MayEnd) => {
                 Some(OpeningSceneWork::OptionsLoad)
             }
-            (OpeningRecipient::Intro(_), _) if intro != CutPermissions::NONE => {
+            (OpeningRecipient::Intro(_), _, _) if intro != CutPermissions::NONE => {
                 Some(OpeningSceneWork::Intro {
                     permissions: intro,
                     music: self.state.music.reply(),
                 })
             }
-            (OpeningRecipient::FlightToCeres, FrameEnd::OneFinished(_)) => {
+            (OpeningRecipient::FlightToCeres, FrameEnd::OneFinished(_), _) => {
                 Some(OpeningSceneWork::Flight(self.state.music.reply()))
             }
             _ => None,
