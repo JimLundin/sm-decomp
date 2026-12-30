@@ -153,7 +153,7 @@ fn advance_room(
     let previous = RecordedFire::pressed_in(playback::buttons(sample.previous.pressed));
     match (turn.handoff, frame.finish) {
         (Some(playback::Handoff::Release), Some(discovery::DiscoveryRequest::FinishDiscovery)) => {
-            owners.room.actor = release(
+            let actor = release(
                 owners,
                 ReleaseControl {
                     phase,
@@ -162,6 +162,7 @@ fn advance_room(
                 },
                 turn_content,
             )?;
+            owners.room.hold_actor(actor);
             Ok(Vec::new())
         }
         (None, _) => {

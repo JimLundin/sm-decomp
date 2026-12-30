@@ -271,6 +271,10 @@ pub enum Fault {
 }
 
 impl<Shots> State<Shots> {
+    pub(crate) fn hold_actor(&mut self, actor: Actor<Shots>) {
+        self.actor = actor;
+    }
+
     #[must_use]
     pub const fn new(actor: Actor<Shots>, grid: Option<CollisionGrid>) -> Self {
         Self {
