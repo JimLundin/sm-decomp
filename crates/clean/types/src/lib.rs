@@ -803,7 +803,7 @@ pub enum Event {
     MetroidRoom2Empty,
     MetroidRoom3Empty,
     MetroidRoom4Empty,
-    MotherBrainTankBroken,
+    BrainTankBroken,
     PhantoonStatueGrey,
     PlanetAwake,
     RidleyStatueGrey,
