@@ -94,19 +94,28 @@ pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
     draw
 }
 
-fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
-    let mut show = |picture: &Picture| {
-        let figure = FigureId(next);
-        next = next.saturating_add(1);
-        EffectShow {
-            figure,
-            hold: Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
-        }
-    };
+fn effect_clip(next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
     EffectClip::showing(
-        show(first),
-        &rest.iter().map(show).collect::<Vec<EffectShow>>(),
+        effect_show(next, first),
+        &rest
+            .iter()
+            .scan(next.saturating_add(1), |figure, picture| {
+                Some(numbered_show(figure, picture))
+            })
+            .collect::<Vec<EffectShow>>(),
     )
+}
+
+fn numbered_show(figure: &mut u16, picture: &Picture) -> EffectShow {
+    let after = figure.saturating_add(1);
+    effect_show(core::mem::replace(figure, after), picture)
+}
+
+fn effect_show(figure: u16, picture: &Picture) -> EffectShow {
+    EffectShow {
+        figure: FigureId(figure),
+        hold: Frames::new(picture.hold.get()).unwrap_or(Frames::ONE),
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
