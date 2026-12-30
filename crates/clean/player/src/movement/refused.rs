@@ -1,5 +1,5 @@
 use crate::movement::situation::UnknownPose;
-use types::{GridCell, Span, Touch, World};
+use types::{GridCell, Span, Touch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Question {
@@ -30,5 +30,3 @@ impl<R> From<Refused<R>> for Unmoved<R> {
         Self::Refused(refused)
     }
 }
-
-pub(crate) type Asked<T, W> = Result<T, Refused<<W as World>::Reason>>;

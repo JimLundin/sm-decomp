@@ -1,4 +1,4 @@
-use crate::movement::refused::{Asked, Question, Refused};
+use crate::movement::refused::{Question, Refused};
 use crate::movement::tick::MovementTurn;
 use crate::movement::travel::TravelDistance;
 use collision::is_wrapped_overlap;
@@ -456,12 +456,16 @@ struct ResolvedCell {
 }
 
 impl<W: World> MovementTurn<'_, W> {
-    fn ask_one(&self, cell: GridCell) -> Asked<SpanCell, W> {
+    fn ask_one(&self, cell: GridCell) -> Result<SpanCell, Refused<W::Reason>> {
         let span = Span::one(cell);
         (self.world.span(span))().map_err(|reason| refused(span, cell, reason))
     }
 
-    fn follow(&self, answer: SpanCell, coordinate: GridCell) -> Asked<ResolvedCell, W> {
+    fn follow(
+        &self,
+        answer: SpanCell,
+        coordinate: GridCell,
+    ) -> Result<ResolvedCell, Refused<W::Reason>> {
         match answer.block {
             Block::StandsFor(Some(next)) => self.follow(self.ask_one(next)?, next),
             Block::StandsFor(None) => Ok(ResolvedCell {
@@ -477,7 +481,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn touch(&self, reached: ReachedTouch) -> Asked<TouchPassage, W> {
+    fn touch(&self, reached: ReachedTouch) -> Result<TouchPassage, Refused<W::Reason>> {
         self.world
             .lets_through(reached.room_cell, reached.touch.way)
             .map_err(|reason| Refused {
@@ -509,7 +513,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn sloped(&self, b: Bounds, h: Heading) -> Asked<Option<SlopeContact>, W> {
+    fn sloped(&self, b: Bounds, h: Heading) -> Result<Option<SlopeContact>, Refused<W::Reason>> {
         let at = Pair {
             x: b.at.x.pixel(),
             y: edge(b.at.y.pixel(), b.r.y, h),
@@ -522,7 +526,7 @@ impl<W: World> MovementTurn<'_, W> {
         Ok(slope_contact(surface, h, at))
     }
 
-    pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
+    pub fn inside(&self, b: Bounds) -> Result<Vec<InsideTouch>, Refused<W::Reason>> {
         let x = b.at.x.pixel();
         b.inside_samples()
             .into_iter()
@@ -535,7 +539,7 @@ impl<W: World> MovementTurn<'_, W> {
         &self,
         x: Px,
         InsideSample { height, point }: InsideSample,
-    ) -> Asked<InsideTouch, W> {
+    ) -> Result<InsideTouch, Refused<W::Reason>> {
         let cell = GridCell::holding(Pair { x, y: height });
         let answer = self
             .world
@@ -553,7 +557,7 @@ impl<W: World> MovementTurn<'_, W> {
         self.world.solid_enemies().iter().find_map(|&e| a.enemy(e))
     }
 
-    pub fn go(&mut self, a: Axis) -> Asked<Moved, W> {
+    pub fn go(&mut self, a: Axis) -> Result<Moved, Refused<W::Reason>> {
         let enemy_stop = match a.probe {
             Probe::Blocks => None,
             Probe::Enemies | Probe::Walk | Probe::Move | Probe::NearWall => self.enemies(&a),
@@ -564,7 +568,11 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    pub(crate) fn shove_sideways(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
+    pub(crate) fn shove_sideways(
+        &mut self,
+        terrain: Axis,
+        enemy: Axis,
+    ) -> Result<Moved, Refused<W::Reason>> {
         if enemy.heading == terrain.heading {
             self.go(terrain)
         } else {
@@ -572,7 +580,11 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn shove_past_enemy(&mut self, terrain: Axis, enemy: Axis) -> Asked<Moved, W> {
+    fn shove_past_enemy(
+        &mut self,
+        terrain: Axis,
+        enemy: Axis,
+    ) -> Result<Moved, Refused<W::Reason>> {
         let Some(target) = self.enemies(&enemy) else {
             return self.terrain_move(terrain);
         };
@@ -584,7 +596,7 @@ impl<W: World> MovementTurn<'_, W> {
         Ok(Moved { to, ..moved })
     }
 
-    fn terrain_move(&mut self, aimed: Axis) -> Asked<Moved, W> {
+    fn terrain_move(&mut self, aimed: Axis) -> Result<Moved, Refused<W::Reason>> {
         let mut a = Axis {
             terrain_target: Some(aimed.to()),
             ..aimed
@@ -600,7 +612,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn blocks(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
+    fn blocks(&mut self, a: &mut Axis) -> Result<Option<Moved>, Refused<W::Reason>> {
         if a.dist == ZERO {
             Ok(None)
         } else {
@@ -608,7 +620,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    fn first_block_stop(&mut self, a: &mut Axis) -> Asked<Option<Moved>, W> {
+    fn first_block_stop(&mut self, a: &mut Axis) -> Result<Option<Moved>, Refused<W::Reason>> {
         let span = self.span(a);
         let mut answers = self.world.span(span);
         span.geometric_cells()
@@ -626,7 +638,7 @@ impl<W: World> MovementTurn<'_, W> {
         axis: &mut Axis,
         cell: GridCell,
         answer: SpanCell,
-    ) -> Asked<Option<Moved>, W> {
+    ) -> Result<Option<Moved>, Refused<W::Reason>> {
         let ResolvedCell {
             answer: SpanCell {
                 cell: room_cell,
@@ -650,7 +662,7 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    pub(crate) fn sideways(&mut self, axis: Axis) -> Asked<Moved, W> {
+    pub(crate) fn sideways(&mut self, axis: Axis) -> Result<Moved, Refused<W::Reason>> {
         let limit = fixed(self.rules.move_limit, axis.dist.sub());
         self.go(Axis {
             dist: axis.dist.min(limit),
@@ -658,7 +670,7 @@ impl<W: World> MovementTurn<'_, W> {
         })
     }
 
-    pub(crate) fn probe_vertical(&mut self, axis: Axis) -> Asked<Moved, W> {
+    pub(crate) fn probe_vertical(&mut self, axis: Axis) -> Result<Moved, Refused<W::Reason>> {
         let long = self.rules.long_look;
         if axis.probe != Probe::Blocks || axis.dist < long {
             self.go(axis)
@@ -671,7 +683,11 @@ impl<W: World> MovementTurn<'_, W> {
         }
     }
 
-    pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
+    pub(crate) fn slope_check(
+        &self,
+        b: Bounds,
+        h: Heading,
+    ) -> Result<Option<Px>, Refused<W::Reason>> {
         Ok(match self.sloped(b, h)? {
             Some(SlopeContact::Floor { past: NONE }) | None => None,
             Some(SlopeContact::Floor { past }) => Some(past * -ONE),

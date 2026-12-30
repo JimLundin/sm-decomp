@@ -1,5 +1,5 @@
 use crate::movement::collide::{Axis, Bounds, Probe};
-use crate::movement::refused::Asked;
+use crate::movement::refused::Refused;
 use crate::movement::samus::Samus;
 use crate::movement::tick::MovementTurn;
 use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
@@ -67,7 +67,7 @@ impl Samus {
         &mut self,
         chosen: Pose,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Fitted, W> {
+    ) -> Result<Fitted, Refused<W::Reason>> {
         let old = t.radius(self.pose);
         let new = t.radius(chosen);
         let Some(growth) = growth(old.y, new.y) else {
@@ -106,13 +106,17 @@ impl Samus {
         growth: Px,
         probe: Probe,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Rooms, W> {
+    ) -> Result<Rooms, Refused<W::Reason>> {
         let above = self.look(self.bounds(t).vertical(px(-growth), probe), t)?;
         let below = self.look(self.bounds(t).vertical(px(growth), probe), t)?;
         Ok(Rooms { above, below })
     }
 
-    fn look<W: World>(&mut self, axis: Axis, t: &mut MovementTurn<W>) -> Asked<Option<Px>, W> {
+    fn look<W: World>(
+        &mut self,
+        axis: Axis,
+        t: &mut MovementTurn<W>,
+    ) -> Result<Option<Px>, Refused<W::Reason>> {
         let looked = t.probe_vertical(axis)?;
         self.take_result(&looked);
         Ok(looked.stop.map(|_| looked.gone))

@@ -532,12 +532,11 @@ impl ShotBody {
         }
     }
 }
-type ContactResult<T, W> = Result<T, ContactRefusal<<W as World>::Refusal>>;
 
 fn contact_response<W: World>(
     &contact: &Contact,
     world: &mut W,
-) -> ContactResult<ContactResponse, W> {
+) -> Result<ContactResponse, ContactRefusal<W::Refusal>> {
     let scan_cell = |response, ordinal| {
         world
             .contact_cell(&contact, ordinal)
@@ -788,8 +787,11 @@ impl<W: World> UpdatePass<'_, W> {
     fn transact(
         self,
         state: &mut State,
-        update: impl FnOnce(&mut UpdatePass<'_, W>, &mut State) -> ContactResult<(), W>,
-    ) -> ContactResult<Vec<Event>, W> {
+        update: impl FnOnce(
+            &mut UpdatePass<'_, W>,
+            &mut State,
+        ) -> Result<(), ContactRefusal<W::Refusal>>,
+    ) -> Result<Vec<Event>, ContactRefusal<W::Refusal>> {
         let mut next = state.clone();
         let mut world = self.world.clone();
         let mut pass = UpdatePass {
@@ -803,11 +805,19 @@ impl<W: World> UpdatePass<'_, W> {
         Ok(events)
     }
 
-    fn run(self, state: &mut State, release: Release<'_>) -> ContactResult<Vec<Event>, W> {
+    fn run(
+        self,
+        state: &mut State,
+        release: Release<'_>,
+    ) -> Result<Vec<Event>, ContactRefusal<W::Refusal>> {
         self.transact(state, |pass, next| pass.tick(next, release))
     }
 
-    fn tick(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
+    fn tick(
+        &mut self,
+        state: &mut State,
+        release: Release<'_>,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         let UpdateInput { mode, clock, .. } = self.input;
         update_spacing(&mut state.cooldown, mode, clock);
         match (mode, clock) {
@@ -817,20 +827,28 @@ impl<W: World> UpdatePass<'_, W> {
         }
     }
 
-    fn launch_update(&mut self, state: &mut State, release: Release<'_>) -> ContactResult<(), W> {
+    fn launch_update(
+        &mut self,
+        state: &mut State,
+        release: Release<'_>,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         match release {
             Release::Beam => self.launch_beam(state)?,
             Release::Missile(missile, supply) => self.release_missile(state, supply, missile),
         }
         self.update_slots(state)
     }
-    fn update_slots(&mut self, state: &mut State) -> ContactResult<(), W> {
+    fn update_slots(&mut self, state: &mut State) -> Result<(), ContactRefusal<W::Refusal>> {
         for slot in ShotSlot::DESCENDING {
             self.update_slot(state, slot)?;
         }
         Ok(())
     }
-    fn update_slot(&mut self, state: &mut State, slot: ShotSlot) -> ContactResult<(), W> {
+    fn update_slot(
+        &mut self,
+        state: &mut State,
+        slot: ShotSlot,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         let Some(kind) = state.slots[slot].body().map(|body| body.kind) else {
             return Ok(());
         };
@@ -864,14 +882,22 @@ impl<W: World> UpdatePass<'_, W> {
         }
         Ok(())
     }
-    fn fly_beam(&mut self, projectile: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
+    fn fly_beam(
+        &mut self,
+        projectile: &mut ShotState,
+        slot: ShotSlot,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         if let ShotState::Flying { body, .. } = projectile {
             update_trail(body, slot, self.rules, &mut self.events);
             accelerate(body, self.rules);
         }
         self.move_beam(projectile, slot)
     }
-    fn move_beam(&mut self, projectile: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
+    fn move_beam(
+        &mut self,
+        projectile: &mut ShotState,
+        slot: ShotSlot,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         for axis in [Axis::Horizontal, Axis::Vertical] {
             self.move_axis(projectile, slot, axis)?;
         }
@@ -882,7 +908,7 @@ impl<W: World> UpdatePass<'_, W> {
         projectile: &mut ShotState,
         slot: ShotSlot,
         axis: Axis,
-    ) -> ContactResult<(), W> {
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
@@ -899,7 +925,7 @@ impl<W: World> UpdatePass<'_, W> {
         &mut self,
         projectile: &mut ShotState,
         slot: ShotSlot,
-    ) -> ContactResult<(), W> {
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
@@ -910,7 +936,11 @@ impl<W: World> UpdatePass<'_, W> {
         }
         Ok(())
     }
-    fn fly_missile(&mut self, state: &mut State, slot: ShotSlot) -> ContactResult<(), W> {
+    fn fly_missile(
+        &mut self,
+        state: &mut State,
+        slot: ShotSlot,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
         let Some(missile) = self.missile else {
             return Ok(());
         };
@@ -936,7 +966,7 @@ impl<W: World> UpdatePass<'_, W> {
         }
         Ok(())
     }
-    fn launch_beam(&mut self, state: &mut State) -> ContactResult<(), W> {
+    fn launch_beam(&mut self, state: &mut State) -> Result<(), ContactRefusal<W::Refusal>> {
         let Some(slot) = prepare_shot(state, &self.input.cannon, self.beam, &mut self.events)
         else {
             return Ok(());
