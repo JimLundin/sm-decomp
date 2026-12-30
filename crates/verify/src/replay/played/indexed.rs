@@ -432,22 +432,25 @@ pub(crate) const TAIL_NAMES: [&str; 10] = [
 fn tail(mut room: AdmittedRoom, case: &Case, result: &mut runner::Receipt) -> Result<(), Outcome> {
     let start = room.origin;
     let retreat = tail_coverage(case)?;
-    let mut witness = TailWitness {
+    let witness = TailWitness {
         retreat,
         held: tail_held(&room.run, retreat)?,
         result,
     };
     let played = room.run.witness_through(
         &mut room.rows,
-        Playback::new(
-            room.seed,
-            room.controller,
-            start.saturating_add(1)..=case.end.cut_inclusive,
-        ),
-        |run, cut, fields| witness.matched(run, cut, fields),
+        super::Witness {
+            playback: Playback::new(
+                room.seed,
+                room.controller,
+                start.saturating_add(1)..=case.end.cut_inclusive,
+            ),
+            value: witness,
+        },
+        TailWitness::matched,
     );
 
-    match played?.stop {
+    match played?.replay.stop {
         Stop::End => Ok(()),
         Stop::At(outcome) => Err(outcome),
     }
@@ -460,13 +463,18 @@ struct TailWitness<'receipt> {
 }
 
 impl TailWitness<'_> {
-    fn matched(&mut self, run: &Run, cut: u64, fields: Vec<Observation>) -> Result<(), Outcome> {
+    fn matched(
+        self,
+        run: &Run,
+        super::WitnessedCut { cut, fields }: super::WitnessedCut,
+    ) -> Result<Self, Outcome> {
         paced(&fields, cut)?;
         let retreat = self.retreat;
         let observed = ExpectedCut::select(fields, |field| selection(field, retreat));
         self.result.record(&observed, &self.held, cut)?;
-        self.held = tail_held(run, retreat)?;
-        self.result.restored(1)
+        let held = tail_held(run, retreat)?;
+        self.result.restored(1)?;
+        Ok(Self { held, ..self })
     }
 }
 

@@ -712,32 +712,43 @@ impl SeededRoom {
 }
 
 struct ComparedTurn {
+    turn: rows::Turn,
     fields: Vec<Observation>,
     handoff: Option<Blank>,
 }
 
-type ComparedCheck<'check> = dyn FnMut(&Run, u64, Vec<Observation>) -> Result<(), Outcome> + 'check;
-
-enum CutCheck<'check> {
+enum CutCheck<Matched> {
     None,
     Battery(Box<seed::Battery>),
-    Compared(&'check mut ComparedCheck<'check>),
+    Compared(Matched),
 }
 
-impl CutCheck<'_> {
+impl<Matched> CutCheck<Matched> {
     fn recorded(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         match self {
             Self::Battery(saved) => saved.held(record, cut),
             Self::Compared(_) | Self::None => Ok(()),
         }
     }
+}
 
-    fn compared(&mut self, run: &Run, cut: u64, fields: Vec<Observation>) -> Result<(), Outcome> {
-        match self {
-            Self::Compared(check) => check(run, cut, fields),
-            Self::Battery(_) | Self::None => Ok(()),
-        }
-    }
+struct WitnessedCut {
+    cut: u64,
+    fields: Vec<Observation>,
+}
+
+struct Witness<Value> {
+    playback: rows::Playback,
+    value: Value,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct NoWitness;
+
+#[derive(Debug, PartialEq, Eq)]
+struct Collected<Value> {
+    replay: ReplayStop,
+    value: Value,
 }
 
 #[derive(PartialEq, Eq)]
@@ -855,18 +866,96 @@ fn room(production: &Production) -> Result<Room<'_>, Outcome> {
     }
 }
 
-fn through_with(
+fn unwitnessed(
     run: &mut Run,
     rows: &mut rows::Rows,
     playback: rows::Playback,
-    mut check: CutCheck<'_>,
+    battery: Option<seed::Battery>,
 ) -> Result<ReplayStop, Outcome> {
-    let mut previous = playback.previous;
-    let mut controller = playback.controller;
-    let cuts = playback.cuts;
-    let mut held: u64 = 0;
+    let check = match battery {
+        Some(saved) => CutCheck::Battery(Box::new(saved)),
+        None => CutCheck::None,
+    };
+    let unchecked = Witness {
+        playback,
+        value: NoWitness,
+    };
+    through_with::<_, fn(NoWitness, &Run<'_>, WitnessedCut) -> Result<NoWitness, Outcome>>(
+        run, rows, check, unchecked,
+    )
+    .map(|played| played.replay)
+}
+
+fn through_with<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>(
+    run: &mut Run,
+    rows: &mut rows::Rows,
+    check: CutCheck<Matched>,
+    Witness { playback, value }: Witness<Value>,
+) -> Result<Collected<Value>, Outcome> {
+    let rows::Playback {
+        previous,
+        controller,
+        cuts,
+    } = playback;
     let &end = cuts.end();
-    for cut in cuts {
+    let start = Witnessing {
+        fold: WitnessFold {
+            check,
+            end,
+            held: 0,
+            value,
+        },
+        previous,
+        controller,
+    };
+    match cuts
+        .into_iter()
+        .try_fold(start, |witnessing, cut| witnessing.cut(run, rows, cut))
+    {
+        ControlFlow::Continue(Witnessing { fold, .. }) => Ok(fold.ended()),
+        ControlFlow::Break(stopped) => stopped,
+    }
+}
+
+struct Witnessing<Value, Matched> {
+    fold: WitnessFold<Value, Matched>,
+    previous: FrameRecord,
+    controller: Controller,
+}
+
+struct WitnessFold<Value, Matched> {
+    check: CutCheck<Matched>,
+    end: u64,
+    held: u64,
+    value: Value,
+}
+
+impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>
+    Witnessing<Value, Matched>
+{
+    fn cut(
+        self,
+        run: &mut Run,
+        rows: &mut rows::Rows,
+        cut: u64,
+    ) -> ControlFlow<Result<Collected<Value>, Outcome>, Self> {
+        match self.turn(run, rows, cut) {
+            Ok(witnessed) => witnessed.map_break(Ok),
+            Err(fault) => ControlFlow::Break(Err(fault)),
+        }
+    }
+
+    fn turn(
+        self,
+        run: &mut Run,
+        rows: &mut rows::Rows,
+        cut: u64,
+    ) -> Result<ControlFlow<Collected<Value>, Self>, Outcome> {
+        let Self {
+            mut fold,
+            previous,
+            controller,
+        } = self;
         let rows::JoinedCut { current, place } = rows.joined_cut(cut, &previous)?;
         let turn = rows::Turn {
             controller,
@@ -875,22 +964,61 @@ fn through_with(
             cut,
             place,
         };
-        let ComparedTurn { fields, handoff } = match run.compared_turn(rows, &turn, &mut check) {
-            Ok(compared) => compared,
-            Err(outcome) => return Ok(ReplayStop::refused(held, at(cut, outcome))),
+        match run.compared_turn(rows, turn, &mut fold.check) {
+            Ok(compared) => fold.compared(run, rows, compared),
+            Err(outcome) => Ok(ControlFlow::Break(Collected {
+                replay: ReplayStop::refused(fold.held, at(cut, outcome)),
+                value: fold.value,
+            })),
+        }
+    }
+}
+
+impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>
+    WitnessFold<Value, Matched>
+{
+    fn compared(
+        mut self,
+        run: &mut Run,
+        rows: &mut rows::Rows,
+        ComparedTurn {
+            turn,
+            fields,
+            handoff,
+        }: ComparedTurn,
+    ) -> Result<ControlFlow<Collected<Value>, Witnessing<Value, Matched>>, Outcome> {
+        let cut = turn.cut;
+        let value = match &mut self.check {
+            CutCheck::Compared(matched) => matched(self.value, run, WitnessedCut { cut, fields })?,
+            CutCheck::Battery(_) | CutCheck::None => self.value,
         };
-        check.compared(run, cut, fields)?;
         rows.checked_checkpoint(cut.saturating_sub(1))?;
         #[cfg(test)]
         rows.sample(cut, &run.production, run.outgoing.as_ref());
-        held = held.saturating_add(1);
-        if handoff.is_some() && cut < end {
-            return run.finish_shaft(rows, cuts_after(turn.current, cut, end), held);
+        let held = self.held.saturating_add(1);
+        if handoff.is_some() && cut < self.end {
+            let window = cuts_after(turn.current, cut, self.end);
+            let replay = run.finish_shaft(rows, window, held)?;
+            Ok(ControlFlow::Break(Collected { replay, value }))
+        } else {
+            Ok(ControlFlow::Continue(Witnessing {
+                fold: Self {
+                    held,
+                    value,
+                    ..self
+                },
+                controller: turn.controller.read(&turn.current),
+                previous: turn.current,
+            }))
         }
-        controller = controller.read(&turn.current);
-        previous = turn.current;
     }
-    Ok(ReplayStop::expected_end(held))
+
+    fn ended(self) -> Collected<Value> {
+        Collected {
+            replay: ReplayStop::expected_end(self.held),
+            value: self.value,
+        }
+    }
 }
 
 fn shaft_actor_fields(
@@ -1359,7 +1487,7 @@ impl Run<'_> {
         rows: &mut rows::Rows,
         playback: rows::Playback,
     ) -> Result<ReplayStop, Outcome> {
-        through_with(self, rows, playback, CutCheck::None)
+        unwitnessed(self, rows, playback, None)
     }
 
     fn through_observing(
@@ -1368,31 +1496,23 @@ impl Run<'_> {
         playback: rows::Playback,
         battery: Option<seed::Battery>,
     ) -> Result<ReplayStop, Outcome> {
-        through_with(
-            self,
-            rows,
-            playback,
-            match battery {
-                Some(saved) => CutCheck::Battery(Box::new(saved)),
-                None => CutCheck::None,
-            },
-        )
+        unwitnessed(self, rows, playback, battery)
     }
 
-    fn witness_through(
+    fn witness_through<Value>(
         &mut self,
         rows: &mut rows::Rows,
-        playback: rows::Playback,
-        mut matched: impl FnMut(&Run<'_>, u64, Vec<Observation>) -> Result<(), Outcome>,
-    ) -> Result<ReplayStop, Outcome> {
-        through_with(self, rows, playback, CutCheck::Compared(&mut matched))
+        witness: Witness<Value>,
+        matched: impl FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>,
+    ) -> Result<Collected<Value>, Outcome> {
+        through_with(self, rows, CutCheck::Compared(matched), witness)
     }
 
-    fn compared_turn(
+    fn compared_turn<Matched>(
         &mut self,
         rows: &mut rows::Rows,
-        turn: &rows::Turn,
-        check: &mut CutCheck<'_>,
+        turn: rows::Turn,
+        check: &mut CutCheck<Matched>,
     ) -> Result<ComparedTurn, Outcome> {
         let checkpoint = if rows.is_proving_checkpoints() || matches!(check, CutCheck::Compared(_))
         {
@@ -1400,13 +1520,13 @@ impl Run<'_> {
         } else {
             None
         };
-        let direct = self.advance_room_frame(turn, Some(rows))?;
+        let direct = self.advance_room_frame(&turn, Some(rows))?;
         let current = &turn.current;
         let cut = turn.cut;
         self.compare_departure_room(current, cut)?;
         self.compare_cartridge(current, cut)?;
         if let Some(restored) = checkpoint {
-            self.compare_room_checkpoint(restored, turn, &direct)?;
+            self.compare_room_checkpoint(restored, &turn, &direct)?;
         }
         let RoomFrameResult {
             fields,
@@ -1420,6 +1540,7 @@ impl Run<'_> {
         check.recorded(current, cut)?;
         rows.lag_work(cut, current, self.ceres_room_work(&outputs)?);
         Ok(ComparedTurn {
+            turn,
             fields,
             handoff: blackout,
         })

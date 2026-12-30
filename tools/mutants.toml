@@ -327,8 +327,8 @@ case = "ridley/alternate-hover-hit"
 name = "played-pad-one-frame-stale"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "controller = controller.read(&turn.current);"
-after = "controller = controller.read(&turn.previous);"
+before = "controller: turn.controller.read(&turn.current),"
+after = "controller: turn.controller.read(&turn.previous),"
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]

@@ -77,26 +77,15 @@ impl SelectedVector {
     }
 }
 
-fn visit_owner(
-    visited: &mut Vec<System>,
-    refusal: Option<System>,
-    owner: System,
-) -> Result<(), System> {
-    visited.push(owner);
-    if refusal == Some(owner) {
-        Err(owner)
-    } else {
-        Ok(())
-    }
-}
-
 fn selected_case(case: &SelectedCase) -> Result<(), String> {
-    let mut visited = Vec::new();
     let &UniqueOwners(selected) = &case.selected;
-    let result = SelectedFrame::from_selection(selected)
-        .visit(|owner| visit_owner(&mut visited, case.refusal, owner));
-    if visited == case.visited {
-        refusal_matches(case, result.err())
+    let turns = Vec::from_iter(SelectedFrame::from_selection(selected).turns());
+    let visited = turns
+        .split_inclusive(|&owner| Some(owner) == case.refusal)
+        .next()
+        .unwrap_or_default();
+    if case.visited == visited {
+        refusal_matches(case, case.refusal.filter(|owner| visited.contains(owner)))
     } else {
         Err(format!(
             "{}: visited {visited:?}, expected {:?}",

@@ -37,10 +37,7 @@ impl SelectedFrame<System> {
 }
 
 impl<Turn> SelectedFrame<Turn> {
-    pub fn visit<E>(self, mut visit: impl FnMut(Turn) -> Result<(), E>) -> Result<(), E> {
-        for turn in self.systems.in_order().chain(self.scene) {
-            visit(turn)?;
-        }
-        Ok(())
+    pub fn turns(self) -> impl Iterator<Item = Turn> {
+        self.systems.in_order().chain(self.scene)
     }
 }

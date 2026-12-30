@@ -184,18 +184,17 @@ impl Pass {
     }
 
     fn take_turns<const N: usize>(&self, pool: &mut Slots<OccupantName, N>) -> Vec<OccupantName> {
-        let mut visits = Vec::new();
-        pool.take_turns(|_, occupant| self.visit(&mut visits, occupant));
+        let visits = Vec::from_iter(
+            pool.turn_order()
+                .into_iter()
+                .filter_map(|slot| pool.get(slot).cloned()),
+        );
+        pool.take_turns(|_, occupant| self.visit(occupant));
         visits
     }
 
-    fn visit(
-        &self,
-        visits: &mut Vec<OccupantName>,
-        occupant: OccupantName,
-    ) -> Turned<OccupantName> {
+    fn visit(&self, occupant: OccupantName) -> Turned<OccupantName> {
         let script = self.turns.get(&occupant);
-        visits.push(occupant.clone());
         scripted_turn(occupant, script)
     }
 }

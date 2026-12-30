@@ -136,13 +136,17 @@ impl<T, const N: usize> Slots<T, N> {
         self.place(occupants);
     }
 
-    pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
+    #[must_use]
+    pub fn turn_order(&self) -> Vec<Slot> {
         let scheduled: Vec<Slot> = self.occupied().map(|occupied| occupied.slot).collect();
-        let visits: Vec<Slot> = match self.family.turns {
+        match self.family.turns {
             TurnOrder::Ascending => scheduled,
             TurnOrder::Descending => scheduled.into_iter().rev().collect(),
-        };
-        for slot in visits {
+        }
+    }
+
+    pub fn take_turns(&mut self, mut turn: impl FnMut(Slot, T) -> Turned<T>) {
+        for slot in self.turn_order() {
             self.visit_slot(slot, &mut turn);
         }
     }
