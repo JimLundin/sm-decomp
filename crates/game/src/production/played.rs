@@ -338,6 +338,86 @@ struct ActorsFinish {
     shaft_update: Option<shaft::EntryUpdate>,
 }
 
+struct ChosenDoors {
+    doors: frame::OrdinaryDoors,
+    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+}
+
+struct RoomHearing<'a> {
+    sound: play::RoomSound,
+    admitted: &'a passage::Admitted,
+}
+
+struct StagedRoom<'a> {
+    hearing: RoomHearing<'a>,
+    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    uploads: Option<crate::state::video::SamusTileUploads>,
+    random: shared_random::RandomSequence,
+}
+
+struct DrawnRoom {
+    room: RoomTurnDrawn,
+    doors: Exports,
+}
+
+struct RoomTurnDrawn {
+    selected: frame::OrdinaryCandidate,
+    sprites: ridley_picture::Spans,
+    camera: ::camera::Camera,
+    hud_state: ::hud::HudState,
+    hud_outputs: FrameOutputs,
+    finish: ActorsFinish,
+    reach: Option<ElevatorLock>,
+}
+
+struct RoomEffects {
+    offers: Vec<sound::EffectOfferResult>,
+    writes: sound::EffectServiceResult,
+}
+
+struct SettledRoom {
+    selected: frame::OrdinaryCandidate,
+    sprites: ridley_picture::Spans,
+    hud_outputs: FrameOutputs,
+    shaken: effects::quake::Effects,
+    reach: Option<ElevatorLock>,
+}
+
+struct CommittedRoom {
+    reach: Option<ElevatorLock>,
+    outputs: Outputs,
+}
+
+impl SettledRoom {
+    fn committed(self, report: rooms::doors::Report, effects: RoomEffects) -> CommittedRoom {
+        let Self {
+            selected,
+            sprites,
+            hud_outputs,
+            shaken,
+            reach,
+        } = self;
+        let samus = selected.player.report;
+        CommittedRoom {
+            reach,
+            outputs: Outputs {
+                movement: samus.outcome,
+                samus_body: sprites.samus,
+                sound_offers: samus.sound_offers,
+                effects: effects.offers,
+                effect_writes: effects.writes,
+                contact: samus.contact,
+                health: Some(selected.health),
+                hud: Some(hud_outputs),
+                early_map_position: Some(selected.player.early_map_position),
+                station: station::Report::played(selected.enemies, sprites.door),
+                quake: Some(shaken),
+                ..Outputs::quiet(report)
+            },
+        }
+    }
+}
+
 struct PassageCandidates {
     sounds: sound::PopulationSoundOffers,
     exports: Exports,
@@ -453,7 +533,6 @@ impl State {
     }
 
     fn play(&mut self, mut work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
-        let timing = work.turn.passing.timing;
         let admitted = &work.turn.passing.admitted;
         let Suit::Power = work.turn.inputs.items.suit() else {
             return Err(Fault::Suit);
@@ -461,93 +540,154 @@ impl State {
         let mut sound = play::RoomSound::new(self.effect_sender(work.content)?);
         let candidates = self.run_room_turn(&work, &mut sound)?;
         let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
-        let mut receivers = frame::OrdinaryReceivers::of(self, &work);
-        let samples = receivers.samples(prepared.candidate)?;
+        let chosen = self.choose_doors(&work, prepared.candidate)?;
+        let drawn = self.draw_room(&mut work, chosen.doors)?;
+        let staged = StagedRoom {
+            hearing: RoomHearing { sound, admitted },
+            clock_picture: chosen.clock_picture,
+            uploads: prepared.uploads,
+            random: prepared.random,
+        };
+        let committed = self.commit_room(&mut work, drawn, staged)?;
+        let arrival_mode = self.after_play(&mut work)?;
+        let blackout_handoff = super::scene_mode::rooms_handoff(committed.reach);
+        Ok(Outputs {
+            next_mode: arrival_mode
+                .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
+            blackout_handoff,
+            ..committed.outputs
+        })
+    }
+
+    fn choose_doors(
+        &mut self,
+        work: &frame::RoomTurnFrame<'_>,
+        candidate: frame::OrdinaryCandidate,
+    ) -> Result<ChosenDoors, Fault> {
+        let mut receivers = frame::OrdinaryReceivers::of(self, work);
+        let samples = receivers.samples(candidate)?;
         let clock_picture =
             RoomVideo::draw_clock(work.content, samples.hud_outputs().countdown.picture)?;
-        let play::OrdinaryDoors {
-            candidate: selected,
-            camera,
-            body,
-            hud_state,
-            hud_outputs,
-            quake,
-            draw_shake,
-            shaken,
-            reach,
+        let doors = receivers.doors(samples)?;
+        Ok(ChosenDoors {
             doors,
-        } = receivers.doors(samples)?;
-        let mut enemies = selected.enemies;
-        let shaft_update = enemies.shaft_update(work.content)?;
-        let mut samus = selected.player.report;
-        let health = selected.health;
+            clock_picture,
+        })
+    }
 
+    fn draw_room(
+        &self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        chosen: frame::OrdinaryDoors,
+    ) -> Result<DrawnRoom, Fault> {
+        let mut selected = chosen.candidate;
+        let shaft_update = selected.enemies.shaft_update(work.content)?;
         let picture = shaft::composition::PictureFrame {
-            view: camera.position(),
-            shake: draw_shake,
-            refresh: shaken.actor_shake,
-            timer: hud_outputs.countdown.picture,
-            body,
-            samus_turn: Some(&mut samus),
+            view: chosen.camera.position(),
+            shake: chosen.draw_shake,
+            refresh: chosen.shaken.actor_shake,
+            timer: chosen.hud_outputs.countdown.picture,
+            body: chosen.body,
+            samus_turn: Some(&mut selected.player.report),
         };
-        let sprite_work = ridley_picture::SpriteWork::new(&mut work, &mut enemies);
-        let sprites = self.assemble_play_picture(sprite_work, &hud_state, picture)?;
+        let sprite_work = ridley_picture::SpriteWork::new(work, &mut selected.enemies);
+        let sprites = self.assemble_play_picture(sprite_work, &chosen.hud_state, picture)?;
+        Ok(DrawnRoom {
+            room: RoomTurnDrawn {
+                selected,
+                sprites,
+                camera: chosen.camera,
+                hud_state: chosen.hud_state,
+                hud_outputs: chosen.hud_outputs,
+                finish: ActorsFinish {
+                    quake: chosen.quake,
+                    shaken: chosen.shaken,
+                    shaft_update,
+                },
+                reach: chosen.reach,
+            },
+            doors: chosen.doors,
+        })
+    }
+
+    fn commit_room(
+        &mut self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        DrawnRoom { mut room, doors }: DrawnRoom,
+        staged: StagedRoom<'_>,
+    ) -> Result<CommittedRoom, Fault> {
         let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
+        let effects = self.room_effects(staged.hearing, &room)?;
+        if let Some(pending) = staged.uploads {
+            work.room_video.video.batch.queue_samus_tiles(pending);
+        }
+        let view = ::camera::ViewPosition(room.camera.position());
+        self.prepare_play_picture(work, view, room.finish.shaken.front);
+        let selected = &mut room.selected;
+        let samus = &mut selected.player.report;
+        let jump = JumpButton::of(work.turn.inputs.held);
+        self.samus.played(selected.movement, samus, jump);
+        self.station.cover(selected.pad_cover);
+        self.camera = room.camera;
+        self.passage.carry_doors(parts.doors);
+        self.palette = parts.scene.palettes;
+        let settled = self.settle_room(work, room, staged.clock_picture)?;
+        self.finish_room_frame(work, parts.report.finishing, staged.random);
+        Ok(settled.committed(parts.report, effects))
+    }
+
+    fn room_effects(
+        &mut self,
+        RoomHearing { sound, admitted }: RoomHearing<'_>,
+        room: &RoomTurnDrawn,
+    ) -> Result<RoomEffects, Fault> {
         let effects = frame::ordinary_effects(
             sound,
             frame::OrdinaryEffects {
                 admitted,
-                samus: &samus,
-                warning: health.warning_sound,
-                hud: &hud_outputs,
+                samus: &room.selected.player.report,
+                warning: room.selected.health.warning_sound,
+                hud: &room.hud_outputs,
             },
         )?;
         self.sender = effects.sender.into_state();
+        Ok(RoomEffects {
+            offers: effects.offers,
+            writes: effects.writes,
+        })
+    }
 
-        if let Some(pending) = prepared.uploads {
-            work.room_video.video.batch.queue_samus_tiles(pending);
-        }
-        let view = ::camera::ViewPosition(camera.position());
-        self.prepare_play_picture(&mut work, view, shaken.front);
-
-        let jump = JumpButton::of(work.turn.inputs.held);
-        self.samus.played(selected.movement, &samus, jump);
-        self.station.cover(selected.pad_cover);
-        self.camera = camera;
-        self.passage.carry_doors(parts.doors);
-        self.palette = parts.scene.palettes;
+    fn settle_room(
+        &mut self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        room: RoomTurnDrawn,
+        clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    ) -> Result<SettledRoom, Fault> {
+        let RoomTurnDrawn {
+            mut selected,
+            sprites,
+            hud_state,
+            hud_outputs,
+            finish,
+            reach,
+            ..
+        } = room;
+        let timing = work.turn.passing.timing;
         let display = work.sinks.display;
         self.prepare_room_palette(work.room_video, timing, display);
-        self.health = health.state;
-        self.record_warning_progress(work.progress, enemies.warning.as_ref())?;
+        self.health = selected.health.state;
+        self.record_warning_progress(work.progress, selected.enemies.warning.as_ref())?;
         self.hud = hud_state;
         work.room_video
             .install_clock(clock_picture, timing.publishes);
-        let finish = ActorsFinish {
-            quake,
+        let shaken = finish.shaken;
+        self.finish_room_actors(work, &mut selected.enemies, finish);
+        Ok(SettledRoom {
+            selected,
+            sprites,
+            hud_outputs,
             shaken,
-            shaft_update,
-        };
-        self.finish_room_actors(&mut work, &mut enemies, finish);
-        self.finish_room_frame(&mut work, parts.report.finishing, prepared.random);
-        let arrival_mode = self.after_play(&mut work)?;
-        let blackout_handoff = super::scene_mode::rooms_handoff(reach);
-        Ok(Outputs {
-            movement: samus.outcome,
-            samus_body: sprites.samus,
-            sound_offers: samus.sound_offers,
-            effects: effects.offers,
-            effect_writes: effects.writes,
-            contact: samus.contact,
-            health: Some(health),
-            hud: Some(hud_outputs),
-            early_map_position: Some(selected.player.early_map_position),
-            station: station::Report::played(enemies, sprites.door),
-            next_mode: arrival_mode
-                .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
-            blackout_handoff,
-            quake: Some(shaken),
-            ..Outputs::quiet(parts.report)
+            reach,
         })
     }
 
@@ -675,14 +815,10 @@ impl State {
             content: work.content,
             rules: work.rules,
         };
-        let player_turn = |encounter: &play::PopulationEncounter,
-                           batch: &mut sound::EffectBatch| {
-            moving.turn(encounter, batch)
-        };
         let turn = admission
             .running_cut(
                 admitted_population(|offer, owners| population.turn(offer, owners)),
-                || player_turn,
+                |encounter, batch| moving.turn(encounter, batch),
                 self.samus.movement.position,
             )
             .run(self.owner_inputs(*work.clock, passing.timing), sound)?;
@@ -737,103 +873,186 @@ impl State {
         Ok(Some(lock))
     }
 
-    fn pass(&mut self, work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
+    fn pass(&mut self, mut work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
+        let candidates = self.passage_population(&work)?;
+        let drawn = self.draw_passage(&work, candidates);
+        let ShownPassage {
+            mut turn,
+            effects,
+            clock_picture,
+            out_of_play,
+        } = self.show_passage(&mut work, drawn)?;
+        let placed = self.place_passage(&mut work, &mut turn)?;
+        let end = PassageEnd {
+            exports: turn.exports,
+            owners: turn.owners,
+            clock_picture,
+            out_of_play,
+        };
+        let report = self.settle_passage(&mut work, end)?;
+        Ok(Outputs {
+            effects: effects.offers,
+            effect_writes: effects.writes,
+            station: station::Report {
+                shaft_overlay_placement: placed.shaft_overlay_placement,
+                ridley_placed: placed.ridley_placed,
+                ..station::Report::from_enemies(turn.enemies)
+            },
+            ..Outputs::quiet(report)
+        })
+    }
+
+    fn draw_passage(
+        &self,
+        work: &frame::RoomTurnFrame<'_>,
+        candidates: PassageCandidates,
+    ) -> PassageDrawn {
         let PassageCandidates {
             sounds,
-            mut exports,
-            mut enemies,
+            exports,
+            enemies,
             inputs: mut owners,
-        } = self.passage_population(&work)?;
+        } = candidates;
         shared_random::advance_random_by(&mut owners.random, exports.report.population_draws);
         let visit = play::passage_jump_history(
             &self.passage.doors,
             work.turn.passing.timing.work_begun,
             &exports.report,
         );
-        let PassageDraw {
-            drawn,
-            pad: pad_cover,
-            hud: out_of_play,
-        } = self.passage_samples(&work, visit, &exports);
-        let frame::RoomTurnFrame {
-            room_video,
-            clock,
-            progress,
-            turn: Frame {
-                inputs, passing, ..
+        let draw = self.passage_samples(work, visit, &exports);
+        PassageDrawn {
+            turn: PassageTurn {
+                owners,
+                exports,
+                enemies,
             },
-            content,
-            rules,
-            sinks,
-        } = work;
+            heard: PassageHeard { sounds, visit },
+            draw,
+        }
+    }
+
+    fn show_passage(
+        &mut self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        PassageDrawn {
+            mut turn,
+            heard,
+            draw:
+                PassageDraw {
+                    drawn,
+                    pad: pad_cover,
+                    hud: out_of_play,
+                },
+        }: PassageDrawn,
+    ) -> Result<ShownPassage, Fault> {
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = RoomVideo::draw_clock(content, countdown)?;
+        let clock_picture = RoomVideo::draw_clock(work.content, countdown)?;
         self.prepare_passage_shaft(
             shaft::composition::ShaftWork {
-                room_video,
-                sink: sinks.shaft,
-                enemies: &mut enemies,
-                content,
+                room_video: work.room_video,
+                sink: work.sinks.shaft,
+                enemies: &mut turn.enemies,
+                content: work.content,
             },
             drawn.movement,
-            samus_picture::DrawFrame::new(exports.scene.camera, inputs),
+            samus_picture::DrawFrame::new(turn.exports.scene.camera, work.turn.inputs),
         )?;
+        let effects = self.hear_passage(work, &turn, heard)?;
+        self.station.cover(pad_cover);
+        self.samus.drawn_in_passage(&drawn);
+        Ok(ShownPassage {
+            turn,
+            effects,
+            clock_picture,
+            out_of_play,
+        })
+    }
+
+    fn hear_passage(
+        &mut self,
+        work: &frame::RoomTurnFrame<'_>,
+        turn: &PassageTurn,
+        PassageHeard { sounds, visit }: PassageHeard,
+    ) -> Result<RoomEffects, Fault> {
         let effects = self.passage_effects(frame::PassageEffects {
-            inputs,
-            content,
-            admitted: &passing.admitted,
-            room: &exports.report,
+            inputs: work.turn.inputs,
+            content: work.content,
+            admitted: &work.turn.passing.admitted,
+            room: &turn.exports.report,
             visit,
             actors: sounds,
         })?;
         self.sender = effects.sender.into_state();
-        self.station.cover(pad_cover);
-        self.samus.drawn_in_passage(&drawn);
+        Ok(RoomEffects {
+            offers: effects.offers,
+            writes: effects.writes,
+        })
+    }
+
+    fn place_passage(
+        &mut self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        turn: &mut PassageTurn,
+    ) -> Result<PlacedPassage, Fault> {
         let taken = self.present_passage(PassagePresentation {
-            room_video,
-            progress,
-            content,
-            owners: &mut owners,
-            exports: &mut exports,
-            passing,
-            sinks,
+            room_video: work.room_video,
+            progress: work.progress,
+            content: work.content,
+            owners: &mut turn.owners,
+            exports: &mut turn.exports,
+            passing: work.turn.passing,
+            sinks: work.sinks,
         })?;
-        Self::queue_ridley_ribs(room_video, &enemies, content)?;
-        let ridley_placed = taken.as_ref().and_then(|turn| turn.placed.ridley.clone());
+        Self::queue_ridley_ribs(work.room_video, &turn.enemies, work.content)?;
+        let ridley_placed = taken
+            .as_ref()
+            .and_then(|placed| placed.placed.ridley.clone());
         self.quake = self.passage_quake(
             QuakeTurn {
-                quake: enemies.quake,
+                quake: turn.enemies.quake,
                 loaded: taken.as_ref(),
                 ridley: ridley_placed.as_ref(),
             },
-            content,
-            rules,
+            work.content,
+            work.rules,
         );
         let shaft_overlay_placement = taken
             .as_ref()
-            .and_then(|turn| turn.placed.shaft_placement)
+            .and_then(|placed| placed.placed.shaft_placement)
             .map(|placement| placement.upload);
-        self.station.passed(&mut enemies, taken);
+        self.station.passed(&mut turn.enemies, taken);
+        Ok(PlacedPassage {
+            ridley_placed,
+            shaft_overlay_placement,
+        })
+    }
+
+    fn settle_passage(
+        &mut self,
+        work: &mut frame::RoomTurnFrame<'_>,
+        PassageEnd {
+            exports,
+            owners,
+            clock_picture,
+            out_of_play,
+        }: PassageEnd,
+    ) -> Result<rooms::doors::Report, Fault> {
         let StepParts { doors, report, .. } =
             exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
-        let leads = ::camera::LeadChanges::after_passage(report.load, inputs.camera_frame.lead_set);
+        let passing = work.turn.passing;
+        let room_video = &mut *work.room_video;
+        let leads = ::camera::LeadChanges::after_passage(
+            report.load,
+            work.turn.inputs.camera_frame.lead_set,
+        );
         self.camera = self.camera.change_lead(leads);
         self.palette = owners.palette;
-        self.prepare_room_palette(room_video, passing.timing, sinks.display);
-        clock.advance(report.finishing, owners.random);
+        self.prepare_room_palette(room_video, passing.timing, work.sinks.display);
+        work.clock.advance(report.finishing, owners.random);
         room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
-        Ok(Outputs {
-            effects: effects.offers,
-            effect_writes: effects.writes,
-            station: station::Report {
-                shaft_overlay_placement,
-                ridley_placed,
-                ..station::Report::from_enemies(enemies)
-            },
-            ..Outputs::quiet(report)
-        })
+        Ok(report)
     }
 
     fn present_passage(
@@ -966,6 +1185,42 @@ impl State {
         }
         quake
     }
+}
+
+struct PassageTurn {
+    owners: station::OwnerInputs,
+    exports: Exports,
+    enemies: station::Enemies,
+}
+
+struct PassageHeard {
+    sounds: sound::PopulationSoundOffers,
+    visit: play::JumpHistoryVisit,
+}
+
+struct PassageDrawn {
+    turn: PassageTurn,
+    heard: PassageHeard,
+    draw: PassageDraw,
+}
+
+struct ShownPassage {
+    turn: PassageTurn,
+    effects: RoomEffects,
+    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    out_of_play: ::hud::PassageInputs,
+}
+
+struct PlacedPassage {
+    ridley_placed: Option<RidleyPlacing>,
+    shaft_overlay_placement: Option<actors::shaft::overlay::OverlaySpriteUpload>,
+}
+
+struct PassageEnd {
+    exports: Exports,
+    owners: station::OwnerInputs,
+    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    out_of_play: ::hud::PassageInputs,
 }
 
 struct PassagePresentation<'a> {

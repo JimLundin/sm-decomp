@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use core::convert::Infallible;
 use core::num::Wrapping;
 use play::{
     ContactGeometry, PadHold, RoomLock, RoomPlayerAdmission, RunningCut, ScheduledTurn, passage_pad,
@@ -61,7 +62,6 @@ enum Admission {
 }
 
 const POPULATION: &str = "the existing population";
-const ORDINARY: &str = "the ordinary player";
 
 fn vectors() -> Vec<AdmissionVector> {
     let text = vector_file::read("room-player-admission")
@@ -85,21 +85,8 @@ fn admission_of<T>(turn: &ScheduledTurn<T>) -> Admission {
     }
 }
 
-#[derive(Debug)]
-enum Built {
-    Ordinary,
-}
-
-fn ordinary_player(built: &Sender<Built>) -> &str {
-    built
-        .send(Built::Ordinary)
-        .expect("expected the row runner to count the player builds");
-    ORDINARY
-}
-
 fn check_start(row: &StartVector) {
     let id = &row.id;
-    let (built, builds) = channel();
     let admission = RoomPlayerAdmission {
         lock: row.lock,
         pad: row.pad,
@@ -111,7 +98,7 @@ fn check_start(row: &StartVector) {
         contact_geometry,
     } = admission.running_cut(
         ScheduledTurn::Admitted(POPULATION),
-        || ordinary_player(&built),
+        |_, _| Ok::<Position, Infallible>(start()),
         start(),
     );
     assert_eq!(
@@ -120,18 +107,6 @@ fn check_start(row: &StartVector) {
         "{id}: the population keeps its visit"
     );
     assert_eq!(admission_of(&player), row.player, "{id}: player turn");
-    if let ScheduledTurn::Admitted(turn) = player {
-        assert_eq!(turn, ORDINARY, "{id}: the ordinary player is admitted");
-    }
-    let expected_builds = match row.player {
-        Admission::Admitted => 1,
-        Admission::Held => 0,
-    };
-    let built_players = builds.try_iter().count();
-    assert_eq!(
-        built_players, expected_builds,
-        "{id}: player adapter builds"
-    );
     assert_eq!(given_start, start(), "{id}: start position");
     assert_eq!(contact_geometry, row.contact, "{id}: contact geometry");
 }
