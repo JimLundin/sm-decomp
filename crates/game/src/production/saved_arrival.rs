@@ -105,13 +105,16 @@ impl Production {
         let bus = systems::FrameWork::systems(&mut arrived, &content, &rules)
             .advance(self.selection, played_input)?
             .for_saved_arrival(arrival.station)?;
-        self.state = arrived;
-        self.journey = None;
-        *self.context = Context {
-            content,
-            rules,
-            identity,
-        };
+        self.commit(Self {
+            state: arrived,
+            journey: None,
+            selection: self.selection,
+            context: Box::new(Context {
+                content,
+                rules,
+                identity,
+            }),
+        });
         Ok(bus)
     }
 }

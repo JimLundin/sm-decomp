@@ -99,9 +99,7 @@ impl Content {
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: assets.looks.clock.clone(),
             standing: Some(assets.standing_samus.clone()),
-            graphics: Some(Box::new(assets::RoomGraphics::clone(
-                &assets.ceres.graphics,
-            ))),
+            graphics: Some(room_graphics(&assets.ceres)),
             shaft_track: Some(shaft::track(&assets.ceres.graphics.shaft)),
             jump_dust_art: Some(assets.ceres.wall_jump_dust),
             depths: assets.looks.depths,
@@ -132,6 +130,10 @@ impl Content {
             warning,
         })
     }
+}
+
+fn room_graphics(ceres: &assets::Ceres) -> Box<assets::RoomGraphics> {
+    Box::new(assets::RoomGraphics::clone(&ceres.graphics))
 }
 
 fn ridley_content(
