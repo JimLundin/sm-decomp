@@ -51,7 +51,6 @@ fn compare_traced(
     span: Option<Range<usize>>,
     expected: &mut Vec<Observation>,
 ) -> Result<(), Outcome> {
-    let differs = |field: &str| difference(frame.cut, field);
     let super::rows::RowLocation {
         row,
         local_cut: local,
@@ -63,7 +62,7 @@ fn compare_traced(
     else {
         return Ok(());
     };
-    let active = span.ok_or_else(|| differs("piece-count"))?;
+    let active = span.ok_or_else(|| difference(frame.cut, "piece-count"))?;
     compare_spans(&active, &native, frame.cut)?;
     compare_picture(
         &video.batch.oam,
@@ -71,14 +70,14 @@ fn compare_traced(
         active.clone(),
         native.clone(),
     )
-    .map_err(|slot| differs(&format!("prepared[{slot}]")))?;
+    .map_err(|slot| difference(frame.cut, &format!("prepared[{slot}]")))?;
     compare_picture(
         &video.memory.oam,
         Some(&frame.current.oam),
         active,
         native.clone(),
     )
-    .map_err(|slot| differs(&format!("physical[{slot}]")))?;
+    .map_err(|slot| difference(frame.cut, &format!("physical[{slot}]")))?;
     expected.extend(native_picture(frame.current, native)?);
     Ok(())
 }
