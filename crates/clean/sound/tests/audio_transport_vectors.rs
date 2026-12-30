@@ -630,11 +630,11 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices) {
             agree(id, "value", declared.value, v);
         }
         MusicEvent::Offset(_) => agree(id, "value", declared.value, 0),
-        &MusicEvent::EchoMix {
-            voices: ref selected,
+        MusicEvent::EchoMix {
+            voices: selected,
             left,
             right,
-        } => check_echo_mix(id, declared, selected, [left, right]),
+        } => check_echo_mix(id, declared, selected, [*left, *right]),
         &MusicEvent::EchoSpace {
             delay,
             feedback,

@@ -2,15 +2,7 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(
-    try_from = "S::Number",
-    into = "S::Number",
-    bound(
-        serialize = "S::Number: Serialize, Self: Into<S::Number>",
-        deserialize = "S::Number: Deserialize<'de>, Self: TryFrom<S::Number, Error = RangeError>"
-    )
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Bounded<S: Storage, const MIN: u16, const MAX: u16>(S);
 
 pub trait Storage: Copy + sealed::Sealed {
@@ -68,6 +60,10 @@ pub const fn word_index(value: u16) -> usize {
     usize::from_le_bytes(bytes)
 }
 
+const fn held<S: Holds<N>, const N: u16>() -> Option<S> {
+    S::VALUE
+}
+
 const fn byte(number: u16) -> Option<u8> {
     match number.to_be_bytes() {
         [0, low] => Some(low),
@@ -89,7 +85,7 @@ struct Endpoints<S> {
 }
 
 impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
-    const ENDS: Option<Endpoints<S>> = match (<S as Holds<MIN>>::VALUE, <S as Holds<MAX>>::VALUE) {
+    const ENDS: Option<Endpoints<S>> = match (held::<S, MIN>(), held::<S, MAX>()) {
         (Some(lowest), Some(highest)) if MIN <= MAX => Some(Endpoints { lowest, highest }),
         _ => None,
     };
@@ -112,7 +108,7 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
         S: Holds<N>,
     {
         const {
-            match <S as Holds<N>>::VALUE {
+            match held::<S, N>() {
                 Some(value) if Self::has_values() && MIN <= N && N <= MAX => Self(value),
                 _ => panic!("a named constant lies outside its range"),
             }
@@ -210,6 +206,19 @@ macro_rules! storage_form {
         impl<const MIN: u16, const MAX: u16> From<Bounded<$storage, MIN, MAX>> for $number {
             fn from(value: Bounded<$storage, MIN, MAX>) -> Self {
                 value.get()
+            }
+        }
+
+        impl<const MIN: u16, const MAX: u16> Serialize for Bounded<$storage, MIN, MAX> {
+            fn serialize<W: serde::Serializer>(&self, serializer: W) -> Result<W::Ok, W::Error> {
+                self.get().serialize(serializer)
+            }
+        }
+
+        impl<'de, const MIN: u16, const MAX: u16> Deserialize<'de> for Bounded<$storage, MIN, MAX> {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let number: $number = Deserialize::deserialize(deserializer)?;
+                Self::try_from(number).map_err(serde::de::Error::custom)
             }
         }
     };

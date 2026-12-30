@@ -43,9 +43,12 @@ impl FileSelectState {
         save: SaveMemory,
         rules: Rules,
     ) -> FileSelectReport {
-        match self.stage {
-            FileSelectStage::Loading(step) => self.load_frame(step, save, rules.menu_pace),
-            FileSelectStage::Menu(ref mut menu) => {
+        match &mut self.stage {
+            FileSelectStage::Loading(step) => {
+                let loading = *step;
+                self.load_frame(loading, save, rules.menu_pace)
+            }
+            FileSelectStage::Menu(menu) => {
                 let framed = menu.menu_frame(pressed, self.screen, rules);
                 self.screen = framed.screen;
                 framed.report

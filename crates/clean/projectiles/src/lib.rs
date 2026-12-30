@@ -970,7 +970,9 @@ impl<W: World> UpdatePass<'_, W> {
                 })?
                 == ContactResponse::Blocks
         {
-            let _ = state.slots[slot].missile_burst(&mut state.cooldown, missile.impact_clip);
+            match state.slots[slot].missile_burst(&mut state.cooldown, missile.impact_clip) {
+                Ok(()) | Err(BurstRefusal::NotFlying | BurstRefusal::Beam) => (),
+            }
         }
         Ok(())
     }

@@ -22,7 +22,7 @@ impl BoostSound<'_> {
 
     pub(super) fn at_offer(&mut self, offer: EffectOffer) -> Result<SoundsWaiting, EffectRefusal> {
         match self {
-            &mut Self::Observed(waiting) => Ok(waiting),
+            Self::Observed(waiting) => Ok(*waiting),
             Self::Live(batch) => Ok(batch.offer(offer)?.waiting),
         }
     }

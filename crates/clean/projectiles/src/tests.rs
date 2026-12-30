@@ -3771,13 +3771,13 @@ struct RouteOutcome {
     cooldown_after_spacing: Option<ShotCooldown>,
 }
 fn discovery_spacing(state: &mut State, spacings: usize) -> SpacedWeaponsTurn {
-    let unspaced = SpacedWeaponsTurn {
+    let mut spaced = SpacedWeaponsTurn {
         prior_cooldown: state.cooldown,
     };
-    (0..spacings)
-        .map(|_| space_discovery_release(state))
-        .last()
-        .unwrap_or(unspaced)
+    for _ in 0..spacings {
+        spaced = space_discovery_release(state);
+    }
+    spaced
 }
 
 fn cinematic_turn(

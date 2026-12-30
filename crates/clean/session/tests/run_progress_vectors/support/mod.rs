@@ -214,7 +214,7 @@ impl<K: Enum + Ord + Copy> UniqueMembers<K> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(try_from = "BTreeMap<Area, MapStatus>")]
 struct KnownMaps {
     by_area: BTreeMap<Area, MapStatus>,
@@ -243,76 +243,56 @@ fn per_member<K: Enum + Copy, T, V: Default>(
 
 const HEADER_ENERGY: WholeEnergy = WholeEnergy::new(99).unwrap();
 
-#[derive(Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct State {
+    #[serde(default)]
     items: UniqueMembers<Item>,
+    #[serde(default)]
     equipped: UniqueMembers<Item>,
+    #[serde(default)]
     beams: UniqueMembers<Beam>,
+    #[serde(default)]
     beams_equipped: UniqueMembers<Beam>,
+    #[serde(default)]
     capacity: Capacity,
-    reserve_energy: WholeEnergy,
+    reserve_energy: Option<WholeEnergy>,
+    #[serde(default)]
     missiles: u16,
+    #[serde(default)]
     super_missiles: u16,
+    #[serde(default)]
     power_bombs: u16,
-    reserve_mode: ReserveMode,
+    reserve_mode: Option<ReserveMode>,
+    #[serde(default)]
     events: UniqueMembers<Event>,
+    #[serde(default)]
     zebetites: ZebetiteCount,
+    #[serde(default)]
     defeated: BTreeMap<Area, UniqueMembers<BossKind>>,
+    #[serde(default)]
     emptied: UniqueMembers<LocationId>,
+    #[serde(default)]
     opened: UniqueMembers<DoorId>,
+    #[serde(default)]
     maps: KnownMaps,
+    #[serde(default)]
     stations: BTreeMap<Area, UniqueMembers<StationId>>,
+    #[serde(default)]
     items_placed: u16,
 }
 
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            items: UniqueMembers::default(),
-            equipped: UniqueMembers::default(),
-            beams: UniqueMembers::default(),
-            beams_equipped: UniqueMembers::default(),
-            capacity: Capacity::default(),
-            reserve_energy: WholeEnergy::ZERO,
-            missiles: 0,
-            super_missiles: 0,
-            power_bombs: 0,
-            reserve_mode: ReserveMode::NoTank,
-            events: UniqueMembers::default(),
-            zebetites: ZebetiteCount::NONE,
-            defeated: BTreeMap::new(),
-            emptied: UniqueMembers::default(),
-            opened: UniqueMembers::default(),
-            maps: KnownMaps {
-                by_area: BTreeMap::new(),
-            },
-            stations: BTreeMap::new(),
-            items_placed: 0,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Capacity {
-    energy: WholeEnergy,
-    reserve: WholeEnergy,
+    energy: Option<WholeEnergy>,
+    reserve: Option<WholeEnergy>,
+    #[serde(default)]
     missiles: u16,
+    #[serde(default)]
     super_missiles: u16,
+    #[serde(default)]
     power_bombs: u16,
-}
-
-impl Default for Capacity {
-    fn default() -> Self {
-        Self {
-            energy: HEADER_ENERGY,
-            reserve: WholeEnergy::ZERO,
-            missiles: 0,
-            super_missiles: 0,
-            power_bombs: 0,
-        }
-    }
 }
 
 impl State {
@@ -344,11 +324,11 @@ impl State {
                 beams: self.beams.enum_set(),
                 beams_switched_on: self.beams_equipped.enum_set(),
                 supplies: Supplies {
-                    energy_capacity: capacity.energy,
+                    energy_capacity: capacity.energy.unwrap_or(HEADER_ENERGY),
                     reserve: Reserve {
-                        energy: self.reserve_energy,
-                        capacity: capacity.reserve,
-                        mode: self.reserve_mode,
+                        energy: self.reserve_energy.unwrap_or(WholeEnergy::ZERO),
+                        capacity: capacity.reserve.unwrap_or(WholeEnergy::ZERO),
+                        mode: self.reserve_mode.unwrap_or(ReserveMode::NoTank),
                     },
                     ammunition,
                 },

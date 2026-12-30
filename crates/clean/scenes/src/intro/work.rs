@@ -440,20 +440,20 @@ impl<Picture> CutRun<'_, Picture> {
         cut: &IntroCut,
         room: impl FnOnce(IntroRoomTurn, IntroRoomContext<'_>) -> Option<IntroRoomTurned<Picture>>,
     ) {
-        match state.work {
+        match &state.work {
             IntroWork::AwaitingRoom {
                 room: needed,
-                ref frame,
+                frame,
                 sample: _,
-            } if state.room == Some(needed) => {
-                let turn = room_turn(needed, state.scene.fight, cut);
+            } if state.room == Some(*needed) => {
+                let turn = room_turn(*needed, state.scene.fight, cut);
                 let context = IntroRoomContext {
                     scene: &state.scene,
                     report: &frame.stage_step,
                 };
                 match room(turn, context) {
                     Some(turned) => self.complete_room_turn(state, turn, turned),
-                    None => self.events.push(IntroCutEvent::RoomRefused(needed)),
+                    None => self.events.push(IntroCutEvent::RoomRefused(*needed)),
                 }
             }
             IntroWork::AwaitingRoom {
@@ -461,7 +461,7 @@ impl<Picture> CutRun<'_, Picture> {
                 frame: _,
                 sample: _,
             } => {
-                self.events.push(IntroCutEvent::RoomRefused(needed));
+                self.events.push(IntroCutEvent::RoomRefused(*needed));
             }
             IntroWork::AtRest
             | IntroWork::AwaitingSceneEnd { .. }

@@ -1,20 +1,16 @@
 use super::{
-    At, Cursor, Debug, Deserialize, Event, Family, Flow, Frames, Owner, Program, Serialize, Step,
-    StepIndex, Times, run,
+    At, Cursor, Debug, Event, Family, Flow, Frames, Owner, Program, Step, StepIndex, Times, run,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Letters;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Own;
 
 impl Family for Letters {
     type Shows = char;
     type Hold = Frames;
     type Signal = char;
     type Spawn = char;
-    type Own = Own;
+    type Own = char;
 }
 
 #[derive(Clone, Copy)]
@@ -37,7 +33,7 @@ impl Owner<Letters> for Answering {
         }
     }
 
-    fn carry_out(&mut self, Own: &Own) -> Flow {
+    fn carry_out(&mut self, _own: &char) -> Flow {
         self.carried_out = self.carried_out.checked_add(1).expect("few times");
         self.answer.expect("the case asks the owner nothing")
     }
@@ -112,7 +108,7 @@ const fn spawn() -> Step<Letters> {
 }
 
 const fn own() -> Step<Letters> {
-    Step::Family(Own)
+    Step::Family('o')
 }
 
 fn on(step: usize, hold: u16, count: Option<u16>) -> Cursor {

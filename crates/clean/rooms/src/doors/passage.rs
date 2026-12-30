@@ -139,7 +139,7 @@ impl Phase {
         placed: ArrivalPlacement::Placed,
         n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
     };
-    pub const POPULATION_WORK_STARTS: PopulationWorkStarts = const {
+    pub const POPULATION_WORK_STARTS: PopulationWorkStarts = {
         let before_slide = LAST_BEFORE_SLIDE.strict_sub(BUILDING_FRAME);
         let through_contents = CONTENTS_WORK_FRAME.strict_add(1);
         PopulationWorkStarts::new(before_slide.strict_add(through_contents))

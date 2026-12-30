@@ -91,7 +91,7 @@ struct Envelope<T> {
     value: T,
 }
 
-fn decode<T: DeserializeOwned>(input: &impl Serialize) -> Result<T, toml::de::Error> {
+fn decode<T: DeserializeOwned, I: Serialize>(input: &I) -> Result<T, toml::de::Error> {
     let text = toml::to_string(&Envelope { value: input }).unwrap();
     toml::from_str::<Envelope<T>>(&text).map(|row| row.value)
 }
@@ -100,7 +100,7 @@ impl SpanVector {
     fn check(&self) {
         for row in &self.spans {
             let built = row.bounds.span();
-            let decoded = decode::<SpriteSpan>(&row.bounds).ok();
+            let decoded = decode::<SpriteSpan, _>(&row.bounds).ok();
             assert_eq!(built, decoded, "{}: {:?}", self.id, row.bounds);
             assert_eq!(
                 decoded.is_some(),
@@ -114,7 +114,7 @@ impl SpanVector {
             row.check(&self.id);
         }
         for row in &self.clips {
-            let decoded = decode::<SpriteClip>(&row.clip);
+            let decoded = decode::<SpriteClip, _>(&row.clip);
             assert_eq!(
                 decoded.is_ok(),
                 row.accepted == FixtureCheck::Yes,
@@ -132,7 +132,7 @@ impl SpanVector {
 
 impl WindowRow {
     fn check(&self, id: &str) {
-        let decoded = decode::<SpriteWindow>(&self.window);
+        let decoded = decode::<SpriteWindow, _>(&self.window);
         assert_eq!(
             decoded.is_ok(),
             self.accepted.unwrap_or(FixtureCheck::Yes) == FixtureCheck::Yes,
@@ -366,7 +366,7 @@ impl FigureRow {
         let boxes = Vec::from_iter(self.boxes.iter().filter_map(|row| row.checked(&pieces, id)));
         let checked = SpriteFigure::new(pieces, boxes).unwrap();
         assert_eq!(
-            decode::<SpriteFigure>(&checked).unwrap(),
+            decode::<SpriteFigure, _>(&checked).unwrap(),
             checked,
             "{id}: {}",
             self.key
@@ -379,7 +379,7 @@ impl BoxRow {
     fn checked(&self, pieces: &[SpritePiece], id: &str) -> Option<ContactBoxOffsets> {
         let [left, top, right, bottom] = self.bounds;
         let built = ContactBoxOffsets::new(left, top, right, bottom);
-        let decoded = decode::<ContactBoxOffsets>(&self.bounds).ok();
+        let decoded = decode::<ContactBoxOffsets, _>(&self.bounds).ok();
         assert_eq!(built, decoded, "{id}: {:?}", self.bounds);
         assert_eq!(
             decoded.is_some(),
@@ -391,7 +391,7 @@ impl BoxRow {
             pieces: pieces.to_vec(),
             contact_boxes: Vec::from([self.bounds]),
         };
-        let decoded_figure = decode::<SpriteFigure>(&encoded).ok();
+        let decoded_figure = decode::<SpriteFigure, _>(&encoded).ok();
         let expected =
             built.map(|offsets| SpriteFigure::new(pieces.to_vec(), Vec::from([offsets])).unwrap());
         assert_eq!(decoded_figure, expected, "{id}: nested {:?}", self.bounds);

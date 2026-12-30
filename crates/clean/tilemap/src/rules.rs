@@ -18,13 +18,11 @@ pub struct Rules {
     pub limits: DrawLimits,
 }
 
-pub type List<T> = Cow<'static, [T]>;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row<K, A: Clone + 'static> {
     pub member: K,
     pub touch: TouchRule<A>,
-    pub hits: List<HitRule<A>>,
+    pub hits: Cow<'static, [HitRule<A>]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,13 +34,13 @@ pub enum TouchRule<A> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Starter {
     Way(Way),
-    Moving(List<Motion>),
+    Moving(Cow<'static, [Motion]>),
     Any,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HitRule<A> {
-    pub by: List<HitBy>,
+    pub by: Cow<'static, [HitBy]>,
     pub on: Bodies,
     pub act: A,
 }
@@ -170,7 +168,7 @@ const fn marked_nothing_rules(contact: MetAs) -> Row<MetAs, MarkedNothing> {
     }
 }
 
-const EVERY_HIT: List<HitBy> = Cow::Borrowed(&[
+const EVERY_HIT: Cow<'static, [HitBy]> = Cow::Borrowed(&[
     HitBy::Beam,
     HitBy::Bomb,
     HitBy::Grapple,
@@ -179,17 +177,17 @@ const EVERY_HIT: List<HitBy> = Cow::Borrowed(&[
     HitBy::SuperMissile,
 ]);
 
-const BLASTS: List<HitBy> = Cow::Borrowed(&[HitBy::Bomb, HitBy::PowerBomb]);
+const BLASTS: Cow<'static, [HitBy]> = Cow::Borrowed(&[HitBy::Bomb, HitBy::PowerBomb]);
 
-const BOMB: List<HitBy> = Cow::Borrowed(&[HitBy::Bomb]);
+const BOMB: Cow<'static, [HitBy]> = Cow::Borrowed(&[HitBy::Bomb]);
 
-const POWER_BOMB: List<HitBy> = Cow::Borrowed(&[HitBy::PowerBomb]);
+const POWER_BOMB: Cow<'static, [HitBy]> = Cow::Borrowed(&[HitBy::PowerBomb]);
 
-const SUPER_MISSILE: List<HitBy> = Cow::Borrowed(&[HitBy::SuperMissile]);
+const SUPER_MISSILE: Cow<'static, [HitBy]> = Cow::Borrowed(&[HitBy::SuperMissile]);
 
-const AT_SPEED: List<Motion> = Cow::Borrowed(&[Motion::Dashing, Motion::Shinesparking]);
+const AT_SPEED: Cow<'static, [Motion]> = Cow::Borrowed(&[Motion::Dashing, Motion::Shinesparking]);
 
-const BOMB_BLOCK_MOTIONS: List<Motion> = Cow::Borrowed(&[
+const BOMB_BLOCK_MOTIONS: Cow<'static, [Motion]> = Cow::Borrowed(&[
     Motion::Dashing,
     Motion::Shinesparking,
     Motion::ScrewAttacking,
