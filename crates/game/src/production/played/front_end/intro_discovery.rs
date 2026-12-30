@@ -175,10 +175,7 @@ fn advance_room(
     frame: Frame,
     turn_content: &TurnContent<'_>,
 ) -> Result<Vec<sound::EffectOffer>, Fault> {
-    let TurnContent {
-        motion,
-        actors: content,
-    } = turn_content;
+    let content = &turn_content.actors;
     let phase = playback.phase();
     let Wrapping(x) = owners.room.actor.samus.movement.position.x.pixel();
     let turn = playback.turn(
@@ -191,66 +188,87 @@ fn advance_room(
         held: playback::buttons(sample.current.held),
         pressed: playback::buttons(sample.current.pressed),
     };
-    let previous = RecordedFire::pressed_in(playback::buttons(sample.previous.pressed));
+    let control = DemoControl {
+        phase,
+        pad,
+        previous: RecordedFire::pressed_in(playback::buttons(sample.previous.pressed)),
+    };
     match (turn.handoff, frame.finish) {
         (Some(playback::Handoff::Release), Some(discovery::DiscoveryRequest::FinishDiscovery)) => {
-            let actor = release(
-                owners,
-                ReleaseControl {
-                    phase,
-                    pad,
-                    previous,
-                },
-                turn_content,
-            )?;
-            owners.room.hold_actor(actor);
-            Ok(Vec::new())
+            release_turn(owners, control, turn_content)
         }
-        (None, _) => {
-            let control = owners
-                .room
-                .actor
-                .enter_turn(phase, motion.movement)
-                .map_err(Fault::IntroRoom)?;
-            let item_controls = owners
-                .room
-                .actor
-                .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-            let input = owners.cannon.inputs(
-                &owners.room.actor,
-                RecordedFire::of(pad, previous, control.weapons),
-                &content.missiles,
-            )?;
-            let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-            let prepared = input.update(&owners.room.actor, *stock, &content.missiles)?;
-            let _ = owners
-                .cannon
-                .publish(&mut owners.room.actor, stock, prepared)?;
-            let room_turn = owners
-                .room
-                .actor_turn(
-                    intro_rooms::PadFrame {
-                        pad,
-                        parity: frame.parity,
-                    },
-                    intro_rooms::RoomMotion {
-                        content: &content.room.rooms,
-                        motion: *motion,
-                    },
-                    item_controls,
-                )
-                .map_err(Fault::IntroRoom)?;
-            if let Some(outcome) = &room_turn.movement {
-                owners.cannon.moved(outcome);
-            }
-            Ok(room_turn.sounds)
-        }
+        (None, _) => played_turn(owners, control, frame, turn_content),
         _ => Err(Fault::IntroControls),
     }
 }
 
+fn release_turn(
+    owners: &mut TurnOwners<'_>,
+    control: DemoControl,
+    turn_content: &TurnContent<'_>,
+) -> Result<Vec<sound::EffectOffer>, Fault> {
+    let actor = release(owners, control, turn_content)?;
+    owners.room.hold_actor(actor);
+    Ok(Vec::new())
+}
+
+fn played_turn(
+    owners: &mut TurnOwners<'_>,
+    demo: DemoControl,
+    frame: Frame,
+    turn: &TurnContent<'_>,
+) -> Result<Vec<sound::EffectOffer>, Fault> {
+    let TurnContent { motion, actors } = turn;
+    let entered = owners
+        .room
+        .actor
+        .enter_turn(demo.phase, motion.movement)
+        .map_err(Fault::IntroRoom)?;
+    let item_controls = owners
+        .room
+        .actor
+        .recorded_item_controls(entered.item_controls, owners.stock_at_start(motion.items));
+    fire_recorded(
+        owners,
+        RecordedFire::of(demo.pad, demo.previous, entered.weapons),
+        &actors.missiles,
+    )?;
+    let room_turn = owners
+        .room
+        .actor_turn(
+            intro_rooms::PadFrame {
+                pad: demo.pad,
+                parity: frame.parity,
+            },
+            intro_rooms::RoomMotion {
+                content: &actors.room.rooms,
+                motion: *motion,
+            },
+            item_controls,
+        )
+        .map_err(Fault::IntroRoom)?;
+    if let Some(outcome) = &room_turn.movement {
+        owners.cannon.moved(outcome);
+    }
+    Ok(room_turn.sounds)
+}
+
+fn fire_recorded(
+    owners: &mut TurnOwners<'_>,
+    fire: RecordedFire,
+    missiles: &intro_missiles::Content,
+) -> Result<(), Fault> {
+    let input = owners.cannon.inputs(&owners.room.actor, fire, missiles)?;
+    let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
+    let prepared = input.update(&owners.room.actor, *stock, missiles)?;
+    let _ = owners
+        .cannon
+        .publish(&mut owners.room.actor, stock, prepared)?;
+    Ok(())
+}
+
 #[derive(Clone, Copy)]
-struct ReleaseControl {
+struct DemoControl {
     phase: ScenePhase,
     pad: intro_rooms::DemoPad,
     previous: projectiles::ShootPress,
@@ -258,7 +276,7 @@ struct ReleaseControl {
 
 fn release(
     owners: &mut TurnOwners<'_>,
-    request: ReleaseControl,
+    request: DemoControl,
     turn: &TurnContent<'_>,
 ) -> Result<intro_rooms::Actor<Box<projectiles::State>>, Fault> {
     let mut actor = owners.room.actor.clone();
