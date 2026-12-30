@@ -475,8 +475,8 @@ impl State {
             body,
             samus_turn: Some(&mut her),
         };
-        let sprites =
-            self.assemble_play_picture(work.sprite_work(&mut enemies), &hud_state, picture)?;
+        let sprite_work = ridley_picture::SpriteWork::new(&mut work, &mut enemies);
+        let sprites = self.assemble_play_picture(sprite_work, &hud_state, picture)?;
         let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects = frame::ordinary_effects(
             sound,
