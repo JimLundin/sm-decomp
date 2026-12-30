@@ -199,24 +199,14 @@ impl BackgroundReplay {
         if cut >= trace.effects_from {
             let span = 0x5880..0x6000;
             assert!(
-                self.video
-                    .memory
-                    .vram
-                    .as_slice()
-                    .get(span.clone())
-                    .eq(&record.vram.get(span)),
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span),
                 "shaft effect encoding at {cut}"
             );
         }
         if cut >= trace.tiles_from {
             let span = 0x4800..0x5000;
             assert!(
-                self.video
-                    .memory
-                    .vram
-                    .as_slice()
-                    .get(span.clone())
-                    .eq(&record.vram.get(span)),
+                self.video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span),
                 "shaft backdrop layout at {cut}"
             );
         }
