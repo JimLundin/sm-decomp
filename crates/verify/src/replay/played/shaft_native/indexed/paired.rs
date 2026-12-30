@@ -344,13 +344,15 @@ fn compare(
         right: paired,
     }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
-    let first = match station_difference(left, right) {
-        Some(field) => Some(field),
-        None => match state_difference(left, right) {
-            Some(field) => Some(field),
-            None => output_difference(output, paired),
-        },
-    };
+    let first = [
+        station_difference(left, right),
+        state_difference(left, right),
+        output_difference(output, paired),
+        carried_output_difference(output, paired),
+    ]
+    .into_iter()
+    .flatten()
+    .next();
     match first {
         Some(field) => Err(Outcome::Difference { cut, field }),
         None => Ok(()),
@@ -427,6 +429,14 @@ fn output_difference(output: &played::Outputs, paired: &played::Outputs) -> Opti
             &output.early_map_position,
             &paired.early_map_position,
         ),
+    ]
+    .into_iter()
+    .flatten()
+    .next()
+}
+
+fn carried_output_difference(output: &played::Outputs, paired: &played::Outputs) -> Option<String> {
+    [
         differs(
             "paired.output.station.ceres_doors",
             &output.station.ceres_doors,
