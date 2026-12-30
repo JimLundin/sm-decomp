@@ -61,6 +61,16 @@ impl<const COLUMNS: usize, const ROWS: usize> Extend<Place>
     }
 }
 
+impl<const COLUMNS: usize, const ROWS: usize> FromIterator<Place>
+    for Grid<types::Membership, COLUMNS, ROWS>
+{
+    fn from_iter<I: IntoIterator<Item = Place>>(places: I) -> Self {
+        let mut grid = Self::default();
+        grid.extend(places);
+        grid
+    }
+}
+
 impl<T: Copy + Default, const COLUMNS: usize, const ROWS: usize> Default
     for Grid<T, COLUMNS, ROWS>
 {

@@ -63,21 +63,36 @@ fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
     let bytes = crate::source::MAP_TILES_EXPLORED
         .read(wram)
         .map_err(|_| data_failure(None, "HUD explored bitmap"))?;
-    let mut set = MapCellSet::default();
-    for (position, byte) in bytes.iter().enumerate() {
-        let index =
-            u16::try_from(position).map_err(|_| data_failure(None, "HUD explored bitmap index"))?;
-        for bit in (0..8).filter(|&bit| byte & (0x80 >> bit) != 0) {
-            set.insert(place(
-                (index / 128)
-                    .saturating_mul(32)
-                    .saturating_add((index % 4).saturating_mul(8))
-                    .saturating_add(bit),
-                (index % 128) / 4,
-            ));
-        }
+    let indexed = bytes.iter().enumerate().map(|(position, &byte)| {
+        u16::try_from(position)
+            .map(|index| ExploredByte { index, byte })
+            .map_err(|_| data_failure(None, "HUD explored bitmap index"))
+    });
+    let explored = indexed.collect::<Result<Vec<ExploredByte>, Outcome>>()?;
+    Ok(explored.iter().flat_map(ExploredByte::places).collect())
+}
+
+#[derive(Clone, Copy)]
+struct ExploredByte {
+    index: u16,
+    byte: u8,
+}
+
+impl ExploredByte {
+    fn places(&self) -> impl Iterator<Item = Place> {
+        let Self { index, byte } = *self;
+        (0..8)
+            .filter(move |&bit| byte & (0x80 >> bit) != 0)
+            .map(move |bit| {
+                place(
+                    (index / 128)
+                        .saturating_mul(32)
+                        .saturating_add((index % 4).saturating_mul(8))
+                        .saturating_add(bit),
+                    (index % 128) / 4,
+                )
+            })
     }
-    Ok(set)
 }
 
 const COUNTDOWN_STATUS: usize = 0x0943;
