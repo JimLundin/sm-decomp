@@ -197,15 +197,15 @@ unchanged wherever the table is observed; the bridge hands the camera `ScreenKin
 holds no kind of its own: it reads `types::ScreenKind` (clean/camera/src/axis.rs).
 
 **Switches** (spec, each entry's switch). `Parameter` where `Rules` holds the values:
-`FollowingHer` (`extra`), `LeadingHer` (the four settings' leads), `ClosedScreens` (`push`),
+`FollowingSamus` (`extra`), `LeadingSamus` (the four settings' leads), `ClosedScreens` (`push`),
 `ShortScreens` (`margin`). The rest are `none`: `AimingHeight`'s heights
 are the room's input and `Settling`'s ease is `ClosedScreens`' push.
 
 **The words** (adversary 59, O3 and O4). The spec's `rows` (31 or 0) is `margin` now, as three
 blind reviews read `rows` as screen rows; "the view's middle" is "128 px below its top edge" and
 "128 px right of its left edge", since 128 is the middle only across (the view is 224 px tall).
-The summaries give 1 px, 2 px, 31 px and 3 px as the reference profile's, and `LeadingHer`'s covers
-every lead setting.
+The summaries give 1 px, 2 px, 31 px and 3 px as the reference profile's, and `LeadingSamus`'s
+covers every lead setting.
 
 The spec's enum orders are alphabetical: `Closed`, `Open`, `Short` against the RAM's 0 red, 2
 green, 1 blue; `Ahead`, `KeepLeft`, `KeepRight`, `Near` against 0, 4, 6, 2.
@@ -213,15 +213,15 @@ green, 1 blue; `Ahead`, `KeepLeft`, `KeepRight`, `Near` against 0, 4, 6, 2.
 ## Sources per entry
 
 Each entry lists the routines or branches that carry its content. `cleanroom mirror` finds 2 of
-14 entries (14 %) single-routine, `LeadingHer` and `AimingHeight`; `DownwardLooksAhead` is one
+14 entries (14 %) single-routine, `LeadingSamus` and `AimingHeight`; `DownwardLooksAhead` is one
 routine's two reads. All three are marked *. The name scan's 5 hits in the camera crate are prose
 (axis.rs, follow.rs, room.rs twice, tests/spec.rs), and the enum-order scan's one hit is the
 vectors test's TOML `Value`, a false positive; the root accepts both.
 
 | Entry | Source |
 | --- | --- |
-| FollowingHer | `$90:95A0` and `$90:964F` (moved: `0B10` ≠ `0AF6` by pixel parts, `$90:95A3`, `$90:9652`; at the aim: `$90:9606`, `$90:9687`; the move: `$90:960D`..`$90:9636`, `$90:968E`..`$90:96B7`), `$90:96C0` and `$90:96FF` (the speeds, plus `$90:9EAD` = 1), the aim stops at `$80:A651`, `$80:A6CB`, `$80:A8DA`, `$80:A936`'s start (pixel set, subpixel `STZ`) |
-| LeadingHer* | `$90:95B2`..`$90:9600` with the tables `$90:963F` and `$90:9647` |
+| FollowingSamus | `$90:95A0` and `$90:964F` (moved: `0B10` ≠ `0AF6` by pixel parts, `$90:95A3`, `$90:9652`; at the aim: `$90:9606`, `$90:9687`; the move: `$90:960D`..`$90:9636`, `$90:968E`..`$90:96B7`), `$90:96C0` and `$90:96FF` (the speeds, plus `$90:9EAD` = 1), the aim stops at `$80:A651`, `$80:A6CB`, `$80:A8DA`, `$80:A936`'s start (pixel set, subpixel `STZ`) |
+| LeadingSamus* | `$90:95B2`..`$90:9600` with the tables `$90:963F` and `$90:9647` |
 | AimingHeight* | `$90:9666`..`$90:9681` |
 | Remembering | `$90:956E`..`$90:9583` (after both axes); the placements (samus-movement's `placed`): bank `$91`'s writes of `0B14` in pose setting, pose initialisation and the block collision due to a pose change (`$91:E340`, `$91:E44A`, `$91:E50A`, `$91:ED0E`, `$91:F595`, `$91:FF42`, `$91:FF6F`, `$91:FF93`..`$91:FFE9`; `$91:80AB` in the crouching pose input; `$91:F3A1`, super special pose change command 5, y + 5), and `$90:ECB1` (aligning her bottom with the old pose). `$90:92E4` is in an unused routine (`$90:92D6`). Pose change command 4 (`$91:F37C`: `$91:F386` x and `$91:F393` y, her position set to the view's centre) is not samus-movement's: masked |
 | CreepReadsRightward | `$90:96C0` and `$90:96FF` (the direction by `CMP`/`BMI` on the pixel parts, the bank log's note at `$96C0`), read by `$80:A58F` and `$80:A7D3` |
@@ -476,7 +476,7 @@ be verified on its own from the records, with her motion's outputs decoded as in
     the knockback's movement handler `$90:DF38` at `$91:EE1F` or `$91:EE40`): her pose changes and
     fits her body, placing her y, which samus-movement's model doesn't give. Mask y where her movement
     handler `0A58` is the knockback's at N+1 and not at N; x stays compared (the lead's turn is
-    `LeadingHer`). Masking only the frames samus-movement's model doesn't cover leaves 11 frames
+    `LeadingSamus`). Masking only the frames samus-movement's model doesn't cover leaves 11 frames
     differing (chain-0057-9FBA 257, 269, 281, 294 and 306 among them), so the mask is needed;
   - the cutscenes of bank `$8B` (`$8B:AEFB`..`$8B:AFC4`) and the door transitions of bank `$80`/`$82`
     (outside game state 8 or at a room change, so already skipped).
@@ -493,7 +493,7 @@ be verified on its own from the records, with her motion's outputs decoded as in
   tail frames masked, 247 more y compared, every one matching). With the tail narrowed to its end
   (adversary 61, F1), the tail's frames before it are samus-movement's and compared: 4 more y
   compared, each matching, and no end frame of the 44-row cache masked.
-  x stays compared on both, since the lead's knockback turn is the camera's own `LeadingHer`.
+  x stays compared on both, since the lead's knockback turn is the camera's own `LeadingSamus`.
   A pose change between N and N+1 is not masked: the placement for that frame comes from running
   samus-movement's model on it. Taking N+1's `0B14` instead is wrong: it is her y at the scroll by
   construction, which differs from the placement when she moves on after it (samus-movement's PF1,
@@ -620,7 +620,7 @@ writes `$0B14` only, keeping `$0B16`. `D-placement-turns` changes which differen
 supply a retained receipt. The alternative camera's view movement is outside this receipt specification.
 The ordinary measurement precedes the vertical follow's time-stopped settling guard: stopped
 time does not suppress measurement. Ordinary following refreshes even zero movement, an aim
-already reached, and room clamping. `FollowingHer`'s adjusted extra never contributes to this
+already reached, and room clamping. `FollowingSamus`'s adjusted extra never contributes to this
 distance fraction; `C-adjust-extra` includes a fractional extra to distinguish them.
 
 Fresh Samus initialisation (`$91:E0F5..E100`) writes the initial vertical-speed fraction,

@@ -107,7 +107,7 @@ when Select cycles.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| frame count | 0 to 255: the count of frames the game has finished, mod 256, as this frame begins (a frame the game didn't finish in time, a lag frame, isn't one) | `OneShotFlash`, `HerBlink` |
+| frame count | 0 to 255: the count of frames the game has finished, mod 256, as this frame begins (a frame the game didn't finish in time, a lag frame, isn't one) | `OneShotFlash`, `SamusBlink` |
 | energy | now, `types::WholeEnergy`, and capacity, `Supplies`' energy capacity, as the frame ends: after this frame's damage | `EnergyGauge` |
 | reserve | `Supplies`' reserve: the energy in the reserve tanks, and their mode: they refill on their own (`Automatic`), by hand (`Manual`), or she has none (`NoTank`) | `AutoReserveSign` |
 | missiles, super missiles, power bombs | `Supplies`' ammunition: each a count and a capacity, 0 to 65,535 (`types::supplies::Stock`), as the frame ends: after this frame's shots and pickups | `AmmoCounts` |
@@ -131,7 +131,7 @@ when Select cycles.
 | the opening frame of the status bar | one row of 32 cells above the three HUD rows, then three rows of 32 cells (§1.4), from the importer | `NewFileStatusBar` |
 | the opening map preview | 3 rows of 5 cells, each empty or a map picture with flips, from the prepared room's content | `NewFileMiniMap` |
 | fresh energy | now and capacity, in energy units, from the new file's progress | `NewFileStatusBar` |
-| frame count at setup | 0 to 255, the game clock as setup puts up the HUD | `NewFileMiniMap` through `HerBlink` |
+| frame count at setup | 0 to 255, the game clock as setup puts up the HUD | `NewFileMiniMap` through `SamusBlink` |
 
 **She can switch** when the player or a demo moves her and she doesn't face the screen, both
 as the turn begins. An item-controls opportunity outside a HUD frame reads the same entry
@@ -252,7 +252,7 @@ this spec chooses instead:
 - switch: none.
 - Setup puts up the HUD → draw each of the preview's pictures with its flips in the explored
   colours, and each empty cell with the map's blank in the charted colours. Give the center
-  cell `HerBlink`'s colours when the setup frame count is in the lit half of its cycle
+  cell `SamusBlink`'s colours when the setup frame count is in the lit half of its cycle
   [R-new-file-hud, C-new-file-energy, C-new-file-zero].
 - The new file uses the preview → leave the explored cells empty and start with the mini-map
   on. Each frame of play thereafter uses the ordinary mini-map rules
@@ -515,7 +515,7 @@ this spec chooses instead:
 - checked: oracle (every harness case with a mini-map); constructed (their twins,
   C-mm-charted).
 
-### HerBlink
+### SamusBlink
 - kind: mechanic.
 - summary: her cell blinks, `n` frames in the blink colours and `n` as drawn.
 - params: `n`, the frames each way: 8.
@@ -1046,12 +1046,12 @@ countdown as the frame leaves it.
     `is_diagonal`)
   - `Exploring` (`HudState::explore_and_draw_mini_map`, `SCREEN_PX`, `samus_screen`)
   - `FirstColumnsShift` (`ALONG_AND_UP`, `FIRST_COLUMNS_SHIFT`, `LAST_OF_FIRST_COLUMNS`)
-  - `HerBlink` (`HudState::samus_blink`)
   - `LastColumnsShift` (`BACK_AND_DOWN`, `FIRST_OF_LAST_COLUMNS`, `LAST_COLUMNS_SHIFT`)
   - `MiniMapStill` (`BLOCK_PX`, `HudState::mini_map_turned_on`, `HudState::mini_map_updates`)
   - `MiniMapWindow` (`DIRECT`, `HudState::window_cell`)
   - `NewFileMiniMap` (`HudState::draw_opening_preview`)
   - `OutOfPlay` (`HudState::mini_map_turned_on`)
+  - `SamusBlink` (`HudState::samus_blink`)
 - [src/new_file.rs](../../../crates/clean/hud/src/new_file.rs)
   - `NewFileMiniMap` (`HudState::new_file`)
   - `NewFileStatusBar` (`HudState::new_file`)
@@ -1059,8 +1059,8 @@ countdown as the frame leaves it.
   - `SelectionHighlight` (`HudPictures::blank_cell`)
 - [src/rules.rs](../../../crates/clean/hud/src/rules.rs)
   - `BossBlanksTheMap` (`Rules::boss_screens`, `reference_screens`)
-  - `HerBlink` (`REFERENCE_HER_BLINK_FRAMES`, `Rules::samus_blink`)
   - `OneShotFlash` (`REFERENCE_ONE_SHOT_FLASH_FRAMES`, `Rules::one_shot_flash`)
+  - `SamusBlink` (`SAMUS_BLINK_FRAMES`, `Rules::samus_blink`)
 - [src/selection.rs](../../../crates/clean/hud/src/selection.rs)
   - `CancellingTheItem` (`Selection::apply_drop`, `Selection::respond_to_controls`)
   - `CyclingItems` (`Selection::cycle`, `Selection::respond_to_controls`)

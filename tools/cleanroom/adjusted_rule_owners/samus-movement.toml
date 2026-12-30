@@ -20,8 +20,8 @@ jump_speed = ["Jumping"]
 ground_pull = ["FollowingTheGround"]
 # PoseFitAfterMoves: docs/behaviours/samus/samus-movement.md#posefitaftermoves; crates/clean/player/tests/samus_movement_vectors.rs:182
 small_body = ["PoseFitAfterMoves"]
-# ShrinkingLowersHer: docs/behaviours/samus/samus-movement.md#shrinkinglowersher; crates/clean/player/tests/samus_movement_vectors.rs:182
-crouch_lowers = ["ShrinkingLowersHer"]
+# ShrinkingLowersSamus: docs/behaviours/samus/samus-movement.md#shrinkinglowerssamus; crates/clean/player/tests/samus_movement_vectors.rs:182
+crouch_lowers = ["ShrinkingLowersSamus"]
 # RisingAndFalling: docs/behaviours/samus/samus-movement.md#risingandfalling; crates/clean/player/tests/samus_movement_vectors.rs:182
 gravity = ["RisingAndFalling"]
 # WallJump: docs/behaviours/samus/samus-movement.md#walljump; crates/clean/player/tests/samus_movement_vectors.rs:182

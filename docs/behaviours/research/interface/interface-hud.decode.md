@@ -174,7 +174,7 @@ delay case to distinguish the two.
 | Switching | the switched-to handlers `$90:C545`..`$90:C5C3` (clear the charge, reload the suit palette, the grapple's function); the arm cannon flag `0AAA` at `$90:C519`..`$90:C534`. The selection after the controls: `09D2` and `0A04` as `$90:DCED` returns; the projectiles `$90:AECE` (from `$90:DD00`, in the same `$90:DCDD`) read it before any drop of the frame, and their own drop (`$90:BF25`, `$90:BF41`, `$90:C091`, `$90:C0A6`) follows the shot |
 | Exploring* | `$90:A943`..`$90:A984` |
 | MiniMapWindow | `$90:A98D`..`$90:AA41` (the window's bits), `$90:AA43`..`$90:AB46` (the tiles, the three rows, palette 3 or 2, `0789`) |
-| HerBlink* | `$90:AB4A`..`$90:AB59` (`05B5` & 8 = 0: `C680` \|= 1C00h) |
+| SamusBlink* | `$90:AB4A`..`$90:AB59` (`05B5` & 8 = 0: `C680` \|= 1C00h) |
 | MiniMapStill* | `$90:A91E`..`$90:A940` (`05F7`, the room's width and height in blocks); the new state handlers that call `$90:A91B` (§Inputs) |
 | OutOfPlay | the game states whose routines don't call `$82:8B44` (§The harness): the HUD routine `$80:9B44` runs only from `$82:8BA0` and the pause's `$82:90F6`; the door's turn-on `$82:E1C4` (game state 9's frame in chain-any-0006-E0B5, and boss-kraid-defeated's pair 1090→1091); the new area's explored cells `$82:DF99`/`$82:DFB6`; the drops `$90:AD70` (from `$82:E4A9`) and `$8B:C655`/`$8B:C658` |
 | BossBlanksTheMap | `$90:A7E2`..`$90:A839` and `$90:A8A6` |
@@ -299,14 +299,14 @@ takes the same outcome tags as its record (checktw.py).
 
 | Case | Row and record (N+1) | Entries | Twin |
 | --- | --- | --- | --- |
-| R1 | r05 228 | AutoReserveSign (dim), EnergyGauge, HerBlink (lit), MiniMapWindow (across the halves) | C-R1 |
-| R2 | r07 134 | AmmoCounts, AutoReserveSign (lit), EnergyGauge, HerBlink, MiniMapWindow | C-R2 |
-| R3 | r10 13 | AutoReserveSign, EnergyGauge (two rows of tanks, mixed), HerBlink (unlit), MiniMapWindow | C-R3 |
+| R1 | r05 228 | AutoReserveSign (dim), EnergyGauge, SamusBlink (lit), MiniMapWindow (across the halves) | C-R1 |
+| R2 | r07 134 | AmmoCounts, AutoReserveSign (lit), EnergyGauge, SamusBlink, MiniMapWindow | C-R2 |
+| R3 | r10 13 | AutoReserveSign, EnergyGauge (two rows of tanks, mixed), SamusBlink (unlit), MiniMapWindow | C-R3 |
 | R4 | samus-grapple-release 11 | as R3 | C-R4 |
-| R5 | area-brinstar 1 | EnergyGauge (unchanged), HerBlink, MiniMapWindow | C-R5 |
-| R6 | area-maridia 2 | AutoReserveSign (lit), EnergyGauge, HerBlink, MiniMapWindow | C-R6 |
-| R7 | samus-grapple-release 231 | AmmoCounts (missiles), AutoReserveSign, EnergyGauge, HerBlink, MiniMapWindow | C-R7 |
-| R8 | r05 185 | AmmoCounts (power bombs), AutoReserveSign, EnergyGauge, HerBlink, MiniMapWindow (halves) | C-R8 |
+| R5 | area-brinstar 1 | EnergyGauge (unchanged), SamusBlink, MiniMapWindow | C-R5 |
+| R6 | area-maridia 2 | AutoReserveSign (lit), EnergyGauge, SamusBlink, MiniMapWindow | C-R6 |
+| R7 | samus-grapple-release 231 | AmmoCounts (missiles), AutoReserveSign, EnergyGauge, SamusBlink, MiniMapWindow | C-R7 |
+| R8 | r05 185 | AmmoCounts (power bombs), AutoReserveSign, EnergyGauge, SamusBlink, MiniMapWindow (halves) | C-R8 |
 | R9 | area-maridia 393 | CyclingItems, SelectionHighlight (from none), SwitchClick, and the status bar | C-R9 |
 | R10 | r06 662 | the same, the click muted (spin jump) | C-R10 |
 | R11 | area-maridia 396 | CyclingItems, SelectionHighlight (moves), SwitchClick | C-R11 |
@@ -314,7 +314,7 @@ takes the same outcome tags as its record (checktw.py).
 | R13 | r04 265 | CancellingTheItem, SelectionHighlight (to none), SwitchClick, MiniMapWindow (halves) | C-R13 |
 | R14 | r05 6 | as R13 | C-R14 |
 | R15 | r11 269 | CyclingItems (wraps to none), SelectionHighlight, the click muted (time stopped) | C-R15 |
-| R16 | area-brinstar 170 | Exploring, MiniMapWindow, HerBlink | C-R16 |
+| R16 | area-brinstar 170 | Exploring, MiniMapWindow, SamusBlink | C-R16 |
 | R17 | r01 55 | as R16 | C-R17 |
 | R18 | samus-ceres-push 2 | MiniMapStill (off), EnergyGauge | C-R18 |
 
@@ -903,7 +903,7 @@ Part of #995: the countdown picture's layout, the controls' inputs, the passage 
 locked HUD's inputs leave `crates/game` for this domain. The spec's amendment adds
 `CountdownLayout`, the inputs `who moves her` and `she faces the screen` in place of `can switch`,
 and `CountdownShown`'s arms for the elevator and for a door's passage. No entry gains a
-Parameter; the three Parameter entries (`OneShotFlash`, `HerBlink`, `BossBlanksTheMap`) keep
+Parameter; the three Parameter entries (`OneShotFlash`, `SamusBlink`, `BossBlanksTheMap`) keep
 their adjusted vectors.
 
 

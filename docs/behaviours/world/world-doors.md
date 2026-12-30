@@ -64,7 +64,7 @@ the slide's wait and the forced finished frames (`PassageTime`, `FinishedFrames`
 
 **What the other domains must carry unchanged across the passage.** Samus's State in
 samus-movement, but for her position, which the passage moves (§1.4): her pose, facing, speeds,
-momentum, and every timer of hers; she resumes as she was (`SheKeepsHerMotion`). The camera's
+momentum, and every timer of hers; she resumes as she was (`SamusKeepsMotion`). The camera's
 State, but for the two quantities the passage sets. The HUD's and progress's State. Each enemy's
 State on the frames the enemies don't run (`WhatRuns`).
 
@@ -593,7 +593,7 @@ Cells: phase, frames of work, next phase
   set and in Ridley's room's silence; nothing asked in the passage into a room naming the set
   and track playing, nor in the twelve naming neither); constructed.
 
-### SheKeepsHerMotion
+### SamusKeepsMotion
 - kind: mechanic.
 - summary: nothing of her but her position changes across the passage.
 - params: none.

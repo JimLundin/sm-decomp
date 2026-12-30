@@ -45,7 +45,7 @@ where her pose changes or samus-movement's step reports a placement, the frames 
 pushed frames are compared and match.
 
 Answer (samus-movement's observer, 2026-11-08): the rules that place her are samus-movement's
-(`PoseFitAfterMoves` at 62 and 75, a body 7 px taller pushed up 7 px; `ShrinkingLowersHer` at 151
+(`PoseFitAfterMoves` at 62 and 75, a body 7 px taller pushed up 7 px; `ShrinkingLowersSamus` at 151
 and 389, the crouch's 5 px), but the quicksand decides where they start and what they meet: it
 carries her 1.C000 down and stops the look down at once (62, 75), and holds her up so the crouch
 starts (151, 389). The model, with no push, grows about her centre or walks off, so no placement.

@@ -873,7 +873,7 @@ kind = "scoped"
 row = "item-morph-ball"
 start = { source = "cache-cut", frame = 1215 }
 end = { cut_inclusive = 1216 }
-rules = ["world-camera/FollowingHer", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
+rules = ["world-camera/FollowingSamus", "world-camera/Remembering", "world-camera/RememberedHeightFraction"]
 profile = "reference"
 responsibilities = ["camera"]
 content = "recorded-scroll-run"
@@ -2010,7 +2010,7 @@ kind = "scoped"
 row = "chain-any-0010-DF8D"
 start = { source = "cache-cut", frame = 86 }
 end = { cut_inclusive = 87 }
-rules = ["samus-movement/BackwardLeap", "samus-movement/WhatHerMovesMet"]
+rules = ["samus-movement/BackwardLeap", "samus-movement/WhatSamusMovesMet"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"

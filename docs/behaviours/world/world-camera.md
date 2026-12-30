@@ -56,9 +56,9 @@ screens, each 256 px square; the view is 256 px across.
 | --- | --- | --- | --- |
 | camera position | x, y: `P.S`; the view's top-left corner in the room | where the room is drawn on the screen | every entry; output |
 | retained height fraction | `VerticalFraction`, subpixel count 0 to 65535; 65536 per pixel | the leftward drift inherited by her next shot | `RememberedHeightFraction`; output to weapons-projectiles |
-| where it last saw her | x, y: `P.S` | the view's next move: its speed and whether she moved are measured from here | `FollowingHer`, `Remembering`, `RememberedHeightFraction` |
-| how it last read her | `Reading`: her `Travel` and `Ascent` on the last frame her motion ran | where the view aims on a frame her motion doesn't run | `HeldFrames`; through it `LeadingHer`, `AimingHeight` |
-| the lead setting | `LeadSetting`: `Ahead`, `KeepLeft`, `KeepRight`, `Near` (listed alphabetically; the order means nothing) | how far ahead of her the view looks | `LeadingHer`, `TheLeadSetting` |
+| where it last saw her | x, y: `P.S` | the view's next move: its speed and whether she moved are measured from here | `FollowingSamus`, `Remembering`, `RememberedHeightFraction` |
+| how it last read her | `Reading`: her `Travel` and `Ascent` on the last frame her motion ran | where the view aims on a frame her motion doesn't run | `HeldFrames`; through it `LeadingSamus`, `AimingHeight` |
+| the lead setting | `LeadSetting`: `Ahead`, `KeepLeft`, `KeepRight`, `Near` (listed alphabetically; the order means nothing) | how far ahead of her the view looks | `LeadingSamus`, `TheLeadSetting` |
 
 In §2's formulas, on one axis: `c` is the camera's position, `s` hers and `e` where it last saw
 her, all `P.S`, and `sx`, `ex`, `sy`, `ey` the pixel parts of hers and the seen one on each axis.
@@ -84,9 +84,9 @@ until the next frame her motion runs.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| her position | x, y: `P.S`, after everything that moved her this frame | `FollowingHer`, `LeadingHer`, `AimingHeight`, `Remembering`, `RememberedHeightFraction` |
+| her position | x, y: `P.S`, after everything that moved her this frame | `FollowingSamus`, `LeadingSamus`, `AimingHeight`, `Remembering`, `RememberedHeightFraction` |
 | the y a placement put her at, if any | `PlacementY`, a pixel coordinate from 0 to 65535, or none: where pose fit or a change of shape placed her this frame (her motion's output); none on a frame nothing placed her, and then the camera follows her from where it last saw her | `Remembering`, `RememberedHeightFraction` |
-| her facing | `Left`, `Right`, `Screen` (facing the player; leads as `Right`) | `LeadingHer` |
+| her facing | `Left`, `Right`, `Screen` (facing the player; leads as `Right`) | `LeadingSamus` |
 | she skids | `Travel`: whether the skid from her motion's output contributes `Backwards` | `GoingBackwards` |
 | she moonwalks | `Travel`: whether her pose is moonwalking and contributes `Backwards` | `GoingBackwards` |
 | a push moves her | `Travel`: `Backwards` while a knockback's push is under way (samus-movement's `Push`, its §12) | `GoingBackwards` |
@@ -133,7 +133,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 
 ## 2. Following her
 
-### FollowingHer
+### FollowingSamus
 - kind: mechanic.
 - summary: when she moves, the view moves towards its aim as fast as she moved plus an extra
   amount (a pixel in the reference profile), and never past the aim.
@@ -177,7 +177,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   by this move and this stop.
 - checked: oracle (every harness case); constructed (every vector).
 
-### LeadingHer
+### LeadingSamus
 - kind: mechanic.
 - summary: across, the view aims to keep her a set distance from its left edge, by the lead
   setting and the way she travels: she travels the way she faces, facing the screen as facing
@@ -329,7 +329,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   D-placement-turns, D-recorded-19, D-recorded-22, D-recorded-54, D-recorded-121]
 - No ordinary following → retain the previous fraction [D-retain-nonzero, D-recorded-retain]
 - Samus is freshly initialised → the retained fraction becomes zero [D-initialise]
-- The direction test is `FollowingHer`'s pixel comparison, including its half-range case.
+- The direction test is `FollowingSamus`'s pixel comparison, including its half-range case.
   Equal pixels therefore take the second arm even when she crept upwards inside the pixel.
   Borrow wraps the fraction; its borrow into the whole-pixel distance does not change the
   retained fraction. The extra following speed is not part of this distance, including an
@@ -353,7 +353,7 @@ of the room is in a column past the row's last (`ScreensRunOn`).
   so the view eases a pixel less that frame.
 - params: none.
 - switch: none.
-- So her pixel part where it last saw her and her subpixel part smaller give `FollowingHer`'s
+- So her pixel part where it last saw her and her subpixel part smaller give `FollowingSamus`'s
   first speed, under 1 px: its pixel part is 0, and `Settling` eases 2 px (C-creep against
   C-ease-right, the same frame with her still; C-placed-pixel).
 - checked: constructed (C-creep, C-placed-pixel); no recorded frame settles out of a closed screen
@@ -374,7 +374,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   settling, the view may partly show a closed screen as it eases out (`Settling`).
 - params: the push, 2 px beyond the speed.
 - switch: **Parameter**, the push (params). A push also moves by `v`, which holds
-  `FollowingHer`'s extra, so that Parameter changes it too.
+  `FollowingSamus`'s extra, so that Parameter changes it too.
 - `edge(p) = p − p mod 256`, the near edge of the screen holding `p`.
 - The push forward from `p` is `ahead(p) = p + v + 2` (`PushCarries`), the push back
   `back(p) = p − v − 2`.
@@ -426,7 +426,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   C-left-edge-keeps-subpixel, C-leap-left-edge-keeps-subpixel, C-top-edge-keeps-subpixel,
   C-left-edge-after-aim]
 - So a room edge keeps the camera's subpixel part, on either axis and either way; it is 0 only
-  when the aim stopped the move first (`FollowingHer`). A move left or up that ends short of an
+  when the aim stopped the move first (`FollowingSamus`). A move left or up that ends short of an
   aim beyond the room's edge stops on 0 with its subpixel kept (C-left-edge-keeps-subpixel,
   C-leap-left-edge-keeps-subpixel, C-top-edge-keeps-subpixel); one that passes that aim stops on
   it, its subpixel 0, and then on 0 (C-left-edge-after-aim, C-aim-above-top). Going right or down
@@ -470,10 +470,10 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - summary: on an axis she didn't move on, the view, brought into the room, eases out of a closed
   screen it partly shows a few pixels a frame (3 in the reference profile), towards the open screen
   beside it.
-- params: the ease is the speed's pixel part, `FollowingHer`'s extra when she didn't move (0
+- params: the ease is the speed's pixel part, `FollowingSamus`'s extra when she didn't move (0
   after a creep, `CreepReadsRightward`), plus `ClosedScreens`' push: 3 px in the reference
   profile, 2 after a creep.
-- switch: none, it has none of its own: the ease follows `FollowingHer`'s extra and
+- switch: none, it has none of its own: the ease follows `FollowingSamus`'s extra and
   `ClosedScreens`' push, the two Parameters it is made of.
 - `c0` is the camera's pixel part as the frame found it, and `a` its ease forward, `ahead(c0)`;
   the rules below read `c` after the first.
@@ -664,7 +664,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
     `Line<'a>::push_back`, `edge`)
   - `CreepReadsRightward` (`Line<'a>::ease_out`)
   - `DownwardLooksAhead` (`Axis`, `Line<'a>::looks_from`)
-  - `FollowingHer` (`Line::motion`, `Line::speed`, `Line<'a>::follow`)
+  - `FollowingSamus` (`Line::motion`, `Line::speed`, `Line<'a>::follow`)
   - `PushCarries` (`Line<'a>::push_ahead`, `Line<'a>::push_back`)
   - `RoomEdges` (`Axis`, `Line::far`, `Line<'a>::limit_back`, `Line<'a>::limit_forward`,
     `Line<'a>::stop_past`, `ROOM_START`)
@@ -679,9 +679,9 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - [src/follow.rs](../../../crates/clean/camera/src/follow.rs)
   - `AimingHeight` (`aim`)
   - `CreepReadsRightward` (`speed`)
-  - `FollowingHer` (`Going`, `Move`, `chase`, `distance`, `is_before`, `is_exceeding`, `speed`)
+  - `FollowingSamus` (`Going`, `Move`, `chase`, `distance`, `is_before`, `is_exceeding`, `speed`)
   - `HeldFrames` (`aim`)
-  - `LeadingHer` (`aim`)
+  - `LeadingSamus` (`aim`)
   - `RememberedHeightFraction` (`distance`)
   - 2. Following her
   - 3. Keeping the view in the room (`Move`)
@@ -691,7 +691,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
     `MotionOutputs::turns`, `Reading`, `TurnsRound`)
   - `HeldFrames` (module, `Motion`, `Motion::placed`, `Motion::reading`, `MotionOutputs`, `Reading`,
     `Samus::motion`)
-  - `LeadingHer` (`LeadSetting`, `Reading::travel`, `Samus::facing`)
+  - `LeadingSamus` (`LeadSetting`, `Reading::travel`, `Samus::facing`)
   - `RememberedHeightFraction` (`MotionOutputs::placed`)
   - `Remembering` (`Motion::placed`, `MotionOutputs::placed`, `PlacementY`)
   - `TheLeadSetting` (`Frame::lead`, `LeadChanges`, `LeadChanges::applied`, `LeadSetting`)
@@ -700,10 +700,10 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - [src/lib.rs](../../../crates/clean/camera/src/lib.rs)
   - `AimingHeight`
   - `ClosedScreens`
-  - `FollowingHer`
+  - `FollowingSamus`
   - `HeldFrames` (`Camera`, `Camera::initialise`, `Camera::last_read`, `Camera::restore`,
     `Camera::step`, `Camera::step::Self`, `Camera::with_view`)
-  - `LeadingHer` (`Camera::lead`, module)
+  - `LeadingSamus` (`Camera::lead`, module)
   - `RememberedHeightFraction` (`Camera`, `Camera::initialise`, `Camera::restore`,
     `Camera::vertical_fraction`, `Camera::with_remembered`, `Camera::with_view`,
     `VerticalFraction`, `VerticalFraction::ZERO`)
@@ -728,8 +728,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - 5. Out of scope, and who supplies it (`Room`)
 - [src/rules.rs](../../../crates/clean/camera/src/rules.rs)
   - `ClosedScreens` (`Rules::push`)
-  - `FollowingHer` (`Rules::extra`)
-  - `LeadingHer` (`Leads`, `Rules::ahead`, `Rules::keep_left`, `Rules::keep_right`, `Rules::lead`,
+  - `FollowingSamus` (`Rules::extra`)
+  - `LeadingSamus` (`Leads`, `Rules::ahead`, `Rules::keep_left`, `Rules::keep_right`, `Rules::lead`,
     `Rules::near`)
   - `RememberedHeightFraction` (`Rules::extra`)
   - `ShortScreens` (`Rules::margin`)
