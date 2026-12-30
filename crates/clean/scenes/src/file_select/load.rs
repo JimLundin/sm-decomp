@@ -54,7 +54,7 @@ impl FileSelectState {
     pub(crate) fn load_frame(
         &mut self,
         step: LoadStep,
-        save: &impl SaveMemory,
+        save: SaveMemory,
         pace: MenuPace,
     ) -> FileSelectReport {
         let work = load_work(step);
@@ -65,8 +65,8 @@ impl FileSelectState {
             LoadNext::Step(next) => FileSelectStage::Loading(next),
             LoadNext::MenuReady => FileSelectStage::Menu(MenuState {
                 phase: MenuPhase::LoadEnding,
-                cursor: cursor::starting_item(save.last_chosen()),
-                file_edits: cursor::offer(save.files()),
+                cursor: cursor::starting_item(save.last_chosen),
+                file_edits: cursor::offer(save.files),
                 fade_wait: pace.restart(),
             }),
         };

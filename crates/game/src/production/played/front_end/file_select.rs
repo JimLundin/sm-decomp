@@ -9,7 +9,7 @@ impl Screen {
         turn: &mut Producing<'_>,
     ) -> Result<OpeningWorkReport, Fault> {
         let rules = turn.context.rules.file_select;
-        let save = turn.answers;
+        let save = turn.answers.save;
         let FileSelect { mut menu, frame } = match *self {
             Self::Title(title) => Ok(FileSelect {
                 menu: FileSelectState::after_title(title).ok_or(Fault::ModeEnd)?,

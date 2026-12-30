@@ -296,8 +296,10 @@ impl State<OpeningMusicState> {
         let cut = frame.end.work.cut();
         let mut save = self.saved_ahead(cartridge, frame.format, cut)?;
         let answers = Answers {
-            files: save.files,
-            last_chosen: save.cursor,
+            save: scenes::file_select::SaveMemory {
+                files: save.files,
+                last_chosen: save.cursor,
+            },
             pending_buttons: frame.in_flight,
             file: save.file_start(),
         };
