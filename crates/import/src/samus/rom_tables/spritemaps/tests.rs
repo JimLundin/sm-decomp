@@ -60,7 +60,20 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
             .position(|sprite| sprite.entries.len() > 26),
         None
     );
-    assert!(maps.offsets.landing.starts_with(&[3, 6, 0, 0]));
-    assert!(maps.offsets.transition.starts_with(&[-8, 0, -8, 0]));
-    assert!(maps.offsets.drained.starts_with(&[7, 5, -8]));
+    check_offsets(&maps.offsets);
+}
+
+fn check_offsets(offsets: &PositionOffsets) {
+    assert!(
+        offsets.landing.get(..4) == Some(&[3, 6, 0, 0][..]),
+        "the landing offsets begin as the bank log says"
+    );
+    assert!(
+        offsets.transition.get(..4) == Some(&[-8, 0, -8, 0][..]),
+        "the transition offsets begin as the bank log says"
+    );
+    assert!(
+        offsets.drained.get(..3) == Some(&[7, 5, -8][..]),
+        "the drained offsets begin as the bank log says"
+    );
 }
