@@ -347,23 +347,18 @@ fn is_alias_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
 }
 
 fn observed_aliases(observed: &[Alias]) -> Option<CueAliases> {
-    let aliases = observed
+    observed
         .iter()
-        .map(|alias| {
-            Some((
-                cue_name(alias.cue.id()).to_owned(),
-                CueAlias {
-                    group: group(alias.group).ok()?,
-                    byte: alias.byte,
-                },
-            ))
+        .try_fold(CueAliases::new(), |mut aliases, alias| {
+            let entry = CueAlias {
+                group: group(alias.group).ok()?,
+                byte: alias.byte,
+            };
+            match aliases.insert(cue_name(alias.cue.id()).to_owned(), entry) {
+                None => Some(aliases),
+                Some(_) => None,
+            }
         })
-        .collect::<Option<CueAliases>>()?;
-    if aliases.len() == observed.len() {
-        Some(aliases)
-    } else {
-        None
-    }
 }
 
 fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {

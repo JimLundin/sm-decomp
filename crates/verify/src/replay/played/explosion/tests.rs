@@ -286,16 +286,7 @@ fn edit_preserved(
     };
     world.start_clock(admitted_clock);
     let clock = dispatched_clock(admitted_clock, input);
-    let cartridge = world.cartridge.as_mut().unwrap();
-    let mark = cartridge
-        .state
-        .cartridge
-        .mark
-        .0
-        .first_mut()
-        .expect("a cartridge mark byte");
-    *mark ^= 1;
-    let saved_cartridge = cartridge.clone();
+    let saved_cartridge = flip_cartridge_mark(world);
     let kept = world.progress.clone().unwrap();
     let progress = session::progress::Progress {
         inventory: session::progress::Inventory {
@@ -313,6 +304,21 @@ fn edit_preserved(
         progress,
         cartridge: saved_cartridge,
     }
+}
+
+fn flip_cartridge_mark(
+    world: &mut game::State<OpeningMusicState>,
+) -> Box<game::production::played::front_end::Cartridge> {
+    let cartridge = world.cartridge.as_mut().unwrap();
+    let mark = cartridge
+        .state
+        .cartridge
+        .mark
+        .0
+        .first_mut()
+        .expect("a cartridge mark byte");
+    *mark ^= 1;
+    cartridge.clone()
 }
 
 struct Preserved {
