@@ -5,7 +5,7 @@ use oracle_record::{
 };
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{ChildStdin, Command, Output, Stdio};
 
 pub(crate) struct Setting {
     name: String,
@@ -71,9 +71,7 @@ impl Sandbox {
         }
         let mut process = command.spawn().expect("Lua 5.2 or later");
         let mut input = process.stdin.take().expect("stdin is piped");
-        for request in requests {
-            writeln!(input, "{request}").unwrap();
-        }
+        write_requests(&mut input, requests);
         drop(input);
         process.wait_with_output().unwrap()
     }
@@ -92,6 +90,16 @@ impl Sandbox {
 
     fn record(&self, name: &str) -> Vec<u8> {
         std::fs::read(self.0.join(format!("{name}.record"))).unwrap()
+    }
+}
+
+fn write_requests(input: &mut ChildStdin, requests: &[String]) {
+    let refused = requests
+        .iter()
+        .map(|request| writeln!(input, "{request}"))
+        .find_map(Result::err);
+    if let Some(error) = refused {
+        assert_eq!(error.kind(), ErrorKind::BrokenPipe, "write request");
     }
 }
 
