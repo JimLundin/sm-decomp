@@ -360,33 +360,67 @@ impl WarningSheets {
 fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
     let mut video = Video::default();
     let vram = video.memory.vram.as_mut_slice();
-    let mut check_sheet = |series: WarningSheets, index: usize, patch: &SheetPatch| {
-        let name = match series {
-            WarningSheets::Sprites => "warning sprites",
-            WarningSheets::Foreground => "warning foreground",
-        };
-        let id = u16::try_from(index).unwrap();
-        let address = series.origin().wrapping_add(u16::wrapping_mul(id, 7));
-        let transfer = warning_transfer(rom, address);
-        let written = tiles::warning_sheet(vram, patch).unwrap();
-        assert_eq!(
-            written.start, transfer.start,
-            "{} {name} {id} destination",
-            check.path
-        );
-        check.planar_4.bytes(
-            &format!("{name} {id}"),
-            words(vram.get(written).expect("written span")),
-            &transfer.bytes,
-        );
-    };
     for (index, patch) in warning.sprites.iter().enumerate() {
-        check_sheet(WarningSheets::Sprites, index, patch);
+        check_sheet(
+            check,
+            rom,
+            vram,
+            WarningSheet {
+                series: WarningSheets::Sprites,
+                index,
+                patch,
+            },
+        );
     }
     for (index, item) in warning.foreground.iter().enumerate() {
-        check_sheet(WarningSheets::Foreground, index, &item.patch);
+        check_sheet(
+            check,
+            rom,
+            vram,
+            WarningSheet {
+                series: WarningSheets::Foreground,
+                index,
+                patch: &item.patch,
+            },
+        );
     }
     warning_heading(check, rom, vram, warning);
+}
+
+struct WarningSheet<'art> {
+    series: WarningSheets,
+    index: usize,
+    patch: &'art SheetPatch,
+}
+
+fn check_sheet(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    vram: &mut [u16],
+    WarningSheet {
+        series,
+        index,
+        patch,
+    }: WarningSheet,
+) {
+    let name = match series {
+        WarningSheets::Sprites => "warning sprites",
+        WarningSheets::Foreground => "warning foreground",
+    };
+    let id = u16::try_from(index).unwrap();
+    let address = series.origin().wrapping_add(u16::wrapping_mul(id, 7));
+    let transfer = warning_transfer(rom, address);
+    let written = tiles::warning_sheet(vram, patch).unwrap();
+    assert_eq!(
+        written.start, transfer.start,
+        "{} {name} {id} destination",
+        check.path
+    );
+    check.planar_4.bytes(
+        &format!("{name} {id}"),
+        words(vram.get(written).expect("written span")),
+        &transfer.bytes,
+    );
 }
 
 fn warning_heading(check: &mut Check, rom: Lorom<'_>, vram: &mut [u16], warning: &Art) {
