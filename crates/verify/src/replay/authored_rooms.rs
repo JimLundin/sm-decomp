@@ -206,8 +206,8 @@ fn redirection_and_sealing_follow_the_reached_door_cells() {
 #[test]
 #[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
 fn movement_uses_the_loaded_and_restored_terrain() {
-    terrain::run(&case("C-terrain-wide", terrain::Terrain::id));
-    terrain::run(&case("C-terrain-missing", terrain::Terrain::id));
+    terrain::run(&case("C-terrain-wide", terrain::TerrainCase::id));
+    terrain::run(&case("C-terrain-missing", terrain::TerrainCase::id));
 }
 
 #[test]

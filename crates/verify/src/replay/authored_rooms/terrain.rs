@@ -28,10 +28,7 @@ use super::movement::{Button, JumpPress, MovementTurn, NextPose, Pad, PoseChange
 #[serde(untagged, deny_unknown_fields)]
 enum LoadExpectation {
     Admitted(Box<LoadedChecks>),
-    Refused {
-        #[serde(rename = "missing_shape")]
-        _missing_shape: ShapeNumber,
-    },
+    Refused { missing_shape: ShapeNumber },
 }
 
 #[derive(Deserialize)]
@@ -44,13 +41,10 @@ struct LoadedChecks {
 }
 
 #[derive(Deserialize)]
-pub(crate) struct Terrain {
+pub(crate) struct TerrainCase {
     id: String,
     size: [u16; 2],
-    #[serde(rename = "version")]
-    _version: TerrainVersion,
-    #[serde(rename = "terrain")]
-    shapes: Vec<Shape>,
+    terrain: Vec<Shape>,
     cells: Vec<Placement>,
     outcome: LoadExpectation,
 }
@@ -60,11 +54,6 @@ pub(crate) struct Terrain {
 struct GeometryCheck {
     at: [u16; 2],
     meets: Geometry,
-}
-
-#[derive(Deserialize)]
-enum TerrainVersion {
-    HallOpen,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -180,8 +169,7 @@ struct Movement {
     before: Before,
     pose: SizedPose,
     next_pose: Option<SizedPose>,
-    #[serde(rename = "pad")]
-    held: Vec<Button>,
+    pad: Vec<Button>,
     #[serde(default)]
     pressed: Vec<Button>,
     jump_pressed: JumpPress,
@@ -373,9 +361,9 @@ fn place(
     }
 }
 
-impl Terrain {
+impl TerrainCase {
     fn shape_at(&self, slot: usize) -> Option<level::slope::Shape> {
-        self.shapes
+        self.terrain
             .iter()
             .rev()
             .find(|shape| usize::from(shape.key()) == slot)
@@ -393,7 +381,10 @@ fn slope_shape(shape: Shape) -> level::slope::Shape {
     }
 }
 
-fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room, played::Fault> {
+fn load(
+    case: &TerrainCase,
+    assets: &data::assets::Content,
+) -> Result<passage::Room, played::Fault> {
     let [width, height] = case.size;
     let rooms = assets.rooms.clone();
     let mut room = super::authored_room(&rooms, width, height);
@@ -401,7 +392,7 @@ fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room,
         quarters: [Quarter::Open; 4],
     });
     let slots = case
-        .shapes
+        .terrain
         .iter()
         .map(|shape| shape.key())
         .max()
@@ -450,22 +441,25 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
     MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap()
 }
 
-pub(crate) fn run(case: &Terrain) {
+pub(crate) fn run(case: &TerrainCase) {
     let assets = super::assets();
     let loaded = load(case, &assets);
     match &case.outcome {
         LoadExpectation::Admitted(checks) => run_admitted(case, &assets, loaded.unwrap(), checks),
-        LoadExpectation::Refused { .. } => assert_eq!(
-            loaded.err(),
-            Some(played::Fault::Load(LoadFault::Content(
-                game::content::loader::ContentFault::Slope
-            )))
-        ),
+        LoadExpectation::Refused { missing_shape } => {
+            assert_eq!(case.shape_at(usize::from(missing_shape.0)), None);
+            assert_eq!(
+                loaded.err(),
+                Some(played::Fault::Load(LoadFault::Content(
+                    game::content::loader::ContentFault::Slope
+                )))
+            );
+        }
     }
 }
 
 fn run_admitted(
-    case: &Terrain,
+    case: &TerrainCase,
     assets: &data::assets::Content,
     room: passage::Room,
     checks: &LoadedChecks,
@@ -577,14 +571,14 @@ mod tests;
 impl Movement {
     fn pad(&self) -> Pad<'_> {
         Pad {
-            held: &self.held,
+            held: &self.pad,
             pressed: &self.pressed,
             jump_pressed: self.jump_pressed,
         }
     }
 }
 
-impl Terrain {
+impl TerrainCase {
     pub(crate) fn id(&self) -> &str {
         &self.id
     }
