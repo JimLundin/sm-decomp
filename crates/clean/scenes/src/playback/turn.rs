@@ -78,43 +78,41 @@ impl SceneStart {
     }
 }
 
-pub fn play_turn(
-    phase: &mut ScenePhase,
-    scene_pad: &ScenePad,
-    start: Option<SceneStart>,
-    actor_turn: Option<TurnReadings>,
-) -> TurnReport {
-    if let Some(initial) = start {
-        *phase = initial.entered();
+impl ScenePhase {
+    pub fn play_turn(
+        &mut self,
+        scene_pad: &ScenePad,
+        start: Option<SceneStart>,
+        actor_turn: Option<TurnReadings>,
+    ) -> TurnReport {
+        if let Some(initial) = start {
+            *self = initial.entered();
+        }
+        let actor = actor_turn.map(|readings| self.play_actor_turn(scene_pad, readings));
+        TurnReport {
+            handoffs: start
+                .map(SceneStart::handoff)
+                .into_iter()
+                .chain(actor.and_then(|turn| turn.handoff))
+                .collect(),
+            pad: actor.and_then(|turn| turn.pad),
+        }
     }
-    let actor = actor_turn.map(|readings| play_actor_turn(phase, scene_pad, readings));
-    TurnReport {
-        handoffs: start
-            .map(SceneStart::handoff)
-            .into_iter()
-            .chain(actor.and_then(|turn| turn.handoff))
-            .collect(),
-        pad: actor.and_then(|turn| turn.pad),
-    }
-}
 
-pub fn play_actor_turn(
-    phase: &mut ScenePhase,
-    scene_pad: &ScenePad,
-    readings: TurnReadings,
-) -> ActorTurn {
-    match room_actor_turn(*phase, scene_pad, readings) {
-        ActorBeat::Idle(authority) => ActorTurn {
-            pad: None,
-            handoff: None,
-            authority,
-        },
-        ActorBeat::Issued(Issued {
-            phase: next,
-            report,
-        }) => {
-            *phase = next;
-            report
+    pub fn play_actor_turn(&mut self, scene_pad: &ScenePad, readings: TurnReadings) -> ActorTurn {
+        match room_actor_turn(*self, scene_pad, readings) {
+            ActorBeat::Idle(authority) => ActorTurn {
+                pad: None,
+                handoff: None,
+                authority,
+            },
+            ActorBeat::Issued(Issued {
+                phase: next,
+                report,
+            }) => {
+                *self = next;
+                report
+            }
         }
     }
 }

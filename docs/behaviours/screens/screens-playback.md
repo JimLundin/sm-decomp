@@ -162,7 +162,7 @@ controls. The intro hides the scene later that turn, after counting down existin
 - [src/playback/turn.rs](../../../crates/clean/scenes/src/playback/turn.rs)
   - `BattleLocksOnLeft` (`battle_turn`, `finish`)
   - `DemoPlaysPad` (`battle_turn`, `issue`, `walk`)
-  - `DemoReceivesScene` (`SceneStart::entered`, `SceneStart::handoff`, `play_turn`)
+  - `DemoReceivesScene` (`SceneStart::entered`, `SceneStart::handoff`, `ScenePhase::play_turn`)
   - `DiscoveryReleasesSamus` (`CrossfadeCount::ZERO`, `finish`, `watch_turn`)
   - `SamusReachesEgg` (`STOPPING_LINE`, `approach_turn`)
 - [clean/rooms/src/intro_rooms/state.rs](../../../crates/clean/rooms/src/intro_rooms/state.rs)

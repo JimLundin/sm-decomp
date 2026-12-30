@@ -27,12 +27,12 @@ impl Content {
     }
 
     fn start(&self, phase: &mut ScenePhase, scene: SceneStart) -> Option<Handoff> {
-        let report = scenes::playback::play_turn(phase, &self.0, Some(scene), None);
+        let report = phase.play_turn(&self.0, Some(scene), None);
         report.handoffs.first().copied()
     }
 
     fn actor_turn(&self, phase: &mut ScenePhase, readings: TurnReadings) -> ActorTurn {
-        scenes::playback::play_actor_turn(phase, &self.0, readings)
+        phase.play_actor_turn(&self.0, readings)
     }
 }
 
