@@ -588,7 +588,8 @@ fn standing_batch(base: &Run, live: &played::Room<'_>, start: usize) -> NmiBatch
         sprites: SlotsUsed::restore(Rules::REFERENCE, u16::try_from(start).unwrap()).unwrap(),
         ..NmiBatch::default()
     };
-    for group in drawing.picture(base.played.content()).unwrap() {
+    let frame = base.played.content().mounted_frame(drawing.look);
+    for group in drawing.picture(frame).unwrap() {
         expected
             .append_sprite_request(&group.sprite_group().unwrap().request())
             .unwrap();

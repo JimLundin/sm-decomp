@@ -245,8 +245,8 @@ pub(super) fn tiles(
         return Ok(None);
     };
     let look = her.body_look();
-    let tiles = look
-        .frame(content)
+    let tiles = content
+        .mounted_frame(look)
         .and_then(|frame| frame.tiles)
         .ok_or(Fault::SamusTiles(look.figure))?;
     Ok(Some(SamusTileUploads {

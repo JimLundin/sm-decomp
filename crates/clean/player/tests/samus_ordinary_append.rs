@@ -3,9 +3,9 @@
 use core::num::Wrapping;
 
 use player::appearance::{
-    ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
-    ChestPiece, Figure, MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw,
-    RotatingView, ShaftView, Step, StepPicture, TimedSpecialColour,
+    ArtDisplacement, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece, ChestPiece, Figure,
+    MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw, RotatingView, ShaftView,
+    Step, StepPicture, TimedSpecialColour,
 };
 use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
@@ -197,16 +197,12 @@ impl Art {
     }
 }
 
-impl BodyContent for Art {
-    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+impl Art {
+    fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
         match &self.0 {
-            Some(mounted) if &mounted.look == look => Some(&mounted.frame),
+            Some(mounted) if mounted.look == look => Some(&mounted.frame),
             _ => None,
         }
-    }
-
-    fn half_height(&self, _: &Figure) -> Option<u16> {
-        None
     }
 }
 
@@ -276,7 +272,7 @@ fn flat_drawing() -> BodyDrawing {
 
 fn resolved(drawing: &BodyDrawing, step: StepPicture) -> Vec<BodyDraw> {
     drawing
-        .picture(&Art::at(LOOK, step))
+        .picture(Art::at(LOOK, step).mounted_frame(drawing.look))
         .expect("expected the selected step picture")
 }
 
@@ -492,7 +488,7 @@ fn check_empty(vector: &AppendVector) {
                     "{id}: the flicker hides her body"
                 );
                 assert_eq!(
-                    flat_drawing().picture(&Art(None)),
+                    flat_drawing().picture(Art(None).mounted_frame(LOOK)),
                     Err(MissingLook(LOOK)),
                     "{id}: a hidden body must not read the missing look"
                 );
@@ -637,7 +633,7 @@ fn check_missing_step(vector: &AppendVector) {
             },
         };
         assert_eq!(
-            flat_drawing().picture(&Art::at(other, step.clone())),
+            flat_drawing().picture(Art::at(other, step.clone()).mounted_frame(LOOK)),
             Err(MissingLook(LOOK)),
             "{id}: the selected look resolves before any sprite work"
         );

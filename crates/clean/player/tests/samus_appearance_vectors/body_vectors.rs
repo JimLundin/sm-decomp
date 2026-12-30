@@ -3,9 +3,9 @@ use super::{BodyLookup, Drawn};
 use core::num;
 
 use player::appearance::{
-    ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
-    ChestPiece, Figure, MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw,
-    PassageDrawing, RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_draw,
+    ArtDisplacement, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece, ChestPiece, Figure,
+    MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw, PassageDrawing,
+    RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_draw,
 };
 use player::health::ProtectionFrames;
 use render::budget::Placing;
@@ -165,18 +165,18 @@ impl MountedArt {
     }
 }
 
-impl BodyContent for ArtContent {
-    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+impl ArtContent {
+    pub(super) fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
         self.frames
             .iter()
-            .find(|art| &art.look == look)
+            .find(|art| art.look == look)
             .map(|art| &art.frame)
     }
 
-    fn half_height(&self, figure: &Figure) -> Option<u16> {
+    pub(super) fn half_height(&self, figure: Figure) -> Option<u16> {
         self.half_heights
             .iter()
-            .find(|given| &given.figure == figure)
+            .find(|given| given.figure == figure)
             .map(|given| given.half)
     }
 }
@@ -267,7 +267,7 @@ impl BodyPictureVector {
                 .collect())
         };
         assert_eq!(
-            drawing.picture(&content),
+            drawing.picture(content.mounted_frame(drawing.look)),
             expected,
             "{} ({}): her body picture",
             self.id,
@@ -373,10 +373,11 @@ fn check_passage(vector: &PassageVector, look: BodyLook, content: &ArtContent) {
             finished_frame_parity: vector.parity,
         },
     };
+    let frame = content.mounted_frame(look);
     let bodies = drawing
-        .bodies(content)
+        .bodies(frame)
         .expect("expected the held look's picture");
-    let set = drawing.body.picture(content).expect("expected the picture");
+    let set = drawing.body.picture(frame).expect("expected the picture");
     let PassageVector { id, source, .. } = vector;
     assert_eq!(
         bodies.ordinary.is_some(),

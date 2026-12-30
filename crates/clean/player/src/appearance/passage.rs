@@ -1,7 +1,8 @@
 use sound::{EffectOccasion, EffectOffer};
 use types::program;
 
-use crate::appearance::body::{BodyContent, BodyDraw, BodyDrawing, MissingLook};
+use crate::appearance::art::MountedFrame;
+use crate::appearance::body::{BodyDraw, BodyDrawing, MissingLook};
 use crate::appearance::clip::{Branch, Clip, Control};
 use crate::appearance::flicker::OrdinaryBodyDraw;
 use crate::appearance::inputs::{AppearanceContent, Figure};
@@ -23,8 +24,8 @@ pub struct PassageBodies {
 }
 
 impl PassageDrawing {
-    pub fn bodies(&self, content: &impl BodyContent) -> Result<PassageBodies, MissingLook> {
-        let pieces = self.body.picture(content)?;
+    pub fn bodies(&self, frame: Option<&MountedFrame>) -> Result<PassageBodies, MissingLook> {
+        let pieces = self.body.picture(frame)?;
         Ok(PassageBodies {
             ordinary: if self.flicker.is_body_drawn() {
                 Some(pieces.clone())

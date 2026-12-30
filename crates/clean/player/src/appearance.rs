@@ -31,9 +31,7 @@ pub use art::{
     ArtDisplacement, BodyObject, BodyPiece, ChestPiece, FrameTiles, MountedFrame, ObjectSize,
     ObjectStyle, StepPicture, TilesId,
 };
-pub use body::{
-    BodyContent, BodyDraw, BodyDrawing, BodyLook, MissingLook, RotatingView, ScreenPiece,
-};
+pub use body::{BodyDraw, BodyDrawing, BodyLook, MissingLook, RotatingView, ScreenPiece};
 pub use cannon::CannonDelay;
 pub use clip::{
     AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipSlowdown, Control, Frames, Hold,

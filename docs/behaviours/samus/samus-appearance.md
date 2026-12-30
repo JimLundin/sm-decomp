@@ -1692,7 +1692,7 @@ Holds keep the bounds in §1.5.
   - `AppearanceClipLook` (`MountedFrame`, `FrameTiles`, `TilesId`)
   - `OrdinaryBodyPicture` (`BodyPiece`, `ChestPiece`, `StepPicture`)
 - [src/appearance/body.rs](../../../crates/clean/player/src/appearance/body.rs)
-  - `AppearanceClipLook` (`BodyLook::frame`, `BodyContent::mounted_frame`)
+  - `AppearanceClipLook` (`BodyDrawing::picture`)
   - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing::picture`, `BodyLook`, `MissingLook`,
     `RotatingView`)
 - [src/appearance/cannon.rs](../../../crates/clean/player/src/appearance/cannon.rs)
