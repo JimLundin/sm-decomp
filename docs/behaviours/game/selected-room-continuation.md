@@ -149,10 +149,11 @@ current actor cue and door report to the existing Play sound entry.
   `rooms::doors::Exports`. Its exported position feeds the
   `player::State` used by jump history and then pad. The HUD's
   `hud::PassageInputs` and the player's pad admission read the same
-  `rooms::doors::Report`. Jump and pad adapters use Play's existing
-  admission entries. The HUD receipt can borrow area cells. The current
-  Game passage supplies the same area. The shaft picture later reads
-  the resulting figure [C-passage].
+  `rooms::doors::Report`. Play places the arriving player at the
+  exported position. Game then writes jump history, runs the pad
+  through Play's pad admission entry and supplies the HUD inputs for
+  the same area. The shaft picture later reads the resulting figure
+  [C-passage].
 - checked: constructed (C-passage).
 
 Game retains the passage clock and shaft picture boundaries and passes

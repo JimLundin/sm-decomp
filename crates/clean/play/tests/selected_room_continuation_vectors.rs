@@ -2,17 +2,16 @@
 
 use core::num::Wrapping;
 use hud::{
-    Countdown, CountdownAnswer, CountdownExpiry, CountdownPicture, Dropped, FrameOutputs, HudState,
-    MapCellSet, MiniMapWake, NewArea, PassageDraws, PassageInputs, Selection,
+    Countdown, CountdownAnswer, CountdownExpiry, CountdownPicture, FrameOutputs, HudState,
+    MapCellSet, Selection,
 };
 use play::{
-    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
-    ordinary_doors, ordinary_samples, passage_samples,
+    HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, ordinary_doors, ordinary_samples,
+    passage_player,
 };
 use player::movement::Samus;
-use player::pose::Aim;
 use rooms::doors::{
-    ContentsProgress, Doors, Exports, PassagePublication, PassageWork, Report, Rules, Scene,
+    ContentsProgress, Doors, Exports, PassagePublication, PassageWork, Rules, Scene,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -64,7 +63,6 @@ struct PassageVector {
     _entries: Vec<String>,
     #[serde(rename = "source")]
     _source: Source,
-    visits: Vec<Visit>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -85,7 +83,6 @@ enum Visit {
     QuakeSample,
     QuakeAdvance,
     Door,
-    JumpHistory,
 }
 
 const FALLIBLE: [Visit; 8] = [
@@ -458,11 +455,7 @@ const fn expected_candidate(visit: Visit) -> Option<Sample> {
         Visit::Body | Visit::Hud | Visit::Flight => Some(sampled(AFTER_PAD)),
         Visit::Reach => Some(sampled(AFTER_FLIGHT)),
         Visit::Door => Some(sampled(AFTER_REACH)),
-        Visit::Blocks
-        | Visit::Camera
-        | Visit::QuakeSample
-        | Visit::QuakeAdvance
-        | Visit::JumpHistory => None,
+        Visit::Blocks | Visit::Camera | Visit::QuakeSample | Visit::QuakeAdvance => None,
     }
 }
 
@@ -613,112 +606,8 @@ fn check_ordinary(row: &OrdinaryVector, player: PlayerTurn) {
     }
 }
 
-struct PassageReceivers {
-    entered_cells: MapCellSet,
-    seen: Vec<PassageSeen>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PassageSeen {
-    visit: Visit,
-    position: Option<Position>,
-    report: Report,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PadReading {
-    position: Position,
-    aim_after_history: Aim,
-}
-
-const HISTORY_AIM: Aim = Aim::Up;
-const PAD_AIM: Aim = Aim::Down;
-
-impl PassageRoom for PassageReceivers {
-    type Pad = PadReading;
-
-    fn jump_history(&mut self, player: &mut player::State, report: &Report) {
-        self.seen.push(PassageSeen {
-            visit: Visit::JumpHistory,
-            position: Some(player.movement.position),
-            report: report.clone(),
-        });
-        player.movement.pose.aim = HISTORY_AIM;
-    }
-
-    fn pad(&mut self, movement: &mut Samus, report: &Report) -> PadReading {
-        self.seen.push(PassageSeen {
-            visit: Visit::Pad,
-            position: Some(movement.position),
-            report: report.clone(),
-        });
-        let reading = PadReading {
-            position: movement.position,
-            aim_after_history: movement.pose.aim,
-        };
-        movement.choices.latest.aim = PAD_AIM;
-        reading
-    }
-
-    fn hud(&mut self, report: &Report) -> PassageInputs {
-        self.seen.push(PassageSeen {
-            visit: Visit::Hud,
-            position: None,
-            report: report.clone(),
-        });
-        PassageInputs {
-            mini_map_wake: MiniMapWake::TurnOn,
-            new_area: NewArea::Entered(Box::new(self.entered_cells)),
-            dropped: Dropped::Nothing,
-            doors_draw: PassageDraws::Countdown,
-        }
-    }
-}
-
 fn energy() -> WholeEnergy {
     WholeEnergy::new(99).expect("expected an energy of 99 in range")
-}
-
-fn check_fixture_differs(id: &str, carried: &player::State, exported: Position) {
-    assert_ne!(
-        carried.movement.position, exported,
-        "{id}: fixture positions differ"
-    );
-    assert_ne!(carried.movement.pose.aim, HISTORY_AIM, "{id}: fixture aim");
-    assert_ne!(
-        carried.movement.choices.latest.aim, PAD_AIM,
-        "{id}: fixture choice"
-    );
-}
-
-fn check_seen(id: &str, visits: &[PassageSeen], exports: &Exports, exported: Position) {
-    for seen in visits {
-        assert_eq!(
-            seen.report, exports.report,
-            "{id}: {:?} reads the door report",
-            seen.visit
-        );
-        if let Some(position) = seen.position {
-            assert_eq!(
-                position, exported,
-                "{id}: {:?} reads the exported position",
-                seen.visit
-            );
-        }
-    }
-}
-
-fn check_drawn(id: &str, drawn: &player::State, carried: &player::State, exported: Position) {
-    assert_eq!(drawn.movement.position, exported, "{id}: drawn position");
-    assert_eq!(
-        drawn.movement.pose.aim, HISTORY_AIM,
-        "{id}: jump history kept"
-    );
-    assert_eq!(drawn.movement.choices.latest.aim, PAD_AIM, "{id}: pad kept");
-    assert_eq!(
-        drawn.appearance, carried.appearance,
-        "{id}: appearance carried"
-    );
 }
 
 fn check_passage(row: &PassageVector) {
@@ -726,34 +615,20 @@ fn check_passage(row: &PassageVector) {
     let exports = door_exports();
     let exported = at(EXPORTED_AT.x, EXPORTED_AT.y);
     let carried = player::State::appears(at(0x10, 0x20), Facing::Left, energy());
-    check_fixture_differs(id, &carried, exported);
-    let entered = MapCellSet::filled(types::Membership::Present);
-    let mut room = PassageReceivers {
-        entered_cells: entered,
-        seen: Vec::new(),
-    };
-    let PassageSamples { drawn, pad, hud } = passage_samples(&mut room, carried, &exports);
-    let visits: Vec<Visit> = room.seen.iter().map(|seen| seen.visit).collect();
-    assert_eq!(visits, row.visits, "{id}: passage visits");
-    check_seen(id, &room.seen, &exports, exported);
-    check_drawn(id, &drawn, &carried, exported);
-    assert_eq!(
-        pad,
-        PadReading {
-            position: exported,
-            aim_after_history: HISTORY_AIM,
-        },
-        "{id}: pad reads the movement after jump history"
+    assert_ne!(
+        carried.movement.position, exported,
+        "{id}: fixture positions differ"
     );
     assert_eq!(
-        hud,
-        PassageInputs {
-            mini_map_wake: MiniMapWake::TurnOn,
-            new_area: NewArea::Entered(Box::new(entered)),
-            dropped: Dropped::Nothing,
-            doors_draw: PassageDraws::Countdown,
+        passage_player(carried, &exports),
+        player::State {
+            movement: Samus {
+                position: exported,
+                ..carried.movement
+            },
+            ..carried
         },
-        "{id}: HUD inputs borrow the adapter's cells"
+        "{id}: the drawn player reads the exported position"
     );
 }
 

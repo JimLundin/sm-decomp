@@ -864,17 +864,16 @@ impl State {
         visit: play::JumpHistoryVisit,
         exports: &Exports,
     ) -> PassageDraw {
-        let play::PassageSamples { drawn, pad, hud } = play::passage_samples(
-            &mut frame::PassageReceivers {
-                state: self,
-                visit,
-                pad_program: &work.content.pad_program,
-                held: JumpButton::of(work.turn.inputs.held),
-                ceres: work.rules.ceres,
-            },
-            self.samus,
-            exports,
-        );
+        let mut drawn = play::passage_player(self.samus, exports);
+        passage::write_jump_history(&mut drawn, visit, JumpButton::of(work.turn.inputs.held));
+        let pad = play::passage_pad(&exports.report, self.station.pad_cover, |_| {
+            self.station.pad(
+                &mut drawn.movement,
+                &work.rules.ceres,
+                &work.content.pad_program,
+            )
+        });
+        let hud = hud::out_of_play(&exports.report);
         PassageDraw { drawn, pad, hud }
     }
 
