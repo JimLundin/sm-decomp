@@ -227,14 +227,14 @@ fn name_of(debug: &str) -> String {
         .to_owned()
 }
 
-fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
+fn placed_row(actor: &StationActor, placement: &PopulationPlacement) -> PlacedRow {
     match actor {
         StationActor::Room(RoomActor::Door(door)) => door_row(door),
         &StationActor::Room(RoomActor::Vent(vent)) => vent_row(vent, VentPlacement::Floor),
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             vent_row(mounted.vent, VentPlacement::Shaft)
         }
-        StationActor::Head(head) => head_row(head, placement, id),
+        StationActor::Head(head) => head_row(head, placement),
     }
 }
 
@@ -256,7 +256,7 @@ fn door_row(door: &actors::door::CeresDoor) -> PlacedRow {
     }
 }
 
-fn head_row(head: &HeadActor, placement: &PopulationPlacement, id: &str) -> PlacedRow {
+fn head_row(head: &HeadActor, placement: &PopulationPlacement) -> PlacedRow {
     match head {
         HeadActor::Overlay(overlay) => overlay_row(overlay, placement),
         HeadActor::Ridley(ridley) => {
@@ -277,10 +277,14 @@ fn head_row(head: &HeadActor, placement: &PopulationPlacement, id: &str) -> Plac
                 upload: None,
             }
         }
-        HeadActor::Lights => panic!(
-            "{id}: an authored overlay must occupy its slot with an anchor and phase, found Lights"
-        ),
-        HeadActor::Warning { .. } => panic!("placement cannot produce an active warning"),
+        HeadActor::Lights | HeadActor::Warning { .. } => PlacedRow {
+            actor: name_of(&format!("{head:?}")),
+            facing: None,
+            phase: String::new(),
+            wait: None,
+            mounted: None,
+            upload: None,
+        },
     }
 }
 
@@ -357,6 +361,21 @@ impl ObservedPlacement {
             colours: Vec::new(),
         }
     }
+
+    fn supported(placement: &PopulationPlacement, reply: PopulationReply) -> Self {
+        Self {
+            support: PopulationSupport::Supported,
+            placed: placement
+                .actors
+                .occupied()
+                .map(|occupied| placed_row(occupied.occupant, placement))
+                .collect(),
+            stage: placement.station.stage,
+            draws: reply.draws,
+            held: actor_names(&placement.actors),
+            colours: reply.colours,
+        }
+    }
 }
 
 impl PopulationVector {
@@ -389,30 +408,11 @@ impl PopulationVector {
         );
         let observed = match placing {
             Some(PopulationAnswer { placement, reply }) => {
-                self.observe_placement(&placement, reply)
+                ObservedPlacement::supported(&placement, reply)
             }
             None => ObservedPlacement::unsupported(station.stage),
         };
         observed.check(self, &sets)
-    }
-
-    fn observe_placement(
-        &self,
-        placement: &PopulationPlacement,
-        reply: PopulationReply,
-    ) -> ObservedPlacement {
-        ObservedPlacement {
-            support: PopulationSupport::Supported,
-            placed: placement
-                .actors
-                .occupied()
-                .map(|occupied| placed_row(occupied.occupant, placement, &self.id))
-                .collect(),
-            stage: placement.station.stage,
-            draws: reply.draws,
-            held: actor_names(&placement.actors),
-            colours: reply.colours,
-        }
     }
 }
 

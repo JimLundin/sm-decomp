@@ -4062,8 +4062,10 @@ fn check_door_rows(
         })
         .collect();
     checks.compare("doors", &expected.len(), &doors.len());
-    for (seen, row) in doors.iter().zip(expected) {
-        checks.compare_door(row, seen, turns);
+    if doors.len() == expected.len() {
+        for (seen, row) in doors.iter().zip(expected) {
+            checks.compare_door(row, seen, turns);
+        }
     }
 }
 
@@ -4208,6 +4210,7 @@ fn placed_walls() -> PlacedWalls {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 struct InjectedTurn {
     action: ActorAction,
     hit: Option<FrameHit>,
@@ -4283,8 +4286,25 @@ fn vector_turn(
     row: &OwnTurnRow,
     drew: impl FnOnce() -> u16,
 ) -> ActorTurn {
-    let InjectedTurn { action, hit } = match actor {
-        StationActor::Head(head) => match head.as_ref() {
+    let injected = injected_turn(at, actor, row, drew);
+    assert_ne!(injected, None, "{at:?} does not take an injected turn");
+    let InjectedTurn { action, hit } = injected.expect("an injected turn");
+    ActorTurn {
+        at,
+        action,
+        hit,
+        colours: row.colours.iter().flatten().copied().map(shown).collect(),
+    }
+}
+
+fn injected_turn(
+    at: Slot,
+    actor: &StationActor,
+    row: &OwnTurnRow,
+    drew: impl FnOnce() -> u16,
+) -> Option<InjectedTurn> {
+    match actor {
+        StationActor::Head(head) => Some(match head.as_ref() {
             HeadActor::Ridley(_) => ridley_turn(at, row),
             HeadActor::Warning { .. } => warning_turn(row),
             HeadActor::Lights | HeadActor::Overlay(_) => {
@@ -4303,17 +4323,9 @@ fn vector_turn(
                 };
                 InjectedTurn { action, hit: None }
             }
-        },
-        StationActor::Room(RoomActor::Vent(_)) => vent_turn(at, row),
-        StationActor::Room(RoomActor::Door(_) | RoomActor::MountedVent(_)) => {
-            panic!("{at:?} does not take an injected turn")
-        }
-    };
-    ActorTurn {
-        at,
-        action,
-        hit,
-        colours: row.colours.iter().flatten().copied().map(shown).collect(),
+        }),
+        StationActor::Room(RoomActor::Vent(_)) => Some(vent_turn(at, row)),
+        StationActor::Room(RoomActor::Door(_) | RoomActor::MountedVent(_)) => None,
     }
 }
 

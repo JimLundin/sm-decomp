@@ -633,6 +633,17 @@ fn offered(event: &OpeningEvent) -> Option<&MusicRequest> {
     }
 }
 
+const fn work_owner(work: &OpeningSceneWork) -> Mode {
+    match work {
+        OpeningSceneWork::PowerOn(_) => Mode::PowerOn,
+        OpeningSceneWork::Title(_) => Mode::Title,
+        OpeningSceneWork::Options(_) | OpeningSceneWork::OptionsLoad => Mode::Options,
+        OpeningSceneWork::FileSelect(_) => Mode::FileSelect,
+        OpeningSceneWork::Intro { .. } => Mode::Intro,
+        OpeningSceneWork::Flight(_) => Mode::FlightToCeres,
+    }
+}
+
 impl Work {
     fn report(
         &self,
@@ -640,21 +651,24 @@ impl Work {
         scene: &mut FixtureScene,
         at: &str,
     ) -> OpeningWorkReport {
-        match (self.owner, reached) {
-            (Mode::PowerOn, OpeningSceneWork::PowerOn(_)) => {
-                OpeningWorkReport::PowerOn(self.boot_progress(at))
-            }
-            (Mode::Title, &OpeningSceneWork::Title(frame)) => self.title_report(frame, scene),
-            (Mode::Options, OpeningSceneWork::Options(_)) => self.options_report(scene),
-            (Mode::Options, OpeningSceneWork::OptionsLoad) => OpeningWorkReport::OptionsLoad(
+        assert_eq!(
+            work_owner(reached),
+            self.owner,
+            "{at}: {:?} expected work, got {reached:?}",
+            self.owner
+        );
+        match reached {
+            OpeningSceneWork::PowerOn(_) => OpeningWorkReport::PowerOn(self.boot_progress(at)),
+            &OpeningSceneWork::Title(frame) => self.title_report(frame, scene),
+            OpeningSceneWork::Options(_) => self.options_report(scene),
+            OpeningSceneWork::OptionsLoad => OpeningWorkReport::OptionsLoad(
                 self.load_work_end.expect("early work reports its result"),
             ),
-            (Mode::FileSelect, OpeningSceneWork::FileSelect(_)) => self.file_report(scene),
-            (Mode::Intro, OpeningSceneWork::Intro { permissions, music }) => {
+            OpeningSceneWork::FileSelect(_) => self.file_report(scene),
+            OpeningSceneWork::Intro { permissions, music } => {
                 self.intro_report(*permissions, music, scene)
             }
-            (Mode::FlightToCeres, OpeningSceneWork::Flight(music)) => self.flight_report(music),
-            (owner, actual) => panic!("{at}: {owner:?} expected work, got {actual:?}"),
+            OpeningSceneWork::Flight(music) => self.flight_report(music),
         }
     }
 

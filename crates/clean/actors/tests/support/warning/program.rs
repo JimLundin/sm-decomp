@@ -153,12 +153,12 @@ impl Checkpoint {
             glyph: glyph.glyph,
             palette,
         };
-        let matching = self
+        match self
             .foreground
-            .iter()
-            .position(|item| item.cell == tile.cell);
-        match matching {
-            Some(existing) => self.foreground[existing] = tile,
+            .iter_mut()
+            .find(|item| item.cell == tile.cell)
+        {
+            Some(existing) => *existing = tile,
             None => self.foreground.push(tile),
         }
     }
