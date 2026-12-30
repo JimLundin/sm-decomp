@@ -37,10 +37,34 @@ pub struct Publications {
     pub service: EffectServiceResult,
 }
 
+pub(super) struct TouchdownPlayer<'turn> {
+    pub samus: &'turn player::movement::Samus,
+    pub previous: &'turn mut Figure,
+    pub movement: &'turn player::movement::Outcome,
+}
+
+impl TouchdownPlayer<'_> {
+    pub(super) const fn new<'turn>(
+        samus: &'turn player::movement::Samus,
+        previous: &'turn mut Figure,
+        movement: &'turn player::movement::Outcome,
+    ) -> TouchdownPlayer<'turn> {
+        TouchdownPlayer {
+            samus,
+            previous,
+            movement,
+        }
+    }
+}
+
 pub(super) fn publish(
-    (samus, previous): (&player::movement::Samus, &mut Figure),
-    movement: &player::movement::Outcome,
-    (audio, content): (&mut sound::State, &audio::Content),
+    TouchdownPlayer {
+        samus,
+        previous,
+        movement,
+    }: TouchdownPlayer<'_>,
+    audio: &mut sound::State,
+    content: &audio::Content,
     input: Input<'_>,
 ) -> Result<Publications, ProductionFault> {
     let figure = Figure {
