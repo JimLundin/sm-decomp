@@ -4727,11 +4727,7 @@ fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) 
             && label == GetawayTurn::Ordinary
             && let Some(expected) = comparison.take()
         {
-            expected.check(
-                restored_state,
-                |player: &mut Samus| turn.played(player, release),
-                &name,
-            );
+            expected.check(restored_state, |player| turn.played(player, release), &name);
         }
         if let Some(mut restored_player) = restored {
             let resumed = turn.played(&mut restored_player, release);

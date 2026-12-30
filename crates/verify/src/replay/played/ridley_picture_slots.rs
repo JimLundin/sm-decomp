@@ -157,7 +157,7 @@ struct SlotCheck<'picture> {
     image: &'picture [u8],
     picture: &'picture CapturedPicture,
     native: &'picture Oam,
-    label: &'static str,
+    label: &'picture str,
     cut: u64,
 }
 

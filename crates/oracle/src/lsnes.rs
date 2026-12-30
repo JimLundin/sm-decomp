@@ -247,7 +247,7 @@ fn reject_child(child: &mut SessionChild) -> OracleError {
     OracleError::Rom
 }
 
-fn write_cleanup_diagnostic(sink: &mut dyn Write, owner: &str, diagnostic: &str) {
+fn write_cleanup_diagnostic(sink: &mut impl Write, owner: &str, diagnostic: &str) {
     if writeln!(sink, "{owner} cleanup: {diagnostic}").is_err() {}
 }
 
