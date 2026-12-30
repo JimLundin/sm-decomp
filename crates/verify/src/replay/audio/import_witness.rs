@@ -89,7 +89,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         "music reply"
     );
     assert!(
-        imported.echo_delay.eq(&observed.seed.song.mix.echo_delay),
+        imported.echo_delay == observed.seed.song.mix.echo_delay,
         "the imported echo delay matches the resident song"
     );
     assert!(is_alias_match(&imported.aliases, &observed.aliases));
