@@ -25,21 +25,23 @@ pub use state::OptionsState;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
-pub fn step(
-    state: &mut OptionsState,
-    frame_end: FrameEnd,
-    begins: FileBegins,
-) -> Result<Vec<EffectOffer>, NextPiece> {
-    in_menu(state.stage)?;
-    let start = Played {
-        state: *state,
-        sounds: Vec::new(),
-    };
-    let played = menu::finished_frames(&frame_end)
-        .iter()
-        .try_fold(start, |run, &pressed| run.frame(pressed, begins))?;
-    *state = played.state;
-    Ok(played.sounds)
+impl OptionsState {
+    pub fn step(
+        &mut self,
+        frame_end: FrameEnd,
+        begins: FileBegins,
+    ) -> Result<Vec<EffectOffer>, NextPiece> {
+        in_menu(self.stage)?;
+        let start = Played {
+            state: *self,
+            sounds: Vec::new(),
+        };
+        let played = menu::finished_frames(&frame_end)
+            .iter()
+            .try_fold(start, |run, &pressed| run.frame(pressed, begins))?;
+        *self = played.state;
+        Ok(played.sounds)
+    }
 }
 
 struct Played {
