@@ -1228,7 +1228,7 @@ pub(super) fn restored_shaft(
     departure: &game::production::played::departure::Content,
     cut: u64,
 ) -> game::production::Production {
-    use game::production::{Production, SceneContent, System};
+    use game::production::{Production, System};
 
     let QueuedRoom {
         world,
@@ -1253,13 +1253,37 @@ pub(super) fn restored_shaft(
         "shaft controls at cut {cut}"
     );
 
-    let Some(SceneContent::Escape(assets)) = &carried.content().scene else {
-        panic!("missing shaft context at cut {cut}");
-    };
+    let found = escape_content(carried.content().scene.as_ref());
+    assert_ne!(found, None, "missing shaft context at cut {cut}");
+    let assets = found.expect("a shaft context");
     assert_eq!(&assets.departure, departure);
     let resumed = restore_escape(&carried, assets, content, rules);
     assert!(carried == resumed, "saved shaft changed at cut {cut}");
     resumed
+}
+
+fn escape_content(
+    scene: Option<&game::production::SceneContent>,
+) -> Option<&game::production::escape_departure::Content> {
+    use game::production::SceneContent;
+    match scene {
+        Some(SceneContent::Escape(assets)) => Some(assets),
+        Some(
+            SceneContent::IntroRooms(_)
+            | SceneContent::Playback(_)
+            | SceneContent::Flashback(_)
+            | SceneContent::Discovery(_)
+            | SceneContent::Intro(..)
+            | SceneContent::Departure(_)
+            | SceneContent::Zebes(_)
+            | SceneContent::LandingSite(_)
+            | SceneContent::Played(_)
+            | SceneContent::FrontEnd(_)
+            | SceneContent::Blackout(_)
+            | SceneContent::CeresFlight(_),
+        )
+        | None => None,
+    }
 }
 
 fn refuse_audio_scope(
