@@ -227,11 +227,7 @@ impl State {
                 Ok(())
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
-                self.model
-                    .carried
-                    .palette
-                    .as_mut()
-                    .clone_from(&content.art.palette);
+                self.show_space_palette(content);
                 Ok(())
             }
             SceneEvent::StopColourEffects => {
@@ -258,6 +254,14 @@ impl State {
                 center: _,
             } => Err(Fault::Artwork),
         }
+    }
+
+    fn show_space_palette(&mut self, content: &Station) {
+        self.model
+            .carried
+            .palette
+            .as_mut()
+            .clone_from(&content.art.palette);
     }
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {

@@ -127,21 +127,10 @@ impl State<OpeningMusicState> {
         work: &OpeningSceneWork,
         turn: &mut Producing<'_>,
     ) -> Result<OpeningWorkReport, Fault> {
-        match (&mut *self, work) {
-            (Self::PowerOn(current), &OpeningSceneWork::PowerOn(completion)) => {
-                let boot = *current;
-                Ok(OpeningWorkReport::PowerOn(self.apply_boot(
-                    scenes::boot::step(
-                        turn.context.rules.power_on,
-                        boot,
-                        PowerOnFrame {
-                            work: completion,
-                            upload: turn.end.upload,
-                        },
-                    ),
-                    turn.output,
-                )))
-            }
+        if let (&Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) = (&*self, work) {
+            return Ok(self.power_on_work(boot, completion, turn));
+        }
+        match (self, work) {
             (Self::PowerOn(_), _) => Err(Fault::ModeEnd),
             (Self::Screens(screens), offered) => match (&mut screens.screen, offered) {
                 (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
@@ -166,6 +155,25 @@ impl State<OpeningMusicState> {
                 _ => Err(Fault::ModeEnd),
             },
         }
+    }
+
+    fn power_on_work(
+        &mut self,
+        boot: scenes::boot::PowerOnState,
+        completion: scenes::cut::CutEnd,
+        turn: &mut Producing<'_>,
+    ) -> OpeningWorkReport {
+        OpeningWorkReport::PowerOn(self.apply_boot(
+            scenes::boot::step(
+                turn.context.rules.power_on,
+                boot,
+                PowerOnFrame {
+                    work: completion,
+                    upload: turn.end.upload,
+                },
+            ),
+            turn.output,
+        ))
     }
 
     fn apply_boot(&mut self, outcome: Outcome, output: &mut ScreenOutput) -> BootProgress {
