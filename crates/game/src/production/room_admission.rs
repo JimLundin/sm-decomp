@@ -277,9 +277,9 @@ impl Production {
             .departure_shadows(&video)
             .ok_or(ShaftAdmissionFault::Shadows)?;
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
-        let (assets, rules) = self.played_context()?;
+        let assets = self.played_assets()?;
         let hud = room.locked_hud();
-        let pictures = room.locked_hud_content(assets, rules, progress);
+        let pictures = room.locked_hud_content(assets, self.played_rules()?, progress);
         let content = departure_content(assets, pictures, &live, departure);
         let leaving_room = blackout::RoomDeparture {
             room: &mut room,
@@ -293,17 +293,19 @@ impl Production {
         self.admit_departure(shaft_world(world, shaft, transferred.video), content)
     }
 
-    fn played_context(&self) -> Result<(&played::Content, &played::Rules), ShaftAdmissionFault> {
+    fn played_assets(&self) -> Result<&played::Content, ShaftAdmissionFault> {
         let Some(SceneContent::Played(assets)) = &self.context.content.scene else {
             return Err(ShaftAdmissionFault::Scope);
         };
-        let rules = self
-            .context
+        Ok(assets)
+    }
+
+    fn played_rules(&self) -> Result<&played::Rules, ShaftAdmissionFault> {
+        self.context
             .rules
             .played
             .as_ref()
-            .ok_or(ShaftAdmissionFault::Scope)?;
-        Ok((assets, rules))
+            .ok_or(ShaftAdmissionFault::Scope)
     }
 
     fn admit_departure(

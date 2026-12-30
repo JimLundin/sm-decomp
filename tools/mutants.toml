@@ -3094,8 +3094,8 @@ name = "shaft-overlay-picture-hold-tripled"
 rule = "boss-ceres-ridley/OverlayPicture"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
-before = "overlay_program: &content.overlay_program,"
-after = "overlay_program: &actors::shaft::overlay::OverlayProgram::new(actors::shaft::look::FigureId(1), types::program::Frames::of::<3>()),"
+before = "let inputs = turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)?;"
+after = "let tripled = actors::shaft::overlay::OverlayProgram::new(actors::shaft::look::FigureId(1), types::program::Frames::of::<3>()); let inputs = TurnInputs { overlay_program: &tripled, ..turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)? };"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
