@@ -9,6 +9,13 @@ pub struct RoomCell {
     pub look: Look,
 }
 
+impl RoomCell {
+    pub const fn resurface(&mut self, kind: CellKind, look: Look) {
+        self.kind = kind;
+        self.look = look;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CellKind {
     Air,
