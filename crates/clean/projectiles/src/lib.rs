@@ -836,10 +836,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
             ShotState::Free { .. } | ShotState::Impact { .. } => ShotRemoval::Unchanged,
         };
         let projectile = &mut state.slots[slot];
-        if !matches!(removal, ShotRemoval::Removed)
-            && let Some(body) = projectile.body_mut()
-            && matches!(body.advance_clip(clips), ClipProgress::Remove)
-        {
+        let clip = match removal {
+            ShotRemoval::Removed => None,
+            ShotRemoval::Unchanged => projectile.body_mut().map(|body| body.advance_clip(clips)),
+        };
+        if clip == Some(ClipProgress::Remove) {
             remove_shot(projectile, &mut state.count);
         }
         Ok(())
@@ -866,9 +867,11 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
-        if let Some(contact) = body.step_axis(slot, axis, self.input.room)
-            && contact_response(&contact, self.world)? == ContactResponse::Blocks
-        {
+        let response = match body.step_axis(slot, axis, self.input.room) {
+            Some(contact) => Some(contact_response(&contact, self.world)?),
+            None => None,
+        };
+        if response == Some(ContactResponse::Blocks) {
             burst(projectile, slot, self.beam.impact_clip, &mut self.events);
         }
         Ok(())
@@ -1024,12 +1027,12 @@ fn place_puff(
     appearance: TrailAppearanceId,
     missile: &MissileContent,
 ) {
-    if let Some(offset) = missile.exhaust.get(&appearance).map(|puff| puff.offset)
-        && let Some(free) = exhaust
-            .iter_mut()
-            .rev()
-            .find(|position| matches!(position, ExhaustSlot::Free))
-    {
+    let authored = missile.exhaust.get(&appearance).map(|puff| puff.offset);
+    let vacant = exhaust
+        .iter_mut()
+        .rev()
+        .find(|position| matches!(position, ExhaustSlot::Free));
+    if let (Some(offset), Some(free)) = (authored, vacant) {
         *free = ExhaustSlot::Puff(ExhaustPuff {
             position: offset.applied_to(centre),
             appearance,
@@ -1042,16 +1045,20 @@ fn place_puff(
 fn missile_candidates(state: &State) -> Vec<MissileCandidate> {
     ShotSlot::DESCENDING
         .into_iter()
-        .filter_map(|slot| match &state.slots[slot] {
-            ShotState::Flying { body, .. } if body.kind != ShotKind::Beam => {
-                Some(MissileCandidate {
-                    slot,
-                    whole_x: body.position.x.integer(),
-                })
-            }
-            ShotState::Free { .. } | ShotState::Flying { .. } | ShotState::Impact { .. } => None,
-        })
+        .filter_map(|slot| missile_candidate(slot, &state.slots[slot]))
         .collect()
+}
+const fn missile_candidate(slot: ShotSlot, projectile: &ShotState) -> Option<MissileCandidate> {
+    match projectile {
+        ShotState::Flying { body, .. } => match body.kind {
+            ShotKind::Beam => None,
+            ShotKind::Missile(_) => Some(MissileCandidate {
+                slot,
+                whole_x: body.position.x.integer(),
+            }),
+        },
+        ShotState::Free { .. } | ShotState::Impact { .. } => None,
+    }
 }
 enum ShotRemoval {
     Unchanged,
