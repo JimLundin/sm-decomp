@@ -131,9 +131,12 @@ mod end {
         rules: Rules,
         pressed: &Set<ControllerButton>,
     ) -> Result<TitleReport, UnsupportedStage> {
-        let mut music = Vec::new();
-        let next = finish(state, rules, pressed, &mut music)?;
-        Ok(TitleReport { state: next, music })
+        let mut report = TitleReport {
+            state,
+            music: Vec::new(),
+        };
+        report.advance(rules, pressed)?;
+        Ok(report)
     }
 
     impl TitleReport {

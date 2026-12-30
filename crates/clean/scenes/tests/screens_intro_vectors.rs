@@ -1041,11 +1041,30 @@ fn check_vector(
     );
 }
 
-fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
+#[derive(Default)]
+struct Checkpoints {
+    waiting: BTreeMap<String, Checkpoint>,
+}
+
+impl Checkpoints {
+    fn take(&mut self, setup: &str) -> Option<Checkpoint> {
+        self.waiting.remove(setup)
+    }
+
+    fn save(&mut self, id: String, cut: Checkpoint) {
+        let _ = self.waiting.insert(id, cut);
+    }
+
+    fn is_waiting(&self, id: &str) -> bool {
+        self.waiting.contains_key(id)
+    }
+}
+
+fn run(vector: &Vector, checkpoints: &mut Checkpoints) -> Vec<String> {
     match vector
         .continues
         .as_ref()
-        .map(|setup| checkpoints.remove(setup))
+        .map(|setup| checkpoints.take(setup))
     {
         Some(Some(cut)) => resumed(vector, &cut),
         Some(None) => missing_checkpoint(),
@@ -1107,7 +1126,7 @@ fn vector_content(vector: &Vector) -> IntroContent {
     )
 }
 
-fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<String> {
+fn run_fresh(vector: &Vector, checkpoints: &mut Checkpoints) -> Vec<String> {
     let mut failures = Failures::default();
     let before = vector.before.as_ref().expect("a vector builds its state");
     let mut state = build(before);
@@ -1135,7 +1154,7 @@ fn run_fresh(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) ->
             frame,
             whole: state,
         };
-        let _ = checkpoints.insert(vector.id.clone(), cut);
+        checkpoints.save(vector.id.clone(), cut);
     } else {
         let split_report = split.finish(frame.encounters);
         failures.check("two-part frame's state", Some(&state), &split_state);
@@ -1159,7 +1178,7 @@ struct IntroVectorResult {
 
 #[test]
 fn every_vector_passes() {
-    let mut checkpoints = BTreeMap::new();
+    let mut checkpoints = Checkpoints::default();
     let results: Vec<IntroVectorResult> = vectors()
         .into_iter()
         .map(|vector| vector_result(vector, &mut checkpoints))
@@ -1172,10 +1191,7 @@ fn every_vector_passes() {
     .expect("every vector case passes");
 }
 
-fn vector_result(
-    vector: Vector,
-    checkpoints: &mut BTreeMap<String, Checkpoint>,
-) -> IntroVectorResult {
+fn vector_result(vector: Vector, checkpoints: &mut Checkpoints) -> IntroVectorResult {
     let differences = run(&vector, checkpoints);
     IntroVectorResult {
         id: vector.id,
@@ -1183,12 +1199,9 @@ fn vector_result(
     }
 }
 
-fn continued_case(
-    result: IntroVectorResult,
-    checkpoints: &BTreeMap<String, Checkpoint>,
-) -> Result<(), String> {
+fn continued_case(result: IntroVectorResult, checkpoints: &Checkpoints) -> Result<(), String> {
     let IntroVectorResult { id, differences } = result;
-    let unfinished = if checkpoints.contains_key(&id) {
+    let unfinished = if checkpoints.is_waiting(&id) {
         Some("setup was never continued".to_owned())
     } else {
         None
