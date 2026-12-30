@@ -3,6 +3,7 @@ use data::blocks::{
     Script, Tables,
 };
 use enum_map::EnumMap;
+use serde_big_array::Array;
 use tilemap::block_program::{
     Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, content_frames,
 };
@@ -785,10 +786,13 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
         .map(|index| bombable(read, places, index))
         .collect::<Result<Vec<Mark>, Refused>>()?;
     Ok(Tables {
-        special: areas.iter().map(|area| area.special).collect(),
-        special_bombed: areas.iter().map(|area| area.special_bombed).collect(),
-        shootable: areas.iter().map(|area| area.shootable).collect(),
-        inside: areas.iter().map(|area| area.inside).collect(),
+        special: areas.iter().map(|area| Array(area.special)).collect(),
+        special_bombed: areas
+            .iter()
+            .map(|area| Array(area.special_bombed))
+            .collect(),
+        shootable: areas.iter().map(|area| Array(area.shootable)).collect(),
+        inside: areas.iter().map(|area| Array(area.inside)).collect(),
         bombable,
     })
 }

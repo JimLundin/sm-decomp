@@ -1,11 +1,11 @@
-use super::{CGRAM_COLOURS, CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram, VramError};
+use super::{CgramWord, Oam, VRAM_WORDS, VideoMemory, Vram, VramError};
 use serde::Serialize;
 
 #[derive(Serialize)]
 struct Memory {
     vram: Vec<u16>,
     #[serde(with = "serde_big_array::BigArray")]
-    cgram: [CgramWord; CGRAM_COLOURS],
+    cgram: [CgramWord; 256],
     oam: Oam,
 }
 

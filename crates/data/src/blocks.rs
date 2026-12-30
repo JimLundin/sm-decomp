@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_big_array::Array;
 pub use tilemap::{Family, Script};
 use types::room_cell::Inside;
 pub use types::{Flip, Look, MetAs, Pair, Picture};
@@ -53,34 +54,11 @@ pub struct Reactions {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
-    #[serde(with = "table_rows")]
-    pub special: Vec<[Option<Mark>; 256]>,
-    #[serde(with = "table_rows")]
-    pub special_bombed: Vec<[OtherMetAs; 256]>,
-    #[serde(with = "table_rows")]
-    pub shootable: Vec<[Option<Mark>; 256]>,
-    #[serde(with = "table_rows")]
-    pub inside: Vec<[Inside; 256]>,
+    pub special: Vec<Array<Option<Mark>, 256>>,
+    pub special_bombed: Vec<Array<OtherMetAs, 256>>,
+    pub shootable: Vec<Array<Option<Mark>, 256>>,
+    pub inside: Vec<Array<Inside, 256>>,
     pub bombable: Vec<Mark>,
-}
-
-mod table_rows {
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-    use serde_big_array::Array;
-
-    pub(crate) fn serialize<T: Copy + Serialize, S: Serializer>(
-        rows: &[[T; 256]],
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        serializer.collect_seq(rows.iter().copied().map(Array))
-    }
-
-    pub(crate) fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<Vec<[T; 256]>, D::Error> {
-        Vec::<Array<T, 256>>::deserialize(deserializer)
-            .map(|rows| rows.into_iter().map(|Array(row)| row).collect())
-    }
 }
 
 const fn is_past_table(kind: u8, bts: u8) -> bool {
@@ -94,7 +72,7 @@ const fn is_past_table(kind: u8, bts: u8) -> bool {
     )
 }
 
-fn by_area<T>(tables: &[[T; 256]], area: Area, bts: u8) -> Option<&T> {
+fn by_area<T>(tables: &[Array<T, 256>], area: Area, bts: u8) -> Option<&T> {
     let row = usize::from(u8::from(area));
     tables.get(row)?.get(usize::from(bts))
 }

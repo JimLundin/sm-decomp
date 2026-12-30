@@ -53,7 +53,7 @@ pub struct OamEntry {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Oam {
     #[serde(with = "serde_big_array::BigArray")]
-    pub low: [OamEntry; OAM_SPRITES],
+    pub low: [OamEntry; 128],
     pub high: [u8; OAM_HIGH_BYTES],
 }
 
@@ -125,7 +125,7 @@ impl Default for Vram {
 pub struct VideoMemory {
     pub vram: Vram,
     #[serde(with = "serde_big_array::BigArray")]
-    pub cgram: [CgramWord; CGRAM_COLOURS],
+    pub cgram: [CgramWord; 256],
     pub oam: Oam,
 }
 
@@ -462,9 +462,9 @@ pub struct ColumnUpload {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RowUpload {
     #[serde(with = "serde_big_array::BigArray")]
-    pub top: [Cell; ROW_WORDS],
+    pub top: [Cell; 34],
     #[serde(with = "serde_big_array::BigArray")]
-    pub bottom: [Cell; ROW_WORDS],
+    pub bottom: [Cell; 34],
     pub first: TilemapPart,
     pub wrapped: TilemapPart,
     pub requests: UploadRequests,
@@ -545,7 +545,7 @@ pub struct NmiBatch {
     #[serde(deserialize_with = "restore_sprite_cursor")]
     pub sprites: render::budget::SlotsUsed,
     #[serde(with = "serde_big_array::BigArray")]
-    pub cgram: [CgramWord; CGRAM_COLOURS],
+    pub cgram: [CgramWord; 256],
     pub vram: Vec<VramTransfer>,
     pub samus_tiles: SamusTileUploads,
     pub standing_strips: StandingStrips,

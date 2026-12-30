@@ -1,4 +1,6 @@
-use super::{Area, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, is_past_table};
+use super::{
+    Area, Array, BlockKind, Inside, Mark, OtherMetAs, Reactions, Refused, Tables, is_past_table,
+};
 
 #[derive(Clone, Copy)]
 struct TableCase {
@@ -81,8 +83,8 @@ fn special_blast_fallback_is_for_blocks_and_keeps_named_marks() {
     let reactions = Reactions::new(
         Vec::new(),
         Tables {
-            special: Vec::from([std::array::from_fn(named_mark)]),
-            special_bombed: Vec::from([std::array::from_fn(blast_fallback)]),
+            special: Vec::from([Array(std::array::from_fn(named_mark))]),
+            special_bombed: Vec::from([Array(std::array::from_fn(blast_fallback))]),
             ..Tables::default()
         },
     );
@@ -114,7 +116,7 @@ fn inside_places_are_for_special_air_with_an_area_mark() {
     let reactions = Reactions::new(
         Vec::new(),
         Tables {
-            inside: Vec::from([std::array::from_fn(inside_place)]),
+            inside: Vec::from([Array(std::array::from_fn(inside_place))]),
             ..Tables::default()
         },
     );
