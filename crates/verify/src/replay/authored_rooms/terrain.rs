@@ -22,7 +22,7 @@ use tilemap::{SlopeShape, SlopeShapes};
 use types::room_cell::{RoomMarkFlag, ShapeNumber};
 use vector_file::NonEmpty;
 
-use super::movement::{MovementTurn, NextPose, Pad, PoseChange, advance};
+use super::movement::{Button, JumpPress, MovementTurn, NextPose, Pad, PoseChange, advance};
 
 #[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
@@ -45,6 +45,7 @@ struct LoadedChecks {
 
 #[derive(Deserialize)]
 pub(crate) struct Terrain {
+    id: String,
     size: [u16; 2],
     #[serde(rename = "version")]
     _version: TerrainVersion,
@@ -179,8 +180,11 @@ struct Movement {
     before: Before,
     pose: SizedPose,
     next_pose: Option<SizedPose>,
-    #[serde(flatten)]
-    pad: Pad,
+    #[serde(rename = "pad")]
+    held: Vec<Button>,
+    #[serde(default)]
+    pressed: Vec<Button>,
+    jump_pressed: JumpPress,
     after: After,
 }
 
@@ -296,7 +300,7 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
             radius: frame.pose.radius(),
             next,
         },
-        &frame.pad,
+        frame.pad(),
         world,
     );
     if let Some(NextPose { pose, .. }) = next {
@@ -567,3 +571,19 @@ impl TerrainReplay {
 
 #[cfg(test)]
 mod tests;
+
+impl Movement {
+    fn pad(&self) -> Pad<'_> {
+        Pad {
+            held: &self.held,
+            pressed: &self.pressed,
+            jump_pressed: self.jump_pressed,
+        }
+    }
+}
+
+impl Terrain {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+}
