@@ -32,7 +32,7 @@ pub struct Shaft {
     pub overlay_radius: u16,
     pub platform: [[PlatformTile; 4]; 2],
     #[serde(with = "serde_big_array::BigArray")]
-    pub rotation: [RotationSample; ROTATION_SAMPLES],
+    pub rotation: [RotationSample; 69],
 }
 
 impl Shaft {

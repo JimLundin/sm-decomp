@@ -343,6 +343,7 @@ dependencies = [
  "save_files",
  "scenes",
  "serde",
+ "serde-big-array",
  "sha2",
  "tempfile",
  "tilemap",

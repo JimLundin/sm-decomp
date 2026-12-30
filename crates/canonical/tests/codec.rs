@@ -435,15 +435,15 @@ fn a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold() {
 #[test]
 fn a_big_array_is_its_elements_with_no_length() {
     #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
-    struct Wide<const N: usize> {
+    struct Wide {
         #[serde(with = "serde_big_array::BigArray")]
-        cells: [u8; N],
+        cells: [u8; 40],
     }
     let wide = Wide { cells: [5; 40] };
     assert_eq!(try_to_bytes(&wide).unwrap().as_slice(), [5; 40]);
     assert_eq!(from_raw_bytes(&[5; 40]), Ok(wide));
     assert_eq!(
-        from_raw_bytes::<Wide<40>>(&[5; 39]),
+        from_raw_bytes::<Wide>(&[5; 39]),
         Err(DecodeError::UnexpectedEnd)
     );
 }

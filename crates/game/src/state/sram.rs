@@ -15,7 +15,7 @@ const CHECKS_WORDS: usize = 2 * CHECK_ENTRIES;
 pub const UNUSED_WORDS: usize = SAVE_RAM_WORDS - 2 * CHECKS_WORDS - SAVE_FILES * SAVE_FILE_WORDS;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SaveFile(#[serde(with = "serde_big_array::BigArray")] pub [u16; SAVE_FILE_WORDS]);
+pub struct SaveFile(#[serde(with = "serde_big_array::BigArray")] pub [u16; 814]);
 
 impl Default for SaveFile {
     fn default() -> Self {

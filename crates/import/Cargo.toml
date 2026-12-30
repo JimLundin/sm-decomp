@@ -24,6 +24,7 @@ enum-map.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 serde = { workspace = true, features = ["derive"] }
+serde-big-array.workspace = true
 
 [dev-dependencies]
 canonical = { path = "../canonical" }

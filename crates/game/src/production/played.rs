@@ -71,7 +71,7 @@ use flow::modes::{HandOn, Mode};
 use passage::Passing;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
-use render::{PALETTE_SLOTS, Palettes};
+use render::Palettes;
 use rooms::doors::{ColourGroup, Exports, StepParts};
 use serde::{Deserialize, Serialize};
 use types::suit::Suit;
@@ -124,7 +124,7 @@ pub struct Content {
     pub appearance: AppearanceContent,
     pub samus_uploads: Option<Vec<data::assets::samus::TileUpload>>,
     #[serde(with = "serde_big_array::BigArray")]
-    pub colour_groups: [ColourGroup; PALETTE_SLOTS],
+    pub colour_groups: [ColourGroup; 256],
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub owner_sets: render::OwnerSets,
