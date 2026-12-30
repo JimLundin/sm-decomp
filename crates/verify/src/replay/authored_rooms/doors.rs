@@ -311,31 +311,8 @@ impl DoorCase {
             .unwrap();
         let MovementTurn { samus, reached } = approach.travel(&super::geometry(live), &self.motion);
         self.check_touches(&reached, expected, &approach.name);
-        let marked = room_loading::door_cells(
-            &super::loader(rooms).unwrap(),
-            live.id,
-            &live.blocks.cells,
-            &live.content,
-        )
-        .unwrap();
-        let play = rooms::doors::FrameOfPlay {
-            reached: &reached,
-            door_cells: &marked,
-            here_dark: room_loading::items_dark(&rooms.world, live.id).unwrap(),
-        };
-        let inputs = rooms::doors::Inputs {
-            play,
-            turn_ready: rooms::doors::PassageWork::Ready,
-            contents: rooms::doors::ContentsProgress::BeforeSet,
-            publishes: rooms::doors::PassagePublication::Publishes,
-            sounds_sent: rooms::doors::PassageSounds::Sent,
-            timer_running: rooms::doors::PassageTimer::Dormant,
-            doorway: None,
-            escape: rooms::doors::EscapeContext::NoEscape,
-            groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
-            music_reply: &crate::replay::music_request::READY_IN_SILENCE,
-            room_music: &live.music,
-        };
+        let marked = marked_doors(progress);
+        let inputs = played_inputs(&reached, &marked, progress);
         let scene = start_scene(samus.position);
         let rules = rooms::doors::Rules::default();
         let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
@@ -353,10 +330,9 @@ impl DoorCase {
             doorway: Some(arrival),
             ..inputs
         };
-        let step = |cut: &rooms::doors::Exports| {
-            cut.doors()
-                .clone()
-                .step(cut.scene.clone(), &passage, &rules)
+        let step = PassageStep {
+            inputs: &passage,
+            rules: &rules,
         };
         let walk = Walk::through(rooms, program, start, step);
         self.follow(walk, expected, step)
@@ -382,7 +358,7 @@ impl DoorCase {
         &self,
         walk: Walk,
         expected: &Transition,
-        step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
+        step: PassageStep<'_>,
     ) -> Vec<rooms::doors::Exports> {
         let Walk {
             walked,
@@ -396,7 +372,7 @@ impl DoorCase {
             .expect("the loaded room has an authored arrival");
         assert_eq!(Some(&arrival.room), expected.room.as_ref());
         check_spawn(&cut.scene, expected);
-        let next = step(&cut);
+        let next = step.next(&cut);
         assert_eq!(
             ahead(expected.travel.unwrap(), cut.scene.her, next.scene.her),
             core::cmp::Ordering::Less
@@ -416,15 +392,17 @@ impl Walk {
         rooms: &Rooms,
         program: &actors::door::DoorProgram,
         start: rooms::doors::Exports,
-        step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
+        step: PassageStep<'_>,
     ) -> Self {
         let walked: Vec<rooms::doors::Exports> = core::iter::successors(Some(start), |cut| {
-            Some(cut).filter(|&current| !is_placing(current)).map(&step)
+            Some(cut)
+                .filter(|&current| !is_placing(current))
+                .map(|current| step.next(current))
         })
         .take(1025)
         .collect();
         assert_ne!(walked.len(), 1025, "passage did not place Samus");
-        let cut = step(walked.last().unwrap());
+        let cut = step.next(walked.last().unwrap());
         let loads: Vec<RoomId> = walked
             .iter()
             .skip(1)
@@ -455,6 +433,54 @@ fn ahead(travel: Heading, from: Position, to: Position) -> core::cmp::Ordering {
         Heading::Up => to.y.cmp(&from.y),
         Heading::Right => from.x.cmp(&to.x),
         Heading::Down => from.y.cmp(&to.y),
+    }
+}
+
+fn marked_doors(Progress { rooms, live, .. }: &Progress) -> Vec<rooms::doors::DoorCell> {
+    room_loading::door_cells(
+        &super::loader(rooms).unwrap(),
+        live.id,
+        &live.blocks.cells,
+        &live.content,
+    )
+    .unwrap()
+}
+
+fn played_inputs<'a>(
+    reached: &'a [Touch],
+    marked: &'a [rooms::doors::DoorCell],
+    Progress { rooms, live, .. }: &'a Progress,
+) -> rooms::doors::Inputs<'a> {
+    rooms::doors::Inputs {
+        play: rooms::doors::FrameOfPlay {
+            reached,
+            door_cells: marked,
+            here_dark: room_loading::items_dark(&rooms.world, live.id).unwrap(),
+        },
+        turn_ready: rooms::doors::PassageWork::Ready,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
+        publishes: rooms::doors::PassagePublication::Publishes,
+        sounds_sent: rooms::doors::PassageSounds::Sent,
+        timer_running: rooms::doors::PassageTimer::Dormant,
+        doorway: None,
+        escape: rooms::doors::EscapeContext::NoEscape,
+        groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
+        music_reply: &crate::replay::music_request::READY_IN_SILENCE,
+        room_music: &live.music,
+    }
+}
+
+#[derive(Clone, Copy)]
+struct PassageStep<'a> {
+    inputs: &'a rooms::doors::Inputs<'a>,
+    rules: &'a rooms::doors::Rules,
+}
+
+impl PassageStep<'_> {
+    fn next(self, cut: &rooms::doors::Exports) -> rooms::doors::Exports {
+        cut.doors()
+            .clone()
+            .step(cut.scene.clone(), self.inputs, self.rules)
     }
 }
 
