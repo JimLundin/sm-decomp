@@ -36,14 +36,16 @@ use types::{Fixed, Item, Membership, Set, WholeEnergy};
 use types::{fixed, set_of};
 use vector_file::NonEmpty;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 enum Presence {
+    #[default]
     Absent,
     Present,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 enum ActivityState {
+    #[default]
     Inactive,
     Active,
 }
@@ -90,8 +92,9 @@ enum DrawingPass {
     Suspended,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 enum Preparation {
+    #[default]
     Waiting,
     Prepared,
 }
@@ -280,31 +283,51 @@ fn cannon_delay(frames: u8) -> CannonDelay {
     delay.unwrap()
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, default)]
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct VectorInputs {
-    pose: Figure,
+    #[serde(default)]
+    pose: StartingFigure,
     clip: Option<String>,
     pose_after: Option<Figure>,
     clip_after: Option<String>,
-    energy: u16,
+    #[serde(default)]
+    energy: StartingEnergy,
+    #[serde(default)]
     items: Vec<Item>,
+    #[serde(default)]
     dash: Dash,
+    #[serde(default)]
     submerged: player::appearance::Submersion,
+    #[serde(default)]
     run_held: player::appearance::ButtonHold,
+    #[serde(default)]
     handed_over: player::movement::AnimationHandover,
+    #[serde(default)]
     standing_restarts: Presence,
+    #[serde(default)]
     wall_jump_readied: Presence,
+    #[serde(default)]
     heading_down: player::appearance::DrawVerticalHeading,
+    #[serde(default)]
     step_slowdown: u8,
+    #[serde(default)]
     start_slowdown: u8,
+    #[serde(default)]
     vertical_speed: Speed,
+    #[serde(default)]
     sounds_waiting: u8,
+    #[serde(default)]
     cinematic: player::movement::MovementCinematic,
+    #[serde(default)]
     boss: ActivityState,
+    #[serde(default)]
     special_colours: player::appearance::TimedSpecialColour,
+    #[serde(default)]
     shoot_held: player::appearance::ButtonHold,
+    #[serde(default)]
     charge: u16,
+    #[serde(default)]
     prepared: Preparation,
 }
 
@@ -324,32 +347,36 @@ impl Speed {
     }
 }
 
-impl Default for VectorInputs {
+impl Default for Speed {
+    fn default() -> Self {
+        Self::Down([0, 0])
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(transparent)]
+struct StartingFigure {
+    figure: Figure,
+}
+
+impl Default for StartingFigure {
     fn default() -> Self {
         Self {
-            pose: upright(Action::Still),
-            clip: None,
-            pose_after: None,
-            clip_after: None,
-            energy: DEFAULT_ENERGY,
-            items: Vec::new(),
-            dash: Dash::Off,
-            submerged: player::appearance::Submersion::AboveLiquid,
-            run_held: player::appearance::ButtonHold::Released,
-            handed_over: player::movement::AnimationHandover::NoHandover,
-            standing_restarts: Presence::Absent,
-            wall_jump_readied: Presence::Absent,
-            heading_down: player::appearance::DrawVerticalHeading::NotDown,
-            step_slowdown: 0,
-            start_slowdown: 0,
-            vertical_speed: Speed::Down([0, 0]),
-            sounds_waiting: 0,
-            cinematic: player::movement::MovementCinematic::Inactive,
-            boss: ActivityState::Inactive,
-            special_colours: player::appearance::TimedSpecialColour::Inactive,
-            shoot_held: player::appearance::ButtonHold::Released,
-            charge: 0,
-            prepared: Preparation::Waiting,
+            figure: upright(Action::Still),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(transparent)]
+struct StartingEnergy {
+    whole: u16,
+}
+
+impl Default for StartingEnergy {
+    fn default() -> Self {
+        Self {
+            whole: DEFAULT_ENERGY,
         }
     }
 }
@@ -784,7 +811,7 @@ const PARAMETERS: [&str; 5] = [
 ];
 
 fn inputs(given: &VectorInputs) -> Inputs {
-    let start = given.pose;
+    let start = given.pose.figure;
     let moves = Set::from_fn(|event| match event {
         MoveEvent::StandingRestart => given.standing_restarts == Presence::Present,
         MoveEvent::WallJumpReadied => given.wall_jump_readied == Presence::Present,
@@ -809,7 +836,7 @@ fn inputs(given: &VectorInputs) -> Inputs {
         run_held: given.run_held,
         heading_down: given.heading_down,
         vertical_speed: given.vertical_speed.fixed(),
-        energy: whole_energy(given.energy),
+        energy: whole_energy(given.energy.whole),
         items: items.into(),
         liquid: Liquid {
             step_slowdown: slowdown(given.step_slowdown),
@@ -1006,7 +1033,9 @@ fn every_adjusted_vector_exercises_parameters() {
 fn a_figure_with_no_clip_is_given_back() {
     let AppearanceVectors { library, .. } = read_file();
     let given = VectorInputs {
-        pose: upright(Action::Still),
+        pose: StartingFigure {
+            figure: upright(Action::Still),
+        },
         pose_after: Some(upright(Action::TakingOff)),
         ..VectorInputs::default()
     };
@@ -1155,7 +1184,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let id = &work.id;
     let frame = work_frame(work);
     let content = moving_content(id, &work.inputs, library);
-    let unnamed = Appearance::initialized(whole_energy(work.inputs.energy));
+    let unnamed = Appearance::initialized(whole_energy(work.inputs.energy.whole));
     let before = before_state(&work.before, unnamed);
     let AppearanceUpdate { after, outputs } = play_observing(
         ObservedStart {

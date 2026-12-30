@@ -66,8 +66,9 @@ pub enum MoveEvent {
     PushStarted,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Dash {
+    #[default]
     Off,
     On,
     Began,
@@ -167,14 +168,16 @@ impl DashReport {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Submersion {
+    #[default]
     AboveLiquid,
     Submerged,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum ButtonHold {
+    #[default]
     Released,
     Held,
 }
@@ -190,8 +193,9 @@ impl ButtonHold {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum DrawVerticalHeading {
+    #[default]
     NotDown,
     Down,
 }

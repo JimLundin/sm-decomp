@@ -285,7 +285,9 @@ fn boost(
 fn boosting_frame() -> player::appearance::AppearanceFrame {
     frame(
         &VectorInputs {
-            pose: super::upright(player::pose::Action::Running),
+            pose: super::StartingFigure {
+                figure: super::upright(player::pose::Action::Running),
+            },
             dash: player::appearance::Dash::On,
             run_held: player::appearance::ButtonHold::Held,
             items: Vec::from([types::Item::SpeedBooster]),
