@@ -534,7 +534,7 @@ fn run_cut(
     let position = fixture.state.movement.position;
     let player = row_motion(row, fixture);
     let cut = RunningCut {
-        population: admitted_actors(|_, _| {
+        population: admitted_actors(|_, ()| {
             Ok(ActorOffers {
                 sounds: actors,
                 drawing: row.discard_picture,
