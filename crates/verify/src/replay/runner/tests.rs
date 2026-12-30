@@ -231,7 +231,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .expect("expected the Audio reader before removing the cut");
     audio_tape.cuts.retain(|cut| cut.number != 1);
     assert_eq!(
-        altered.expected.read(1).err(),
+        altered.expected.read(&altered.inputs, 1).err(),
         Some(data_failure(Some(1), "missing native expected cut"))
     );
 }

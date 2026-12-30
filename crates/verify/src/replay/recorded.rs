@@ -3,7 +3,8 @@ use super::index::{
     Case, Checkpoints, ExpectedProvider, FixtureFile, InputProvider, Responsibility, Start,
 };
 use super::readers::{
-    ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, record,
+    ActualReader, AdmittedCase, CutTape, ExpectedCut, ExpectedReader, InputReader, Projection,
+    record,
 };
 use super::result::Outcome;
 use super::{Sources, appearance, camera, data_failure, production_failure, progress, weapons};
@@ -19,7 +20,6 @@ use game::production::{SceneContent, SceneFrame};
 
 use oracle_record::FrameRecord;
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -105,17 +105,17 @@ const fn can_project_cell(touch: types::Touch) -> bool {
 
 enum InputContext {
     DoorVisits {
-        content: Arc<weapons::Content>,
+        content: Box<weapons::Content>,
         tape: CutTape<weapons::Input>,
     },
     ShotDrawing {
-        content: Arc<weapons::Content>,
+        content: Box<weapons::Content>,
         tape: CutTape<super::shot_drawing::InputCut>,
     },
     Camera,
-    Appearance(Arc<appearance::Content>),
+    Appearance(Box<appearance::Content>),
     Progress,
-    ColourEffects(Arc<data::assets::zebes::Zebes>),
+    ColourEffects(Box<data::assets::zebes::Zebes>),
     Explosion {
         requested: u16,
     },
@@ -123,40 +123,55 @@ enum InputContext {
 }
 
 enum ExpectedContext {
-    Weapons(Arc<weapons::Content>),
-    ShotDrawing {
-        content: Arc<weapons::Content>,
-        tape: CutTape<super::shot_drawing::ExpectedCut>,
-    },
+    Weapons,
+    ShotDrawing(CutTape<super::shot_drawing::ExpectedCut>),
     Camera,
-    Appearance(Arc<appearance::Content>),
+    Appearance,
     Progress,
-    ColourEffects(Arc<data::assets::zebes::Zebes>),
-    Explosion {
-        requested: u16,
-    },
+    ColourEffects,
+    Explosion { requested: u16 },
     Departure,
 }
 
 impl InputContext {
     fn expected(&self, case: &Case, sources: &Sources) -> Result<ExpectedContext, Outcome> {
         Ok(match self {
-            Self::DoorVisits { content, .. } => ExpectedContext::Weapons(content.clone()),
-            Self::ShotDrawing { content, .. } => ExpectedContext::ShotDrawing {
-                content: content.clone(),
-                tape: super::shot_drawing::ExpectedCut::load(
+            Self::DoorVisits { .. } => ExpectedContext::Weapons,
+            Self::ShotDrawing { .. } => {
+                ExpectedContext::ShotDrawing(super::shot_drawing::ExpectedCut::load(
                     case,
                     &sources.native,
                     &case.fixture_pair()?.expected,
-                )?,
-            },
+                )?)
+            }
             Self::Camera => ExpectedContext::Camera,
-            Self::Appearance(content) => ExpectedContext::Appearance(content.clone()),
+            Self::Appearance(_) => ExpectedContext::Appearance,
             Self::Progress => ExpectedContext::Progress,
-            Self::ColourEffects(content) => ExpectedContext::ColourEffects(content.clone()),
+            Self::ColourEffects(_) => ExpectedContext::ColourEffects,
             &Self::Explosion { requested } => ExpectedContext::Explosion { requested },
             Self::Departure => ExpectedContext::Departure,
         })
+    }
+
+    fn weapons(&self, cut: u64) -> Result<&weapons::Content, Outcome> {
+        let (Self::DoorVisits { content, .. } | Self::ShotDrawing { content, .. }) = self else {
+            return Err(data_failure(Some(cut), "recorded weapons content"));
+        };
+        Ok(content)
+    }
+
+    fn appearance(&self, cut: Option<u64>) -> Result<&appearance::Content, Outcome> {
+        let Self::Appearance(content) = self else {
+            return Err(data_failure(cut, "recorded appearance content"));
+        };
+        Ok(content)
+    }
+
+    fn colour_effects(&self, cut: u64) -> Result<&data::assets::zebes::Zebes, Outcome> {
+        let Self::ColourEffects(content) = self else {
+            return Err(data_failure(Some(cut), "recorded colour effects content"));
+        };
+        Ok(content)
     }
 }
 
@@ -193,38 +208,17 @@ pub(crate) struct Expected {
     recipe: ExpectedContext,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Actual {
     Weapons,
     ShotDrawing,
     Camera,
-    Appearance(Arc<appearance::Content>),
+    Appearance,
     Progress,
     ColourEffects,
-    Explosion(Arc<data::assets::explosion::Station>),
+    Explosion,
     Departure,
 }
-
-impl PartialEq for Actual {
-    fn eq(&self, other: &Self) -> bool {
-        match self {
-            Self::Appearance(content) => {
-                matches!(other, Self::Appearance(next) if Arc::ptr_eq(content, next))
-            }
-            Self::Explosion(content) => {
-                matches!(other, Self::Explosion(next) if Arc::ptr_eq(content, next))
-            }
-            Self::Weapons
-            | Self::ShotDrawing
-            | Self::Camera
-            | Self::Progress
-            | Self::ColourEffects
-            | Self::Departure => std::mem::discriminant(self) == std::mem::discriminant(other),
-        }
-    }
-}
-
-impl Eq for Actual {}
 
 struct RecipeSeed {
     world: Box<game::State<OpeningMusicState>>,
@@ -245,7 +239,7 @@ fn weapons_recipe(
     case: &Case,
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
-    let content = Arc::new(weapons::Content::load(&sources.rom)?);
+    let content = Box::new(weapons::Content::load(&sources.rom)?);
     let seed = RecipeSeed {
         world: Box::new(game::State {
             projectiles: Some(Box::new(weapons::seed(wram, &content)?)),
@@ -281,7 +275,7 @@ struct WeaponSource {
 fn shot_drawing_source(
     case: &Case,
     sources: &Sources,
-    content: Arc<weapons::Content>,
+    content: Box<weapons::Content>,
 ) -> Result<WeaponSource, Outcome> {
     let fixtures = case.fixture_pair()?;
     Ok(WeaponSource {
@@ -304,7 +298,7 @@ fn door_visit_source(
     case: &Case,
     sources: &Sources,
     cache: &mut Cache,
-    content: Arc<weapons::Content>,
+    content: Box<weapons::Content>,
 ) -> Result<WeaponSource, Outcome> {
     let window = case.cache_window()?;
     let &first = window.cuts.start();
@@ -373,7 +367,7 @@ fn departure_recipe(
 }
 
 fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> {
-    let content = Arc::new(appearance::Content::load(&sources.rom)?);
+    let content = Box::new(appearance::Content::load(&sources.rom)?);
     let world = game::State {
         appearance: Some(appearance::seed(wram, &content)?),
         ..game::State::default()
@@ -383,8 +377,8 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         ..production::Content::default()
     };
     Ok(Recipe {
-        source: InputContext::Appearance(content.clone()),
-        actual: Actual::Appearance(content),
+        source: InputContext::Appearance(content),
+        actual: Actual::Appearance,
         seed: RecipeSeed {
             world: Box::new(world),
             selected_systems: types::set_of([System::Appearance]),
@@ -442,14 +436,12 @@ fn colour_effects_recipe(
             world: state,
             content: flight,
         } = super::zebes::seed_state(&sources.rom, start)?;
-        let shared_flight = Arc::new(flight);
+        let content = scene_content(SceneContent::Zebes(Box::new(flight.clone())));
         Ok(Recipe {
-            source: InputContext::ColourEffects(shared_flight.clone()),
+            source: InputContext::ColourEffects(Box::new(flight)),
             actual: Actual::ColourEffects,
             seed: scene_seed(state),
-            content: scene_content(SceneContent::Zebes(Box::new(
-                shared_flight.as_ref().clone(),
-            ))),
+            content,
             rules: ProductionRules::default(),
         })
     } else {
@@ -467,12 +459,11 @@ fn explosion_recipe(
             world: seed,
             content: departure,
         } = super::played::explosion::seed(&sources.rom, start)?;
-        let station = Arc::new(departure.station.clone());
         Ok(Recipe {
             source: InputContext::Explosion {
                 requested: super::explosion::scoped::requested(start)?,
             },
-            actual: Actual::Explosion(station),
+            actual: Actual::Explosion,
             seed: scene_seed(seed),
             content: scene_content(SceneContent::Departure(Box::new(departure))),
             rules: ProductionRules::default(),
@@ -718,20 +709,24 @@ fn advance_departure(
 }
 
 impl Expected {
-    pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&mut self, inputs: &Inputs, cut: u64) -> Result<ExpectedCut, Outcome> {
+        let source = &inputs.recipe;
         let mut current = || record(&mut self.frames.cache, cut);
         let fields = match &self.recipe {
-            ExpectedContext::ShotDrawing { content, tape } => {
-                super::shot_drawing::ExpectedCut::read(tape, &current()?.wram, content, cut)?
-            }
-            ExpectedContext::Weapons(content) => weapons::expected(&current()?.wram, content)?,
+            ExpectedContext::ShotDrawing(tape) => super::shot_drawing::ExpectedCut::read(
+                tape,
+                &current()?.wram,
+                source.weapons(cut)?,
+                cut,
+            )?,
+            ExpectedContext::Weapons => weapons::expected(&current()?.wram, source.weapons(cut)?)?,
             ExpectedContext::Camera => camera::expected(&current()?.wram)?,
-            ExpectedContext::Appearance(content) => {
-                appearance::expected(&current()?.wram, content)?
+            ExpectedContext::Appearance => {
+                appearance::expected(&current()?.wram, source.appearance(Some(cut))?)?
             }
             ExpectedContext::Progress => progress::expected(&current()?.wram)?,
-            ExpectedContext::ColourEffects(content) => {
-                super::colour_effects::expected(&current()?.wram, content)?
+            ExpectedContext::ColourEffects => {
+                super::colour_effects::expected(&current()?.wram, source.colour_effects(cut)?)?
             }
             &ExpectedContext::Explosion { requested } => {
                 let pair = self.frames.pair(cut)?;
@@ -759,19 +754,37 @@ fn zebes_colours(
     super::colour_effects::actual(zebes)
 }
 
+fn station(production: &Production) -> Result<&data::assets::explosion::Station, Outcome> {
+    match production.content().scene.as_ref() {
+        Some(SceneContent::Departure(departure)) => Ok(&departure.station),
+        _ => Err(data_failure(None, "recorded station content")),
+    }
+}
+
+fn explosion(
+    production: &Production,
+    output: &ProductionOutputs,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let Some(escape_departure::Output::Explosion(explosion)) = output.escape() else {
+        return Err(data_failure(Some(cut), "recorded explosion scope"));
+    };
+    super::explosion::scoped::actual(production, Some(explosion), station(production)?)
+}
+
 impl Actual {
     pub(crate) fn accept(
-        &mut self,
+        self,
+        source: &Inputs,
         production: &Production,
-        outputs: &ProductionOutputs,
-        cut: u64,
+        Projection { outputs, cut }: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
-        match (self, production.state(), outputs) {
+        match (self, production.state(), &outputs) {
             (actual @ (Self::Weapons | Self::ShotDrawing), world, bus) => {
                 actual.projectile(world, bus.projectiles.as_ref(), cut)
             }
-            (actual @ (Self::Camera | Self::Appearance(_) | Self::Progress), _, _) => {
-                actual.initial(production)
+            (actual @ (Self::Camera | Self::Appearance | Self::Progress), _, _) => {
+                actual.initial(source, production)
             }
             (Self::ColourEffects, _, output)
                 if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) =>
@@ -781,12 +794,7 @@ impl Actual {
                     .ok_or_else(|| data_failure(Some(cut), "flight scope"))?;
                 zebes_colours(state, Some(cut))
             }
-            (Self::Explosion(content), _, output) => match output.escape() {
-                Some(escape_departure::Output::Explosion(explosion)) => {
-                    super::explosion::scoped::actual(production, Some(explosion), content)
-                }
-                _ => Err(data_failure(Some(cut), "recorded explosion scope")),
-            },
+            (Self::Explosion, _, output) => explosion(production, output, cut),
             (Self::Departure, _, output)
                 if matches!(
                     output.escape(),
@@ -802,7 +810,7 @@ impl Actual {
     }
 
     fn projectile(
-        &self,
+        self,
         world: &game::State<OpeningMusicState>,
         output: Option<&ProjectileOutputs>,
         cut: u64,
@@ -822,7 +830,11 @@ impl Actual {
         }
     }
 
-    pub(crate) fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn initial(
+        self,
+        source: &Inputs,
+        production: &Production,
+    ) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
             (Self::Weapons, world) => world
                 .projectiles
@@ -839,11 +851,11 @@ impl Actual {
                 .as_ref()
                 .map(camera::initial)
                 .ok_or_else(|| data_failure(None, "recorded camera state")),
-            (Self::Appearance(content), world) => world
+            (Self::Appearance, world) => world
                 .appearance
                 .as_ref()
                 .ok_or_else(|| data_failure(None, "recorded appearance state"))
-                .and_then(|state| appearance::actual(state, content)),
+                .and_then(|state| appearance::actual(state, source.recipe.appearance(None)?)),
             (Self::Progress, world) => world
                 .progress
                 .as_ref()
@@ -855,8 +867,8 @@ impl Actual {
                     .ok_or_else(|| data_failure(None, "flight scope"))?,
                 None,
             ),
-            (Self::Explosion(content), _) => {
-                super::explosion::scoped::actual(production, None, content)
+            (Self::Explosion, _) => {
+                super::explosion::scoped::actual(production, None, station(production)?)
             }
             (Self::Departure, _) => super::departure::scoped::actual(production),
         }

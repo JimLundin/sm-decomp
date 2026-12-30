@@ -369,7 +369,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     let _ = admitted.execute(case.end.cut_inclusive).unwrap();
     let expected = admitted
         .expected
-        .read(case.end.cut_inclusive)
+        .read(&admitted.inputs, case.end.cut_inclusive)
         .unwrap()
         .fields;
     assert_eq!(

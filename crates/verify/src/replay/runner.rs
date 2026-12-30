@@ -30,7 +30,7 @@ impl AdmittedCase {
             &mut self.actual,
             cut,
         )?;
-        compare_expected(&mut self.expected, &observed, cut)
+        compare_expected(&mut self.expected, &self.inputs, &observed, cut)
     }
 }
 
@@ -57,10 +57,13 @@ fn observe_cut(
 
 fn compare_expected(
     expected: &mut ExpectedReader,
+    inputs: &InputReader,
     observed: &[Observation],
     cut: u64,
 ) -> Result<ExpectedCut, Outcome> {
-    let comparison = expected.read(cut).map_err(|outcome| at(cut, outcome))?;
+    let comparison = expected
+        .read(inputs, cut)
+        .map_err(|outcome| at(cut, outcome))?;
     compared(cut, &comparison.fields, observed)?;
     Ok(comparison)
 }
@@ -257,7 +260,7 @@ impl ScheduleRun {
         let replay = &mut self.replay;
         let null = replay
             .actual
-            .held(&replay.production)
+            .held(&replay.inputs, &replay.production)
             .map_err(|outcome| at(cut, outcome))?;
         match observe_cut(
             &mut replay.inputs,
@@ -265,7 +268,7 @@ impl ScheduleRun {
             &mut replay.actual,
             cut,
         )
-        .and_then(|observed| compare_expected(&mut replay.expected, &observed, cut))
+        .and_then(|observed| compare_expected(&mut replay.expected, &replay.inputs, &observed, cut))
         {
             Ok(expected) => result
                 .record(&expected, &null, cut)
@@ -449,7 +452,7 @@ fn compared_restoration(
     cut: u64,
 ) -> Result<(), Outcome> {
     let _ = observe_cut(inputs, &mut restored.production, &mut restored.actual, cut)
-        .and_then(|observed| compare_expected(expected, &observed, cut))?;
+        .and_then(|observed| compare_expected(expected, inputs, &observed, cut))?;
     Ok(())
 }
 
@@ -496,7 +499,9 @@ fn check_boundary(
         &mut restored.actual,
         boundary.cut,
     )
-    .and_then(|observed| compare_expected(&mut proof.expected, &observed, boundary.cut));
+    .and_then(|observed| {
+        compare_expected(&mut proof.expected, &proof.inputs, &observed, boundary.cut)
+    });
     if resumed.as_ref().err() != Some(&boundary.outcome)
         || restored.production != proof.production
         || !restored.actual.has_matching_retention(&proof.actual)
