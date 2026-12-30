@@ -297,7 +297,11 @@ fn room_plan(
 ) -> Result<RoomPlan, ContentFault> {
     let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
     let blocks = room_content(room)?;
-    let version = |place| version_plan(room, place, &blocks, (&rooms.reactions, shapes));
+    let cell_rules = CellRules {
+        reactions: &rooms.reactions,
+        shapes,
+    };
+    let version = |place| version_plan(room, place, &blocks, cell_rules);
     let versions = room
         .conditional
         .iter()
@@ -327,14 +331,14 @@ fn version_plan(
     room: &world::Room,
     place: usize,
     blocks: &RoomContent,
-    (reactions, shapes): (&data::blocks::Reactions, &SlopeShapes),
+    rules: CellRules<'_>,
 ) -> Result<VersionPlan, ContentFault> {
     let level = room.level(place).ok_or(ContentFault::Geometry)?;
     let version = room.version(place).ok_or(ContentFault::Geometry)?;
     let width = room.size.blocks_across();
     let across = room.size.width;
     Ok(VersionPlan {
-        cells: cells(&level, width, room.place.area, (reactions, shapes))?,
+        cells: cells(&level, width, room.place.area, rules)?,
         slopes: packed_slopes(&level, width)?,
         blocks: blocks.clone(),
         screens: screens(&version.scrolls)?,
@@ -444,15 +448,21 @@ fn stand_in(cell: Cell, kind: BlockKind) -> Result<Placement, ContentFault> {
     Ok(Placement::StandIn { cell, way, reach })
 }
 
+#[derive(Clone, Copy)]
+pub struct CellRules<'a> {
+    pub reactions: &'a data::blocks::Reactions,
+    pub shapes: &'a SlopeShapes,
+}
+
 pub fn cells(
     level: &[data::level::Block],
     width: u16,
     area: data::room::Area,
-    (reactions, slopes): (&data::blocks::Reactions, &SlopeShapes),
+    CellRules { reactions, shapes }: CellRules<'_>,
 ) -> Result<RoomCells, ContentFault> {
     let cells = level
         .iter()
-        .map(|&block| room_cell(block, area, reactions, slopes))
+        .map(|&block| room_cell(block, area, reactions, shapes))
         .collect::<Result<Vec<types::room_cell::RoomCell>, ContentFault>>()?;
     RoomCells::new(
         u8::try_from(width).map_err(|_| ContentFault::Geometry)?,

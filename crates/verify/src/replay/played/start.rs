@@ -77,8 +77,12 @@ impl Arrival {
                     crate::replay::colour_effects::seed_palette(&record, "arrival picture")?;
                 let production = rooms
                     .seed_arrival(
-                        (arrival(seed)?, brightness),
-                        (super::colours::palette(seed)?, &displayed),
+                        game::production::ArrivalSeed {
+                            arrival: arrival(seed)?,
+                            light: brightness,
+                            colours: super::colours::palette(seed)?,
+                            displayed: &displayed,
+                        },
                         super::frame::seed(seed)?,
                     )
                     .map_err(bad)?;

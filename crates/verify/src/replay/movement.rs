@@ -665,7 +665,10 @@ fn sized_level_cells(
         &level,
         width,
         room.area,
-        (&content.assets.rooms.reactions, &shapes),
+        game::content::loader::CellRules {
+            reactions: &content.assets.rooms.reactions,
+            shapes: &shapes,
+        },
     )
     .map_err(|_| data_failure(None, "level cells"))?;
     Ok(MovementEntry {
