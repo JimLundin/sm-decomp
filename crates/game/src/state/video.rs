@@ -542,7 +542,6 @@ pub struct NmiBatch {
     pub registers: Registers,
     pub fixed_colour: [ColourWrite; 3],
     pub oam: Oam,
-    #[serde(deserialize_with = "restore_sprite_cursor")]
     pub sprites: render::budget::SlotsUsed,
     #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [CgramWord; 256],
@@ -550,15 +549,6 @@ pub struct NmiBatch {
     pub samus_tiles: SamusTileUploads,
     pub standing_strips: StandingStrips,
     pub level: LevelUploads,
-}
-
-fn restore_sprite_cursor<'de, D: serde::Deserializer<'de>>(
-    reader: D,
-) -> Result<render::budget::SlotsUsed, D::Error> {
-    use render::budget::{Rules, SlotsUsed};
-    let SlotsUsed(stored) = SlotsUsed::deserialize(reader)?;
-    SlotsUsed::restore(Rules::REFERENCE, stored)
-        .map_err(|_| serde::de::Error::custom("sprite cursor beyond the physical table's reach"))
 }
 
 impl Default for NmiBatch {
