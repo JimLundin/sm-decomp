@@ -129,7 +129,7 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
         moves: Set::default(),
         dash: Dash::Off,
         run_held: player::appearance::ButtonHold::Released,
-        heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
+        heading_down: player::appearance::DrawVerticalHeading::NotDown,
         vertical_speed: ZERO,
         energy: energy(),
         items: Set::default().into(),

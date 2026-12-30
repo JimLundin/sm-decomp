@@ -247,7 +247,7 @@ For the live reach `LiveRoom::reached` in `crates/game/src/production/blackout/l
 shaft state and advanced it past the same ordinary work. The receiver adopts the
 completed pass and retains the supplied visible state while the publication is
 held. The live lock pose work happens in the ordinary path. The scoped reach
-continues to expose the existing `StandAndLock` request in its observations.
+continues to expose the existing `LockStanding` request in its observations.
 
 Harness note. The strict vector fixture adds `Admit`, `Offer` and `Complete`
 takes and the associated result and counters. The ordinary offer can be built
@@ -297,7 +297,7 @@ Production mutation plan for integration:
 | Route | Fault to plant | Expected first distinguishing cut or boundary |
 | --- | --- | --- |
 | Played live reach | Drop the incoming finished count or replace the completed timer with a default | `chain-any-0011-DF45` 164 (13,236); compare the affected live scene field. |
-| blackout/elevator-through-dispatch | Lose or reverse the ordinary `RoomPass` and `StandAndLock` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
+| blackout/elevator-through-dispatch | Lose or reverse the ordinary `RoomPass` and `LockStanding` ordering | `chain-any-0011-DF45` 164; compare the ordered requests or work counts. |
 | blackout/pending-room-publication | Publish before the final completed cut, or rerun the seeded work after restore | Cuts 240 through 242; compare the first changed pending or published observation. The case seeds after cut 239's work. |
 
 Record observed first row, cut and field, then revert and rerun the passing

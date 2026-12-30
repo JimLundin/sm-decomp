@@ -110,7 +110,7 @@ pub enum Condition {
     Event(Event),
     BossDead(BossBits),
     MorphBall,
-    MorphBallAndMissiles,
+    MorphWithMissiles,
     PowerBombs,
     SpeedBooster,
 }
@@ -448,7 +448,7 @@ fn condition(reader: &mut Cursor, read: Reader<'_>) -> Result<Option<Condition>,
         }
         0xe629 => Ok(Some(Condition::BossDead(BossBits(reader.byte(read)?)))),
         0xe640 => Ok(Some(Condition::MorphBall)),
-        0xe652 => Ok(Some(Condition::MorphBallAndMissiles)),
+        0xe652 => Ok(Some(Condition::MorphWithMissiles)),
         0xe669 => Ok(Some(Condition::PowerBombs)),
         0xe678 => Ok(Some(Condition::SpeedBooster)),
         _ => Err(read.refused(Why::Unknown)),

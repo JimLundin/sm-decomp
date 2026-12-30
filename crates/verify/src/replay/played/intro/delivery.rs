@@ -178,7 +178,7 @@ pub(super) fn reply(
         && word(&began.wram, EGG_HOLD)? == 1
         && word(&current.wram, EGG_SCRIPT)? == 0xcb9b
     {
-        DiscoveryReply::ReadyForPageThree
+        DiscoveryReply::PageThreeReady
     } else {
         DiscoveryReply::Playing
     };

@@ -79,7 +79,7 @@ fn saved_movement() -> SavedMovement {
             seat: Seat::Seated,
             jump_held: JumpHeld {
                 frames: Wrapping(32777),
-                before: FrameBefore::LandedOrEnded,
+                before: FrameBefore::Settled,
             },
             knockback: Knockback {
                 time_left: PushFrames::new(45).unwrap(),

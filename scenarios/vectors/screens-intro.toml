@@ -49,7 +49,7 @@
 #   gone (optional): the parts no longer there.
 # - Discovery and delivery stages include "IntoDiscovery", "Discovery", "PageThreePending",
 #   "OutOfDiscovery", "PageThreeWaits", "IntoDelivery", "Delivery", "PageFourPending",
-#   "OutOfDelivery" and "PageFourWaits". The input discovery reply is `ReadyForPageThree`
+#   "OutOfDelivery" and "PageFourWaits". The input discovery reply is `PageThreeReady`
 #   or `Playing` (default).
 #   The new output fields are discovery ("start" or "finish")
 #   and scene_selected ("discovery", "delivery" or "examination"). A layout can be "scene".
@@ -859,7 +859,7 @@ id = "R-discovery-cue"
 source = "recorded"
 entries = ["DiscoveryReturns"]
 before = { stage = "Discovery", dissolve = 65535 }
-inputs = { discovery = "ReadyForPageThree" }
+inputs = { discovery = "PageThreeReady" }
 after = { stage = "PageThreePending", dissolve = 65535 }
 output = { text_updates = "Paused" }
 

@@ -363,7 +363,7 @@ percentage (`ItemPercentage`).
   [C-state-boss, C-state-boss-other-area, C-state-any-kind, C-state-boss-alive,
   C-state-boss-not-yet]
 - `Has(item)` → holds when the item is hers, switched on or not [C-state-has]
-- `MorphBallAndMissiles` → holds when the morph ball is hers and the missile capacity isn't 0
+- `MorphWithMissiles` → holds when the morph ball is hers and the missile capacity isn't 0
   [C-state-morph-missiles, C-state-missiles-only, C-state-morph-no-missiles]
 - `PowerBombs` → holds when the power bomb capacity isn't 0 [C-state-earlier-wins,
   C-state-power-bombs-spent]

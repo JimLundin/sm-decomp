@@ -58,7 +58,7 @@ pub enum Dash {
     On,
     Began,
     Lost,
-    BeganAndLost,
+    BeganThenLost,
     Stopped,
 }
 
@@ -100,7 +100,7 @@ impl Dash {
                 began: DashStart::Kept,
                 lost: DashEnd::Lost,
             },
-            Self::BeganAndLost => DashReport {
+            Self::BeganThenLost => DashReport {
                 dashing_after_moves: DashDuringMoves::On,
                 began: DashStart::Began,
                 lost: DashEnd::Lost,
@@ -145,7 +145,7 @@ impl DashReport {
         match (self.dashing_after_moves, self.began, self.lost) {
             (DashDuringMoves::Off, _, DashEnd::Lost) => Dash::Stopped,
             (DashDuringMoves::Off, _, DashEnd::Kept) => Dash::Off,
-            (DashDuringMoves::On, DashStart::Began, DashEnd::Lost) => Dash::BeganAndLost,
+            (DashDuringMoves::On, DashStart::Began, DashEnd::Lost) => Dash::BeganThenLost,
             (DashDuringMoves::On, DashStart::Began, DashEnd::Kept) => Dash::Began,
             (DashDuringMoves::On, DashStart::Kept, DashEnd::Lost) => Dash::Lost,
             (DashDuringMoves::On, DashStart::Kept, DashEnd::Kept) => Dash::On,
@@ -178,7 +178,7 @@ impl ButtonHold {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum DrawVerticalHeading {
-    UpOrStill,
+    NotDown,
     Down,
 }
 

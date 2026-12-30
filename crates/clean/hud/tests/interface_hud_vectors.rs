@@ -618,8 +618,14 @@ mod shape {
     }
 
     #[derive(Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-    #[serde(try_from = "[i32; 2]")]
+    #[serde(try_from = "Coordinates")]
     pub(crate) struct PlaceIn<const COLUMNS: i32, const ROWS: i32> {
+        column: i32,
+        row: i32,
+    }
+
+    #[derive(Deserialize)]
+    struct Coordinates {
         column: i32,
         row: i32,
     }
@@ -641,9 +647,9 @@ mod shape {
         }
     }
 
-    impl<const COLUMNS: i32, const ROWS: i32> TryFrom<[i32; 2]> for PlaceIn<COLUMNS, ROWS> {
+    impl<const COLUMNS: i32, const ROWS: i32> TryFrom<Coordinates> for PlaceIn<COLUMNS, ROWS> {
         type Error = String;
-        fn try_from([column, row]: [i32; 2]) -> Result<Self, String> {
+        fn try_from(Coordinates { column, row }: Coordinates) -> Result<Self, String> {
             Ok(Self {
                 column: coordinate(column, COLUMNS)?,
                 row: coordinate(row, ROWS)?,

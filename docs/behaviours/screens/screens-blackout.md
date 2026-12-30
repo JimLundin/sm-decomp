@@ -236,7 +236,7 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 Draw list: the countdown and her standing picture are rows of [the sprite draw
 list](../game/sprite-draw-list.md).
 
-- On a scoped reach the ordinary `RoomPass` precedes `StandAndLock`
+- On a scoped reach the ordinary `RoomPass` precedes `LockStanding`
   [B-exchange-reach].
 - On a wait or dimming pass the timer's sprites come first, then Samus's standing picture. The timer
   covers her where they overlap [B-locked-picture, R-wait-200].
@@ -251,7 +251,7 @@ list](../game/sprite-draw-list.md).
     `Request::StopMusic` (replaced by `sound::MusicRequest`),
     `SILENCED_CHANNELS`, `destination`, `dispatch`, `publish`, `save_completed`, `subtitles`,
     `vertical_interval_ended`)
-  - `ElevatorStopsSamus` (`Request::StandAndLock`, `shaft_pass`)
+  - `ElevatorStopsSamus` (`Request::LockStanding`, `shaft_pass`)
   - `LockedRoomPass` (`PASS_PLAY_FRAMES`, `PASS_RANDOM_DRAWS`, `Request::RoomPass`,
     `RoomPass`, `RoomPass::countdown`, `room_pass`)
   - `LockedStatusBar` (`locked_pass`)

@@ -124,7 +124,7 @@ and its `after` reads them back.
 | --- | --- | --- |
 | a press | `bool`: any button pressed anew this frame (the movie's pad) | `PressTurnsThePage`, `PageEnds`, `BattleBegins`, `DiscoveryBegins`, `DeliveryBegins`, `ExaminationBegins` |
 | the fight ready to return | `bool`: event received from the flashback fight after the ordinary stage step of the same finished frame | `PageTwoBegins` |
-| the discovery ready to return | `bool`: event `ReadyForPageThree` from the egg at the end of its closing hold, after room play | `DiscoveryReturns` |
+| the discovery ready to return | `bool`: event `PageThreeReady` from the egg at the end of its closing hold, after room play | `DiscoveryReturns` |
 | a track waits | `sound::MusicReply`'s `waiting`: a request asked for still waits to take effect | `OpeningUnfolds`, `PageOneBegins` |
 | the language | the options' setting: English (a Japanese setting is Unsupported) | the caller, at the intro's start |
 | the scripts | content: each a list of steps (§2): the pages 1 to 6, the eyes' two (blinking, page 6's), the delivery and examination baby scripts, and the caret's two (steady, blinking) | `ScriptSteps`, `LetterIsTyped`, `CaretBlinks` |

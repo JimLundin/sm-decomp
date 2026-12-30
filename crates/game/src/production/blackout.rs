@@ -375,7 +375,7 @@ impl Step<'_> {
             }
             Request::DispatchExplosion(run) => self.dispatch(run).map(Some),
             Request::RoomPass(_)
-            | Request::StandAndLock
+            | Request::LockStanding
             | Request::DisableShaftInterrupts
             | Request::Music(_)
             | Request::Effect(_) => Ok(None),

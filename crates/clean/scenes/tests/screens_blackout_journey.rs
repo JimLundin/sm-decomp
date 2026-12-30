@@ -136,7 +136,7 @@ fn whole_pass(state: &mut BlackoutState, counts: &mut Counts, reach: Reach) -> V
 const fn room_pass(request: &Request) -> Option<&RoomPass> {
     match request {
         Request::RoomPass(pass) => Some(pass),
-        Request::StandAndLock
+        Request::LockStanding
         | Request::DisableShaftInterrupts
         | Request::PrepareSpriteOnly
         | Request::CaptureEscapeSave(_)
@@ -183,7 +183,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
     assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
     let reached = whole_pass(&mut state, &mut counts, reach(4_990));
-    assert_eq!(reached.get(1), Some(&Request::StandAndLock));
+    assert_eq!(reached.get(1), Some(&Request::LockStanding));
     assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
 

@@ -445,7 +445,7 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
         room::Condition::Event(event) => Ok(world::Condition::Happened(event)),
         room::Condition::BossDead(bits) => defeated(bits),
         room::Condition::MorphBall => Ok(world::Condition::Has(Item::MorphBall)),
-        room::Condition::MorphBallAndMissiles => Ok(world::Condition::MorphBallAndMissiles),
+        room::Condition::MorphWithMissiles => Ok(world::Condition::MorphWithMissiles),
         room::Condition::PowerBombs => Ok(world::Condition::PowerBombs),
         room::Condition::SpeedBooster => Ok(world::Condition::Has(Item::SpeedBooster)),
     }

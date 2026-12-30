@@ -10,7 +10,7 @@ pub enum Condition {
     Happened(Event),
     Defeated(Set<BossKind>),
     Has(Item),
-    MorphBallAndMissiles,
+    MorphWithMissiles,
     PowerBombs,
     EnteredBy(DoorwayId),
 }
@@ -29,7 +29,7 @@ impl Condition {
             Self::Happened(event) => progress.events.contains(event),
             Self::Defeated(kinds) => progress.defeated[room.area].intersects(&kinds),
             Self::Has(item) => inventory.items.contains(item),
-            Self::MorphBallAndMissiles => {
+            Self::MorphWithMissiles => {
                 inventory.items.contains(Item::MorphBall) && has_capacity(Ammo::Missiles)
             }
             Self::PowerBombs => has_capacity(Ammo::PowerBombs),

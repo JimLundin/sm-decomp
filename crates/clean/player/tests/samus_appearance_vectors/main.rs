@@ -339,7 +339,7 @@ impl Default for VectorInputs {
             handed_over: player::movement::AnimationHandover::NoHandover,
             standing_restarts: Presence::Absent,
             wall_jump_readied: Presence::Absent,
-            heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
+            heading_down: player::appearance::DrawVerticalHeading::NotDown,
             step_slowdown: 0,
             start_slowdown: 0,
             vertical_speed: Speed::Down([0, 0]),

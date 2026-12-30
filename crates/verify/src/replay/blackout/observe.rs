@@ -725,7 +725,7 @@ fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
 enum ObservedRequest {
     OrdinaryRoomPass,
     LockedRoomPass,
-    StandAndLock,
+    LockStanding,
     DisableShaftInterrupts,
     PrepareSpriteOnly,
     CaptureEscapeSave,
@@ -758,7 +758,7 @@ fn observed_request(offered: &Request) -> Result<ObservedRequest, Outcome> {
             RoomWork::Ordinary => ObservedRequest::OrdinaryRoomPass,
             RoomWork::Locked(_) => ObservedRequest::LockedRoomPass,
         },
-        Request::StandAndLock => ObservedRequest::StandAndLock,
+        Request::LockStanding => ObservedRequest::LockStanding,
         Request::DisableShaftInterrupts => ObservedRequest::DisableShaftInterrupts,
         Request::PrepareSpriteOnly => ObservedRequest::PrepareSpriteOnly,
         Request::CaptureEscapeSave(_) => ObservedRequest::CaptureEscapeSave,
@@ -885,7 +885,7 @@ impl FlowChange {
             ]),
             (8, 32) => Vec::from([
                 ObservedRequest::OrdinaryRoomPass,
-                ObservedRequest::StandAndLock,
+                ObservedRequest::LockStanding,
             ]),
             (32 | 33, _) => Vec::from([ObservedRequest::LockedRoomPass]),
             _ => Vec::new(),

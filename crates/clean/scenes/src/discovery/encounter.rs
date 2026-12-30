@@ -166,7 +166,7 @@ impl DiscoveryState {
         let call = self.advance_hatchling(release, samus, rules);
         let cry = self.finish_hatchling(call, encounter);
         let reply = if turn == EggTurn::Opens {
-            DiscoveryReply::ReadyForPageThree
+            DiscoveryReply::PageThreeReady
         } else {
             DiscoveryReply::Playing
         };

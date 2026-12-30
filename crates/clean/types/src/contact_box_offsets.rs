@@ -3,12 +3,46 @@ use serde::{Deserialize, Serialize};
 use crate::shape_fault::ShapeError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "[i16; 4]", into = "[i16; 4]")]
+#[serde(try_from = "Edges", into = "Edges")]
 pub struct ContactBoxOffsets {
     left: i16,
     top: i16,
     right: i16,
     bottom: i16,
+}
+
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Edges {
+    left: i16,
+    top: i16,
+    right: i16,
+    bottom: i16,
+}
+
+impl TryFrom<Edges> for ContactBoxOffsets {
+    type Error = ShapeError;
+
+    fn try_from(
+        Edges {
+            left,
+            top,
+            right,
+            bottom,
+        }: Edges,
+    ) -> Result<Self, Self::Error> {
+        Self::new(left, top, right, bottom).ok_or(ShapeError::UnorderedEdges)
+    }
+}
+
+impl From<ContactBoxOffsets> for Edges {
+    fn from(offsets: ContactBoxOffsets) -> Self {
+        Self {
+            left: offsets.left,
+            top: offsets.top,
+            right: offsets.right,
+            bottom: offsets.bottom,
+        }
+    }
 }
 
 impl ContactBoxOffsets {

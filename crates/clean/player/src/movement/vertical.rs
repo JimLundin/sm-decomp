@@ -95,7 +95,7 @@ impl Vertical {
         if !self.speed.is_negative() && self.speed != ZERO {
             DrawVerticalHeading::Down
         } else {
-            DrawVerticalHeading::UpOrStill
+            DrawVerticalHeading::NotDown
         }
     }
 
@@ -103,7 +103,7 @@ impl Vertical {
         match self.phase {
             Phase::Falling | Phase::GroundFalling => DrawVerticalHeading::Down,
             Phase::Ground => self.ground_heading(),
-            Phase::Rising | Phase::Moonfall => DrawVerticalHeading::UpOrStill,
+            Phase::Rising | Phase::Moonfall => DrawVerticalHeading::NotDown,
         }
     }
 

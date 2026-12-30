@@ -462,7 +462,7 @@ fn every_rooms_conditions_name_only_known_events() {
             | Condition::AreaBossDead
             | Condition::BossDead(_)
             | Condition::MorphBall
-            | Condition::MorphBallAndMissiles
+            | Condition::MorphWithMissiles
             | Condition::PowerBombs
             | Condition::SpeedBooster => None,
         })

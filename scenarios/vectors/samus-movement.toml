@@ -64,7 +64,7 @@
 #   speed_x, dash, speed_y, bounces; falling (default "Steady"): "Falling" when, in a pose on
 #   the ground, she is falling at the start's vertical speed of 0 (spec §1.2, falling at 0 on the
 #   ground: only a push beyond this spec hands her back so). jump_held (optional, default 0): jump
-#   held through's count, 0 to 65535, and landed_or_ended, "Other" by default or "LandedOrEnded"
+#   held through's count, 0 to 65535, and landed_or_ended, "Other" by default or "Settled"
 #   if she landed or a turn's or landing's animation ended in the preceding frame (spec §1.2,
 #   jump held through, supplied by a caller starting mid-play). A missing quantity is 0. The start is
 #   always a moment where she remembers nothing the quantities don't show (spec §1.2), with these
@@ -349,7 +349,7 @@ before = { position = [0x057E_9000, 0x02AB_FFFF], speed_x = { sign = "Negative",
 pose = { body = "Upright", action = "Turning", facing = "Left", radius = [5, 21], turn = "Ground" }
 pad = ["run", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x057E_9000, 0x02AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x057E_9000, 0x02AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R2"
@@ -360,7 +360,7 @@ before = { position = [0x054E_4000, 0x02AB_FFFF], speed_x = { sign = "Negative",
 pose = { body = "Upright", action = "Running", facing = "Left", radius = [5, 21] }
 pad = ["run", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x054A_8000, 0x02AB_FFFF], speed_x = { sign = "Negative", size = 0x0002_C000 }, dash = 0x0001_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill", travelled = { left = { sign = "Negative", size = 0x0003_C000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+after = { position = [0x054A_8000, 0x02AB_FFFF], speed_x = { sign = "Negative", size = 0x0002_C000 }, dash = 0x0001_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown", travelled = { left = { sign = "Negative", size = 0x0003_C000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
 
 [[vector]]
 id = "R3"
@@ -374,7 +374,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x053D_D000, 0x02A2_5BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0001_2000, speed_y = { sign = "Negative", size = 0x0004_A800 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x053D_D000, 0x02A2_5BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0001_2000, speed_y = { sign = "Negative", size = 0x0004_A800 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R4"
@@ -388,7 +388,7 @@ lead_in = [
 pose = { body = "Upright", action = "WallJumping", facing = "Left", radius = [5, 19] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x0530_9FFF, 0x0290_03FF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0001_2000, speed_y = { sign = "Negative", size = 0x0004_6800 }, rising = "Rising", dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x0530_9FFF, 0x0290_03FF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0001_2000, speed_y = { sign = "Negative", size = 0x0004_6800 }, rising = "Rising", dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R6"
@@ -460,7 +460,7 @@ before = { position = [0x008F_E000, 0x004B_FFFF], speed_x = { sign = "Negative",
 pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "MoonwalkJump" }
 pad = ["run"]
 jump_pressed = "NotPressed"
-after = { position = [0x008F_E000, 0x004B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x008F_E000, 0x004B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R12"
@@ -472,7 +472,7 @@ pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
 pressed = ["right"]
-after = { position = [0x0090_A000, 0x004B_FFFF], speed_x = { sign = "Positive", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0090_A000, 0x004B_FFFF], speed_x = { sign = "Positive", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R14"
@@ -483,7 +483,7 @@ before = { position = [0x00BF_2FFF, 0x028B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21], aim = "DownForward" }
 pad = ["run", "right", "aim_down"]
 jump_pressed = "NotPressed"
-after = { position = [0x00BF_8FFF, 0x028B_FFFF], speed_x = { sign = "Positive", size = 0x0000_3000 }, dash = 0x0000_3000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x00BF_8FFF, 0x028B_FFFF], speed_x = { sign = "Positive", size = 0x0000_3000 }, dash = 0x0000_3000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R16"
@@ -518,7 +518,7 @@ before = { position = [0x00AB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x00AB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00AB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R19"
@@ -533,7 +533,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x004F_9FFF, 0x0480_1BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x004F_9FFF, 0x0480_1BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R30"
@@ -560,7 +560,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = ["jump", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x005F_DFFF, 0x0480_1BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x005F_DFFF, 0x0480_1BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R32"
@@ -662,7 +662,7 @@ pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21]
 next_pose = { body = "Upright", action = "TakingOff", facing = "Left", radius = [5, 21] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x0136_BFFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0136_BFFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, rising = "Rising", dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "JH2"
@@ -680,7 +680,7 @@ pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21]
 next_pose = { body = "Upright", action = "TakingOff", facing = "Left", radius = [5, 21] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x0136_BFFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0136_BFFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, rising = "Rising", dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "JH3"
@@ -704,7 +704,7 @@ pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21]
 next_pose = { body = "Upright", action = "TakingOff", facing = "Left", radius = [5, 21] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x0733_8FFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0733_8FFF, 0x009B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, rising = "Rising", dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "JH4"
@@ -730,7 +730,7 @@ pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21]
 next_pose = { body = "Upright", action = "TakingOff", facing = "Left", radius = [5, 21] }
 pad = ["run", "jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x0765_8FFF, 0x00AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0765_8FFF, 0x00AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, rising = "Rising", dashing = "Off", heading_down = "NotDown" }
 
 # C-held-9: JH3 pressed a frame sooner (constructed from chain-0059-A293 164-175): the count
 # reaches 9 by the landing's next frame, past the window, so jump held is no press there, and the
@@ -796,13 +796,13 @@ after = { position = [0x0733_8FFF, 0x009B_FFFF], speed_x = { sign = "Positive", 
 # - C-held-wrap: a count of 65535 with nothing the frame before: the count goes round to 0.
 # - C-held-landed: PF2's landing (r02:179's numbers) with jump held at a count of 3: the landing
 #   outranks the pad and lands her as in PF2, and the frame's end reads the count 4 and the frame
-#   before as "LandedOrEnded".
+#   before as "Settled".
 [[vector]]
 id = "C-held-built"
 source = "constructed"
 entries = ["Jumping", "PadChart", "RisingAndFalling"]
 world = { floor_top = 288 }
-before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 5, landed_or_ended = "LandedOrEnded" }
+before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 5, landed_or_ended = "Settled" }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "TakingOff", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
@@ -814,7 +814,7 @@ id = "C-held-long"
 source = "constructed"
 entries = ["Jumping", "PadChart", "RisingAndFalling"]
 world = { floor_top = 288 }
-before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 40000, landed_or_ended = "LandedOrEnded" }
+before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 40000, landed_or_ended = "Settled" }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "TakingOff", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
@@ -826,7 +826,7 @@ id = "C-held-edge"
 source = "constructed"
 entries = ["Jumping", "PadChart"]
 world = { floor_top = 288 }
-before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 32776, landed_or_ended = "LandedOrEnded" }
+before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 32776, landed_or_ended = "Settled" }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
@@ -837,7 +837,7 @@ id = "C-held-long-edge"
 source = "constructed"
 entries = ["Jumping", "PadChart", "RisingAndFalling"]
 world = { floor_top = 288 }
-before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 32777, landed_or_ended = "LandedOrEnded" }
+before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 32777, landed_or_ended = "Settled" }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "TakingOff", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
@@ -865,7 +865,7 @@ pose = { body = "Upright", action = "Jumping", facing = "Left", radius = [5, 19]
 next_pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21], landed_from = "Jump" }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x0435_0000, 0x00AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 4, landed_or_ended = "LandedOrEnded" }
+after = { position = [0x0435_0000, 0x00AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 4, landed_or_ended = "Settled" }
 
 # SJ1: space jump's jump again, with hi-jump: falling in a spin at 2.A000 (read as 2.A0, inside
 # the window), jump pressed; she rises at 6.0000 that same frame and the pull leaves 5.E400.
@@ -879,7 +879,7 @@ before = { position = [0x0082_BFFF, 0x0478_1FFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = ["jump", "right"]
 jump_pressed = "Pressed"
-after = { position = [0x0084_1FFF, 0x0472_1FFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_E400 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0084_1FFF, 0x0472_1FFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_E400 }, rising = "Rising", dashing = "Off", heading_down = "NotDown" }
 
 # C-space-jump-no-item: SJ1 without the space jump. The same press inside the window does
 # nothing: the spin's row for forward and jump held keeps her spinning, and she falls on by 2.A000
@@ -918,7 +918,7 @@ before = { position = [0x00D6_53FF, 0x008D_0BFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x00D9_33FF, 0x0087_27FF], speed_x = { sign = "Positive", size = 0x0002_E000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00D9_33FF, 0x0087_27FF], speed_x = { sign = "Positive", size = 0x0002_E000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R36"
@@ -933,7 +933,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x00DF_53FF, 0x0060_FBFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_0400 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00DF_53FF, 0x0060_FBFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_0400 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R38"
@@ -984,7 +984,7 @@ before = { position = [0x0135_FFFF, 0x0095_FFFF], speed_x = { sign = "Negative",
 pose = { body = "Upright", action = "Jumping", facing = "Left", radius = [5, 19], legs = "Striding" }
 pad = ["jump", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x0134_BFFF, 0x0090_1BFF], speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0134_BFFF, 0x0090_1BFF], speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_C800 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R42"
@@ -1008,7 +1008,7 @@ before = { position = [0x0318_DFFF, 0x04C9_FFFF], speed_x = { sign = "Positive",
 pose = { body = "SpringBall", action = "Still", facing = "Right", radius = [5, 7] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0318_DFFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0318_DFFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R46"
@@ -1020,7 +1020,7 @@ before = { position = [0x0080_53FF, 0x00BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21], gun = "Drawn" }
 pad = ["shoot", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x0080_B3FF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_6000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0080_B3FF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_6000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R47"
@@ -1032,7 +1032,7 @@ before = { position = [0x00BB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x00BB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00BB_FFFF, 0x00BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R48"
@@ -1044,7 +1044,7 @@ before = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Crouched", action = "Crouching", facing = "Right", radius = [5, 16] }
 pad = ["down"]
 jump_pressed = "NotPressed"
-after = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R49"
@@ -1056,7 +1056,7 @@ before = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Crouched", action = "Still", facing = "Right", radius = [5, 16] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00BB_FFFF, 0x00C0_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R52"
@@ -1092,7 +1092,7 @@ before = { position = [0x067B_FFFF, 0x04BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x067B_FFFF, 0x04BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x067B_FFFF, 0x04BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R55"
@@ -1116,7 +1116,7 @@ before = { position = [0x04C5_0000, 0x04BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21], landed_from = "Jump" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x04C5_0000, 0x04BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x04C5_0000, 0x04BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R57"
@@ -1152,7 +1152,7 @@ before = { position = [0x0031_AFFF, 0x008B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x0035_AFFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0001_4000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill", travelled = { left = { sign = "Positive", size = 0x0000_0000 }, right = { sign = "Positive", size = 0x0004_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+after = { position = [0x0035_AFFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0001_4000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown", travelled = { left = { sign = "Positive", size = 0x0000_0000 }, right = { sign = "Positive", size = 0x0004_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
 
 [[vector]]
 id = "R62"
@@ -1167,7 +1167,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = ["run", "jump", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x0044_2FFF, 0x007F_7BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0001_5000, speed_y = { sign = "Negative", size = 0x0006_1800 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x0044_2FFF, 0x007F_7BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0001_5000, speed_y = { sign = "Negative", size = 0x0006_1800 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R64"
@@ -1216,7 +1216,7 @@ before = { position = [0x06B0_A4C7, 0x018B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x06B0_A4C7, 0x018B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x06B0_A4C7, 0x018B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R70"
@@ -1267,7 +1267,7 @@ lead_in = [
 pose = { body = "Upright", action = "WallJumping", facing = "Right", radius = [5, 19] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x0052_2000, 0x00ED_93FF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_4800 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0052_2000, 0x00ED_93FF], speed_x = { sign = "Positive", size = 0x0001_6000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0005_4800 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R76"
@@ -1936,7 +1936,7 @@ before = { position = [0x00D1_C000, 0x008B_FFFF], speed_x = { sign = "Negative",
 pose = { body = "Upright", action = "Running", facing = "Left", radius = [5, 21] }
 pad = ["run", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x00CF_4000, 0x008B_FFFF], speed_x = { sign = "Negative", size = 0x0001_E000 }, dash = 0x0000_A000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill", travelled = { left = { sign = "Negative", size = 0x0002_8000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+after = { position = [0x00CF_4000, 0x008B_FFFF], speed_x = { sign = "Negative", size = 0x0001_E000 }, dash = 0x0000_A000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown", travelled = { left = { sign = "Negative", size = 0x0002_8000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
 
 [[vector]]
 id = "R145"
@@ -1951,7 +1951,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x00B4_D000, 0x0082_5BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0000_F000, speed_y = { sign = "Negative", size = 0x0004_A800 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x00B4_D000, 0x0082_5BFF], speed_x = { sign = "Negative", size = 0x0001_6000 }, dash = 0x0000_F000, speed_y = { sign = "Negative", size = 0x0004_A800 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R146"
@@ -1963,7 +1963,7 @@ before = { position = [0x0097_4000, 0x008B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump", aim = "DownForward" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0097_4000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0097_4000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R147"
@@ -1975,7 +1975,7 @@ before = { position = [0x0095_C000, 0x008B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["right"]
 jump_pressed = "NotPressed"
-after = { position = [0x0096_7000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_B000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0096_7000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_B000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "R148"
@@ -1999,7 +1999,7 @@ before = { position = [0x004B_FFFF, 0x01BB_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
 pad = ["right"]
 jump_pressed = "NotPressed"
-after = { position = [0x004B_FFFF, 0x01BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x004B_FFFF, 0x01BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 # Added for the integration gaps (gaps-v3): jump starts, an aim change, the end of a rise and a
 # flat ceiling.
@@ -2059,7 +2059,7 @@ next_pose = { body = "Upright", action = "Running", facing = "Left", radius = [5
 pad = ["run", "left", "aim_down"]
 jump_pressed = "NotPressed"
 pressed = ["aim_down"]
-after = { position = [0x00CA_D000, 0x008B_FFFF], speed_x = { sign = "Negative", size = 0x0002_C000 }, dash = 0x0000_B000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x00CA_D000, 0x008B_FFFF], speed_x = { sign = "Negative", size = 0x0002_C000 }, dash = 0x0000_B000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "E1"
@@ -2070,7 +2070,7 @@ before = { position = [0x00EB_FFFF, 0x004C_F7FF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x00EB_FFFF, 0x004C_E7FF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0C00 }, rising = "Rising", dashing = "Off", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Positive", size = 0x0000_0C00 } }
+after = { position = [0x00EB_FFFF, 0x004C_E7FF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0C00 }, rising = "Rising", dashing = "Off", heading_down = "NotDown", speed_y_after_moves = { sign = "Positive", size = 0x0000_0C00 } }
 
 # E2 continues E1 with the pad of E1 (the record's next frame also holds right, against a wall); its
 # vertical outcome is the record's (samus-ceres-push:990).
@@ -2138,7 +2138,7 @@ before = { position = [0x0100_0000, 0x0050_8000], speed_y = { sign = "Negative",
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x0100_0000, 0x004C_0000], speed_x = { sign = "Positive", size = 0x0000_0000 }, speed_y = { sign = "Positive", size = 0x0000_0000 }, rising = "NotRising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Negative", size = 0x0004_E400 } }
+after = { position = [0x0100_0000, 0x004C_0000], speed_x = { sign = "Positive", size = 0x0000_0000 }, speed_y = { sign = "Positive", size = 0x0000_0000 }, rising = "NotRising", heading_down = "NotDown", speed_y_after_moves = { sign = "Negative", size = 0x0004_E400 } }
 
 [[vector]]
 id = "C-slope-land"
@@ -2263,7 +2263,7 @@ lead_in = [
 pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 12] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x01DE_E000, 0x00D2_3BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, speed_y = { sign = "Positive", size = 0x0005_2400 }, heading_down = "UpOrStill" }
+after = { position = [0x01DE_E000, 0x00D2_3BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, speed_y = { sign = "Positive", size = 0x0005_2400 }, heading_down = "NotDown" }
 
 [[vector]]
 id = "C-elevator"
@@ -2744,7 +2744,7 @@ next_pose = { body = "Upright", action = "TakingOff", facing = "Right", radius =
 pad = ["run", "right", "jump"]
 jump_pressed = "Pressed"
 pressed = ["run"]
-after = { position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, placed = { Present = 0x02BD_FFFF }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, placed = { Present = 0x02BD_FFFF }, dashing = "Off", heading_down = "NotDown" }
 
 # Pose fit (PoseFitAfterMoves): her body grows, and the push follows from the pose chosen. PF2 and
 # PF3 land on a floor with nothing above: the push lifts her by the growth (2 px from a jump, 9 px
@@ -2940,7 +2940,7 @@ before = { position = [0x0100_0000, 0x0110_FFFF], speed_y = { sign = "Negative",
 pose = { body = "Crouched", action = "Still", facing = "Right", radius = [5, 16] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0100_0000, 0x0110_FFFF], speed_y = { sign = "Negative", size = 0x0002_4000 }, rising = "Rising", heading_down = "UpOrStill" }
+after = { position = [0x0100_0000, 0x0110_FFFF], speed_y = { sign = "Negative", size = 0x0002_4000 }, rising = "Rising", heading_down = "NotDown" }
 
 [[vector]]
 id = "C-ground-rise"
@@ -3146,7 +3146,7 @@ pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 1
 next_pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Spin" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0108_0000, 0x00FC_0000], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, placed = { Present = 0x00FC_0000 }, jump_held = 0, landed_or_ended = "LandedOrEnded" }
+after = { position = [0x0108_0000, 0x00FC_0000], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, placed = { Present = 0x00FC_0000 }, jump_held = 0, landed_or_ended = "Settled" }
 
 # Pose-chart steps (spec section 7): one frame each, from a record or constructed. The next pose is
 # the output.
@@ -4057,7 +4057,7 @@ before = { position = [0x057F_5000, 0x02AB_C000], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Turning", facing = "Left", radius = [5, 21], turn = "Ground" }
 pad = ["run", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x057E_9000, 0x02AB_FFFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x057E_9000, 0x02AB_FFFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 # Standing from a crouch by holding forward: her feet stay where they were.
 
@@ -4105,7 +4105,7 @@ next_pose = { body = "Ball", action = "Morphing", facing = "Right", radius = [5,
 pad = ["down"]
 jump_pressed = "NotPressed"
 pressed = ["down"]
-after = { position = [0x00BB_FFFF, 0x00C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, placed = { Present = 0x00C9_FFFF }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x00BB_FFFF, 0x00C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, placed = { Present = 0x00C9_FFFF }, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "SH3"
@@ -4471,7 +4471,7 @@ before = { position = [0x0580_1000, 0x02A9_0000], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Turning", facing = "Left", radius = [5, 21], turn = "Ground" }
 pad = ["run", "left"]
 jump_pressed = "NotPressed"
-after = { position = [0x057F_5000, 0x02AA_C000], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, placed = "Absent", dashing = "Off", heading_down = "UpOrStill", travelled = { left = { sign = "Negative", size = 0x0000_C000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0001_C000 } } }
+after = { position = [0x057F_5000, 0x02AA_C000], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, placed = "Absent", dashing = "Off", heading_down = "NotDown", travelled = { left = { sign = "Negative", size = 0x0000_C000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0001_C000 } } }
 
 # W12-W19: the aim change's step whenever a running pose other than hers is chosen: from
 # standing, from a landing, and from standing against a wall, which puts her against it.
@@ -4487,7 +4487,7 @@ next_pose = { body = "Upright", action = "Running", facing = "Left", radius = [5
 pad = ["run", "left", "aim_down"]
 jump_pressed = "NotPressed"
 pressed = ["aim_down"]
-after = { position = [0x057C_D000, 0x02AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x057C_D000, 0x02AB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "W17"
@@ -4500,7 +4500,7 @@ next_pose = { body = "Upright", action = "Running", facing = "Left", radius = [5
 pad = ["run", "left", "aim_down"]
 jump_pressed = "NotPressed"
 pressed = ["aim_down"]
-after = { position = [0x04EE_3FFF, 0x023B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "UpOrStill", dash_lost = "Lost" }
+after = { position = [0x04EE_3FFF, 0x023B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "NotDown", dash_lost = "Lost" }
 
 [[vector]]
 id = "W18"
@@ -4514,7 +4514,7 @@ next_pose = { body = "Upright", action = "Running", facing = "Right", radius = [
 pad = ["run", "right", "aim_down"]
 jump_pressed = "NotPressed"
 pressed = ["aim_down"]
-after = { position = [0x0535_3FFF, 0x02BB_FFFF], dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0535_3FFF, 0x02BB_FFFF], dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "W19"
@@ -4527,7 +4527,7 @@ pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21],
 next_pose = { body = "Upright", action = "AgainstWall", facing = "Right", radius = [5, 21] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x053B_FFFF, 0x02BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x053B_FFFF, 0x02BB_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "NotDown" }
 
 # W13: falling onto a solid enemy 2 px below: the landing stops her 2 px down, her subpixel kept
 # (029D.9400); the landing pose's taller body (2 px) is fitted, its look down touches the enemy,
@@ -4557,7 +4557,7 @@ before = { position = [0x047D_3FFF, 0x029B_0000], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x047D_7FFF, 0x029B_0000], speed_x = { sign = "Positive", size = 0x0000_3000 }, dash = 0x0000_1000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill", dash_began = "Began", travelled = { left = { sign = "Positive", size = 0x0000_0000 }, right = { sign = "Positive", size = 0x0000_4000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+after = { position = [0x047D_7FFF, 0x029B_0000], speed_x = { sign = "Positive", size = 0x0000_3000 }, dash = 0x0000_1000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown", dash_began = "Began", travelled = { left = { sign = "Positive", size = 0x0000_0000 }, right = { sign = "Positive", size = 0x0000_4000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
 
 # W14: a spin reversed while skidding: she moves the old way this frame (braked to 1.B000), and her
 # speed then points against her new facing, rightward (the next record moves her right).
@@ -4614,7 +4614,7 @@ next_pose = { body = "Upright", action = "Jumping", facing = "Right", radius = [
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
 animation_ends = "End"
-after = { position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "UpOrStill", handed_over = "HandedOver" }
+after = { position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "NotDown", handed_over = "HandedOver" }
 
 # HV1-HV3 (gaps 17 and 18): the vertical speed she keeps on the ground. Standing, turning on the
 # ground and crouched she keeps it as it is: no vertical move by it, no pull added, no landing.
@@ -4710,7 +4710,7 @@ before = { position = [0x002C_BFFF, 0x008B_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21], aim = "DownForward" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0031_9FFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0003_E000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "UpOrStill", dash_lost = "Lost" }
+after = { position = [0x0031_9FFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0003_E000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "NotDown", dash_lost = "Lost" }
 
 [[vector]]
 id = "AS2"
@@ -4725,7 +4725,7 @@ lead_in = [
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21], aim = "DownForward" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0035_FFFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0003_6000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0035_FFFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0003_6000 }, dash = 0x0000_0000, dashing = "Off", heading_down = "NotDown" }
 
 [[vector]]
 id = "AS3"
@@ -4823,7 +4823,7 @@ pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21
 next_pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x01E4_1C00, 0x012D_CFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0001_1000, speed_y = { sign = "Positive", size = 0x0000_0000 }, heading_down = "UpOrStill", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
+after = { position = [0x01E4_1C00, 0x012D_CFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0001_1000, speed_y = { sign = "Positive", size = 0x0000_0000 }, heading_down = "NotDown", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
 
 # C-slope-carry-kept (gap 27): SL2's carry while running with a vertical speed kept on the ground.
 # The kept +0.E000 plays no part in the pull or the stop: the pull is 3.C000 from y subpixel FFFF,
@@ -4969,7 +4969,7 @@ lead_in = [
 pose = { body = "Upright", action = "Turning", facing = "Right", aim = "Down", radius = [5, 19], turn = "Jump" }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0078_7FFF, 0x0197_33FF], speed_x = { sign = "Positive", size = 0x0000_4000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0001_8800 }, rising = "NotRising", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0078_7FFF, 0x0197_33FF], speed_x = { sign = "Positive", size = 0x0000_4000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0001_8800 }, rising = "NotRising", dashing = "Off", heading_down = "NotDown" }
 
 # MT2 (gap 30): the moonwalk's jump. Moonwalking right at speed 0 with right held, jump pressed:
 # the moonwalk moves her its top speed, 0.8000, along her facing, and the turn it starts keeps
@@ -4987,7 +4987,7 @@ pose = { body = "Upright", action = "Moonwalking", facing = "Right", radius = [5
 next_pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "MoonwalkJump" }
 pad = ["right", "jump"]
 jump_pressed = "Pressed"
-after = { position = [0x019C_0000, 0x005B_FFFF], speed_x = { sign = "Negative", size = 0x0000_8000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x019C_0000, 0x005B_FFFF], speed_x = { sign = "Negative", size = 0x0000_8000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 # BG2 (gap 29): the ball on the ground falling at 0. A bomb jump hands the ball back at its peak,
 # still in its ground pose, falling from rest; the bomb jump is out of scope, so the start says
@@ -5094,7 +5094,7 @@ pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21
 next_pose = { body = "Upright", action = "Spinning", facing = "Right", radius = [5, 21] }
 pad = ["run", "right", "jump"]
 jump_pressed = "Pressed"
-after = { position = [0x0052_9FFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0002_1000, speed_y = { sign = "Negative", size = 0x0007_1000 }, rising = "Rising", dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x0052_9FFF, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0002_C000 }, dash = 0x0002_1000, speed_y = { sign = "Negative", size = 0x0007_1000 }, rising = "Rising", dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "R8J"
@@ -5119,7 +5119,7 @@ before = { position = [0x02C6_5FFF, 0x04C9_FFFF], speed_x = { sign = "Positive",
 pose = { body = "SpringBall", action = "Rolling", facing = "Right", radius = [5, 7] }
 pad = ["right"]
 jump_pressed = "NotPressed"
-after = { position = [0x02CE_9FFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0003_4000 }, dash = 0x0005_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "UpOrStill" }
+after = { position = [0x02CE_9FFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0003_4000 }, dash = 0x0005_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "On", heading_down = "NotDown" }
 
 [[vector]]
 id = "MB4"
@@ -5132,7 +5132,7 @@ pose = { body = "SpringBall", action = "Rolling", facing = "Right", radius = [5,
 next_pose = { body = "SpringBall", action = "Still", facing = "Right", radius = [5, 7] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0318_DFFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill", dash_lost = "Lost" }
+after = { position = [0x0318_DFFF, 0x04C9_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown", dash_lost = "Lost" }
 
 # C-booster-dash: C-dashcap-b with the speed booster: under its cap of 7.0000 the dash grows on.
 
@@ -5307,7 +5307,7 @@ before = { position = [0x0580_BFFF, 0x00B0_FFFF], speed_x = { sign = "Positive",
 pose = { body = "Crouched", action = "Unmorphing", facing = "Right", radius = [5, 16] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0580_DFFF, 0x00B0_FFFF], speed_x = { sign = "Positive", size = 0x0001_0000 }, dash = 0x0000_2000, speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, rising = "NotRising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
+after = { position = [0x0580_DFFF, 0x00B0_FFFF], speed_x = { sign = "Positive", size = 0x0001_0000 }, dash = 0x0000_2000, speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, rising = "NotRising", heading_down = "NotDown", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
 
 [[vector]]
 id = "C-morph-land-run"
@@ -5319,7 +5319,7 @@ before = { position = [0x01EC_DFFF, 0x04B9_C3FF], speed_x = { sign = "Positive",
 pose = { body = "Ball", action = "Morphing", facing = "Right", radius = [5, 7] }
 pad = ["right"]
 jump_pressed = "NotPressed"
-after = { position = [0x01F1_DFFF, 0x04B9_FFFF], speed_x = { sign = "Positive", size = 0x0001_4000 }, dash = 0x0005_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, rising = "NotRising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
+after = { position = [0x01F1_DFFF, 0x04B9_FFFF], speed_x = { sign = "Positive", size = 0x0001_4000 }, dash = 0x0005_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, rising = "NotRising", heading_down = "NotDown", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
 
 # C-fallcap-past (blind review point 8): the fall stops growing only at a pixel part of exactly 5. A
 # speed of 6.0000, which no fall growing from below reaches, grows on.
@@ -5785,7 +5785,7 @@ next_pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [
 pad = ["left", "jump"]
 jump_pressed = "Pressed"
 animation_ends = "EndUnlessJump"
-after = { position = [0x0129_BFFF, 0x00AB_FFFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, jump_held = 0, landed_or_ended = "Other", handed_over = "NoHandover", dashing = "Off", heading_down = "UpOrStill" }
+after = { position = [0x0129_BFFF, 0x00AB_FFFF], speed_x = { sign = "Negative", size = 0x0000_C000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0006_0000 }, jump_held = 0, landed_or_ended = "Other", handed_over = "NoHandover", dashing = "Off", heading_down = "NotDown" }
 
 # C-landing-gives-way: a landing's last frame on the floor, jump just pressed: the pad chart's
 # take-off aimed forward makes the end give way. She takes off, rising at 4.E000 without moving
@@ -5818,7 +5818,7 @@ next_pose = { body = "Upright", action = "Still", facing = "Right", radius = [5,
 pad = ["jump", "up"]
 jump_pressed = "Pressed"
 animation_ends = "EndUnlessJump"
-after = { position = [0x0100_0000, 0x010B_FFFF], speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 0, landed_or_ended = "LandedOrEnded", handed_over = "HandedOver" }
+after = { position = [0x0100_0000, 0x010B_FFFF], speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 0, landed_or_ended = "Settled", handed_over = "HandedOver" }
 
 # C-turn-end-plain: invented content, a ground turn whose animation ends plainly, with jump just
 # pressed: a plain end hands over whatever the pad, so she stands, facing her new way.
@@ -5834,7 +5834,7 @@ next_pose = { body = "Upright", action = "Still", facing = "Left", radius = [5, 
 pad = ["jump"]
 jump_pressed = "Pressed"
 animation_ends = "End"
-after = { speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 0, landed_or_ended = "LandedOrEnded", handed_over = "HandedOver" }
+after = { speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 0, landed_or_ended = "Settled", handed_over = "HandedOver" }
 
 # The chart's steps for the end unless a jump, and an aimed change of body's end keeping its aim.
 
@@ -5935,7 +5935,7 @@ jump_pressed = "NotPressed"
 after = { dash = 0x0000_0000, dashing = "Off", dashing_after_moves = "Off", dash_lost = "Lost" }
 
 # C-landing-gives-way-held: a landing's last frame, the frame after a landing (the frame before
-# was "LandedOrEnded") with jump held 3 frames and not pressed: jump held through counts as pressed for the pad
+# was "Settled") with jump held 3 frames and not pressed: jump held through counts as pressed for the pad
 # chart, whose take-off aimed forward makes the end give way. She takes off; the count is 0 and
 # the frame's end adds 1 for jump held.
 
@@ -5944,7 +5944,7 @@ id = "C-landing-gives-way-held"
 source = "constructed"
 entries = ["AnimationEnds", "Jumping", "PoseFollows"]
 world = { floor_top = 288 }
-before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 3, landed_or_ended = "LandedOrEnded" }
+before = { position = [0x0100_0000, 0x010B_FFFF], jump_held = 3, landed_or_ended = "Settled" }
 pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
 next_pose = { body = "Upright", action = "TakingOff", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
@@ -6016,7 +6016,7 @@ before = { position = [0x0052_2000, 0x00ED_93FF], speed_x = { sign = "Positive",
 pose = { body = "Upright", action = "WallJumping", facing = "Right", radius = [5, 19] }
 pad = ["jump"]
 jump_pressed = "NotPressed"
-after = { position = [0x0053_8000, 0x00E8_4BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, speed_y = { sign = "Negative", size = 0x0005_2C00 }, rising = "Rising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Negative", size = 0x0005_2C00 } }
+after = { position = [0x0053_8000, 0x00E8_4BFF], speed_x = { sign = "Positive", size = 0x0001_6000 }, speed_y = { sign = "Negative", size = 0x0005_2C00 }, rising = "Rising", heading_down = "NotDown", speed_y_after_moves = { sign = "Negative", size = 0x0005_2C00 } }
 
 # C-elevator-jump and C-elevator-side: C-elevator with a pad held. The ride is decided before a
 # pose is chosen, so neither jump pressed (a take-off on foot) nor a side held (a turn, or a
@@ -6061,7 +6061,7 @@ before = { position = [0x0192_0000, 0x0079_EBFF], speed_x = { sign = "Positive",
 pose = { body = "Ball", action = "Morphing", facing = "Right", radius = [5, 7] }
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
-after = { position = [0x0192_2000, 0x0079_FFFF], speed_x = { sign = "Positive", size = 0x0001_4000 }, dash = 0x0000_2000, speed_y = { sign = "Positive", size = 0x0000_0000 }, rising = "NotRising", dashing = "On", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
+after = { position = [0x0192_2000, 0x0079_FFFF], speed_x = { sign = "Positive", size = 0x0001_4000 }, dash = 0x0000_2000, speed_y = { sign = "Positive", size = 0x0000_0000 }, rising = "NotRising", dashing = "On", heading_down = "NotDown", speed_y_after_moves = { sign = "Positive", size = 0x0000_0000 } }
 
 # C-dash-lost-not-dashing and C-dash-kept-dashing: running forward without run held, with a dash
 # of 0.8000. Not dashing, the dash is gone (0) before her move; dashing, it stays hers (0.8000),
@@ -6104,7 +6104,7 @@ pose = { body = "Ball", action = "Falling", facing = "Right", radius = [5, 7] }
 next_pose = { body = "Crouched", action = "Unmorphing", facing = "Right", radius = [5, 16] }
 pad = ["jump"]
 jump_pressed = "Pressed"
-after = { position = [0x0100_0000, 0x00FF_8000], speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, placed = { Present = 0x00FF_8000 }, rising = "NotRising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Negative", size = 0x0000_E400 } }
+after = { position = [0x0100_0000, 0x00FF_8000], speed_y = { sign = "Positive", size = 0x0000_0000 }, bounces = 0, placed = { Present = 0x00FF_8000 }, rising = "NotRising", heading_down = "NotDown", speed_y_after_moves = { sign = "Negative", size = 0x0000_E400 } }
 
 # C-morph-ceiling: the morph rising at 6.0000 under a ceiling whose bottom face is at y 64. Her
 # move up stops flush, her top edge at the face (y 0047.0000 with her 7 px body), but while her
@@ -6121,7 +6121,7 @@ before = { position = [0x0100_0000, 0x004C_8000], speed_y = { sign = "Negative",
 pose = { body = "Ball", action = "Morphing", facing = "Right", radius = [5, 7] }
 pad = []
 jump_pressed = "NotPressed"
-after = { position = [0x0100_0000, 0x0047_0000], speed_y = { sign = "Negative", size = 0x0005_E400 }, rising = "Rising", heading_down = "UpOrStill", speed_y_after_moves = { sign = "Negative", size = 0x0005_E400 } }
+after = { position = [0x0100_0000, 0x0047_0000], speed_y = { sign = "Negative", size = 0x0005_E400 }, rising = "Rising", heading_down = "NotDown", speed_y_after_moves = { sign = "Negative", size = 0x0005_E400 } }
 
 # C-takeoff-loses-dash and C-takeoff-keeps-dash: a take-off with a dash of 0.4000 and jump held.
 # She moves by her dash only. Not dashing, the dash is gone before that move, so she doesn't
@@ -6655,7 +6655,7 @@ pad = ["shoot", "run", "right"]
 jump_pressed = "NotPressed"
 pressed = ["shoot"]
 animation_ends = "End"
-after = { pending_aim = { Present = "Right" }, position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "UpOrStill", handed_over = "HandedOver" }
+after = { pending_aim = { Present = "Right" }, position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "NotDown", handed_over = "HandedOver" }
 
 
 [[vector]]
@@ -6671,7 +6671,7 @@ next_pose = { body = "Upright", action = "Jumping", facing = "Right", radius = [
 pad = ["shoot", "run", "right"]
 jump_pressed = "NotPressed"
 animation_ends = "End"
-after = { pending_aim = "Absent", position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "UpOrStill", handed_over = "HandedOver" }
+after = { pending_aim = "Absent", position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "NotDown", handed_over = "HandedOver" }
 
 
 [[vector]]
@@ -6687,7 +6687,7 @@ next_pose = { body = "Upright", action = "Jumping", facing = "Right", radius = [
 pad = ["run", "right"]
 jump_pressed = "NotPressed"
 animation_ends = "End"
-after = { pending_aim = "Absent", position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "UpOrStill", handed_over = "HandedOver" }
+after = { pending_aim = "Absent", position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "NotDown", handed_over = "HandedOver" }
 
 
 [[vector]]
@@ -6715,7 +6715,7 @@ pose = { body = "Upright", action = "Moonwalking", facing = "Right", radius = [5
 next_pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "MoonwalkJump" }
 pad = ["right", "jump"]
 jump_pressed = "Pressed"
-after = { pending_aim = { Present = "Left" }, position = [0x019C_0000, 0x005B_FFFF], speed_x = { sign = "Negative", size = 0x0000_8000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "UpOrStill" }
+after = { pending_aim = { Present = "Left" }, position = [0x019C_0000, 0x005B_FFFF], speed_x = { sign = "Negative", size = 0x0000_8000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, dashing = "Off", heading_down = "NotDown" }
 
 
 
@@ -6748,7 +6748,7 @@ pad = ["shoot", "run", "right", "up"]
 jump_pressed = "NotPressed"
 pressed = ["shoot"]
 animation_ends = "End"
-after = { pending_aim = { Present = "UpFacingRight" }, position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "UpOrStill", handed_over = "HandedOver" }
+after = { pending_aim = { Present = "UpFacingRight" }, position = [0x0523_3FFF, 0x02B3_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Negative", size = 0x0004_E000 }, dashing = "Off", heading_down = "NotDown", handed_over = "HandedOver" }
 
 
 [[vector]]
@@ -7424,7 +7424,7 @@ jump_pressed = "NotPressed"
 animation_ends = "EndUnlessJump"
 cinematic_active = "Inactive"
 frame = "Even"
-after = { position = [0x0028_0000, 0x00AD_FFFF], pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }, speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, handed_over = "HandedOver", jump_held = 0, landed_or_ended = "LandedOrEnded", floor_response = "None", touchdown_requests = [], touchdown_graphics = "Held", pending_aim = "Absent", seated = "Unseated" }
+after = { position = [0x0028_0000, 0x00AD_FFFF], pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }, speed_x = { sign = "Positive", size = 0x0000_0000 }, dash = 0x0000_0000, speed_y = { sign = "Positive", size = 0x0000_0000 }, handed_over = "HandedOver", jump_held = 0, landed_or_ended = "Settled", floor_response = "None", touchdown_requests = [], touchdown_graphics = "Held", pending_aim = "Absent", seated = "Unseated" }
 
 [[vector]]
 id = "C-attempt-slope-enemy-before-factor"
@@ -7943,7 +7943,7 @@ pose = { body = "Upright", action = "Leaping", facing = "Right", radius = [5, 19
 pad = ["left", "jump"]
 jump_pressed = "NotPressed"
 next_pose = { body = "Upright", action = "Landing", facing = "Left", radius = [5, 21], landed_from = "Jump" }
-after = { position = [0x007A_4000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 5, landed_or_ended = "LandedOrEnded" }
+after = { position = [0x007A_4000, 0x008B_FFFF], speed_x = { sign = "Positive", size = 0x0000_0000 }, speed_y = { sign = "Positive", size = 0x0000_0000 }, jump_held = 5, landed_or_ended = "Settled" }
 
 [[jump_history]]
 id = "R-passage-jump-draw"
@@ -7981,9 +7981,9 @@ after = { frames = 0, last_draw_held = "Up", landed_or_ended = "Other" }
 id = "C-passage-jump-resampled"
 source = "constructed"
 entries = ["Jumping"]
-before = { frames = 7, last_draw_held = "Held", landed_or_ended = "LandedOrEnded" }
+before = { frames = 7, last_draw_held = "Held", landed_or_ended = "Settled" }
 input = { drawn = "Drawn", held = "Held", pressed = "Pressed" }
-after = { frames = 8, last_draw_held = "Held", landed_or_ended = "LandedOrEnded" }
+after = { frames = 8, last_draw_held = "Held", landed_or_ended = "Settled" }
 
 [[jump_history]]
 id = "C-passage-jump-held-through-latch"
@@ -8341,8 +8341,8 @@ after = { position = [0x0123_4000, 0x0088_FFFF], pose = { body = "Upright", acti
 id = "C-stand-kept"
 source = "constructed"
 entries = ["TheIntroStandsHerLeft"]
-before = { position = [0x0123_4000, 0x0088_FFFF], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_8000, speed_y = { sign = "Positive", size = 0x0000_3000 }, bounces = 1, dashing = "On", falling = "Steady", motion = "CarriesOn", seated = "Seated", jump_held = 7, landed_or_ended = "LandedOrEnded", last_draw_held = "Held", knockback = { time = 5, side = "Right", push = "Up" }, getaway = "Idle", release_speed = "Absent", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = "none" }, travelled = { right = { sign = "Positive", size = 0x0000_0000 }, left = { sign = "Negative", size = 0x0001_4000 }, up = { sign = "Negative", size = 0x0000_4000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
-after = { position = [0x0123_4000, 0x0088_FFFF], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_8000, speed_y = { sign = "Positive", size = 0x0000_3000 }, bounces = 1, dashing = "On", falling = "Steady", motion = "CarriesOn", seated = "Seated", jump_held = 7, landed_or_ended = "LandedOrEnded", last_draw_held = "Held", knockback = { time = 5, side = "Right", push = "Up" }, getaway = "Idle", release_speed = "Absent", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { right = { sign = "Positive", size = 0x0000_0000 }, left = { sign = "Negative", size = 0x0001_4000 }, up = { sign = "Negative", size = 0x0000_4000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+before = { position = [0x0123_4000, 0x0088_FFFF], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_8000, speed_y = { sign = "Positive", size = 0x0000_3000 }, bounces = 1, dashing = "On", falling = "Steady", motion = "CarriesOn", seated = "Seated", jump_held = 7, landed_or_ended = "Settled", last_draw_held = "Held", knockback = { time = 5, side = "Right", push = "Up" }, getaway = "Idle", release_speed = "Absent", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = "none" }, travelled = { right = { sign = "Positive", size = 0x0000_0000 }, left = { sign = "Negative", size = 0x0001_4000 }, up = { sign = "Negative", size = 0x0000_4000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
+after = { position = [0x0123_4000, 0x0088_FFFF], pose = { body = "Upright", action = "Still", facing = "Left" }, speed_x = { sign = "Negative", size = 0x0001_4000 }, dash = 0x0000_8000, speed_y = { sign = "Positive", size = 0x0000_3000 }, bounces = 1, dashing = "On", falling = "Steady", motion = "CarriesOn", seated = "Seated", jump_held = 7, landed_or_ended = "Settled", last_draw_held = "Held", knockback = { time = 5, side = "Right", push = "Up" }, getaway = "Idle", release_speed = "Absent", choices = { latest = { body = "Upright", action = "Still", facing = "Left" }, before = { body = "Upright", action = "Still", facing = "Left" } }, travelled = { right = { sign = "Positive", size = 0x0000_0000 }, left = { sign = "Negative", size = 0x0001_4000 }, up = { sign = "Negative", size = 0x0000_4000 }, down = { sign = "Positive", size = 0x0000_0000 } } }
 
 # Refused frames (spec `TheRoomRefuses`, `HerMotionAsksSpans`), worked by hand from the spec.
 # C-refuse-move: C-kind-reacting-solid's run with the cell (256, 256) refused. The cells she is

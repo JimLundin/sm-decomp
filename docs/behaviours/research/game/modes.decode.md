@@ -205,7 +205,7 @@ independently measured menu work-end permission at 471, before its requested fra
 Use its return context in finalisation as attribution. Options reports `LoadWorkEnd::Ended`
 after reaching the second load step, then the retirement cut 472 consumes the prior pass and
 leaves the menu stage alone. The Intro already has independent
-`BeginAndRoom` and `Publish` timing at the two comparable cuts. Its returned
+`BeginRoom` and `Publish` timing at the two comparable cuts. Its returned
 completed scene work report gives the effect opportunity. The publication cuts finish those same
 passes.
 

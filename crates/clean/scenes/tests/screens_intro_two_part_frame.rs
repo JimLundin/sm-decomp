@@ -290,7 +290,7 @@ fn the_eggs_cue_starts_page_three_on_the_next_finished_frame() {
     let mut state = at(IntroStage::Discovery, u16::MAX);
     let report = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene)).finish(
         EncounterReplies {
-            discovery: DiscoveryReply::ReadyForPageThree,
+            discovery: DiscoveryReply::PageThreeReady,
             ..EncounterReplies::QUIET
         },
     );

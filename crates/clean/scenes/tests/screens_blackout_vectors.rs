@@ -364,7 +364,7 @@ fn state(before: &Snapshot) -> BlackoutState {
 enum Event {
     RoomPass,
     ContinueRoom,
-    StandAndLock,
+    LockStanding,
     DisableShaftInterrupts,
     PrepareSpriteOnly,
     CaptureEscapeSave,
@@ -389,7 +389,7 @@ const fn request_name(request: &Request) -> Option<Event> {
             work: RoomWork::Locked(_),
             ..
         }) => Some(Event::ContinueRoom),
-        Request::StandAndLock => Some(Event::StandAndLock),
+        Request::LockStanding => Some(Event::LockStanding),
         Request::DisableShaftInterrupts => Some(Event::DisableShaftInterrupts),
         Request::PrepareSpriteOnly => Some(Event::PrepareSpriteOnly),
         Request::CaptureEscapeSave(_) => Some(Event::CaptureEscapeSave),
@@ -528,7 +528,7 @@ impl Run {
         self.exchanges.extend(
             requests
                 .iter()
-                .filter(|&request| request == &Request::StandAndLock)
+                .filter(|&request| request == &Request::LockStanding)
                 .map(|_| Exchange::Admitted),
         );
         if requests
@@ -662,7 +662,7 @@ fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>
 fn room_pass(request: &Request) -> Option<&RoomPass> {
     match request {
         Request::RoomPass(pass) => Some(pass),
-        Request::StandAndLock
+        Request::LockStanding
         | Request::DisableShaftInterrupts
         | Request::PrepareSpriteOnly
         | Request::CaptureEscapeSave(_)
@@ -795,7 +795,7 @@ fn check_received(
 fn observed_name(request: &Request) -> Option<Event> {
     match request {
         Request::RoomPass(_) => Some(Event::RoomPass),
-        other @ (Request::StandAndLock
+        other @ (Request::LockStanding
         | Request::DisableShaftInterrupts
         | Request::PrepareSpriteOnly
         | Request::CaptureEscapeSave(_)
