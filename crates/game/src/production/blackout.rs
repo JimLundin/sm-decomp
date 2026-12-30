@@ -501,11 +501,13 @@ impl Step<'_> {
     fn spend_play_frames(&mut self, play_frames: u8) {
         let o = &mut self.state.owners;
         for _ in 0..play_frames {
-            o.run.profile.play_time = session::play_time::after_work(
-                o.run.profile.play_time,
-                o.health.energy.whole,
-                session::modes::WorkStart::Began,
-            );
+            o.run
+                .profile
+                .record_play_time(session::play_time::after_work(
+                    o.run.profile.play_time,
+                    o.health.energy.whole,
+                    session::modes::WorkStart::Began,
+                ));
         }
     }
 

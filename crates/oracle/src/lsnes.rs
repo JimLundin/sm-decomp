@@ -378,7 +378,7 @@ impl Trace {
             .position(|hit| self.start == TraceStart::DiscardUntilReturn && hit.pc == self.rti)
         {
             self.start = TraceStart::FirstCut;
-            let _ = lines.drain(..=first);
+            let _ = lines.drain(0..=first);
         }
         if matches!(
             lines.first(),

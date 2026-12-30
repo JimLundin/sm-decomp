@@ -176,6 +176,10 @@ impl PlayerProfile {
     pub(crate) const fn follow_settings(&mut self, settings: Settings) {
         self.settings = settings;
     }
+
+    pub const fn record_play_time(&mut self, play_time: PlayTime) {
+        self.play_time = play_time;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
