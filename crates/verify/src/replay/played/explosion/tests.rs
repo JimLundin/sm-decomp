@@ -259,7 +259,7 @@ fn edit_preserved(
         },
         ..original
     };
-    world.frame_clock = Some(admitted_clock);
+    world.start_clock(admitted_clock);
     let clock = dispatched_clock(admitted_clock, input);
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.cartridge.mark.0[0] ^= 1;

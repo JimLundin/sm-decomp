@@ -16,6 +16,12 @@ pub struct State<Opening> {
     pub frame_clock: Option<crate::production::played::frame::State>,
 }
 
+impl<Opening> State<Opening> {
+    pub const fn start_clock(&mut self, clock: crate::production::played::frame::State) {
+        self.frame_clock = Some(clock);
+    }
+}
+
 impl Default for State<OpeningMusicState> {
     fn default() -> Self {
         Self {
