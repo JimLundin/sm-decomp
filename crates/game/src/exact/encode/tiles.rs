@@ -83,9 +83,8 @@ pub(crate) fn publish_warning(
 
 fn cells(vram: &mut [u16], place: Place, updates: &[Cell]) -> Option<Range<usize>> {
     let span = warning_text_span(place, updates.len())?;
-    for (word, &cell) in vram.get_mut(span.clone())?.iter_mut().zip(updates) {
-        *word = cell_word(cell);
-    }
+    let words: Vec<u16> = updates.iter().copied().map(cell_word).collect();
+    crate::exact::copy_prefix(vram.get_mut(span.clone())?, &words);
     Some(span)
 }
 
@@ -254,9 +253,12 @@ fn station_page(
         .checked_span(AFFINE_PAGE_CELLS)
         .and_then(|span| vram.get_mut(span))
         .ok_or(VideoFault::OutsideVram)?;
-    for (slot, (&AffineTileIndex(tile), pixel)) in page.iter_mut().zip(map_cells.zip(pixels)) {
-        *slot = u16::from_le_bytes([tile, pixel]);
-    }
+    let words: Vec<u16> = map_cells
+        .zip(pixels)
+        .take(page.len())
+        .map(|(&AffineTileIndex(tile), pixel)| u16::from_le_bytes([tile, pixel]))
+        .collect();
+    crate::exact::copy_prefix(page, &words);
     Ok(())
 }
 
