@@ -284,17 +284,9 @@ impl Samus {
             self.run.end_dash();
         }
         if matches!(start.getaway, Getaway::Travelling(_)) && moves.left.getaway == Getaway::Idle {
-            self.apply_release_effects(moves, accepted, t);
-            return;
+            return self.apply_release_effects(moves, accepted, t);
         }
-        let entered = ENTERING
-            .iter()
-            .filter(|e| e.is_entered(start.pose.action, accepted.pose))
-            .map(|e| e.effect);
-        let effects = accepted.effects.iter().copied();
-        let before = effects.clone().filter(|e| !e.is_after_change());
-        let after = effects.filter(|e| e.is_after_change());
-        for effect in before.chain(entered).chain(after) {
+        for effect in ordered_effects(start, &accepted) {
             self.apply(effect, start, t);
         }
     }
@@ -423,4 +415,15 @@ impl Samus {
             self.run.end_dash();
         }
     }
+}
+
+fn ordered_effects(start: &Samus, accepted: &Choice) -> impl Iterator<Item = Effect> {
+    let entered = ENTERING
+        .iter()
+        .filter(move |e| e.is_entered(start.pose.action, accepted.pose))
+        .map(|e| e.effect);
+    let effects = accepted.effects.iter().copied();
+    let before = effects.clone().filter(|e| !e.is_after_change());
+    let after = effects.filter(|e| e.is_after_change());
+    before.chain(entered).chain(after)
 }

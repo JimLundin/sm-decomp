@@ -167,6 +167,21 @@ fn restore_refuses_effect_pitch_above_maximum() {
 
 #[test]
 fn audio_admits_the_appended_cue_with_its_checked_clip() {
+    let state = awaiting_explosion_cue();
+    assert_eq!(
+        fixtures::admit_audio(state.clone(), fixtures::audio_content()).err(),
+        Some(AdmissionFault::Audio(
+            crate::production::audio::Fault::Refused(sound::Inadmissible::SenderGroup)
+        )),
+    );
+    let production = admit(state, appended_explosion_content());
+    let restored = production
+        .restore_from(&production.save().unwrap())
+        .unwrap();
+    assert_eq!(restored, production);
+}
+
+fn awaiting_explosion_cue() -> State {
     let base = fixtures::transport();
     let mut senders = base.sender.senders;
     senders[SoundGroup::Ambient] = sound::SenderState {
@@ -175,21 +190,17 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
     };
     let mut request_lines = base.sender.request_lines;
     request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
-    let state = State {
+    State {
         sender: SenderCheckpoint {
             senders,
             request_lines,
             ..base.sender
         },
         ..base
-    };
-    assert_eq!(
-        fixtures::admit_audio(state.clone(), fixtures::audio_content()).err(),
-        Some(AdmissionFault::Audio(
-            crate::production::audio::Fault::Refused(sound::Inadmissible::SenderGroup)
-        )),
-    );
+    }
+}
 
+fn appended_explosion_content() -> Content {
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects.get(&CueId::Land).cloned().expect("land");
     let _ = graph.effects.insert(CueId::ShaftExplosion, clip);
@@ -207,10 +218,5 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
         effect_bank: sound::EffectBank::new(&rows).unwrap(),
         ..graph
     };
-    let content = Content::checked(revised_graph, 1, 2).unwrap();
-    let production = admit(state, content);
-    let restored = production
-        .restore_from(&production.save().unwrap())
-        .unwrap();
-    assert_eq!(restored, production);
+    Content::checked(revised_graph, 1, 2).unwrap()
 }

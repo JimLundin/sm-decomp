@@ -365,10 +365,12 @@ fn stand_in_step(
     count: usize,
 ) -> Option<StandInStep> {
     let visit = visited.get_mut(count)?;
+    if *visit == Some(origin) {
+        return Some(StandInStep::Refused(ScrollUnsupported::StandInCycle(
+            cells.cell_at(count)?,
+        )));
+    }
     match *visit {
-        Some(seen) if seen == origin => Some(StandInStep::Refused(
-            ScrollUnsupported::StandInCycle(cells.cell_at(count)?),
-        )),
         Some(_) => None,
         None => {
             *visit = Some(origin);
@@ -500,10 +502,10 @@ fn answer_meeting(
     };
     let touching = Touching::new(meets, reacting, places);
     let body = reacting.body;
+    if is_held_aloft(meets.meeting, body, *inside) {
+        return Ok(held_in_place(places, body));
+    }
     Ok(match (meets.meeting, means) {
-        (Meeting::Inside(_), _) if body == ReactingBody::Air && inside == &Inside::HoldsPlace => {
-            held_in_place(places, body)
-        }
         (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
             places.touch_scroll(meets.cell);
             Answer::by_body(body)
@@ -531,6 +533,12 @@ const fn restyled(
 ) -> Answer {
     change.apply(tile, body, whole_look);
     Answer::by_motion(by_kind(tile.kind))
+}
+
+fn is_held_aloft(meeting: Meeting, body: ReactingBody, inside: Inside) -> bool {
+    matches!(meeting, Meeting::Inside(_))
+        && body == ReactingBody::Air
+        && inside == Inside::HoldsPlace
 }
 
 fn held_in_place(places: &mut Places, body: ReactingBody) -> Answer {

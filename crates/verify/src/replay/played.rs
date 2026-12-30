@@ -1795,25 +1795,25 @@ impl<'a> Run<'a> {
         outputs: &played::Outputs,
         previous_shown: u16,
     ) -> Result<(), Outcome> {
-        if let Some(tape) = &self.health_tail
-            && self.witnesses.health_tail.has_sample(frame.place)
-        {
-            let cut = frame.place.local_cut;
-            let observed = tape
-                .iter()
-                .find(|entry| entry.end_cut == cut)
-                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail observation"))?;
-            let health = outputs
-                .health
-                .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
-            let crate::replay::compare::ObservationLanes {
-                expected: expected_tail,
-                actual: actual_tail,
-            } = observed.played(self.view()?.state, health, previous_shown)?;
-            compare(&expected_tail, &actual_tail)
-                .map_err(|fault| comparison_failure(frame.cut, fault))?;
+        let Some(tape) = &self.health_tail else {
+            return Ok(());
+        };
+        if !self.witnesses.health_tail.has_sample(frame.place) {
+            return Ok(());
         }
-        Ok(())
+        let cut = frame.place.local_cut;
+        let observed = tape
+            .iter()
+            .find(|entry| entry.end_cut == cut)
+            .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail observation"))?;
+        let health = outputs
+            .health
+            .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
+        let crate::replay::compare::ObservationLanes {
+            expected: expected_tail,
+            actual: actual_tail,
+        } = observed.played(self.view()?.state, health, previous_shown)?;
+        compare(&expected_tail, &actual_tail).map_err(|fault| comparison_failure(frame.cut, fault))
     }
 
     fn compare_ordinary_outputs(
@@ -1836,19 +1836,28 @@ impl<'a> Run<'a> {
             )?;
             compare(&expected, &actual).map_err(|fault| comparison_failure(frame.cut, fault))?;
         }
-        if let Some(map) = &self.early_map
-            && self.witnesses.early_map.window.has(frame.place)
-        {
-            let cut = frame.place.local_cut;
-            let position = outputs
-                .early_map_position
-                .ok_or_else(|| data_failure(Some(frame.cut), "played early Map position"))?;
-            let expected = map.read(cut)?;
-            let actual = map.played_actual(live.state, position, cut)?;
-            compare(&expected.fields, &actual)
-                .map_err(|fault| comparison_failure(frame.cut, fault))?;
+        self.compare_early_map(frame, outputs, live.state)
+    }
+
+    fn compare_early_map(
+        &self,
+        frame: &Frame<'_>,
+        outputs: &played::Outputs,
+        state: &game::production::played::State,
+    ) -> Result<(), Outcome> {
+        let Some(map) = &self.early_map else {
+            return Ok(());
+        };
+        if !self.witnesses.early_map.window.has(frame.place) {
+            return Ok(());
         }
-        Ok(())
+        let cut = frame.place.local_cut;
+        let position = outputs
+            .early_map_position
+            .ok_or_else(|| data_failure(Some(frame.cut), "played early Map position"))?;
+        let expected = map.read(cut)?;
+        let actual = map.played_actual(state, position, cut)?;
+        compare(&expected.fields, &actual).map_err(|fault| comparison_failure(frame.cut, fault))
     }
 
     fn compare_room_publications(
@@ -1934,10 +1943,19 @@ impl<'a> Run<'a> {
         let Some(SceneOutputs::Played(played)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        if before_blackout && let Some(scene) = &self.view()?.state.blackout {
-            super::blackout::observe::check_entry(&turn.previous, scene.ordinary(), cut)?;
+        if before_blackout {
+            self.check_blackout_entry(turn)?;
         }
         Ok(*played)
+    }
+
+    fn check_blackout_entry(&self, turn: &rows::Turn) -> Result<(), Outcome> {
+        match &self.view()?.state.blackout {
+            Some(scene) => {
+                super::blackout::observe::check_entry(&turn.previous, scene.ordinary(), turn.cut)
+            }
+            None => Ok(()),
+        }
     }
 
     fn preparing_fields(

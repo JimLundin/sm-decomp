@@ -158,9 +158,10 @@ impl PlayingIntro {
         let Some(room) = &mut self.actors.discovery else {
             return Ok(None);
         };
-        if let Some(mut publication) = room.take_publication() {
-            publication.show_caret(report.and_then(|intro| intro.caret.take()));
-            return Ok(Some(publication));
+        if let Some(publication) = room.take_publication() {
+            return Ok(Some(
+                publication.with_caret(report.and_then(|intro| intro.caret.take())),
+            ));
         }
         let Some(observed) = report else {
             return Ok(None);
@@ -175,7 +176,7 @@ impl PlayingIntro {
             .as_ref()
             .ok_or(intro::Fault::DiscoveryRoom)?;
         let mut hidden = room.encounter().clone();
-        let mut publication = art.turn(
+        let publication = art.turn(
             &mut hidden,
             discovery::Cut {
                 end: discovery::CutEnd::Finished,
@@ -183,8 +184,7 @@ impl PlayingIntro {
             },
             intro_discovery::refused_room_turn,
         )?;
-        publication.show_caret(observed.caret.take());
-        Ok(Some(publication))
+        Ok(Some(publication.with_caret(observed.caret.take())))
     }
 
     fn installed_room(&self) -> Option<scenes::intro::state::IntroRoom> {

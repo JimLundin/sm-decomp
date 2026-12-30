@@ -11,8 +11,9 @@ use game::production::{
 use game::state::video::Video;
 use game::{ModeState, State, VideoState};
 use scenes::boot::{DriverUpload, SOUND_LOADING};
-use scenes::file_select::{FileSelectStage, MenuPhase};
+use scenes::file_select::{FileSelectStage, FileSelectState, MenuPhase, MenuState};
 use scenes::options::{OptionsItem, OptionsStage};
+use scenes::title::{TitleStage, TitleState};
 use types::{ControllerButton, Set};
 
 fn front(production: &Production) -> &front_end::State<OpeningMusicState> {
@@ -44,17 +45,22 @@ enum OpeningChoice {
 fn opening_button(screen: &front_end::Screen, language: LanguageChoice) -> OpeningChoice {
     use front_end::Screen;
     match screen {
-        Screen::Title(title)
-            if matches!(
-                title.stage,
-                scenes::title::TitleStage::Loading | scenes::title::TitleStage::TitleScreen { .. }
-            ) =>
-        {
-            OpeningChoice::Press(ControllerButton::Start)
-        }
-        Screen::FileSelect(file) if matches!(file.menu.stage, FileSelectStage::Menu(menu) if menu.phase == MenuPhase::Choosing) => {
-            OpeningChoice::Press(ControllerButton::A)
-        }
+        Screen::Title(TitleState {
+            stage: TitleStage::Loading | TitleStage::TitleScreen { .. },
+            ..
+        }) => OpeningChoice::Press(ControllerButton::Start),
+        Screen::FileSelect(front_end::FileSelect {
+            menu:
+                FileSelectState {
+                    stage:
+                        FileSelectStage::Menu(MenuState {
+                            phase: MenuPhase::Choosing,
+                            ..
+                        }),
+                    ..
+                },
+            ..
+        }) => OpeningChoice::Press(ControllerButton::A),
         Screen::Options(options) => options_button(options.menu.stage, language),
         Screen::Title(_) | Screen::FileSelect(_) | Screen::Intro(_) | Screen::SavedArrival(_) => {
             OpeningChoice::Wait

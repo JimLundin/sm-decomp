@@ -331,15 +331,17 @@ fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
     EffectSlots::from(places)
 }
 
+const UNSHOWN_EFFECT: EffectShow = EffectShow {
+    figure: FigureId(u16::MAX),
+    hold: Frames::ONE,
+};
+
 fn clip(shows: &[ClipShow]) -> EffectClip {
     let mut frames = shows.iter().map(|show| EffectShow {
         figure: FigureId(show.figure),
         hold: show.hold,
     });
-    let first = frames.next().unwrap_or(EffectShow {
-        figure: FigureId(u16::MAX),
-        hold: Frames::ONE,
-    });
+    let first = frames.next().unwrap_or(UNSHOWN_EFFECT);
     EffectClip::showing(first, &frames.collect::<Vec<EffectShow>>())
 }
 

@@ -1650,9 +1650,11 @@ fn slope_depth(n: u16, faces: SlopeFaces) -> Wrapping<u16> {
     })
 }
 
+const WHOLE_SLOPE_FACTOR: types::SlopeFactor = types::SlopeFactor(0x100);
+
 fn slope(table: &SlopeTable, faces: SlopeFaces) -> SpanCell {
     let depth = table.surface.map(|n| slope_depth(n, faces));
-    let factor = table.factor.unwrap_or(types::SlopeFactor(0x100));
+    let factor = table.factor.unwrap_or(WHOLE_SLOPE_FACTOR);
     SpanCell {
         cell: corner(table.block),
         block: Block::Slope(Slope {

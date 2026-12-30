@@ -110,12 +110,10 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome> {
-    use game::production::{SceneFrame, escape_departure::Output};
-
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources)?;
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
-    let mut previous = rows.record(13_311)?;
+    let previous = rows.record(13_311)?;
     let super::shaft::ShaftSeed {
         world: mut shaft,
         content,
@@ -123,6 +121,34 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     let word = 0x5fff;
     let changed = flip_vram_word(&mut shaft, word)?;
     let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
+    let StationEntry {
+        restored,
+        input,
+        output,
+        cut,
+    } = station_entry(&mut rows, &mut live, previous)?;
+    check_dispatch_owners(&restored, &input, cut)?;
+    check_replayed(restored, &live, &input, &output);
+    assert_eq!(
+        live.video().unwrap().memory.vram.as_slice().get(word),
+        Some(&changed)
+    );
+    Ok(())
+}
+
+struct StationEntry {
+    restored: game::production::Production,
+    input: game::production::played::departure::Input,
+    output: game::production::ProductionOutputs,
+    cut: u64,
+}
+
+fn station_entry(
+    rows: &mut super::super::rows::Rows<'_>,
+    live: &mut game::production::Production,
+    mut previous: oracle_record::FrameRecord,
+) -> Result<StationEntry, super::Outcome> {
+    use game::production::{SceneFrame, escape_departure::Output};
 
     for cut in 13_312..=13_450 {
         let current = rows.successor(cut, &previous)?;
@@ -131,13 +157,12 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         let restored = live.restore_from(&saved).unwrap();
         let output = live.advance(SceneFrame::Departure(&input).into()).unwrap();
         if matches!(output.escape(), Some(Output::Explosion(_))) {
-            check_dispatch_owners(&restored, &input, cut)?;
-            check_replayed(restored, &live, &input, &output);
-            assert_eq!(
-                live.video().unwrap().memory.vram.as_slice().get(word),
-                Some(&changed)
-            );
-            return Ok(());
+            return Ok(StationEntry {
+                restored,
+                input,
+                output,
+                cut,
+            });
         }
         previous = current;
     }

@@ -1112,9 +1112,7 @@ impl<'a> Run<'a> {
         record: &FrameRecord,
         pairs: &mut screens::Pairs,
     ) -> Result<(), Outcome> {
-        if intro.actors.discovery.is_none()
-            && let Some(room) = &intro.actors.rooms
-        {
+        if let (None, Some(room)) = (&intro.actors.discovery, &intro.actors.rooms) {
             let missiles = self.missile_observations.made(record, &room.actor.shots)?;
             pairs.expected.extend(missiles.expected);
             pairs.actual.extend(missiles.actual);

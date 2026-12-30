@@ -588,8 +588,11 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
         Stage::Leaving,
         Stage::Complete,
     ];
-    let mut stages: Vec<Stage> = turns.iter().map(|turn| turn.stage).collect();
-    stages.dedup();
+    let stages = turns
+        .chunk_by(|before, after| before.stage == after.stage)
+        .filter_map(|run| run.first())
+        .map(|turn| turn.stage)
+        .collect::<Vec<Stage>>();
     assert_eq!(stages, order);
     let handoffs: Vec<usize> = turns
         .iter()

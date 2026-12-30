@@ -48,14 +48,27 @@ impl Progress {
     }
 
     fn record(&mut self, rules: &Rules, report: Report) -> Option<WholeEnergy> {
+        self.remember(report);
+        match report {
+            Report::Taken { pickup, .. } => self.inventory.take(pickup, &rules.switches_off),
+            Report::Happened(_)
+            | Report::ZebetiteDestroyed
+            | Report::Defeated { .. }
+            | Report::DoorOpened(_)
+            | Report::MapStation(_)
+            | Report::MapOnArrival(_)
+            | Report::LeftArea(_)
+            | Report::Saved { .. }
+            | Report::ItemsPlaced(_) => None,
+        }
+    }
+
+    fn remember(&mut self, report: Report) {
         match report {
             Report::Happened(event) => self.events.insert(event),
             Report::ZebetiteDestroyed => self.zebetites = self.zebetites.destroyed_one(),
             Report::Defeated { boss, area } => self.defeated[area].insert(boss),
-            Report::Taken { pickup, location } => {
-                self.emptied = self.emptied.remembered(location);
-                return self.inventory.take(pickup, &rules.switches_off);
-            }
+            Report::Taken { location, .. } => self.emptied = self.emptied.remembered(location),
             Report::DoorOpened(door) => self.opened = self.opened.remembered(door),
             Report::MapStation(area) => {
                 self.maps = changed_in(self.maps, area, MapChange::Downloaded);
@@ -69,7 +82,6 @@ impl Progress {
             }
             Report::ItemsPlaced(count) => self.items_placed += count,
         }
-        None
     }
 }
 

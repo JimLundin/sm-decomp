@@ -254,12 +254,10 @@ impl<const MIN: u16, const MAX: u16> Bounded<u16, MIN, MAX> {
     #[must_use]
     pub const fn clamped(number: u16) -> Self {
         const { assert!(MIN <= MAX) };
-        if number < MIN {
-            Self::LOWEST
-        } else if number > MAX {
-            Self::HIGHEST
-        } else {
-            Self(number)
+        match Self::new(number) {
+            Some(within) => within,
+            None if number < MIN => Self::LOWEST,
+            None => Self::HIGHEST,
         }
     }
 }

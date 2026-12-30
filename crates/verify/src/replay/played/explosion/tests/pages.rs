@@ -136,7 +136,14 @@ impl DepartureReplay {
             .check_outputs(&self.departure, &output, observed)
             .unwrap();
 
-        check_departure_page(&self.source, &self.departure, &output, cut);
+        if let Some(page) = DeparturePage::at(cut) {
+            check_departure_page(
+                PageCut { page, cut },
+                &self.source,
+                &self.departure,
+                &output,
+            );
+        }
         if matches!(cut, STATION_SETUP | STATION_FLASH | ZEBES_SETUP) {
             check_departure_art(&self.departure, &current, cut);
         }
@@ -336,15 +343,17 @@ fn check_clear_objects(
     zebes_with(record, video, hidden_math, cut).unwrap();
 }
 
+struct PageCut {
+    page: DeparturePage,
+    cut: u64,
+}
+
 fn check_departure_page(
+    PageCut { page, cut }: PageCut,
     source: &CartridgePages,
     departure: &Production,
     output: &game::production::ProductionOutputs,
-    cut: u64,
 ) {
-    let Some(page) = DeparturePage::at(cut) else {
-        return;
-    };
     if matches!(page, DeparturePage::StationFlash) {
         let vram = departure.video().unwrap().memory.vram.as_slice();
         let [_, plane_tiles, _] = &source.station;

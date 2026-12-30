@@ -218,13 +218,10 @@ impl IntroState {
     ) {
         let count = self.dissolve;
         self.dissolve = count.wrapping_sub(1);
-        if count == ENCOUNTER_CLOSES_FROM
-            && let Some(request) = crossing.closes_encounter()
-        {
-            report.events.push(request);
-        }
-        if count == 0 {
-            self.dissolve_settles(crossing, content, report);
+        match count {
+            ENCOUNTER_CLOSES_FROM => report.events.extend(crossing.closes_encounter()),
+            0 => self.dissolve_settles(crossing, content, report),
+            _ => {}
         }
         if count != 0 && is_dissolve_beat(count) {
             report.show_colours(self.dissolve_beat(crossing, content));

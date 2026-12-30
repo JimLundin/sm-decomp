@@ -287,17 +287,23 @@ impl Outline {
     }
 
     fn read_line(&mut self, line: usize, text: &str) -> Place {
-        if let Some(id) = text.strip_prefix("### ") {
-            self.blocks.push(Block {
-                id: id.trim().to_owned(),
-                line,
-                bullets: Vec::new(),
-            });
-            return Place::Block;
+        match text.strip_prefix("### ") {
+            Some(id) => self.open_block(id, line),
+            None if text.starts_with('#') => Place::Outside,
+            None => self.read_block_line(line, text),
         }
-        if text.starts_with('#') {
-            return Place::Outside;
-        }
+    }
+
+    fn open_block(&mut self, id: &str, line: usize) -> Place {
+        self.blocks.push(Block {
+            id: id.trim().to_owned(),
+            line,
+            bullets: Vec::new(),
+        });
+        Place::Block
+    }
+
+    fn read_block_line(&mut self, line: usize, text: &str) -> Place {
         let place = self.place;
         match self.blocks.last_mut().filter(|_| place != Place::Outside) {
             Some(current) => current.read_line(place, line, text),
