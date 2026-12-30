@@ -164,13 +164,8 @@ pub(crate) fn admit(
     let mut owners = seed::read(&previous, rom.lorom(), &format, entry)?;
     let locked_look = locked_look(origin, &previous, &places.samus_clips)?;
     if has_standing_body(origin) && entry == Entry::Suspended {
-        let standing_sources = &places.samus_standing_sources;
-        standing::prepare_suspended_art(
-            &previous,
-            &mut owners.video,
-            rom.lorom(),
-            standing_sources,
-        )?;
+        let art_sources = &places.samus_standing_sources;
+        standing::prepare_suspended_art(&previous, &mut owners.video, rom.lorom(), art_sources)?;
     }
     let art = standing_art(origin, assets.standing_samus);
     let content = blackout_content(assets.looks.clock, format, art, &previous)?;
