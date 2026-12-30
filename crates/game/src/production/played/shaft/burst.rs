@@ -19,12 +19,27 @@ use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BurstArt {
     art: ShaftBurst,
-    #[serde(skip_serializing)]
     clips: EffectClips,
     fingerprint: ContentFingerprint,
+}
+
+#[derive(Serialize)]
+struct BurstArtWire<'art> {
+    art: &'art ShaftBurst,
+    fingerprint: &'art ContentFingerprint,
+}
+
+impl Serialize for BurstArt {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        BurstArtWire {
+            art: &self.art,
+            fingerprint: &self.fingerprint,
+        }
+        .serialize(serializer)
+    }
 }
 
 #[derive(Debug)]

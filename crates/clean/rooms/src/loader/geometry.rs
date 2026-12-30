@@ -13,12 +13,16 @@ use crate::doors::{DoorCell, ItemVisibility};
 use crate::loader::content::{LoaderPlans, RoomPlan, VersionPlan};
 use crate::loader::request::{RoomId, RoomLoadRefusal, RoomVersion};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoaderContent {
     plans: LoaderPlans,
-    #[serde(skip)]
     geometry: BTreeMap<RoomId, RoomGeometry>,
+}
+
+impl Serialize for LoaderContent {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.plans.serialize(serializer)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

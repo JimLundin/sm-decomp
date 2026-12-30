@@ -10,12 +10,27 @@ use render::sprite::SpriteLayer;
 use std::collections::BTreeMap;
 use types::supplies::Stock;
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     art: projectile::IntroMissile,
     power: PowerContent,
-    #[serde(skip)]
     model: projectiles::WeaponContent,
+}
+
+#[derive(serde::Serialize)]
+struct ContentWire<'content> {
+    art: &'content projectile::IntroMissile,
+    power: &'content PowerContent,
+}
+
+impl serde::Serialize for Content {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        ContentWire {
+            art: &self.art,
+            power: &self.power,
+        }
+        .serialize(serializer)
+    }
 }
 
 fn exhaust_frame(
