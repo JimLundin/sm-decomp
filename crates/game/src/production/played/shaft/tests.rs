@@ -305,7 +305,7 @@ fn shaft_content() -> Content {
     let track = core::array::from_fn(rising_tilt);
     Content {
         shaft_burst_art: Some(crate::production::played::tests::plain_burst_art()),
-        shaft_track: Some(track),
+        shaft_track: Some(super::Track::new(track)),
         ..content()
     }
 }

@@ -1,19 +1,22 @@
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
+use render::Palette;
+use render::colour_effects::ColourEffectsState;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
-use scenes::explosion::state::{ExplosionStage, MapDrawing};
+use scenes::explosion::state::{ExplosionStage, ExplosionState, MapDrawing};
 use scenes::explosion::{
     Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
 use scenes::zebes::content::SubtitleChoice;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sound::MusicReply;
 use types::NamedStart;
 use types::Pair;
 
+use crate::exact::checkpoint::station::{SavedState, StoredStation};
 use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,9 +52,9 @@ impl Rules {
     };
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(from = "SavedState<StoredStation<ExplosionState, Oam, Palette, ColourEffectsState>>")]
 pub struct State {
-    #[serde(with = "crate::exact::checkpoint::station")]
     pub model: StationState<player::health::State, Oam>,
 }
 

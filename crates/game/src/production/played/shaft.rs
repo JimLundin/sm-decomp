@@ -29,15 +29,40 @@ pub struct EscapeShaft {
     pub locked: ElevatorAtStart,
 }
 
-pub type Track = [TiltSample; data::assets::shaft::ROTATION_SAMPLES];
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Track {
+    samples: [TiltSample; data::assets::shaft::ROTATION_SAMPLES],
+}
+
+impl Track {
+    #[must_use]
+    pub const fn new(samples: [TiltSample; data::assets::shaft::ROTATION_SAMPLES]) -> Self {
+        Self { samples }
+    }
+
+    #[must_use]
+    pub const fn samples(&self) -> &[TiltSample; data::assets::shaft::ROTATION_SAMPLES] {
+        &self.samples
+    }
+
+    pub const fn reverse(&mut self) {
+        self.samples.reverse();
+    }
+}
+
+impl serde::Serialize for Track {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.samples.as_slice().serialize(serializer)
+    }
+}
 
 #[must_use]
 pub fn track(shaft: &data::assets::shaft::Shaft) -> Track {
-    shaft.rotation.map(|sample| TiltSample {
+    Track::new(shaft.rotation.map(|sample| TiltSample {
         hold: sample.hold,
         diagonal: sample.diagonal,
         cross: sample.cross,
-    })
+    }))
 }
 
 impl EscapeShaft {
@@ -71,7 +96,7 @@ impl EscapeShaft {
         track: &Track,
         player: &play::LateRoomReach,
     ) -> Option<ElevatorLock> {
-        let tilt = TiltTrack::from_array(track);
+        let tilt = TiltTrack::from_array(track.samples());
         let earlier = player.carried_pose();
         let contact_agrees = |candidate: &Side| {
             let &side = candidate;
@@ -107,7 +132,7 @@ impl EscapeShaft {
         content
             .shaft_track
             .as_ref()
-            .and_then(|track| track.get(self.rotation.next))
+            .and_then(|track| track.samples().get(self.rotation.next))
             .map(|_| ())
             .ok_or(Fault::Actor(station::ActorFault::SHAFT_CURSOR))
     }
