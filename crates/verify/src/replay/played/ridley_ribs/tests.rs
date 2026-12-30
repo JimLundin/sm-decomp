@@ -210,7 +210,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             let reveal = Reveal { cut, revealed };
             check_first_reveal(tally.reveals, reveal, &video, &record.vram);
             queue_ribs(&mut video.batch, revealed, &art).unwrap();
-            check_reveal_receipt(cut, &mut video, &native);
+            video = check_reveal_receipt(cut, &video, &native);
             compare_cartridge_strips(rom.lorom(), &native, &video, cut);
             tally.note_reveal();
         }
@@ -393,27 +393,38 @@ fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &
     }
 }
 
-fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
+fn check_reveal_receipt(cut: u64, video: &Video, native: &[Receipt]) -> Video {
     let destinations = native.iter().map(|r| r.destination).collect::<Vec<u16>>();
     if cut == FIRST_REVEAL {
         let mut omitted = video.clone();
         omitted.batch.vram.clear();
-        assert_eq!(restored_rows(&mut omitted), []);
+        assert_eq!(restored_rows(&omitted).rows, []);
         let mut shifted = video.clone();
         let VramWord(start) = &mut shifted.batch.vram.first_mut().expect("a queued strip").to;
         *start = start.checked_add(1).unwrap();
-        let rows = restored_rows(&mut shifted);
+        let rows = restored_rows(&shifted).rows;
         assert_ne!(rows, destinations);
         assert_eq!(rows.get(1), Some(&STRIP_STARTS[1]));
     }
-    assert_eq!(restored_rows(video), destinations, "ribs rows at cut {cut}");
+    let restored = restored_rows(video);
+    assert_eq!(restored.rows, destinations, "ribs rows at cut {cut}");
+    restored.video
 }
 
-fn restored_rows(video: &mut Video) -> Vec<u16> {
-    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
-    let rows = video.process_vram_writes();
-    assert_eq!(video.batch.vram, []);
-    rows.iter().map(row_start).collect()
+struct RestoredRows {
+    video: Video,
+    rows: Vec<u16>,
+}
+
+fn restored_rows(video: &Video) -> RestoredRows {
+    let mut restored: Video =
+        canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
+    let rows = restored.process_vram_writes();
+    assert_eq!(restored.batch.vram, []);
+    RestoredRows {
+        video: restored,
+        rows: rows.iter().map(row_start).collect(),
+    }
 }
 
 fn row_start(write: &game::state::video::VramTransfer) -> u16 {
