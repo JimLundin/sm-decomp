@@ -636,7 +636,6 @@ const PAD_AIM: Aim = Aim::Down;
 
 impl PassageRoom for PassageReceivers {
     type Pad = PadReading;
-    type Hud = PassageInputs;
 
     fn jump_history(&mut self, player: &mut player::State, report: &Report) {
         self.seen.push(PassageSeen {

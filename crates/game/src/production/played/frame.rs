@@ -353,7 +353,6 @@ pub(super) struct PassageReceivers<'a> {
 
 impl play::PassageRoom for PassageReceivers<'_> {
     type Pad = PadAndCover;
-    type Hud = PassageInputs;
 
     fn jump_history(&mut self, drawn: &mut player::State, _: &Report) {
         passage::write_jump_history(drawn, self.visit, self.held);
@@ -365,7 +364,7 @@ impl play::PassageRoom for PassageReceivers<'_> {
         })
     }
 
-    fn hud(&mut self, report: &Report) -> Self::Hud {
+    fn hud(&mut self, report: &Report) -> PassageInputs {
         super::hud::out_of_play(report)
     }
 }
