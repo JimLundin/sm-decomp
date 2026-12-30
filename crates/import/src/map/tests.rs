@@ -29,11 +29,11 @@ fn every_mapped_area_loads_from_the_rom() {
     let crateria = maps.get(Area::Crateria);
     for y in 0..usize::from(MAP_ROWS) {
         assert!(
-            brinstar.picture(64, y).eq(&crateria.picture(0, y)),
+            brinstar.picture(64, y) == crateria.picture(0, y),
             "Brinstar column 64 differs from Crateria column 0 in row {y}"
         );
         assert!(
-            brinstar.picture(65, y).eq(&crateria.picture(1, y)),
+            brinstar.picture(65, y) == crateria.picture(1, y),
             "Brinstar column 65 differs from Crateria column 1 in row {y}"
         );
     }
