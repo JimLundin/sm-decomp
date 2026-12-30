@@ -2194,7 +2194,7 @@ fn check(
         differ(
             &format!("place {number}"),
             &Some(got),
-            &expected.places.0.get(number),
+            &expected.places.iter().as_slice().get(number),
         )
     });
     cell_differences(&state.cells, &expected.cells)

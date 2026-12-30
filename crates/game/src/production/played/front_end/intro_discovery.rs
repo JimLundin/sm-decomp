@@ -92,7 +92,7 @@ impl DiscoveryRoom {
     }
 
     pub(super) fn start(
-        room: &mut intro_rooms::State<Box<projectiles::State>>,
+        room: &mut intro_rooms::State,
         content: &ActorsContent,
     ) -> Result<Self, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
@@ -302,7 +302,7 @@ fn release(
     owners: &mut TurnOwners<'_>,
     request: DemoControl,
     turn: &TurnContent<'_>,
-) -> Result<intro_rooms::Actor<Box<projectiles::State>>, Fault> {
+) -> Result<intro_rooms::Actor, Fault> {
     let mut actor = owners.room.actor.clone();
     let control = actor
         .enter_turn(request.phase, turn.motion.movement)

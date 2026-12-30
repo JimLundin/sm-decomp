@@ -59,7 +59,7 @@ impl RecordedFire {
 impl Cannon {
     pub(super) fn inputs(
         &self,
-        actor: &intro_rooms::Actor<Box<projectiles::State>>,
+        actor: &intro_rooms::Actor,
         fire: RecordedFire,
         content: &intro_missiles::Content,
     ) -> Result<PreparedInput, Fault> {
@@ -109,7 +109,7 @@ impl Cannon {
 
     pub(super) fn publish(
         &mut self,
-        actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
+        actor: &mut intro_rooms::Actor,
         supplies: &mut Supplies,
         prepared: intro_missiles::Prepared,
     ) -> Result<Vec<projectiles::MissileCandidate>, Fault> {
@@ -187,14 +187,14 @@ pub(super) struct PreparedInput {
 }
 
 pub(super) struct Launcher<'a> {
-    pub actor: &'a intro_rooms::Actor<Box<projectiles::State>>,
+    pub actor: &'a intro_rooms::Actor,
     pub stock: Stock,
 }
 
 impl PreparedInput {
     pub(super) fn update(
         &self,
-        actor: &intro_rooms::Actor<Box<projectiles::State>>,
+        actor: &intro_rooms::Actor,
         stock: Stock,
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
@@ -227,11 +227,7 @@ impl PreparedInput {
         spaced.prepare(turn, self.supply(stock, actor))
     }
 
-    const fn supply(
-        &self,
-        stock: Stock,
-        actor: &intro_rooms::Actor<Box<projectiles::State>>,
-    ) -> projectiles::MissileSupply {
+    const fn supply(&self, stock: Stock, actor: &intro_rooms::Actor) -> projectiles::MissileSupply {
         intro_missiles::missile_supply(stock, actor.carry.selection, self.release)
     }
 }
