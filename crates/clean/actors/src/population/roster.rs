@@ -753,7 +753,7 @@ impl StationActors {
 
     fn advance_to_warning(&mut self) {
         if let Some(head) = self.head_mut() {
-            warn_after_ridley(head);
+            head.warn_after_ridley();
         }
     }
 
@@ -879,9 +879,11 @@ impl From<StationActors> for SavedRoster {
     }
 }
 
-const fn warn_after_ridley(head: &mut HeadActor) {
-    if let Some(warning) = warning_after(head) {
-        *head = warning;
+impl HeadActor {
+    const fn warn_after_ridley(&mut self) {
+        if let Some(warning) = warning_after(self) {
+            *self = warning;
+        }
     }
 }
 
