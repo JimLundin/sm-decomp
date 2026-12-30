@@ -8,6 +8,7 @@ use crate::replay::{
     played::{Run, rows::Turn, seed_controller, tests},
     result::Outcome,
 };
+use game::production::blackout::Blank;
 use game::production::{Production, RoomCut, RoomOutput, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
@@ -232,73 +233,38 @@ impl Witness {
         live: &crate::replay::played::Room<'_>,
         result: &RoomOutput,
     ) -> Result<(), Outcome> {
-        let PairedTurn {
-            cut,
-            route,
-            previous_dust,
-            before,
-            output:
-                RoomOutput {
-                    room: right_output,
-                    blackout,
-                },
-        } = turn;
-        let left = live.state;
-        let left_video = live.video;
+        let cut = turn.cut;
+        let before = &turn.before;
         let right = room(&self.right)?;
-        (if blackout == result.blackout && right.state.blackout == left.blackout {
-            Ok(())
-        } else {
-            Err(data_failure(Some(cut), "paired live Blackout fact"))
-        })?;
-        assert_eq!(right.clock, live.clock, "frame clock at {cut}");
-        if right.state.samus.appearance.dust != previous_dust {
+        let rooms = Sides {
+            left: live,
+            right: &right,
+        };
+        let blackouts = Sides {
+            left: result.blackout,
+            right: turn.output.blackout,
+        };
+        check_shared_facts(cut, rooms, blackouts)?;
+        if right.state.samus.appearance.dust != turn.previous_dust {
             self.dust_changes = self.dust_changes.saturating_add(1);
         }
-        (if right.progress == live.progress {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut,
-                field: "paired.state.progress".into(),
-            })
-        })?;
+        check_progress(cut, rooms)?;
         let video = right.video;
         before.check_display(cut, self.sinks, video)?;
-        if let Some(front) = &mut self.front {
-            front.compare(
-                cut,
-                route,
-                FrontScrollComparison {
-                    seed: before.scroll,
-                    enabled: first_scroll(&left_video.video),
-                    discarded: first_scroll(&video.video),
-                },
-            )?;
-        }
+        let scrolls = FrontScrollComparison {
+            seed: before.scroll,
+            enabled: first_scroll(&live.video.video),
+            discarded: first_scroll(&video.video),
+        };
+        compare_front(self.front.as_mut(), cut, turn.route, scrolls)?;
         let shaft = ShaftPublication::at(self.front.as_ref(), cut);
         before.check_shaft(cut, &shaft, video)?;
-        if matches!(shaft, ShaftPublication::First)
-            && (left_video.pending_platform().is_none()
-                || left_video.video.batch.oam == video.video.batch.oam)
-        {
-            Err(data_failure(
-                Some(cut),
-                "enabled shaft picture did not write the batch",
-            ))
-        } else {
-            compare(
-                cut,
-                Sides {
-                    left,
-                    right: right.state,
-                },
-                Sides {
-                    left: &result.room,
-                    right: &right_output,
-                },
-            )
-        }
+        check_enabled_write(cut, &shaft, rooms)?;
+        let outputs = Sides {
+            left: &result.room,
+            right: &turn.output.room,
+        };
+        compare(cut, rooms, outputs)
     }
 
     fn advance_production(
@@ -331,6 +297,63 @@ impl Witness {
     }
 }
 
+fn compare_front(
+    front: Option<&mut FrontScrollEvidence>,
+    cut: u64,
+    route: RoomRoute,
+    scrolls: FrontScrollComparison,
+) -> Result<(), Outcome> {
+    let Some(front) = front else {
+        return Ok(());
+    };
+    front.compare(cut, route, scrolls)
+}
+
+fn check_shared_facts(
+    cut: u64,
+    rooms: Sides<&crate::replay::played::Room<'_>>,
+    blackouts: Sides<Option<Blank>>,
+) -> Result<(), Outcome> {
+    (if blackouts.right == blackouts.left && rooms.right.state.blackout == rooms.left.state.blackout
+    {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "paired live Blackout fact"))
+    })?;
+    assert_eq!(rooms.right.clock, rooms.left.clock, "frame clock at {cut}");
+    Ok(())
+}
+
+fn check_progress(cut: u64, rooms: Sides<&crate::replay::played::Room<'_>>) -> Result<(), Outcome> {
+    if rooms.right.progress == rooms.left.progress {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "paired.state.progress".into(),
+        })
+    }
+}
+
+fn check_enabled_write(
+    cut: u64,
+    shaft: &ShaftPublication,
+    rooms: Sides<&crate::replay::played::Room<'_>>,
+) -> Result<(), Outcome> {
+    if matches!(shaft, ShaftPublication::First)
+        && (rooms.left.video.pending_platform().is_none()
+            || rooms.left.video.video.batch.oam == rooms.right.video.video.batch.oam)
+    {
+        Err(data_failure(
+            Some(cut),
+            "enabled shaft picture did not write the batch",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy)]
 struct Sides<T> {
     left: T,
     right: T,
@@ -338,12 +361,14 @@ struct Sides<T> {
 
 fn compare(
     cut: u64,
-    Sides { left, right }: Sides<&played::State>,
+    rooms: Sides<&crate::replay::played::Room<'_>>,
     Sides {
         left: output,
         right: paired,
     }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
+    let left = rooms.left.state;
+    let right = rooms.right.state;
     let first = [
         station_difference(left, right),
         state_difference(left, right),
