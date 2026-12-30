@@ -3,6 +3,7 @@
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, IntroActor, RoomStart};
 use rooms::intro_rooms::{RoomCue, place_samus, show_intro_room};
 use serde::Deserialize;
+use types::room_cell::{CellKind, RoomCell};
 use types::supplies::Selectable;
 use types::{Buttons, Position, button};
 
@@ -127,9 +128,9 @@ impl Actor {
 
 fn room_after(
     case: &Case<CollisionGrid, Option<Opening>, Show>,
-    show: impl FnOnce(&mut CollisionGrid, RoomCue<'_>),
+    show: impl FnOnce(CollisionGrid, RoomCue<'_>) -> CollisionGrid,
 ) -> CollisionGrid {
-    let mut room = case.before.clone();
+    let room = case.before.clone();
     let cue = match &case.input {
         Some(opening) => RoomCue::Opens {
             start: opening.start,
@@ -137,20 +138,27 @@ fn room_after(
         },
         None => RoomCue::Continues,
     };
-    show(&mut room, cue);
+    show(room, cue)
+}
+
+fn shown(mut room: CollisionGrid, cue: RoomCue<'_>) -> CollisionGrid {
+    show_intro_room(&mut room, cue);
     room
 }
 
-fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
-    let original = room.clone();
-    show_intro_room(room, cue);
-    for (index, cell) in room.cells.iter_mut().enumerate() {
-        cell.kind = original
-            .cells
-            .get(index)
-            .expect("the cue keeps every cell")
-            .kind;
-    }
+fn show_looks_only(room: CollisionGrid, cue: RoomCue<'_>) -> CollisionGrid {
+    let kinds: Vec<CellKind> = room.cells.iter().map(|cell| cell.kind).collect();
+    let looks = shown(room, cue);
+    let cells = looks
+        .cells
+        .into_iter()
+        .enumerate()
+        .map(|(index, cell)| RoomCell {
+            kind: *kinds.get(index).expect("the cue keeps every cell"),
+            ..cell
+        })
+        .collect();
+    CollisionGrid { cells, ..looks }
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {
@@ -170,12 +178,7 @@ fn room_vectors(
 fn every_vector_passes() {
     for vector in vectors() {
         match vector {
-            Vector::Room(case) => assert_eq!(
-                room_after(&case, show_intro_room),
-                case.after,
-                "{}",
-                case.id
-            ),
+            Vector::Room(case) => assert_eq!(room_after(&case, shown), case.after, "{}", case.id),
             Vector::Placement(case) => {
                 let mut samus = case.before.actor();
                 place_samus(&mut samus, case.input.start);

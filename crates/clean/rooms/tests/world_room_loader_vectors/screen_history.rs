@@ -585,21 +585,36 @@ fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &Flashb
     if let Some(preceding) = start.preceding {
         state.install(Entry::Start, &preceding, None);
     }
-    let mut saved = BTreeMap::<String, String>::new();
-    for (index, mut cut) in cuts.into_iter().enumerate() {
+    let mut history = CutHistory {
+        state,
+        saved: BTreeMap::new(),
+    };
+    for (index, cut) in cuts.into_iter().enumerate() {
         let at = format!("{id} cut {}", index.strict_add(1));
+        history.take(cut, flashbacks, &at);
+    }
+}
+
+struct CutHistory {
+    state: Continuation,
+    saved: BTreeMap<String, String>,
+}
+
+impl CutHistory {
+    fn take(&mut self, mut cut: Cut, flashbacks: &FlashbackRooms, at: &str) {
         if let Some(name) = &cut.restore {
-            state = toml::from_str(saved.get(name).expect("a saved state")).unwrap();
+            self.state = toml::from_str(self.saved.get(name).expect("a saved state")).unwrap();
         }
-        let flashback = apply_cut(&mut state, &mut cut, flashbacks, &at);
+        let flashback = apply_cut(&mut self.state, &mut cut, flashbacks, at);
         if let Some(name) = cut.save {
             assert_eq!(
-                saved.insert(name, toml::to_string(&state).unwrap()),
+                self.saved
+                    .insert(name, toml::to_string(&self.state).unwrap()),
                 None,
                 "{at}: unique save"
             );
         }
-        cut.expect.check(&state, flashback, &at);
+        cut.expect.check(&self.state, flashback, at);
     }
 }
 
