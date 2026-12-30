@@ -13,30 +13,12 @@ use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set, set_of};
 
-const NEW_GAME: Begins = Begins(Some(FileBegins::Intro));
-
-struct Begins(Option<FileBegins>);
-
-impl scenes::file_select::SaveMemory for Begins {
-    fn files(&self) -> Set<Slot> {
-        Set::default()
-    }
-
-    fn last_chosen(&self) -> Option<Slot> {
-        None
-    }
-}
-
-impl Answers for Begins {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        flow::modes::IntroCutTiming::Ordinary
-    }
-    fn pending_buttons(&self) -> Set<ControllerButton> {
-        Set::default()
-    }
-    fn file(&self) -> Option<FileStart> {
-        self.0
-            .map(|begins| file_start(begins, selected_run(Destination::Intro)))
+fn begins(file: Option<FileBegins>) -> Answers {
+    Answers {
+        files: Set::default(),
+        last_chosen: None,
+        pending_buttons: Set::default(),
+        file: file.map(|begins| file_start(begins, selected_run(Destination::Intro))),
     }
 }
 
@@ -144,7 +126,7 @@ fn step(
     clock: &mut Option<FrameClock>,
     frame: FrameInput,
 ) -> Result<Vec<Sound>, Fault> {
-    step_with(state, clock, frame, &NEW_GAME)
+    step_with(state, clock, frame, &begins(Some(FileBegins::Intro)))
 }
 
 fn power_on(state: &State<OpeningMusicState>) -> scenes::boot::PowerOnState {
@@ -393,7 +375,7 @@ fn step_with(
     state: &mut State<OpeningMusicState>,
     clock: &mut Option<FrameClock>,
     frame: FrameInput,
-    save: &Begins,
+    save: &Answers,
 ) -> Result<Vec<Sound>, Fault> {
     let mut step = super::FrameStep {
         clock: clock.as_ref().copied(),
@@ -404,6 +386,7 @@ fn step_with(
         &super::Session {
             rules: &Rules::REFERENCE,
             content: &content(),
+            intro_timing: flow::modes::IntroCutTiming::Ordinary,
         },
         save,
     );
@@ -414,7 +397,7 @@ fn step_with(
 #[test]
 fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
     use scenes::options::{LoadStep, OptionsStage};
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let _ = step_with(&mut state, &mut clock, finished(), &save).unwrap();
@@ -428,7 +411,7 @@ fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
 
 #[test]
 fn an_unfinished_cut_preserves_the_handoff_to_options() {
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let _ = step_with(
@@ -444,7 +427,7 @@ fn an_unfinished_cut_preserves_the_handoff_to_options() {
             scenes::options::LoadStep::First
         ))
     );
-    let _ = step_with(&mut state, &mut clock, finished(), &Begins(None)).unwrap();
+    let _ = step_with(&mut state, &mut clock, finished(), &begins(None)).unwrap();
     assert_eq!(
         options_stage(&state),
         Some(scenes::options::OptionsStage::Loading(
@@ -461,7 +444,7 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
     let before = state.clone();
     for frame in [end(scenes::menu::FrameEnd::NoneFinished), finished()] {
         assert_eq!(
-            step_with(&mut state, &mut clock, frame, &Begins(None)),
+            step_with(&mut state, &mut clock, frame, &begins(None)),
             Err(Fault::FileUnstarted)
         );
         assert_eq!(state, before, "a refused frame changes nothing");
@@ -471,7 +454,7 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 
 #[test]
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
-    let save = Begins(Some(FileBegins::CeresArrival));
+    let save = begins(Some(FileBegins::CeresArrival));
     let mut clock = Some(fixture_clock());
     let mut state = saved_arrival_options();
     let a = set_of([ControllerButton::A]);
@@ -495,7 +478,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 fn arrival_after_frame(
     state: &mut State<OpeningMusicState>,
     clock: &mut Option<FrameClock>,
-    save: &Begins,
+    save: &Answers,
 ) -> Option<scenes::arrival::SavedArrival> {
     let _ = step_with(state, clock, finished(), save).unwrap();
     state
@@ -602,7 +585,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
 #[test]
 fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     use scenes::options::{OptionsItem, OptionsStage};
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
     let two = step_with(&mut state, &mut clock, two_finished_idle(), &save);
@@ -653,7 +636,7 @@ fn saved_arrival_options() -> State<OpeningMusicState> {
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::StartGame),
@@ -685,7 +668,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
 fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage};
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Leaving {
@@ -709,7 +692,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
 fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     use scenes::options::OptionsState;
     use scenes::options::{OptionsStage, WayOut};
-    let save = Begins(Some(FileBegins::Intro));
+    let save = begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = in_options(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),

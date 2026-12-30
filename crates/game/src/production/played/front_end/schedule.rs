@@ -53,7 +53,7 @@ impl State<OpeningMusicState> {
         &mut self,
         frame: &mut FrameStep,
         context: &Session<'_>,
-        answers: &impl Answers,
+        answers: &Answers,
     ) -> Result<FrameReport, Fault> {
         let end = frame.end;
         let mut output = ScreenOutput::starting(frame.clock);
@@ -63,7 +63,7 @@ impl State<OpeningMusicState> {
             recipient,
             mut opening,
         } = self.begin_step(answers)?;
-        let cut = opening_cut(recipient, end, answers.intro_timing());
+        let cut = opening_cut(recipient, end, context.intro_timing);
         let mut turn = Producing {
             context: *context,
             answers,
@@ -90,7 +90,7 @@ impl State<OpeningMusicState> {
         Ok(output.report(ceres_flight, music))
     }
 
-    fn begin_step<A: Answers>(&mut self, answers: &A) -> Result<TakenOpening, Fault> {
+    fn begin_step(&mut self, answers: &Answers) -> Result<TakenOpening, Fault> {
         let taken = self.take_opening()?;
         if let Self::Screens(screens) = self
             && matches!(taken.recipient, OpeningRecipient::Options(_))
@@ -113,7 +113,7 @@ impl State<OpeningMusicState> {
     fn produce(
         &mut self,
         work: &OpeningSceneWork,
-        turn: &mut Producing<'_, impl Answers>,
+        turn: &mut Producing<'_>,
     ) -> Result<OpeningWorkReport, Fault> {
         match (&mut *self, work) {
             (&mut Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {

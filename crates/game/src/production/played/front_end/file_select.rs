@@ -1,4 +1,4 @@
-use super::{Answers, Fault, FileSelect, Producing, Screen, Sound};
+use super::{Fault, FileSelect, Producing, Screen, Sound};
 use flow::modes::OpeningWorkReport;
 use scenes::file_select::{FileSelectState, FrameOfWork, UnsupportedWayOut};
 
@@ -6,7 +6,7 @@ impl Screen {
     pub(super) fn select(
         &mut self,
         work: scenes::menu::FrameEnd,
-        turn: &mut Producing<'_, impl Answers>,
+        turn: &mut Producing<'_>,
     ) -> Result<OpeningWorkReport, Fault> {
         let rules = turn.context.rules.file_select;
         let save = turn.answers;

@@ -230,34 +230,6 @@ fn after_file_select(prior: &Screen, next: &Screen) -> Option<FrameOfWork> {
     Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
 }
 
-struct LiveAnswers<'a> {
-    cartridge: &'a Cartridge,
-    intro: IntroCutTiming<'a>,
-    pressed: Set<ControllerButton>,
-}
-
-impl scenes::file_select::SaveMemory for LiveAnswers<'_> {
-    fn files(&self) -> Set<Slot> {
-        self.cartridge.files
-    }
-
-    fn last_chosen(&self) -> Option<Slot> {
-        self.cartridge.cursor
-    }
-}
-
-impl Answers for LiveAnswers<'_> {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        self.intro
-    }
-    fn pending_buttons(&self) -> Set<ControllerButton> {
-        self.pressed
-    }
-    fn file(&self) -> Option<FileStart> {
-        self.cartridge.file_start()
-    }
-}
-
 pub struct CartridgeFrame<'a> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
@@ -272,6 +244,7 @@ impl CartridgeFrame<'_> {
         Session {
             rules: self.rules,
             content: self.content,
+            intro_timing: self.intro,
         }
     }
 }
@@ -300,10 +273,11 @@ impl State<OpeningMusicState> {
         };
         let cut = frame.end.work.cut();
         let mut save = self.saved_ahead(cartridge, frame.format, cut)?;
-        let answers = LiveAnswers {
-            cartridge: &save,
-            intro: frame.intro,
-            pressed: frame.in_flight,
+        let answers = Answers {
+            files: save.files,
+            last_chosen: save.cursor,
+            pending_buttons: frame.in_flight,
+            file: save.file_start(),
         };
         let report = next.step_report(&mut step, &frame.session(), &answers)?;
         let ran = if cut.is_unfinished() {
@@ -344,7 +318,7 @@ impl State<OpeningMusicState> {
         &self,
         clock: Option<FrameClock>,
         frame: &CartridgeFrame<'_>,
-        answers: &LiveAnswers<'_>,
+        answers: &Answers,
     ) -> Result<Option<FrameOfWork>, Fault> {
         if is_reporting_menu(self) {
             let mut ahead = self.clone();
@@ -356,6 +330,7 @@ impl State<OpeningMusicState> {
             let session = Session {
                 rules: frame.rules,
                 content: frame.content,
+                intro_timing: frame.intro,
             };
             let _ = ahead.step_report(&mut FrameStep { clock, end: ending }, &session, answers)?;
             Ok(after_screen(self, &ahead))
