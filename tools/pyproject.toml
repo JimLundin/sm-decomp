@@ -7,7 +7,6 @@ dependencies = [
     "checks",
     "markdown-it-py==4.3.0",
     "msgspec==0.23.0",
-    "librarian",
     "standards-cli",
     "standards-python",
     "standards-rust",
