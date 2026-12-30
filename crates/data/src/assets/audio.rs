@@ -12,14 +12,46 @@ pub use sound::audio::{
 pub use sound::{EffectBank, EffectBankRow, EffectOccasion, EffectOffer};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(from = "SavedResidentAudio")]
 pub struct ResidentAudio {
     pub content: Content,
     pub music_reply: ResidentMusicReply,
     pub echo_delay: u8,
     pub instruments: Vec<Instrument>,
     pub samples: Vec<SampleSource>,
-    #[serde(deserialize_with = "read_aliases")]
     pub aliases: CueAliases,
+}
+
+#[derive(serde::Deserialize)]
+struct SavedResidentAudio {
+    content: Content,
+    music_reply: ResidentMusicReply,
+    echo_delay: u8,
+    instruments: Vec<Instrument>,
+    samples: Vec<SampleSource>,
+    aliases: UniqueAliases,
+}
+
+impl From<SavedResidentAudio> for ResidentAudio {
+    fn from(
+        SavedResidentAudio {
+            content,
+            music_reply,
+            echo_delay,
+            instruments,
+            samples,
+            aliases: UniqueAliases(aliases),
+        }: SavedResidentAudio,
+    ) -> Self {
+        Self {
+            content,
+            music_reply,
+            echo_delay,
+            instruments,
+            samples,
+            aliases,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,8 +196,12 @@ impl<'de> Visitor<'de> for Aliases {
     }
 }
 
-fn read_aliases<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CueAliases, D::Error> {
-    deserializer.deserialize_map(Aliases)
+struct UniqueAliases(CueAliases);
+
+impl<'de> serde::Deserialize<'de> for UniqueAliases {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_map(Aliases).map(Self)
+    }
 }
 
 #[must_use]
