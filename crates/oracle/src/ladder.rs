@@ -28,13 +28,7 @@ impl Ladder {
                 text.lines()
                     .filter(|line| !line.is_empty() && !line.starts_with('#'))
                     .map(|line| {
-                        let (frame, sha) = line
-                            .split_once(' ')
-                            .ok_or_else(|| format!("{}: {line}", manifest.display()))?;
-                        let number = frame
-                            .parse()
-                            .map_err(|error| format!("{}: {line}: {error}", manifest.display()))?;
-                        Ok((number, sha.trim().to_owned()))
+                        Rung::read(&manifest, line).map(|Rung { frame, sha }| (frame, sha))
                     }),
             ),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
@@ -229,3 +223,23 @@ pub fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests;
+
+struct Rung {
+    frame: u64,
+    sha: String,
+}
+
+impl Rung {
+    fn read(manifest: &Path, line: &str) -> Result<Self, String> {
+        let (number, sha) = line
+            .split_once(' ')
+            .ok_or_else(|| format!("{}: {line}", manifest.display()))?;
+        let frame = number
+            .parse()
+            .map_err(|error| format!("{}: {line}: {error}", manifest.display()))?;
+        Ok(Self {
+            frame,
+            sha: sha.trim().to_owned(),
+        })
+    }
+}
