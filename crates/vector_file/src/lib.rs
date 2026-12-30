@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 
-mod cut_vectors;
+pub mod cut_vectors;
 mod indexed;
 pub use indexed::{Indexed, IndexedEntry};
 mod non_empty;

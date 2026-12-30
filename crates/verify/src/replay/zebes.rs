@@ -4,7 +4,7 @@ use game::production::escape_departure;
 
 use game::production::played::zebes::Cut;
 use game::production::played::zebes::{Colours, Flow, Output, SceneSeed, State};
-use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
+use game::production::{Bus, Production, ProductionFault, Unsupported};
 use game::production::{SceneContent, SceneFrame};
 
 use super::light::ObservedLight;
@@ -261,11 +261,7 @@ pub(crate) const fn cadence(record: &FrameRecord) -> Cut {
     }
 }
 
-pub(crate) fn advance(
-    production: &mut Production,
-    input: Cut,
-    cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+pub(crate) fn advance(production: &mut Production, input: Cut, cut: u64) -> Result<Bus, Outcome> {
     match production.advance(SceneFrame::Zebes(input).into()) {
         Ok(output) if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) => {
             Ok(output)
@@ -843,7 +839,7 @@ pub(crate) fn assert_admitted_picture(rom: &std::path::Path, seed: &FrameRecord)
 }
 
 #[cfg(test)]
-fn zebes_output(output: &ProductionOutputs) -> Option<&Output> {
+fn zebes_output(output: &Bus) -> Option<&Output> {
     match output.escape() {
         Some(escape_departure::Output::Zebes(zebes)) => Some(zebes),
         _ => None,

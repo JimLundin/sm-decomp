@@ -1021,9 +1021,9 @@ impl<'a> Run<'a> {
             match (visibility, picture) {
                 (FightVisibility::Hidden, _) => None,
                 (FightVisibility::InFront, Some(scenes::intro::ScenePicture::Discovery)) => {
-                    Some(intro_rooms::Start::Discovery)
+                    Some(intro_rooms::RoomStart::Discovery)
                 }
-                (FightVisibility::InFront, _) => Some(intro_rooms::Start::Fight),
+                (FightVisibility::InFront, _) => Some(intro_rooms::RoomStart::Fight),
             },
         )?;
         pairs.expected.extend(population.expected);
@@ -1127,7 +1127,7 @@ fn is_fight_pending(
     rooms: Option<&game::production::played::intro_rooms::State<Box<projectiles::State>>>,
 ) -> bool {
     matches!(rooms, Some(room)
-        if room.is_pending() && room.active() == Some(game::production::played::intro_rooms::Start::Fight))
+        if room.is_pending() && room.active() == Some(game::production::played::intro_rooms::RoomStart::Fight))
 }
 
 fn declared_permissions(
@@ -1147,13 +1147,13 @@ fn declared_permissions(
 }
 
 fn is_room_shown(
-    kind: game::production::played::intro_rooms::Start,
+    kind: game::production::played::intro_rooms::RoomStart,
     fight: scenes::intro::state::FightVisibility,
     discovery: Option<&front_end::DiscoveryRoom>,
 ) -> bool {
-    use game::production::played::intro_rooms::Start;
-    (kind == Start::Fight && fight == scenes::intro::state::FightVisibility::InFront)
-        || (kind == Start::Discovery
+    use game::production::played::intro_rooms::RoomStart;
+    (kind == RoomStart::Fight && fight == scenes::intro::state::FightVisibility::InFront)
+        || (kind == RoomStart::Discovery
             && matches!(discovery, Some(room)
                 if room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden))
 }

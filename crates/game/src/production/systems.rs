@@ -181,7 +181,7 @@ pub enum SceneFrame<'a> {
     SavedArrival(super::saved_arrival::FirstCut<'a>),
 }
 
-impl<'a> From<SceneFrame<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<SceneFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: SceneFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
@@ -218,7 +218,7 @@ impl SceneOutputs {
     }
 }
 
-impl super::ProductionOutputs {
+impl super::Bus {
     #[must_use]
     pub const fn escape(&self) -> Option<&escape_departure::Output> {
         let Some(SceneOutputs::Escape(output)) = &self.scene else {
@@ -259,13 +259,13 @@ pub enum ProjectileFrame<'a> {
     IntroMissiles(super::intro_missile_scope::Input<'a>),
 }
 
-impl<'a> From<super::intro_missile_scope::Input<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<super::intro_missile_scope::Input<'a>> for super::FrameInput<'a> {
     fn from(input: super::intro_missile_scope::Input<'a>) -> Self {
         ProjectileFrame::IntroMissiles(input).into()
     }
 }
 
-impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<super::weapons::Opportunity<'a>> for super::FrameInput<'a> {
     fn from(shot: super::weapons::Opportunity<'a>) -> Self {
         ProjectileFrame::Ordinary {
             shot,
@@ -275,7 +275,7 @@ impl<'a> From<super::weapons::Opportunity<'a>> for super::AdvanceInput<'a> {
     }
 }
 
-impl<'a> From<ProjectileFrame<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<ProjectileFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: ProjectileFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
@@ -298,7 +298,7 @@ pub struct FrameInput<'a> {
     pub borrowed: Borrowed<'a>,
 }
 
-impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<MovementFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: MovementFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
@@ -312,7 +312,7 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
     }
 }
 
-impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
+impl<'a> From<AudioFrame<'a>> for super::FrameInput<'a> {
     fn from(frame: AudioFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
@@ -326,7 +326,7 @@ impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
     }
 }
 
-impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
+impl<'a> From<&'a [session::progress::Report]> for super::FrameInput<'a> {
     fn from(reports: &'a [session::progress::Report]) -> Self {
         Self {
             borrowed: Borrowed {

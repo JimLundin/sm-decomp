@@ -13,8 +13,8 @@ use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
 
 use game::production::{
-    self, Borrowed, FrameInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
-    ProjectileContent, ProjectileOutputs, Selection, System,
+    self, Borrowed, Bus, Content, FrameInput, Production, ProjectileContent, ProjectileOutputs,
+    Rules, Selection, System,
 };
 use game::production::{SceneContent, SceneFrame};
 
@@ -229,8 +229,8 @@ struct Recipe {
     source: InputContext,
     actual: Actual,
     seed: RecipeSeed,
-    content: ProductionContent,
-    rules: ProductionRules,
+    content: Content,
+    rules: Rules,
 }
 
 fn weapons_recipe(
@@ -263,7 +263,7 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: ProductionRules::default(),
+        rules: Rules::default(),
     })
 }
 
@@ -337,7 +337,7 @@ fn scene_seed(world: game::State<OpeningMusicState>) -> RecipeSeed {
     }
 }
 
-fn scene_content(scene: SceneContent) -> ProductionContent {
+fn scene_content(scene: SceneContent) -> Content {
     production::Content {
         scene: Some(scene),
         ..production::Content::default()
@@ -359,7 +359,7 @@ fn departure_recipe(
             actual: Actual::Departure,
             seed: scene_seed(seed),
             content: scene_content(SceneContent::Departure(Box::new(departure))),
-            rules: ProductionRules::default(),
+            rules: Rules::default(),
         })
     } else {
         Err(data_failure(None, "departure provider contract"))
@@ -384,7 +384,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
             selected_systems: types::set_of([System::Appearance]),
         },
         content: clips,
-        rules: ProductionRules::default(),
+        rules: Rules::default(),
     })
 }
 
@@ -422,7 +422,7 @@ fn camera_recipe(wram: &[u8]) -> Result<Recipe, Outcome> {
             selected_systems: types::set_of([System::Camera]),
         },
         content: production::Content::default(),
-        rules: ProductionRules::default(),
+        rules: Rules::default(),
     })
 }
 
@@ -442,7 +442,7 @@ fn colour_effects_recipe(
             actual: Actual::ColourEffects,
             seed: scene_seed(state),
             content,
-            rules: ProductionRules::default(),
+            rules: Rules::default(),
         })
     } else {
         Err(data_failure(None, "colour effects provider contract"))
@@ -466,7 +466,7 @@ fn explosion_recipe(
             actual: Actual::Explosion,
             seed: scene_seed(seed),
             content: scene_content(SceneContent::Departure(Box::new(departure))),
-            rules: ProductionRules::default(),
+            rules: Rules::default(),
         })
     } else {
         Err(data_failure(None, "station provider contract"))
@@ -587,7 +587,7 @@ impl Inputs {
         &mut self,
         production: &mut Production,
         cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    ) -> Result<Bus, Outcome> {
         let frames = &mut self.frames;
         match &self.recipe {
             InputContext::DoorVisits { tape, .. } => advance_door_visit(production, tape, cut),
@@ -607,9 +607,9 @@ impl Inputs {
 }
 
 fn advanced(
-    outputs: Result<ProductionOutputs, game::production::ProductionFault>,
+    outputs: Result<Bus, game::production::ProductionFault>,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     outputs.map_err(|fault| production_failure(cut, fault))
 }
 
@@ -617,7 +617,7 @@ fn advance_progress(
     frames: &mut Frames,
     production: &mut Production,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let input = progress::input(&record(&mut frames.cache, cut)?);
     advanced(production.advance(input.as_slice().into()), cut)
 }
@@ -626,7 +626,7 @@ fn advance_colours(
     frames: &mut Frames,
     production: &mut Production,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let cadence = super::zebes::cadence(&record(&mut frames.cache, cut)?);
     advanced(production.advance(SceneFrame::Zebes(cadence).into()), cut)
 }
@@ -635,7 +635,7 @@ fn advance_door_visit(
     production: &mut Production,
     tape: &CutTape<weapons::Input>,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let input = tape.at(cut)?;
     advanced(
         production.advance(
@@ -654,7 +654,7 @@ fn advance_camera(
     frames: &mut Frames,
     production: &mut Production,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let pair = frames.pair(cut)?;
     camera::validate_step(&pair.prior.wram, &pair.current.wram)?;
     let input = camera::input(&pair.prior.wram)?;
@@ -674,7 +674,7 @@ fn advance_appearance(
     content: &appearance::Content,
     production: &mut Production,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let pair = frames.pair(cut)?;
     appearance::validate_step(&pair.prior.wram, &pair.current.wram)?;
     let input = appearance::input(&pair.prior.wram, content)?;
@@ -696,7 +696,7 @@ fn advance_departure(
     frames: &mut Frames,
     production: &mut Production,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let pair = frames.pair(cut)?;
     let timing = super::explosion::timing(&pair.prior, &pair.current)?;
     advanced(
@@ -761,11 +761,7 @@ fn station(production: &Production) -> Result<&data::assets::explosion::Station,
     }
 }
 
-fn explosion(
-    production: &Production,
-    output: &ProductionOutputs,
-    cut: u64,
-) -> Result<Vec<Observation>, Outcome> {
+fn explosion(production: &Production, output: &Bus, cut: u64) -> Result<Vec<Observation>, Outcome> {
     let Some(escape_departure::Output::Explosion(explosion)) = output.escape() else {
         return Err(data_failure(Some(cut), "recorded explosion scope"));
     };

@@ -1,6 +1,6 @@
 use super::super::{
-    Content, Production, ProductionContent, ProductionFault, ProductionRules, ProjectileContent,
-    ProjectileFrame, ProjectileOutputs, State, System, Unsupported,
+    Content, Production, ProductionFault, ProjectileContent, ProjectileFrame, ProjectileOutputs,
+    Rules, State, System, Unsupported,
 };
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
@@ -399,7 +399,7 @@ fn quiet_turn(
     production: &mut Production,
     input: &projectiles::UpdateInput,
     world: &QuietBeamWorld,
-) -> Result<super::super::ProductionOutputs, ProductionFault> {
+) -> Result<super::super::Bus, ProductionFault> {
     production.advance(
         Opportunity {
             input,
@@ -584,7 +584,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     use crate::production::intro_missile_scope;
 
     let content = intro_missile_content();
-    let rules = ProductionRules::default();
+    let rules = Rules::default();
     let start = one_missile_start();
     let mut production = admit_missiles(&start, content.clone(), rules.clone());
     let input = left_missile_input();
@@ -691,11 +691,7 @@ fn one_missile_start() -> State<OpeningMusicState> {
     }
 }
 
-fn admit_missiles(
-    start: &State<OpeningMusicState>,
-    content: Content,
-    rules: ProductionRules,
-) -> Production {
+fn admit_missiles(start: &State<OpeningMusicState>, content: Content, rules: Rules) -> Production {
     Production::admit(
         Box::new(start.clone()),
         types::set_of([System::Projectiles]),
@@ -727,8 +723,8 @@ fn assert_missile_spent(production: &Production) {
 
 struct ProjectileFixture {
     production: Production,
-    content: ProductionContent,
-    rules: ProductionRules,
+    content: Content,
+    rules: Rules,
 }
 
 fn admit(state: projectiles::State) -> ProjectileFixture {
@@ -736,7 +732,7 @@ fn admit(state: projectiles::State) -> ProjectileFixture {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(content()))),
         ..Content::default()
     };
-    let rules = ProductionRules::default();
+    let rules = Rules::default();
     ProjectileFixture {
         production: Production::admit(
             Box::new(State {

@@ -17,7 +17,7 @@ const fn offer(cue: CueId) -> EffectWork {
     EffectWork::Offer(EffectOffer::usual(cue))
 }
 
-fn busy(work: &[EffectWork]) -> crate::production::AdvanceInput<'_> {
+fn busy(work: &[EffectWork]) -> crate::production::FrameInput<'_> {
     AudioFrame {
         work,
         cadence: fixtures::busy_cadence(),
@@ -134,7 +134,7 @@ fn restore_requires_the_same_effect_bank_even_when_the_playback_graph_matches() 
         .unwrap(),
         ..graph
     };
-    let content = crate::production::ProductionContent {
+    let content = crate::production::Content {
         audio: Some(Box::new(super::Content::checked(extended, 1, 2).unwrap())),
         ..current
     };

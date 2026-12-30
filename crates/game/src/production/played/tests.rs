@@ -1298,7 +1298,7 @@ pub(super) fn set_station_head(
 
 #[test]
 fn the_played_checkpoint_restores_the_room_video_clock() {
-    use crate::production::{ProductionContent, System};
+    use crate::production::{Content, System};
     use crate::{ModeState, VideoState};
 
     let mut video = super::room_video::RoomVideo::default();
@@ -1313,7 +1313,7 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
     };
     let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
     let restored = crate::exact::checkpoint::restore_seed(
-        &ProductionContent::default(),
+        &Content::default(),
         &bytes,
         types::set_of([System::Scene]),
     )
@@ -1323,7 +1323,7 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
 
 #[test]
 fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
-    use crate::production::{ProductionContent, System};
+    use crate::production::{Content, System};
     use crate::{ModeState, VideoState};
     use render::light::{Level, ScreenLight};
 
@@ -1336,7 +1336,7 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
     };
     let restore = |bytes: &canonical::CheckpointBytes| {
         crate::exact::checkpoint::restore_seed(
-            &ProductionContent::default(),
+            &Content::default(),
             bytes,
             types::set_of([System::Scene]),
         )

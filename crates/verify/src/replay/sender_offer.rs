@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU8;
 use std::path::Path;
 
-use game::production::{AudioFrame, Production, ProductionOutputs, audio};
+use game::production::{AudioFrame, Bus, Production, audio};
 use serde::{Deserialize, Serialize};
 use sound::frame::{AudioFrameReport, EffectCadence, FrameCadence, TurnCount};
 use sound::{
@@ -646,7 +646,7 @@ pub(crate) fn advance(
     production: &mut Production,
     work: &[EffectWork],
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     production
         .advance(
             AudioFrame {

@@ -1,4 +1,4 @@
-use crate::production::{AdmissionFault, ProductionContent, ProductionRules};
+use crate::production::{AdmissionFault, Content, Rules};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -19,7 +19,7 @@ pub(crate) struct Identity {
 }
 
 impl ContentDigest {
-    pub(crate) fn of(content: &ProductionContent) -> Result<Self, AdmissionFault> {
+    pub(crate) fn of(content: &Content) -> Result<Self, AdmissionFault> {
         digest(CONTENT_DOMAIN, content)
             .map(Self)
             .map_err(|_| AdmissionFault::ContentEncoding)
@@ -27,7 +27,7 @@ impl ContentDigest {
 }
 
 impl RulesDigest {
-    pub(crate) fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
+    pub(crate) fn of(rules: &Rules) -> Result<Self, AdmissionFault> {
         digest(RULES_DOMAIN, rules)
             .map(Self)
             .map_err(|_| AdmissionFault::RulesEncoding)
@@ -35,10 +35,7 @@ impl RulesDigest {
 }
 
 impl Identity {
-    pub(crate) fn new(
-        content: &ProductionContent,
-        rules: &ProductionRules,
-    ) -> Result<Self, AdmissionFault> {
+    pub(crate) fn new(content: &Content, rules: &Rules) -> Result<Self, AdmissionFault> {
         Ok(Self {
             content: ContentDigest::of(content)?,
             rules: RulesDigest::of(rules)?,

@@ -3,7 +3,7 @@ use crate::replay::{played, result::Outcome};
 use game::production::flight_admission::RoomGoal;
 use game::production::flight_admission::{self, CheckpointContent};
 use game::production::played::flight::Stage;
-use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
+use game::production::{Production, RoomAdmission, Rules, SceneContent};
 use game::state::video::{NmiBatch, Video, VideoMemory};
 use render::{Colour, Palette, RowColours, SeenColours, TileColours, light::ScreenLight};
 
@@ -112,9 +112,9 @@ fn enter(
     let flight = Production::admit_scene_state(
         world,
         SceneContent::CeresFlight(Box::new(assets.clone())),
-        ProductionRules {
+        Rules {
             ceres_flight: Some(assets.rules()),
-            ..ProductionRules::default()
+            ..Rules::default()
         },
     )
     .unwrap();

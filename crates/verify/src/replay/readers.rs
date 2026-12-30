@@ -4,7 +4,7 @@ use super::{audio, data_failure, movement};
 use crate::cache::Cache;
 use crate::lock::Frame;
 use crate::replay::cache_failure;
-use game::production::{Production, ProductionOutputs, SceneOutputs};
+use game::production::{Bus, Production, SceneOutputs};
 
 pub(crate) enum InputReader {
     Blackout(CutTape<game::production::blackout::Cut>),
@@ -161,7 +161,7 @@ impl InputReader {
         &mut self,
         production: &mut Production,
         cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    ) -> Result<Bus, Outcome> {
         use game::production::SceneFrame;
         let mut scene = |frame: SceneFrame<'_>| {
             production
@@ -197,7 +197,7 @@ fn advance_movement(
     cache: &mut Cache,
     content: &super::ordinary::Content,
     cut: u64,
-) -> Result<ProductionOutputs, Outcome> {
+) -> Result<Bus, Outcome> {
     let Some(samus) = production.world().movement.as_ref() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
@@ -273,7 +273,7 @@ fn movement_actual(
 }
 
 pub(crate) struct Projection {
-    pub outputs: ProductionOutputs,
+    pub outputs: Bus,
     pub cut: u64,
 }
 
@@ -464,7 +464,7 @@ impl ActualReader {
 fn touchdown_turn(
     retained: &mut Option<Box<super::movement_touchdown::Outputs>>,
     production: &Production,
-    bus: ProductionOutputs,
+    bus: Bus,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let touchdown_outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
@@ -475,7 +475,7 @@ fn touchdown_turn(
 
 fn native_search_turn(
     retained: &mut Option<Box<player::movement::Outcome>>,
-    search_outputs: ProductionOutputs,
+    search_outputs: Bus,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let recorded_outputs = search_outputs
@@ -488,7 +488,7 @@ fn native_search_turn(
 
 fn movement_turn(
     production: &Production,
-    movement_outputs: ProductionOutputs,
+    movement_outputs: Bus,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let movement = movement_outputs

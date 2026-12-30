@@ -311,9 +311,9 @@ pub(crate) fn work(
     Ok(blackout::Cut {
         work,
         publication: if nmi.kind == NmiKind::Requested {
-            blackout::Publication::Publishes
+            blackout::PassagePublication::Publishes
         } else {
-            blackout::Publication::Held
+            blackout::PassagePublication::Held
         },
         standing: None,
     })

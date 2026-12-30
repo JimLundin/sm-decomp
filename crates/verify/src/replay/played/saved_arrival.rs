@@ -6,7 +6,7 @@ use crate::replay::{data_failure, result::Outcome};
 use game::production::played::{self, arrival::Readiness, front_end, passage};
 use game::production::saved_arrival::FirstCut;
 use game::production::{
-    Production, ProductionContent, ProductionRules, SceneContent, SceneFrame, SceneOutputs, System,
+    Content, Production, Rules, SceneContent, SceneFrame, SceneOutputs, System,
 };
 use game::state::video::Video;
 use game::{ModeState, State, VideoState};
@@ -460,7 +460,7 @@ fn boot(
             ..State::default()
         },
         types::set_of([System::Scene]),
-        ProductionContent {
+        Content {
             scene: Some(SceneContent::FrontEnd(Box::new(
                 front_end::CheckpointContent {
                     scenes: front_end::Content {
@@ -471,11 +471,11 @@ fn boot(
                     format: content.cartridge_format.clone(),
                 },
             ))),
-            ..ProductionContent::default()
+            ..Content::default()
         },
-        ProductionRules {
+        Rules {
             front_end: Some(front_end::Rules::REFERENCE),
-            ..ProductionRules::default()
+            ..Rules::default()
         },
     )
     .unwrap()

@@ -49,7 +49,7 @@ fn interrupted_setup(
     seed: &FrameRecord,
     pending: &FrameRecord,
     done: &FrameRecord,
-    starting_room: intro_rooms::Start,
+    starting_room: intro_rooms::RoomStart,
 ) -> Result<(), Outcome> {
     if super::played::intro::waiting_room(&seed.wram)? != Some(starting_room)
         || !is_finished(seed)
@@ -82,8 +82,8 @@ fn consecutive_video(
     }
 }
 
-fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::Start) -> Result<(), Outcome> {
-    if starting_room == intro_rooms::Start::Fight {
+fn latched_press(seed: &FrameRecord, starting_room: intro_rooms::RoomStart) -> Result<(), Outcome> {
+    if starting_room == intro_rooms::RoomStart::Fight {
         let latch = Controller::seeded(&seed.wram)?;
         let oracle_record::Pad(pad) = seed.pad;
         if is_polled(seed) && latch.held == pad && latch.pressed != 0 {
@@ -109,7 +109,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 fn admit_room(
     case: &Case,
     sources: &Sources,
-    starting_room: intro_rooms::Start,
+    starting_room: intro_rooms::RoomStart,
     records: &intro_sources::Segment,
 ) -> Result<AdmittedCase, Outcome> {
     let lock = super::read_lock(sources)?;
@@ -151,7 +151,7 @@ fn qualified_opening(
     seed: &FrameRecord,
     pending: &FrameRecord,
     done: &FrameRecord,
-    starting_room: intro_rooms::Start,
+    starting_room: intro_rooms::RoomStart,
 ) -> Result<(), Outcome> {
     interrupted_setup(seed, pending, done, starting_room)?;
     consecutive_video(seed, pending, done)?;
@@ -197,7 +197,7 @@ fn room_production(
 fn opportunity(
     previous: &[u8],
     pending: &FrameRecord,
-    starting_room: intro_rooms::Start,
+    starting_room: intro_rooms::RoomStart,
     origin: u64,
 ) -> Result<intro_rooms::Opportunity, Outcome> {
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
@@ -818,15 +818,15 @@ pub(crate) fn fight_visibility(wram: &[u8]) -> Result<FightVisibility, Outcome> 
 
 fn native_room_fields(
     wram: &[u8],
-    native: intro_rooms::Start,
+    native: intro_rooms::RoomStart,
     initial: Observation,
 ) -> Result<Vec<Observation>, Outcome> {
     let quantity = Observation::quantity;
     let width = word(wram, source::ROOM_BLOCK_WIDTH)?;
     let height = word(wram, source::ROOM_BLOCK_HEIGHT)?;
     let populated_rows = match native {
-        intro_rooms::Start::Discovery => 12,
-        intro_rooms::Start::Fight => 14,
+        intro_rooms::RoomStart::Discovery => 12,
+        intro_rooms::RoomStart::Fight => 14,
     };
     let length = usize::from(width)
         .saturating_mul(populated_rows)
@@ -849,7 +849,7 @@ fn native_room_fields(
 
 fn played_room_fields(
     content: &intro_rooms::Content,
-    active: intro_rooms::Start,
+    active: intro_rooms::RoomStart,
     initial: Observation,
 ) -> Vec<Observation> {
     let quantity = Observation::quantity;
@@ -870,12 +870,12 @@ fn played_room_fields(
 }
 
 pub(crate) fn populated(
-    room: Option<intro_rooms::Start>,
+    room: Option<intro_rooms::RoomStart>,
     content: &intro_rooms::Content,
     wram: &[u8],
-    native_room: Option<intro_rooms::Start>,
+    native_room: Option<intro_rooms::RoomStart>,
 ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-    let visibility = |start: Option<intro_rooms::Start>| match start {
+    let visibility = |start: Option<intro_rooms::RoomStart>| match start {
         Some(_) => FightVisibility::InFront,
         None => FightVisibility::Hidden,
     };

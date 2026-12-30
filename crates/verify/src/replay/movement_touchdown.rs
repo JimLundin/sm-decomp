@@ -2,7 +2,7 @@ use flow::modes::OpeningMusicState;
 use std::{collections::VecDeque, path::PathBuf};
 
 use game::production::{
-    Bus, Content, MovementFrame, MovementInputs, Production, ProductionOutputs, Rules, System,
+    Bus, Content, MovementFrame, MovementInputs, Production, Rules, System,
     movement_touchdown::{Input, Publications},
     world::MovementWorld,
 };
@@ -187,11 +187,7 @@ pub(crate) struct Inputs {
 }
 
 impl Inputs {
-    pub(crate) fn advance(
-        &self,
-        owner: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    pub(crate) fn advance(&self, owner: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         if cut == self.cut {
             owner
                 .advance(

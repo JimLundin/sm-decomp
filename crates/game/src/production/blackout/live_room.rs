@@ -1,6 +1,7 @@
 use super::{
     BlackoutCut, BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud,
-    OrdinaryHudInputs, Owners, Publication, Reach, RoomWork, State, TimerCentiseconds, WorkPass,
+    OrdinaryHudInputs, Owners, PassagePublication, Reach, RoomWork, State, TimerCentiseconds,
+    WorkPass,
 };
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::save_snapshot::SaveLocation;
@@ -32,7 +33,7 @@ pub enum Blank {
 pub struct RoomCut {
     pub finished_before_work: FinishedPasses,
     pub status_before_work: StatusBarFrames,
-    pub publication: Publication,
+    pub publication: PassagePublication,
     pub display: played::RoomDisplay,
 }
 

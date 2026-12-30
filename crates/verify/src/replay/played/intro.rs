@@ -111,11 +111,11 @@ pub(crate) fn intro_mode(
 
 pub(crate) fn waiting_room(
     wram: &[u8],
-) -> Result<Option<game::production::played::intro_rooms::Start>, Outcome> {
-    use game::production::played::intro_rooms::Start;
+) -> Result<Option<game::production::played::intro_rooms::RoomStart>, Outcome> {
+    use game::production::played::intro_rooms::RoomStart;
     Ok(match active_script(wram)?.and_then(script_stage) {
-        Some(IntroStage::PageOneWaits) => Some(Start::Fight),
-        Some(IntroStage::PageTwoWaits) => Some(Start::Discovery),
+        Some(IntroStage::PageOneWaits) => Some(RoomStart::Fight),
+        Some(IntroStage::PageTwoWaits) => Some(RoomStart::Discovery),
         _ => None,
     })
 }
@@ -923,9 +923,9 @@ impl Run {
 
     fn advance_restored(
         &mut self,
-        selected: production::AdvanceInput<'_>,
+        selected: production::FrameInput<'_>,
         cut: u64,
-    ) -> Result<production::ProductionOutputs, Outcome> {
+    ) -> Result<production::Bus, Outcome> {
         let checkpoint = self
             .selected
             .save()

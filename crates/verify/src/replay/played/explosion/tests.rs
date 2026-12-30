@@ -185,7 +185,7 @@ fn check_replayed(
     mut restored: game::production::Production,
     live: &game::production::Production,
     input: &game::production::played::departure::Input,
-    output: &game::production::ProductionOutputs,
+    output: &game::production::Bus,
 ) {
     let replayed = restored
         .advance(game::production::SceneFrame::Departure(input).into())
@@ -326,7 +326,7 @@ pub(super) fn check_publication_rollback(
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
-    use game::production::blackout::Publication;
+    use game::production::blackout::PassagePublication;
     use game::production::played::departure::Input;
 
     let Input::Shaft { work, .. } = input else {
@@ -335,7 +335,7 @@ pub(super) fn check_publication_rollback(
             "shaft publication input",
         ));
     };
-    assert_eq!(work.publication, Publication::Publishes);
+    assert_eq!(work.publication, PassagePublication::Publishes);
     let assets = publication_assets(live, cut)?;
     let fail = |_| super::Outcome::CheckpointFailure { cut };
     let saved = live.save().map_err(fail)?;
@@ -439,7 +439,7 @@ fn check_retried_publication(
     mut retried: game::production::Production,
     input: &game::production::played::departure::Input,
     cut: u64,
-) -> Result<game::production::ProductionOutputs, super::Outcome> {
+) -> Result<game::production::Bus, super::Outcome> {
     use game::production::{Production, Rules, SceneFrame};
 
     let fail = |_| super::Outcome::CheckpointFailure { cut };

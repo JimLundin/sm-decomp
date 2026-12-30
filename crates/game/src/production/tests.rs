@@ -1,7 +1,6 @@
 use super::{
-    AdmissionFault, AdvanceInput, Content, FrameInput, MovementContent, MovementFrame,
-    MovementInputs, Production, ProductionContent, ProductionFault, ProductionRules, Rules, State,
-    System, Unsupported, movement, played, world,
+    AdmissionFault, Content, FrameInput, MovementContent, MovementFrame, MovementInputs,
+    Production, ProductionFault, Rules, State, System, Unsupported, movement, played, world,
 };
 use data::assets::samus::PoseContent;
 use flow::modes::OpeningMusicState;
@@ -68,8 +67,8 @@ impl crate::ModeState<OpeningMusicState> {
 
 pub(crate) struct MovementFixture {
     pub(crate) production: Production,
-    pub(crate) content: ProductionContent,
-    pub(crate) rules: ProductionRules,
+    pub(crate) content: Content,
+    pub(crate) rules: Rules,
 }
 
 pub(crate) fn movement() -> MovementFixture {
@@ -77,7 +76,7 @@ pub(crate) fn movement() -> MovementFixture {
         movement: Some(Box::new(movement_content(Wrapping(5)))),
         ..Content::default()
     };
-    let rules = ProductionRules::default();
+    let rules = Rules::default();
     let production = admit_movement(fixtures::samus(), content.clone(), rules.clone()).unwrap();
     MovementFixture {
         production,
@@ -122,7 +121,7 @@ fn admit_movement(
 pub(super) fn movement_frame(
     inputs: MovementInputs,
     world: &world::MovementWorld,
-) -> AdvanceInput<'_> {
+) -> FrameInput<'_> {
     MovementFrame { inputs, world }.into()
 }
 
@@ -424,7 +423,7 @@ fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     assert_eq!(saved.selection, selection);
 }
 
-fn pressed_frame(button: types::Buttons, world: &world::MovementWorld) -> AdvanceInput<'_> {
+fn pressed_frame(button: types::Buttons, world: &world::MovementWorld) -> FrameInput<'_> {
     movement_frame(
         MovementInputs {
             pad: button,

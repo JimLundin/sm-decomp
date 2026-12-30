@@ -214,16 +214,16 @@ fn restored_production(
     art: Scene,
     rules: crate::production::flight_admission::Rules,
 ) -> crate::production::Production {
-    use crate::production::{ProductionContent, ProductionRules, SceneContent};
-    let content = ProductionContent {
+    use crate::production::{Content, Rules, SceneContent};
+    let content = Content {
         scene: Some(SceneContent::CeresFlight(Box::new(checkpoint_content(
             art, rules,
         )))),
-        ..ProductionContent::default()
+        ..Content::default()
     };
-    let production_rules = ProductionRules {
+    let production_rules = Rules {
         ceres_flight: Some(rules),
-        ..ProductionRules::default()
+        ..Rules::default()
     };
     crate::production::Production::restore(saved, content, production_rules).unwrap()
 }

@@ -47,11 +47,6 @@ pub use systems::{
     SceneFrame, SceneOutputs, Selection, System,
 };
 
-pub use systems::{
-    Bus as ProductionOutputs, Content as ProductionContent, FrameInput as AdvanceInput,
-    Rules as ProductionRules,
-};
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
     FrontEnd(played::front_end::Fault),
@@ -264,7 +259,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn content(&self) -> &ProductionContent {
+    pub fn content(&self) -> &Content {
         &self.context.content
     }
 
@@ -284,8 +279,8 @@ impl Production {
 
     pub fn restore(
         saved: &SavedProduction,
-        content: ProductionContent,
-        rules: ProductionRules,
+        content: Content,
+        rules: Rules,
     ) -> Result<Self, AdmissionFault> {
         saved.identity.check_content(ContentDigest::of(&content)?)?;
         saved.identity.check_rules(RulesDigest::of(&rules)?)?;
@@ -317,8 +312,8 @@ impl Production {
 
     fn restore_state(
         saved: &SavedProduction,
-        content: &ProductionContent,
-        rules: &ProductionRules,
+        content: &Content,
+        rules: &Rules,
     ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
         let seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
         systems::validate(&seed, saved.selection, content, rules)?;

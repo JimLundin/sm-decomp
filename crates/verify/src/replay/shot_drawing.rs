@@ -221,7 +221,7 @@ impl InputCut {
         wram: &[u8],
         content: &weapons::Content,
         production: &mut game::production::Production,
-    ) -> Result<game::production::ProductionOutputs, Outcome> {
+    ) -> Result<game::production::Bus, Outcome> {
         let input = self.ordinary(wram, content)?;
         if self.scoped_insertion_cursor_bytes.is_multiple_of(4) {
             self.advance_drawn(&input, production)
@@ -234,7 +234,7 @@ impl InputCut {
         &self,
         input: &weapons::Input,
         production: &mut game::production::Production,
-    ) -> Result<game::production::ProductionOutputs, Outcome> {
+    ) -> Result<game::production::Bus, Outcome> {
         let cut = self.cut;
         let [x, y] = self.draw_camera;
         let batch = NmiBatch {

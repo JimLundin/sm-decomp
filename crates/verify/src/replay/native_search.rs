@@ -6,7 +6,7 @@ use super::{
     result::Outcome,
 };
 use crate::{lock::Sha256, source};
-use game::production::{MovementFrame, Production, ProductionFault, ProductionOutputs};
+use game::production::{Bus, MovementFrame, Production, ProductionFault};
 use player::movement::{Refused, Unmoved};
 use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -189,11 +189,7 @@ fn images(root: &Path, pins: &str) -> Result<Images, Outcome> {
 }
 
 impl Inputs {
-    pub(crate) fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         if cut == self.video_frame {
             self.advance_scheduled(production, cut)
         } else {
@@ -204,11 +200,7 @@ impl Inputs {
         }
     }
 
-    fn advance_scheduled(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    fn advance_scheduled(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         let Some(state) = production.world().movement.as_ref() else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };

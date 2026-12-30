@@ -1,4 +1,4 @@
-use super::{Actors, ActorsContent, FrameClock, PlayingIntro, Screen, Screens, State};
+use super::{Actors, ActorsContent, PlayingIntro, Screen, Screens, State, frame};
 use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Rules};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
@@ -20,7 +20,7 @@ pub struct Continuation<Opening> {
 pub struct Machine<'a> {
     pub video: &'a mut Video,
     pub cartridge: &'a mut Cartridge,
-    pub clock: &'a mut Option<FrameClock>,
+    pub clock: &'a mut Option<frame::State>,
 }
 
 #[derive(Clone, Copy)]
@@ -60,7 +60,7 @@ impl Continuation<SavedOpeningMusic> {
 }
 
 impl Continuation<OpeningMusicState> {
-    pub(in crate::production) const fn has_clock(&self, clock: Option<FrameClock>) -> bool {
+    pub(in crate::production) const fn has_clock(&self, clock: Option<frame::State>) -> bool {
         matches!(self.state, State::Screens(_)) == clock.is_some()
     }
 

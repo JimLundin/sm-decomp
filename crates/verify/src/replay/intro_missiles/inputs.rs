@@ -1,7 +1,7 @@
 use super::{data_failure, word};
 use crate::replay::{played::platform::is_finished, readers::CutTape, result::Outcome, weapons};
 use game::production::{
-    Production, ProductionOutputs,
+    Bus, Production,
     intro_missile_scope::{Input, Presentation, Turn},
     played::intro_missiles::Content,
     weapons::QuietBeamWorld,
@@ -233,11 +233,7 @@ impl Inputs {
         }
     }
 
-    pub(crate) fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         let input = self.tape.at(cut)?;
         let contact = |candidates: &[projectiles::MissileCandidate]| {
             let work = input.work.as_ref()?;

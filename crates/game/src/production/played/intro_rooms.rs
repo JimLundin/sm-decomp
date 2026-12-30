@@ -11,7 +11,7 @@ use player::appearance::Figure;
 use player::intro_turns::{ControlTurn, IntroTurnsState};
 use player::pose::{Body, Pose};
 use rooms::intro_rooms::RoomCue;
-pub use rooms::intro_rooms::state::RoomStart as Start;
+pub use rooms::intro_rooms::state::RoomStart;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use rooms::loader::{FlashbackLoad, FlashbackRooms, LoaderContent};
 use scenes::playback::ScenePhase;
@@ -75,7 +75,7 @@ impl Content {
         }
     }
 
-    fn open(&self, start: Start, actor: &mut IntroActor) -> Result<MovementWorld, Fault> {
+    fn open(&self, start: RoomStart, actor: &mut IntroActor) -> Result<MovementWorld, Fault> {
         let opened = FlashbackLoad::new(start)
             .turn(&self.opened, actor)
             .ok_or(Fault::Order)?;
@@ -247,8 +247,8 @@ struct Room {
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
-    Pending(Start),
-    Played(Start),
+    Pending(RoomStart),
+    Played(RoomStart),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,7 +274,7 @@ impl<Shots> State<Shots> {
     }
 
     #[must_use]
-    pub const fn active(&self) -> Option<Start> {
+    pub const fn active(&self) -> Option<RoomStart> {
         self.room.active()
     }
 
@@ -283,7 +283,7 @@ impl<Shots> State<Shots> {
         matches!(self.room.phase, Some(Phase::Pending(_)))
     }
 
-    fn admits(&self, start: Start) -> Result<(), Fault> {
+    fn admits(&self, start: RoomStart) -> Result<(), Fault> {
         if self.is_pending() || self.active() == Some(start) {
             Err(Fault::Order)
         } else {
@@ -297,7 +297,7 @@ impl<Shots> State<Shots> {
 
     pub fn start(
         &mut self,
-        start: Start,
+        start: RoomStart,
         content: &Content,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
@@ -477,16 +477,16 @@ pub struct Scoped {
 }
 
 impl Room {
-    fn opened(&mut self, movement_world_cache: MovementWorld, start: Start) {
+    fn opened(&mut self, movement_world_cache: MovementWorld, start: RoomStart) {
         self.movement_world_cache = Some(movement_world_cache);
         self.phase = Some(Phase::Pending(start));
     }
 
-    const fn played(&mut self, active: Start) {
+    const fn played(&mut self, active: RoomStart) {
         self.phase = Some(Phase::Played(active));
     }
 
-    const fn active(&self) -> Option<Start> {
+    const fn active(&self) -> Option<RoomStart> {
         match self.phase {
             Some(Phase::Pending(room) | Phase::Played(room)) => Some(room),
             None => None,
@@ -517,7 +517,7 @@ pub struct ScopedRules {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Opportunity {
-    pub start: Option<Start>,
+    pub start: Option<RoomStart>,
     pub cut: scenes::cut::CutEnd,
     pub pad: DemoPad,
     pub phase: ScenePhase,

@@ -60,7 +60,7 @@ impl DiscoveryRoom {
     ) -> Result<Self, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         room.start(
-            intro_rooms::Start::Discovery,
+            intro_rooms::RoomStart::Discovery,
             &content.room.rooms,
             &content.room.appearance,
         )

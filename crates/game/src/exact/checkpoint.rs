@@ -1,11 +1,11 @@
-use crate::production::{AdmissionFault, ProductionContent, SceneContent, Selection, System};
+use crate::production::{AdmissionFault, Content, SceneContent, Selection, System};
 use crate::{IntroState, ModeState, State};
 use canonical::CheckpointBytes;
 use flow::modes::OpeningMusicState;
 use flow::modes::SavedOpeningMusic;
 
 pub(crate) fn restore_seed(
-    content: &ProductionContent,
+    content: &Content,
     state: &CheckpointBytes,
     selection: Selection,
 ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
@@ -46,7 +46,7 @@ pub(crate) fn save_world(
 
 fn restore_music(
     world: State<SavedOpeningMusic>,
-    content: &ProductionContent,
+    content: &Content,
 ) -> Result<State<OpeningMusicState>, AdmissionFault> {
     let State {
         movement,

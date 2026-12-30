@@ -1,4 +1,4 @@
-use super::played::frame::State as Clock;
+use super::played::frame;
 use super::played::front_end::Cartridge;
 use super::played::save_snapshot::SaveLocation;
 pub(crate) mod body;
@@ -66,7 +66,7 @@ pub struct State {
 pub struct Machine {
     pub video: Video,
     pub cartridge: Cartridge,
-    pub clock: Clock,
+    pub clock: frame::State,
 }
 
 impl Machine {
@@ -86,7 +86,7 @@ pub struct MachineView<'a> {
 pub struct MachineWork<'a> {
     pub video: &'a mut Video,
     pub cartridge: &'a mut Cartridge,
-    pub clock: &'a mut Clock,
+    pub clock: &'a mut frame::State,
 }
 
 pub struct Supplied<'a> {
@@ -108,12 +108,12 @@ pub enum ElevatorArrival {
     Reached,
 }
 
-pub use rooms::doors::PassagePublication as Publication;
+pub use rooms::doors::PassagePublication;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
     pub work: Work,
-    pub publication: Publication,
+    pub publication: PassagePublication,
     pub standing: Option<StandingFrame>,
 }
 
@@ -267,7 +267,7 @@ struct Step<'a> {
     state: &'a mut State,
     video: &'a mut Video,
     cartridge: &'a mut Cartridge,
-    clock: Clock,
+    clock: frame::State,
 }
 
 fn escape_capture(run: &RunSnapshot, energy: types::WholeEnergy) -> RunSnapshot {
@@ -402,7 +402,7 @@ impl Step<'_> {
         let mut counts = counts(self.clock);
         let requests = scenes::blackout::advance(&mut self.state.owners.scene, &mut counts, part);
         let StatusBarFrames(status_bar_frames) = counts.status_bar_frames;
-        self.clock = Clock {
+        self.clock = frame::State {
             finished_frames: counts.finished.completed(),
             count: ::hud::FrameCount(status_bar_frames),
             random: self.clock.random,
@@ -595,11 +595,11 @@ struct PublishedVideo {
 }
 
 const fn counts(
-    Clock {
+    frame::State {
         count: ::hud::FrameCount(count),
         finished_frames,
         ..
-    }: Clock,
+    }: frame::State,
 ) -> Counts {
     Counts {
         finished: FinishedPasses(finished_frames),
