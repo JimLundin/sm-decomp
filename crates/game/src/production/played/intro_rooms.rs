@@ -117,14 +117,18 @@ const fn room_actor(
 }
 
 impl<Shots> Actor<Shots> {
-    fn record_demo_turn(&mut self, her: &player::PlayerReport, pad: DemoPad) {
+    fn record_demo_turn(&mut self, report: &player::PlayerReport, pad: DemoPad) {
         self.turns.resolve_choice(
-            her.outcome
+            report
+                .outcome
                 .as_ref()
                 .and_then(|outcome| outcome.recorded_choice),
         );
-        self.samus
-            .played(her.samus, her, player::movement::JumpButton::of(pad.held));
+        self.samus.played(
+            report.samus,
+            report,
+            player::movement::JumpButton::of(pad.held),
+        );
         self.carry.hold_demo(pad);
     }
     const fn room_actor(&self) -> IntroActor {
