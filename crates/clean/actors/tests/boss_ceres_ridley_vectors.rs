@@ -111,7 +111,7 @@ use actors::slots::Slot;
 use actors::vent::VentTurn;
 use actors::vent::program::{VentPicture, VentPrograms};
 use actors::vent::puff::{PuffFigure, VentFacing};
-use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, VentSetup, run_vents};
+use actors::vent::{FirstPuffWait, RanVents, Vent, VentContent, VentPhase, VentSetup, run_vents};
 use actors::warning::WarningTurnMode;
 use actors::warning::state::{WarningGlow, WarningState};
 use enum_map::{Enum, EnumMap};
@@ -2159,7 +2159,7 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         (&None, None),
         "a run's vents carry their own counts, so none is drawn from a random number"
     );
-    let mut vents: Vec<Vent> = vector
+    let vents: Vec<Vent> = vector
         .vents
         .as_ref()
         .expect("a run names the room's vents")
@@ -2167,8 +2167,8 @@ fn running_steam(vector: &Vector, content: &VentContent) -> SteamStep {
         .map(|row| vent(row, &content.programs))
         .collect();
     let camera = point(vector.camera.expect("a run names the camera"));
-    let hit = run_vents(
-        &mut vents,
+    let RanVents { vents, hit } = run_vents(
+        vents,
         camera,
         vector.hitter_her().as_ref(),
         VentSetup {

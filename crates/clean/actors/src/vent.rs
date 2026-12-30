@@ -378,16 +378,22 @@ fn projected_vent_offset(anchor: Pair<Px>, view: ShaftView) -> VentDrawOffset {
     })
 }
 
+pub struct RanVents {
+    pub vents: Vec<Vent>,
+    pub hit: Option<Hit>,
+}
+
+#[must_use]
 pub fn run_vents(
-    vents: &mut [Vent],
+    mut vents: Vec<Vent>,
     camera: Pair<Px>,
     her: Option<&Her>,
     setup: VentSetup,
-) -> Option<Hit> {
+) -> RanVents {
     let mut remaining = vents.iter_mut();
-    let first_hit = remaining.find_map(|vent| vent.run(camera, her, setup));
+    let hit = remaining.find_map(|vent| vent.run(camera, her, setup));
     for vent in remaining {
         let _ = vent.run(camera, None, setup);
     }
-    first_hit
+    RanVents { vents, hit }
 }
