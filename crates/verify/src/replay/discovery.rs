@@ -420,13 +420,13 @@ pub(crate) struct PlayedWitness<'bank> {
 }
 
 #[cfg(test)]
-impl<'bank> PlayedWitness<'bank> {
+impl PlayedWitness<'_> {
     pub(crate) fn new(
         scene: Discovery,
-        bank: &'bank sound::EffectBank,
+        bank: &sound::EffectBank,
         caret_figure: render::sprite::SpriteFigure,
-    ) -> Self {
-        Self {
+    ) -> PlayedWitness<'_> {
+        PlayedWitness {
             native: observations::Native::default(),
             scene,
             bank,

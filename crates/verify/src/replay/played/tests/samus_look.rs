@@ -416,7 +416,7 @@ fn compare_look<'a>(
         .expect("body span in the recorded cut");
     assert_eq!(base.view()?.state.samus.held().body_look(), look(CROUCHING));
     assert!(
-        vram(video(base)?) == samus_tiles(&turn.current.vram),
+        vram(base.video()?) == samus_tiles(&turn.current.vram),
         "recorded Samus VRAM at cut {LOOK_CUT}"
     );
 
@@ -564,11 +564,11 @@ fn check_oam(
         "replacement pending Samus OAM span at cut {LOOK_CUT}"
     );
     assert!(
-        expected_pieces == pieces(&video(pending)?.batch.oam, span.clone()),
+        expected_pieces == pieces(&pending.video()?.batch.oam, span.clone()),
         "replacement pending Samus OAM at cut {LOOK_CUT}"
     );
     assert!(
-        expected_pieces == pieces(&video(mounted)?.memory.oam, span),
+        expected_pieces == pieces(&mounted.video()?.memory.oam, span),
         "replacement published Samus OAM at cut {LOOK_CUT}"
     );
     Ok(())
@@ -638,7 +638,7 @@ fn check_pending_upload(
     );
     assert_ne!(
         pending.batch.samus_tiles,
-        video(plain_pending)?.batch.samus_tiles
+        plain_pending.video()?.batch.samus_tiles
     );
     Ok(())
 }
@@ -653,9 +653,9 @@ fn check_vram(
     }: &PendingLook<&Run>,
 ) -> Result<(), Outcome> {
     let expected_upload = standing_upload(base);
-    let pending = video(mounted_pending)?;
+    let pending = mounted_pending.video()?;
     check_pending_upload(pending, plain_pending, expected_upload)?;
-    let live_before = video(origin)?;
+    let live_before = origin.video()?;
     assert!(
         pending.memory.oam == live_before.memory.oam && vram(pending) == vram(live_before),
         "the held cut published Samus art"
@@ -663,10 +663,10 @@ fn check_vram(
 
     let expected = uploaded_video(live_before, expected_upload, base);
     assert!(
-        vram(&expected).ne(vram(video(base)?)),
+        vram(&expected).ne(vram(base.video()?)),
         "the replacement must change Samus tiles"
     );
-    let published = video(mounted)?;
+    let published = mounted.video()?;
     assert!(
         vram(published) == vram(&expected),
         "replacement published Samus VRAM at cut {LOOK_CUT}"
@@ -701,8 +701,8 @@ fn continue_pending(look: &mut PendingLook<Run>, turn: &Turn) -> Result<(), Outc
         turn.cut
     );
     same_gameplay(plain, mounted, turn.cut);
-    let plain_video = video(plain)?;
-    let mounted_video = video(mounted)?;
+    let plain_video = plain.video()?;
+    let mounted_video = mounted.video()?;
     assert!(
         plain_video.memory.oam == mounted_video.memory.oam
             && vram(plain_video) == vram(mounted_video),
@@ -720,8 +720,10 @@ fn look(figure: &str) -> BodyLook {
     }
 }
 
-fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
-    Ok(&run.view()?.video.video)
+impl Run<'_> {
+    fn video(&self) -> Result<&Video, Outcome> {
+        Ok(&self.view()?.video.video)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]

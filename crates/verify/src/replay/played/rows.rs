@@ -43,15 +43,15 @@ struct Chain<'a> {
     reached: Vec<ReachedRow>,
 }
 
-impl<'a> Chain<'a> {
-    fn new(lock: &'a Lock, root: &'a Path, row: &str) -> Result<Self, Outcome> {
+impl Chain<'_> {
+    fn new<'a>(lock: &'a Lock, root: &'a Path, row: &str) -> Result<Chain<'a>, Outcome> {
         let id = RowId(row.to_owned());
         let index = lock
             .rows
             .iter()
             .position(|candidate| candidate.id == id)
             .ok_or_else(|| data_failure(None, "played lock row"))?;
-        Ok(Self {
+        Ok(Chain {
             lock,
             root,
             seeds: seeds::Seeds::new(root),
@@ -321,7 +321,7 @@ fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
     }
 }
 
-impl<'a> Rows<'a> {
+impl Rows<'_> {
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
         admit_once(&mut self.borrowed, borrowed);
         admit_once(&mut self.masked, masked);
@@ -348,13 +348,13 @@ impl<'a> Rows<'a> {
         }
     }
 
-    pub(crate) fn open(
+    pub(crate) fn open<'a>(
         lock: &'a Lock,
         root: &'a Path,
         cache: &Path,
         row: &str,
-    ) -> Result<Self, Outcome> {
-        Ok(Self {
+    ) -> Result<Rows<'a>, Outcome> {
+        Ok(Rows {
             chain: Chain::new(lock, root, row)?,
             cache: cache.to_path_buf(),
             opened: Vec::new(),
@@ -368,6 +368,18 @@ impl<'a> Rows<'a> {
             clock_cuts: Vec::new(),
             #[cfg(test)]
             samples: BTreeMap::new(),
+        })
+    }
+
+    pub(crate) fn scheduled<'a>(
+        lock: &'a Lock,
+        root: &'a Path,
+        cache: &Path,
+        schedule: &'a Schedule,
+    ) -> Result<Rows<'a>, Outcome> {
+        Ok(Rows {
+            lag_schedule: Some(schedule),
+            ..Rows::open(lock, root, cache, super::lag_schedule::ROW)?
         })
     }
 
@@ -399,10 +411,6 @@ impl<'a> Rows<'a> {
     #[cfg(test)]
     pub(super) const fn checkpoints_checked(&self) -> Option<u64> {
         self.checkpoint_next
-    }
-
-    pub(super) const fn use_lag_schedule(&mut self, schedule: &'a Schedule) {
-        self.lag_schedule = Some(schedule);
     }
 
     pub(super) fn collect_lag_work(&mut self) {

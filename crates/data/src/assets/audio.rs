@@ -1,7 +1,7 @@
 use serde::Deserializer;
-use serde::de::{Error as _, MapAccess, Visitor};
+use serde::de::{MapAccess, Visitor};
 use std::collections::BTreeMap;
-use std::collections::btree_map::Entry;
+use std::collections::btree_map::{Entry, VacantEntry};
 use std::fmt;
 
 pub use sound::audio::{
@@ -137,16 +137,13 @@ pub struct SampleSource {
 
 pub type CueAliases = BTreeMap<String, CueAlias>;
 
-fn add_alias<'de, A: MapAccess<'de>>(
-    aliases: &mut CueAliases,
-    name: String,
-    map: &mut A,
-) -> Result<(), A::Error> {
-    let Entry::Vacant(slot) = aliases.entry(name) else {
-        return Err(A::Error::custom("duplicate cue alias name"));
-    };
-    let _ = slot.insert(map.next_value()?);
-    Ok(())
+fn unused_alias<E: serde::de::Error>(
+    entry: Entry<'_, String, CueAlias>,
+) -> Result<VacantEntry<'_, String, CueAlias>, E> {
+    match entry {
+        Entry::Vacant(slot) => Ok(slot),
+        Entry::Occupied(_) => Err(E::custom("duplicate cue alias name")),
+    }
 }
 
 struct Aliases;
@@ -161,7 +158,7 @@ impl<'de> Visitor<'de> for Aliases {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut aliases = CueAliases::new();
         while let Some(name) = map.next_key::<String>()? {
-            add_alias(&mut aliases, name, &mut map)?;
+            let _ = unused_alias::<A::Error>(aliases.entry(name))?.insert(map.next_value()?);
         }
         Ok(aliases)
     }

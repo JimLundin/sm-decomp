@@ -105,29 +105,26 @@ fn play_from_boot(
     let super::ordinary::WithIntro { content, intro } = super::ordinary::Content::with_intro(rom)?;
     let run = Run::begin(&content, intro, rows, &report_seed.row)?;
     match compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
-        Ok(()) => play_cuts(rows, Booted { run, previous }, report_seed, end),
+        Ok(()) => {
+            let start = Played {
+                run,
+                previous,
+                held: 0,
+                mode: front_end::Mode::PowerOn,
+            };
+            play_cuts(rows, start, report_seed, end)
+        }
         Err(outcome) => Ok(rows.report(report_seed, 0, Stop::At(outcome))),
     }
 }
 
-struct Booted<'a> {
-    run: Run<'a>,
-    previous: FrameRecord,
-}
-
 fn play_cuts(
     rows: &mut Rows,
-    Booted { run, previous }: Booted,
+    start: Played,
     report_seed: ReportSeed,
     end: u64,
 ) -> Result<Report, Outcome> {
-    let start = Played {
-        run,
-        previous,
-        held: 0,
-        mode: front_end::Mode::PowerOn,
-    };
-    let flow = (1..=end).try_fold(start, |played, cut| next_cut(rows, played, cut, end));
+    let flow = (1..=end).try_fold(start, |played, cut| played.next(rows, cut, end));
     let Ended { held, stop } = match flow {
         ControlFlow::Continue(played) => Ended {
             held: played.held,
@@ -156,87 +153,131 @@ struct CutOf {
     end: u64,
 }
 
-struct Stepped<'a> {
-    run: Run<'a>,
-    current: FrameRecord,
+struct Step {
     boundary: Boundary,
     turn: TurnResult,
-    held: u64,
-    mode: front_end::Mode,
 }
 
-struct Flying<'a> {
-    run: Run<'a>,
+struct Owned {
+    boundary: Boundary,
+    turn: TurnResult,
+    expected: front_end::Mode,
+}
+
+impl Played<'_> {
+    fn next(
+        self,
+        rows: &mut Rows,
+        cut: u64,
+        end: u64,
+    ) -> ControlFlow<Result<Ended, Outcome>, Self> {
+        match self.cut(rows, CutOf { cut, end }) {
+            Ok(next) => next.map_break(Ok),
+            Err(outcome) => ControlFlow::Break(Err(outcome)),
+        }
+    }
+
+    fn cut(self, rows: &mut Rows, at: CutOf) -> Result<ControlFlow<Ended, Self>, Outcome> {
+        let Self {
+            mut run,
+            previous,
+            held,
+            mode,
+        } = self;
+        let CutOf { cut, .. } = at;
+        let current = rows.joined(cut, &previous)?;
+        let boundary = run.boundary()?;
+        match boundary {
+            Boundary::Boot(_) => rows.admit(BOOT, &[]),
+            Boundary::Menu => rows.admit(MENU, &[]),
+            Boundary::Intro(..) => rows.admit(&[INTRO], MASKED),
+        }
+        let observed = ObservedCut::new(&previous, &current, cut);
+        match run.step(observed, rows.checkpoint_before(cut)) {
+            Ok(turn) => {
+                let stepped = Self {
+                    run,
+                    previous: current,
+                    held,
+                    mode,
+                };
+                stepped.stepped(rows, Step { boundary, turn }, at)
+            }
+            Err(outcome) => Ok(ControlFlow::Break(Ended {
+                held,
+                stop: Stop::At(outcome),
+            })),
+        }
+    }
+
+    fn stepped(
+        self,
+        rows: &mut Rows,
+        step: Step,
+        at: CutOf,
+    ) -> Result<ControlFlow<Ended, Self>, Outcome> {
+        let CutOf { cut, .. } = at;
+        rows.lag_work(cut, &self.previous, step.turn.work);
+        let expected = screens::expected_mode(&self.previous.wram, self.mode)
+            .map_err(|outcome| super::at(cut, outcome))?;
+        match owner_difference(&self.run.production, expected, step.turn.owner) {
+            Some(field) => Ok(ControlFlow::Break(Ended {
+                held: self.held,
+                stop: Stop::At(Outcome::Difference { cut, field }),
+            })),
+            None => {
+                let owned = Owned {
+                    boundary: step.boundary,
+                    turn: step.turn,
+                    expected,
+                };
+                self.owned(rows, &owned, at)
+            }
+        }
+    }
+
+    fn owned(
+        mut self,
+        rows: &mut Rows,
+        owned: &Owned,
+        at: CutOf,
+    ) -> Result<ControlFlow<Ended, Self>, Outcome> {
+        let CutOf { cut, .. } = at;
+        self.settle(rows, owned, cut)?;
+        let counted = self.held.saturating_add(1);
+        match self.run.production.flight() {
+            None => Ok(ControlFlow::Continue(Self {
+                held: counted,
+                mode: owned.expected,
+                ..self
+            })),
+            Some(_) => {
+                let flying = Flying {
+                    current: self.previous,
+                    held: counted,
+                };
+                fly_from(rows, self.run, flying, at).map(ControlFlow::Break)
+            }
+        }
+    }
+
+    fn settle(&mut self, rows: &mut Rows, owned: &Owned, cut: u64) -> Result<(), Outcome> {
+        rows.checked_checkpoint(cut.saturating_sub(1))?;
+        #[cfg(test)]
+        rows.sample(cut, &self.run.production, self.run.outgoing.as_ref());
+        if (!rows.is_proving_checkpoints()
+            && (owned.turn.owner != self.mode || self.run.boundary()? != owned.boundary))
+            || (rows.is_proving_checkpoints() && owned.turn.journey.is_some())
+        {
+            self.run.restore(cut)?;
+        }
+        Ok(())
+    }
+}
+
+struct Flying {
     current: FrameRecord,
     held: u64,
-}
-
-fn next_cut<'a>(
-    rows: &mut Rows,
-    played: Played<'a>,
-    cut: u64,
-    end: u64,
-) -> ControlFlow<Result<Ended, Outcome>, Played<'a>> {
-    match played_cut(rows, played, CutOf { cut, end }) {
-        Ok(next) => next.map_break(Ok),
-        Err(outcome) => ControlFlow::Break(Err(outcome)),
-    }
-}
-
-fn played_cut<'a>(
-    rows: &mut Rows,
-    Played {
-        mut run,
-        previous,
-        held,
-        mode,
-    }: Played<'a>,
-    at: CutOf,
-) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
-    let CutOf { cut, .. } = at;
-    let current = rows.joined(cut, &previous)?;
-    let boundary = run.boundary()?;
-    match boundary {
-        Boundary::Boot(_) => rows.admit(BOOT, &[]),
-        Boundary::Menu => rows.admit(MENU, &[]),
-        Boundary::Intro(..) => rows.admit(&[INTRO], MASKED),
-    }
-    let observed = ObservedCut::new(&previous, &current, cut);
-    match run.step(observed, rows.checkpoint_before(cut)) {
-        Ok(turn) => {
-            let stepped = Stepped {
-                run,
-                current,
-                boundary,
-                turn,
-                held,
-                mode,
-            };
-            stepped_cut(rows, stepped, at)
-        }
-        Err(outcome) => Ok(ControlFlow::Break(Ended {
-            held,
-            stop: Stop::At(outcome),
-        })),
-    }
-}
-
-fn stepped_cut<'a>(
-    rows: &mut Rows,
-    stepped: Stepped<'a>,
-    at: CutOf,
-) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
-    let CutOf { cut, .. } = at;
-    rows.lag_work(cut, &stepped.current, stepped.turn.work);
-    let expected = screens::expected_mode(&stepped.current.wram, stepped.mode)
-        .map_err(|outcome| super::at(cut, outcome))?;
-    match owner_difference(&stepped.run.production, expected, stepped.turn.owner) {
-        Some(field) => Ok(ControlFlow::Break(Ended {
-            held: stepped.held,
-            stop: Stop::At(Outcome::Difference { cut, field }),
-        })),
-        None => owned_cut(rows, stepped, expected, at),
-    }
 }
 
 fn arrival_difference(
@@ -271,50 +312,10 @@ fn mode_difference(expected: front_end::Mode, owner: front_end::Mode) -> Option<
     }
 }
 
-fn owned_cut<'a>(
-    rows: &mut Rows,
-    Stepped {
-        mut run,
-        current,
-        boundary,
-        turn,
-        held,
-        mode,
-    }: Stepped<'a>,
-    expected: front_end::Mode,
-    at: CutOf,
-) -> Result<ControlFlow<Ended, Played<'a>>, Outcome> {
-    let CutOf { cut, .. } = at;
-    rows.checked_checkpoint(cut.saturating_sub(1))?;
-    #[cfg(test)]
-    rows.sample(cut, &run.production, run.outgoing.as_ref());
-    if (!rows.is_proving_checkpoints() && (turn.owner != mode || run.boundary()? != boundary))
-        || (rows.is_proving_checkpoints() && turn.journey.is_some())
-    {
-        run.restore(cut)?;
-    }
-    let counted = held.saturating_add(1);
-    match run.production.flight() {
-        None => Ok(ControlFlow::Continue(Played {
-            run,
-            previous: current,
-            held: counted,
-            mode: expected,
-        })),
-        Some(_) => {
-            let flying = Flying {
-                run,
-                current,
-                held: counted,
-            };
-            fly_from(rows, flying, at).map(ControlFlow::Break)
-        }
-    }
-}
-
 fn fly_from(
     rows: &mut Rows,
-    Flying { run, current, held }: Flying,
+    run: Run,
+    Flying { current, held }: Flying,
     CutOf { cut, end }: CutOf,
 ) -> Result<Ended, Outcome> {
     let witness = CartridgeWitness::new(run.cartridge()?)?;
@@ -519,7 +520,7 @@ enum Boundary {
     Intro(scenes::intro::state::IntroStage, IntroWork),
 }
 
-impl<'a> Run<'a> {
+impl Run<'_> {
     const fn current(&self) -> &Production {
         match &self.outgoing {
             Some(outgoing) => outgoing,
@@ -580,12 +581,12 @@ impl<'a> Run<'a> {
         })
     }
 
-    fn begin(
+    fn begin<'a>(
         content: &'a super::ordinary::Content,
         intro: import::intro::Places,
         rows: &Rows,
         row: &str,
-    ) -> Result<Self, Outcome> {
+    ) -> Result<Run<'a>, Outcome> {
         let image = &content.rom;
         let assets = &content.assets;
         let scenes = Scenes::from_import(assets, intro, Part::Opening);
@@ -596,7 +597,7 @@ impl<'a> Run<'a> {
             return Err(data_failure(Some(0), "expected an opening"));
         };
         let shared = admitted.clone();
-        Ok(Self {
+        Ok(Run {
             production,
             outgoing: None,
             content,
