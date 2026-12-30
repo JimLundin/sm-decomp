@@ -34,6 +34,10 @@ impl<Opening> State<Opening> {
         self.camera = Some(camera);
     }
 
+    pub(crate) const fn hold_figure(&mut self, figure: player::appearance::Figure) {
+        self.figure = Some(figure);
+    }
+
     pub fn keep_progress(&mut self, progress: session::progress::Progress) {
         self.progress = Some(progress);
     }
