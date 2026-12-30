@@ -59,20 +59,16 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         .compare(CUT, FIELD, span.clone())
     };
     let baseline = compare(video)?;
-    let mut mutated = hidden_changed(video, hidden);
+    let mutated = hidden_changed(video, hidden);
     let changed = compare(&mutated)?;
     assert!(
         changed.native == baseline.native && changed.held == baseline.held,
         "hidden vent attributes do not change the visible draw"
     );
 
-    let visible_entry = slot_mut(&mut mutated, visible);
-    *visible_entry = OamEntry {
-        x: visible_entry.x ^ 1,
-        ..*visible_entry
-    };
+    let moved = visible_changed(mutated, visible);
     let difference = visible_difference();
-    assert_eq!(compare(&mutated).map(|_| ()), difference);
+    assert_eq!(compare(&moved).map(|_| ()), difference);
 
     let contested = contested_video(video, visible, span.end);
     assert_eq!(compare(&contested).map(|_| ()), difference);
@@ -88,6 +84,15 @@ fn hidden_changed(video: &RoomVideo, hidden: usize) -> RoomVideo {
         ..*hidden_entry
     };
     mutated
+}
+
+fn visible_changed(mut video: RoomVideo, visible: usize) -> RoomVideo {
+    let visible_entry = slot_mut(&mut video, visible);
+    *visible_entry = OamEntry {
+        x: visible_entry.x ^ 1,
+        ..*visible_entry
+    };
+    video
 }
 
 fn visible_difference() -> Result<(), Outcome> {
@@ -126,7 +131,9 @@ fn contested_video(video: &RoomVideo, visible: usize, first_free: usize) -> Room
     let mut contested = video.clone();
     let objects = &mut contested.video.memory.oam;
     let y = objects.low.get(visible).expect("the visible vent slot").y;
-    for (slot, entry) in objects.low.iter_mut().enumerate().skip(first_free) {
+    let free = objects.low.get_mut(first_free..).expect("free OAM slots");
+    for (offset, entry) in free.iter_mut().enumerate() {
+        let slot = first_free.strict_add(offset);
         *entry = OamEntry { x: 0, y, ..*entry };
         objects
             .high

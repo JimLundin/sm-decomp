@@ -157,6 +157,14 @@ fn check_clock_mutations(
         Err(difference(1610, "ridley.warning.clock.colours"))
     );
 
+    assert_eq!(
+        check(&misplaced_clock(live)),
+        Err(difference(1610, "ridley.warning.clock.published"))
+    );
+    Ok(())
+}
+
+fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
     let mut misplaced = live.clone();
     let first_byte = misplaced
         .clock_picture
@@ -165,11 +173,7 @@ fn check_clock_mutations(
         .and_then(|sprite| sprite.first_mut())
         .expect("a published clock sprite");
     *first_byte ^= 1;
-    assert_eq!(
-        check(&misplaced),
-        Err(difference(1610, "ridley.warning.clock.published"))
-    );
-    Ok(())
+    misplaced
 }
 
 fn resumed_turn(
