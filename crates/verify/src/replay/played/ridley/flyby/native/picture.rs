@@ -110,20 +110,7 @@ impl Picture {
             .into_iter()
             .zip(self.cells)
             .enumerate()
-            .map(|(index, (range, reached))| {
-                let cells = vram
-                    .get(range)
-                    .ok_or_else(|| data_failure(None, "Ridley flyby tile publication"))?;
-                Ok(Observation {
-                    field: format!("ridley.flyby.tiles.{index}"),
-                    bytes: cells
-                        .iter()
-                        .enumerate()
-                        .filter(|&(offset, _)| reached & (1 << offset) != 0)
-                        .map(|(_, &word)| low_byte(word))
-                        .collect(),
-                })
-            })
+            .map(|(index, (range, reached))| tile_observation(vram, index, range, reached))
             .collect()
     }
 
@@ -143,6 +130,26 @@ impl Picture {
 
 #[cfg(test)]
 mod tests;
+
+fn tile_observation(
+    vram: &[u16],
+    index: usize,
+    range: core::ops::Range<usize>,
+    reached: u16,
+) -> Result<Observation, Outcome> {
+    let cells = vram
+        .get(range)
+        .ok_or_else(|| data_failure(None, "Ridley flyby tile publication"))?;
+    Ok(Observation {
+        field: format!("ridley.flyby.tiles.{index}"),
+        bytes: cells
+            .iter()
+            .enumerate()
+            .filter(|&(offset, _)| reached & (1 << offset) != 0)
+            .map(|(_, &word)| low_byte(word))
+            .collect(),
+    })
+}
 
 fn patch_mask(cells: &[Sample]) -> u16 {
     cells
