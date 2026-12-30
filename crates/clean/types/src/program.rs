@@ -301,6 +301,18 @@ impl<F: Family> Program<F> {
         self.0.as_slice()
     }
 
+    pub fn shown(&self) -> impl Iterator<Item = &F::Shows> {
+        self.0.iter().filter_map(|step| match step {
+            Step::Show { shows, .. } => Some(shows),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        })
+    }
+
     #[must_use]
     pub fn showing(&self, cursor: Cursor) -> Option<&F::Shows> {
         let At::On(step) = cursor.at else {

@@ -47,5 +47,5 @@ pub use selected_continuation::{
     HudSample, OrdinaryDoors, OrdinaryRoom, OrdinarySamples, ScrollPlayerUnsupported,
     admit_scroll_player, ordinary_doors, ordinary_samples, passage_player,
 };
-pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
+pub use shot_audio::{ContactedShot, ShotWork, ShotWorkReport, UpdatedShot};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};
