@@ -4,10 +4,6 @@ use types::{Position, Radius};
 
 use crate::intro_turns::control::{ControlTurn, EntryLock};
 
-pub trait PoseBodies {
-    fn radius(&self, pose: Pose) -> Option<Radius>;
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissingBody {
     pub pose: Pose,
@@ -50,12 +46,10 @@ impl IntroTurnsState {
         &mut self,
         lock: EntryLock,
         entry_pose: Pose,
-        bodies: &impl PoseBodies,
+        entry_body: Option<Radius>,
     ) -> Result<ControlTurn, MissingBody> {
         if lock == EntryLock::Unlocked {
-            self.radius = bodies
-                .radius(entry_pose)
-                .ok_or(MissingBody { pose: entry_pose })?;
+            self.radius = entry_body.ok_or(MissingBody { pose: entry_pose })?;
         }
         Ok(ControlTurn::under(lock))
     }

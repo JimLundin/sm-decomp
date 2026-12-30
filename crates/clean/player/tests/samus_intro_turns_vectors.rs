@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 
-use player::intro_turns::{EntryLock, IntroTurnsState, MissingBody, PoseBodies, PoseHistory};
+use player::intro_turns::{EntryLock, IntroTurnsState, MissingBody, PoseHistory};
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
@@ -142,21 +142,6 @@ impl Phase {
     }
 }
 
-struct EntryBody {
-    pose: Pose,
-    radius: Option<[u16; 2]>,
-}
-
-impl PoseBodies for EntryBody {
-    fn radius(&self, pose: Pose) -> Option<Radius> {
-        assert_eq!(
-            pose, self.pose,
-            "the turn read the body of a pose other than its entry's"
-        );
-        self.radius.map(radius)
-    }
-}
-
 const fn radius([x, y]: [u16; 2]) -> Radius {
     Pair {
         x: Wrapping(x),
@@ -204,11 +189,11 @@ fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
     let entry_pose = vector.before.pose.map(PoseName::pose);
     assert_ne!(entry_pose, None, "{id}: a turn has her pose at entry");
     let starting_pose = entry_pose.unwrap();
-    let body = EntryBody {
-        pose: starting_pose,
-        radius: operation.entry_body,
-    };
-    let entered = state.enter_turn(operation.phase.entry_lock(), starting_pose, &body);
+    let entered = state.enter_turn(
+        operation.phase.entry_lock(),
+        starting_pose,
+        operation.entry_body.map(radius),
+    );
     let output = vector.output.as_ref();
     let expected_missing = output
         .and_then(|o| o.missing_body)

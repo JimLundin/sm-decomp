@@ -8,7 +8,7 @@ use hud::{
     CancelButton, Controls, ItemControlInputs, MovedBy, SelectButton, Selection, StockAtStart,
 };
 use player::appearance::Figure;
-use player::intro_turns::{ControlTurn, IntroTurnsState, PoseBodies};
+use player::intro_turns::{ControlTurn, IntroTurnsState};
 use player::pose::{Body, Pose};
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
@@ -139,8 +139,9 @@ impl<Shots> Actor<Shots> {
         phase: ScenePhase,
         content: &super::MovementContent,
     ) -> Result<ControlTurn, Fault> {
+        let pose = self.samus.movement.pose;
         self.turns
-            .enter_turn(phase.entry_lock(), self.samus.movement.pose, content)
+            .enter_turn(phase.entry_lock(), pose, content.radius(pose))
             .map_err(bodiless)
     }
 
@@ -209,12 +210,6 @@ impl Actor<Box<projectiles::State>> {
             },
             turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
         })
-    }
-}
-
-impl PoseBodies for super::MovementContent {
-    fn radius(&self, pose: Pose) -> Option<types::Radius> {
-        Self::radius(self, pose)
     }
 }
 
