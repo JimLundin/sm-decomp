@@ -822,11 +822,11 @@ impl Departure<OpeningMusicState> {
         journey: game::production::played::flight::Journey,
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
-        let restored = super::flight::restored(
+        let restored = super::flight::restored::<_, Departure<flow::modes::SavedOpeningMusic>>(
             &self,
             cut,
             "intro departure checkpoint",
-            |saved: Departure<flow::modes::SavedOpeningMusic>| {
+            |saved| {
                 Ok(Self {
                     intro: saved
                         .intro
