@@ -430,8 +430,8 @@ and its `after` reads them back.
 - params: the picture's height 8; the dissolve's count 127, which the next part's dissolve
   starts from.
 - switch: Fixed.
-- `PageOneReady` → the stage `PageOneLoads`; the text cleared; no page; the dissolve's count 127; the
-  picture's height 8; the eyes on their blinking script from its start; the caret at its home on
+- `PageOneReady` → the stage `PageOneLoads`; the text cleared; no page; the dissolve's count 127;
+  the picture's height 8; the eyes on their blinking script from its start; the caret at its home on
   its steady script; `Silence` and `Set(intro_pages)` asked, each `Usual`, then
   `Track(pages_theme)`, `After(14)` [R-page1-ready]
 - checked: oracle (recorded case W1).
