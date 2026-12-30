@@ -194,7 +194,7 @@ pub(crate) fn run(
         run: live,
         mut rows,
         playback,
-    } = room.playback(case);
+    } = crate::replay::played::indexed::RoomPlayback::new(room, case.end.cut_inclusive);
     let mut sender = SenderReplay {
         frame,
         last: case.end.cut_inclusive,
