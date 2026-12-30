@@ -1,13 +1,12 @@
 use core::num;
 
 use serde::{Deserialize, Serialize};
-use types::program::Cursor;
+use types::program::{At, Cursor, StepIndex, clip};
 use types::{bounded::Bounded, bounded_quantity};
 
 use crate::warning::text::WarningTerminalRest;
 
 pub const WARNING_GLOW_LOOKS: usize = 16;
-const LAST_GLOW: u16 = 15;
 const HEADING_RUNS: u16 = 128;
 
 bounded_quantity! {
@@ -62,23 +61,10 @@ pub enum WarningPhase {
     Escape,
 }
 
-bounded_quantity! {
-    pub struct WarningGlow(Bounded<u8, 0, LAST_GLOW>) as u8;
-}
-
-impl WarningGlow {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-
-    #[must_use]
-    pub fn advance(self) -> Self {
-        Self(self.0.successor().unwrap_or(Bounded::LOWEST))
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WarningState {
     pub phase: WarningPhase,
-    pub glow: WarningGlow,
+    pub glow: Cursor,
 }
 
 impl WarningState {
@@ -86,7 +72,10 @@ impl WarningState {
     pub const fn ready() -> Self {
         Self {
             phase: WarningPhase::WarningReady,
-            glow: WarningGlow::FIRST,
+            glow: Cursor {
+                at: At::On(StepIndex(0)),
+                ..clip::START
+            },
         }
     }
 }

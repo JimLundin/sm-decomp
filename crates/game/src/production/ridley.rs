@@ -1,8 +1,7 @@
 use actors::bosses::Boss;
 use actors::bosses::ridley::getaway::GetawayContent;
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use data::assets::actors::CeresRidleyColours;
-use data::assets::art::Colour;
 use render::SeenColours;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,7 +9,7 @@ pub enum ContentFault {
     UnfitZoom,
     EmptyFlybyPath,
     MissingPicture,
-    UnfitFadeSets,
+    UnfitFades,
 }
 
 #[must_use]
@@ -32,8 +31,12 @@ pub fn content(
         baby_sets: enum_map::EnumMap::from_array(
             [colours.glow1, colours.glow2, colours.glow3, colours.rest].map(SeenColours),
         ),
-        eye_steps: fade(&colours.eye_steps, EyeColours)?,
-        body_sets: fade(&colours.body_sets, BodyColours)?,
+        fades: Fades::new(
+            data::assets::actors::CERES_OWNERS.ridley,
+            &colours.eye_steps,
+            &colours.body_sets,
+        )
+        .map_err(|_| ContentFault::UnfitFades)?,
         getaway: GetawayContent {
             left_wall: colours.getaway.left_wall,
             right_wall: colours.getaway.right_wall,
@@ -68,12 +71,4 @@ fn flyby_content(
         baby_looks: enum_map::EnumMap::from_array([types::Picture::default(), second, third]),
         wing_looks: enum_map::EnumMap::from_array([types::Picture::default(), second]),
     })
-}
-
-fn fade<const N: usize, T>(
-    sets: &[[Colour; N]],
-    set: fn([render::Colour; N]) -> T,
-) -> Result<FadeSets<T>, ContentFault> {
-    let colour_sets = sets.iter().copied().map(set).collect();
-    FadeSets::new(colour_sets).ok_or(ContentFault::UnfitFadeSets)
 }

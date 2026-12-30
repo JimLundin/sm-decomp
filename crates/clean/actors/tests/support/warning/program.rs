@@ -4,9 +4,7 @@ use actors::warning::picture::{
     PositionedGlyph, WarningArtUpdate, WarningContent, WarningPictureUpdates, WarningSheet,
     WarningTextWrite,
 };
-use actors::warning::state::{
-    HeadingHold, WarningGlow, WarningPhase, WarningState, WarningTypingProgress,
-};
+use actors::warning::state::{HeadingHold, WarningPhase, WarningState, WarningTypingProgress};
 use actors::warning::text::{
     WarningEnglishCell, WarningEnglishProgram, WarningSubtitle, WarningTerminalRest,
 };
@@ -19,7 +17,7 @@ use types::{Look, Pair};
 
 use super::{
     Art, GlyphRow, REFERENCE_REST, WarningEffectsRow, WarningLanguage, cell_progress, effects_row,
-    foreground, glow_palettes, look,
+    foreground, glow, look,
 };
 
 #[derive(Deserialize)]
@@ -203,7 +201,7 @@ impl ProgramVector {
             heading: &heading,
             subtitle: subtitle.as_ref(),
             english: &english,
-            glow_palettes: &glow_palettes(),
+            glow: &glow(),
         };
         let [heading_glyph] = heading;
         let start = self.start(heading_glyph, &mut names);
@@ -222,7 +220,7 @@ impl ProgramVector {
         let mut start = Checkpoint {
             warning: WarningState {
                 phase: WarningPhase::Heading(HeadingHold::new(1).unwrap()),
-                glow: WarningGlow::FIRST,
+                ..WarningState::ready()
             },
             foreground: Vec::new(),
         };

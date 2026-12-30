@@ -1,8 +1,9 @@
-use render::Colour;
-use types::program::clip;
+use render::colour_effects::{BrokenContent, ColourEffect, Ending, Sample};
+use render::{ActorOwner, Colour, ColourBand, ColourOwner};
+use types::program::{At, clip};
 
 use crate::warning::state::{
-    WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningTypingProgress,
+    WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningState, WarningTypingProgress,
 };
 pub use crate::warning::text::PositionedGlyph;
 use crate::warning::text::{WarningEnglishProgram, WarningSubtitle};
@@ -25,10 +26,28 @@ pub struct WarningContent<'a, T> {
     pub heading: &'a [PositionedGlyph],
     pub subtitle: Option<&'a WarningSubtitle>,
     pub english: &'a WarningEnglishProgram,
-    pub glow_palettes: &'a [[Colour; 3]; WARNING_GLOW_LOOKS],
+    pub glow: &'a ColourEffect<ColourBand>,
+}
+
+pub fn heading_glow(
+    owner: ActorOwner,
+    looks: &[[Colour; 3]; WARNING_GLOW_LOOKS],
+) -> Result<ColourEffect<ColourBand>, BrokenContent> {
+    ColourEffect::samples(
+        ColourBand::visible(ColourOwner::Actor(owner)),
+        looks.iter().map(|row| row.to_vec()),
+        Ending::Repeat,
+    )
 }
 
 impl<T> WarningContent<'_, T> {
+    #[must_use]
+    pub fn can_accept(&self, state: WarningState) -> bool {
+        matches!(state.glow.at, At::On(_))
+            && self.glow.can_admit(state.glow)
+            && self.can_accept_phase(state.phase)
+    }
+
     #[must_use]
     pub fn can_accept_phase(&self, phase: WarningPhase) -> bool {
         match phase {
@@ -92,7 +111,6 @@ pub struct WarningColourWrite {
     pub colour: Colour,
 }
 
-const GLOW_SLOTS: [u8; 3] = [1, 2, 3];
 const COPIED_SLOTS: [u8; 2] = [1, 3];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,11 +123,16 @@ pub struct WarningTextWrite<'a> {
 pub struct WarningPictureUpdates<'a, T> {
     pub art: &'a [WarningArtUpdate<'a, T>],
     pub colours: Vec<WarningColourWrite>,
+    pub glow: Option<Sample<'a>>,
     pub(crate) words: Option<WarningTextWrite<'a>>,
     pub(crate) letter: Option<PositionedGlyph>,
 }
 
 impl<'a, T> WarningPictureUpdates<'a, T> {
+    pub(crate) const fn show_glow(&mut self, sample: Sample<'a>) {
+        self.glow = Some(sample);
+    }
+
     pub(crate) const fn show_letter(&mut self, glyph: PositionedGlyph) {
         self.letter = Some(glyph);
     }
@@ -126,6 +149,7 @@ impl<'a, T> WarningPictureUpdates<'a, T> {
         Self {
             art: &[],
             colours: Vec::new(),
+            glow: None,
             words: None,
             letter: None,
         }
@@ -159,19 +183,5 @@ impl<'a, T> WarningPictureUpdates<'a, T> {
                 colour: pair.slot_three,
             },
         ]);
-    }
-
-    pub(crate) fn glow_colours(&mut self, colours: [Colour; 3]) {
-        self.colours
-            .extend(
-                GLOW_SLOTS
-                    .into_iter()
-                    .zip(colours)
-                    .map(|(slot, colour)| WarningColourWrite {
-                        palette: WarningPalette::HeadingText,
-                        slot,
-                        colour,
-                    }),
-            );
     }
 }

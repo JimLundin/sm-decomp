@@ -78,7 +78,7 @@ use actors::bosses::ridley::tail::flight::{
     TailLength, TailMark, TailSegment, TailStretch, TailSwing,
 };
 use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use actors::bosses::ridley::{
     CeresRidley, RidleyPlacing, RidleyRun, RidleySolidity, RidleyVisibility,
 };
@@ -100,7 +100,7 @@ use actors::population::rules::Rules;
 use actors::population::stage::{
     ColourSet, DoorColours, DoorOwner, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
-use actors::shaft::lights::{BeaconStep, Lights, LightsInputs};
+use actors::shaft::lights::{Lights, LightsInputs};
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{OverlayTurn, place_shaft_overlay};
 use actors::shaft::pad::wait::PadWait;
@@ -113,7 +113,7 @@ use actors::vent::program::{VentPicture, VentPrograms};
 use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{FirstPuffWait, RanVents, Vent, VentContent, VentPhase, VentSetup, run_vents};
 use actors::warning::WarningTurnMode;
-use actors::warning::state::{WarningGlow, WarningState};
+use actors::warning::state::WarningState;
 use enum_map::{Enum, EnumMap};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
@@ -991,8 +991,21 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     }
 }
 
-fn lights_inputs(row: &LightsRow) -> LightsInputs {
+fn beacon() -> render::colour_effects::ColourEffect<render::ColourBand> {
+    render::colour_effects::ColourEffect::samples(
+        render::ColourBand::within_set(render::ActorOwner(7), 9, 6).unwrap(),
+        std::iter::repeat_n(Vec::from([Colour::BLACK; 6]), 8),
+        render::colour_effects::Ending::Repeat,
+    )
+    .unwrap()
+}
+
+fn lights_inputs<'a>(
+    row: &LightsRow,
+    beacon: &'a render::colour_effects::ColourEffect<render::ColourBand>,
+) -> LightsInputs<'a> {
     LightsInputs {
+        beacon,
         finished_frames: row.count,
         fade_steps_taken: FadeSteps::new(row.fade_steps.unwrap_or(0))
             .expect("a fade takes 0 to 14 steps"),
@@ -1016,9 +1029,11 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
         .lights
         .as_ref()
         .expect("a lights vector names its lights");
-    let lights = Lights::step(lights_inputs(row), &rules(&vector.rules));
+    let lights = Lights::step(lights_inputs(row, &beacon()), &rules(&vector.rules));
     let actual = LightsAfter {
-        step: lights.beacon.map(BeaconStep::place),
+        step: lights
+            .beacon
+            .map(|types::program::StepIndex(step)| u16::try_from(step).unwrap()),
         platform: lights.platform.map(look_turn_name),
     };
     if &actual == expected {
@@ -1462,17 +1477,21 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
     let eye_steps = row
         .eye_steps
         .iter()
-        .map(|&set| EyeColours(std::array::repeat(numbered_colour(set))))
-        .collect();
+        .map(|&set| std::array::repeat(numbered_colour(set)))
+        .collect::<Vec<_>>();
     let body_sets = (1..=row.body_sets)
-        .map(|set| BodyColours(std::array::repeat(numbered_colour(set))))
-        .collect();
+        .map(|set| std::array::repeat(numbered_colour(set)))
+        .collect::<Vec<_>>();
     RidleyContent {
         baby_program: ridley_fixture::baby_program(),
         pictures: ridley_fixture::pictures(),
         baby_sets: EnumMap::from_fn(black_baby_set),
-        eye_steps: FadeSets::new(eye_steps).expect("the eye has at least one step"),
-        body_sets: FadeSets::new(body_sets).expect("the body has at least one set"),
+        fades: Fades::new(
+            support::population::PALETTE_OWNERS.ridley,
+            &eye_steps,
+            &body_sets,
+        )
+        .unwrap(),
         flyby: flyby_content(flyby_path("stand-in flyby", 1, 0, None)),
         getaway: GetawayContent {
             left_wall: point([12, 34]),
@@ -1814,13 +1833,15 @@ fn content_run_after(
     content: &RidleyContent,
     part_3: RidleyAfter,
 ) -> RidleyAfter {
+    let laid = run.colour_runs(content, support::population::PALETTE_OWNERS);
+    let fade = |set, slot: usize| {
+        laid.iter()
+            .find(|row| row.set == set)
+            .map(|row| row.run.colours.get(slot).unwrap().bits())
+    };
     let part_4a = RidleyAfter {
-        eye_colours: run
-            .eye_colours
-            .map(|EyeColours([colour, ..])| colour.bits()),
-        body_colours: run
-            .body_colours
-            .map(|BodyColours([colour, ..])| colour.bits()),
+        eye_colours: fade(RidleyColours::Eye, 11),
+        body_colours: fade(RidleyColours::Body, 0),
         ..part_3
     }
     .with_run_observations(run, content);
@@ -3588,27 +3609,20 @@ fn wing_save_rejects_out_of_range_or_incomplete_clocks() {
 }
 
 #[test]
-fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
+fn tail_and_puff_load_and_save_their_checked_numbers() {
     #[derive(serde::Deserialize, serde::Serialize)]
     struct Stored {
-        glow: WarningGlow,
         length: TailLength,
         puff: PuffFigure,
     }
 
-    let saved = "glow = 15\nlength = 6144\npuff = 7\n";
+    let saved = "length = 6144\npuff = 7\n";
     let stored = toml::from_str::<Stored>(saved).unwrap();
-    assert_eq!(stored.glow.advance(), WarningGlow::FIRST);
-    assert_eq!(
-        usize::from(stored.glow.get()) + 1,
-        actors::warning::state::WARNING_GLOW_LOOKS
-    );
     assert_eq!(TailLength::new(0).unwrap().subpixels(), 0);
     assert_eq!(stored.length.subpixels(), 6144);
     assert_eq!(stored.puff.get(), 7);
     assert_eq!(toml::to_string(&stored).unwrap(), saved);
     for (valid, invalid) in [
-        ("glow = 15", "glow = 16"),
         ("length = 6144", "length = 6145"),
         ("puff = 7", "puff = 0"),
         ("puff = 7", "puff = 8"),
@@ -4133,7 +4147,7 @@ fn ridley_shown(set: RidleyColours) -> ShownColours {
     ShownColours::Ridley(
         set,
         actors::ColourRun {
-            over: render::ColourOwner::Tiles,
+            over: render::ColourBand::visible(render::ColourOwner::Tiles),
             colours: Vec::new(),
         },
     )

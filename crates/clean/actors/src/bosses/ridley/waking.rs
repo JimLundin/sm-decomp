@@ -1,6 +1,8 @@
 use enum_map::EnumMap;
-use render::{Colour, SeenColours};
+use render::colour_effects::{BrokenContent, ColourEffect, Ending};
+use render::{ActorOwner, Colour, ColourBand, ColourOwner, SeenColours};
 use types::bounded::Bounded;
+use types::program::StepIndex;
 
 use crate::bosses::ridley::baby::{BabyColours, BabyProgram};
 use crate::bosses::ridley::flyby::FlybyContent;
@@ -10,54 +12,37 @@ use crate::bosses::ridley::picture_program::{
 };
 
 const EYE_COLOURS: usize = 3;
-const BODY_COLOURS: usize = 11;
+pub(super) const BODY_COLOURS: usize = 11;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct EyeColours(pub [Colour; EYE_COLOURS]);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct BodyColours(pub [Colour; BODY_COLOURS]);
-
-impl BodyColours {
-    pub const BLACK: Self = Self([Colour::BLACK; BODY_COLOURS]);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fade {
+    Eye(StepIndex),
+    Body(StepIndex),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct FadeSets<T> {
-    first: T,
-    rest: Vec<T>,
+pub struct Fades {
+    pub(super) eye: ColourEffect<ColourBand>,
+    pub(super) body: ColourEffect<ColourBand>,
 }
 
-impl<T> FadeSets<T> {
-    #[must_use]
-    pub fn new(sets: Vec<T>) -> Option<Self> {
-        let mut colour_sets = sets.into_iter();
-        let first = colour_sets.next()?;
-        Some(Self {
-            first,
-            rest: colour_sets.collect(),
+impl Fades {
+    pub fn new(
+        owner: ActorOwner,
+        eyes: &[[Colour; EYE_COLOURS]],
+        bodies: &[[Colour; BODY_COLOURS]],
+    ) -> Result<Self, BrokenContent> {
+        let target = ColourBand::visible(ColourOwner::Actor(owner));
+        let last_eye = eyes.last().ok_or(BrokenContent::NoSamples)?;
+        let black = [Colour::BLACK; BODY_COLOURS];
+        let eye = eyes.iter().map(|step| [black.as_slice(), step].concat());
+        let body = bodies
+            .iter()
+            .map(|step| [step.as_slice(), last_eye].concat());
+        Ok(Self {
+            eye: ColourEffect::samples(target, eye, Ending::Stop)?,
+            body: ColourEffect::samples(target, body, Ending::Stop)?,
         })
-    }
-
-    #[must_use]
-    pub const fn count(&self) -> usize {
-        self.rest.len().saturating_add(1)
-    }
-
-    #[must_use]
-    pub fn get(&self, place: u16) -> Option<&T> {
-        let Some(after_first) = place.checked_sub(1) else {
-            return Some(&self.first);
-        };
-        self.rest.get(usize::from(after_first))
-    }
-
-    #[must_use]
-    pub fn last(&self) -> &T {
-        match self.rest.last() {
-            Some(last) => last,
-            None => &self.first,
-        }
     }
 }
 
@@ -65,8 +50,7 @@ impl<T> FadeSets<T> {
 pub struct RidleyContent {
     pub baby_program: BabyProgram,
     pub baby_sets: EnumMap<BabyColours, SeenColours>,
-    pub eye_steps: FadeSets<EyeColours>,
-    pub body_sets: FadeSets<BodyColours>,
+    pub fades: Fades,
     pub getaway: GetawayContent,
     pub flyby: FlybyContent,
     pub pictures: RidleyPictures,

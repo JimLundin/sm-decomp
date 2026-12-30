@@ -5,7 +5,7 @@ use crate::production::played::{Content, Fault};
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::waking::RemainingTurns;
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use actors::population::contact::SamusTarget;
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
@@ -21,12 +21,15 @@ fn colour(bits: u16) -> Colour {
 
 fn waking(base: RidleyContent) -> RidleyContent {
     RidleyContent {
-        eye_steps: FadeSets::new(Vec::from([
-            EyeColours([colour(0x101), colour(0x102), colour(0x103)]),
-            EyeColours([colour(0x201), colour(0x202), colour(0x203)]),
-        ]))
+        fades: Fades::new(
+            data::assets::actors::CERES_OWNERS.ridley,
+            &[
+                [colour(0x101), colour(0x102), colour(0x103)],
+                [colour(0x201), colour(0x202), colour(0x203)],
+            ],
+            &[body(0x300), body(0x400)],
+        )
         .unwrap(),
-        body_sets: FadeSets::new(Vec::from([body(0x300), body(0x400)])).unwrap(),
         ..base
     }
 }
@@ -38,10 +41,8 @@ fn paint(shown: &mut [Colour], first: usize, colours: &[Colour]) {
         .copy_from_slice(colours);
 }
 
-fn body(high: u16) -> BodyColours {
-    BodyColours(std::array::from_fn(|at| {
-        colour(high | u16::try_from(at).unwrap())
-    }))
+fn body(high: u16) -> [Colour; 11] {
+    std::array::from_fn(|at| colour(high | u16::try_from(at).unwrap()))
 }
 
 fn ridley(phase: RidleyPhase) -> CeresRidley {
@@ -170,7 +171,7 @@ fn the_bodys_set_shows_on_both_his_palettes_with_his_last_eye() {
         Ok(RidleyPhase::BodyFading { sets: 1, runs: 0 })
     );
     let render::Palette(mut shown) = unlit().current;
-    let BodyColours(body_row) = body(0x300);
+    let body_row = body(0x300);
     for row in [SECOND, HIS] {
         paint(&mut shown, row + 1, &body_row);
     }

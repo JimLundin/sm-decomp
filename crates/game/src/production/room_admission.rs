@@ -800,7 +800,9 @@ pub(super) fn validate(
     let room = &state.passage.room;
     played::passage::admit_blocks(&room.blocks, &room.content).map_err(AdmissionFault::Played)?;
     room_geometry(room, content)?;
-    let _ = room.owner_sets(content).map_err(AdmissionFault::Played)?;
+    let sets = room.owner_sets(content).map_err(AdmissionFault::Played)?;
+    check_effect_owners(&state.station.actors, sets)
+        .map_err(|_| AdmissionFault::Played(Fault::Actor(ActorFault::STATION_STATE)))?;
     state
         .sender
         .check(&content.effect_bank)
@@ -812,6 +814,23 @@ pub(super) fn validate(
     } else {
         Err(AdmissionFault::Played(Fault::VideoMemory))
     }
+}
+
+fn check_effect_owners(
+    actors: &actors::population::roster::StationActors,
+    sets: &render::OwnerSets,
+) -> Result<(), render::NoOwnerSet> {
+    use actors::warning::picture::WarningPalette;
+    use data::assets::actors::{BEACON_OWNER, warning_owner};
+
+    if actors.has_lights() {
+        let _ = sets.tile(BEACON_OWNER)?;
+    }
+    if actors.warning().is_some() || actors.ridley().is_some() {
+        let _ = sets.tile(warning_owner(WarningPalette::HeadingText))?;
+        let _ = sets.tile(warning_owner(WarningPalette::English))?;
+    }
+    Ok(())
 }
 
 fn room_geometry(

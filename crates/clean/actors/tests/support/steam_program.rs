@@ -548,9 +548,8 @@ impl Room {
 
     fn take_turn(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> StationDraw {
         let samus = turn_samus(row);
-        let RandomNumber(drawn) = self.random;
         let start = self.frame_start(samus.map(|player| player.position).unwrap_or(camera));
-        let rules = turn_rules(row);
+        let beacon = crate::beacon();
         let inputs = TurnInputs {
             ridley: None,
             ridley_content: &ridley_content(&stand_in_content()),
@@ -559,12 +558,12 @@ impl Room {
             overlay_program: &reference_overlay_program(),
             owners: PALETTE_OWNERS,
             warning: None,
-            lights: self.lights(),
+            lights: self.lights(&beacon),
             camera,
             contact: samus,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
-            drawn,
-            rules,
+            drawn: start.random,
+            rules: turn_rules(row),
         };
         let PopulationFrame {
             actors,
@@ -580,7 +579,7 @@ impl Room {
         .unwrap();
         self.actors = actors;
         self.station = station.progress;
-        assert_eq!(station.random, drawn);
+        assert_eq!(station.random, start.random);
         StationDraw {
             frame: station,
             overlay,
@@ -598,8 +597,12 @@ impl Room {
         }
     }
 
-    fn lights(&self) -> Option<LightsInputs> {
+    fn lights<'a>(
+        &self,
+        beacon: &'a render::colour_effects::ColourEffect<render::ColourBand>,
+    ) -> Option<LightsInputs<'a>> {
         self.actors.overlay().map(|_| LightsInputs {
+            beacon,
             finished_frames: 0,
             fade_steps_taken: FadeSteps::NONE,
             stage: self.station.stage,

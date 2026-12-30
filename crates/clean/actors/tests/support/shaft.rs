@@ -110,7 +110,7 @@ fn turn_output(turn: actors::shaft::overlay::OverlayTurn) -> OverlayOutput {
         beacon: turn
             .lights
             .and_then(|lights| lights.beacon)
-            .map(actors::shaft::lights::BeaconStep::place),
+            .map(|StepIndex(step)| u16::try_from(step).unwrap()),
         platform: turn
             .lights
             .and_then(|lights| lights.platform)
@@ -328,8 +328,12 @@ impl OverlayVector {
         }
     }
 
-    fn lights(&self) -> LightsInputs {
+    fn lights<'a>(
+        &self,
+        beacon: &'a render::colour_effects::ColourEffect<render::ColourBand>,
+    ) -> LightsInputs<'a> {
         LightsInputs {
+            beacon,
             stage: self.stage(),
             finished_frames: self.input.count.unwrap_or(0),
             fade_steps_taken: FadeSteps::new(self.input.fade_steps.unwrap_or(0)).unwrap(),
@@ -360,7 +364,7 @@ impl OverlayVector {
         let mut random = self.input.drawn_random;
         let turn = turn_shaft_overlay(
             &mut overlay,
-            self.lights(),
+            self.lights(&crate::beacon()),
             || random.take().expect("only a due burst may draw"),
             OverlayModel {
                 program: &program,

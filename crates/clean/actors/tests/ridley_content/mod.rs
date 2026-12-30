@@ -1,7 +1,7 @@
 use actors::bosses::ridley::baby::BabyColours;
 use actors::bosses::ridley::flyby::{FlybyContent, FlybyFrame, FlybyPath, FlybyZoom};
 use actors::bosses::ridley::getaway::GetawayContent;
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use enum_map::EnumMap;
 use render::{Colour, SeenColours};
 use types::{Pair, Px};
@@ -13,13 +13,17 @@ pub(crate) fn basic_content(
     right_wall: Pair<Px>,
     initial_zoom: FlybyZoom,
 ) -> RidleyContent {
+    let body = [Colour::BLACK; 11];
     RidleyContent {
         baby_program: baby_program(),
         pictures: pictures(),
         baby_sets: EnumMap::from_fn(unseen),
-        eye_steps: FadeSets::new(Vec::from([EyeColours(std::array::repeat(Colour::BLACK))]))
-            .unwrap(),
-        body_sets: FadeSets::new(Vec::from([BodyColours::BLACK])).unwrap(),
+        fades: Fades::new(
+            render::ActorOwner(3),
+            &[std::array::repeat(Colour::BLACK)],
+            &[body; 4],
+        )
+        .unwrap(),
         getaway: GetawayContent {
             left_wall,
             right_wall,

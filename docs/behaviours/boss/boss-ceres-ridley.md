@@ -1,7 +1,7 @@
 # Ceres Ridley and the escape
 
 Mechanisms: types::bounded, render::palette, types::quake, render::budget, types::program,
-  render::sprite
+  render::sprite, render::colour_effects
 
 Mechanism spec: its music requests are rows of the
 [music request](../audio/audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
@@ -840,6 +840,12 @@ the last two.
 
 ## 9. The beacon and the platform
 
+The beacon, Ridley’s eye and body, and the warning heading use
+[SampleShows](../world/world-palette-effects.md#sampleshows) and
+[AfterTheLastSample](../world/world-palette-effects.md#afterthelastsample).
+Each actor supplies its clock. The selected room version assigns the sets for their
+colour owners. Each show changes the current palette and leaves the target alone.
+
 ### FadeStepsTaken
 - kind: mechanic.
 - summary: how many steps of a door's fade the screen has taken when the shaft's actors run.
@@ -867,6 +873,8 @@ the last two.
   B-arrival, B-count-not-hud, B-escape]
 - The same with the fade's steps taken 1 or more → no step: the beacon's colours are left as
   the fade makes them [B-fade, B-fade-last]
+- Each show writes six colours in slots 9 through 14 of the beacon’s tile set, row 2
+  in the station. After a fade, read the step due at the current count.
 - So the beacon moves on every `r` frames; where its content repeats a colour set, the screen
   shows no change at that step.
 - checked: oracle (the recorded pre-escape turns and the first escape turn); constructed
@@ -1200,7 +1208,7 @@ hold counts eligible picture runs. A caller can restore both as specified by
 | Input | Type | Read by |
 | --- | --- | --- |
 | the random number | 16-bit, as part 3 (§12.3) | the baby (`BabyCries`) |
-| his content | `actors::bosses::ridley::waking::RidleyContent`, including the fade sets and the two picture programs | `EyeFadesIn`, `BodyFadesIn`, `Roars`, `TakesOff`, `RidleyPictureRestores` |
+| his content | `actors::bosses::ridley::waking::RidleyContent`, including the two colour programs and the two picture programs | `EyeFadesIn`, `BodyFadesIn`, `Roars`, `TakesOff`, `RidleyPictureRestores` |
 
 ### 13.4 What he reports (Outputs)
 
@@ -1215,6 +1223,12 @@ hold counts eligible picture runs. A caller can restore both as specified by
 | the roar | `sound::EffectOffer` for `RidleyRoar` on the `Usual` occasion, from the `Opening` show's entrance signal (`Roars`) | the boss turn and Sound |
 | taking off | phase `TakingOff`: from that run on part 4c runs him | part 4c |
 | his drawing | his look at his position, and the baby as in §12.4 | drawing (C1) |
+
+The number shown in each fade identifies the last show for the shared clip cursor.
+On restore, the eye may have shown its last sample. The body must still have a
+sample to show. The eye’s samples put eleven black colours before its three colours.
+Each body sample keeps the last eye colours after the eleven body colours. Only
+those eleven body colours also go to his species owner.
 
 ### EyeFadesIn
 - kind: mechanic.
@@ -2362,7 +2376,7 @@ existing room layers. Samus continues her ordinary play.
 | subtitle progress | a `types::program::Cursor` in `SubtitleWait`, with positive ordinary runs until placement | WarningHeading |
 | English typing | a `types::program::Cursor` in `Typing` or `SubtitleWait`; a live show names the most recently consumed cell and remaining ordinary runs | WarningTyping |
 | early-end rest | ordinary runs left before the next completion opportunity, from the program’s terminal rest down to 0 in `Typing` | WarningTyping |
-| heading glow | `WarningGlow`, one of sixteen colour looks numbered 0 through 15 | WarningGlow, drawing |
+| heading glow | a `types::program::Cursor` on one of sixteen single-turn colour looks numbered 0 through 15 | WarningGlow, drawing |
 | warning picture | loaded art, current warning colours and the text cells written so far, carried by drawing | output |
 | current foreground colours | two pairs of existing room colours, one for each warning text palette | WarningArt |
 | current language | English or Japanese subtitle enabled | WarningHeading |
@@ -2450,8 +2464,9 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - params: none
 - switch: Fixed
 - `WarningReady` on a run → copy slots 1 and 3 from foreground palette 0 into
-  the same slots of heading palette 6. Copy slots 1 and 3 from foreground
-  palette 1 into the same slots of English palette 5. Keep their
+  the same slots of the heading’s tile set (6 in the station). Copy slots 1 and 3 from
+  foreground palette 1 into the same slots of the English text’s set (5 in the station).
+  The glyphs use those same owners. These separate writes preserve slot 2. Keep their
   other colours and the glow look. Apply the first scheduled art updates and count the run
   [WX-first, WX-one-art-run].
 - `SettingArt` on a run → apply the next scheduled art updates and count the run
@@ -2523,7 +2538,8 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - An ordinary run starting in `Heading`, `SubtitleWait`, `Typing`, `EscapeReady` or `Escape`,
   finished-frame count divisible by four, the fade's steps taken 0 and no passage
   active → advance the look by one mod 16 and replace slots 1 through 3 in
-  heading palette 6 with that look's colours [WX-glow, WX-wrap, WX-start, WX-subtitle-wait, WX-subtitle].
+  the heading’s tile set with that look’s colours
+  [WX-glow, WX-wrap, WX-start, WX-subtitle-wait, WX-subtitle].
 - Any other run → keep the glow and issue no glow palette update
   [WX-heading, WX-hold, WX-fade, WX-fade-last, WX-passage, WX-stopped].
 - checked: oracle (WX15 through WX22); original only for the palette fade and

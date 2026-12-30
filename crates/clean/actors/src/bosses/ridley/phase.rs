@@ -6,7 +6,7 @@ use crate::bosses::ridley::getaway::progress::{FlybyBeats, GetawayState};
 use sound::{MusicChange, MusicRequest, MusicTrack};
 
 use crate::bosses::ridley::wait::RidleyWait;
-use crate::bosses::ridley::waking::{BodyColours, EyeColours, RemainingTurns, RidleyContent};
+use crate::bosses::ridley::waking::{Fade, RemainingTurns, RidleyContent};
 use crate::population::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -54,8 +54,7 @@ const BODY_FADES_IN: MusicRequest =
 
 pub(super) struct PhaseRun {
     pub phase: RidleyPhase,
-    pub eye: Option<EyeColours>,
-    pub body: Option<BodyColours>,
+    pub fade: Option<Fade>,
     pub music: Option<MusicRequest>,
 }
 
@@ -63,8 +62,7 @@ impl PhaseRun {
     pub(super) const fn at_rest(phase: RidleyPhase) -> Self {
         Self {
             phase,
-            eye: None,
-            body: None,
+            fade: None,
             music: None,
         }
     }
@@ -190,11 +188,11 @@ const fn wait_for_wake(wait: RidleyWait) -> RidleyPhase {
 }
 
 fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
-    let Some(&colours) = content.eye_steps.get(shown) else {
+    let Some(sample) = content.fades.eye.after(shown) else {
         return PhaseRun::at_rest(RidleyPhase::BodyFading { sets: 0, runs: 0 });
     };
     PhaseRun {
-        eye: Some(colours),
+        fade: Some(Fade::Eye(sample.step)),
         ..PhaseRun::at_rest(RidleyPhase::EyeFading {
             steps: num::NonZeroU16::MIN.saturating_add(shown),
         })
@@ -204,29 +202,31 @@ fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
 fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> PhaseRun {
     let next_runs = runs.saturating_add(1);
     if next_runs < rules.pace.get() {
-        PhaseRun::at_rest(RidleyPhase::BodyFading {
+        return PhaseRun::at_rest(RidleyPhase::BodyFading {
             sets,
             runs: next_runs,
-        })
-    } else {
-        let next = sets.saturating_add(1);
-        if usize::from(next) < content.body_sets.count() {
-            PhaseRun {
-                body: content.body_sets.get(sets).copied(),
-                ..PhaseRun::at_rest(RidleyPhase::BodyFading {
-                    sets: next,
-                    runs: 0,
-                })
-            }
-        } else {
-            let &last = content.body_sets.last();
-            PhaseRun {
-                body: Some(last),
-                music: Some(BODY_FADES_IN),
-                ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
-                    wait: RemainingTurns::FULL,
-                })
-            }
+        });
+    }
+    let effect = &content.fades.body;
+    let Some(sample) = effect.after(sets) else {
+        return PhaseRun::at_rest(RidleyPhase::BodyFading { sets, runs });
+    };
+    let next = sets.strict_add(1);
+    let turn = if usize::from(next) == effect.sample_count() {
+        PhaseRun {
+            music: Some(BODY_FADES_IN),
+            ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
+                wait: RemainingTurns::FULL,
+            })
         }
+    } else {
+        PhaseRun::at_rest(RidleyPhase::BodyFading {
+            sets: next,
+            runs: 0,
+        })
+    };
+    PhaseRun {
+        fade: Some(Fade::Body(sample.step)),
+        ..turn
     }
 }

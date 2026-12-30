@@ -100,7 +100,7 @@ pub struct FrameStart {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ShownColours {
-    Ridley(RidleyColours, ColourRun),
+    Ridley(RidleyColours, ColourRun<render::ColourBand>),
     Beacon,
     Glow,
 }

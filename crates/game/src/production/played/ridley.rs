@@ -50,13 +50,12 @@ const fn runs_in(phase: &RidleyPhase) -> Result<(), Fault> {
 }
 
 pub(super) fn show(
-    run: &ColourRun,
+    run: &ColourRun<render::ColourBand>,
     sets: &render::OwnerSets,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
-    palette
-        .current
-        .lay(sets, run.over, &run.colours)
+    run.over
+        .lay(sets, &mut palette.current, &run.colours)
         .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))
 }
 

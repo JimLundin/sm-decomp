@@ -220,23 +220,29 @@ impl station::State {
 }
 
 impl super::State {
-    pub(super) fn shaft_lights(
+    pub(super) fn shaft_lights<'a>(
         &self,
         clock: super::frame::State,
-    ) -> Result<Option<LightsInputs>, Fault> {
+        content: &'a super::Content,
+    ) -> Result<Option<LightsInputs<'a>>, Fault> {
         if self.station.has_shaft_overlay() {
-            self.consistent_lights(clock).map(Some)
+            self.consistent_lights(clock, content).map(Some)
         } else {
             Ok(None)
         }
     }
 
-    fn consistent_lights(&self, clock: super::frame::State) -> Result<LightsInputs, Fault> {
+    fn consistent_lights<'a>(
+        &self,
+        clock: super::frame::State,
+        content: &'a super::Content,
+    ) -> Result<LightsInputs<'a>, Fault> {
         if self.station.is_shaft_consistent() {
             shaft::light_inputs(
                 clock.finished_frames,
                 &self.passage.doors,
                 self.station.stage,
+                content.beacon.program(),
             )
             .map_err(Fault::Lights)
         } else {

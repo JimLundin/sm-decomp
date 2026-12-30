@@ -1,12 +1,22 @@
-use render::{ActorOwner, Colour, ColourOwner};
+use render::colour_effects::Sample;
+use render::{ActorOwner, Colour, ColourBand, ColourOwner};
 use serde::{Deserialize, Serialize};
 
 use crate::population::stage::DoorOwner;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ColourRun {
-    pub over: ColourOwner,
+pub struct ColourRun<Target> {
+    pub over: Target,
     pub colours: Vec<Colour>,
+}
+
+impl From<Sample<'_>> for ColourRun<ColourBand> {
+    fn from(sample: Sample<'_>) -> Self {
+        Self {
+            over: sample.target(),
+            colours: sample.colours().to_vec(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]

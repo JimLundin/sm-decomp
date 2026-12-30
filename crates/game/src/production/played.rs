@@ -125,6 +125,7 @@ pub struct Content {
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
     pub ceres_colours: actors::population::placing::PopulationColourSets,
+    pub beacon: data::assets::actors::Beacon,
     pub hud: HudPictures,
     pub opening_hud: Option<OpeningHudArt>,
     pub map: SamusMap,

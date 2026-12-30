@@ -216,10 +216,82 @@ impl ShownColours {
     };
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ColourBand {
+    owner: ColourOwner,
+    offset: usize,
+    width: usize,
+}
+
+impl ColourBand {
+    #[must_use]
+    pub const fn visible(owner: ColourOwner) -> Self {
+        Self {
+            owner,
+            offset: 0,
+            width: match owner {
+                ColourOwner::Tiles => BACKGROUND_COLOURS,
+                ColourOwner::Beam
+                | ColourOwner::Suit
+                | ColourOwner::Flashing
+                | ColourOwner::Common
+                | ColourOwner::Actor(_) => SEEN_COLOURS,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn within_set(owner: ActorOwner, first: usize, width: usize) -> Option<Self> {
+        let offset = first.checked_sub(HIDDEN_COLOUR_COUNT)?;
+        if width == 0 || offset.checked_add(width)? > SEEN_COLOURS {
+            return None;
+        }
+        Some(Self {
+            owner: ColourOwner::Actor(owner),
+            offset,
+            width,
+        })
+    }
+
+    #[must_use]
+    pub const fn owner(self) -> ColourOwner {
+        self.owner
+    }
+
+    pub(crate) const fn width(self) -> usize {
+        self.width
+    }
+
+    pub fn lay(
+        self,
+        sets: &OwnerSets,
+        palette: &mut Palette,
+        colours: &[Colour],
+    ) -> Result<(), NoOwnerSet> {
+        let shown = sets.shown(self.owner)?;
+        palette.lay_where_shown(
+            ShownColours {
+                first: shown.first.strict_add(self.offset),
+                span: self.width,
+            },
+            colours,
+        );
+        Ok(())
+    }
+}
+
 impl OwnerSets {
     pub fn holds(&self, owner: ColourOwner) -> Result<(), NoOwnerSet> {
         let _ = self.shown(owner)?;
         Ok(())
+    }
+
+    pub fn tile(&self, owner: ActorOwner) -> Result<TileSet, NoOwnerSet> {
+        let named = ColourOwner::Actor(owner);
+        match self.assigned_set(named)? {
+            ActorSet::Tile(set) => Ok(set),
+            ActorSet::Sprite(_) => Err(NoOwnerSet(named)),
+        }
     }
 
     pub fn sprite(&self, owner: ColourOwner) -> Result<SpriteSet, NoOwnerSet> {

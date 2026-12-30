@@ -854,7 +854,7 @@ fn held_palettes() -> Palettes {
 
 struct RoomLoadFixture {
     owners: Owners,
-    family_reply: Option<ColourRun>,
+    family_reply: Option<ColourRun<ColourOwner>>,
 }
 
 impl RoomLoadFixture {
@@ -1804,7 +1804,7 @@ fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
     content.version_plan(destination).unwrap()
 }
 
-fn family_run(family: FamilyName) -> Option<ColourRun> {
+fn family_run(family: FamilyName) -> Option<ColourRun<ColourOwner>> {
     match family {
         FamilyName::Vent => Some(ColourRun {
             over: owner("VentOwner"),
@@ -1880,7 +1880,7 @@ const fn unplaced(reply: PopulationReply) -> PopulationAnswer<()> {
 
 fn reply_to(
     population: &Population,
-    family_reply: Option<ColourRun>,
+    family_reply: Option<ColourRun<ColourOwner>>,
     music: Vec<MusicRequest>,
     id: &str,
 ) -> Option<PopulationReply> {
@@ -2619,7 +2619,7 @@ fn load_with_reply(
     content: &LoaderContent,
     load: RoomLoad,
     carry: &LoadCarry,
-    colours: Vec<ColourRun>,
+    colours: Vec<ColourRun<ColourOwner>>,
 ) -> rooms::loader::RoomArrival {
     let run = Progress {
         inventory: Inventory {

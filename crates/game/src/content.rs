@@ -43,6 +43,7 @@ pub enum ImportFault {
     Start,
     Warning,
     ShaftBurstEncoding,
+    Beacon,
     Loader(loader::ContentFault),
 }
 
@@ -92,6 +93,7 @@ impl RoomAdmission {
 
 impl Content {
     fn from_cartridge(assets: &assets::Content, intake: RoomIntake) -> Result<Self, ImportFault> {
+        let actors = &assets.rooms.actors;
         let ridley = ridley_content(assets)?;
         let warning = warning_content(&assets.ceres, intake.language)?;
         Ok(Self {
@@ -114,7 +116,8 @@ impl Content {
             ridley_picture: Some(assets.looks.ridley.ordinary.clone()),
             colour_groups: data::assets::hud::passage_colour_groups(),
             loader: room_loader(assets)?,
-            ceres_colours: loader::ceres_colours(&assets.rooms.actors),
+            ceres_colours: loader::ceres_colours(actors),
+            beacon: actors.beacon.effect().map_err(|_| ImportFault::Beacon)?,
             rooms: assets.rooms.clone(),
             hud: hud_pictures(assets.screens.hud),
             opening_hud: match intake.opening_hud {

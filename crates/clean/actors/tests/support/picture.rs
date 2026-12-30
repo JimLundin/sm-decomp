@@ -21,7 +21,8 @@ use actors::bosses::ridley::picture::{
     BodyDraw, BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn,
 };
 use actors::bosses::ridley::roar::RidleyLook;
-use actors::bosses::ridley::waking::{BodyColours, EyeColours, FadeSets, RidleyContent};
+use actors::bosses::ridley::waking::Fade;
+use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
 use actors::clock::ActorClock;
 use actors::door::{CeresDoor, DoorVariant};
@@ -36,6 +37,7 @@ use render::sprite::{
 };
 use render::{Colour, SeenColours};
 use serde::Deserialize;
+use types::program::StepIndex;
 use types::{Flip, Pair, Px, Side};
 
 use super::population::{OwnerName, PALETTE_OWNERS, sprite_sets};
@@ -562,7 +564,7 @@ impl PictureVector {
             .map(|row| RidleyColourRun {
                 set: row.set,
                 run: ColourRun {
-                    over: row.over.owner(),
+                    over: render::ColourBand::visible(row.over.owner()),
                     colours: colours(&row.colours),
                 },
             })
@@ -899,17 +901,27 @@ fn set<const LENGTH: usize>(row: &[u16]) -> [Colour; LENGTH] {
     colours(row).try_into().expect("a set has its length")
 }
 
+fn waking_fades(sets: &SetsRow, fallback: Fades) -> Fades {
+    let eyes: Vec<_> = sets
+        .eye
+        .iter()
+        .chain(&sets.eye_steps)
+        .map(|step| set(step))
+        .collect();
+    let body = match sets.body.as_deref() {
+        Some(row) => set(row),
+        None => [Colour::BLACK; 11],
+    };
+    if eyes.is_empty() {
+        fallback
+    } else {
+        Fades::new(PALETTE_OWNERS.ridley, &eyes, &[body]).unwrap()
+    }
+}
+
 fn ridley_content(sets: &SetsRow) -> RidleyContent {
     let stand_in = crate::ridley_content(&crate::stand_in_content());
-    let eye_steps = sets
-        .eye_steps
-        .iter()
-        .map(|step| EyeColours(set(step)))
-        .collect();
-    let eye_fades = match FadeSets::new(eye_steps) {
-        Some(steps) => steps,
-        None => stand_in.eye_steps.clone(),
-    };
+    let fades = waking_fades(sets, stand_in.fades);
     let getaway = GetawayContent {
         left_wall: stand_in.getaway.left_wall,
         right_wall: stand_in.getaway.right_wall,
@@ -934,7 +946,7 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
                 SeenColours::BLACK
             }
         }),
-        eye_steps: eye_fades,
+        fades,
         getaway,
         ..stand_in
     }
@@ -980,8 +992,11 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
         .ridley;
     RidleyRun {
         colours: sets.baby.as_ref().map(|_| BABY_SHOWN),
-        eye_colours: sets.eye.as_deref().map(set).map(EyeColours),
-        body_colours: sets.body.as_deref().map(set).map(BodyColours),
+        fade: sets
+            .eye
+            .as_ref()
+            .map(|_| Fade::Eye(StepIndex(0)))
+            .or_else(|| sets.body.as_ref().map(|_| Fade::Body(StepIndex(0)))),
         backdrop,
         getaway: flyby,
         ..crate::picture_turn(placed, FightPictureInputs::LEFT_UNHURT)

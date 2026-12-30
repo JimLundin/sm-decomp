@@ -6,7 +6,7 @@ pub mod text;
 use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::population::inputs::GameFrames;
 use crate::warning::state::{
-    HeadingHold, WarningArtProgress, WarningGlow, WarningPhase, WarningState, WarningTypingProgress,
+    HeadingHold, WarningArtProgress, WarningPhase, WarningState, WarningTypingProgress,
 };
 use sound::{CueId, EffectOffer, MusicChange, MusicRequest, MusicTrack};
 use types::options::Language;
@@ -212,11 +212,8 @@ pub fn step_warning<'a, T>(
         effects: WarningEffects::quiet(),
     };
     if inputs.mode != WarningTurnMode::Held {
-        let glow = state
-            .step_glow(inputs)
-            .and_then(|look| content.glow_palettes.get(usize::from(look.get())));
-        if let Some(&colours) = glow {
-            step.effects.picture.glow_colours(colours);
+        if let Some(sample) = state.step_glow(inputs, content.glow) {
+            step.effects.picture.show_glow(sample);
         }
         state.enter_phase(step.next_phase(state.phase, inputs));
     }
@@ -228,17 +225,24 @@ impl WarningState {
         self.phase = phase;
     }
 
-    fn step_glow(&mut self, inputs: WarningInputs) -> Option<WarningGlow> {
+    fn step_glow<'a>(
+        &mut self,
+        inputs: WarningInputs,
+        effect: &'a render::colour_effects::ColourEffect<render::ColourBand>,
+    ) -> Option<render::colour_effects::Sample<'a>> {
         if matches!(
             self.phase,
             WarningPhase::WarningReady | WarningPhase::SettingArt(_)
         ) || !inputs.can_glow()
         {
-            None
-        } else {
-            self.glow = self.glow.advance();
-            Some(self.glow)
+            return None;
         }
+        let next = effect.advance(self.glow)?;
+        let program::At::On(step) = next.at else {
+            return None;
+        };
+        self.glow = next;
+        effect.sample(step)
     }
 }
 

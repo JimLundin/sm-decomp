@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use actors::warning::picture::{PositionedGlyph, WarningArtUpdate, WarningContent, WarningSheet};
 use actors::warning::state::{
     HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningTypingProgress,
@@ -51,13 +53,21 @@ fn english() -> WarningEnglishProgram {
     }
 }
 
-const fn content(english: &WarningEnglishProgram) -> WarningContent<'_, u8> {
+fn glow() -> render::colour_effects::ColourEffect<render::ColourBand> {
+    actors::warning::picture::heading_glow(render::ActorOwner(7), &GLOW)
+        .expect("valid heading glow")
+}
+
+const fn content<'a>(
+    english: &'a WarningEnglishProgram,
+    glow: &'a render::colour_effects::ColourEffect<render::ColourBand>,
+) -> WarningContent<'a, u8> {
     WarningContent {
         schedule: &[OPENING_ART, FINAL_ART],
         heading: &[LETTER],
         subtitle: None,
         english,
-        glow_palettes: &GLOW,
+        glow,
     }
 }
 
@@ -122,7 +132,8 @@ const fn refused_typing(art: WarningPhase, cell: Cursor) -> [WarningPhase; 7] {
 #[test]
 fn accepts_saved_art_and_english_progress_within_the_current_content() {
     let english = english();
-    let content = content(&english);
+    let effect = glow();
+    let content = content(&english, &effect);
     let cell = Cursor {
         at: At::On(StepIndex(0)),
         hold: Frames::of::<3>(),
@@ -182,10 +193,11 @@ fn stale_subtitle_waits(armed: Cursor) -> [WarningPhase; 4] {
 #[test]
 fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     let english = english();
+    let effect = glow();
     let subtitle = WarningSubtitle::new(Frames::of::<3>(), Vec::from([LETTER]));
     let with_subtitle = WarningContent {
         subtitle: Some(&subtitle),
-        ..content(&english)
+        ..content(&english, &effect)
     };
     let armed = subtitle.start();
     let armed_waits = [
@@ -197,7 +209,7 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     ];
     assert_eq!(accepted(&with_subtitle, &armed_waits), armed_waits);
     assert_eq!(
-        refused(&content(&english), &[armed_wait(armed)]),
+        refused(&content(&english, &effect), &[armed_wait(armed)]),
         [armed_wait(armed)]
     );
     let stale_waits = stale_subtitle_waits(armed);
@@ -215,12 +227,13 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
 #[test]
 fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_rest() {
     let english = english();
+    let effect = glow();
     let subtitle = WarningSubtitle::new(Frames::of::<5>(), Vec::from([LETTER]));
     let with_subtitle = WarningContent {
         subtitle: Some(&subtitle),
-        ..content(&english)
+        ..content(&english, &effect)
     };
-    let without_subtitle = content(&english);
+    let without_subtitle = content(&english, &effect);
     let rest = |left| {
         WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
             WarningTerminalRest::new(left).unwrap(),
@@ -357,5 +370,44 @@ fn reading_a_subtitle_requires_one_single_run_show() {
             None,
             "{error}"
         );
+    }
+}
+
+#[test]
+fn heading_restores_only_on_an_existing_single_turn_look() {
+    use actors::warning::state::WarningState;
+    let english = english();
+    let effect = glow();
+    let content = content(&english, &effect);
+    let accepted = |cursor| {
+        Some(cursor).filter(|&glow| {
+            content.can_accept(WarningState {
+                phase: WarningPhase::Heading(HeadingHold::FULL),
+                glow,
+            })
+        })
+    };
+    let last = Cursor {
+        at: At::On(StepIndex(15)),
+        ..clip::START
+    };
+    assert_eq!(accepted(last), Some(last));
+    assert_eq!(effect.advance(last), Some(WarningState::ready().glow));
+    for stale in [
+        clip::START,
+        Cursor {
+            at: At::On(StepIndex(16)),
+            ..last
+        },
+        Cursor {
+            hold: Frames::of::<2>(),
+            ..last
+        },
+        Cursor {
+            counter: Times::new(1),
+            ..last
+        },
+    ] {
+        assert_eq!(accepted(stale), None);
     }
 }

@@ -3,8 +3,8 @@ use actors::passage_fade::PassageFade;
 use actors::population::stage::Stage;
 use actors::shaft::lights::{Lights, LightsInputs};
 use actors::shaft::pad::PadAndCover;
-use data::assets::actors::BeaconColours;
-use render::Palettes;
+use render::colour_effects::ColourEffect;
+use render::{ColourBand, OwnerSets, Palettes};
 use rooms::doors::{Doors, Passage, Phase};
 
 pub const GONE: PadAndCover = PadAndCover {
@@ -18,12 +18,14 @@ pub enum LightsFault {
     FadeSteps,
 }
 
-pub(super) fn light_inputs(
+pub(super) fn light_inputs<'a>(
     finished_frames: u16,
     doors: &Doors,
     stage: Stage,
-) -> Result<LightsInputs, LightsFault> {
+    beacon: &'a ColourEffect<ColourBand>,
+) -> Result<LightsInputs<'a>, LightsFault> {
     Ok(LightsInputs {
+        beacon,
         finished_frames,
         fade_steps_taken: FadeSteps::taken(passage_fade(doors)?),
         stage,
@@ -49,18 +51,18 @@ pub(super) fn passage_fade(doors: &Doors) -> Result<Option<PassageFade>, LightsF
 
 pub fn show(
     lights: Lights,
-    beacon: &BeaconColours,
+    beacon: &ColourEffect<ColourBand>,
+    sets: &OwnerSets,
     palette: &mut Palettes,
 ) -> Result<(), LightsFault> {
     let Some(step) = lights.beacon else {
         return Ok(());
     };
-    let set = beacon
-        .sets
-        .get(usize::from(step.place()))
-        .ok_or(LightsFault::Set)?;
-    palette.current.lay_from(BeaconColours::FIRST, set);
-    Ok(())
+    beacon
+        .sample(step)
+        .ok_or(LightsFault::Set)?
+        .lay(sets, &mut palette.current)
+        .map_err(|_| LightsFault::Set)
 }
 
 #[cfg(test)]

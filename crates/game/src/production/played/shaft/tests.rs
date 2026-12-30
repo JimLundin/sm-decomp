@@ -104,13 +104,8 @@ fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
 }
 
 fn beacon_content(content: Content, beacon: data::assets::actors::BeaconColours) -> Content {
-    let rooms = content.rooms;
-    let actors = rooms.actors;
     Content {
-        rooms: data::assets::Rooms {
-            actors: data::assets::actors::Actors { beacon, ..actors },
-            ..rooms
-        },
+        beacon: beacon.effect().unwrap(),
         ..content
     }
 }
@@ -180,7 +175,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
             .station
             .lights
             .and_then(|lights| lights.beacon)
-            .map(actors::shaft::lights::BeaconStep::place),
+            .map(|types::program::StepIndex(step)| step),
         Some(3)
     );
     check_beacon_band(&shaft);
@@ -200,7 +195,7 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
 }
 
 struct ShaftObservation {
-    shown: Option<actors::shaft::lights::BeaconStep>,
+    shown: Option<types::program::StepIndex>,
     brightening: crate::production::played::State,
 }
 
@@ -566,4 +561,33 @@ fn shaft_turn_continues_after_restore() {
         );
         assert_eq!(restored, live);
     }
+}
+
+#[test]
+fn admission_refuses_a_shaft_with_no_beacon_tile_assignment() {
+    let base = content();
+    let mut plans = base.loader.into_plans();
+    let shaft = lit_shaft();
+    let room = plans.rooms.get_mut(&shaft.passage.room.id).unwrap();
+    let render::ActorOwner(beacon) = data::assets::actors::BEACON_OWNER;
+    let assignments = &mut room.usual.owner_sets.actors_by_number;
+    let _ = assignments.get_mut(usize::from(beacon)).unwrap().take();
+    let candidate = Content {
+        loader: plans.prepare(),
+        ..base
+    };
+    let admission = RoomAdmission::new(candidate, rules()).unwrap();
+    let snapshot = super::super::tests::quiet_snapshot(
+        &shaft,
+        &crate::production::played::room_video::RoomVideo::default(),
+        &session::progress::Progress::default(),
+    );
+    let refused = || {
+        AdmissionFault::Played(Fault::Actor(
+            crate::production::played::station::ActorFault::STATION_STATE,
+        ))
+    };
+    assert_eq!(admission.admit(snapshot.clone()).err(), Some(refused()));
+    let saved = admission.save(&snapshot).unwrap();
+    assert_eq!(admission.restore(&saved).err(), Some(refused()));
 }

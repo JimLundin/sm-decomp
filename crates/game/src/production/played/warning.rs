@@ -4,16 +4,18 @@ use actors::bosses::ridley::outcome::AreaBoss;
 use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
-    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
-    WarningPalette, WarningSheet, WarningTextWrite,
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningColourWrite, WarningContent,
+    WarningForeground, WarningPalette, WarningSheet, WarningTextWrite, heading_glow,
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
 use actors::warning::{EscapeActivation, WarningInputs, WarningTurnMode, step_warning};
+use data::assets::actors::warning_owner;
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
-use render::Colour;
 use render::Palettes;
+use render::colour_effects::ColourEffect;
+use render::{ColourBand, OwnerSets};
 use session::progress::Progress;
 use types::options::Language;
 use types::{Look, Pair};
@@ -23,6 +25,7 @@ use crate::production::shaft::passage_fade;
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     art: Art,
+    glow: ColourEffect<ColourBand>,
     heading: Vec<PositionedGlyph>,
     language: Language,
 }
@@ -44,6 +47,7 @@ impl Content {
         )?;
         let heading = positioned_line(&art.heading)?;
         Some(Self {
+            glow: heading_glow(warning_owner(WarningPalette::HeadingText), &art.glow).ok()?,
             art,
             heading,
             language,
@@ -51,7 +55,7 @@ impl Content {
     }
 
     pub(crate) fn can_accept(&self, state: WarningState) -> bool {
-        self.with_model(|model| model.can_accept_phase(state.phase))
+        self.with_model(|model| model.can_accept(state))
     }
 
     fn with_model<T>(&self, use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T) -> T {
@@ -74,7 +78,7 @@ impl Content {
             heading: &self.heading,
             subtitle: None,
             english: &self.art.english,
-            glow_palettes: &self.art.glow,
+            glow: &self.glow,
         };
         use_model(&model)
     }
@@ -88,24 +92,7 @@ pub struct Output {
     pub music: Option<sound::MusicRequest>,
     pub stroke: Option<sound::EffectOffer>,
     pub activation: Option<EscapeActivation>,
-    pub glow: Vec<Glow>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Glow {
-    pub position: usize,
-    pub colour: Colour,
-}
-
-impl Glow {
-    fn of_write(write: actors::warning::picture::WarningColourWrite) -> Self {
-        Self {
-            position: usize::from(write.palette.number())
-                .saturating_mul(render::ROW_COLOURS)
-                .saturating_add(usize::from(write.slot)),
-            colour: write.colour,
-        }
-    }
+    pub colours: Vec<actors::ColourRun<ColourBand>>,
 }
 
 impl Output {
@@ -165,7 +152,8 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Turn {
+pub(super) struct Turn<'a> {
+    pub(super) sets: &'a OwnerSets,
     pub(super) clock: frame::State,
     pub(super) mode: WarningTurnMode,
 }
@@ -173,10 +161,14 @@ pub(super) struct Turn {
 pub(super) fn run(
     state: WarningState,
     content: &Content,
-    turn: Turn,
+    turn: Turn<'_>,
     room: &super::State,
 ) -> Result<Output, Fault> {
-    let Turn { clock: frame, mode } = turn;
+    let Turn {
+        clock: frame,
+        mode,
+        sets,
+    } = turn;
     let doors = &room.passage.doors;
     let fault = Fault::Actor(ActorFault::WARNING_STATE);
     let render::Palette(current) = &room.palette.current;
@@ -198,30 +190,35 @@ pub(super) fn run(
         language: content.language,
         foreground,
     };
-    content.with_model(|model| stepped(state, inputs, model))
+    content.with_model(|model| stepped(state, inputs, model, sets))
 }
 
 fn stepped(
     mut state: WarningState,
     inputs: WarningInputs,
     model: &WarningContent<'_, Tile>,
+    sets: &OwnerSets,
 ) -> Result<Output, Fault> {
     let effects = step_warning(&mut state, inputs, model);
-    publish(state, effects)
+    publish(state, effects, sets)
 }
 
 fn publish(
     state: WarningState,
     effects: actors::warning::WarningEffects<'_, Tile>,
+    sets: &OwnerSets,
 ) -> Result<Output, Fault> {
     let bad = || Fault::Actor(ActorFault::WARNING_STATE);
-    let glow = effects
+    let glow = effects.picture.glow.map(actors::ColourRun::from);
+    let colours = effects
         .picture
         .colours
         .iter()
         .copied()
-        .map(Glow::of_write)
-        .collect();
+        .map(copied_slot)
+        .chain(glow.map(Some))
+        .collect::<Option<_>>()
+        .ok_or_else(bad)?;
     let art = effects
         .picture
         .art
@@ -232,7 +229,7 @@ fn publish(
     let text = effects
         .picture
         .text()
-        .flat_map(write_letters)
+        .flat_map(|write| write_letters(write, sets))
         .collect::<Option<Vec<Letter>>>()
         .ok_or_else(bad)?;
     Ok(Output {
@@ -242,7 +239,14 @@ fn publish(
         music: effects.music,
         stroke: effects.stroke,
         activation: effects.activation,
-        glow,
+        colours,
+    })
+}
+
+fn copied_slot(write: WarningColourWrite) -> Option<actors::ColourRun<ColourBand>> {
+    Some(actors::ColourRun {
+        over: ColourBand::within_set(warning_owner(write.palette), usize::from(write.slot), 1)?,
+        colours: Vec::from([write.colour]),
     })
 }
 
@@ -253,30 +257,34 @@ fn sheet_patch(patch: &WarningArtUpdate<'_, Tile>) -> Option<SheetPatch> {
     })
 }
 
-fn write_letters(write: WarningTextWrite<'_>) -> impl Iterator<Item = Option<Letter>> {
+fn write_letters(
+    write: WarningTextWrite<'_>,
+    sets: &OwnerSets,
+) -> impl Iterator<Item = Option<Letter>> {
+    let palette = sets.tile(warning_owner(write.palette)).ok();
     write
         .cells
         .iter()
-        .map(move |&glyph| letter(glyph, write.palette))
+        .map(move |&glyph| letter(glyph, palette?))
 }
 
-fn letter(glyph: PositionedGlyph, palette: WarningPalette) -> Option<Letter> {
+fn letter(glyph: PositionedGlyph, palette: render::TileSet) -> Option<Letter> {
     Some(Letter {
         place: Place {
             column: u8::try_from(glyph.cell.x).ok()?,
             row: u8::try_from(glyph.cell.y).ok()?,
         },
-        glyph: Some(cell(glyph.glyph, palette.number())),
+        glyph: Some(cell(glyph.glyph, palette.get())),
     })
 }
 
-pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), Fault> {
-    let render::Palette(slots) = &mut palette.current;
-    for &Glow { position, colour } in &output.glow {
-        slots
-            .get_mut(position)
-            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?
-            .clone_from(&colour);
+pub(super) fn show_glow(
+    output: &Output,
+    sets: &OwnerSets,
+    palette: &mut Palettes,
+) -> Result<(), Fault> {
+    for write in &output.colours {
+        super::ridley::show(write, sets, palette)?;
     }
     Ok(())
 }
@@ -317,3 +325,6 @@ fn positioned(first_column: u16, row: u16, offset: usize, glyph: Cell) -> Option
 const fn cell(look: Look, palette: u8) -> Cell {
     Cell::from_look(look, PaletteRow(palette), BackgroundPriority::Front)
 }
+
+#[cfg(test)]
+mod tests;

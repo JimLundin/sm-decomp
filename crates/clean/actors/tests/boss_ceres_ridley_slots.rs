@@ -38,7 +38,7 @@ use actors::population::roster::{
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
 use actors::population::{TurnInputs, WarningTurn};
-use actors::shaft::lights::{BeaconStep, LightsInputs};
+use actors::shaft::lights::LightsInputs;
 use actors::shaft::overlay::{
     BurstPoint, BurstWait, OverlayFigure, OverlayProgram, RumbleParticle, RumbleTurns,
     ShaftOverlay, ShaftOverlayPhase, place_shaft_overlay,
@@ -381,7 +381,13 @@ fn the_authored_calm_overlay_retains_its_anchor_and_lights_after_restore() {
             anchor: PLACE,
         })
     );
-    assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
+    assert_eq!(
+        turn.lights
+            .unwrap()
+            .beacon
+            .map(|types::program::StepIndex(step)| u16::try_from(step).unwrap()),
+        Some(0)
+    );
     assert_eq!(turn.burst, None);
     assert_eq!(turn.start_rotation, None);
     assert_eq!(live.overlay().unwrap().clock.count, 1);
@@ -393,7 +399,13 @@ fn a_lights_only_head_steps_its_lights() {
     let mut actors = StationActors::new(roster(Some(head(&HeadActor::Lights)), 0)).unwrap();
     let turn = advance(&mut actors, start()).overlay.unwrap();
     assert_eq!(turn.figure, None);
-    assert_eq!(turn.lights.unwrap().beacon.map(BeaconStep::place), Some(0));
+    assert_eq!(
+        turn.lights
+            .unwrap()
+            .beacon
+            .map(|types::program::StepIndex(step)| u16::try_from(step).unwrap()),
+        Some(0)
+    );
     assert_eq!(turn.burst, None);
     assert_eq!(turn.start_rotation, None);
     assert_eq!(actors.head(), Some(&HeadActor::Lights));
@@ -1008,6 +1020,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
 }
 
 struct ShaftTurnContent {
+    beacon: render::colour_effects::ColourEffect<render::ColourBand>,
     ridley: RidleyContent,
     vents: VentContent,
     doors: DoorProgram,
@@ -1023,6 +1036,12 @@ impl ShaftTurnContent {
     fn with_ridley(ridley: RidleyContent) -> Self {
         Self {
             ridley,
+            beacon: render::colour_effects::ColourEffect::samples(
+                render::ColourBand::within_set(ActorOwner(7), 9, 6).unwrap(),
+                std::iter::repeat_n(Vec::from([Colour::BLACK; 6]), 8),
+                render::colour_effects::Ending::Repeat,
+            )
+            .unwrap(),
             vents: vent_fixture::vent_content(),
             doors: door_fixture::reference(),
             overlay: overlay_program(),
@@ -1046,6 +1065,7 @@ impl ShaftTurnContent {
             }),
             lights: if actors.has_lights() {
                 Some(LightsInputs {
+                    beacon: &self.beacon,
                     finished_frames: 0,
                     fade_steps_taken: FadeSteps::NONE,
                     stage,
@@ -1687,7 +1707,11 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         heading: &[],
         subtitle: None,
         english: &english,
-        glow_palettes: &std::array::repeat(std::array::repeat(Colour::BLACK)),
+        glow: &actors::warning::picture::heading_glow(
+            ActorOwner(7),
+            &std::array::repeat(std::array::repeat(Colour::BLACK)),
+        )
+        .unwrap(),
     };
     let waiting = held_warning();
     let mut next = warning;
@@ -1721,4 +1745,57 @@ fn the_first_flyby_picture_publishes_stage_and_offer() {
     );
     assert_eq!(first.station.progress.stage, Stage::Getaway);
     assert_eq!(advance(&mut actors, start()).sound_offers.late_room, []);
+}
+
+#[test]
+fn saved_fades_require_an_existing_eye_or_a_remaining_body_sample() {
+    use core::num::NonZeroU16;
+    let content = content();
+    let saved = |phase| CeresRidley { phase, ..ridley() }.restore(&content);
+    let eye = |shown| RidleyPhase::EyeFading {
+        steps: NonZeroU16::new(shown).unwrap(),
+    };
+    let body = |sets| RidleyPhase::BodyFading { sets, runs: 0 };
+    assert_eq!(saved(eye(2)), None);
+    assert_eq!(saved(body(4)), None);
+    let transition = ridley_run(&saved(eye(1)).unwrap(), &content, Rules::default());
+    assert_eq!(transition.fade, None);
+    assert_eq!(transition.ridley.phase, body(0));
+}
+
+#[test]
+fn restored_body_finishes_with_the_last_colours_music_and_tangibility_on_the_same_turn() {
+    let content = content();
+    let rules = Rules {
+        pace: core::num::NonZeroU8::new(3).unwrap(),
+        ..Rules::default()
+    };
+    let tangible = |phase: RidleyPhase| Some(phase).filter(|p| p.is_tangible());
+    let mut last = CeresRidley {
+        phase: RidleyPhase::BodyFading { sets: 3, runs: 0 },
+        ..ridley()
+    }
+    .restore(&content)
+    .unwrap();
+    for runs in [1, 2] {
+        let held = ridley_run(&last, &content, rules);
+        assert_eq!(held.fade, None);
+        assert_eq!(held.music, None);
+        last = held.ridley.restore(&content).unwrap();
+        assert_eq!(last.phase, RidleyPhase::BodyFading { sets: 3, runs });
+        assert_eq!(tangible(last.phase), None);
+    }
+    let finished = ridley_run(&last, &content, rules);
+    assert_eq!(
+        finished.fade,
+        Some(actors::bosses::ridley::waking::Fade::Body(StepIndex(3)))
+    );
+    let theme = sound::MusicChange::Track(sound::MusicTrack::STATION_THEME);
+    assert_eq!(finished.music, Some(sound::MusicRequest::usual(theme)));
+    assert_eq!(
+        tangible(finished.ridley.phase),
+        Some(RidleyPhase::ReadyToRoar {
+            wait: RemainingTurns::FULL,
+        })
+    );
 }

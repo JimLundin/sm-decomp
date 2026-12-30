@@ -9,7 +9,7 @@ use actors::population::roster::{
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, DoorOwner, Stage};
-use actors::shaft::lights::{BeaconStep, LightsInputs};
+use actors::shaft::lights::LightsInputs;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{
     BurstPoint, BurstWait, OverlayFigure, OverlayProgram, OverlaySpriteUpload, OverlayTurn,
@@ -281,7 +281,9 @@ impl OverlayRow {
             self.platform
         );
         assert_eq!(
-            lights.and_then(|shown| shown.beacon).map(BeaconStep::place),
+            lights
+                .and_then(|shown| shown.beacon)
+                .map(|types::program::StepIndex(step)| u16::try_from(step).unwrap()),
             self.beacon
         );
         let burst = turn.and_then(|current| current.burst);
@@ -595,6 +597,7 @@ fn take_turn(
         owners: PALETTE_OWNERS,
         warning: None,
         lights: Some(LightsInputs {
+            beacon: &crate::beacon(),
             stage: start.progress.stage,
             finished_frames: row.finished.unwrap_or(0),
             fade_steps_taken: match row.fading {
@@ -697,6 +700,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     let offer = actors::shaft::overlay::turn_shaft_overlay(
         actors.overlay_mut().unwrap(),
         LightsInputs {
+            beacon: &crate::beacon(),
             stage: Stage::Calm,
             finished_frames: 0,
             fade_steps_taken: FadeSteps::NONE,

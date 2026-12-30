@@ -52,7 +52,7 @@ struct Placing {
     roster: Vec<StationActor>,
     ridley: Option<RidleyPlacing>,
     shaft_placement: Option<OverlayPlacement>,
-    colours: Vec<ColourRun>,
+    colours: Vec<ColourRun<ColourOwner>>,
     music: Vec<MusicRequest>,
 }
 

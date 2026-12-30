@@ -505,10 +505,10 @@ impl RefusedBaby {
     }
 }
 
-fn baby_run(content: &RidleyContent, colours: BabyColours) -> ColourRun {
+fn baby_run(content: &RidleyContent, colours: BabyColours) -> ColourRun<render::ColourBand> {
     let SeenColours(seen) = content.baby_sets[colours];
     ColourRun {
-        over: ColourOwner::Actor(PALETTE_OWNERS.baby),
+        over: render::ColourBand::visible(ColourOwner::Actor(PALETTE_OWNERS.baby)),
         colours: seen.to_vec(),
     }
 }

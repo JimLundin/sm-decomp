@@ -2,11 +2,12 @@
 use super::SHAFT;
 use super::{EFFECT_SLOTS, EffectHeader, Frame, Overlay, overlay, word};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use actors::shaft::lights::{BeaconStep, Lights};
+use actors::shaft::lights::Lights;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{OverlayTurn, RumbleBurst, RumbleParticle};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
+use types::program::StepIndex;
 use types::{Pair, Px};
 
 const SOUND_LIMIT: sound::CueAllowance = sound::CueAllowance::Six;
@@ -111,10 +112,28 @@ fn burst(
     }))
 }
 
-fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
+#[derive(Clone, Copy, serde::Serialize)]
+struct LightsSeen {
+    beacon: Option<u16>,
+    platform: Option<AlternatingLook>,
+}
+
+fn lights_seen(lights: Lights) -> Result<LightsSeen, Outcome> {
+    let beacon = lights
+        .beacon
+        .map(|StepIndex(step)| u16::try_from(step))
+        .transpose()
+        .map_err(|_| data_failure(None, "beacon sample"))?;
+    Ok(LightsSeen {
+        beacon,
+        platform: lights.platform,
+    })
+}
+
+fn lights(before: &FrameRecord) -> Result<LightsSeen, Outcome> {
     let count = word(before, 0x05b6)?;
     let beacon = if word(before, 0xc400)? == 0 {
-        BeaconStep::new((count / 8) % 8)
+        Some((count / 8) % 8)
     } else {
         None
     };
@@ -123,7 +142,7 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
     } else {
         AlternatingLook::Second
     };
-    Ok(Lights {
+    Ok(LightsSeen {
         beacon,
         platform: Some(platform),
     })
@@ -145,7 +164,7 @@ const fn burst_value(burst: RumbleBurst) -> BurstSeen {
 fn observations(
     burst: Option<RumbleBurst>,
     limit: Option<sound::CueAllowance>,
-    lights: Option<Lights>,
+    lights: Option<LightsSeen>,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
         Observation::encoded("shaft-actors.burst-particle", &burst.map(burst_value))?,
@@ -173,7 +192,7 @@ fn due_lights(
     frame: &Frame<'_>,
     before: Option<Overlay>,
     after: Overlay,
-) -> Result<Option<Lights>, Outcome> {
+) -> Result<Option<LightsSeen>, Outcome> {
     if matches!(
         (before, after),
         (Some(Overlay::Opening), Overlay::Rumble { .. })
@@ -196,7 +215,8 @@ pub(crate) fn actual(
         .iter()
         .find(|&&offer| is_ambient_explosion(offer))
         .map(|offer| offer.allowance);
-    observations(burst, limit, turn.and_then(|t| t.lights))
+    let shown = turn.and_then(|t| t.lights).map(lights_seen).transpose()?;
+    observations(burst, limit, shown)
 }
 
 fn is_ambient_explosion(offer: sound::EffectOfferResult) -> bool {
@@ -252,12 +272,13 @@ fn platform_words(record: &FrameRecord) -> [u16; 4] {
 }
 
 #[cfg(test)]
-fn show_beacon(beacon: &data::assets::actors::BeaconColours, cut: &FrameRecord, request: Lights) {
-    let step = request.beacon.unwrap();
-    let set = beacon
-        .sets
-        .get(usize::from(step.place()))
-        .expect("a beacon colour set");
+fn show_beacon(
+    beacon: &data::assets::actors::BeaconColours,
+    cut: &FrameRecord,
+    request: LightsSeen,
+) {
+    let step = usize::from(request.beacon.unwrap());
+    let set = beacon.sets.get(step).expect("a beacon colour set");
     let shown: Vec<Option<u16>> = (0..set.len())
         .map(|index| beacon_word(cut, index))
         .collect();
@@ -276,7 +297,7 @@ fn show_platform(
     platform_rom: [[u8; 4]; 2],
     before: &FrameRecord,
     after: &FrameRecord,
-    request: Lights,
+    request: LightsSeen,
 ) {
     let [first_tiles, second_tiles] = platform_rom;
     let expected_tiles = match request.platform.unwrap() {

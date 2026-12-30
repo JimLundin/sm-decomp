@@ -65,7 +65,7 @@ pub struct TurnInputs<'a> {
     pub overlay_program: &'a OverlayProgram,
     pub owners: PaletteOwners,
     pub warning: Option<WarningTurn>,
-    pub lights: Option<LightsInputs>,
+    pub lights: Option<LightsInputs<'a>>,
     pub camera: Pair<Px>,
     pub contact: Option<SamusTarget>,
     pub view: Option<ShaftView>,

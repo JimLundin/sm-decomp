@@ -2,9 +2,10 @@ use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
 use crate::assets::registry::{Names, Registered, Registry};
 use crate::id::SpeciesId;
 use actors::colour::PaletteOwners;
-use actors::shaft::lights::BeaconStep;
+use actors::warning::picture::WarningPalette;
 pub use render::SpriteSet;
-use render::{ActorOwner, ActorSet, ColourOwner, OwnerSets, TileSet};
+use render::colour_effects::{BrokenContent, ColourEffect, Ending};
+use render::{ActorOwner, ActorSet, ColourBand, ColourOwner, OwnerSets, TileSet};
 use rooms::loader::SpeciesRow;
 use std::collections::BTreeMap;
 
@@ -93,7 +94,17 @@ pub const CERES_OWNERS: PaletteOwners = PaletteOwners {
     wall_tiles: ActorOwner(5),
     ridley_species: species_owner(CERES_RIDLEY),
 };
-const SPECIES_START: u16 = 6;
+pub const BEACON_OWNER: ActorOwner = ActorOwner(6);
+const SPECIES_START: u16 = 10;
+
+#[must_use]
+pub const fn warning_owner(palette: WarningPalette) -> ActorOwner {
+    match palette {
+        WarningPalette::HeadingText => ActorOwner(7),
+        WarningPalette::English => ActorOwner(8),
+        WarningPalette::Japanese => ActorOwner(9),
+    }
+}
 
 const fn species_owner(SpeciesId(number): SpeciesId) -> ActorOwner {
     ActorOwner(SPECIES_START.strict_add(number))
@@ -147,6 +158,18 @@ pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
     let _ = assign(&mut owner_sets, owners.ridley, sprite(SpriteSet::of::<7>()))?;
     let _ = assign(&mut owner_sets, owners.flyby, tile(FLYBY_TILE_ROW)?)?;
     let _ = assign(&mut owner_sets, owners.wall_tiles, tile(GETAWAY_TILE_ROW)?)?;
+    let _ = assign(&mut owner_sets, BEACON_OWNER, tile(BEACON_TILE_ROW)?)?;
+    for palette in [
+        WarningPalette::HeadingText,
+        WarningPalette::English,
+        WarningPalette::Japanese,
+    ] {
+        let _ = assign(
+            &mut owner_sets,
+            warning_owner(palette),
+            tile(palette.number())?,
+        )?;
+    }
     let species = enemies
         .iter()
         .map(|&enemy| species_row(&mut owner_sets, enemy))
@@ -157,6 +180,7 @@ pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
     })
 }
 
+const BEACON_TILE_ROW: u8 = 2;
 const FLYBY_TILE_ROW: u8 = 5;
 const GETAWAY_TILE_ROW: u8 = 2;
 
@@ -224,10 +248,32 @@ impl Default for BeaconColours {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Beacon(ColourEffect<ColourBand>);
+
+impl Beacon {
+    #[must_use]
+    pub const fn program(&self) -> &ColourEffect<ColourBand> {
+        &self.0
+    }
+}
+
 impl BeaconColours {
-    pub const STEPS: usize = BeaconStep::COUNT;
+    pub const STEPS: usize = 8;
     pub const SHADES: usize = 6;
+    const SLOT: usize = 9;
     pub const FIRST: usize = 41;
+
+    pub fn effect(&self) -> Result<Beacon, BrokenContent> {
+        let band = ColourBand::within_set(BEACON_OWNER, Self::SLOT, Self::SHADES)
+            .ok_or(BrokenContent::PastLastColour)?;
+        ColourEffect::samples(
+            band,
+            self.sets.iter().map(|set| set.to_vec()),
+            Ending::Repeat,
+        )
+        .map(Beacon)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -9,7 +9,7 @@ use actors::warning::picture::{
     WarningForeground, WarningPalette, WarningSheet,
 };
 use actors::warning::state::{
-    HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningGlow, WarningPhase, WarningState,
+    HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningState,
     WarningTypingProgress,
 };
 use actors::warning::text::{
@@ -71,14 +71,17 @@ impl WarningRow {
         lettering: &CompactLettering,
     ) -> WarningState {
         let phase = self.restored_phase(content);
-        assert_eq!(
-            Some(phase).filter(|&restored| content.can_accept_phase(restored)),
-            Some(phase)
-        );
         let state = WarningState {
             phase,
-            glow: WarningGlow::new(self.glow).unwrap(),
+            glow: Cursor {
+                at: At::On(StepIndex(usize::from(self.glow))),
+                ..clip::START
+            },
         };
+        assert_eq!(
+            Some(state).filter(|&saved| content.can_accept(saved)),
+            Some(state)
+        );
         assert_eq!(
             self,
             &Self::record(state, lettering),
@@ -132,10 +135,15 @@ impl WarningRow {
         }
     }
 
-    const fn blank(state: WarningState) -> Self {
+    fn blank(state: WarningState) -> Self {
+        let index = match state.glow.at {
+            At::On(StepIndex(index)) => Some(index),
+            At::Before(_) => None,
+        }
+        .unwrap();
         Self {
             phase: PhaseName::WarningReady,
-            glow: state.glow.get(),
+            glow: u8::try_from(index).unwrap(),
             loaded: None,
             left: None,
             consumed: None,
@@ -449,6 +457,10 @@ fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
         .collect()
 }
 
+fn glow() -> render::colour_effects::ColourEffect<render::ColourBand> {
+    actors::warning::picture::heading_glow(render::ActorOwner(7), &glow_palettes()).unwrap()
+}
+
 fn glow_palettes() -> [[Colour; 3]; WARNING_GLOW_LOOKS] {
     core::array::from_fn(glow_palette)
 }
@@ -474,27 +486,25 @@ fn copied_colour(write: WarningColourWrite) -> [u8; 4] {
 }
 
 fn record_colours(
-    colours: &[WarningColourWrite],
-    glow_palettes: &[[Colour; 3]; WARNING_GLOW_LOOKS],
+    picture: &actors::warning::picture::WarningPictureUpdates<'_, Art>,
+    content: &WarningContent<'_, Art>,
 ) -> RecordedColours {
-    match colours {
-        [] => RecordedColours::Unchanged,
-        [first, second, third] => {
-            for write in [first, second, third] {
-                assert_eq!(write.palette, WarningPalette::HeadingText);
-            }
-            let slots = [first.slot, second.slot, third.slot];
-            let visible = [first.colour, second.colour, third.colour];
-            let look = glow_palettes
-                .iter()
-                .position(|palette| slots == [1, 2, 3] && palette == &visible)
-                .unwrap();
+    match picture.glow {
+        Some(sample) => {
+            assert_eq!(picture.colours, []);
+            assert_eq!(
+                sample.target().owner(),
+                render::ColourOwner::Actor(render::ActorOwner(7))
+            );
+            let StepIndex(look) = sample.step;
+            assert_eq!(sample.colours(), glow_palette(look));
+            assert_eq!(content.glow.sample(sample.step), Some(sample));
             RecordedColours::Glow(u8::try_from(look).unwrap())
         }
-        copy => {
-            let count = copy.len();
-            assert_eq!(count, 4, "unexpected {count} colour writes");
-            RecordedColours::Copy(copy.iter().copied().map(copied_colour).collect())
+        None if picture.colours.is_empty() => RecordedColours::Unchanged,
+        None => {
+            assert_eq!(picture.colours.len(), 4);
+            RecordedColours::Copy(picture.colours.iter().copied().map(copied_colour).collect())
         }
     }
 }
@@ -581,7 +591,7 @@ fn colour_labels(
     effects: &WarningEffects<'_, Art>,
     content: &WarningContent<'_, Art>,
 ) -> WarningEffectsRow {
-    match record_colours(&effects.picture.colours, content.glow_palettes) {
+    match record_colours(&effects.picture, content) {
         RecordedColours::Unchanged => WarningEffectsRow::default(),
         RecordedColours::Glow(look) => WarningEffectsRow {
             glow_palette: Some(look),
@@ -708,7 +718,7 @@ pub(crate) fn run(
         heading: &heading,
         subtitle: Some(&subtitle_program),
         english: &lettering.english,
-        glow_palettes: &glow_palettes(),
+        glow: &glow(),
     };
     let state = before.build(&content, &lettering);
     let saved = toml::to_string(&state).unwrap();
@@ -739,7 +749,7 @@ pub(crate) fn assert_escape_once() {
         heading: &heading,
         subtitle: None,
         english: &english.english,
-        glow_palettes: &glow_palettes(),
+        glow: &glow(),
     };
     let playing = WarningInputs {
         mode: actors::warning::WarningTurnMode::Playing,

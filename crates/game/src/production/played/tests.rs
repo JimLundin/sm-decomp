@@ -490,6 +490,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         effect_bank: room_bank(),
         loader: loader(&rooms),
         ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
+        beacon: rooms.actors.beacon.effect().unwrap(),
         samus_uploads: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),

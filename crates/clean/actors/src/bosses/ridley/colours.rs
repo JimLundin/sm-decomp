@@ -1,9 +1,9 @@
-use render::{ActorOwner, Colour, ColourOwner, SeenColours};
+use render::{ActorOwner, Colour, ColourBand, ColourOwner, SeenColours};
 
 use crate::bosses::ridley::RidleyRun;
 use crate::bosses::ridley::baby::BabyColours;
 use crate::bosses::ridley::flyby::GetawayView;
-use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
+use crate::bosses::ridley::waking::{BODY_COLOURS, Fade, RidleyContent};
 use crate::colour::{ColourRun, PaletteOwners};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -20,7 +20,7 @@ pub enum RidleyColours {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyColourRun {
     pub set: RidleyColours,
-    pub run: ColourRun,
+    pub run: ColourRun<ColourBand>,
 }
 
 impl RidleyRun {
@@ -31,26 +31,28 @@ impl RidleyRun {
         owners: PaletteOwners,
     ) -> Vec<RidleyColourRun> {
         let baby = self.colours.map(|set| baby_run(content, owners, set));
-        let eye = self.eye_colours.map(|eye| RidleyColourRun {
-            set: RidleyColours::Eye,
-            run: his_colours(owners.ridley, BodyColours::BLACK, eye),
-        });
-        let body = self
-            .body_colours
-            .map(|body| body_runs(content, owners, body));
+        let fade = self.fade.and_then(|effect| effect.primary(content));
+        let body = fade
+            .as_ref()
+            .filter(|row| row.set == RidleyColours::Body)
+            .and_then(|row| row.run.colours.first_chunk::<BODY_COLOURS>())
+            .map(|shades| RidleyColourRun {
+                set: RidleyColours::Body,
+                run: over(owners.ridley_species, shades),
+            });
         let getaway = self
             .backdrop
             .as_ref()
             .map(|_| getaway_runs(content, owners));
         baby.into_iter()
-            .chain(eye)
-            .chain(body.into_iter().flatten())
+            .chain(fade)
+            .chain(body)
             .chain(getaway.into_iter().flatten())
             .collect()
     }
 
     #[must_use]
-    pub fn flyby_colours(&self, owners: PaletteOwners) -> Option<ColourRun> {
+    pub fn flyby_colours(&self, owners: PaletteOwners) -> Option<ColourRun<ColourBand>> {
         let GetawayView::Flyby { body_colours, .. } = self.getaway?.view else {
             return None;
         };
@@ -66,23 +68,20 @@ fn baby_run(content: &RidleyContent, owners: PaletteOwners, set: BabyColours) ->
     }
 }
 
-fn body_runs(
-    content: &RidleyContent,
-    owners: PaletteOwners,
-    body: BodyColours,
-) -> [RidleyColourRun; 2] {
-    let BodyColours(body_rows) = &body;
-    let &last_eye = content.eye_steps.last();
-    [
-        RidleyColourRun {
-            set: RidleyColours::Body,
-            run: his_colours(owners.ridley, body, last_eye),
-        },
-        RidleyColourRun {
-            set: RidleyColours::Body,
-            run: over(owners.ridley_species, body_rows),
-        },
-    ]
+impl Fade {
+    fn primary(self, content: &RidleyContent) -> Option<RidleyColourRun> {
+        let row = match self {
+            Self::Eye(step) => RidleyColourRun {
+                set: RidleyColours::Eye,
+                run: ColourRun::from(content.fades.eye.sample(step)?),
+            },
+            Self::Body(step) => RidleyColourRun {
+                set: RidleyColours::Body,
+                run: ColourRun::from(content.fades.body.sample(step)?),
+            },
+        };
+        Some(row)
+    }
 }
 
 fn getaway_runs(content: &RidleyContent, owners: PaletteOwners) -> [RidleyColourRun; 3] {
@@ -104,20 +103,9 @@ fn getaway_runs(content: &RidleyContent, owners: PaletteOwners) -> [RidleyColour
     ]
 }
 
-fn over(owner: ActorOwner, colours: &[Colour]) -> ColourRun {
+fn over(owner: ActorOwner, colours: &[Colour]) -> ColourRun<ColourBand> {
     ColourRun {
-        over: ColourOwner::Actor(owner),
+        over: ColourBand::visible(ColourOwner::Actor(owner)),
         colours: colours.to_vec(),
-    }
-}
-
-fn his_colours(
-    owner: ActorOwner,
-    BodyColours(body): BodyColours,
-    EyeColours(eye): EyeColours,
-) -> ColourRun {
-    ColourRun {
-        over: ColourOwner::Actor(owner),
-        colours: body.into_iter().chain(eye).collect(),
     }
 }

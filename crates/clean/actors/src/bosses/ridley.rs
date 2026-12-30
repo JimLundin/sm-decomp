@@ -51,7 +51,7 @@ use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
-use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
+use crate::bosses::ridley::waking::RidleyContent;
 use crate::door::DoorProgram;
 use crate::population::contact::SamusTarget;
 use crate::population::rules::Rules;
@@ -128,8 +128,7 @@ pub struct RidleyRun {
     pub sounds: Vec<EffectOffer>,
     pub baby_cry: Option<EffectOffer>,
     pub colours: Option<BabyColours>,
-    pub eye_colours: Option<EyeColours>,
-    pub body_colours: Option<BodyColours>,
+    pub fade: Option<waking::Fade>,
     pub music: Option<MusicRequest>,
     pub hit: Option<Hit>,
     pub tail_places: Option<[Pair<Px>; TAIL_SEGMENTS]>,
@@ -204,8 +203,7 @@ impl RidleyRun {
             sounds: Vec::new(),
             baby_cry: None,
             colours: None,
-            eye_colours: None,
-            body_colours: None,
+            fade: None,
             music: None,
             hit: None,
             tail_places: None,
@@ -320,9 +318,15 @@ impl CeresRidley {
             | RidleyPhase::CoastingAbove(_)
             | RidleyPhase::FakeRetreat
             | RidleyPhase::Getaway(_) => Some(PictureProgramKind::Takeoff),
+            RidleyPhase::EyeFading { steps } => {
+                let _ = content.fades.eye.after(steps.get().strict_sub(1))?;
+                None
+            }
+            RidleyPhase::BodyFading { sets, .. } => {
+                let _ = content.fades.body.after(sets)?;
+                None
+            }
             RidleyPhase::Awake
-            | RidleyPhase::BodyFading { .. }
-            | RidleyPhase::EyeFading { .. }
             | RidleyPhase::Holding
             | RidleyPhase::ReadyToRoar { .. }
             | RidleyPhase::Waiting { .. } => None,
@@ -492,8 +496,7 @@ impl CeresRidley {
         };
         let run = ridley.hold_baby(frame.random, &setup.content.baby_program);
         RidleyRun {
-            eye_colours: phase.eye,
-            body_colours: phase.body,
+            fade: phase.fade,
             music: phase.music,
             hit: run.ridley.tail_hit(frame.samus.as_ref(), &setup.rules),
             ..run

@@ -488,6 +488,7 @@ impl Population<'_> {
             state,
             loaded,
             warning::Turn {
+                sets: room.passage.room.owner_sets(self.content)?,
                 clock: self.clock,
                 mode,
             },
@@ -632,7 +633,7 @@ fn turn_inputs<'r>(
         overlay_program: &content.overlay_program,
         owners: content.ceres_colours.owners,
         warning: warning.map(warning_turn),
-        lights: room.shaft_lights(population.clock)?,
+        lights: room.shaft_lights(population.clock, content)?,
         camera: room.vent_camera(),
         contact,
         view: room
@@ -649,7 +650,7 @@ fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
     actors::population::WarningTurn {
         state: output.state,
         defeat: output.activation.map(|activation| activation.defeat),
-        glow: if output.glow.is_empty() {
+        glow: if output.colours.is_empty() {
             WarningGlowUpdate::Keep
         } else {
             WarningGlowUpdate::Publish
@@ -700,14 +701,15 @@ fn show_colours(
                 let station_lights = lights.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 crate::production::shaft::show(
                     station_lights,
-                    &content.rooms.actors.beacon,
+                    content.beacon.program(),
+                    sets,
                     palette,
                 )
                 .map_err(Fault::Lights)?;
             }
             ShownColours::Glow => {
                 let output = warning.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
-                warning::show_glow(output, palette)?;
+                warning::show_glow(output, sets, palette)?;
             }
         }
     }

@@ -173,3 +173,82 @@ fn program_admission_cases_at_construction_and_load() {
         }
     }
 }
+
+#[test]
+fn owner_samples_must_fit_a_visible_band_before_playback() {
+    use render::colour_effects::Ending;
+    use render::{ActorOwner, ColourBand};
+    let band = |first, width| ColourBand::within_set(ActorOwner(0), first, width);
+    for (first, width) in [(0, 1), (1, 0), (10, 7), (usize::MAX, 2), (2, usize::MAX)] {
+        assert_eq!(band(first, width), None);
+    }
+    let target = band(9, 6).unwrap();
+    let too_wide = Vec::from([Colour::BLACK; 7]);
+    assert_eq!(
+        ColourEffect::samples(
+            target,
+            [Vec::from([Colour::BLACK]), too_wide],
+            Ending::Repeat
+        ),
+        Err(BrokenContent::PastLastColour)
+    );
+}
+
+#[test]
+fn the_same_sample_follows_its_tile_owner_and_leaves_every_other_colour_alone() {
+    use render::colour_effects::Ending;
+    use render::{
+        ActorOwner, ActorSet, ColourBand, OwnerSets, Palette, Palettes, SpriteSet, TileSet,
+    };
+    let owner = ActorOwner(0);
+    let target = ColourBand::within_set(owner, 9, 6).unwrap();
+    let shades = [1, 2, 3, 4, 5, 6].map(|bits| Colour::new(bits).unwrap());
+    let effect = ColourEffect::samples(target, [shades.to_vec()], Ending::Repeat).unwrap();
+    let sample = effect.sample(StepIndex(0)).unwrap();
+    let sets = |assignment| OwnerSets {
+        actors_by_number: Vec::from([assignment]),
+        beam: SpriteSet::of::<0>(),
+        suit: SpriteSet::of::<1>(),
+        flashing: SpriteSet::of::<2>(),
+        common: SpriteSet::of::<3>(),
+    };
+    for (row, first) in [(2, 41), (4, 73)] {
+        let mut palette = Palettes::BLACK;
+        let assigned = sets(Some(ActorSet::Tile(TileSet::new(row).unwrap())));
+        sample.lay(&assigned, &mut palette.current).unwrap();
+        let mut expected = Palette::BLACK;
+        expected.lay_from(first, &shades);
+        assert_eq!(palette.current, expected);
+        assert_eq!(palette.target, Palette::BLACK);
+    }
+    let mut untouched = Palette::BLACK;
+    assert_eq!(
+        sample.lay(&sets(None), &mut untouched),
+        Err(render::NoOwnerSet(render::ColourOwner::Actor(owner)))
+    );
+    assert_eq!(untouched, Palette::BLACK);
+}
+
+#[test]
+fn eligible_turns_and_elapsed_time_agree_at_the_end_and_on_wrap() {
+    use render::colour_effects::Ending;
+    let band = render::ColourBand::visible(render::ColourOwner::Common);
+    let effect = |ending| {
+        let rows = [1, 2].map(|bits| Vec::from([Colour::new(bits).unwrap()]));
+        ColourEffect::samples(band, rows, ending).unwrap()
+    };
+    let once = effect(Ending::Stop);
+    let cycle = effect(Ending::Repeat);
+    for program in [&once, &cycle] {
+        for shown in 0..=2 {
+            assert_eq!(
+                program.after(shown).map(|sample| sample.step),
+                program.at_elapsed(shown)
+            );
+        }
+    }
+    assert_eq!(once.after(2), None);
+    assert_eq!(cycle.after(2), cycle.sample(StepIndex(0)));
+    assert_eq!(cycle.at_elapsed(u16::MAX), Some(StepIndex(1)));
+    assert_eq!(once.at_elapsed(u16::MAX), None);
+}

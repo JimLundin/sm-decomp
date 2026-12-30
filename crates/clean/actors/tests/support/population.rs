@@ -345,7 +345,7 @@ fn vent_row(vent: actors::vent::Vent, mounted: VentPlacement) -> PlacedRow {
     }
 }
 
-fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
+fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun<ColourOwner> {
     let colours = match (row.colours, row.over) {
         (ColoursName::Calm, _) => sets.doors[ColourSet::Calm],
         (ColoursName::Escape, _) => sets.doors[ColourSet::Escape],
@@ -369,7 +369,7 @@ struct ObservedPlacement {
     stage: Stage,
     draws: u16,
     held: Vec<ActorName>,
-    colours: Vec<ColourRun>,
+    colours: Vec<ColourRun<ColourOwner>>,
 }
 
 impl ObservedPlacement {
@@ -480,7 +480,8 @@ impl ObservedPlacement {
 }
 
 fn expected_runs(rows: &[ReplyRow], sets: &PopulationColourSets) -> String {
-    let expected: Vec<ColourRun> = rows.iter().map(|row| expected_run(row, sets)).collect();
+    let expected: Vec<ColourRun<ColourOwner>> =
+        rows.iter().map(|row| expected_run(row, sets)).collect();
     format!("{expected:?}")
 }
 

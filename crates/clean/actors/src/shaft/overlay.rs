@@ -259,14 +259,14 @@ const fn rumbling_on(
     }
 }
 
-fn hidden_turn(lights: LightsInputs, rules: &Rules) -> PhaseTurn {
+fn hidden_turn(lights: LightsInputs<'_>, rules: &Rules) -> PhaseTurn {
     PhaseTurn {
         phase: ShaftOverlayPhase::Hidden,
         effect: PhaseEffect::Lights(Lights::step(lights, rules)),
     }
 }
 
-fn opening_turn(lights: LightsInputs, rules: &Rules) -> PhaseTurn {
+fn opening_turn(lights: LightsInputs<'_>, rules: &Rules) -> PhaseTurn {
     let effect = PhaseEffect::Lights(Lights::step(lights, rules));
     let phase = match lights.stage {
         Stage::Escape => rumble_starts(),
@@ -293,7 +293,7 @@ pub struct OverlayModel<'a> {
 
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
-    lights: LightsInputs,
+    lights: LightsInputs<'_>,
     draw_random: impl FnOnce() -> u16,
     OverlayModel { program, rules }: OverlayModel<'_>,
 ) -> OverlayTurn {

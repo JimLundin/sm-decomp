@@ -39,7 +39,7 @@ pub struct Population {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PopulationReply {
-    pub colours: Vec<ColourRun>,
+    pub colours: Vec<ColourRun<render::ColourOwner>>,
     pub draws: u16,
     pub music: Vec<MusicRequest>,
 }

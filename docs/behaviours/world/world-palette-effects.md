@@ -17,6 +17,12 @@ program hands out a show. The station's navigation light, the flight's engine ac
 caption effects use the same player. Their programs follow
 [TheScriptsRun](world-blocks.md#thescriptsrun).
 
+[The Ceres actors](../boss/boss-ceres-ridley.md#beaconcycles) use the same shows and endings.
+They select their own samples without taking a running place. Each show lasts one eligible
+opportunity. A sequential effect advances its checked clip cursor when the actor asks for
+the next show. An effect tied to elapsed time reads the show at the supplied step, wrapping
+at the show count only if the ending repeats. An ended effect supplies no further sample.
+
 **Reads.**
 - **Requests** (borrowed): `effects::palette::Request` carries a start, a stop of all effects or
   a replacement of the active effects. A start or replacement names a
@@ -46,18 +52,20 @@ the 256 colours of `render::Palette`.
 
 ## What an effect imports
 
-A `render::colour_effects::ColourEffect` gives the first palette number and a shared
+A `render::colour_effects::ColourEffect` gives a destination and a shared
 `types::program::Program` of fixed-hold shows (`types::program::clip::Clip`).
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| destination | first palette number, 0..255, as an unsigned 8-bit number | SampleShows |
+| destination | first palette number, 0..255, as an unsigned 8-bit number for cinematic effects, or a checked `render::ColourBand` for an actor | SampleShows |
 | show colours | a list of `render::Colour`, one per consecutive palette number from the destination | SampleShows |
-| show hold | `types::program::Frames`, 1..65535 finished frames | SampleShows, RefusedInput |
+| show hold | `types::program::Frames`, 1..65535 finished frames in a running place, one eligible opportunity for an actor | SampleShows, RefusedInput |
 | ending | a shared program row that goes back to the first show or ends the effect | AfterTheLastSample |
 
 - An effect with 1..65535 shows followed by one ending → admit it if each show has at least
-  one colour and its first palette number plus its colour count is at most 256. The sample
+  one colour and fits its destination. An absolute show ends before palette number 256.
+  An actor’s band starts within its owner’s visible colours and must fit the set. Resolve
+  that band through the selected room version’s assignments at publication. The sample
   count fits the 16-bit comparison of progress. A show can cover a different number of
   colours from another show of the same effect [C-program-ends, C-program-loops,
   C-program-maximum-shows, C-last-colours].
@@ -149,7 +157,7 @@ The cut refuses the cursor and preserves the supplied places and palette.
   colours hold.
 - params: none
 - switch: fixed
-- Finished frame, a running effect → run its program for one frame as
+- Finished frame, an effect in a running place → run its program for one frame as
   [TheScriptsRun](world-blocks.md#thescriptsrun) states. While a hold counts down, this effect
   writes no colours [R-holds, C-long-counts, C-earlier-shows-over-holding, C-max-show-counts].
 - The program hands out a show → use its hold as finished frames and write its colours

@@ -127,6 +127,9 @@ impl Picture {
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
         let current = self.footprint.model_phase(state.phase)?;
+        let types::program::At::On(types::program::StepIndex(glow)) = state.glow.at else {
+            return Err(data_failure(None, "warning glow cursor"));
+        };
         let defeat = warning
             .and_then(|output| output.activation)
             .map(|activation| activation.defeat);
@@ -139,7 +142,10 @@ impl Picture {
         };
         Ok(Vec::from([
             outcome("phase", &current)?,
-            named("glow", i64::from(state.glow.get())),
+            named(
+                "glow",
+                i64::try_from(glow).map_err(|_| data_failure(None, "warning glow"))?,
+            ),
             outcome("stage", &ObservedStage::Known(room.state.station.stage))?,
             outcome(
                 "main-boss",
