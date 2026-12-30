@@ -445,9 +445,14 @@ impl<'bank> PlayedWitness<'bank> {
         let publication = report.discovery.as_ref();
         let expected_offers = publication
             .into_iter()
-            .flat_map(|moment| moment.sounds.iter().copied());
-        let sent = report.sounds.iter().filter_map(discovery_offer);
-        assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
+            .flat_map(|moment| moment.sounds.iter().copied())
+            .collect::<Vec<_>>();
+        let sent = report
+            .sounds
+            .iter()
+            .filter_map(discovery_offer)
+            .collect::<Vec<_>>();
+        assert!(sent == expected_offers, "discovery sent sounds at {cut}");
         let expected = self
             .native
             .at(previous, current)
