@@ -4,7 +4,6 @@ use crate::production::{
 };
 use data::assets;
 use hud::{HerMap, HudPictures, Icons, MapCellSet, MapPictures};
-use std::sync::Arc;
 use types::{Area, Pair, options::Language};
 
 pub mod loader;
@@ -100,7 +99,9 @@ impl Content {
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: assets.looks.clock.clone(),
             standing: Some(assets.standing_samus.clone()),
-            graphics: Some(Arc::clone(&assets.ceres.graphics)),
+            graphics: Some(Box::new(assets::RoomGraphics::clone(
+                &assets.ceres.graphics,
+            ))),
             shaft_track: Some(shaft::track(&assets.ceres.graphics.shaft)),
             jump_dust_art: Some(assets.ceres.wall_jump_dust),
             depths: assets.looks.depths,
@@ -111,7 +112,7 @@ impl Content {
             shaft_burst_art: Some(burst_art(&assets.ceres)?),
             movement: MovementContent::from_cartridge(assets).map_err(ImportFault::Admission)?,
             appearance: AppearanceContent::from_cartridge(assets),
-            samus_uploads: Some(assets.samus_body.uploads.clone()),
+            samus_uploads: Some(assets.samus_body.uploads.to_vec()),
             ridley_picture: Some(assets.looks.ridley.ordinary.clone()),
             colour_groups: data::assets::hud::passage_colour_groups(),
             loader: room_loader(assets)?,

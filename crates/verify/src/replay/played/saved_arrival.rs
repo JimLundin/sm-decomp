@@ -13,7 +13,6 @@ use game::{ModeState, State, VideoState};
 use scenes::boot::{DriverUpload, SOUND_LOADING};
 use scenes::file_select::{FileSelectStage, MenuPhase};
 use scenes::options::{OptionsItem, OptionsStage};
-use std::sync::Arc;
 use types::{ControllerButton, Set};
 
 fn front(production: &Production) -> &front_end::State<OpeningMusicState> {
@@ -271,8 +270,8 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
     let opening_scenes = imported.assets.scenes.intro.scene.clone();
-    let content = Arc::new(borrowed.played.content().clone());
-    let rules = Arc::new(borrowed.played.rules().clone());
+    let content = borrowed.played.content().clone();
+    let rules = borrowed.played.rules().clone();
     let battery = ::save_files::BatteryImage::new(native.sram.clone()).unwrap();
     let arrival = ArrivalFixture {
         room_seed: borrowed.room,
@@ -391,8 +390,8 @@ fn invented_progress(progress: ::save_files::Progress) -> ::save_files::Progress
 struct ArrivalFixture {
     room_seed: Option<super::seed::Room>,
     native: oracle_record::FrameRecord,
-    played: Arc<played::Content>,
-    rules: Arc<played::Rules>,
+    played: played::Content,
+    rules: played::Rules,
     opening_scenes: scenes::intro::IntroContent,
 }
 
@@ -462,10 +461,10 @@ fn boot(
         },
         types::set_of([System::Scene]),
         ProductionContent {
-            scene: Some(SceneContent::FrontEnd(Arc::new(
+            scene: Some(SceneContent::FrontEnd(Box::new(
                 front_end::CheckpointContent {
                     scenes: front_end::Content {
-                        music: data::assets::music::bank().unwrap().into(),
+                        music: data::assets::music::bank().unwrap(),
                         intro: opening_scenes.clone(),
                         actors: None,
                     },
@@ -679,12 +678,11 @@ fn refuse_wrong_format(
     restored: &Production,
     first_cut: FirstCut<'_>,
 ) {
-    let mut wrong = Arc::unwrap_or_clone(Arc::clone(first_cut.content));
+    let mut wrong = first_cut.content.clone();
     let game::exact::save_files::Format(layout) = &mut wrong.cartridge_format;
     std::mem::swap(&mut layout.completed, &mut layout.incomplete);
-    let shared_wrong = Arc::new(wrong);
     let bad_cut = SceneFrame::SavedArrival(FirstCut {
-        content: &shared_wrong,
+        content: &wrong,
         ..first_cut
     });
     assert_eq!(

@@ -180,7 +180,7 @@ fn refuse_changed_content(live: &Run, saved: &game::production::SavedProduction)
         &AdmissionFault::ContentChanged,
     );
     let mut live_content = live.played.content().clone();
-    let graphics = std::sync::Arc::make_mut(live_content.graphics.as_mut().unwrap());
+    let graphics = live_content.graphics.as_mut().unwrap();
     graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
     assert_restore_fault(
         &admit(live_content, live.played.rules().clone()).restore(saved),

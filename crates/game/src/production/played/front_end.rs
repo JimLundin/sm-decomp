@@ -101,7 +101,7 @@ impl Rules {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
-    pub music: std::sync::Arc<sound::MusicBank>,
+    pub music: sound::MusicBank,
     pub intro: IntroContent,
     pub actors: Option<ActorsContent>,
 }

@@ -6,7 +6,6 @@ use game::production::played::flight::Stage;
 use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
 use game::state::video::{NmiBatch, Video, VideoMemory};
 use render::{Colour, Palette, RowColours, SeenColours, TileColours, light::ScreenLight};
-use std::sync::Arc;
 
 const BEAM: usize = 225;
 const FIRST_UNFILLED: usize = 145;
@@ -88,7 +87,7 @@ fn arrival_seed(seed: Continuation, goal: RoomGoal) -> Continuation {
 
 fn enter(
     seed: &oracle_record::FrameRecord,
-    assets: &Arc<CheckpointContent>,
+    assets: &CheckpointContent,
     goal: RoomGoal,
     outgoing: Colour,
 ) -> Result<Production, Outcome> {
@@ -112,7 +111,7 @@ fn enter(
     };
     let flight = Production::admit_scene_state(
         world,
-        SceneContent::CeresFlight(assets.clone()),
+        SceneContent::CeresFlight(Box::new(assets.clone())),
         ProductionRules {
             ceres_flight: Some(assets.rules()),
             ..ProductionRules::default()
@@ -298,7 +297,7 @@ impl ArrivalCase {
 struct ArrivalReplay {
     fixture: played::tests::RoomFixture,
     flight: oracle_record::FrameRecord,
-    assets: Arc<CheckpointContent>,
+    assets: CheckpointContent,
 }
 
 impl ArrivalReplay {

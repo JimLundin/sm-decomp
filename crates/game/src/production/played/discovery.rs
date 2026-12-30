@@ -17,14 +17,13 @@ pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomV
 use scenes::discovery::{DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup};
 use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
-use std::sync::Arc;
 use types::Pair;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
     encounter: Encounter,
     maps: Vec<Spritemap>,
-    figures: BTreeMap<u16, Arc<SpriteFigure>>,
+    figures: BTreeMap<u16, SpriteFigure>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -105,7 +104,7 @@ impl Discovery {
             drawing: DrawingRef(id),
             palette: PaletteRef(row),
         } = drawing.sprite;
-        let figure = Arc::clone(self.figures.get(&id)?);
+        let figure = self.figures.get(&id)?.clone();
         let position = drawing.on_screen(scroll);
         Some(SceneFigure {
             figure,
@@ -157,7 +156,7 @@ pub struct Frame {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct SceneFigure {
-    figure: Arc<SpriteFigure>,
+    figure: SpriteFigure,
     place: Pair<i16>,
     row: SpriteColourRow,
 }
@@ -270,7 +269,7 @@ impl Publication {
 fn scene_request(rank: usize, figure: &SceneFigure) -> Option<SpriteDrawRequest> {
     let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
     Some(CinematicSpritePolicy::windowed(sprite_rank).request(
-        SpriteFigure::clone(&figure.figure),
+        figure.figure.clone(),
         figure.place,
         figure.row,
     ))

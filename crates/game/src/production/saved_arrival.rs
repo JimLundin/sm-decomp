@@ -1,5 +1,4 @@
 use flow::modes::OpeningMusicState;
-use std::sync::Arc;
 
 use super::played::{self, front_end};
 use super::{
@@ -14,8 +13,8 @@ use types::supplies::{Reserve, Supplies};
 
 #[derive(Clone, Copy, Debug)]
 pub struct FirstCut<'a> {
-    pub content: &'a Arc<played::Content>,
-    pub rules: &'a Arc<played::Rules>,
+    pub content: &'a played::Content,
+    pub rules: &'a played::Rules,
     pub frame: played::Frame<'a>,
 }
 
@@ -89,12 +88,12 @@ impl Production {
         let wrong = ProductionFault::WrongScope;
         let mut arrived = arrival.state;
         let content = Content {
-            scene: Some(SceneContent::Played(Arc::clone(cut.content))),
+            scene: Some(SceneContent::Played(Box::new(cut.content.clone()))),
             ..self.context.content.clone()
         };
         let rules = super::Rules {
             front_end: None,
-            played: Some(Arc::clone(cut.rules)),
+            played: Some(cut.rules.clone()),
             ..self.context.rules.clone()
         };
         systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
@@ -108,11 +107,11 @@ impl Production {
             .for_saved_arrival(arrival.station)?;
         self.state = arrived;
         self.journey = None;
-        self.context = Arc::new(Context {
+        *self.context = Context {
             content,
             rules,
             identity,
-        });
+        };
         Ok(bus)
     }
 }
@@ -160,7 +159,7 @@ struct PendingArrival {
 fn played_arrival(
     mut candidate: crate::State<OpeningMusicState>,
     arriving: PendingArrival,
-    content: &Arc<played::Content>,
+    content: &played::Content,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
     let mut video = candidate

@@ -188,13 +188,13 @@ fn waiting_owners() -> crate::production::flight_admission::Continuation<Opening
 fn checkpoint_content(
     art: Scene,
     rules: crate::production::flight_admission::Rules,
-) -> std::sync::Arc<crate::production::flight_admission::CheckpointContent> {
-    std::sync::Arc::new(crate::production::flight_admission::CheckpointContent::new(
+) -> crate::production::flight_admission::CheckpointContent {
+    crate::production::flight_admission::CheckpointContent::new(
         art,
         crate::exact::save_files::Format::test_format(),
         rules,
-        data::assets::music::bank().unwrap().into(),
-    ))
+        data::assets::music::bank().unwrap(),
+    )
 }
 
 fn admit(
@@ -216,7 +216,9 @@ fn restored_production(
 ) -> crate::production::Production {
     use crate::production::{ProductionContent, ProductionRules, SceneContent};
     let content = ProductionContent {
-        scene: Some(SceneContent::CeresFlight(checkpoint_content(art, rules))),
+        scene: Some(SceneContent::CeresFlight(Box::new(checkpoint_content(
+            art, rules,
+        )))),
         ..ProductionContent::default()
     };
     let production_rules = ProductionRules {

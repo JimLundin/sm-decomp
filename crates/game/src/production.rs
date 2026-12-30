@@ -4,7 +4,6 @@ use crate::State;
 use crate::exact::checkpoint;
 use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
 use flow::modes::OpeningMusicState;
-use std::sync::Arc;
 
 mod animation;
 pub mod audio;
@@ -149,7 +148,7 @@ pub struct Production {
     journey: Option<journey::Journey>,
     state: Box<State<OpeningMusicState>>,
     selection: Selection,
-    context: Arc<Context>,
+    context: Box<Context>,
 }
 
 impl Production {
@@ -178,7 +177,7 @@ impl Production {
             state,
             selection,
             journey: None,
-            context: Arc::new(Context {
+            context: Box::new(Context {
                 content,
                 rules,
                 identity,
@@ -296,7 +295,7 @@ impl Production {
             state,
             selection: saved.selection,
             journey: None,
-            context: Arc::new(Context {
+            context: Box::new(Context {
                 content,
                 rules,
                 identity: saved.identity,

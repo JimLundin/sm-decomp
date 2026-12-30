@@ -105,7 +105,7 @@ fn finished() -> FrameInput {
 
 fn content() -> Content {
     Content {
-        music: data::assets::music::bank().unwrap().into(),
+        music: data::assets::music::bank().unwrap(),
         actors: None,
         intro: IntroContent {
             pages: enum_map::EnumMap::from_fn(empty_script),
@@ -968,10 +968,10 @@ fn options_cannot_release_a_wrong_or_unblanked_arrival() {
 fn power_on_production() -> crate::production::Production {
     crate::production::Production::power_on(
         &::save_files::BatteryImage::zeroed(),
-        std::sync::Arc::new(super::CheckpointContent {
+        super::CheckpointContent {
             format: crate::exact::save_files::Format::test_format(),
             scenes: content(),
-        }),
+        },
         Rules::REFERENCE,
     )
     .unwrap()

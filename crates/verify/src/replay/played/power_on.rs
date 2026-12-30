@@ -431,7 +431,7 @@ struct Run {
     extra_finished: Vec<u64>,
     timing: super::witnesses::FrontEnd,
     row: String,
-    admitted: Arc<CheckpointContent>,
+    admitted: Box<CheckpointContent>,
     scenes: Scenes,
     encounter_picture: expected::Expectations,
     missile_observations: crate::replay::intro_missiles::Expected,
@@ -591,7 +591,7 @@ impl Run {
         else {
             return Err(data_failure(Some(0), "expected an opening"));
         };
-        let shared = Arc::clone(admitted);
+        let shared = admitted.clone();
         let discovery_observations = crate::replay::discovery::Played::new(
             shared
                 .scenes

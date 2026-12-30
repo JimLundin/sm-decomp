@@ -3,12 +3,11 @@ use super::{
     Unsupported, played::front_end,
 };
 use flow::modes::OpeningMusicState;
-use std::sync::Arc;
 
 impl Production {
     pub fn power_on(
         battery: &::save_files::BatteryImage,
-        content: Arc<front_end::CheckpointContent>,
+        content: front_end::CheckpointContent,
         rules: front_end::Rules,
     ) -> Result<Self, AdmissionFault> {
         Self::admit_scene_state(
@@ -25,7 +24,7 @@ impl Production {
                 ))),
                 ..crate::State::default()
             },
-            SceneContent::FrontEnd(content),
+            SceneContent::FrontEnd(Box::new(content)),
             Rules {
                 front_end: Some(rules),
                 ..Rules::default()

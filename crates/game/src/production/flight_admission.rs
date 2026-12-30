@@ -11,7 +11,6 @@ use scenes::flight::{
     state::{FlightStage, Scene},
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalCarry {
@@ -164,7 +163,7 @@ pub(super) struct FlightMachine<'a> {
 pub struct CheckpointContent {
     flight: Flight,
     format: Format,
-    bank: Arc<sound::MusicBank>,
+    bank: sound::MusicBank,
 }
 
 #[derive(Serialize)]
@@ -187,12 +186,7 @@ impl Serialize for CheckpointContent {
 
 impl CheckpointContent {
     #[must_use]
-    pub const fn new(
-        scene: Scene,
-        format: Format,
-        rules: Rules,
-        bank: Arc<sound::MusicBank>,
-    ) -> Self {
+    pub const fn new(scene: Scene, format: Format, rules: Rules, bank: sound::MusicBank) -> Self {
         Self {
             flight: Flight {
                 scene,
@@ -349,25 +343,25 @@ struct FlightScope {
 impl super::Context {
     pub(super) fn restore_flight_context(
         &self,
-        flight: Arc<CheckpointContent>,
-    ) -> Result<Arc<Self>, AdmissionFault> {
+        flight: &CheckpointContent,
+    ) -> Result<Box<Self>, AdmissionFault> {
         let FlightScope { content, rules } = self.for_flight(flight);
         let identity = super::Identity::new(&content, &rules)?;
-        Ok(Arc::new(Self {
+        Ok(Box::new(Self {
             content,
             rules,
             identity,
         }))
     }
 
-    fn for_flight(&self, flight: Arc<CheckpointContent>) -> FlightScope {
+    fn for_flight(&self, flight: &CheckpointContent) -> FlightScope {
         let rules = ProductionRules {
             front_end: None,
             ceres_flight: Some(flight.rules()),
             ..self.rules.clone()
         };
         let content = Content {
-            scene: Some(SceneContent::CeresFlight(flight)),
+            scene: Some(SceneContent::CeresFlight(Box::new(flight.clone()))),
             ..self.content.clone()
         };
         FlightScope { content, rules }
@@ -378,13 +372,13 @@ impl Production {
     pub fn enter_flight(
         &mut self,
         handoff: &flow::modes::HandOn<()>,
-        flight: Arc<CheckpointContent>,
+        flight: &CheckpointContent,
     ) -> Result<(), AdmissionFault> {
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
         };
         systems::check_scope(self.selection, systems::scene_selection())?;
-        check_bank(opening, &flight)?;
+        check_bank(opening, flight)?;
         let IntroHandoff {
             continuation,
             controls,
@@ -417,7 +411,7 @@ impl Production {
     pub fn seed_flight(
         owners: Continuation<OpeningMusicState>,
         clock: super::played::frame::State,
-        flight: Arc<CheckpointContent>,
+        flight: CheckpointContent,
     ) -> Result<Self, AdmissionFault> {
         let rules = ProductionRules {
             ceres_flight: Some(flight.rules()),
@@ -430,7 +424,7 @@ impl Production {
                 frame_clock: Some(clock),
                 ..crate::State::default()
             },
-            SceneContent::CeresFlight(flight),
+            SceneContent::CeresFlight(Box::new(flight)),
             rules,
         )
     }

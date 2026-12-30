@@ -830,7 +830,7 @@ impl Departure<OpeningMusicState> {
                 Ok(Self {
                     intro: saved
                         .intro
-                        .restore_music(music_request::bank()?.as_ref())
+                        .restore_music(&music_request::bank()?)
                         .map_err(|_| data_failure(Some(cut), "intro departure music"))?,
                     frame: saved.frame,
                     controller: saved.controller,
@@ -881,7 +881,7 @@ impl Run {
         cut: u64,
     ) -> Result<Self, Outcome> {
         let model = ModeState::Intro(game::IntroState::Script(Box::new(state)));
-        let scene = SceneContent::Intro(Box::new(content), music_request::bank()?);
+        let scene = SceneContent::Intro(Box::new(content), Box::new(music_request::bank()?));
         let rules = production::Rules {
             intro: RULES,
             ..production::Rules::default()

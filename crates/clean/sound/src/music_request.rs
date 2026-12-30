@@ -303,7 +303,7 @@ pub enum MusicOfferError {
     UnknownTrack,
 }
 
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct MusicBank {
     sets: BTreeMap<MusicSet, BTreeMap<MusicPlace, Option<MusicTrack>>>,
     tracks: BTreeMap<MusicTrack, SelectedTrack>,

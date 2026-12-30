@@ -153,9 +153,9 @@ fn assert_unmodified(
     assert!(
         plain_content
             .samus_uploads
-            .as_ref()
+            .as_deref()
             .unwrap()
-            .eq(&assets.samus_body.uploads)
+            .eq(&*assets.samus_body.uploads)
     );
     assert!(
         plain_content

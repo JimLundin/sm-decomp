@@ -162,7 +162,7 @@ fn shown(run: &Production) -> player::appearance::MountedFrame {
         .and_then(SceneContent::played)
         .expect("not in the station");
     let current = run.station().unwrap().content();
-    assert!(std::ptr::eq(room, current));
+    assert!(room == current, "the station plays the scene's content");
     current.appearance.frame(look(CROUCHING)).unwrap().clone()
 }
 

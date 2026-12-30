@@ -3,7 +3,6 @@ use render::sprite::{SpriteColourRow, SpriteFigure};
 use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::sync::Arc;
 use types::program::clip::Clip;
 use types::program::{Program, Step};
 
@@ -23,7 +22,7 @@ impl Scene {
         Ok(())
     }
 
-    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, PictureError> {
+    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, SpriteFigure>, PictureError> {
         let content = &self.scene;
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
@@ -43,8 +42,8 @@ impl Scene {
             drawing: DrawingRef(drawing),
             palette: PaletteRef(palette),
         }: SpriteRef,
-        mut figures: BTreeMap<u16, Arc<SpriteFigure>>,
-    ) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, PictureError> {
+        mut figures: BTreeMap<u16, SpriteFigure>,
+    ) -> Result<BTreeMap<u16, SpriteFigure>, PictureError> {
         let _ = u8::try_from(palette)
             .ok()
             .and_then(SpriteColourRow::new)
@@ -56,7 +55,7 @@ impl Scene {
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
                 .ok_or(PictureError::Drawing)?;
-            let _ = slot.insert(Arc::new(figure));
+            let _ = slot.insert(figure);
         }
         Ok(figures)
     }

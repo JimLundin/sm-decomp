@@ -1,5 +1,5 @@
 use super::{
-    AdmissionFault, AdvanceInput, Arc, Content, FrameInput, MovementContent, MovementFrame,
+    AdmissionFault, AdvanceInput, Content, FrameInput, MovementContent, MovementFrame,
     MovementInputs, Production, ProductionContent, ProductionFault, ProductionRules, Rules, State,
     System, Unsupported, movement, played, world,
 };
@@ -406,11 +406,9 @@ fn restore_accepts_independently_admitted_equal_contexts() {
         content,
         rules,
     } = movement();
-    let released = Arc::downgrade(&production.context);
     let saved = production.save().unwrap();
     drop(production);
 
-    assert_eq!(released.upgrade(), None, "released.upgrade() must be None");
     assert_eq!(independent.restore_from(&saved), Ok(independent.clone()));
     assert_eq!(Production::restore(&saved, content, rules), Ok(independent));
 }

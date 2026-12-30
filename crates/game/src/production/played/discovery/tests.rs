@@ -482,7 +482,7 @@ fn one_piece_figure(picture: u16) -> render::sprite::SpriteFigure {
 
 fn render_at(
     y: i16,
-    encounter: &std::sync::Arc<render::sprite::SpriteFigure>,
+    encounter: &render::sprite::SpriteFigure,
     caret: &render::sprite::SpriteFigure,
     row: render::sprite::SpriteColourRow,
 ) -> render::sprite::SpriteFrame {
@@ -495,7 +495,7 @@ fn render_at(
         reply: DiscoveryReply::Playing,
         picture: Some(ScenePicture {
             groups: Vec::from([DrawGroup::Encounter(Vec::from([SceneFigure {
-                figure: std::sync::Arc::clone(encounter),
+                figure: encounter.clone(),
                 place: Pair { x: 25, y },
                 row,
             }]))]),
@@ -517,7 +517,7 @@ fn discovery_window_applies_to_encounter_and_caret() {
     use data::assets::intro::CARET_COLOUR_ROW;
     use render::sprite::{SpriteColourRow, SpriteRequestOutcome};
 
-    let encounter = std::sync::Arc::new(one_piece_figure(71));
+    let encounter = one_piece_figure(71);
     let caret = one_piece_figure(83);
     let encounter_row = SpriteColourRow::of::<6>();
     let admitted = render_at(382, &encounter, &caret, encounter_row);
