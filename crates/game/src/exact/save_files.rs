@@ -58,9 +58,7 @@ fn unused_words(cartridge: &Cartridge) -> Unused {
             cartridge.selection.check_word,
         ]);
     let mut unused = [0; UNUSED_WORDS];
-    for (out, word) in unused.iter_mut().zip(words) {
-        *out = word;
-    }
+    crate::exact::copy_prefix(&mut unused, &words.collect::<Vec<u16>>());
     Unused(unused)
 }
 
@@ -96,15 +94,13 @@ impl SaveFormat for Format {
         let Unused([retained_and_mark @ .., slot_word, check_word]) = ram.unused;
         let mut retained = RetainedBytes::zeroed();
         let mut mark = [0; MARK_BYTES];
-        let (retained_pairs, _) = retained.as_mut_slice().as_chunks_mut::<2>();
-        let (mark_pairs, _) = mark.as_chunks_mut::<2>();
-        for (dst, word) in retained_pairs
-            .iter_mut()
-            .chain(mark_pairs)
-            .zip(retained_and_mark)
-        {
-            *dst = word.to_le_bytes();
-        }
+        let stored = retained_and_mark.map(u16::to_le_bytes);
+        let (retained_bytes, mark_bytes) = stored
+            .as_flattened()
+            .split_at_checked(retained.as_slice().len())
+            .unwrap_or_default();
+        crate::exact::copy_prefix(retained.as_mut_slice(), retained_bytes);
+        crate::exact::copy_prefix(&mut mark, mark_bytes);
         Cartridge {
             slots,
             selection: RememberedSelection {
@@ -207,10 +203,12 @@ fn restore_words(words: &mut [[u8; 2]], first: usize) {
 }
 
 fn pattern(words: &mut [[u8; 2]], skip: usize) {
-    let values = (0..IMAGE_WORDS).rev().skip(skip);
-    for (word, value) in words.iter_mut().zip(values) {
-        *word = value.to_le_bytes();
-    }
+    let values: Vec<[u8; 2]> = (0..IMAGE_WORDS)
+        .rev()
+        .skip(skip)
+        .map(u16::to_le_bytes)
+        .collect();
+    crate::exact::copy_prefix(words, &values);
 }
 
 pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {
