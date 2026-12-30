@@ -2,7 +2,7 @@ use flow::modes::OpeningMusicState;
 
 use super::played::{self, front_end};
 use super::{
-    Borrowed, Bus, Content, Context, Identity, Production, ProductionFault, RoomOutput,
+    Bus, Content, Context, FrameInput, Identity, Production, ProductionFault, RoomOutput,
     SceneContent, SceneFrame, SceneOutputs, System, Unsupported, systems,
 };
 use crate::{ModeState, VideoState};
@@ -56,7 +56,7 @@ fn started_run(
 impl Production {
     pub(super) fn start_saved_arrival(
         &mut self,
-        input: Borrowed<'_>,
+        input: FrameInput<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
         let mut candidate = self.state.as_ref().clone();
@@ -82,7 +82,7 @@ impl Production {
     fn enter_played(
         &mut self,
         arrival: Arrival,
-        input: Borrowed<'_>,
+        input: FrameInput<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
@@ -98,7 +98,7 @@ impl Production {
         };
         systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
-        let played_input = Borrowed {
+        let played_input = FrameInput {
             scene: Some(SceneFrame::Played(cut.frame.into())),
             ..input
         };
