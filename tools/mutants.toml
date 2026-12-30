@@ -2300,14 +2300,14 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => CutWork::UNFINISHED,"
-after = '''Cut::Unfinished => CutWork {
-                advance: FrameAdvance::Finished {
-                    completed: CompletedFrames::ONE,
-                    music: &sound::MusicRequestState::POWER_ON.reply(),
-                },
-                frames: 1,
-            },'''
+before = "Cut::Unfinished => Ok(CutWork::UNFINISHED),"
+after = '''Cut::Unfinished => Ok(CutWork {
+            advance: FrameAdvance::Finished {
+                completed: CompletedFrames::ONE,
+                music: Box::leak(Box::new(sound::MusicRequestState::POWER_ON.reply())),
+            },
+            frames: 1,
+        }),'''
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
@@ -3091,14 +3091,14 @@ name = "station-burst-drawing-reference-lost"
 rule = "screens-explosion/SceneDrawOrder"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "        let mut effects = EventEffects::default();"
+before = "        let effects = next.receive_all(content, &report.events)?;"
 after = '''        let mut report = report;
         for draw in &mut report.draws {
             if matches!(draw.subject, scenes::explosion::DrawSubject::Burst(_)) {
                 draw.drawing.0.clear();
             }
         }
-        let mut effects = EventEffects::default();'''
+        let effects = next.receive_all(content, &report.events)?;'''
 case = "explosion/dark-light-and-draws"
 
 [[fault]]
