@@ -5,8 +5,8 @@ use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    CueId, EffectOffer, EffectWork, GroupState, MusicWaiting, Request, ResidentMusicReply,
-    SongState, SoundGroup, TrackContent,
+    CueId, EffectOffer, EffectWork, GroupState, Request, ResidentMusicReply, SongState, SoundGroup,
+    TrackContent,
 };
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
@@ -176,8 +176,6 @@ enum Line {
 #[serde(deny_unknown_fields)]
 struct Publication {
     line: Line,
-    #[serde(rename = "byte")]
-    _byte: u8,
     at: Instant,
 }
 
@@ -189,8 +187,6 @@ struct Cut {
     publications: usize,
     replies: [u8; 4],
     fields: Vec<SemanticObservation>,
-    #[serde(rename = "music_waiting")]
-    _music_waiting: MusicWaiting,
 }
 
 #[derive(Deserialize)]

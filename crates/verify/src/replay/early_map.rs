@@ -16,7 +16,6 @@ use types::{Pair, Position};
 struct Expected {
     format: String,
     row: String,
-    #[serde(rename = "required_carried_owner_cut")]
     carried_owner_cut: u64,
     second_consumer_cut: u64,
     opportunity: [CapturedMap; 2],
@@ -38,7 +37,6 @@ struct CapturedMap {
 struct Carried {
     late_whole: [u16; 2],
     late_fraction: [u16; 2],
-    #[serde(rename = "complete_movement_appearance_camera_expected_source_cut")]
     expected_source_cut: u64,
 }
 

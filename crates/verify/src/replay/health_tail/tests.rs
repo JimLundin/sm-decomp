@@ -154,7 +154,7 @@ fn expected_steps(native: &Path, window: &Window) -> [Expected; 2] {
     let expected = super::observations::load(
         &file(
             "ceres-health-tail-v1/expected.toml",
-            "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4",
+            "777d14345675af066bef573438625b31192de4fb9982e2cd91bc6d4f290e1535",
         ),
         native,
         window,

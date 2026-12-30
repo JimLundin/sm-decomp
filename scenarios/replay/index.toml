@@ -52,11 +52,11 @@ chain-0008-E021 = { room_set = 289, population = 292, ready = 296, slide_end = 3
 
 [played_witnesses.early_map]
 window = { row = "chain-any-0003-DFD7", first = 79, last = 80 }
-expected = { path = "movement-early-map-v1/expected.toml", sha256 = "d1d661d7948bd20c66beb1a1d7fc6cab4cb1741824387b2d55f8fb9b9db478f2" }
+expected = { path = "movement-early-map-v1/expected.toml", sha256 = "013141216941e2e3f48380b71c7e86cb9245ccff0d530663d293dd638c2abd12" }
 
 [played_witnesses.health_tail]
 window = { row = "chain-any-0006-E0B5", first = 993, last = 994 }
-expected = { path = "ceres-health-tail-v1/expected.toml", sha256 = "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4" }
+expected = { path = "ceres-health-tail-v1/expected.toml", sha256 = "777d14345675af066bef573438625b31192de4fb9982e2cd91bc6d4f290e1535" }
 
 [played_witnesses.room_video]
 shaft_transform = { row = "chain-any-0011-DF45", first = 0, last = 239 }
@@ -181,22 +181,22 @@ pieces = [0, 12, 0, 10, 0, 8, 0, 10, 0, 11, 0, 9, 0, 9, 0, 7, 0, 9, 0, 11, 0, 11
 
 [[fixture]]
 provider = "native-touchdown-inputs"
-inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "f390f35b9690e8012494678c857388fe08973ea83a3d1461cae2c819c7a7c954" }
-expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "e9df747c3d586c589614b27f751909c8516a2ffe076bcf1f72a22c3a165efe46" }
+inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "9dc3e13893679754e37c717337fe6c6fb73790e843096658c806c3a6802138ce" }
+expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "720ad88280821a3fdade5a3a02d725c3cfef6c2ad7e60a6ab37feb1a860d960c" }
 
 [[fixture]]
 provider = "scoped-shot-drawing"
 door_slots = [0, 1]
-inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "7c413bafddac45445dc89bf8fa557e50e2eb81e9bc10ef7272191b7abc94ad5a" }
-expected = { path = "shot-contact-v1/expected.toml", sha256 = "9f8ec0fedf7c40388d44436a5b2dc71babb6f939d9921ff268adddd60e6f9856" }
+inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "1a5c593b0e9a7c9a7c042af8debd17ca6af96757b61c52cf8f7e03e1ffd3b328" }
+expected = { path = "shot-contact-v1/expected.toml", sha256 = "90a33cef716b05f3d3b73d7a4195dd882d12f6164ed2c521758a8c7ef88f6e1d" }
 
 [[native_packet]]
 kind = "sender"
 row = "chain-any-0003-DFD7"
 capture_sha256 = "22a07a15d562695b64c55fa28c3398ac10b45dd283956499ad88583866f6f8f0"
 windows = 19
-inputs = { path = "sender-offers-v1/inputs.toml", sha256 = "f464914091fb697c4af8789475f871d228f6e5cde5ea0ff7ca2ccaf56b07384e" }
-expected = { path = "sender-offers-v1/expected.toml", sha256 = "d4346198192d9f0d324fb53622abef2af74b519dfd8b43d58416d0f3eee21d45" }
+inputs = { path = "sender-offers-v1/inputs.toml", sha256 = "a2272217b97d61527ba643c689035a73be02ec59932eb7711d00f1b7708aea88" }
+expected = { path = "sender-offers-v1/expected.toml", sha256 = "c7b74c852fc4ce1230dcf065817bf70224e0632655c38087833bbdb93a3634b9" }
 simultaneous = [
     { cut = 157, offers = [
         { group = "Action", cue = "Beam" },
@@ -210,7 +210,7 @@ simultaneous = [
 
 [[native_packet]]
 kind = "audio"
-origin = { path = "opening-ceres-audio-v1/origin.toml", sha256 = "c3bcb585128b863e48a7547bf9d626e547fa5799a456debb74add278066e4871" }
+origin = { path = "opening-ceres-audio-v1/origin.toml", sha256 = "a6baf2423a5e0ca73630e4195b4ae176e54b42f7338528454c15e892c4674dcb" }
 seed_row = "chain-any-0003-DFD7"
 roster_sha256 = "39acf374f3c470213d301a5725bda53ba9c7027454a7e0f8b974cf61536699d3"
 roster_files = 1119
@@ -776,7 +776,7 @@ id = "audio/native-control"
 description = "Follow the opening room's song and sound service, comparing requests and replies as they are published."
 kind = "scoped"
 row = "native-control"
-start = { source = "native-seed", path = "control.local.toml", sha256 = "f439722f1d2eebea28745e423b949efdfd049dea36423269ffab9f60529ee713" }
+start = { source = "native-seed", path = "control.local.toml", sha256 = "517ecdf5263960d494424a7c91a45760ab8c1fba4729a7ff1f118288e4c50a35" }
 end = { cut_inclusive = 183 }
 rules = ["audio-transport/MusicalProgress", "audio-transport/WholeArrangement", "audio-transport/FinitePhrases", "audio-transport/FrameCadence", "audio-transport/PublishedReplies", "audio-transport/StagedRequests", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
 profile = "reference"
@@ -795,7 +795,7 @@ id = "audio/native-expire-prefix"
 description = "Compare opening music and sound service up to the last cut before the recorded repeat-count intervention."
 kind = "scoped"
 row = "native-expire"
-start = { source = "native-seed", path = "expire.local.toml", sha256 = "322b6ca1016ff82b58580b917fa88e775eccbd497a540370d078db85b0e26105" }
+start = { source = "native-seed", path = "expire.local.toml", sha256 = "84c18c1d6390d4ddb4ef8c4083b1c950e2b47ee9e30c400fe415080d17a511dc" }
 end = { cut_inclusive = 64 }
 rules = ["audio-transport/MusicalProgress", "audio-transport/FrameCadence", "audio-transport/PublishedReplies", "audio-transport/StagedRequests", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
 profile = "reference"
@@ -828,7 +828,7 @@ limits = ["four-step scoped weapons/contact witness", "controller, movement inhe
 [case.ordinary_witness]
 kind = "door-visits"
 actors = [0, 1]
-inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "7c413bafddac45445dc89bf8fa557e50e2eb81e9bc10ef7272191b7abc94ad5a" }
+inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "1a5c593b0e9a7c9a7c042af8debd17ca6af96757b61c52cf8f7e03e1ffd3b328" }
 
 [[case.borrowed]]
 operation = "preceding-cannon-and-world"
