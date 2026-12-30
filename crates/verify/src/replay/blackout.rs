@@ -110,6 +110,17 @@ fn unlocked_origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<O
     }
 }
 
+fn standing_art(
+    origin: Origin,
+    art: data::assets::samus::body::Standing,
+) -> Option<data::assets::samus::body::Standing> {
+    if has_standing_body(origin) {
+        Some(art)
+    } else {
+        None
+    }
+}
+
 const fn has_standing_body(origin: Origin) -> bool {
     matches!(origin, Origin::Standing | Origin::SuspendedStanding)
 }
@@ -150,31 +161,58 @@ pub(crate) fn admit(
     let origin = origin(case, &previous)?;
     origin.check(case, operations, frame)?;
     let entry = Entry::from_checkpoint_origin(origin);
-    let seed::StartOwners {
+    let mut owners = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let locked_look = locked_look(origin, &previous, &places.samus_clips)?;
+    if has_standing_body(origin) && entry == Entry::Suspended {
+        let sources = &places.samus_standing_sources;
+        standing::prepare_suspended_art(&previous, &mut owners.video, rom.lorom(), sources)?;
+    }
+    let art = standing_art(origin, assets.standing_samus);
+    let content = blackout_content(assets.looks.clock, format, art, &previous)?;
+    let production = admit_production(frame, owners, content)?;
+    let reader = CutReader {
+        cache,
+        previous,
+        origin,
+        first: frame.saturating_add(1),
+        locked_look,
+        checks: checks(case),
+        entry,
+        inputs: Vec::new(),
+        expected: Vec::new(),
+    };
+    admitted_case(production, reader, case.end.cut_inclusive, rom.lorom())
+}
+
+fn blackout_content(
+    figures: data::assets::countdown::Figures,
+    format: game::exact::save_files::Format,
+    standing: Option<data::assets::samus::body::Standing>,
+    previous: &oracle_record::FrameRecord,
+) -> Result<game::production::SceneContent, Outcome> {
+    Ok(game::production::SceneContent::Blackout(Box::new(
+        blackout::Content {
+            figures,
+            format,
+            standing,
+            hud: None,
+            ordinary: Some(seed::ordinary(previous)?),
+            scoped_supplies: Some(seed::supplies(previous)?),
+        },
+    )))
+}
+
+fn admit_production(
+    frame: u64,
+    seed::StartOwners {
         state,
-        mut video,
+        video,
         cartridge,
         clock,
-    } = seed::read(&previous, rom.lorom(), &format, entry)?;
-    let locked_look = locked_look(origin, &previous, &places.samus_clips)?;
-    let art = if has_standing_body(origin) {
-        let standing_sources = &places.samus_standing_sources;
-        if entry == Entry::Suspended {
-            standing::prepare_suspended_art(&previous, &mut video, rom.lorom(), standing_sources)?;
-        }
-        Some(assets.standing_samus)
-    } else {
-        None
-    };
-    let content = game::production::SceneContent::Blackout(Box::new(blackout::Content {
-        figures: assets.looks.clock,
-        format,
-        standing: art,
-        hud: None,
-        ordinary: Some(seed::ordinary(&previous)?),
-        scoped_supplies: Some(seed::supplies(&previous)?),
-    }));
-    let production = Production::admit_scene_state(
+    }: seed::StartOwners,
+    content: game::production::SceneContent,
+) -> Result<Production, Outcome> {
+    Production::admit_scene_state(
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
             video: Some(video.into()),
@@ -185,25 +223,24 @@ pub(crate) fn admit(
         content,
         game::production::Rules::default(),
     )
-    .map_err(|why| admission_failure(frame, &why))?;
-    let first = frame.saturating_add(1);
-    let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
+    .map_err(|why| admission_failure(frame, &why))
+}
+
+fn admitted_case(
+    production: Production,
+    reader: CutReader,
+    last: u64,
+    rom: import::rom::Lorom<'_>,
+) -> Result<AdmittedCase, Outcome> {
+    let first = reader.first;
+    let origin = reader.origin;
+    let entry = reader.entry;
+    let schedule: Vec<u64> = (first..=last).collect();
     let CutReader {
         inputs, expected, ..
-    } = schedule.iter().try_fold(
-        CutReader {
-            cache,
-            previous,
-            origin,
-            first,
-            locked_look,
-            checks: checks(case),
-            entry,
-            inputs: Vec::new(),
-            expected: Vec::new(),
-        },
-        |reader, &cut| reader.admitted(cut, rom.lorom()),
-    )?;
+    } = schedule
+        .iter()
+        .try_fold(reader, |reader, &cut| reader.admitted(cut, rom))?;
     Ok(AdmittedCase {
         production,
         schedule,
