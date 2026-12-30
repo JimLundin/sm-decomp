@@ -365,6 +365,15 @@ struct PendingLook<T> {
     mounted_pending: T,
 }
 
+impl PendingLook<Run<'_>> {
+    const fn borrowed(&self) -> PendingLook<&Run<'_>> {
+        PendingLook {
+            plain_pending: &self.plain_pending,
+            mounted_pending: &self.mounted_pending,
+        }
+    }
+}
+
 fn mounted_look(
     origin: &Production,
     admission: &RoomAdmission,
@@ -403,11 +412,38 @@ fn compare_look<'a>(
         production: mounted_look(&origin.production, admission, pack, &saved),
         ..origin.clone()
     };
-
     let recorded = turn.advance(base)?;
+    let base_span = recorded_span(base, &recorded, turn)?;
+    let mut pending = PendingLook {
+        plain_pending: origin.clone(),
+        mounted_pending: mounted.clone(),
+    };
+    let step = room_step(&origin, &mut pending.plain_pending, turn)?;
+    let published_span = publish_mounted(base, &mut mounted, &step, &recorded.outputs)?;
+    prepare_held(step, &mut pending, &published_span)?;
+    let spans = LookSpans {
+        base_span,
+        published_span,
+    };
+    check_oam(base, &mounted, &pending.mounted_pending, spans)?;
+    check_vram(&origin, base, &mounted, &pending.borrowed())?;
+    check_published_restore(&base.production, &mounted.production);
+    let back = Recorded {
+        turn,
+        saved,
+        output: recorded,
+    };
+    returned_look(origin, base, pending, &back)
+}
+
+fn recorded_span(
+    base: &Run,
+    recorded: &played::TurnOutput,
+    turn: &Turn,
+) -> Result<Range<usize>, Outcome> {
     assert_ne!(recorded.fields.iter().position(is_prepared_field), None);
-    let base_output = &recorded.outputs;
-    let base_span = base_output
+    let base_span = recorded
+        .outputs
         .samus_body
         .clone()
         .expect("body span in the recorded cut");
@@ -416,21 +452,47 @@ fn compare_look<'a>(
         vram(base.video()?) == samus_tiles(&turn.current.vram),
         "recorded Samus VRAM at cut {LOOK_CUT}"
     );
+    Ok(base_span)
+}
 
-    let mut plain_pending = origin.clone();
-    let mut mounted_pending = mounted.clone();
+struct RoomStep<'turn> {
+    turn: &'turn Turn,
+    inputs: production::played::Inputs,
+    passing: production::played::passage::Passing,
+    hud: production::played::HudFrame,
+}
+
+fn room_step<'turn>(
+    origin: &Run,
+    plain_pending: &mut Run,
+    turn: &'turn Turn,
+) -> Result<RoomStep<'turn>, Outcome> {
     assert_eq!(origin.view()?.state.passage.doors, Doors::Play);
     let inputs = origin.room_inputs(turn, &Doors::Play)?;
     let passing = plain_pending.room_work(turn)?;
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
     assert_eq!(passing.timing.publishes, PassagePublication::Publishes);
+    Ok(RoomStep {
+        turn,
+        inputs,
+        passing,
+        hud,
+    })
+}
+
+fn publish_mounted(
+    base: &Run,
+    mounted: &mut Run,
+    step: &RoomStep<'_>,
+    base_output: &production::played::Outputs,
+) -> Result<Range<usize>, Outcome> {
     let publication = mounted.advance_room(
         production::played::Frame {
-            inputs: &inputs,
-            passing: &passing,
-            hud,
+            inputs: &step.inputs,
+            passing: &step.passing,
+            hud: step.hud,
         },
-        turn,
+        step.turn,
     )?;
     assert_eq!(publication.blackout, None);
     let mut published = publication.room;
@@ -441,8 +503,20 @@ fn compare_look<'a>(
         .attached_ridley_door
         .clone_from(&base_output.station.attached_ridley_door);
     assert!(base_output == &published, "events at cut {LOOK_CUT}");
-    same_gameplay(base, &mounted, LOOK_CUT);
+    same_gameplay(base, mounted, LOOK_CUT);
+    Ok(published_span)
+}
 
+fn prepare_held(
+    RoomStep {
+        turn,
+        inputs,
+        passing,
+        hud,
+    }: RoomStep<'_>,
+    pending: &mut PendingLook<Run>,
+    published_span: &Range<usize>,
+) -> Result<(), Outcome> {
     let production::played::passage::Passing { timing, admitted } = passing;
     let held = production::played::passage::Passing {
         timing: production::played::passage::Timing {
@@ -456,37 +530,38 @@ fn compare_look<'a>(
         passing: &held,
         hud,
     };
-    let _ = plain_pending.advance_room(prepare, turn)?;
-    let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, turn)?;
-    assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
-    same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
-    let spans = LookSpans {
-        base_span,
-        published_span,
-    };
-    check_oam(base, &mounted, &mounted_pending, spans)?;
-    check_vram(
-        &origin,
-        base,
-        &mounted,
-        &PendingLook {
-            plain_pending: &plain_pending,
-            mounted_pending: &mounted_pending,
-        },
-    )?;
+    let _ = pending.plain_pending.advance_room(prepare, turn)?;
+    let RoomOutput { room: prepared, .. } = pending.mounted_pending.advance_room(prepare, turn)?;
+    assert_eq!(prepared.samus_body.as_ref(), Some(published_span));
+    same_gameplay(&pending.plain_pending, &pending.mounted_pending, LOOK_CUT);
+    Ok(())
+}
 
-    check_published_restore(&base.production, &mounted.production);
+struct Recorded<'turn> {
+    turn: &'turn Turn,
+    saved: production::SavedProduction,
+    output: played::TurnOutput,
+}
+
+fn returned_look<'a>(
+    origin: Run<'a>,
+    base: &Run,
+    PendingLook {
+        plain_pending,
+        mounted_pending,
+    }: PendingLook<Run<'a>>,
+    back: &Recorded<'_>,
+) -> Result<PendingLook<Run<'a>>, Outcome> {
     let switched = Run {
         production: switched_off(&origin.production, &mounted_pending.production),
         ..mounted_pending
     };
-
     let mut returned = Run {
-        production: switched.production.restore_from(&saved).unwrap(),
+        production: switched.production.restore_from(&back.saved).unwrap(),
         ..origin
     };
     assert!(
-        turn.advance(&mut returned)? == recorded,
+        back.turn.advance(&mut returned)? == back.output,
         "the returned run replays the recorded fields at cut {LOOK_CUT}"
     );
     assert!(
