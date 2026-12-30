@@ -1,6 +1,4 @@
-use render::budget::{
-    Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw, picture_draws,
-};
+use render::budget::{Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, draw, picture_draws};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -21,7 +19,7 @@ fn the_slots_used_save_and_restore() {
 fn a_set_count_reads_back_and_a_frame_clears_it() {
     let mut used = SlotsUsed(77);
     assert_eq!(used.0, 77);
-    begin_frame(&mut used);
+    used.begin_frame();
     assert_eq!(used, SlotsUsed::NONE);
 }
 

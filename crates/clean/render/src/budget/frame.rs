@@ -66,8 +66,10 @@ impl HiddenSlots {
     }
 }
 
-pub const fn begin_frame(used: &mut SlotsUsed) {
-    *used = SlotsUsed::NONE;
+impl SlotsUsed {
+    pub const fn begin_frame(&mut self) {
+        *self = Self::NONE;
+    }
 }
 
 pub fn draw(rules: Rules, used: &mut SlotsUsed, draw: Draw) -> Result<Drawn, PastTheReach> {
@@ -97,7 +99,7 @@ pub const fn finish_frame(rules: Rules, used: &mut SlotsUsed) -> Option<HiddenSl
         }),
         Next::PastTheEnd(_) | Next::AtTheReach => None,
     };
-    begin_frame(used);
+    used.begin_frame();
     hidden
 }
 

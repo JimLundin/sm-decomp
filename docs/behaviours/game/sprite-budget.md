@@ -208,7 +208,7 @@ the frame's first sprites under `Wrapping`.
 
 - [clean/render/src/budget/frame.rs](../../../crates/clean/render/src/budget/frame.rs)
   - `CappedDrawStopsWhenFull` (`Drawn::unshown`, `capped`)
-  - `FrameBeginsEmpty` (`begin_frame`)
+  - `FrameBeginsEmpty` (`SlotsUsed::begin_frame`)
   - `LeftoverSlotsShowNothing` (`finish_frame`)
   - `LoneSpriteTakesTheNextSlot` (`lone`)
   - `PastTheEndLandsBeyond` (`lone`, `wrapping`)
