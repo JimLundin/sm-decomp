@@ -125,7 +125,12 @@ fn roundtrip<T: serde::Serialize + serde::de::DeserializeOwned>(state: &T) -> T 
         .expect("State restoration")
         .saved
 }
-fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: FrameCadence) {
+fn after_turn(
+    state: &State,
+    content: &Content,
+    work: &[EffectWork],
+    cadence: FrameCadence,
+) -> State {
     let restored = roundtrip(state);
     assert_eq!(&restored, state, "restoring changes nothing");
     let admission = Admission {
@@ -145,7 +150,7 @@ fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: Fram
         live.state(),
         "a restored State plays the same frame"
     );
-    *state = live.into_state();
+    live.into_state()
 }
 impl SenderRow {
     fn start_sender(
@@ -262,12 +267,12 @@ fn music_turn(
         state: before,
         graphs,
     } = song(tracks, mix);
-    let mut state = fresh_state(before.clone());
+    let mut fresh = fresh_state(before.clone());
     if let Some(held) = reserved {
-        state.reservations.clone_from(held);
+        fresh.reservations.clone_from(held);
     }
     let content = content(BTreeMap::new(), graphs);
-    play(&mut state, &content, &[], ONE_MUSIC_TURN);
+    let state = after_turn(&fresh, &content, &[], ONE_MUSIC_TURN);
     assert_eq!(state.music_reply, state.resident_music_reply);
     MusicTurn {
         before,
@@ -700,8 +705,8 @@ impl TwinSongs {
         }
     }
     fn has_ramp(&mut self, content: &Content) -> bool {
-        play(&mut self.first, content, &[], ONE_MUSIC_TURN);
-        play(&mut self.second, content, &[], ONE_MUSIC_TURN);
+        self.first = after_turn(&self.first, content, &[], ONE_MUSIC_TURN);
+        self.second = after_turn(&self.second, content, &[], ONE_MUSIC_TURN);
         assert_eq!(self.first.song, self.second.song);
         self.first
             .song

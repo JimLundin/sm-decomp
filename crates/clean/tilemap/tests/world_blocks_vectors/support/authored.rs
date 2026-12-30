@@ -558,7 +558,11 @@ impl<'r> DoorRun<'r> {
 
     fn edit(&mut self, stage: &DoorStage) {
         if let Some(redirect) = &stage.redirect {
-            self.content.doors = redirect.exits(&self.content);
+            let content = std::mem::take(&mut self.content);
+            self.content = RoomContent {
+                doors: redirect.exits(&content),
+                ..content
+            };
         }
         if let Some(at) = stage.seal {
             let target = self.edited.get(at.pair()).unwrap();

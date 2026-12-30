@@ -27,7 +27,7 @@ use tilemap::{
 use types::room_cell::{CellKind, Mark, RoomCell};
 use types::{
     Buttons, Cell, Facing, Heading, InsidePoint, Look, Pair, Parity, Parts, Picture, Position,
-    Radius, ScreenKind, Set, Way, World, ZERO,
+    Radius, ReachedTouch, ScreenKind, Set, Way, World, ZERO,
 };
 use vector_file::NonEmpty;
 
@@ -228,9 +228,34 @@ struct Carried {
     camera: camera::Camera,
 }
 
+impl Carried {
+    fn with_first_place(self, first: Place) -> Self {
+        let mut places = self.blocks.places.0;
+        places[0] = first;
+        Self {
+            blocks: tilemap::State {
+                places: Places(places),
+                ..self.blocks
+            },
+            ..self
+        }
+    }
+}
+
 struct Candidate {
     carried: Carried,
     report: PlayerReport,
+}
+
+fn with_last_reach(report: PlayerReport, room_cell: Cell) -> PlayerReport {
+    let outcome = report.outcome.unwrap();
+    let mut reached = outcome.reached;
+    let last = reached.pop().unwrap();
+    reached.push(ReachedTouch { room_cell, ..last });
+    PlayerReport {
+        outcome: Some(player::movement::Outcome { reached, ..outcome }),
+        ..report
+    }
 }
 
 fn reserved_places(carried: &Carried) -> usize {
@@ -1015,11 +1040,10 @@ fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
     let vector = vector("C-scroll-contact-runs");
     let InitialRoom {
         installed,
-        mut carried,
+        carried: started,
         body,
     } = vector.start();
-    let tilemap::Places(places) = &mut carried.blocks.places;
-    places[0] = Place::OtherPart;
+    let carried = started.with_first_place(Place::OtherPart);
     for player in [PlayerVisit::Admitted(Parity::Even), PlayerVisit::Held] {
         let report = player_report(&carried, &body, player).unwrap();
         let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
@@ -1049,16 +1073,11 @@ fn an_outside_block_request_refuses_before_camera() {
         carried,
         body,
     } = vector.start();
-    let mut report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let outside = xy([u16::from(carried.blocks.cells.width()), 0]);
-    report
-        .outcome
-        .as_mut()
-        .unwrap()
-        .reached
-        .last_mut()
-        .unwrap()
-        .room_cell = outside;
+    let report = with_last_reach(
+        player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap(),
+        outside,
+    );
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let result = ordinary_samples(
         &mut receivers,

@@ -2493,9 +2493,17 @@ fn changed_content(vector: &Vector, content: &LoaderContent) -> Option<LoaderCon
 
 fn with_family_reply(content: &LoaderContent) -> LoaderContent {
     let mut plans = LoaderPlans::clone(content);
-    let steel = plans.tilesets.get_mut(&STEEL).unwrap();
-    let TileColours(rows) = &mut steel.colours;
+    let Tileset {
+        colours: TileColours(authored),
+    } = plans.tilesets.get(&STEEL).copied().unwrap();
+    let mut rows = authored;
     rows[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
+    let _ = plans.tilesets.insert(
+        STEEL,
+        Tileset {
+            colours: TileColours(rows),
+        },
+    );
     let _ = plans
         .species
         .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
@@ -2592,9 +2600,30 @@ fn icy_after_ridley(vector: Vector, updated: &LoaderContent) -> Vector {
 }
 
 fn with_preset_screens(content: LoaderContent) -> LoaderContent {
+    with_hall_version(content, |plan| VersionPlan {
+        screens: ScreensAtStart::Preset(Vec::new()),
+        ..plan
+    })
+}
+
+fn with_hall_version(
+    content: LoaderContent,
+    edit: impl FnOnce(VersionPlan) -> VersionPlan,
+) -> LoaderContent {
     let mut plans = content.into_plans();
-    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    room.versions.first_mut().unwrap().plan.screens = ScreensAtStart::Preset(Vec::new());
+    let hall = plans.rooms.remove(&room_id("Hall")).unwrap();
+    let mut versions = hall.versions;
+    let first = versions.remove(0);
+    versions.insert(
+        0,
+        ConditionalVersion {
+            plan: edit(first.plan),
+            ..first
+        },
+    );
+    let _ = plans
+        .rooms
+        .insert(room_id("Hall"), RoomPlan { versions, ..hall });
     plans.prepare()
 }
 
@@ -2608,10 +2637,10 @@ fn with_hall_crawlers(content: LoaderContent) -> LoaderContent {
 }
 
 fn with_glass_hall(content: LoaderContent) -> LoaderContent {
-    let mut plans = content.into_plans();
-    let hall = plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    hall.versions.first_mut().unwrap().plan.tileset = GLASS;
-    plans.prepare()
+    with_hall_version(content, |plan| VersionPlan {
+        tileset: GLASS,
+        ..plan
+    })
 }
 
 #[test]

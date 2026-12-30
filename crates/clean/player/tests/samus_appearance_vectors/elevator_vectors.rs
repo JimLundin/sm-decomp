@@ -240,10 +240,8 @@ fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<String> {
         displacement: ArtDisplacement(0),
         steps: BTreeMap::new(),
     };
-    let mut art = ElevatorArt {
-        left: empty.clone(),
-        right: empty,
-    };
+    let mut left = empty.clone();
+    let mut right = empty;
     let drawings = vectors.iter().filter_map(|vector| match &vector.case {
         Case::Drawing(case) => Some(case),
         Case::OutsidePose(_) | Case::MissingStep(_) | Case::Interrupted(_) | Case::Recorded(_) => {
@@ -251,24 +249,30 @@ fn art(vectors: &vector_file::NonEmpty<ElevatorVector>) -> ElevatorArt<String> {
         }
     });
     for case in drawings {
-        let LookRow { facing, step } = case.look;
-        let pose = match standing_side(facing) {
-            Side::Left => &mut art.left,
-            Side::Right => &mut art.right,
-        };
-        pose.displacement = ArtDisplacement(case.vertical_displacement);
-        assert_eq!(
-            pose.steps.insert(
-                Step(step),
-                StandingStepArt {
-                    upper: half(&case.upper, &case.upper_rows),
-                    lower: half(&case.lower, &case.lower_rows),
-                }
-            ),
-            None
-        );
+        match standing_side(case.look.facing) {
+            Side::Left => left = drawn(left, case),
+            Side::Right => right = drawn(right, case),
+        }
     }
-    art
+    ElevatorArt { left, right }
+}
+
+fn drawn(pose: StandingPoseArt<String>, case: &DrawingCase) -> StandingPoseArt<String> {
+    let mut steps = pose.steps;
+    assert_eq!(
+        steps.insert(
+            Step(case.look.step),
+            StandingStepArt {
+                upper: half(&case.upper, &case.upper_rows),
+                lower: half(&case.lower, &case.lower_rows),
+            }
+        ),
+        None
+    );
+    StandingPoseArt {
+        displacement: ArtDisplacement(case.vertical_displacement),
+        steps,
+    }
 }
 
 impl DrawingCase {
@@ -414,8 +418,10 @@ impl InterruptedCase {
 
     fn check_cuts(&self, id: &str, draw: ElevatorDrawing, art: &ElevatorArt<String>) {
         let mut pending = None;
-        let mut live_picture = picture(&self.live_picture);
-        let mut live_rows = by_row(&self.live_rows);
+        let mut live = Live {
+            picture: picture(&self.live_picture),
+            rows: by_row(&self.live_rows),
+        };
         for (index, cut) in self.cut.iter().enumerate() {
             let submitted = elevator_standing_picture(cut.opportunity.drawing(draw), art);
             assert_eq!(submitted.as_ref().err(), None, "{id} cut {index}");
@@ -426,24 +432,19 @@ impl InterruptedCase {
                 "{id} cut {index}: submitted"
             );
             pending = submission.or(pending);
-            publish(
-                cut.opportunity,
-                &mut pending,
-                &mut live_picture,
-                &mut live_rows,
-            );
+            live.publish_on(cut.opportunity, &mut pending);
             assert_eq!(
                 pending.is_some(),
                 cut.pending == Presence::Present,
                 "{id} cut {index}: pending"
             );
             assert_eq!(
-                live_picture,
+                live.picture,
                 picture(&cut.live_picture),
                 "{id} cut {index}: live picture"
             );
             assert_eq!(
-                live_rows,
+                live.rows,
                 by_row(&cut.live_rows),
                 "{id} cut {index}: live rows"
             );
@@ -451,27 +452,32 @@ impl InterruptedCase {
     }
 }
 
-fn publish(
-    opportunity: Opportunity,
-    pending: &mut Option<ElevatorBody<&String>>,
-    live_picture: &mut Vec<BodyObject<ScreenPoint>>,
-    live_rows: &mut EnumMap<BodyRow, Option<String>>,
-) {
-    if matches!(opportunity, Opportunity::Publish) {
-        publish_pending(pending, live_picture, live_rows);
-    }
+struct Live {
+    picture: Vec<BodyObject<ScreenPoint>>,
+    rows: EnumMap<BodyRow, Option<String>>,
 }
 
-fn publish_pending(
-    pending: &mut Option<ElevatorBody<&String>>,
-    live_picture: &mut Vec<BodyObject<ScreenPoint>>,
-    live_rows: &mut EnumMap<BodyRow, Option<String>>,
-) {
-    let work = pending.take().expect("publication of prepared room work");
-    *live_picture = work.placements;
-    for (row, strip) in work.strips {
+impl Live {
+    fn publish_on(
+        &mut self,
+        opportunity: Opportunity,
+        pending: &mut Option<ElevatorBody<&String>>,
+    ) {
+        if matches!(opportunity, Opportunity::Publish) {
+            self.publish(pending.take().expect("publication of prepared room work"));
+        }
+    }
+
+    fn publish(&mut self, work: ElevatorBody<&String>) {
+        self.picture = work.placements;
+        for (row, strip) in work.strips {
+            self.show_row(row, strip);
+        }
+    }
+
+    fn show_row(&mut self, row: BodyRow, strip: Option<&String>) {
         if let Some(label) = strip {
-            live_rows[row] = Some(label.clone());
+            self.rows[row] = Some(label.clone());
         }
     }
 }
