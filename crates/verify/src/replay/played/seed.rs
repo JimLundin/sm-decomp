@@ -105,13 +105,13 @@ fn seeded_picture(
     use game::state::video::Scroll;
     use render::level_lines::{BackgroundPicture, FrontAlignment};
 
-    let [x, y] = word_pair(&seed.wram, [0x091d, 0x091f], "front picture alignment");
+    let [x, y] = FRONT_ALIGNMENT.map(|at| word(&seed.wram, at));
     let alignment = FrontAlignment(types::Pair {
         x: core::num::Wrapping(x?),
         y: core::num::Wrapping(y?),
     });
     let anchor = shaft_anchor(&seed.wram, room, stage)?;
-    let [front_x, front_y] = word_pair(&seed.wram, [0xb1, 0xb3], "prepared front scroll");
+    let [front_x, front_y] = FRONT_SCROLL.map(|at| word(&seed.wram, at));
     let front = Scroll {
         x: front_x?,
         y: front_y?,
@@ -142,7 +142,7 @@ fn shaft_anchor(
     if stage == actors::population::stage::Stage::Escape
         && room.entered_through == Some(world::doorways::falling_tile::TO_ELEVATOR)
     {
-        let [back_x, back_y] = word_pair(wram, [0x0921, 0x0923], "shaft back picture offset");
+        let [back_x, back_y] = BACK_OFFSET.map(|at| word(wram, at));
         Ok(Some(render::level_lines::ShaftAnchor(types::Pair {
             x: core::num::Wrapping(back_x?.wrapping_neg()),
             y: core::num::Wrapping(back_y?.wrapping_neg()),
@@ -152,9 +152,38 @@ fn shaft_anchor(
     }
 }
 
-fn word_pair(wram: &[u8], offsets: [u16; 2], name: &'static str) -> [Result<u16, Outcome>; 2] {
-    offsets.map(|offset| word(wram, source::WramWord { name, offset }))
-}
+const FRONT_ALIGNMENT: [source::WramWord; 2] = [
+    source::WramWord {
+        name: "front picture alignment",
+        offset: 0x091d,
+    },
+    source::WramWord {
+        name: "front picture alignment",
+        offset: 0x091f,
+    },
+];
+
+const FRONT_SCROLL: [source::WramWord; 2] = [
+    source::WramWord {
+        name: "prepared front scroll",
+        offset: 0xb1,
+    },
+    source::WramWord {
+        name: "prepared front scroll",
+        offset: 0xb3,
+    },
+];
+
+const BACK_OFFSET: [source::WramWord; 2] = [
+    source::WramWord {
+        name: "shaft back picture offset",
+        offset: 0x0921,
+    },
+    source::WramWord {
+        name: "shaft back picture offset",
+        offset: 0x0923,
+    },
+];
 
 pub(crate) fn language(wram: &[u8]) -> Result<types::options::Language, Outcome> {
     let japanese = word(
