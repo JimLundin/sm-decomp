@@ -3,10 +3,15 @@ use std::path::PathBuf;
 
 use import::{cache, rom::Rom};
 
+const USAGE: &str = "usage: import-content ROM";
+
 fn main() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
-    let (Some(rom), None) = (args.next(), args.next()) else {
-        return Err("usage: import-content ROM".to_owned());
+    let Some(rom) = args.next() else {
+        return Err(USAGE.to_owned());
+    };
+    let None = args.next() else {
+        return Err(USAGE.to_owned());
     };
     let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
     let image = std::fs::read(PathBuf::from(rom)).map_err(|error| error.to_string())?;

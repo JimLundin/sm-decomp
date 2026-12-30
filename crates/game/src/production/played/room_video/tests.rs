@@ -191,8 +191,10 @@ fn arrival_tiles() -> [ArrivalTile; 2] {
 }
 
 fn arrival_sheets(tiles: &[ArrivalTile; 2]) -> EnemySheets {
-    let sheet_entry = |row: &ArrivalTile| (row.patch.source, TileSheet(Vec::from([row.tile])));
-    tiles.iter().map(sheet_entry).collect()
+    tiles
+        .iter()
+        .map(|row| (row.patch.source, TileSheet(Vec::from([row.tile]))))
+        .collect()
 }
 
 fn check_published_cuts(serviced: &[VramTransfer], uploaded: &[u16]) {
