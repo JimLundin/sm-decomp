@@ -126,7 +126,7 @@ impl<F: SaveFormat> SaveFiles<F> {
     ) -> Result<SaveWork, Refusal> {
         match (&mut self.state.run, end) {
             (Some(run), SaveFrameEnd::Finished) => {
-                run.profile.settings = settings;
+                run.profile.follow_settings(settings);
                 Ok(SaveWork::SettingsFollowed)
             }
             (Some(_), SaveFrameEnd::FirstMilestone) => Err(Refusal::UnfinishedFrame),

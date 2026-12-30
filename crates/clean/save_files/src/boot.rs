@@ -28,7 +28,9 @@ impl<F: SaveFormat> SaveFiles<F> {
                 demos: self.demos_by_mark(),
             }),
             ControlFlow::Continue(inspected) => {
-                self.state.cartridge.mark = self.format.incomplete_mark();
+                self.state
+                    .cartridge
+                    .record_mark(self.format.incomplete_mark());
                 Ok(BootReport {
                     inspected,
                     demos: DemoCount::Three,

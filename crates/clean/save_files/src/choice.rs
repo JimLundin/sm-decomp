@@ -170,7 +170,7 @@ impl<F: SaveFormat> SaveFiles<F> {
 
 impl SaveFilesState {
     const fn choose(&mut self, slot: Slot) {
-        self.cartridge.selection = selection_of(slot);
+        self.cartridge.remember(selection_of(slot));
         self.active = Some(slot);
         self.pending = PendingAction::Choice(slot);
     }
