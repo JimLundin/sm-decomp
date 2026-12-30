@@ -14,14 +14,13 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
     let actual = super::tilemap(&restored).unwrap();
     assert_eq!(actual.len(), 192);
     assert!(
-        actual
-            .iter()
-            .eq(crate::source::HUD_TILEMAP.read(&wram).unwrap())
+        actual == crate::source::HUD_TILEMAP.read(&wram).unwrap(),
+        "the actual tilemap matches the captured HUD tilemap"
     );
     let changed_health = FixtureWram::from_bytes(wram.clone())
         .word(0x09c2, state.shown.energy.wrapping_add(1))
         .bytes();
-    assert!(decode_state(&changed_health).unwrap().eq(&state));
+    assert_eq!(decode_state(&changed_health).unwrap(), state);
     assert_refuses_invalid(&wram);
     let selected = FixtureWram::from_bytes(wram)
         .word(0x09d2, 4)
