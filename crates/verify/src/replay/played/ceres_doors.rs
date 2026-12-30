@@ -37,8 +37,13 @@ pub(crate) enum Roster {
     HeldBoxes,
 }
 
+pub(super) struct SlottedDoor {
+    pub(super) slot: ceres::Slot,
+    pub(super) door: actors::door::CeresDoor,
+}
+
 pub(super) struct SeededDoors {
-    pub(super) doors: Vec<actors::door::CeresDoor>,
+    pub(super) doors: Vec<SlottedDoor>,
     pub(super) roster: Roster,
 }
 
@@ -103,13 +108,13 @@ pub(super) fn seed_with_roster(
     let active_roster = active_roster(seed, return_fetch, &slots, &roster)?;
     let doors = slots
         .into_iter()
-        .map(|slot| ceres::seed(seed, slot, program))
-        .collect::<Result<Vec<actors::door::CeresDoor>, Outcome>>()?;
+        .map(|slot| ceres::seed(seed, slot, program).map(|door| SlottedDoor { slot, door }))
+        .collect::<Result<Vec<SlottedDoor>, Outcome>>()?;
     if active_roster == Roster::CeresDoors
         && return_fetch.is_none()
         && !doors
             .iter()
-            .filter_map(|door| door.blocking(rules, program))
+            .filter_map(|slotted| slotted.door.blocking(rules, program))
             .eq(native_boxes.iter().copied())
     {
         Err(refused(

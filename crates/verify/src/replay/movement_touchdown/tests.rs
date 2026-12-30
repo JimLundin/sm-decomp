@@ -204,12 +204,41 @@ fn assert_silent(silent: &Outputs) {
         silent.movement.touchdown_graphics,
         TouchdownGraphics::Published
     );
-    assert!(matches!(
-        silent.publications.ordered.as_slice(),
-        [Publication::Graphics(
-            player::appearance::LandingAtmosphereCleared(_)
-        )]
-    ));
+    assert_eq!(published(silent), [Published::Graphics]);
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Offered {
+    cue: CueId,
+    allowance: sound::CueAllowance,
+    queue: sound::SoundGroup,
+    permission: OfferPermission,
+    result: sound::EffectDisposition,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Published {
+    Effect(Offered),
+    Graphics,
+}
+
+fn published(outputs: &Outputs) -> Vec<Published> {
+    Vec::from_iter(outputs.publications.ordered.iter().copied().map(shape))
+}
+
+const fn shape(publication: Publication) -> Published {
+    match publication {
+        Publication::Effect(offer) => Published::Effect(Offered {
+            cue: offer.cue,
+            allowance: offer.allowance,
+            queue: offer.queue,
+            permission: offer.permission,
+            result: offer.result,
+        }),
+        Publication::Graphics(player::appearance::LandingAtmosphereCleared(_)) => {
+            Published::Graphics
+        }
+    }
 }
 
 fn demo_offer(mut restored: Production, inputs: &Inputs) -> Outputs {
@@ -240,19 +269,18 @@ fn graphics_and_contact_obey_separate_permissions() {
         let silent = cinematic_publishes_graphics(admitted.production.clone(), &inputs);
         assert_silent(&silent);
         let suppressed = demo_offer(admitted.production, &inputs);
-        assert!(matches!(
-            suppressed.publications.ordered.as_slice(),
+        assert_eq!(
+            published(&suppressed),
             [
-                Publication::Effect(sound::EffectOfferResult {
+                Published::Effect(Offered {
                     cue: CueId::Land,
                     allowance: sound::CueAllowance::Six,
                     queue: sound::SoundGroup::Contact,
                     permission: OfferPermission::Demo,
                     result: sound::EffectDisposition::Demo,
-                    ..
                 }),
-                Publication::Graphics(player::appearance::LandingAtmosphereCleared(_)),
+                Published::Graphics,
             ]
-        ));
+        );
     }
 }

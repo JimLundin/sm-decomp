@@ -174,19 +174,29 @@ fn menu_end(button: Option<ControllerButton>) -> scenes::menu::FrameEnd {
 }
 
 fn check_saved_report(report: &front_end::FrameReport, cut: u64) {
-    assert!(
-        matches!(
-            report.cartridge_work,
-            Some(front_end::CartridgeWork {
-                frame: ::save_files::FrameOfWork::Options(_),
-                receipt: ::save_files::SaveWork::SettingsFollowed,
-            })
-        ),
+    let work = report.cartridge_work.as_ref();
+    assert_ne!(
+        work.and_then(options_settings),
+        None,
+        "saved report cartridge work at {cut}"
+    );
+    assert_eq!(
+        work.map(|done| &done.receipt),
+        Some(&::save_files::SaveWork::SettingsFollowed),
         "saved report cartridge work at {cut}"
     );
     tests::diagnostic(&format!(
         "SAVED ARRIVAL opening report constructed cut {cut}"
     ));
+}
+
+const fn options_settings(work: &front_end::CartridgeWork) -> Option<&types::options::Settings> {
+    match &work.frame {
+        ::save_files::FrameOfWork::Options(settings) => Some(settings),
+        ::save_files::FrameOfWork::FileSelect(_)
+        | ::save_files::FrameOfWork::Flight(_)
+        | ::save_files::FrameOfWork::Arrival => None,
+    }
 }
 
 fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::Cut {

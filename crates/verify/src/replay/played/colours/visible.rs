@@ -126,7 +126,10 @@ fn background(
     Ok(())
 }
 
-pub(in crate::replay::played) fn rgb(shown: &[Sample], colours: &[u16]) -> Vec<u16> {
+pub(in crate::replay::played) fn rgb<const N: usize>(
+    shown: &[Sample; N],
+    colours: &[u16; N],
+) -> Vec<u16> {
     colours
         .iter()
         .copied()

@@ -29,9 +29,8 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let start = 1270_u64;
     let (mut live, mut rows, previous) = fixture.start(RETURN, start)?;
     let mut cursor = super::RoomTurnCursor::seeded(previous)?;
-    let mut restored: Vec<Restored> = Vec::new();
+    let mut checkpoints = Checkpoints::default();
     let mut edges = WorkEdges::default();
-    let mut suffix_cuts = 0_usize;
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
         let current = rows.record(cut)?;
         check_next_frame(&cursor.previous, &current);
@@ -40,22 +39,43 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         let direct = live.step_with_outputs(&turn)?;
         let outputs = &direct.outputs;
         check_work_edge(turn.place.borrowed(), &turn.current, outputs);
-        suffix_cuts = suffix_cuts.saturating_add(restored.len());
-        check_checkpoints(&mut restored, &live, &turn, &direct)?;
+        checkpoints.check(&live, &turn, &direct)?;
         edges.observe(cut, outputs);
         if turn.place.borrowed() == RowLocation::new(SHAFT, 163) {
             check_admission(&live);
         }
         if let Some(origin) = checkpoint_origin(turn.place.borrowed()) {
-            restored.push(Restored {
+            checkpoints.retain(Restored {
                 origin,
                 run: live.restore_room(cut)?,
             });
         }
         cursor.finish(turn.current);
     }
-    report_checkpoints(&edges, restored.len(), suffix_cuts);
+    report_checkpoints(&edges, checkpoints.restored.len(), checkpoints.suffix_cuts);
     Ok(())
+}
+
+#[derive(Default)]
+struct Checkpoints<'a> {
+    restored: Vec<Restored<'a>>,
+    suffix_cuts: usize,
+}
+
+impl<'a> Checkpoints<'a> {
+    fn check(
+        &mut self,
+        live: &Run,
+        turn: &super::rows::Turn,
+        direct: &super::TurnOutput,
+    ) -> Result<(), Outcome> {
+        self.suffix_cuts = self.suffix_cuts.saturating_add(self.restored.len());
+        check_checkpoints(&mut self.restored, live, turn, direct)
+    }
+
+    fn retain(&mut self, checkpoint: Restored<'a>) {
+        self.restored.push(checkpoint);
+    }
 }
 
 fn checkpoint_origin(
@@ -212,15 +232,18 @@ fn refuse_changed_rules(live: &Run, saved: &game::production::SavedProduction) {
 
 fn refuse_corrupt_cursor(live: &Run) {
     let current = live.view().unwrap();
-    let mut corrupt = current.state.clone();
-    corrupt.station.escape_shaft.as_mut().unwrap().rotation.next = live
-        .played
-        .content()
-        .shaft_track
-        .as_ref()
-        .unwrap()
-        .samples()
-        .len();
+    let shaft = current.state.station.escape_shaft.as_ref().unwrap();
+    let corrupt = cursor_at(
+        current.state,
+        shaft,
+        live.played
+            .content()
+            .shaft_track
+            .as_ref()
+            .unwrap()
+            .samples()
+            .len(),
+    );
     let live_saved = live
         .played
         .save(&game::production::RoomSnapshot {
@@ -235,6 +258,26 @@ fn refuse_corrupt_cursor(live: &Run) {
         &live.played.restore(&live_saved),
         &AdmissionFault::Played(Fault::Actor(ActorFault::SHAFT_CURSOR)),
     );
+}
+
+fn cursor_at(
+    state: &game::production::played::State,
+    shaft: &game::production::played::shaft::EscapeShaft,
+    next: usize,
+) -> game::production::played::State {
+    game::production::played::State {
+        station: game::production::played::station::State {
+            escape_shaft: Some(game::production::played::shaft::EscapeShaft {
+                rotation: actors::shaft::rotation::ShaftRotation {
+                    next,
+                    ..shaft.rotation
+                },
+                ..shaft.clone()
+            }),
+            ..state.station.clone()
+        },
+        ..state.clone()
+    }
 }
 
 fn check_work_edge(

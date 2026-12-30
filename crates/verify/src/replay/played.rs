@@ -1160,7 +1160,7 @@ fn clock_fields(
 }
 
 struct SeededPassage {
-    doors: Vec<actors::door::CeresDoor>,
+    doors: Vec<ceres_doors::SlottedDoor>,
     room: played::passage::Room,
 }
 

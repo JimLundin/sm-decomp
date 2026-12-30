@@ -120,6 +120,7 @@ impl Picture {
     ) -> Result<Observation, Outcome> {
         let colours = cgram
             .get(FLYBY_COLOURS)
+            .and_then(<[u16]>::as_array)
             .ok_or_else(|| data_failure(None, "Ridley flyby body colours"))?;
         Ok(words(
             "ridley.flyby.body.cgram",

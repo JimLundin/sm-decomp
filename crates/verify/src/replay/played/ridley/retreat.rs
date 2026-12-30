@@ -1,5 +1,6 @@
 use super::super::station::ObservedStage;
 use crate::replay::compare::{Observation, ObservationLanes};
+use crate::replay::played::colours::visible::Sample;
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, data_failure};
 use actors::bosses::ridley::RidleyRun;
@@ -7,7 +8,7 @@ use actors::bosses::ridley::flight::Bound;
 use actors::bosses::ridley::phase::RidleyPhase;
 use actors::door::DoorKind;
 use game::production::played;
-use game::state::video::Video;
+use game::state::video::{CgramWord, Video};
 use oracle_record::FrameRecord;
 use types::program::At;
 
@@ -15,6 +16,8 @@ struct WallColourStrip {
     diagnostic_name: &'static str,
     palette_slots: std::ops::Range<usize>,
 }
+
+const WALL_SLOTS: usize = 8;
 
 const WALL_COLOURS: &[WallColourStrip; 2] = &[
     WallColourStrip {
@@ -152,14 +155,18 @@ fn room_view(mode: game::state::video::BgMode) -> Result<Observation, Outcome> {
     Observation::encoded("ridley.backdrop.room-view", &view)
 }
 
-fn visible_bytes(
-    slots: &[crate::replay::played::colours::visible::Sample],
-    colours: &[u16],
-) -> Vec<u8> {
-    crate::replay::played::colours::visible::rgb(slots, colours)
+fn visible_bytes(slots: [Sample; WALL_SLOTS], colours: &[u16; WALL_SLOTS]) -> Vec<u8> {
+    crate::replay::played::colours::visible::rgb(&slots, colours)
         .into_iter()
         .flat_map(u16::to_le_bytes)
         .collect()
+}
+
+fn wall_strip<Value>(
+    values: &[Value],
+    row: std::ops::Range<usize>,
+) -> Option<&[Value; WALL_SLOTS]> {
+    values.get(row).and_then(<[Value]>::as_array)
 }
 
 fn room_colours(
@@ -179,22 +186,15 @@ fn room_colours(
     } in WALL_COLOURS
     {
         let bad = || data_failure(Some(record.index), name);
-        let slots = shown.get(row.clone()).ok_or_else(bad)?;
-        let native = record.cgram.get(row.clone()).ok_or_else(bad)?;
-        let played = video.memory.cgram.get(row.clone()).ok_or_else(bad)?;
+        let slots = wall_strip(&shown, row.clone()).ok_or_else(bad)?;
+        let native = wall_strip(&record.cgram, row.clone()).ok_or_else(bad)?;
+        let played = wall_strip(&video.memory.cgram, row.clone()).ok_or_else(bad)?;
         let field = |bytes: Vec<u8>| Observation {
             field: name.to_string(),
             bytes,
         };
-        expected.push(field(visible_bytes(slots, native)));
-        actual.push(field(visible_bytes(
-            slots,
-            &played
-                .iter()
-                .copied()
-                .map(game::state::video::CgramWord::bits)
-                .collect::<Vec<u16>>(),
-        )));
+        expected.push(field(visible_bytes(*slots, native)));
+        actual.push(field(visible_bytes(*slots, &played.map(CgramWord::bits))));
     }
     Ok(())
 }
