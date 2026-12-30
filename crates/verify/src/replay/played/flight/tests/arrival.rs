@@ -130,9 +130,9 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     let sources = played::tests::sources();
     let lock = played::read_lock(&sources)?;
     let mut movie = played::open_rows(&sources, &lock, ROW)?;
-    movie
-        .samples
-        .extend([568, 7512, 8314, 8315, 8506, 8507, 10_769, 13_311].map(|cut| (cut, None)));
+    for cut in [568, 7512, 8314, 8315, 8506, 8507, 10_769, 13_311] {
+        let _ = movie.samples.entry(cut).or_insert(None);
+    }
     let result = played::power_on::play(&mut movie, &sources.rom, ROW, 0..=13_311)?;
     assert_eq!(result.stop, played::Stop::End);
     assert_eq!(result.held, 13_311);
