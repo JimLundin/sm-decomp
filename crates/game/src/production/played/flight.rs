@@ -112,7 +112,7 @@ impl Journey {
         let draws = if flow.active == Mode::Arrival {
             let light = self.pending_arrival().ok_or(Fault::HandedOn)?;
             self.stage = Stage::Arrival(light);
-            cut.work == session::modes::WorkStart::Began
+            cut.work.has_begun()
         } else {
             self.stage = Stage::Flight(state);
             self.takes_flight_draw(report.as_ref())

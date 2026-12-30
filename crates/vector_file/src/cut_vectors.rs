@@ -1,10 +1,9 @@
 use crate::NonEmpty;
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File<Start, Cut> {
+pub(crate) struct File<Start, Cut> {
     vector: NonEmpty<Envelope<Start, Cut>>,
 }
 
@@ -34,11 +33,10 @@ pub struct CutVector<Start, Cut> {
     pub cuts: NonEmpty<Cut>,
 }
 
-pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
-    text: &str,
-) -> Result<Vec<CutVector<Start, Cut>>, String> {
-    let file: File<Start, Cut> = toml::from_str(text).map_err(|error| error.to_string())?;
-    file.vector.into_iter().map(Envelope::admit).collect()
+impl<Start, Cut> File<Start, Cut> {
+    pub(crate) fn into_vectors(self) -> Result<Vec<CutVector<Start, Cut>>, String> {
+        self.vector.into_iter().map(Envelope::admit).collect()
+    }
 }
 
 impl<Start, Cut> Envelope<Start, Cut> {

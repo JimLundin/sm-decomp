@@ -145,7 +145,7 @@ fn expected(cut: &Cut) -> Option<LevelLines> {
 #[test]
 fn every_vector_holds() {
     let text = vector_file::read("world-level-exposure").unwrap();
-    for vector in vector_file::cut_vectors::parse(&text).unwrap() {
+    for vector in vector_file::spec::cut_vectors(&text).unwrap() {
         let start: Start = vector.start;
         let first = Reached {
             state: start.old.map(|serviced| ExposureState { serviced }),
