@@ -450,10 +450,10 @@ fn stroke_turn(
 
 #[cfg(test)]
 fn check_strokes(cache: &mut crate::cache::Cache, row: &str) {
-    assert!(matches!(
+    assert_eq!(
         typed(state(&native_record(cache, 1412)).unwrap().phase),
         Some(0)
-    ));
+    );
     let mut unknown_beat = native_record(cache, 1412);
     unknown_beat
         .wram
