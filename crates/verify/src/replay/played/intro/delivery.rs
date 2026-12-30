@@ -408,9 +408,34 @@ pub(crate) fn run(
     let state = reading
         .page_seed(&previous, IntroStage::PageTwoWaits)
         .map_err(|outcome| crate::replay::played::at(start, outcome))?;
-    let mut live = Production::admit_scene(
+    let live = delivery_production(start, state, &previous, content)?;
+    let controller = super::Controller::seeded(&previous.wram)?;
+    let mut run = DeliveryRun {
+        live,
+        reading,
+        began: previous.clone(),
+        start,
+    };
+    let mut replay = Replay::new(Playback::new(
+        previous,
+        controller,
+        start.saturating_add(1)..=case.end.cut_inclusive,
+    ));
+    for cut in replay.cuts() {
+        run.cut(replay.turn_at(&mut rows, cut)?, result)?;
+    }
+    Ok(())
+}
+
+fn delivery_production(
+    start: u64,
+    state: intro::State,
+    previous: &FrameRecord,
+    content: scenes::intro::IntroContent,
+) -> Result<Production, Outcome> {
+    Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(super::playback(
-            state, &previous,
+            state, previous,
         )?))),
         SceneContent::Intro(Box::new(content), Box::new(super::music_request::bank()?)),
         Rules {
@@ -418,68 +443,72 @@ pub(crate) fn run(
             ..Rules::default()
         },
     )
-    .map_err(|_| data_failure(Some(start), "delivery scene admission"))?;
-    let controller = super::Controller::seeded(&previous.wram)?;
-    let mut began = previous.clone();
-    let mut replay = Replay::new(Playback::new(
-        previous,
-        controller,
-        start.saturating_add(1)..=case.end.cut_inclusive,
-    ));
-    for cut in replay.cuts() {
-        let turn = replay.turn_at(&mut rows, cut)?;
+    .map_err(|_| data_failure(Some(start), "delivery scene admission"))
+}
+
+struct DeliveryRun {
+    live: Production,
+    reading: Reading,
+    began: FrameRecord,
+    start: u64,
+}
+
+impl DeliveryRun {
+    fn music(&self, cut: u64) -> Result<Observation, Outcome> {
+        super::indexed::music(delivery(&self.live, cut)?.opening.music())
+    }
+
+    fn cut(
+        &mut self,
+        turn: &crate::replay::played::rows::Turn,
+        result: &mut runner::Receipt,
+    ) -> Result<(), Outcome> {
+        let cut = turn.cut;
         let current = &turn.current;
-        let before = &turn.previous;
-        let active_controller = turn.controller;
-        let delivery_state = delivery(&live, cut)?;
-        let admission = if delivery_state.is_interrupted() {
-            Admission::Restoring
-        } else {
-            Admission::starting(cut, start)
-        };
+        let delivery_state = delivery(&self.live, cut)?;
+        let admission = Admission::at(delivery_state, cut, self.start);
         let input = super::InputCut {
-            controller: active_controller,
-            began: &began,
-            previous: before,
+            controller: turn.controller,
+            began: &self.began,
+            previous: &turn.previous,
             current,
         };
-        let mut null = delivery_observations(
-            delivery_state.scene.intro.clone(),
-            delivery_state.scene.colours.clone(),
-        )?;
-        null.extend(publications(&[], None)?);
-        null.push(super::indexed::music(delivery_state.opening.music())?);
-        let output = checked_advance(&mut live, admission, input, cut)
+        let null = null_observations(delivery_state)?;
+        let output = checked_advance(&mut self.live, admission, input, cut)
             .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
         let produced = Projection {
-            state: delivery(&live, cut)?.scene.clone(),
+            state: delivery(&self.live, cut)?.scene.clone(),
             report: output,
             admission,
         };
         let Presented {
             expected: projected,
             mut actual,
-        } = project(&mut reading, input, produced)
+        } = project(&mut self.reading, input, produced)
             .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
         let expected = super::indexed::with_music(projected, current)
             .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
-        actual.push(super::indexed::music(
-            delivery(&live, cut)?.opening.music(),
-        )?);
+        actual.push(self.music(cut)?);
         compared(cut, &expected.fields, &actual)?;
         result.record(&expected, &null, cut)?;
-        result.restored(1)?;
-        match admission {
-            Admission::Opening => result.pending()?,
-            Admission::Restoring => result.resumed()?,
-            Admission::Running => {}
-        }
-
+        admission.record(result)?;
         if is_finished(current) {
-            began = current.clone();
+            self.began = current.clone();
         }
+        Ok(())
     }
-    Ok(())
+}
+
+fn null_observations(
+    delivery_state: &intro::Playback<OpeningMusicState>,
+) -> Result<Vec<Observation>, Outcome> {
+    let mut null = delivery_observations(
+        delivery_state.scene.intro.clone(),
+        delivery_state.scene.colours.clone(),
+    )?;
+    null.extend(publications(&[], None)?);
+    null.push(super::indexed::music(delivery_state.opening.music())?);
+    Ok(null)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -490,6 +519,23 @@ enum Admission {
 }
 
 impl Admission {
+    fn at(delivery_state: &intro::Playback<OpeningMusicState>, cut: u64, start: u64) -> Self {
+        if delivery_state.is_interrupted() {
+            Self::Restoring
+        } else {
+            Self::starting(cut, start)
+        }
+    }
+
+    fn record(self, result: &mut runner::Receipt) -> Result<(), Outcome> {
+        result.restored(1)?;
+        match self {
+            Self::Opening => result.pending(),
+            Self::Restoring => result.resumed(),
+            Self::Running => Ok(()),
+        }
+    }
+
     const fn starting(cut: u64, start: u64) -> Self {
         if cut == start.saturating_add(1) {
             Self::Opening
