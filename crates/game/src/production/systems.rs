@@ -688,16 +688,17 @@ fn advance_video_mode(
             SceneFrame::FrontEnd(cut),
         ) => front_end
             .advance(
-                (
-                    world
+                front_end::ContinuationWork {
+                    video: world
                         .video
                         .as_mut()
                         .and_then(VideoState::platform_mut)
                         .ok_or(MISSING)?,
-                    world.cartridge.as_deref_mut().ok_or(MISSING)?,
-                    &mut world.frame_clock,
-                ),
-                (content, rules.front_end.as_ref().ok_or(MISSING)?),
+                    cartridge: world.cartridge.as_deref_mut().ok_or(MISSING)?,
+                    clock: &mut world.frame_clock,
+                    content,
+                    rules: rules.front_end.as_ref().ok_or(MISSING)?,
+                },
                 cut,
             )
             .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
@@ -710,16 +711,16 @@ fn advance_video_mode(
             if rules.ceres_flight == Some(content.rules()) {
                 content
                     .advance(
-                        (
-                            flight,
-                            world
+                        super::flight_admission::FlightTurn {
+                            state: flight,
+                            video: world
                                 .video
                                 .as_mut()
                                 .and_then(VideoState::platform_mut)
                                 .ok_or(MISSING)?,
-                            world.cartridge.as_deref_mut(),
-                            world.frame_clock.as_mut().ok_or(MISSING)?,
-                        ),
+                            cartridge: world.cartridge.as_deref_mut(),
+                            clock: world.frame_clock.as_mut().ok_or(MISSING)?,
+                        },
                         cut,
                     )
                     .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
@@ -738,17 +739,18 @@ fn advance_video_mode(
             SceneFrame::RidleyFlyby(passing),
         ) => played
             .step_flyby(
-                (
-                    world
+                super::played::station::FlybyWork {
+                    room_video: world
                         .video
                         .as_mut()
                         .and_then(VideoState::room_mut)
                         .ok_or(MISSING)?,
-                    world.frame_clock.as_mut().ok_or(MISSING)?,
-                    world.progress.as_mut().ok_or(MISSING)?,
-                ),
+                    clock: world.frame_clock.as_mut().ok_or(MISSING)?,
+                    progress: world.progress.as_mut().ok_or(MISSING)?,
+                    content,
+                    rules: rules.played.as_deref().ok_or(MISSING)?,
+                },
                 passing,
-                (content, rules.played.as_deref().ok_or(MISSING)?),
             )
             .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),

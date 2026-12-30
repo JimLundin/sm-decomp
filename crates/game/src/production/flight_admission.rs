@@ -45,6 +45,13 @@ pub struct Continuation<Opening> {
     pub goal: RoomGoal,
 }
 
+pub(super) struct FlightTurn<'turn> {
+    pub state: &'turn mut Continuation<OpeningMusicState>,
+    pub video: &'turn mut Video,
+    pub cartridge: Option<&'turn mut front_end::Cartridge>,
+    pub clock: &'turn mut super::played::frame::State,
+}
+
 impl Continuation<flow::modes::SavedOpeningMusicState> {
     pub(crate) fn restore_music(
         self,
@@ -205,12 +212,12 @@ impl CheckpointContent {
 
     pub(super) fn advance(
         &self,
-        (state, video, cartridge, clock): (
-            &mut Continuation<OpeningMusicState>,
-            &mut Video,
-            Option<&mut front_end::Cartridge>,
-            &mut super::played::frame::State,
-        ),
+        FlightTurn {
+            state,
+            video,
+            cartridge,
+            clock,
+        }: FlightTurn<'_>,
         cut: Cut,
     ) -> Result<flight::Report, AdvanceFault> {
         let mut journey = state.journey;

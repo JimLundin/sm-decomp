@@ -664,16 +664,25 @@ pub struct FlybyOutput {
     pub quake: effects::quake::Effects,
 }
 
+pub(in crate::production) struct FlybyWork<'turn> {
+    pub room_video: &'turn mut super::RoomVideo,
+    pub clock: &'turn mut super::frame::State,
+    pub progress: &'turn Progress,
+    pub content: &'turn Content,
+    pub rules: &'turn Rules,
+}
+
 impl super::State {
     pub(in crate::production) fn step_flyby(
         &mut self,
-        (room_video, clock, progress): (
-            &mut super::RoomVideo,
-            &mut super::frame::State,
-            &session::progress::Progress,
-        ),
+        FlybyWork {
+            room_video,
+            clock,
+            progress,
+            content,
+            rules,
+        }: FlybyWork<'_>,
         passing: &Passing,
-        (content, rules): (&Content, &Rules),
     ) -> Result<FlybyOutput, Fault> {
         flyby_ready(passing, &self.passage.doors)?;
         let mut owners = OwnerInputs {

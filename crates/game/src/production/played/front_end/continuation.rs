@@ -24,6 +24,14 @@ pub struct Cut<'a> {
     pub intro: flow::modes::IntroCutTiming<'a>,
 }
 
+pub struct ContinuationWork<'turn> {
+    pub video: &'turn mut Video,
+    pub cartridge: &'turn mut Cartridge,
+    pub clock: &'turn mut Option<FrameClock>,
+    pub content: &'turn CheckpointContent,
+    pub rules: &'turn Rules,
+}
+
 impl Continuation<SavedOpeningMusicState> {
     pub(crate) fn restore_music(
         self,
@@ -82,8 +90,13 @@ impl Continuation<OpeningMusicState> {
 
     pub fn advance(
         &mut self,
-        (_video, cartridge, clock): (&mut Video, &mut Cartridge, &mut Option<FrameClock>),
-        (content, rules): (&CheckpointContent, &Rules),
+        ContinuationWork {
+            video: _,
+            cartridge,
+            clock,
+            content,
+            rules,
+        }: ContinuationWork<'_>,
         cut: Cut<'_>,
     ) -> Result<FrameReport, Fault> {
         self.state.cartridge_step(
