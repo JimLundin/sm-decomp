@@ -1622,7 +1622,7 @@ impl Run<'_> {
         })?;
         if let Some(pair) = &mut self.paired_gameplay {
             let paired = pair.turn(turn.cut, frame)?;
-            pair.check(paired, &live, result)?;
+            pair.check(&paired, &live, result)?;
         }
         Ok(())
     }

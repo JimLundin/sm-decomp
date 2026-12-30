@@ -512,7 +512,7 @@ impl Motion<'_> {
     }
 }
 
-fn demo_selection(carry: &ActorCarry) -> Result<(), Fault> {
+const fn demo_selection(carry: &ActorCarry) -> Result<(), Fault> {
     let (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) = carry.selection.item() else {
         return Err(Fault::ActiveEncounter);
     };
