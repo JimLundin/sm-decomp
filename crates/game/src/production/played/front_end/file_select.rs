@@ -18,7 +18,8 @@ impl Screen {
             Self::FileSelect(file) => Ok(file),
             Self::Options(_) | Self::Intro(_) | Self::SavedArrival(_) => Err(Fault::ModeEnd),
         }?;
-        let mut reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
+        let mut reports = menu
+            .frame_end(work, save, &rules)
             .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
         let report = reports.pop().ok_or(Fault::ModeEnd)?;
         if frame == FrameOfWork::Ends {
