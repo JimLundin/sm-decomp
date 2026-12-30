@@ -69,10 +69,11 @@ impl<'rom> Upload<'rom> {
         Self::parse(read.tail(address)?).map_err(|_| read.refused(Why::Layout))
     }
 
-    pub(super) fn parse(mut bytes: &'rom [u8]) -> Result<Self, Refused> {
+    pub(super) fn parse(bytes: &'rom [u8]) -> Result<Self, Refused> {
         let mut upload = Self { blocks: Vec::new() };
-        while let Some(rest) = upload.append(bytes)? {
-            bytes = rest;
+        let mut unread = Some(bytes);
+        while let Some(rest) = unread {
+            unread = upload.append(rest)?;
         }
         Ok(upload)
     }
