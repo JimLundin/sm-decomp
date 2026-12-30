@@ -518,12 +518,14 @@ fn check_light_case(
     use types::program::{Cursor, Frames};
 
     let last = LAST_LIGHT;
-    *light_slot(&mut state) = running_light(navigation, last);
+    let slot = light_slot(&mut state).expect("a departure light slot");
+    *slot = running_light(navigation, last);
     let live =
         Production::admit_scene_state(state.clone(), content.clone(), Rules::default()).unwrap();
     let saved = live.save().unwrap();
     assert_eq!(live.restore_from(&saved).unwrap(), live);
-    *light_slot(&mut state) = running_light(
+    let refused_slot = light_slot(&mut state).expect("a departure light slot");
+    *refused_slot = running_light(
         navigation,
         Cursor {
             hold: Frames::of::<5>(),
@@ -551,7 +553,7 @@ fn check_changed_light(
 ) {
     use game::production::{AdmissionFault, Production, Rules};
 
-    let lights = light_content(&mut content);
+    let lights = light_content(&mut content).expect("expected the Zebes flight");
     let effect = lights.get(&navigation).unwrap();
     let mut colours = effect.program().showing(LAST_LIGHT).unwrap().clone();
     let first = colours.first_mut().expect("a lit colour");
@@ -568,52 +570,67 @@ fn check_changed_light(
     );
 }
 
-fn light_slot(state: &mut game::State<OpeningMusicState>) -> &mut render::colour_effects::Place {
+#[derive(Debug)]
+enum MissingLight {
+    Departure,
+    Station,
+    Elsewhere,
+}
+
+fn light_slot(
+    state: &mut game::State<OpeningMusicState>,
+) -> Result<&mut render::colour_effects::Place, MissingLight> {
     match &mut state.mode {
         Some(game::ModeState::Escape(escape)) => escape_light_slot(escape),
-        _ => panic!("expected departure"),
+        _ => Err(MissingLight::Departure),
     }
 }
 
 fn escape_light_slot(
     escape: &mut game::production::escape_departure::State,
-) -> &mut render::colour_effects::Place {
+) -> Result<&mut render::colour_effects::Place, MissingLight> {
     use game::production::escape_departure;
     use game::production::played::departure::Scene;
 
     match escape {
         escape_departure::State::Departure(run) => match &mut run.scene {
-            Scene::Station(station) => station
+            Scene::Station(station) => Ok(station
                 .model
                 .places
                 .places
                 .first_mut()
-                .expect("a light place"),
-            Scene::Flight(_) => panic!("expected station"),
+                .expect("a light place")),
+            Scene::Flight(_) => Err(MissingLight::Station),
         },
-        escape_departure::State::Zebes(flight) => flight
+        escape_departure::State::Zebes(flight) => Ok(flight
             .colours
             .effects
             .places
             .first_mut()
-            .expect("a light place"),
+            .expect("a light place")),
         escape_departure::State::Shaft(_)
         | escape_departure::State::Cinematics(_)
-        | escape_departure::State::LandingSite(_) => {
-            panic!("expected station or flight")
-        }
+        | escape_departure::State::LandingSite(_) => Err(MissingLight::Elsewhere),
     }
 }
 
 fn light_content(
     content: &mut game::production::SceneContent,
-) -> &mut render::colour_effects::EffectContent {
+) -> Option<&mut render::colour_effects::EffectContent> {
     use game::production::SceneContent;
-    if let SceneContent::Departure(departure) = content {
-        return &mut departure.station.art.effects;
+    match content {
+        SceneContent::Departure(departure) => Some(&mut departure.station.art.effects),
+        SceneContent::Zebes(flight) => Some(&mut flight.art.effects),
+        SceneContent::IntroRooms(_)
+        | SceneContent::Playback(_)
+        | SceneContent::Flashback(_)
+        | SceneContent::Discovery(_)
+        | SceneContent::Intro(..)
+        | SceneContent::Escape(_)
+        | SceneContent::LandingSite(_)
+        | SceneContent::Played(_)
+        | SceneContent::FrontEnd(_)
+        | SceneContent::Blackout(_)
+        | SceneContent::CeresFlight(_) => None,
     }
-    let SceneContent::Zebes(flight) = content else {
-        panic!("expected the Zebes flight");
-    };
-    &mut flight.art.effects
 }
