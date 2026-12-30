@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameClock, FrameInput, Options, Rules, Screen, Screens,
-    Sound, State,
+    Answers, Content, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound, State,
+    frame,
 };
 use ::save_files::{Destination, PlayerProfile, RestartPoint, RunSnapshot};
 use flow::modes::OpeningMusicState;
@@ -117,13 +117,13 @@ const fn no_dissolve(_: scenes::intro::Dissolve) -> scenes::intro::DissolveSets 
     }
 }
 
-fn fixture_clock() -> FrameClock {
-    FrameClock::opening(5, power_on_sequence())
+fn fixture_clock() -> frame::State {
+    frame::State::opening(5, power_on_sequence())
 }
 
 fn step(
     state: &mut State<OpeningMusicState>,
-    clock: &mut Option<FrameClock>,
+    clock: &mut Option<frame::State>,
     frame: FrameInput,
 ) -> Result<Vec<Sound>, Fault> {
     step_with(state, clock, frame, &begins(Some(FileBegins::Intro)))
@@ -373,7 +373,7 @@ fn options_stage(state: &State<OpeningMusicState>) -> Option<scenes::options::Op
 
 fn step_with(
     state: &mut State<OpeningMusicState>,
-    clock: &mut Option<FrameClock>,
+    clock: &mut Option<frame::State>,
     frame: FrameInput,
     save: &Answers,
 ) -> Result<Vec<Sound>, Fault> {
@@ -477,7 +477,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 
 fn arrival_after_frame(
     state: &mut State<OpeningMusicState>,
-    clock: &mut Option<FrameClock>,
+    clock: &mut Option<frame::State>,
     save: &Answers,
 ) -> Option<scenes::arrival::SavedArrival> {
     let _ = step_with(state, clock, finished(), save).unwrap();
@@ -772,11 +772,11 @@ struct OptionsRun {
     format: crate::exact::save_files::Format,
     cartridge: super::Cartridge,
     state: State<OpeningMusicState>,
-    clock: Option<FrameClock>,
+    clock: Option<frame::State>,
 }
 
 impl OptionsRun {
-    fn new(clock: Option<FrameClock>, menu: scenes::options::OptionsState) -> Self {
+    fn new(clock: Option<frame::State>, menu: scenes::options::OptionsState) -> Self {
         use ::save_files::{BatteryImage, EncodedRun};
         use save_files::SaveFormat;
         let format = crate::exact::save_files::Format::test_format();

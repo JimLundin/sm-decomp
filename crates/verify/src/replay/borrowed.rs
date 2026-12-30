@@ -40,7 +40,7 @@ enum Selection {
     Escape(Vec<escape::Origin>),
     NativeOffer,
     ConstructedOffer,
-    IntroRoom(intro_rooms::Start),
+    IntroRoom(intro_rooms::RoomStart),
 }
 
 impl Selection {

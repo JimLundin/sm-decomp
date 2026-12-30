@@ -4,7 +4,7 @@ use super::super::{
 };
 use super::{Context, Identity};
 
-fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::AdvanceInput<'_> {
+fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::FrameInput<'_> {
     movement_frame(
         super::super::MovementInputs {
             pad: types::button::UP,
@@ -15,10 +15,10 @@ fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::A
 }
 
 fn drop_selected_pose(
-    content: super::super::ProductionContent,
+    content: super::super::Content,
     initial: player::pose::Pose,
     selected: player::pose::Pose,
-) -> super::super::ProductionContent {
+) -> super::super::Content {
     let movement = content.movement.as_deref().unwrap();
     let remaining = data::assets::samus::map::MAP
         .iter()
@@ -38,7 +38,7 @@ fn drop_selected_pose(
         None,
         "movement.pose(selected) must be None"
     );
-    super::super::ProductionContent {
+    super::super::Content {
         movement: Some(Box::new(trimmed)),
         ..content
     }

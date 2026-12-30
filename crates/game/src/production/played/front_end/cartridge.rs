@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameClock, FrameInput, FrameReport, FrameStep, Rules,
-    Screen, Session, State,
+    Answers, Content, Fault, FileStart, FrameInput, FrameReport, FrameStep, Rules, Screen, Session,
+    State, frame,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -253,7 +253,7 @@ impl State<OpeningMusicState> {
     pub fn step_with_cartridge(
         &mut self,
         cartridge: &mut Cartridge,
-        clock: &mut Option<FrameClock>,
+        clock: &mut Option<frame::State>,
         frame: &CartridgeFrame<'_>,
     ) -> Result<Vec<super::Sound>, Fault> {
         self.cartridge_step(cartridge, clock, frame)
@@ -263,7 +263,7 @@ impl State<OpeningMusicState> {
     pub fn cartridge_step(
         &mut self,
         cartridge: &mut Cartridge,
-        clock: &mut Option<FrameClock>,
+        clock: &mut Option<frame::State>,
         frame: &CartridgeFrame<'_>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
@@ -316,7 +316,7 @@ impl State<OpeningMusicState> {
 
     fn work_after_unfinished(
         &self,
-        clock: Option<FrameClock>,
+        clock: Option<frame::State>,
         frame: &CartridgeFrame<'_>,
         answers: &Answers,
     ) -> Result<Option<FrameOfWork>, Fault> {

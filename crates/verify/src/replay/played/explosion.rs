@@ -16,7 +16,7 @@ use crate::replay::landing_site::opening_work;
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
 use game::production::played::departure::{Content, Fault, Input, Run};
 use game::production::played::landing_site::{self, Work};
-use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
+use game::production::{Bus, Production, ProductionFault, Unsupported};
 use oracle_record::FrameRecord;
 use std::ops::ControlFlow;
 use std::path::Path;
@@ -236,7 +236,7 @@ impl Departing {
         ControlFlow::Continue(restored)
     }
 
-    fn next(self, rows: &mut Rows, received: Received, output: &ProductionOutputs) -> Self {
+    fn next(self, rows: &mut Rows, received: Received, output: &Bus) -> Self {
         let Received { cut, current, .. } = received;
         if let Some(work) = departure_work(output) {
             rows.lag_work(cut, &current, work);
@@ -252,7 +252,7 @@ impl Departing {
     fn check_carried_owners(
         &mut self,
         input: &Input,
-        direct: &Result<ProductionOutputs, ProductionFault>,
+        direct: &Result<Bus, ProductionFault>,
         cut: u64,
     ) {
         if let Some(mut restored_owners) = self.carried.take() {
@@ -275,7 +275,7 @@ impl Departing {
 fn replays_alike(
     mut saved: Production,
     received: &Received,
-    direct: &Result<ProductionOutputs, ProductionFault>,
+    direct: &Result<Bus, ProductionFault>,
     production: &Production,
 ) -> Result<(), Outcome> {
     let replayed = saved.advance(SceneFrame::Departure(&received.input).into());
@@ -287,10 +287,10 @@ fn replays_alike(
 }
 
 fn departed(
-    direct: Result<ProductionOutputs, ProductionFault>,
+    direct: Result<Bus, ProductionFault>,
     held: u64,
     cut: u64,
-) -> ControlFlow<Result<ReplayStop, Outcome>, ProductionOutputs> {
+) -> ControlFlow<Result<ReplayStop, Outcome>, Bus> {
     match direct {
         Ok(output) => ControlFlow::Continue(output),
         Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::LandingSiteStart))) => {
@@ -361,7 +361,7 @@ fn check_carried(production: &Production, current: &FrameRecord, cut: u64) -> Re
     shaft::check_cartridge(production, current, cut)
 }
 
-fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
+fn departure_work(output: &Bus) -> Option<ModelWork> {
     Some(match output.escape()? {
         escape_departure::Output::Blackout(blackout) => ModelWork::Blackout {
             vram_transfers_published: blackout.regular_publication.len(),
@@ -420,7 +420,7 @@ impl StationWitness {
     fn check_outputs(
         &mut self,
         production: &Production,
-        output: &ProductionOutputs,
+        output: &Bus,
         observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut {

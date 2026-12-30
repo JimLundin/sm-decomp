@@ -246,7 +246,7 @@ fn partial_picture_offers_are_rejected() {
 #[test]
 fn every_vector_holds() {
     let text = vector_file::read("world-background-picture").unwrap();
-    for vector in vector_file::spec::cut_vectors(&text).unwrap() {
+    for vector in vector_file::cut_vectors::parse(&text).unwrap() {
         let start: Start = vector.start;
         let id = &vector.id;
         let _ = vector

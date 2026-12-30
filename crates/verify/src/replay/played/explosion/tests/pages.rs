@@ -352,7 +352,7 @@ fn check_departure_page(
     PageCut { page, cut }: PageCut,
     source: &CartridgePages,
     departure: &Production,
-    output: &game::production::ProductionOutputs,
+    output: &game::production::Bus,
 ) {
     if matches!(page, DeparturePage::StationFlash) {
         let vram = departure.video().unwrap().memory.vram.as_slice();
@@ -410,11 +410,7 @@ impl DeparturePage {
     }
 }
 
-fn project_page(
-    played: &Production,
-    output: &game::production::ProductionOutputs,
-    cut: u64,
-) -> Vec<Observation> {
+fn project_page(played: &Production, output: &game::production::Bus, cut: u64) -> Vec<Observation> {
     let projected = projected_page(played, output.escape());
     assert_ne!(projected, None, "departure art cut {cut}");
     projected.expect("a departure art page")
@@ -444,10 +440,7 @@ fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows) -> Pro
     pages.production
 }
 
-fn replayed_cut(
-    live: &mut Production,
-    input: SceneFrame<'_>,
-) -> game::production::ProductionOutputs {
+fn replayed_cut(live: &mut Production, input: SceneFrame<'_>) -> game::production::Bus {
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     let output = live.advance(input.into()).unwrap();
     let replayed = restored.advance(input.into()).unwrap();

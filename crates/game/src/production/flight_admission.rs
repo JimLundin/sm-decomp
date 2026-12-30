@@ -1,7 +1,7 @@
 use super::played::{flight, front_end, room_video::EnemyStaging};
 use super::{
-    AdmissionFault, Content, Production, ProductionFault, ProductionRules, SceneContent,
-    SceneFrame, SceneOutputs, Unsupported, systems,
+    AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
+    Unsupported, systems,
 };
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
@@ -337,7 +337,7 @@ pub const fn save_work(before: flight::Stage, after: flight::Stage) -> ::save_fi
 
 struct FlightScope {
     content: Content,
-    rules: ProductionRules,
+    rules: super::Rules,
 }
 
 impl super::Context {
@@ -355,7 +355,7 @@ impl super::Context {
     }
 
     fn for_flight(&self, flight: &CheckpointContent) -> FlightScope {
-        let rules = ProductionRules {
+        let rules = super::Rules {
             front_end: None,
             ceres_flight: Some(flight.rules()),
             ..self.rules.clone()
@@ -413,9 +413,9 @@ impl Production {
         clock: super::played::frame::State,
         flight: CheckpointContent,
     ) -> Result<Self, AdmissionFault> {
-        let rules = ProductionRules {
+        let rules = super::Rules {
             ceres_flight: Some(flight.rules()),
-            ..ProductionRules::default()
+            ..super::Rules::default()
         };
         Self::admit_scene_state(
             crate::State {

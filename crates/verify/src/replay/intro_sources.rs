@@ -51,7 +51,7 @@ impl Segment {
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum Join {
     Room {
-        scene: intro_rooms::Start,
+        scene: intro_rooms::RoomStart,
         records: Segment,
     },
     Playback {

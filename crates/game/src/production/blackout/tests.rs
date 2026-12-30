@@ -1,8 +1,8 @@
 use super::{
-    BlackoutPhase, BlackoutState, Cartridge, Clock, Content, Countdown, Cut, ElevatorArrival,
-    ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, Publication,
+    BlackoutPhase, BlackoutState, Cartridge, Content, Countdown, Cut, ElevatorArrival,
+    ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, PassagePublication,
     ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, TimerActivity,
-    TimerCentiseconds, Video, Work, WorkPass, save_files,
+    TimerCentiseconds, Video, Work, WorkPass, frame, save_files,
 };
 use crate::production::played::save_snapshot::SaveLocation;
 use crate::state::video::VramWord;
@@ -63,7 +63,7 @@ fn pending() -> Pending {
         machine: Machine {
             video: Video::default(),
             cartridge: Cartridge::from_saved_state(files),
-            clock: Clock {
+            clock: frame::State {
                 count: ::hud::FrameCount(7),
                 finished_frames: 19,
                 random: shared_random::RandomSequence {
@@ -160,7 +160,7 @@ fn restored_save(pending_state: State) -> State {
 
 const NEW_CUT: Cut = Cut {
     work: Work::Fresh(ElevatorArrival::Continuing),
-    publication: Publication::Held,
+    publication: PassagePublication::Held,
     standing: None,
 };
 
@@ -183,7 +183,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         },
         NEW_CUT,
         Cut {
-            publication: Publication::Publishes,
+            publication: PassagePublication::Publishes,
             ..NEW_CUT
         },
     ] {
@@ -265,7 +265,7 @@ fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Co
                 machine,
                 Cut {
                     work: Work::Interrupted,
-                    publication: Publication::Publishes,
+                    publication: PassagePublication::Publishes,
                     standing: None,
                 },
                 content
@@ -315,22 +315,22 @@ fn lit_room(state: State, phase: BlackoutPhase) -> State {
 const RESTORED_CUTS: [Cut; 4] = [
     Cut {
         work: Work::VerticalEnded,
-        publication: Publication::Held,
+        publication: PassagePublication::Held,
         standing: None,
     },
     Cut {
         work: Work::SaveCompleted,
-        publication: Publication::Held,
+        publication: PassagePublication::Held,
         standing: None,
     },
     Cut {
         work: Work::Interrupted,
-        publication: Publication::Publishes,
+        publication: PassagePublication::Publishes,
         standing: None,
     },
     Cut {
         work: Work::Fresh(ElevatorArrival::Continuing),
-        publication: Publication::Held,
+        publication: PassagePublication::Held,
         standing: None,
     },
 ];
@@ -536,7 +536,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
             &mut machine,
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
-                publication: Publication::Held,
+                publication: PassagePublication::Held,
                 standing: Some(standing_frame()),
             },
             &content,
@@ -597,7 +597,7 @@ fn check_standing_publication(
 
     let suspended = Cut {
         work: Work::Interrupted,
-        publication: Publication::Held,
+        publication: PassagePublication::Held,
         standing: None,
     };
     let held = checkpoint
@@ -626,7 +626,7 @@ fn check_publishing_standing(
 
     let publish = Cut {
         work: Work::Interrupted,
-        publication: Publication::Publishes,
+        publication: PassagePublication::Publishes,
         standing: None,
     };
     let mut incomplete = content.clone();
@@ -712,7 +712,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
             &mut machine,
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
-                publication: Publication::Publishes,
+                publication: PassagePublication::Publishes,
                 standing: Some(standing),
             },
             &content,

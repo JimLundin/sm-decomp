@@ -807,7 +807,7 @@ pub(crate) fn advance(
     production: &mut game::production::Production,
     tape: &InputTape,
     cut: u64,
-) -> Result<game::production::ProductionOutputs, super::Outcome> {
+) -> Result<game::production::Bus, super::Outcome> {
     let frame = tape
         .frames
         .iter()

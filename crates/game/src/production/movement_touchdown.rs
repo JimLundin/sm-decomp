@@ -1,7 +1,5 @@
 use super::audio;
-use super::{
-    AdvanceInput, Borrowed, MovementAudioWork, MovementFrame, ProductionFault, Unsupported,
-};
+use super::{Borrowed, FrameInput, MovementAudioWork, MovementFrame, ProductionFault, Unsupported};
 use player::appearance::{Air, AppearanceMoves, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use sound::frame::FrameCadence;
 use sound::{EffectOffer, EffectOfferResult, EffectServiceResult, EffectWork, OfferCurrent};
@@ -14,7 +12,7 @@ pub struct Input<'a> {
     pub graphics_area: Air,
 }
 
-impl<'a> From<Input<'a>> for AdvanceInput<'a> {
+impl<'a> From<Input<'a>> for FrameInput<'a> {
     fn from(input: Input<'a>) -> Self {
         Self {
             borrowed: Borrowed {

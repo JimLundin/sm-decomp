@@ -1,6 +1,6 @@
 use super::{
-    Answers, Cartridge, Fault, FrameClock, FrameInput, FrameReport, FrameStep, Producing, Screen,
-    ScreenOutput, Screens, Session, Sound, State, finished,
+    Answers, Cartridge, Fault, FrameInput, FrameReport, FrameStep, Producing, Screen, ScreenOutput,
+    Screens, Session, Sound, State, finished, frame,
 };
 use flow::modes::{
     BootProgress, Mode, ModeEnd, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningEvent,
@@ -216,7 +216,7 @@ const fn quiet_music(bank: &sound::MusicBank) -> OpeningMusicContext<'_> {
 }
 
 impl ScreenOutput {
-    fn starting(clock: Option<FrameClock>) -> Self {
+    fn starting(clock: Option<frame::State>) -> Self {
         Self {
             clock,
             ..Self::default()
@@ -245,7 +245,7 @@ impl ScreenOutput {
         scenes::boot::FinishedFrames(frames): scenes::boot::FinishedFrames,
     ) -> Screens<OpeningMusicState> {
         let sequence = shared_random::power_on_sequence();
-        self.clock = Some(FrameClock::opening(frames, sequence));
+        self.clock = Some(frame::State::opening(frames, sequence));
         Screens::settled(screen)
     }
 
@@ -254,7 +254,7 @@ impl ScreenOutput {
         self.sounds.extend(music.iter().cloned().map(Sound::Music));
     }
 
-    fn next_clock(&self, work: FrameEnd, draws: u16) -> Result<FrameClock, Fault> {
+    fn next_clock(&self, work: FrameEnd, draws: u16) -> Result<frame::State, Fault> {
         let current = self.clock.ok_or(Fault::CheckpointContent)?;
         Ok(current.after_opening(finished(work), draws))
     }

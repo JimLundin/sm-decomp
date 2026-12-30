@@ -1,7 +1,7 @@
 use super::played::room_video::RoomVideo;
 use super::{
-    AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
-    Rules, SavedProduction, SceneContent, played, systems,
+    AdmissionFault, Content, Context, Identity, Production, Rules, SavedProduction, SceneContent,
+    played, systems,
 };
 use crate::production::blackout::{self, Blank, LiveRoom, StandingFrame};
 use crate::production::played::station::ActorFault;
@@ -76,7 +76,7 @@ impl Production {
 }
 
 fn switch_content_look(
-    content: &mut ProductionContent,
+    content: &mut Content,
     pack: Option<&looks::Pack>,
 ) -> Result<(), looks::Fault> {
     let appearance = match (&mut content.appearance, &mut content.scene) {
@@ -343,7 +343,7 @@ impl Production {
             scene: Some(SceneContent::Escape(Box::new(content))),
             ..self.context.content.clone()
         };
-        let production_rules = ProductionRules {
+        let production_rules = Rules {
             played: None,
             ..self.context.rules.clone()
         };
@@ -640,14 +640,14 @@ const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
     }
 }
 
-fn context_content(content: Box<played::Content>) -> ProductionContent {
+fn context_content(content: Box<played::Content>) -> Content {
     Content {
         scene: Some(SceneContent::Played(content)),
         ..Content::default()
     }
 }
 
-fn context_rules(rules: played::Rules) -> ProductionRules {
+fn context_rules(rules: played::Rules) -> Rules {
     Rules {
         played: Some(rules),
         ..Rules::default()

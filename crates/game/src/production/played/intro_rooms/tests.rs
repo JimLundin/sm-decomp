@@ -86,7 +86,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
         Ok(Block::StandsFor(types::GridCell::new(1, 0)))
     );
 
-    let opened = content.open(super::Start::Fight, &mut actor).unwrap();
+    let opened = content.open(super::RoomStart::Fight, &mut actor).unwrap();
     assert_eq!(opened.one(first), Ok(Block::StandsFor(None)));
 
     let created_actor =
@@ -95,7 +95,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
         actor: created_actor,
         room: super::Room {
             grid: None,
-            phase: Some(super::Phase::Played(super::Start::Fight)),
+            phase: Some(super::Phase::Played(super::RoomStart::Fight)),
             movement_world_cache: Some(opened),
         },
     };
@@ -117,14 +117,14 @@ fn movement_uses_the_fight_rooms_opened_marks() {
 fn seed_restores(live: super::State<Box<projectiles::State>>, content: super::Content) {
     use crate::production::{Content, SceneContent, System};
     use crate::{IntroState, ModeState};
-    let grid = content.opened.of(super::Start::Fight).clone();
+    let grid = content.opened.of(super::RoomStart::Fight).clone();
     let mut world = super::Scoped::seed(live.actor, grid, 5);
     let scoped = match &mut world.mode {
         Some(ModeState::Intro(IntroState::Rooms(scoped))) => Some(scoped),
         _ => None,
     }
     .expect("intro room state");
-    scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
+    scoped.room.phase = Some(super::Phase::Pending(super::RoomStart::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
     let selection = types::set_of([System::Scene]);
     let saved_world = canonical::try_to_bytes(&world).unwrap();

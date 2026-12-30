@@ -1,7 +1,6 @@
 use super::super::{
-    AdmissionFault, AdvanceInput, AppearanceContent, Borrowed, Content, FigureClip, FrameInput,
-    Production, ProductionContent, ProductionFault, ProductionRules, Rules, State, System,
-    Unsupported,
+    AdmissionFault, AppearanceContent, Borrowed, Content, FigureClip, FrameInput, Production,
+    ProductionFault, Rules, State, System, Unsupported,
 };
 use flow::modes::OpeningMusicState;
 
@@ -156,7 +155,7 @@ fn quarter_lower(frame: camera::Frame<'_>) -> camera::Frame<'_> {
     }
 }
 
-fn camera_frame(frame: camera::Frame<'_>) -> AdvanceInput<'_> {
+fn camera_frame(frame: camera::Frame<'_>) -> FrameInput<'_> {
     FrameInput {
         borrowed: Borrowed {
             camera: Some(frame),
@@ -174,7 +173,7 @@ fn quiet_appearance(
     }
 }
 
-fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput<'_> {
+fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> FrameInput<'_> {
     FrameInput {
         borrowed: Borrowed {
             appearance: Some(quiet_appearance(frame)),
@@ -185,8 +184,8 @@ fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput
 
 struct AnimationFixture {
     production: Production,
-    content: ProductionContent,
-    rules: ProductionRules,
+    content: Content,
+    rules: Rules,
     frame: player::appearance::AppearanceFrame,
 }
 
@@ -196,7 +195,7 @@ fn animation() -> AnimationFixture {
         sprite: player::pose::Sprite::Plain,
     };
     let content = spinning_content(figure);
-    let rules = ProductionRules::default();
+    let rules = Rules::default();
     let state = spinning_appearance();
     let production = Production::admit(
         Box::new(State {
@@ -408,7 +407,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
 fn admit_three_systems(
     appearance: &Production,
     camera: camera::Camera,
-    content: ProductionContent,
+    content: Content,
 ) -> Production {
     Production::admit_world(
         State {

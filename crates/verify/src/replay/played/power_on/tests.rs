@@ -2,7 +2,7 @@
 use flow::modes::OpeningMusicState;
 
 use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_end};
-use game::production::{Production, ProductionRules, SceneContent};
+use game::production::{Production, Rules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
 use std::ops::BitXorAssign;
 
@@ -64,9 +64,9 @@ fn with_opening(
     Production::admit_scene_state(
         world,
         SceneContent::FrontEnd(run.admitted.clone()),
-        ProductionRules {
+        Rules {
             front_end: Some(super::RULES),
-            ..ProductionRules::default()
+            ..Rules::default()
         },
     )
     .unwrap()
@@ -339,9 +339,9 @@ fn check_scoped_restoration(run: &super::Run) {
     let live = &run.production;
     let saved = live.save().unwrap();
     let scoped = with_opening(run, run.state().unwrap().clone(), live.world().frame_clock);
-    let rules = ProductionRules {
+    let rules = Rules {
         front_end: Some(super::RULES),
-        ..ProductionRules::default()
+        ..Rules::default()
     };
     assert_eq!(scoped.restore_from(&saved), Err(WrongScope));
     assert_eq!(live.restore_from(&scoped.save().unwrap()), Err(WrongScope));
@@ -354,7 +354,7 @@ fn check_scoped_restoration(run: &super::Run) {
         Err(ContentChanged)
     );
     assert_eq!(
-        Production::restore(&saved, live.content().clone(), ProductionRules::default()),
+        Production::restore(&saved, live.content().clone(), Rules::default()),
         Err(RulesChanged)
     );
     let mut assets = run.content.assets.clone();
@@ -376,9 +376,9 @@ fn check_battle_restore(run: &super::Run) {
     let invalid = Production::admit_scene_state(
         world,
         SceneContent::FrontEnd(run.admitted.clone()),
-        ProductionRules {
+        Rules {
             front_end: Some(super::RULES),
-            ..ProductionRules::default()
+            ..Rules::default()
         },
     );
     assert_eq!(
@@ -505,9 +505,9 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let assets = flight_content(flight).expect("missing flight assets");
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
-    let rules = ProductionRules {
+    let rules = Rules {
         front_end: Some(super::RULES),
-        ..ProductionRules::default()
+        ..Rules::default()
     };
     let mut trial =
         Production::admit_world(world, types::set_of([System::Scene]), content, rules).unwrap();
@@ -581,9 +581,9 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
         arrived_world(&trial, &seed),
         types::set_of([System::Scene]),
         trial.content().clone(),
-        ProductionRules {
+        Rules {
             ceres_flight: Some(rules),
-            ..ProductionRules::default()
+            ..Rules::default()
         },
     )
     .unwrap();
@@ -774,14 +774,14 @@ fn check_discovery_start(
     first: u64,
     intro: &super::front_end::PlayingIntro,
 ) {
-    use game::production::played::intro_rooms::Start;
+    use game::production::played::intro_rooms::RoomStart;
 
     let room = intro.actors.rooms.as_ref().unwrap();
     match observed.cut {
         first_cut if first_cut == first => {
             assert_eq!(observed.ending, CutEnd::Unfinished);
             assert!(room.is_pending());
-            assert_eq!(room.active(), Some(Start::Discovery));
+            assert_eq!(room.active(), Some(RoomStart::Discovery));
             assert_eq!(
                 intro.scene.intro.stage,
                 scenes::intro::state::IntroStage::IntoDiscovery

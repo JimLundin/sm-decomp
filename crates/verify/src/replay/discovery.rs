@@ -15,7 +15,7 @@ use game::production::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
     },
-    played::intro_rooms::Start,
+    played::intro_rooms::RoomStart,
 };
 
 use game::{IntroState, ModeState};
@@ -131,7 +131,7 @@ fn native_cuts(
 
 fn require_dormant_origin(seed: &FrameRecord, origin: u64) -> Result<(), Outcome> {
     if seed.wram.len() != 0x2_0000
-        || super::played::intro::waiting_room(&seed.wram)? != Some(Start::Discovery)
+        || super::played::intro::waiting_room(&seed.wram)? != Some(RoomStart::Discovery)
         || word(seed, 0x1a57) != 0
         || word(seed, 0x1b39) != 0
         || word(seed, 0x1b37) != 0
@@ -270,16 +270,16 @@ fn admit_cuts(
     })
 }
 
-fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
+fn room_in_front(record: &FrameRecord) -> Result<Option<RoomStart>, Outcome> {
     if word(record, 0x1a57) == 0 {
         Ok(None)
     } else {
         let picture = super::played::intro::delivery::selected_picture(&record.wram)?;
         Ok(Some(
             if picture == Some(scenes::intro::ScenePicture::Discovery) {
-                Start::Discovery
+                RoomStart::Discovery
             } else {
-                Start::Fight
+                RoomStart::Fight
             },
         ))
     }
@@ -303,8 +303,8 @@ impl Played {
         current: &FrameRecord,
         scene: PlayedScene<'_>,
     ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
-        if room_in_front(previous)? != Some(Start::Discovery)
-            && room_in_front(current)? != Some(Start::Discovery)
+        if room_in_front(previous)? != Some(RoomStart::Discovery)
+            && room_in_front(current)? != Some(RoomStart::Discovery)
         {
             Ok(super::compare::ObservationLanes {
                 expected: Vec::new(),

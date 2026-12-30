@@ -14,7 +14,7 @@ pub use intro_actor::{Actors, Battle};
 pub use intro_discovery::DiscoveryRoom;
 mod options;
 
-use super::frame::State as FrameClock;
+use super::frame;
 pub use flow::modes::Mode;
 use flow::modes::{OpeningCutRefusal, OpeningMusicState};
 use scenes::boot::{DriverUpload, PowerOnState};
@@ -71,7 +71,7 @@ pub struct FrameInput {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameStep {
-    pub clock: Option<FrameClock>,
+    pub clock: Option<frame::State>,
     pub end: FrameInput,
 }
 
@@ -211,7 +211,7 @@ pub(in crate::production) struct Producing<'a> {
 
 #[derive(Default)]
 pub(in crate::production) struct ScreenOutput {
-    pub(in crate::production) clock: Option<FrameClock>,
+    pub(in crate::production) clock: Option<frame::State>,
     pub(in crate::production) intro_picture: Option<IntroPicture>,
     pub(in crate::production) discovery: Option<super::discovery::Publication>,
     pub(in crate::production) draws: u16,

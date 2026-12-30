@@ -2,7 +2,7 @@ use super::{colours::Reached, data_failure, word};
 use crate::replay::{readers::CutTape, result::Outcome};
 use core::num::Wrapping;
 use game::production::{
-    Production, ProductionOutputs, SceneFrame,
+    Bus, Production, SceneFrame,
     played::flashback::{
         Cut, EncounterTurn, Phase, ReturnDissolve, RoomBackgroundY, RoomPlay, ShotCandidate,
         ShotId, ShotKind,
@@ -146,7 +146,7 @@ impl Inputs {
     pub(crate) fn new(handoff: &FrameRecord, first: u64) -> Result<Self, Outcome> {
         if handoff.wram.len() != 0x2_0000
             || super::super::played::intro::waiting_room(&handoff.wram)?
-                != Some(game::production::played::intro_rooms::Start::Fight)
+                != Some(game::production::played::intro_rooms::RoomStart::Fight)
             || word(handoff, 0x008f) == 0
         {
             Err(data_failure(Some(first), "flashback start press"))
@@ -216,11 +216,7 @@ impl Inputs {
         Ok(self.tape.at(cut)?.reached)
     }
 
-    pub(crate) fn advance(
-        &self,
-        production: &mut Production,
-        cut: u64,
-    ) -> Result<ProductionOutputs, Outcome> {
+    pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         let input = &self.tape.at(cut)?.input;
         let phase = match &input.work {
             &Work::Start(y) => Phase::Start(y),

@@ -308,7 +308,7 @@ impl Actors {
     ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         room.start(
-            intro_rooms::Start::Fight,
+            intro_rooms::RoomStart::Fight,
             &content.room.rooms,
             &content.room.appearance,
         )
