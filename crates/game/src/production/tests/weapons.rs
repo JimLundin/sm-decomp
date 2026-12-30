@@ -599,10 +599,10 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let turn = intro_missile_scope::Turn {
         update: &input,
         release: projectiles::MissileRelease::Allowed,
-        world: &refused_world,
         contact: projectiles::EncounterContact::Inactive,
     };
     let attempt = intro_missile_scope::Input {
+        world: &refused_world,
         turn: Some(turn),
         presentation: intro_missile_scope::Presentation::Present(input.camera),
     };
@@ -613,10 +613,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
 
     let good_world = world();
     let retry = intro_missile_scope::Input {
-        turn: Some(intro_missile_scope::Turn {
-            world: &good_world,
-            ..turn
-        }),
+        world: &good_world,
         ..attempt
     };
     let mut restored = Production::restore(&saved, content, rules).unwrap();

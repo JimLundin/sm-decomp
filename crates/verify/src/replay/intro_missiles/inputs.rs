@@ -159,6 +159,19 @@ struct Work {
     target: projectiles::EncounterContact,
 }
 
+impl Work {
+    const fn turn(&self) -> Turn<'_> {
+        Turn {
+            update: &self.update,
+            release: match self.eligible {
+                ShotPermission::Fire => projectiles::MissileRelease::Allowed,
+                ShotPermission::Held => projectiles::MissileRelease::Held,
+            },
+            contact: self.target,
+        }
+    }
+}
+
 struct Cut {
     work: Option<Work>,
     drawing: Presentation,
@@ -229,19 +242,11 @@ impl Inputs {
 
     pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         let input = self.tape.at(cut)?;
-        let turn = input.work.as_ref().map(|work| Turn {
-            update: &work.update,
-            release: match work.eligible {
-                ShotPermission::Fire => projectiles::MissileRelease::Allowed,
-                ShotPermission::Held => projectiles::MissileRelease::Held,
-            },
-            world: &self.grid,
-            contact: work.target,
-        });
         production
             .advance(
                 Input {
-                    turn,
+                    world: &self.grid,
+                    turn: input.work.as_ref().map(Work::turn),
                     presentation: input.drawing,
                 }
                 .into(),
