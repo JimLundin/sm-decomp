@@ -53,6 +53,27 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
 }
 
+fn pixel_view(view: Position) -> Pair<types::Px> {
+    Pair {
+        x: view.x.pixel(),
+        y: view.y.pixel(),
+    }
+}
+
+fn shaft_dust(
+    preparation: ShaftPreparation,
+    samus_turn: Option<&mut player::PlayerReport>,
+    view: Pair<types::Px>,
+    content: &Content,
+) -> Result<player::appearance::DustPlacement, Fault> {
+    Ok(preparation
+        .visit(ShaftPictureOrder::Dust, || {
+            super::dust::advance(samus_turn, view, content)
+        })
+        .transpose()?
+        .unwrap_or(player::appearance::DustPlacement::None))
+}
+
 struct SampledPicture {
     platform: Option<AlternatingLook>,
     draws: Vec<ShaftDraw>,
@@ -179,50 +200,18 @@ impl State {
         work: ShaftWork<'_>,
         frame: PictureFrame<'_>,
     ) -> Result<(), Fault> {
-        let ShaftWork {
-            room_video,
-            sink,
-            enemies,
-            content,
-        } = work;
         let ShaftPictureOpportunity::Prepare(preparation) = frame.body.shaft_picture else {
             return Ok(());
         };
+        let content = work.content;
+        let actors = self.shaft_actor_pictures(work.enemies, content, &frame)?;
         let pictures = frame.body.pictures;
-        let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
-        let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
-        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
+        let shaft = work.enemies.shaft.as_mut().ok_or(Fault::Escape)?;
+        let turn = work.enemies.shaft_actors.ok_or(Fault::Escape)?;
         let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
-        let view = Pair {
-            x: frame.view.x.pixel(),
-            y: frame.view.y.pixel(),
-        };
-        let actors = ActorPictures::resolve(
-            enemies.actors.as_mut().ok_or(Fault::Escape)?,
-            ShownOverlay {
-                turn,
-                radius: art.overlay_radius,
-            },
-            &enemies.frame.as_ref().ok_or(Fault::Escape)?.turns,
-            &VentDrawing {
-                views: ShaftDrawViews {
-                    before: PreScrollView(self.vent_camera().into()),
-                    draw: DrawView(view.into()),
-                    refresh: frame.refresh,
-                },
-                content: &content.vent_content,
-                style: vent_style(content.depths.vent),
-            },
-        )
-        .ok_or(Fault::Escape)?;
+        let view = pixel_view(frame.view);
         let stationary = shaft.effect_pictures(effects, view, frame.shake)?;
-        let samus_turn = frame.samus_turn;
-        let dust = preparation
-            .visit(ShaftPictureOrder::Dust, || {
-                super::dust::advance(samus_turn, view, content)
-            })
-            .transpose()?
-            .unwrap_or(player::appearance::DustPlacement::None);
+        let dust = shaft_dust(preparation, frame.samus_turn, view, content)?;
         let draws = self
             .shaft_body_draws(preparation, frame.view, pictures)
             .chain(countdown_draw(frame.timer))
@@ -242,7 +231,37 @@ impl State {
             platform: turn.lights.and_then(|lights| lights.platform),
             draws: preparation.compose(draws.collect()),
         };
-        sink.write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
+        let room_video = work.room_video;
+        work.sink
+            .write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
+    }
+
+    fn shaft_actor_pictures(
+        &self,
+        enemies: &mut Enemies,
+        content: &Content,
+        frame: &PictureFrame<'_>,
+    ) -> Result<ActorPictures, Fault> {
+        let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
+        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
+        ActorPictures::resolve(
+            enemies.actors.as_mut().ok_or(Fault::Escape)?,
+            ShownOverlay {
+                turn,
+                radius: art.overlay_radius,
+            },
+            &enemies.frame.as_ref().ok_or(Fault::Escape)?.turns,
+            &VentDrawing {
+                views: ShaftDrawViews {
+                    before: PreScrollView(self.vent_camera().into()),
+                    draw: DrawView(pixel_view(frame.view).into()),
+                    refresh: frame.refresh,
+                },
+                content: &content.vent_content,
+                style: vent_style(content.depths.vent),
+            },
+        )
+        .ok_or(Fault::Escape)
     }
 
     fn standing_frame(&self, view: Position) -> StandingFrame {
