@@ -791,7 +791,11 @@ impl Format {
         write(words, 171, station);
         write(words, 172, area_word(run.restart.area));
         write(words, 173, run.progress.item_count);
-        let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let mut pairs = [[0; 2]; ::save_files::PAYLOAD_WORDS];
+        for (pair, word) in pairs.iter_mut().zip(words.iter()) {
+            *pair = word.to_le_bytes();
+        }
+        let bytes = pairs.as_flattened_mut();
         encode_progress(&run.progress, bytes.get_mut(PROGRESS).unwrap_or_default());
         let mut packed = self.packed_maps(run);
         let map_bytes = bytes.get_mut(MAP).unwrap_or_default();
@@ -800,9 +804,9 @@ impl Format {
             filled.copy_from_slice(&packed);
         }
         write_tail(bytes.get_mut(TAIL..).unwrap_or_default(), &run.tail);
-        let (pairs, _) = bytes.as_chunks::<2>();
-        let encoded: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
-        crate::exact::copy_prefix(words, &encoded);
+        for (word, pair) in words.iter_mut().zip(pairs) {
+            *word = u16::from_le_bytes(pair);
+        }
         payload
     }
 }
