@@ -1,7 +1,7 @@
 mod arrive;
 mod entry;
 mod fade;
-mod her_block;
+mod samus_block;
 mod new_game;
 mod report;
 mod saved;
@@ -83,7 +83,7 @@ impl ArrivalScene {
         let status_bar_up = match state.advance_status_bar(pause, self.rules) {
             StatusBarTurn::Unpublished(_) => None,
             StatusBarTurn::Published => Some(StatusBarUp {
-                goal: her_block::with_her_block(&self.goal, &self.start.own),
+                goal: samus_block::with_samus_block(&self.goal, &self.start.own),
             }),
         };
         let arrival = if news.contains(LoadingNews::StartReady) {
