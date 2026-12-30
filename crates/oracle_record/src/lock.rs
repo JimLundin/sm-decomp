@@ -206,8 +206,8 @@ struct Document {
     oracle: Spanned<OracleFields>,
     #[serde(default)]
     bundles: Vec<Spanned<BundleFields>>,
-    #[serde(default, rename = "row")]
-    rows: Vec<Spanned<RowFields>>,
+    #[serde(default)]
+    row: Vec<Spanned<RowFields>>,
 }
 
 #[derive(Deserialize)]
@@ -356,7 +356,7 @@ impl Lock {
         match format {
             FORMAT => Ok(Self {
                 header: header(text, document.oracle, document.bundles)?,
-                rows: rows(text, document.rows)?,
+                rows: rows(text, document.row)?,
             }),
             other => Err(lock_error(
                 text,

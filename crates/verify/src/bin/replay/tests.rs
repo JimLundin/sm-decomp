@@ -3,7 +3,7 @@ use verify::replay::{baseline::Baseline, index::Start, result::Outcome};
 
 fn reviewed(case: &Case, baseline: &Baseline) -> CaseResult {
     let floor = baseline
-        .cases
+        .case
         .iter()
         .find(|floor| floor.id == case.id)
         .unwrap();
@@ -127,11 +127,8 @@ struct Receipt {
 
 #[derive(serde::Deserialize)]
 struct BoundarySummary {
-    #[serde(rename = "passed_cases")]
     passed: usize,
-    #[serde(rename = "held_boundary_cases")]
     held_boundary: usize,
-    #[serde(rename = "unsupported_cases")]
     unsupported: usize,
 }
 
@@ -155,7 +152,7 @@ fn check_selected_movie_preserves_the_reviewed_boundary() {
         .expect("expected one selected receipt");
     let baseline = Baseline::read(&baseline_path).unwrap();
     let floor = baseline
-        .cases
+        .case
         .iter()
         .find(|floor| floor.id.as_str() == id)
         .unwrap();

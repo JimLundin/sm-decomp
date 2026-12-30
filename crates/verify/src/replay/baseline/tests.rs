@@ -36,7 +36,7 @@ fn fixture() -> BaselineFixture {
     let baseline = Baseline {
         format: 1,
         index_sha256: snapshot.sha256().to_owned(),
-        cases: Vec::from([Floor {
+        case: Vec::from([Floor {
             id: case.id.clone(),
             claim: Claim::Behaviour,
             expected: Outcome::Pass,
@@ -116,7 +116,7 @@ fn repinned(a: &IndexSnapshot, b: &IndexSnapshot) -> Baseline {
     let baseline = Baseline {
         format: 1,
         index_sha256: a.sha256().to_owned(),
-        cases: Vec::from([Floor {
+        case: Vec::from([Floor {
             id: a.index().cases.first().unwrap().id.clone(),
             claim: Claim::Boundary,
             expected: Outcome::Unsupported {
@@ -152,13 +152,13 @@ fn a_validated_pair_requires_each_selected_case_exactly_once() {
         Err(BaselineFault::DuplicateCase(result.id.clone()))
     );
 
-    let floor = baseline.cases.first().unwrap().clone();
-    baseline.cases.push(floor);
+    let floor = baseline.case.first().unwrap().clone();
+    baseline.case.push(floor);
     assert_eq!(
         baseline.validated(&snapshot).err(),
         Some(BaselineFault::DuplicateCase(result.id.clone()))
     );
-    baseline.cases.clear();
+    baseline.case.clear();
     assert_eq!(
         baseline.validated(&snapshot).err(),
         Some(BaselineFault::MissingCase(result.id.clone()))
@@ -176,7 +176,7 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
         baseline
             .check(&snapshot, std::slice::from_ref(&result))
             .unwrap()
-            .passed_cases,
+            .passed,
         1
     );
     refuses_changed_metadata(&baseline, &snapshot, &result);
@@ -254,7 +254,7 @@ fn boundary_credit_requires_an_unsupported_result() {
         },
         counts: Counts::default(),
         observation_sha256: String::new(),
-        ..baseline.cases.first().unwrap().clone()
+        ..baseline.case.first().unwrap().clone()
     };
     let boundary = with_first_floor(&baseline, held.clone());
     assert_eq!(boundary.validate_index(&snapshot), Ok(()));
@@ -270,8 +270,8 @@ fn boundary_credit_requires_an_unsupported_result() {
 
 fn with_first_floor(baseline: &Baseline, first: Floor) -> Baseline {
     Baseline {
-        cases: std::iter::once(first)
-            .chain(baseline.cases.iter().skip(1).cloned())
+        case: std::iter::once(first)
+            .chain(baseline.case.iter().skip(1).cloned())
             .collect(),
         ..baseline.clone()
     }
