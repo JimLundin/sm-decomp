@@ -100,19 +100,59 @@ enum Rows {
     Mirrored(Entry),
 }
 
-const fn check_pose_order(mut remaining: &[Entry]) {
-    while let [previous, rest @ ..] = remaining {
-        if let [next, ..] = rest {
-            assert!(previous.id.0 < next.id.0);
+const POSES: usize = 168;
+
+const fn first_disorder(mut entries: &[Entry]) -> Option<PoseId> {
+    while let [previous, rest @ ..] = entries {
+        if is_unordered(previous.id, rest) {
+            return Some(previous.id);
         }
-        remaining = rest;
+        entries = rest;
     }
+    None
+}
+
+const fn is_unordered(PoseId(previous): PoseId, rest: &[Entry]) -> bool {
+    matches!(rest, [next, ..] if previous >= next.id.0)
+}
+
+const fn slots(rows: &[Rows]) -> usize {
+    match rows {
+        [head, tail @ ..] => head.slots().strict_add(slots(tail)),
+        [] => 0,
+    }
+}
+
+impl Rows {
+    const fn slots(&self) -> usize {
+        match self {
+            Self::Single(_) => 1,
+            Self::Mirrored(_) => 2,
+        }
+    }
+
+    const fn is_screen_mirror(&self) -> bool {
+        matches!(
+            self,
+            Self::Mirrored(Entry {
+                key: Pose {
+                    facing: Facing::Screen,
+                    ..
+                },
+                ..
+            })
+        )
+    }
+}
+
+const fn has_screen_mirror(rows: &[Rows]) -> bool {
+    matches!(rows, [head, tail @ ..] if head.is_screen_mirror() || has_screen_mirror(tail))
 }
 
 const UNFILLED: Entry = row(0, Body::Upright, Action::Still, Aim::Forward);
 
-const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
-    let mut map = [UNFILLED; 168];
+const fn expand(mut rows: &[Rows]) -> [Entry; POSES] {
+    let mut map = [UNFILLED; POSES];
     let mut output = map.as_mut_slice();
     while let [head, tail @ ..] = rows {
         output = match (head, output) {
@@ -123,28 +163,37 @@ const fn expand(mut rows: &[Rows]) -> [Entry; 168] {
             (&Rows::Mirrored(entry), [next, mirror, rest @ ..]) => {
                 *next = entry;
                 let PoseId(id) = entry.id;
-                assert!(!matches!(entry.key.facing, Facing::Screen));
                 *mirror = Entry {
                     id: PoseId(id.strict_add(1)),
                     ..entry.facing(entry.key.facing.back())
                 };
                 rest
             }
-            (_, rest) => {
-                assert!(rows.is_empty(), "too many native pose rows");
-                rest
-            }
+            (_, rest) => rest,
         };
         rows = tail;
     }
-    assert!(output.is_empty(), "missing native pose rows");
-    check_pose_order(&map);
     map
 }
 
 pub const MAP: [Entry; 168] = {
+    assert!(slots(ROWS) <= POSES, "too many native pose rows");
+    assert!(slots(ROWS) >= POSES, "missing native pose rows");
+    assert!(
+        !has_screen_mirror(ROWS),
+        "a screen-facing pose has no mirror"
+    );
+    let map = expand(ROWS);
+    assert!(
+        first_disorder(&map).is_none(),
+        "native poses are out of id order"
+    );
+    map
+};
+
+const ROWS: &[Rows] = {
     use Rows::{Mirrored, Single};
-    expand(&[
+    &[
         Single(row(0x00, Body::Upright, Action::Still, Aim::Forward).facing(Facing::Screen)),
         Mirrored(row(0x01, Body::Upright, Action::Still, Aim::Forward)),
         Mirrored(row(0x03, Body::Upright, Action::Still, Aim::Up)),
@@ -423,7 +472,7 @@ pub const MAP: [Entry; 168] = {
             Action::StandingUp,
             Aim::DownForward,
         )),
-    ])
+    ]
 };
 
 #[must_use]
