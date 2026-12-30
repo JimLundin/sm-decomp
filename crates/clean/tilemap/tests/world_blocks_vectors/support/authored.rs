@@ -477,9 +477,9 @@ impl DoorsRow {
             restored: None,
             checkpoint: None,
             sealed: None,
-            expected: self.contacts.clone(),
+            expected: &self.contacts,
         };
-        let first = self.contacts(&world(&run.edited, &run.content), &run.expected);
+        let first = self.contacts(&world(&run.edited, &run.content), run.expected);
         self.check_unlisted(&run.edited, &run.content);
         let staged: Vec<String> = self
             .stage
@@ -519,10 +519,10 @@ struct DoorRun<'r> {
     restored: Option<SavedDoorRoom>,
     checkpoint: Option<String>,
     sealed: Option<RoomCell>,
-    expected: NonEmpty<ContactRow>,
+    expected: &'r NonEmpty<ContactRow>,
 }
 
-impl DoorRun<'_> {
+impl<'r> DoorRun<'r> {
     fn saved(&self) -> String {
         toml::to_string(&SavedDoorRoom {
             cells: self.edited.clone(),
@@ -531,7 +531,7 @@ impl DoorRun<'_> {
         .unwrap()
     }
 
-    fn stage(&mut self, stage: &DoorStage) -> Vec<String> {
+    fn stage(&mut self, stage: &'r DoorStage) -> Vec<String> {
         self.edit(stage);
         let fresh = self.refresh(stage);
         self.settle(stage);
@@ -548,7 +548,7 @@ impl DoorRun<'_> {
     }
 
     fn in_world(&self, active_world: &RoomWorld<'_>, stage: &DoorStage) -> Vec<String> {
-        let contacts = self.row.contacts(active_world, &self.expected);
+        let contacts = self.row.contacts(active_world, self.expected);
         let approaches = stage
             .transition
             .iter()
@@ -587,12 +587,12 @@ impl DoorRun<'_> {
         }
     }
 
-    fn settle(&mut self, stage: &DoorStage) {
+    fn settle(&mut self, stage: &'r DoorStage) {
         if let Some(at) = stage.unseal {
             self.unseal(at.pair());
         }
         if let Some(contacts) = &stage.contacts {
-            self.expected = contacts.clone();
+            self.expected = contacts;
         }
     }
 
