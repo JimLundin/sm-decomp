@@ -240,10 +240,10 @@ impl Room {
             let block = level
                 .get_mut(index)
                 .filter(|block| !matches!(block.kind, BlockKind::Door(_)))?;
-            block.kind = BlockKind::Door(DoorMark {
+            block.retype(BlockKind::Door(DoorMark {
                 door: DoorPlace(u16::try_from(place).ok()?),
                 flag: placement.flag,
-            });
+            }));
         }
         Some(level)
     }
