@@ -38,6 +38,10 @@ impl<Opening> State<Opening> {
         self.figure = Some(figure);
     }
 
+    pub(crate) const fn hold_appearance(&mut self, appearance: player::appearance::Appearance) {
+        self.appearance = Some(appearance);
+    }
+
     pub fn keep_progress(&mut self, progress: session::progress::Progress) {
         self.progress = Some(progress);
     }
