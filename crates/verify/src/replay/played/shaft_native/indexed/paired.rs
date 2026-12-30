@@ -344,7 +344,18 @@ fn compare(
         right: paired,
     }: Sides<&played::Outputs>,
 ) -> Result<(), Outcome> {
-    let first = [
+    let first = match state_difference(left, right) {
+        Some(field) => Some(field),
+        None => output_difference(output, paired),
+    };
+    match first {
+        Some(field) => Err(Outcome::Difference { cut, field }),
+        None => Ok(()),
+    }
+}
+
+fn state_difference(left: &played::State, right: &played::State) -> Option<String> {
+    [
         differs(
             "paired.state.station.actors",
             &left.station.actors,
@@ -377,6 +388,14 @@ fn compare(
         differs("paired.state.sender", &left.sender, &right.sender),
         differs("paired.state.arrival", &left.arrival, &right.arrival),
         differs("paired.state.palette", &left.palette, &right.palette),
+    ]
+    .into_iter()
+    .flatten()
+    .next()
+}
+
+fn output_difference(output: &played::Outputs, paired: &played::Outputs) -> Option<String> {
+    [
         differs("paired.output.movement", &output.movement, &paired.movement),
         differs(
             "paired.output.sound_offers",
@@ -427,18 +446,15 @@ fn compare(
     ]
     .into_iter()
     .flatten()
-    .next();
-    match first {
-        Some(field) => Err(Outcome::Difference {
-            cut,
-            field: field.into(),
-        }),
-        None => Ok(()),
-    }
+    .next()
 }
 
-fn differs<T: PartialEq>(field: &'static str, left: &T, right: &T) -> Option<&'static str> {
-    if left == right { None } else { Some(field) }
+fn differs<T: PartialEq>(field: &str, left: &T, right: &T) -> Option<String> {
+    if left == right {
+        None
+    } else {
+        Some(field.to_owned())
+    }
 }
 
 #[test]
