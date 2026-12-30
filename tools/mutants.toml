@@ -2205,19 +2205,17 @@ rule = "samus-movement/GetawayTravels"
 name = "departure-loses-flight-capacity"
 responsibility = "played"
 file = "crates/game/src/production/played/departure/frame.rs"
-before = """(Scene::Flight(flight), CutOwner::Flight) => {
-                let out = flight
-                    .advance(frame::Screen { video, clock }, &content.flight, frame)"""
-after = """(Scene::Flight(flight), CutOwner::Flight) => {
-                let out = flight
-                    .advance(
-                        frame::Screen { video, clock },
-                        &content.flight,
-                        zebes::Frame {
-                            capacity: flight.health.energy.whole,
-                            ..frame
-                        },
-                    )"""
+before = """(Scene::Flight(flight), CutOwner::Flight) => flight
+                .advance(screen, &step.content.flight, step.flight)"""
+after = """(Scene::Flight(flight), CutOwner::Flight) => flight
+                .advance(
+                    screen,
+                    &step.content.flight,
+                    zebes::Frame {
+                        capacity: flight.health.energy.whole,
+                        ..step.flight
+                    },
+                )"""
 case = "chain-any-0011-DF45/239-2124"
 
 

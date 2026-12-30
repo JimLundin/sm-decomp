@@ -4,7 +4,8 @@ use crate::production::played::frame;
 use crate::state::video::{Oam, Video};
 use flow::modes::{
     CutEnd, CutOwner, CutTaken, DepartureScene, LoadAsk, LoaderWork, Publication, SceneObservation,
-    StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut, take_loader_cut,
+    ScheduledCut, StationDisplay, StationOpening, WorkDone, finish_scene_cut, schedule_scene_cut,
+    take_loader_cut,
 };
 use scenes::blackout::FinishedPasses;
 use scenes::explosion::state::ExplosionStage;
@@ -91,74 +92,20 @@ impl Run {
         }: Scope<'_>,
         cut: &explosion::Cut,
     ) -> Result<Output, Fault> {
-        let capacity = progress.inventory.supplies.energy_capacity;
-        let end = match cut {
-            explosion::Cut::Finished { .. } => CutEnd::Finished,
-            explosion::Cut::Unfinished => CutEnd::Unfinished,
-        };
-        let observation = match &self.scene {
-            Scene::Station(station) => SceneObservation::Station(
-                station
-                    .model
-                    .observe(
-                        FinishedPasses(clock.finished_frames),
-                        Some(&content.station.scene.tracks),
-                    )
-                    .map_err(explosion::Fault::Scene)
-                    .map_err(Fault::Station)?,
-            ),
-            Scene::Flight(_) => SceneObservation::Flight,
-        };
+        let end = cut_end(cut);
+        let observation = self.scene.observation(*clock, content)?;
         let scheduled = schedule_scene_cut(&self.departure, observation);
         let opening = scheduled.station_display();
-        if let Some(StationOpening::Select(view)) = opening.map(|display| display.opening) {
-            display::opening(video, view);
-        }
-        let frame = zebes::Frame {
-            rules: rules.flight,
-            cut: match end {
-                CutEnd::Finished => zebes::Cut::Finished,
-                CutEnd::Unfinished => zebes::Cut::BorrowedLag,
-            },
-            capacity,
+        show_opening(video, opening);
+        let step = SceneStep {
+            content,
+            rules,
+            scheduled: &scheduled,
+            opening,
+            cut,
+            flight: zebes_frame(rules, end, progress.inventory.supplies.energy_capacity),
         };
-        let output = match (&mut self.scene, scheduled.owner()) {
-            (Scene::Station(station), CutOwner::Station) => {
-                let _ = opening.ok_or(Fault::Timing)?;
-                let out = station
-                    .advance(
-                        explosion::StationScope {
-                            content: &content.station,
-                            rules: rules.station,
-                        },
-                        clock,
-                        cut,
-                    )
-                    .map_err(Fault::Station)?;
-                self.carry.station_pages(video, &out.pages)?;
-                Ok(Output::Explosion(Box::new(out)))
-            }
-            (Scene::Station(_), CutOwner::Flight) => {
-                let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
-                let mut flight = flight(entry.clone());
-                flight
-                    .validate(&content.flight, rules.flight)
-                    .map_err(Fault::Flight)?;
-                let out = flight
-                    .advance(frame::Screen { video, clock }, &content.flight, frame)
-                    .map_err(Fault::Flight)?;
-                require_flight_start(&out)?;
-                self.scene = Scene::Flight(Box::new(flight));
-                Ok(Output::Zebes(Box::new(out)))
-            }
-            (Scene::Flight(flight), CutOwner::Flight) => {
-                let out = flight
-                    .advance(frame::Screen { video, clock }, &content.flight, frame)
-                    .map_err(Fault::Flight)?;
-                Ok(Output::Zebes(Box::new(out)))
-            }
-            _ => Err(Fault::Timing),
-        }?;
+        let output = self.advance_scene(frame::Screen { video, clock }, &step)?;
         let done = scene_work_done(&output, end)?;
         let taken = finish_scene_cut(&mut self.departure, &mut clock.random, scheduled, done);
         taken_cut(&taken)?;
@@ -174,6 +121,118 @@ impl Run {
             video.publish_committed();
         }
         Ok(output)
+    }
+
+    fn advance_scene(
+        &mut self,
+        screen: frame::Screen<'_>,
+        step: &SceneStep<'_>,
+    ) -> Result<Output, Fault> {
+        match (&mut self.scene, step.scheduled.owner()) {
+            (Scene::Station(station), CutOwner::Station) => {
+                station_cut(station, &mut self.carry, screen, step)
+            }
+            (Scene::Station(_), CutOwner::Flight) => self.start_flight(screen, step),
+            (Scene::Flight(flight), CutOwner::Flight) => flight
+                .advance(screen, &step.content.flight, step.flight)
+                .map(|out| Output::Zebes(Box::new(out)))
+                .map_err(Fault::Flight),
+            _ => Err(Fault::Timing),
+        }
+    }
+
+    fn start_flight(
+        &mut self,
+        screen: frame::Screen<'_>,
+        step: &SceneStep<'_>,
+    ) -> Result<Output, Fault> {
+        let entry = step.scheduled.flight_entry().ok_or(Fault::Timing)?;
+        let mut flight = flight(entry.clone());
+        flight
+            .validate(&step.content.flight, step.rules.flight)
+            .map_err(Fault::Flight)?;
+        let out = flight
+            .advance(screen, &step.content.flight, step.flight)
+            .map_err(Fault::Flight)?;
+        require_flight_start(&out)?;
+        self.scene = Scene::Flight(Box::new(flight));
+        Ok(Output::Zebes(Box::new(out)))
+    }
+}
+
+struct SceneStep<'s> {
+    content: &'s Content,
+    rules: Rules,
+    scheduled: &'s ScheduledCut<player::health::State, Oam>,
+    opening: Option<StationDisplay>,
+    cut: &'s explosion::Cut,
+    flight: zebes::Frame,
+}
+
+impl Scene {
+    fn observation(
+        &self,
+        clock: frame::State,
+        content: &Content,
+    ) -> Result<SceneObservation<player::health::State, Oam>, Fault> {
+        Ok(match self {
+            Self::Station(station) => SceneObservation::Station(
+                station
+                    .model
+                    .observe(
+                        FinishedPasses(clock.finished_frames),
+                        Some(&content.station.scene.tracks),
+                    )
+                    .map_err(explosion::Fault::Scene)
+                    .map_err(Fault::Station)?,
+            ),
+            Self::Flight(_) => SceneObservation::Flight,
+        })
+    }
+}
+
+fn station_cut(
+    station: &mut explosion::State,
+    carry: &mut super::Carry,
+    frame::Screen { video, clock }: frame::Screen<'_>,
+    step: &SceneStep<'_>,
+) -> Result<Output, Fault> {
+    let _ = step.opening.ok_or(Fault::Timing)?;
+    let out = station
+        .advance(
+            explosion::StationScope {
+                content: &step.content.station,
+                rules: step.rules.station,
+            },
+            clock,
+            step.cut,
+        )
+        .map_err(Fault::Station)?;
+    carry.station_pages(video, &out.pages)?;
+    Ok(Output::Explosion(Box::new(out)))
+}
+
+fn show_opening(video: &mut Video, opening: Option<StationDisplay>) {
+    if let Some(StationOpening::Select(view)) = opening.map(|display| display.opening) {
+        display::opening(video, view);
+    }
+}
+
+const fn cut_end(cut: &explosion::Cut) -> CutEnd {
+    match cut {
+        explosion::Cut::Finished { .. } => CutEnd::Finished,
+        explosion::Cut::Unfinished => CutEnd::Unfinished,
+    }
+}
+
+const fn zebes_frame(rules: Rules, end: CutEnd, capacity: types::WholeEnergy) -> zebes::Frame {
+    zebes::Frame {
+        rules: rules.flight,
+        cut: match end {
+            CutEnd::Finished => zebes::Cut::Finished,
+            CutEnd::Unfinished => zebes::Cut::BorrowedLag,
+        },
+        capacity,
     }
 }
 
