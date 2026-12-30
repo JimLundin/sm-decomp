@@ -230,20 +230,8 @@ impl FlightTail {
             pace: SwingPace::Slow,
             mark: None,
             swish: SwishRuns(Bounded::LOWEST),
-            segments: LIMITS.map(|limits| {
-                let segment = TailSegment {
-                    swing: TailSwing::Swinging,
-                    lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
-                    way: SwingWay::Ahead,
-                    angle,
-                    length: limits.rest,
-                    stretch: TailStretch::Restoring,
-                    offset: Pair { x: 0, y: 0 },
-                    place: place_at_rest(position),
-                };
-                angle = angle.shifted(INITIAL_ANGLE_STEP);
-                segment
-            }),
+            segments: LIMITS
+                .map(|limits| TailSegment::loose(limits, next_loose_angle(&mut angle), position)),
         }
     }
 
@@ -300,9 +288,16 @@ impl FlightTail {
             && rest
                 .iter()
                 .all(|segment| segment.swing == TailSwing::Swinging)
-            && let Some(mark) = her.and_then(|target| aim.mark(root.place, target.position))
-            && mark < root_angle
         {
+            let mark = her
+                .and_then(|target| aim.mark(root.place, target.position))
+                .filter(|&aimed| aimed < root_angle);
+            self.whip_toward(mark);
+        }
+    }
+
+    fn whip_toward(&mut self, aimed: Option<u16>) {
+        if let Some(mark) = aimed {
             self.mark = TailMark::new(TailAngle(mark));
             self.pace = SwingPace::Whip;
         }
@@ -376,7 +371,25 @@ impl TailWalk {
     }
 }
 
+const fn next_loose_angle(angle: &mut TailAngle) -> TailAngle {
+    let shifted = angle.shifted(INITIAL_ANGLE_STEP);
+    core::mem::replace(angle, shifted)
+}
+
 impl TailSegment {
+    fn loose(limits: SegmentLimits, angle: TailAngle, position: Pair<Px>) -> Self {
+        Self {
+            swing: TailSwing::Swinging,
+            lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
+            way: SwingWay::Ahead,
+            angle,
+            length: limits.rest,
+            stretch: TailStretch::Restoring,
+            offset: Pair { x: 0, y: 0 },
+            place: place_at_rest(position),
+        }
+    }
+
     const fn swing_again(&mut self) {
         self.swing = TailSwing::Swinging;
     }

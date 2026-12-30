@@ -32,6 +32,24 @@ pub enum VentHold {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VentFamily;
 
+impl VentPicture {
+    fn puff(row: usize, figure: PuffFigure, hold: Frames, authored: Frames) -> Option<Self> {
+        if hold <= authored {
+            Some(Self::Puff { row, figure, hold })
+        } else {
+            None
+        }
+    }
+
+    const fn rest(hold: Frames) -> Option<Self> {
+        if hold.get() <= LONGEST_REST {
+            Some(Self::Rest { hold })
+        } else {
+            None
+        }
+    }
+}
+
 impl program::Family for VentFamily {
     type Shows = VentImage;
     type Hold = VentHold;
@@ -179,11 +197,11 @@ impl VentProgram {
             &Step::Show {
                 shows: VentImage::Puff(figure),
                 hold: VentHold::Authored(authored),
-            } if hold <= authored => Some(VentPicture::Puff { row, figure, hold }),
+            } => VentPicture::puff(row, figure, hold, authored),
             Step::Show {
                 shows: VentImage::Hidden,
                 hold: VentHold::Rest,
-            } if hold.get() <= LONGEST_REST => Some(VentPicture::Rest { hold }),
+            } => VentPicture::rest(hold),
             Step::Show { .. }
             | Step::Goto(_)
             | Step::Repeat { .. }
