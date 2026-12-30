@@ -3014,7 +3014,7 @@ collision body and speed content come from the existing pose and room inputs.
 - [clean/types/src/lib.rs](../../../crates/clean/types/src/lib.rs)
   - `AcceptedFloorResponse` (`VerticalSpeed`)
   - `HerMotionAsksSpans` (`GridCell`, `GridCell::holding`, `Span`, `Span::one`, `SpanLength`,
-    `SpanLength::across`, `SpanWay`, `World::span`)
+    `SpanLength::across`, `SpanWay`, `World::span_cell`)
   - `OtherBlockKinds` (`World::lets_through`)
   - `PushTime` (`PushFrames`, `PushFrames::less_one`)
   - `SlopesSlowTheWalk` (`SlopeFactor`)

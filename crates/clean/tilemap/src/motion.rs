@@ -143,15 +143,13 @@ impl RoomWorld<'_> {
 impl World for RoomWorld<'_> {
     type Reason = MotionRefusal;
 
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Self::Reason> {
-        let mut counts = self.cells.span_counts(span);
-        move || {
-            counts
-                .next()
-                .and_then(|count| usize::try_from(count).ok())
-                .and_then(|count| self.cells.met(self.content, count))
-                .ok_or(MotionRefusal::Outside)
-        }
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, Self::Reason> {
+        self.cells
+            .span_counts(span)
+            .nth(number)
+            .and_then(|count| usize::try_from(count).ok())
+            .and_then(|count| self.cells.met(self.content, count))
+            .ok_or(MotionRefusal::Outside)
     }
 
     fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Self::Reason> {

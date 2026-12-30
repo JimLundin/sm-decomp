@@ -120,12 +120,14 @@ impl MovementWorld {
 impl MovementWorld {
     pub(crate) fn one(&self, at: Cell) -> Result<Block, MotionRefusal> {
         let cell = GridCell::new(at.x, at.y).ok_or(MotionRefusal::Outside)?;
-        self.room().span(Span::one(cell))().map(|answer| answer.block)
+        self.room()
+            .span_cell(Span::one(cell), 0)
+            .map(|answer| answer.block)
     }
 }
 
 fn stands_for(room: &RoomWorld<'_>, at: GridCell) -> Option<GridCell> {
-    match room.span(Span::one(at))() {
+    match room.span_cell(Span::one(at), 0) {
         Ok(types::SpanCell {
             block: Block::StandsFor(Some(next)),
             ..

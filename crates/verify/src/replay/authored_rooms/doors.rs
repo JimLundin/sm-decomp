@@ -270,7 +270,9 @@ impl DoorCase {
         } in expected
         {
             let at = GridCell::new(x, y).unwrap();
-            let block = super::geometry(live).room().span(Span::one(at))()
+            let block = super::geometry(live)
+                .room()
+                .span_cell(Span::one(at), 0)
                 .unwrap()
                 .block;
             assert_eq!(

@@ -333,7 +333,9 @@ fn assert_movement(samus: &Samus, after: &After) {
 }
 
 fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
-    world.room().span(Span::one(GridCell::new(x, y).unwrap()))()
+    world
+        .room()
+        .span_cell(Span::one(GridCell::new(x, y).unwrap()), 0)
         .unwrap()
         .block
 }
