@@ -858,13 +858,12 @@ fn room(production: &Production) -> Result<Room<'_>, Outcome> {
 fn through_with(
     run: &mut Run,
     rows: &mut rows::Rows,
-    rows::Playback {
-        mut previous,
-        mut controller,
-        cuts,
-    }: rows::Playback,
+    playback: rows::Playback,
     mut check: CutCheck<'_>,
 ) -> Result<ReplayStop, Outcome> {
+    let mut previous = playback.previous;
+    let mut controller = playback.controller;
+    let cuts = playback.cuts;
     let mut held: u64 = 0;
     let &end = cuts.end();
     for cut in cuts {

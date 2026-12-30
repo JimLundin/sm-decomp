@@ -197,10 +197,8 @@ pub(crate) fn visit(
     mut cuts: RangeInclusive<u64>,
     mut compare: impl FnMut(u64, &FrameRecord, &FrameRecord) -> Result<(), Outcome>,
 ) -> Result<(), Outcome> {
-    let RecordedRun {
-        mut rows,
-        seed: mut previous,
-    } = records;
+    let RecordedRun { mut rows, seed } = records;
+    let mut previous = seed;
     let mut before = previous.index;
     for segment in segments {
         let start = before

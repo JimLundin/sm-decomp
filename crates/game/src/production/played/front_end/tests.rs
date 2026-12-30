@@ -1036,7 +1036,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
     let opening = power_on_production();
     let mut world = opening.world().clone();
     let cartridge = world.cartridge.as_mut().unwrap();
-    cartridge.state.active = Some(Slot::First);
+    cartridge.state.activate(Slot::First);
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
     restore_pending(&opening, &mut world, valid).unwrap();
     for entry in refused_entries() {
@@ -1053,7 +1053,7 @@ fn restore_pending(
     entry: scenes::arrival::SavedArrival,
 ) -> Result<(), crate::production::AdmissionFault> {
     let run = entry.start.run.as_ref().clone();
-    world.cartridge.as_mut().unwrap().state.run = Some(run);
+    world.cartridge.as_mut().unwrap().state.hold_run(run);
     let state = super::Continuation {
         state: on_screen(Screen::SavedArrival(Box::new(entry))),
     };

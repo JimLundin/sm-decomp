@@ -326,12 +326,8 @@ fn saved_control(
     invented: ::save_files::RunSnapshot,
 ) -> ::save_files::BatteryImage {
     let mut writer = front_end::Cartridge::power_on(format, battery);
-    let powered_on = writer.state;
-    writer.state = ::save_files::SaveFilesState {
-        active: Some(slot),
-        run: Some(invented),
-        ..powered_on
-    };
+    writer.state.activate(slot);
+    writer.state.hold_run(invented);
     writer
         .frame_end(
             format,

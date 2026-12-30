@@ -20,6 +20,10 @@ impl<Opening> State<Opening> {
     pub const fn start_clock(&mut self, clock: crate::production::played::frame::State) {
         self.frame_clock = Some(clock);
     }
+
+    pub fn keep_progress(&mut self, progress: session::progress::Progress) {
+        self.progress = Some(progress);
+    }
 }
 
 impl Default for State<OpeningMusicState> {
