@@ -1,4 +1,4 @@
-use super::{Geometry, LoadFault, Placement, Shape, Stage, Terrain, place};
+use super::{Geometry, LoadFault, Placement, Shape, Stage, TerrainCase, place};
 use data::level::{Block, BlockKind, Slope};
 use types::Flip;
 use types::room_cell::RoomMarkFlag;
@@ -111,6 +111,6 @@ fn terrain_stages_reject_mixed_and_unknown_fields() {
 
 #[test]
 fn current_terrain_vectors_decode() {
-    let _ = super::super::case("C-terrain-wide", Terrain::id);
-    let _ = super::super::case("C-terrain-missing", Terrain::id);
+    let _ = super::super::case("C-terrain-wide", TerrainCase::id);
+    let _ = super::super::case("C-terrain-missing", TerrainCase::id);
 }

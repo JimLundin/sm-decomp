@@ -69,7 +69,6 @@ pub struct DoorsRow {
     pub arrivals: Vec<ArrivalRow>,
     contacts: NonEmpty<ContactRow>,
     approaches: Vec<ApproachRow>,
-    #[serde(rename = "move")]
     movement: DoorMove,
     stage: NonEmpty<DoorStage>,
 }
@@ -711,8 +710,6 @@ pub struct TerrainRoomRow {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     size: RoomSize,
-    #[serde(rename = "version")]
-    _version: String,
     terrain: Vec<TerrainRow>,
     cells: Vec<TerrainCell>,
     outcome: TerrainExpectation,
@@ -1184,7 +1181,7 @@ version = "Open"
 placements = [{{ key = 0, version = "Open", footprint = [[0, 0]], exit = 1 }}]
 arrivals = []
 approaches = [{{ name = "Approach", position = [9, 8], body = "SpringBall", action = "Rolling", radius = [5, 7] }}]
-move = {{ speed_x = 0x00020000, facing = "Right", pad = ["right"], jump_pressed = "Absent" }}
+movement = {{ speed_x = 0x00020000, facing = "Right", pad = ["right"], jump_pressed = "Absent" }}
 contacts = {contacts}
 
 [[stage]]
@@ -1230,7 +1227,6 @@ id = "terrain"
 source = "constructed"
 entries = ["SlopeCells"]
 size = [1, 1]
-version = "Open"
 terrain = []
 cells = [{{ at = [0, 0], shape = 33, flip = "None" }}]
 {outcome}

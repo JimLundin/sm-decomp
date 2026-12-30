@@ -514,7 +514,7 @@ impl Scenario {
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        let mut live = Self::enter(origin.clone(), approach, &case.motion);
+        let mut live = Self::enter(origin.clone(), approach, &case.movement);
         let mut restored = self.restore(&live);
         self.observe(case, &mut live, expected);
         self.observe(case, &mut restored, expected);
