@@ -25,12 +25,12 @@ pub enum Presentation {
 pub struct Turn<'a> {
     pub update: &'a projectiles::UpdateInput,
     pub release: projectiles::MissileRelease,
-    pub world: &'a QuietBeamWorld,
     pub contact: projectiles::EncounterContact,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Input<'a> {
+    pub world: &'a QuietBeamWorld,
     pub turn: Option<Turn<'a>>,
     pub presentation: Presentation,
 }
@@ -91,21 +91,36 @@ pub(super) fn advance(
 ) -> Result<Output, ProductionFault> {
     let output = input
         .turn
-        .map(|turn| fight_turn(turn, Fight { weapons, state }, content, rules))
+        .map(|turn| {
+            fight_turn(
+                Engagement {
+                    turn,
+                    world: input.world,
+                },
+                Fight { weapons, state },
+                content,
+                rules,
+            )
+        })
         .transpose()?
         .unwrap_or(UNFOUGHT);
     let sprites = state.present(input.presentation, weapons, content)?;
     Ok(Output { sprites, ..output })
 }
 
+struct Engagement<'a> {
+    turn: Turn<'a>,
+    world: &'a QuietBeamWorld,
+}
+
 fn fight_turn(
-    turn: Turn<'_>,
+    Engagement { turn, world }: Engagement<'_>,
     Fight { weapons, state }: Fight<'_>,
     content: &intro_missiles::Content,
     rules: projectiles::Rules,
 ) -> Result<Output, ProductionFault> {
     let mut terrain = Terrain {
-        grid: turn.world,
+        grid: world,
         point_contacts: 0,
     };
     let supply = intro_missiles::missile_supply(state.stock, state.selection, turn.release);
