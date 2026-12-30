@@ -28,8 +28,9 @@ pub struct Window {
 fn first_change(left: &[Observation], right: &[Observation]) -> Option<String> {
     left.iter()
         .zip(right)
-        .find(|(before, after)| before != after)
-        .map(|(before, _)| before.field.clone())
+        .position(|(before, after)| before != after)
+        .and_then(|index| left.get(index))
+        .map(|before| before.field.clone())
 }
 
 fn changes(prior: &[Observation], current: &[Observation]) -> BTreeMap<String, String> {
