@@ -184,9 +184,9 @@ name = "connected-wrap-omitted"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &samus, jump);'''
+before = '''self.samus.played(selected.movement, samus, jump);'''
 after = '''if samus.appearance.animation.progress.step() < self.samus.appearance.animation.progress.step() { samus.appearance.animation.progress = player::appearance::ClipProgress::new(self.samus.appearance.animation.progress.step(), samus.appearance.animation.progress.time_left()); }
-        self.samus.played(selected.movement, &samus, jump);'''
+        self.samus.played(selected.movement, samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -203,19 +203,19 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &samus, jump);'''
+before = '''self.samus.played(selected.movement, samus, jump);'''
 after = '''let mut movement = selected.movement;
         movement.position = self.samus.movement.position;
-        self.samus.played(movement, &samus, jump);'''
+        self.samus.played(movement, samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &samus, jump);'''
+before = '''self.samus.played(selected.movement, samus, jump);'''
 after = '''samus.figure = self.samus.figure;
-        self.samus.played(selected.movement, &samus, jump);'''
+        self.samus.played(selected.movement, samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -292,9 +292,9 @@ case = "chain-any-0006-E0B5/992-994"
 name = "health-tail-stale-history-commit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &samus, jump);'''
+before = '''self.samus.played(selected.movement, samus, jump);'''
 after = '''samus.appearance.drawn_energy = self.samus.appearance.drawn_energy;
-        self.samus.played(selected.movement, &samus, jump);'''
+        self.samus.played(selected.movement, samus, jump);'''
 case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
@@ -344,7 +344,7 @@ name = "played-camera-state-held"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "self.camera = camera;"
+before = "self.camera = room.camera;"
 after = "self.camera = self.camera;"
 case = "chain-any-0003-DFD7/0-41"
 
@@ -1035,18 +1035,11 @@ case = "chain-any-0007-E06B/0-258"
 name = "played-return-passage-drops-carried-position"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''        let PassageDraw {
-            drawn,
-            pad: pad_cover,
-            hud: out_of_play,
-        } = self.passage_samples(&work, visit, &exports);'''
-after = '''        let intended_position = exports.scene.samus;
+before = '''        let draw = self.passage_samples(work, visit, &exports);'''
+after = '''        let mut exports = exports;
+        let intended_position = exports.scene.samus;
         exports.scene.samus = self.samus.movement.position;
-        let PassageDraw {
-            drawn,
-            pad: pad_cover,
-            hud: out_of_play,
-        } = self.passage_samples(&work, visit, &exports);
+        let draw = self.passage_samples(work, visit, &exports);
         exports.scene.samus = intended_position;'''
 case = "chain-any-0006-E0B5/1698-1781"
 
@@ -1382,9 +1375,9 @@ name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''let jump = JumpButton::of(work.turn.inputs.held);
-        self.samus.played(selected.movement, &samus, jump);'''
+        self.samus.played(selected.movement, samus, jump);'''
 after = '''let jump = self.samus.last_draw_jump;
-        self.samus.played(selected.movement, &samus, jump);'''
+        self.samus.played(selected.movement, samus, jump);'''
 case = "chain-any-0010-DF8D/0-86"
 
 [[fault]]
@@ -2330,7 +2323,7 @@ rule = "boss-ceres-ridley/WarningEnds"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''room_video.install_clock(clock_picture, passing.timing.publishes);'''
-after = '''room_video.install_clock(clock_picture, if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.timing.publishes } else { rooms::doors::PassagePublication::Held });'''
+after = '''room_video.install_clock(clock_picture, if matches!(self.hud.countdown.passage_picture(out_of_play.doors_draw), ::hud::CountdownPicture::Shown { .. }) { passing.timing.publishes } else { rooms::doors::PassagePublication::Held });'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
