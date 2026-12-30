@@ -42,12 +42,7 @@ pub(super) fn write_planar_sheet(
     destination: &mut [u16],
 ) -> Result<(), VideoFault> {
     if sheet.as_slice().len().checked_mul(TILE_WORDS) == Some(destination.len()) {
-        for (slot, word) in destination
-            .iter_mut()
-            .zip(sheet.as_slice().iter().flat_map(planar_tile))
-        {
-            *slot = word;
-        }
+        super::copy_prefix(destination, &planar_words(sheet));
         Ok(())
     } else {
         Err(VideoFault::ArtRejected)
@@ -121,8 +116,11 @@ pub(crate) fn affine_map_patch(
         .checked_add(tiles.len())
         .and_then(|end| vram.get_mut(start..end))
         .ok_or(VideoFault::OutsideVram)?;
-    for (word, &AffineTileIndex(tile)) in words.iter_mut().zip(tiles) {
-        *word = (*word & 0xff00) | u16::from(tile);
-    }
+    let patched: Vec<u16> = words
+        .iter()
+        .zip(tiles)
+        .map(|(&word, &AffineTileIndex(tile))| (word & 0xff00) | u16::from(tile))
+        .collect();
+    super::copy_prefix(words, &patched);
     Ok(())
 }
