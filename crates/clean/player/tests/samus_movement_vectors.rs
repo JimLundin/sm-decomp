@@ -1738,7 +1738,9 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let speed_x = before.speed_x.unwrap_or(STILL);
     let speed_y = before.speed_y.unwrap_or(STILL);
     let [x, y] = before.position;
-    let bounces = model_bounces(before.bounces);
+    let modelled = model_bounces(before.bounces);
+    assert_ne!(modelled, None, "bounces {}, past 2", before.bounces);
+    let bounces = modelled.expect("bounces up to 2");
     let facing = Side::of(pose.facing);
     let knockback = before.knockback();
     let motion = start_motion(before.motion, pushes(pose, knockback), speed_x, facing);
@@ -1847,12 +1849,12 @@ const fn settled_phase(falling: VerticalFall) -> Phase {
     }
 }
 
-fn model_bounces(count: u8) -> Bounces {
+const fn model_bounces(count: u8) -> Option<Bounces> {
     match count {
-        0 => Bounces::None,
-        1 => Bounces::Once,
-        2 => Bounces::Twice,
-        n => panic!("bounces {n}, past 2"),
+        0 => Some(Bounces::None),
+        1 => Some(Bounces::Once),
+        2 => Some(Bounces::Twice),
+        _ => None,
     }
 }
 
@@ -5188,7 +5190,7 @@ mod spin_end_offers {
     use enum_map::EnumMap;
     use player::appearance::{
         Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
-        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Paces,
+        Charge, Clip, Dash, DrawVerticalHeading, Figure, FramePart, Inputs, Liquid, Pace, Paces,
         PaletteOpportunity, PulseColours, update,
     };
     use player::pose::{Action, Gun, Sprite};
@@ -5488,6 +5490,10 @@ mod spin_end_offers {
                 suits: EnumMap::from_array(std::array::repeat(black)),
                 cinematic_grey: black,
             },
+            paces: Paces {
+                plain: Pace(Vec::new()),
+                boosted: EnumMap::from_fn(|_| Pace(Vec::new())),
+            },
         };
         let frame = drawing_frame(figure, figure_after);
         let updated = update(
@@ -5528,6 +5534,7 @@ mod spin_end_offers {
 
     struct DrawingContent {
         colours: PulseColours,
+        paces: Paces,
     }
 
     impl AppearanceContent for DrawingContent {
@@ -5536,7 +5543,7 @@ mod spin_end_offers {
         }
 
         fn paces(&self) -> &Paces {
-            panic!("a drawing opportunity does no clip playback")
+            &self.paces
         }
 
         fn pulse_colours(&self) -> &PulseColours {
