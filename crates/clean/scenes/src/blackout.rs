@@ -9,9 +9,9 @@ pub use hud::{
     StatusBarStock,
 };
 pub use scene::{
-    BlackoutCut, CarriedOwners, DepartureHandoff, PLAY_FRAMES_PER_PASS, PassSprite,
-    RANDOM_DRAWS_PER_PASS, Reach, Request, RoomGrant, RoomOpportunity, RoomPass, RoomPassResult,
-    RoomWork, Surroundings, advance, offer,
+    BlackoutCut, CarriedOwners, DepartureHandoff, PASS_PLAY_FRAMES, PASS_RANDOM_DRAWS, PassSprite,
+    Reach, Request, RoomGrant, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, Surroundings,
+    advance, offer,
 };
 pub use state::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CompletedFrames, Counts,

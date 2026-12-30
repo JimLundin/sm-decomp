@@ -252,7 +252,7 @@ list](../game/sprite-draw-list.md).
     `SILENCED_CHANNELS`, `destination`, `dispatch`, `publish`, `save_completed`, `subtitles`,
     `vertical_interval_ended`)
   - `ElevatorStopsSamus` (`Request::StandAndLock`, `shaft_pass`)
-  - `LockedRoomPass` (`PLAY_FRAMES_PER_PASS`, `RANDOM_DRAWS_PER_PASS`, `Request::RoomPass`,
+  - `LockedRoomPass` (`PASS_PLAY_FRAMES`, `PASS_RANDOM_DRAWS`, `Request::RoomPass`,
     `RoomPass`, `RoomPass::countdown`, `room_pass`)
   - `LockedStatusBar` (`locked_pass`)
   - `PlatformWait` (`PLATFORM_DIMS`, `RoomWork::Locked`, `dim`, `locked_pass`, `waited`)

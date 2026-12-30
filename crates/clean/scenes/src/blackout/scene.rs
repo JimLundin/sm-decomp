@@ -49,9 +49,9 @@ pub enum BlackoutCut {
     Published,
 }
 
-pub const PLAY_FRAMES_PER_PASS: u8 = 1;
+pub const PASS_PLAY_FRAMES: u8 = 1;
 
-pub const RANDOM_DRAWS_PER_PASS: u8 = 1;
+pub const PASS_RANDOM_DRAWS: u8 = 1;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomWork {
@@ -247,8 +247,8 @@ fn grant(state: &BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportunity
         pass: RoomPass {
             work,
             sprites,
-            play_frames: PLAY_FRAMES_PER_PASS,
-            random_draws: RANDOM_DRAWS_PER_PASS,
+            play_frames: PASS_PLAY_FRAMES,
+            random_draws: PASS_RANDOM_DRAWS,
         },
         end,
     })
