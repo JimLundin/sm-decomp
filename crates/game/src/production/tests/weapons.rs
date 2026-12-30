@@ -43,7 +43,13 @@ fn clearance_covers_flight_and_impact_frames_on_each_axis() {
     let mut source = assets();
     let clip = &mut source.power.flight[FiringDirection::Left];
     let first_frame = clip.frames.first_mut().unwrap();
-    first_frame.radius.x = projectiles::Radius(7);
+    *first_frame = projectile::Frame {
+        radius: types::Pair {
+            x: projectiles::Radius(7),
+            ..first_frame.radius
+        },
+        ..*first_frame
+    };
     let impact = &mut source.power.impact.frames;
     impact.push(projectile::Frame {
         radius: types::Pair {

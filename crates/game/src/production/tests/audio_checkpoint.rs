@@ -9,7 +9,10 @@ fn music_history(pitch: u8) -> State {
     let base = fixtures::transport();
     let mut tracks = base.song.tracks;
     let first = tracks.first_mut().expect("a music track");
-    first.pitch = MusicalPitch::new(pitch).unwrap();
+    *first = sound::TrackState {
+        pitch: MusicalPitch::new(pitch).unwrap(),
+        ..first.clone()
+    };
     State {
         song: sound::SongState {
             tracks,

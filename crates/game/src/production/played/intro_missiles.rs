@@ -105,27 +105,6 @@ pub struct Owners<'a> {
     pub protection: &'a mut u16,
 }
 
-impl Owners<'_> {
-    const fn supply(&self) -> Supply {
-        Supply {
-            stock: *self.stock,
-            selection: *self.selection,
-            protection: *self.protection,
-        }
-    }
-
-    const fn store(&mut self, supply: Supply) {
-        let Supply {
-            stock,
-            selection,
-            protection,
-        } = supply;
-        *self.stock = stock;
-        *self.selection = selection;
-        *self.protection = protection;
-    }
-}
-
 pub const ITEM: Selectable = Selectable::Ammo(Ammo::Missiles);
 
 pub struct Prepared {
@@ -226,18 +205,29 @@ impl Prepared {
         state: &mut projectiles::State,
         owners: &mut Owners<'_>,
     ) -> Result<projectiles::IntroFightUpdate, Fault> {
+        let initial_supply = Supply {
+            stock: *owners.stock,
+            selection: *owners.selection,
+            protection: *owners.protection,
+        };
         let supplies = self
             .output
             .events
             .iter()
-            .try_fold(owners.supply(), Supply::apply)?;
-        owners.store(supplies);
+            .try_fold(initial_supply, Supply::apply)?;
+        let Supply {
+            stock,
+            selection,
+            protection,
+        } = supplies;
+        *owners.stock = stock;
+        *owners.selection = selection;
+        *owners.protection = protection;
         state.commit(self.state);
         Ok(self.output)
     }
 }
 
-#[derive(Clone, Copy)]
 struct Supply {
     stock: Stock,
     selection: Selection,
