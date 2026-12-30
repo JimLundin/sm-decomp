@@ -297,13 +297,14 @@ impl State {
     }
 
     fn kept_in_area(&self, exports: Exports, content: &Content) -> Result<Exports, Fault> {
-        if let Some(through) = exports.doors().doorway()
-            && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
-                != self.room.area
-        {
-            Err(Fault::NewArea)
-        } else {
+        let Some(through) = exports.doors().doorway() else {
+            return Ok(exports);
+        };
+        let area = room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?;
+        if area == self.room.area {
             Ok(exports)
+        } else {
+            Err(Fault::NewArea)
         }
     }
 }
@@ -752,10 +753,9 @@ pub(super) fn write_jump_history(
     visit: play::JumpHistoryVisit,
     jump: player::movement::JumpButton,
 ) {
-    let play::JumpHistoryVisit::Offered = visit else {
-        return;
-    };
-    drawn.passage_draw(jump);
+    if visit == play::JumpHistoryVisit::Offered {
+        drawn.passage_draw(jump);
+    }
 }
 
 pub(super) fn scene(

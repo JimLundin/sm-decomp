@@ -74,8 +74,9 @@ impl Seeds<'_> {
             .enumerate()
             .filter_map(|(ordinal, candidate)| {
                 match self.candidate_frame(&candidate.start, played) {
-                    Ok(Some(frame)) if frame == next => Some(Ok((ordinal, candidate))),
-                    Ok(Some(_) | None) => None,
+                    Ok(start) => start
+                        .filter(|&frame| frame == next)
+                        .map(|_| Ok((ordinal, candidate))),
                     Err(fault) => Some(Err(fault)),
                 }
             });

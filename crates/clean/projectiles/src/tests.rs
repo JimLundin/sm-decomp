@@ -2733,11 +2733,10 @@ impl Case {
     }
 
     fn check_predecessor(&self, state: &StateRecord) -> Result<(), String> {
-        if let Operation::Update { before, .. } = &self.operation {
-            same(&before.state, state, &format!("{}: linked state", self.id))
-        } else {
-            Err(format!("{}: missing linked state", self.id))
-        }
+        let Operation::Update { before, .. } = &self.operation else {
+            return Err(format!("{}: missing linked state", self.id));
+        };
+        same(&before.state, state, &format!("{}: linked state", self.id))
     }
 }
 

@@ -2615,11 +2615,10 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
 }
 
 const fn getaway_of(phase: RidleyPhase) -> Option<GetawayState> {
-    if let RidleyPhase::Getaway(getaway) = phase {
-        Some(getaway)
-    } else {
-        None
-    }
+    let RidleyPhase::Getaway(getaway) = phase else {
+        return None;
+    };
+    Some(getaway)
 }
 
 fn warning_inputs(vector: &Vector) -> actors::warning::WarningInputs {

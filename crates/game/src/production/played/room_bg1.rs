@@ -221,15 +221,14 @@ impl super::State {
             x: source.x.cast_unsigned(),
             y: source.y.cast_unsigned(),
         };
-        let Some(looks) = line_looks(room, &content.rooms.tilesets, destination.axis, level) else {
-            return;
-        };
-        expose(
-            &mut room_video.video.batch.level,
-            ExposureTarget::Front,
-            destination,
-            looks,
-        );
+        if let Some(looks) = line_looks(room, &content.rooms.tilesets, destination.axis, level) {
+            expose(
+                &mut room_video.video.batch.level,
+                ExposureTarget::Front,
+                destination,
+                looks,
+            );
+        }
     }
 }
 

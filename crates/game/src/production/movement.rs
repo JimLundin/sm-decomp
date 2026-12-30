@@ -76,12 +76,12 @@ pub(super) fn advance_scoped(
             current_pose,
         )))?;
     let mut missing = None;
-    let mut body = |pose| {
-        let Some(radius) = content.radius(pose) else {
+    let mut body = |pose| match content.radius(pose) {
+        Some(radius) => radius,
+        None => {
             missing = Some(pose);
-            return initial.radius;
-        };
-        radius
+            initial.radius
+        }
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     check_elevator(current_pose, inputs.elevator)?;

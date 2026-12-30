@@ -4745,6 +4745,21 @@ fn checkpoint_after(label: GetawayTurn, samus: &Samus, name: &str) -> Option<Sam
     }
 }
 
+fn without_handoff<'v>(
+    restored: Option<&Samus>,
+    label: GetawayTurn,
+    comparison: &mut Option<&'v WithoutHandoff>,
+) -> Option<&'v WithoutHandoff> {
+    match (restored, label) {
+        (Some(_), GetawayTurn::Ordinary) => comparison.take(),
+        (None, _)
+        | (
+            Some(_),
+            GetawayTurn::Arm | GetawayTurn::Start | GetawayTurn::Travel | GetawayTurn::Release,
+        ) => None,
+    }
+}
+
 fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) {
     let name = format!("{} ({})", vector.id, vector.source);
     let release = release_drop.released_for(vector);
@@ -4761,10 +4776,10 @@ fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) 
         }
         turn.check_choices(&samus, &out, &name);
         let restored = checkpoint.take();
-        if let Some(restored_state) = restored
-            && label == GetawayTurn::Ordinary
-            && let Some(expected) = comparison.take()
-        {
+        if let (Some(restored_state), Some(expected)) = (
+            restored,
+            without_handoff(restored.as_ref(), label, &mut comparison),
+        ) {
             expected.check(restored_state, |player| turn.played(player, release), &name);
         }
         if let Some(mut restored_player) = restored {

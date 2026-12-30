@@ -265,9 +265,10 @@ impl ScreenOutput {
 }
 
 fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
-    if let OpeningEvent::Admitted(handoff) = event
-        && handoff.owner == Mode::FlightToCeres
-    {
+    let OpeningEvent::Admitted(handoff) = event else {
+        return None;
+    };
+    if handoff.owner == Mode::FlightToCeres {
         Some(handoff.clone())
     } else {
         None

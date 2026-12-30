@@ -178,15 +178,25 @@ impl Run {
                     .map_err(Fault::Station)?;
                 frame::check_station(state, content, rules)
             }
-            (Scene::Flight(state), DepartureScene::Flight(_) | DepartureScene::Loading { .. })
-                if matches!(state.flow, zebes::Flow::Loading(_)) == self.is_loading() =>
-            {
-                state
-                    .validate(&content.flight, rules.flight)
-                    .map_err(Fault::Flight)
+            (Scene::Flight(state), DepartureScene::Flight(_) | DepartureScene::Loading { .. }) => {
+                self.validate_flight(state, content, rules)
             }
-            (Scene::Flight(_), DepartureScene::Flight(_) | DepartureScene::Loading { .. })
-            | (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
+            (Scene::Station(_) | Scene::Flight(_), _) => Err(Fault::Intake),
+        }
+    }
+
+    fn validate_flight(
+        &self,
+        state: &zebes::State,
+        content: &Content,
+        rules: Rules,
+    ) -> Result<(), Fault> {
+        if matches!(state.flow, zebes::Flow::Loading(_)) == self.is_loading() {
+            state
+                .validate(&content.flight, rules.flight)
+                .map_err(Fault::Flight)
+        } else {
+            Err(Fault::Intake)
         }
     }
 

@@ -38,7 +38,7 @@ decisions = 0
 decisions = 6
 
 ["crates/game/src/production/movement.rs"]
-decisions = 3
+decisions = 5
 
 ["crates/game/src/production/movement_touchdown.rs"]
 decisions = 0
@@ -65,16 +65,16 @@ decisions = 2
 decisions = 13
 
 ["crates/game/src/production/played/departure/display.rs"]
-decisions = 1
+decisions = 2
 
 ["crates/game/src/production/played/discovery.rs"]
 decisions = 8
 
 ["crates/game/src/production/played/explosion.rs"]
-decisions = 27
+decisions = 29
 
 ["crates/game/src/production/played/flashback.rs"]
-decisions = 9
+decisions = 10
 
 ["crates/game/src/production/played/flight.rs"]
 decisions = 9
@@ -122,7 +122,7 @@ decisions = 13
 decisions = 35
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 17
+decisions = 19
 
 ["crates/game/src/production/played/quake.rs"]
 decisions = 2
@@ -137,7 +137,7 @@ decisions = 1
 decisions = 0
 
 ["crates/game/src/production/played/room_bg1.rs"]
-decisions = 10
+decisions = 11
 
 ["crates/game/src/production/played/room_palette.rs"]
 decisions = 0
@@ -170,7 +170,7 @@ decisions = 3
 decisions = 0
 
 ["crates/game/src/production/played/station.rs"]
-decisions = 22
+decisions = 23
 
 ["crates/game/src/production/played/warning.rs"]
 decisions = 8
@@ -188,7 +188,7 @@ decisions = 1
 decisions = 2
 
 ["crates/game/src/production/save_files.rs"]
-decisions = 9
+decisions = 10
 
 ["crates/game/src/production/shaft.rs"]
 decisions = 3
