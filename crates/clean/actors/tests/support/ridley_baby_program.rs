@@ -14,7 +14,7 @@ use actors::bosses::ridley::{CeresRidley, Drawn, RidleyFrame, RidleyRun, RidleyS
 use actors::clock::Participation;
 use actors::door::DoorProgram;
 use actors::population::rules::Rules;
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use render::{Colour, ColourOwner, SeenColours};
 use serde::Deserialize;
 use sound::{CueId, EffectOffer, SoundGroup};
@@ -795,14 +795,20 @@ fn placed() -> CeresRidley {
 
 fn with_palette(reference: &RidleyContent) -> RidleyContent {
     RidleyContent {
-        baby_sets: enum_map! {
-            BabyColours::Glow1 => SeenColours([Colour::new(41).unwrap(); 15]),
-            BabyColours::Glow2 => SeenColours([Colour::new(42).unwrap(); 15]),
-            BabyColours::Glow3 => SeenColours([Colour::new(43).unwrap(); 15]),
-            BabyColours::Rest => SeenColours([Colour::new(44).unwrap(); 15]),
-        },
+        baby_sets: EnumMap::from_fn(test_colours),
         ..reference.clone()
     }
+}
+
+fn test_colours(colours: BabyColours) -> SeenColours {
+    let colour = Colour::new(match colours {
+        BabyColours::Glow1 => 41,
+        BabyColours::Glow2 => 42,
+        BabyColours::Glow3 => 43,
+        BabyColours::Rest => 44,
+    })
+    .unwrap();
+    SeenColours([colour; 15])
 }
 
 impl BabyProgramVector {
