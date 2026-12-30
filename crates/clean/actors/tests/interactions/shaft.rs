@@ -390,6 +390,27 @@ struct MountedVisit {
     turn: VentTurn,
 }
 
+struct PlacedVisit {
+    at: actors::slots::Slot,
+    visit: MountedVisit,
+}
+
+impl PlacedVisit {
+    fn actor_turn(&self) -> ActorTurn {
+        ActorTurn::new(self.at, ActorAction::Vent(self.visit.turn))
+    }
+
+    fn mount(self, mut roster: Vec<StationActor>) -> Vec<StationActor> {
+        let mounted = self.visit.mounted;
+        roster.resize(
+            self.at.index(),
+            StationActor::Room(RoomActor::Vent(mounted.vent)),
+        );
+        roster.push(StationActor::Room(RoomActor::MountedVent(mounted)));
+        roster
+    }
+}
+
 impl Vector {
     fn overlay_request(&self, actor: &OverlayActor) -> OverlayVisitObservation {
         let participation = actor.participation;
@@ -418,20 +439,21 @@ impl Vector {
         let mut vents: Vec<&VentRow> = self.vents.iter().collect();
         vents.sort_by_key(|vent| vent.position);
         let mut content = crate::vent_fixture::vent_content();
-        let mut roster = Vec::from([StationActor::Head(Box::new(HeadActor::Overlay(
+        let placed: Vec<PlacedVisit> = vents
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| PlacedVisit {
+                at: station_slot(row.position).unwrap(),
+                visit: row.turn(index, incoming, &mut content),
+            })
+            .collect();
+        let turns: Vec<ActorTurn> = placed.iter().map(PlacedVisit::actor_turn).collect();
+        let head = StationActor::Head(Box::new(HeadActor::Overlay(
             place_shaft_overlay(Stage::Escape, pixels([0, 0])).overlay,
-        )))]);
-        let mut turns = Vec::new();
-        for (index, row) in vents.into_iter().enumerate() {
-            let at = station_slot(row.position).unwrap();
-            let MountedVisit { mounted, turn } = row.turn(index, incoming, &mut content);
-            roster.resize(
-                at.index(),
-                StationActor::Room(RoomActor::Vent(mounted.vent)),
-            );
-            roster.push(StationActor::Room(RoomActor::MountedVent(mounted)));
-            turns.push(ActorTurn::new(at, ActorAction::Vent(turn)));
-        }
+        )));
+        let roster = placed
+            .into_iter()
+            .fold(Vec::from([head]), |roster, visit| visit.mount(roster));
         let mut actors = StationActors::new(roster).unwrap();
         let refresh = self.refresh.unwrap_or(ClockRefresh::Preserve).shake();
         let pictures = self
