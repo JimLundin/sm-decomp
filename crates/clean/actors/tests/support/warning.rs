@@ -322,8 +322,8 @@ impl Lettering {
         };
         self.silent_after
             .push(match alternating_stroke(self.glyph_names.len()) {
-                Some(_) => StrokeBeat::Audible,
-                None => StrokeBeat::Silent,
+                WarningStroke::Offered => StrokeBeat::Audible,
+                WarningStroke::Silent => StrokeBeat::Silent,
             });
         let hold = if index == 0 {
             Frames::ONE
@@ -380,11 +380,11 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
     }
 }
 
-const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
+const fn alternating_stroke(printed: usize) -> WarningStroke {
     if printed.is_multiple_of(2) {
-        None
+        WarningStroke::Silent
     } else {
-        Some(WarningStroke)
+        WarningStroke::Offered
     }
 }
 

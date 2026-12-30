@@ -1,7 +1,7 @@
 use super::{
     BANK, Cell, FOREGROUND_BASE, FOREGROUND_TILES, Letter, Lorom, Place, Reader, Refused,
-    RomAddress, SPRITE_LIST, SheetWindow, Step, TileRef, WarningEnglishCell, Why, english_glyph,
-    import, patch, program,
+    RomAddress, SPRITE_LIST, SheetWindow, Step, TileRef, WarningEnglishCell, WarningStroke, Why,
+    english_glyph, import, patch, program,
 };
 
 #[test]
@@ -63,7 +63,14 @@ fn checked_warning_imports_from_the_cartridge() {
         assert_eq!(hold.get(), if index == 0 { 1 } else { 3 });
         if let WarningEnglishCell::Letter { stroke, .. } = shows {
             printed += 1;
-            assert_eq!(stroke.is_some(), printed % 2 == 0);
+            assert_eq!(
+                *stroke,
+                if printed % 2 == 0 {
+                    WarningStroke::Offered
+                } else {
+                    WarningStroke::Silent
+                }
+            );
         }
     }
     assert_eq!(printed, 54);
@@ -103,7 +110,11 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     let english = program(read, letters.clone(), 4).unwrap();
     let [
         Step::Show {
-            shows: WarningEnglishCell::Letter { stroke: None, .. },
+            shows:
+                WarningEnglishCell::Letter {
+                    stroke: WarningStroke::Silent,
+                    ..
+                },
             ..
         },
         Step::Show {
@@ -111,9 +122,11 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
             hold: space,
         },
         Step::Show {
-            shows: WarningEnglishCell::Letter {
-                stroke: Some(_), ..
-            },
+            shows:
+                WarningEnglishCell::Letter {
+                    stroke: WarningStroke::Offered,
+                    ..
+                },
             hold: letter,
         },
         Step::End,

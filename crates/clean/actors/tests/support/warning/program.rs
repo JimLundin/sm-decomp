@@ -74,11 +74,11 @@ impl CellRow {
         };
         let name = &self.name;
         let selected = match self.stroke {
-            Stroke::NoStroke => None,
-            Stroke::Stroke => Some(WarningStroke),
+            Stroke::NoStroke => WarningStroke::Silent,
+            Stroke::Stroke => WarningStroke::Offered,
         };
         let shows = if name == "blank" {
-            assert_eq!(selected, None);
+            assert_eq!(selected, WarningStroke::Silent);
             WarningEnglishCell::Blank(cell)
         } else {
             WarningEnglishCell::Letter {

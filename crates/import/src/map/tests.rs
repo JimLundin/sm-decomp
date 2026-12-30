@@ -16,7 +16,7 @@ fn every_mapped_area_loads_from_the_rom() {
     }
     let brinstar = maps.get(Area::Brinstar);
     assert!(
-        brinstar.station.ne(&MapCells::default()),
+        brinstar.station != MapCells::default(),
         "Brinstar has no station cells"
     );
     assert_ne!(

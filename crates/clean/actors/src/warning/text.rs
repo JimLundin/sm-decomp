@@ -12,14 +12,17 @@ pub struct PositionedGlyph {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WarningStroke;
+pub enum WarningStroke {
+    Silent,
+    Offered,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WarningEnglishCell {
     Blank(Pair<u16>),
     Letter {
         glyph: PositionedGlyph,
-        stroke: Option<WarningStroke>,
+        stroke: WarningStroke,
     },
 }
 

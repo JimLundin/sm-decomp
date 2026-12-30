@@ -1613,7 +1613,7 @@ fn english_cell() -> WarningEnglishProgram {
                         cell: Pair { x: 0, y: 0 },
                         glyph: Look::unflipped(Picture::new(1).unwrap()),
                     },
-                    stroke: Some(WarningStroke),
+                    stroke: WarningStroke::Offered,
                 },
                 Frames::of::<3>(),
             ),

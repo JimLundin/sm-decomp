@@ -155,8 +155,10 @@ impl<T> WarningStep<'_, T> {
         }) = ran.handed.first()
         {
             self.effects.picture.show_letter(glyph);
-            self.effects
-                .offer_stroke(stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke)));
+            self.effects.offer_stroke(match stroke {
+                WarningStroke::Silent => None,
+                WarningStroke::Offered => Some(EffectOffer::usual(CueId::WarningStroke)),
+            });
         }
         match (ran.after, subtitle) {
             (Some(original), Some(translated)) => WarningPhase::SubtitleWait {
