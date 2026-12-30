@@ -4,7 +4,7 @@ use effects::palette::Request;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
-use scenes::explosion::state::ExplosionStage;
+use scenes::explosion::state::{ExplosionStage, MapDrawing};
 use scenes::explosion::{
     Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
@@ -120,6 +120,25 @@ impl EventEffects {
     fn ship_page(&mut self, region: MapRegion, map: &[AffineTileIndex]) {
         self.pages.push(Pages::Ship(region, map.to_vec()));
     }
+
+    fn install_map(
+        &mut self,
+        content: &Station,
+        drawing: &MapDrawing,
+        region: MapRegion,
+    ) -> Result<(), Fault> {
+        match region {
+            MapRegion::Upper if drawing == &content.scene.ship_front => {
+                self.ship_page(MapRegion::Upper, &content.art.ship_front);
+                Ok(())
+            }
+            MapRegion::Lower if drawing == &content.scene.empty_drawing => {
+                self.ship_page(MapRegion::Lower, &content.art.empty_map);
+                Ok(())
+            }
+            MapRegion::Upper | MapRegion::Lower => Err(Fault::Artwork),
+        }
+    }
 }
 
 impl State {
@@ -215,24 +234,18 @@ impl State {
             }
             SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
             &SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(effect)),
-            SceneEvent::InstallMapDrawing {
-                drawing,
-                region: MapRegion::Upper,
-            } if drawing == &content.scene.ship_front => {
-                effects.ship_page(MapRegion::Upper, &content.art.ship_front);
+            SceneEvent::InstallMapDrawing { drawing, region } => {
+                effects.install_map(content, drawing, *region)?;
             }
-            SceneEvent::InstallMapDrawing {
-                drawing,
-                region: MapRegion::Lower,
-            } if drawing == &content.scene.empty_drawing => {
-                effects.ship_page(MapRegion::Lower, &content.art.empty_map);
-            }
-            SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
+            SceneEvent::StartStationFlash { style, center: _ }
+                if style == &content.scene.flash_style => {}
             SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => {}
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
-            | SceneEvent::InstallMapDrawing { .. }
-            | SceneEvent::StartStationFlash { .. } => return Err(Fault::Artwork),
+            | SceneEvent::StartStationFlash {
+                style: _,
+                center: _,
+            } => return Err(Fault::Artwork),
         }
         Ok(())
     }

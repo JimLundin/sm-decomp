@@ -85,15 +85,37 @@ pub fn advance(
     format: &Format,
     input: Input<'_>,
 ) -> Result<Output, Fault> {
+    match input {
+        Input::InspectBoot(progress) => Ok(Output {
+            image: progress.image(format.image(&state.cartridge)),
+            receipt: Receipt::None,
+        }),
+        Input::Hold
+        | Input::Read(_)
+        | Input::Boot
+        | Input::Menu
+        | Input::Choose(..)
+        | Input::FinishChoice
+        | Input::Write { .. }
+        | Input::FinishWrite => committed(state, format, input),
+    }
+}
+
+fn committed(
+    state: &mut SaveFilesState,
+    format: &Format,
+    input: Input<'_>,
+) -> Result<Output, Fault> {
     let mut owner = SaveFiles::new(format.clone(), state.clone());
-    let receipt = match input {
-        Input::Hold => Receipt::None,
-        Input::InspectBoot(progress) => {
-            return Ok(Output {
-                image: progress.image(format.image(&state.cartridge)),
-                receipt: Receipt::None,
-            });
-        }
+    let receipt = owned_receipt(&mut owner, input)?;
+    let image = format.image(&owner.state.cartridge);
+    state.commit(owner.state);
+    Ok(Output { image, receipt })
+}
+
+fn owned_receipt(owner: &mut SaveFiles<Format>, input: Input<'_>) -> Result<Receipt, Fault> {
+    Ok(match input {
+        Input::Hold | Input::InspectBoot(_) => Receipt::None,
         Input::Read(slot) => Receipt::Read(Box::new(owner.read_slot(slot)?)),
         Input::Boot => Receipt::Boot(owner.boot_files()?),
         Input::Menu => Receipt::Menu(owner.menu_files()?),
@@ -104,15 +126,12 @@ pub fn advance(
             run: snapshot,
             live_map: explored,
             stage,
-        } => write_file(&mut owner, cut, LiveRun { snapshot, explored }, stage)?,
+        } => write_file(owner, cut, LiveRun { snapshot, explored }, stage)?,
         Input::FinishWrite => {
             owner.continue_write()?;
             Receipt::None
         }
-    };
-    let image = format.image(&owner.state.cartridge);
-    state.commit(owner.state);
-    Ok(Output { image, receipt })
+    })
 }
 
 fn write_file(

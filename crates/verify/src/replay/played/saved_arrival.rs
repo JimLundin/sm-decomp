@@ -136,14 +136,23 @@ fn opening(
         let outcome = production
             .advance(frame.into())
             .map_err(|_| data_failure(Some(cut), "opening cut refused"))?;
-        if let Some(SceneOutputs::FrontEnd(report)) = outcome.scene
-            && report.music.active == front_end::Mode::Arrival
-        {
+        if let Some(report) = released_arrival(outcome.scene) {
             check_saved_report(&report, cut);
             return Ok(());
         }
     }
     Err(data_failure(None, "opening never releases saved Arrival"))
+}
+
+fn released_arrival(scene: Option<SceneOutputs>) -> Option<Box<front_end::FrameReport>> {
+    let Some(SceneOutputs::FrontEnd(report)) = scene else {
+        return None;
+    };
+    if report.music.active == front_end::Mode::Arrival {
+        Some(report)
+    } else {
+        None
+    }
 }
 
 fn menu_end(button: Option<ControllerButton>) -> scenes::menu::FrameEnd {

@@ -15,17 +15,16 @@ fn publish(video: &mut Video, palette: &render::Palette, &oam: &Oam) {
 }
 
 pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosion::Output) {
-    let Some(explosion::AffinePlane { transform, pivot }) = out.plane() else {
-        return;
-    };
-    let regs = &mut video.batch.registers;
-    light::write(regs, state.model.scene.light);
-    plane::write(regs, transform, pivot);
-    publish(
-        video,
-        &state.model.carried.palette,
-        &state.model.carried.sprites,
-    );
+    if let Some(explosion::AffinePlane { transform, pivot }) = out.plane() {
+        let regs = &mut video.batch.registers;
+        light::write(regs, state.model.scene.light);
+        plane::write(regs, transform, pivot);
+        publish(
+            video,
+            &state.model.carried.palette,
+            &state.model.carried.sprites,
+        );
+    }
 }
 
 pub(in crate::production::played) fn flight(

@@ -1281,9 +1281,10 @@ responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.continue_write()?;'''
 after = '''let pending = owner.state.pending;
+            let before = owner.state.cartridge.clone();
             owner.continue_write()?;
             if let ::save_files::PendingAction::Write { slot, .. } = pending {
-                owner.state.cartridge.slots[slot].mirror = state.cartridge.slots[slot].mirror;
+                owner.state.cartridge.slots[slot].mirror = before.slots[slot].mirror;
             }'''
 case = "any-power-on/0-15196"
 

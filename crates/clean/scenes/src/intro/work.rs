@@ -444,7 +444,7 @@ impl<Picture> CutRun<'_, Picture> {
             IntroWork::AwaitingRoom {
                 room: needed,
                 ref frame,
-                ..
+                sample: _,
             } if state.room == Some(needed) => {
                 let turn = room_turn(needed, state.scene.fight, cut);
                 let context = IntroRoomContext {
@@ -456,7 +456,11 @@ impl<Picture> CutRun<'_, Picture> {
                     None => self.events.push(IntroCutEvent::RoomRefused(needed)),
                 }
             }
-            IntroWork::AwaitingRoom { room: needed, .. } => {
+            IntroWork::AwaitingRoom {
+                room: needed,
+                frame: _,
+                sample: _,
+            } => {
                 self.events.push(IntroCutEvent::RoomRefused(needed));
             }
             IntroWork::AtRest

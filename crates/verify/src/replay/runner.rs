@@ -274,10 +274,19 @@ impl ScheduleRun {
                 .record(&expected, &null, cut)
                 .and_then(|()| self.capture(result, cut))
                 .map(|()| None),
-            Err(outcome @ Outcome::Unsupported { .. }) if !self.checkpoints.saved.is_empty() => {
-                Ok(Some(UnsupportedBoundary { cut, outcome }))
-            }
-            Err(outcome) => Err(outcome),
+            Err(outcome) => self.unsupported_boundary(cut, outcome),
+        }
+    }
+
+    const fn unsupported_boundary(
+        &self,
+        cut: u64,
+        outcome: Outcome,
+    ) -> Result<Option<UnsupportedBoundary>, Outcome> {
+        if matches!(outcome, Outcome::Unsupported { .. }) && !self.checkpoints.saved.is_empty() {
+            Ok(Some(UnsupportedBoundary { cut, outcome }))
+        } else {
+            Err(outcome)
         }
     }
 
@@ -365,6 +374,17 @@ struct Restored {
 }
 
 impl Restored {
+    fn join(
+        &mut self,
+        joined: &mut BTreeMap<usize, SaveWrite>,
+        ordinal: usize,
+        checkpoint: &CutCheckpoint,
+    ) {
+        if let Some(saved_write) = joined_checkpoint(self, checkpoint) {
+            let _ = joined.insert(ordinal, saved_write);
+        }
+    }
+
     fn adopt(&mut self, production: Production, actual: ActualReader) {
         self.production = production;
         self.actual = actual;
@@ -401,10 +421,8 @@ fn continue_checkpoint(
                 None => failure,
             },
         )?;
-        if let Some((ordinal, next)) = later.next_if(|(_, next)| next.cut == cut)
-            && let Some(saved_write) = joined_checkpoint(&mut restored, next)
-        {
-            let _ = joined.insert(ordinal, saved_write);
+        if let Some((ordinal, next)) = later.next_if(|(_, next)| next.cut == cut) {
+            restored.join(joined, ordinal, next);
         }
     }
     check_boundary(proof, &mut restored, suffix.stop, &failed)?;

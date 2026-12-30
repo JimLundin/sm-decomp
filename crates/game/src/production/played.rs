@@ -920,13 +920,8 @@ impl State {
                 .export(doors, fade, owners)
             },
         }
-        .run(station::OwnerInputs {
-            random: work.clock.drawn(passing.timing),
-            palette: self.palette.clone(),
-        })
-        .map_err(|refusal| match refusal {
-            play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
-        })?;
+        .run(self.owner_inputs(*work.clock, passing.timing))
+        .map_err(passage_fault)?;
         Ok(PassageCandidates {
             sounds: turn.sounds,
             exports: turn.export,
@@ -980,4 +975,10 @@ const fn missing_clip(
     player::appearance::MissingClip(figure): player::appearance::MissingClip,
 ) -> Fault {
     Fault::Player(player::Unplayed::Clip(figure))
+}
+
+const fn passage_fault(refusal: play::PassageRefusal<Fault, Fault>) -> Fault {
+    match refusal {
+        play::PassageRefusal::Population(fault) | play::PassageRefusal::Export(fault) => fault,
+    }
 }

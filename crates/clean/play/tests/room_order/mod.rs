@@ -493,6 +493,22 @@ fn scheduled_player<T>(row: &RoomOrderVector, start: &PlayerStart, player: T) ->
     }
 }
 
+fn row_motion(row: &RoomOrderVector, fixture: PlayerFixture) -> Motion {
+    let PlayerFixture {
+        state,
+        floor,
+        inputs,
+    } = fixture;
+    Motion {
+        state,
+        floor,
+        clips: running_clips(row.boost.as_ref()),
+        movement_rules: MovementRules::default(),
+        appearance_rules: boost_rules(row),
+        inputs,
+    }
+}
+
 fn run_cut(
     row: &RoomOrderVector,
     energy: WholeEnergy,
@@ -500,20 +516,9 @@ fn run_cut(
     sound: &mut RoomSound,
 ) -> RanCut {
     let start = PlayerStart::from_row(row);
-    let PlayerFixture {
-        state,
-        floor,
-        inputs,
-    } = motion(row, &start, energy);
-    let position = state.movement.position;
-    let player = Motion {
-        state,
-        floor,
-        clips: running_clips(row.boost.as_ref()),
-        movement_rules: MovementRules::default(),
-        appearance_rules: boost_rules(row),
-        inputs,
-    };
+    let fixture = motion(row, &start, energy);
+    let position = fixture.state.movement.position;
+    let player = row_motion(row, fixture);
     let cut = RunningCut {
         population: ScheduledTurn::Admitted(|_, (): &mut ()| {
             Ok::<_, Infallible>(
