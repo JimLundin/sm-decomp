@@ -55,11 +55,9 @@ fn sample(cases: Vec<Controls>, id: &str) -> Result<BoundSample, String> {
         "duplicated {id}"
     );
     let mut bindings = default_controls();
-    bindings.extend(
-        case.bindings
-            .into_iter()
-            .map(|row| (row.control, row.binding)),
-    );
+    for BindingRow { control, binding } in case.bindings {
+        bindings[control] = binding;
+    }
     let input = ControllerSample {
         held: case.held.into_iter().collect(),
         pressed: case.pressed.into_iter().collect(),
