@@ -83,8 +83,11 @@ fn indexes_declare_every_played_witness_table() {
     };
     check_omitted_tables("ridley/alternate-rise-hit", &refusal);
 
-    let mut local = document.played_witnesses.clone().unwrap();
-    local.room_video.as_mut().unwrap().overlay_pieces = 10;
+    let catalogue = document.played_witnesses.clone().unwrap();
+    let local = Witnesses {
+        room_video: Some(catalogue.room_video.unwrap().with_overlay_pieces(10)),
+        ..catalogue
+    };
     let overridden = OneCaseIndex {
         case: Vec::from_iter(document.case.into_iter().map(|case| Case {
             played_witnesses: Some(local.clone()),

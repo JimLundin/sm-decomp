@@ -948,12 +948,13 @@ impl Lsnes {
         .map_err(|cause| self.fail(cause))?;
         self.decode(&bytes).map_err(|cause| self.fail(cause))?;
         if let Some(trace) = self.trace.as_mut() {
-            self.record.hits = trace
+            let hits = trace
                 .take(self.record.cut)
                 .map_err(|cause| self.fail(cause))?;
+            self.record.record_hits(hits);
         }
         self.raw = bytes;
-        self.record.index = self.steps;
+        self.record.renumber(self.steps);
         self.steps = self.steps.strict_add(1);
         Ok(&self.record)
     }

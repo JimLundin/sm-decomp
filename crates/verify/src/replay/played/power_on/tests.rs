@@ -210,7 +210,9 @@ fn with_live_shot(
     let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
     room.actor.shots.slots[projectiles::ShotSlot::Slot0] = shot;
     room.actor.shots.count = projectiles::ShotCount(1);
-    room.actor.health.protection = player::health::ProtectionFrames::new(2).unwrap();
+    room.actor
+        .health
+        .ring_protect(player::health::ProtectionFrames::new(2).unwrap());
     constructed
 }
 
@@ -917,7 +919,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
     actor.carry.selection = selected;
     actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
-    actor.shots.cooldown = ShotCooldown(2);
+    actor.shots.restore_cooldown(ShotCooldown(2));
     let base = actor.samus;
     let appearance = base.appearance;
     let expected = player::State {

@@ -214,6 +214,10 @@ impl super::frame::State {
 }
 
 impl OwnerInputs {
+    pub(super) fn follow_palette(&mut self, palette: &Palettes) {
+        self.palette.clone_from(palette);
+    }
+
     const fn resume_random(&mut self, number: shared_random::RandomNumber) {
         self.random = shared_random::RandomSequence { number };
     }

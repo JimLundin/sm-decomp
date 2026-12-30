@@ -315,7 +315,7 @@ enum ShotAdmission {
 }
 
 impl State {
-    const fn restore_cooldown(&mut self, cooldown: ShotCooldown) {
+    pub const fn restore_cooldown(&mut self, cooldown: ShotCooldown) {
         self.cooldown = cooldown;
     }
 
