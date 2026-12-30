@@ -64,8 +64,8 @@ pub const fn affine_off(view: RoomView) -> RoomView {
 #[must_use]
 pub const fn after_door_setup(view: RoomView, rule: DoorRule) -> RoomView {
     match rule {
-        DoorRule::ToCeresElevatorShaft => SHAFT_ENTRY_VIEW,
-        DoorRule::FromCeresElevatorShaft => RoomView {
+        DoorRule::ToCeresShaft => SHAFT_ENTRY_VIEW,
+        DoorRule::FromCeresShaft => RoomView {
             affine: AffineView::Off,
             mode: ScreenMode::Tiled,
             ..view

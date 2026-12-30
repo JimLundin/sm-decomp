@@ -6,7 +6,7 @@ use player::appearance::TouchdownGraphics;
 use player::controls::{ControllerSample, MovementActions};
 use player::movement::rules::Limits;
 use player::movement::{
-    AimStep, AnimationHandover, Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels,
+    AimStep, AnimationHandover, Bounces, Carry, Choices, Dashing, DirectionalTravels,
     DrawnJumpHistory, Effect, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met,
     Moment, MovementFrame, MovementRules, MovementTurn, Outcome, Phase, PoseSupport, Push,
     PushFrames, PushStart, Question, Refused, Run, Samus, Seat, SpeedCap, TravelDistance,
@@ -1080,12 +1080,12 @@ enum DirectionName {
 }
 
 impl DirectionName {
-    fn model(&self) -> Direction {
+    fn model(&self) -> Heading {
         match self {
-            Self::Down => Direction::Down,
-            Self::Left => Direction::Left,
-            Self::Right => Direction::Right,
-            Self::Up => Direction::Up,
+            Self::Down => Heading::Down,
+            Self::Left => Heading::Left,
+            Self::Right => Heading::Right,
+            Self::Up => Heading::Up,
         }
     }
 }
@@ -2641,19 +2641,19 @@ struct TravelDisplayRow {
 const TRAVEL_DISPLAY_ROWS: &[TravelDisplayRow; 4] = &[
     TravelDisplayRow {
         case_name: "travelled.left",
-        heading: Direction::Left,
+        heading: Heading::Left,
     },
     TravelDisplayRow {
         case_name: "travelled.right",
-        heading: Direction::Right,
+        heading: Heading::Right,
     },
     TravelDisplayRow {
         case_name: "travelled.up",
-        heading: Direction::Up,
+        heading: Heading::Up,
     },
     TravelDisplayRow {
         case_name: "travelled.down",
-        heading: Direction::Down,
+        heading: Heading::Down,
     },
 ];
 
@@ -3323,11 +3323,11 @@ fn caller_memory_preserves_complete_wrapping_values() {
         refreshed.refresh();
         let mut memory = saved;
         assert_eq!(memory.travels, travels);
-        memory.record(TravelKind::Walk, Direction::Right, TravelDistance::ZERO);
-        for direction in [Direction::Left, Direction::Up, Direction::Down] {
+        memory.record(TravelKind::Walk, Heading::Right, TravelDistance::ZERO);
+        for direction in [Heading::Left, Heading::Up, Heading::Down] {
             assert_eq!(memory.travels[direction].0.0, bits);
         }
-        assert_eq!(memory.travels[Direction::Right], TravelDistance::ZERO);
+        assert_eq!(memory.travels[Heading::Right], TravelDistance::ZERO);
     }
     let negative_fraction = TravelDistance(
         Signed {
@@ -3987,7 +3987,7 @@ fn restored_samus(samus: &Samus) -> Samus {
 fn ordinary_cut(
     samus: &mut Samus,
     frame: &MovementFrame<'_>,
-    body: &mut dyn FnMut(Pose) -> Radius,
+    body: &mut impl FnMut(Pose) -> Radius,
     room: &Room,
 ) -> Outcome {
     let rules = MovementRules::default();
@@ -4067,16 +4067,16 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
 fn check_getaway_request(
     vector: &GetawayVector,
     frame: &MovementFrame<'_>,
-    body: &mut dyn FnMut(Pose) -> Radius,
+    body: &mut impl FnMut(Pose) -> Radius,
 ) {
     if let Some(attempt) = vector.attempted_x {
         let mut room = vector.room();
         room.enemies.clear();
         let unclipped = ordinary_cut(&mut vector.before.samus(), frame, body, &room);
         let direction = if attempt.value().is_negative() {
-            Direction::Left
+            Heading::Left
         } else {
-            Direction::Right
+            Heading::Right
         };
         assert_eq!(
             unclipped.travelled[direction],
@@ -4229,7 +4229,7 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
     let empty = room(&toml::from_str("").unwrap());
     let outcome = ordinary_cut(&mut seated, &frame, &mut body, &empty);
     assert_eq!(
-        outcome.travelled[Direction::Down],
+        outcome.travelled[Heading::Down],
         TravelDistance(Wrapping(0x0001_0000))
     );
     assert_eq!(seated.position.y, vector.after.y + Wrapping(0x0001_0000));
@@ -4487,7 +4487,7 @@ impl HistoryTurn {
             .map(|travel| TravelDistance(travel.value()));
         if let Some(downward) = down {
             assert_eq!(
-                out.travelled[Direction::Down],
+                out.travelled[Heading::Down],
                 downward,
                 "{name}: down travel"
             );

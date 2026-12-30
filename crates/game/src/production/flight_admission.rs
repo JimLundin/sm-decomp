@@ -136,7 +136,7 @@ pub enum AdvanceFault {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Cut {
-    pub work: Option<flight::WorkStart>,
+    pub work: session::modes::WorkStart,
     pub end: scenes::menu::FrameEnd,
     pub load: flow::modes::MusicLoadTiming,
 }

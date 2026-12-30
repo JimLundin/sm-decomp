@@ -1,8 +1,6 @@
 use enum_map::EnumMap;
 use types::{Fixed, Heading, ZERO};
 
-pub type Direction = Heading;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct TravelDistance(pub Fixed);
 
@@ -10,7 +8,7 @@ impl TravelDistance {
     pub const ZERO: Self = Self(ZERO);
 }
 
-pub type DirectionalTravels = EnumMap<Direction, TravelDistance>;
+pub type DirectionalTravels = EnumMap<Heading, TravelDistance>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TravelKind {
@@ -44,7 +42,7 @@ impl TravelledDistances {
         self.travels = DirectionalTravels::default();
     }
 
-    pub fn record(&mut self, kind: TravelKind, direction: Direction, accepted: TravelDistance) {
+    pub fn record(&mut self, kind: TravelKind, direction: Heading, accepted: TravelDistance) {
         if matches!(kind, TravelKind::Walk | TravelKind::Vertical) {
             self.travels = self
                 .travels
@@ -54,9 +52,9 @@ impl TravelledDistances {
 }
 
 fn recorded(
-    each: Direction,
+    each: Heading,
     travel: TravelDistance,
-    direction: Direction,
+    direction: Heading,
     accepted: TravelDistance,
 ) -> TravelDistance {
     if each == direction { accepted } else { travel }

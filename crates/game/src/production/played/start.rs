@@ -124,7 +124,7 @@ fn calm_station(placed: actors::PopulationPlacement) -> super::station::State {
     super::station::State {
         actors: placed.actors,
         supplementary: placed.supplementary,
-        pad_and_cover: crate::production::shaft::GONE,
+        pad_cover: crate::production::shaft::GONE,
         escape_shaft: None,
         stage: actors::population::stage::Stage::Calm,
     }

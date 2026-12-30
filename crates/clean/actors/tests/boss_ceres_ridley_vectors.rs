@@ -105,7 +105,7 @@ use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{OverlayTurn, place_shaft_overlay};
 use actors::shaft::pad::wait::PadWait;
 use actors::shaft::pad::{
-    Cover, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure, PadProgram,
+    Cover, PadAndCover, PadCoverFigures, PadCoverStep, PadFigure, PadProgram,
 };
 use actors::slots::Slot;
 use actors::vent::VentTurn;
@@ -920,7 +920,7 @@ const fn pad_figure_row(figure: PadFigure) -> PadFigureRow {
     }
 }
 
-fn drawn_row(figures: PadAndCoverFigures) -> DrawnRow {
+fn drawn_row(figures: PadCoverFigures) -> DrawnRow {
     DrawnRow {
         pad: figures.pad.map(pad_figure_row),
         cover: figures.cover.map(point_row),
@@ -936,7 +936,7 @@ fn restore_elevator(vector: &Vector, program: &PadProgram) -> PadAndCover {
     }
 }
 
-fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
+fn pad_step(vector: &Vector, program: &PadProgram) -> PadCoverStep {
     let rules = rules(&vector.rules);
     if matches!(vector.placing, Some(PlacementVisit::Place)) {
         assert_eq!(vector.pad, None, "a placing names no saved pad");
@@ -969,7 +969,7 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     );
     let program = pad_fixture::reference();
     let step = pad_step(vector, &program);
-    let state = step.pad_and_cover;
+    let state = step.pad_cover;
     let Wrapping(her_y) = step.her_y.pixel();
     let actual = ShaftAfter {
         her_y,

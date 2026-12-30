@@ -269,10 +269,10 @@ pub(crate) fn played_observations(
     let appearance = appearance::actual(&state.samus.appearance, content)?;
     let playing = playing_observation(state.samus.figure)?;
     let travels = [
-        player::movement::Direction::Left,
-        player::movement::Direction::Right,
-        player::movement::Direction::Up,
-        player::movement::Direction::Down,
+        types::Heading::Left,
+        types::Heading::Right,
+        types::Heading::Up,
+        types::Heading::Down,
     ]
     .map(|direction| travel_observation(movement, direction));
     Ok(carried
@@ -286,7 +286,7 @@ pub(crate) fn played_observations(
 
 fn travel_observation(
     outcome: Option<&player::movement::Outcome>,
-    direction: player::movement::Direction,
+    direction: types::Heading,
 ) -> Observation {
     Observation::quantity(
         movement::travel_field(direction),
@@ -294,10 +294,7 @@ fn travel_observation(
     )
 }
 
-fn travelled(
-    outcome: Option<&player::movement::Outcome>,
-    direction: player::movement::Direction,
-) -> i64 {
+fn travelled(outcome: Option<&player::movement::Outcome>, direction: types::Heading) -> i64 {
     let Some(observed) = outcome else {
         return 0;
     };

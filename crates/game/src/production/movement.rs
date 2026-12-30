@@ -27,7 +27,7 @@ impl MovementInputs {
     #[must_use]
     pub fn frame(
         self,
-        cannon_heading: &dyn Fn(Pose) -> Option<FiringDirection>,
+        cannon_heading: &impl Fn(Pose) -> Option<FiringDirection>,
     ) -> player::movement::MovementFrame<'_> {
         player::movement::MovementFrame {
             sprite_before_movement: self.sprite_before_movement,
@@ -105,7 +105,7 @@ struct Surroundings<'a> {
 fn step(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
-    body: &mut dyn FnMut(Pose) -> Radius,
+    body: &mut impl FnMut(Pose) -> Radius,
     Surroundings { world, rules }: Surroundings<'_>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>> {
     let moves = samus.moves(player::movement::MovementTurn::new(

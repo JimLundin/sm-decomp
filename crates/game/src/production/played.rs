@@ -493,7 +493,7 @@ impl State {
 
         let jump = JumpButton::of(work.turn.inputs.held);
         self.samus.played(selected.movement, &her, jump);
-        self.station.cover(selected.pad_and_cover);
+        self.station.cover(selected.pad_cover);
         self.camera = camera;
         self.passage.doors = parts.doors;
         self.palette = parts.scene.palettes;
@@ -552,7 +552,7 @@ impl State {
         let candidate = frame::OrdinaryCandidate {
             movement: player.report.samus,
             player,
-            pad_and_cover: self.station.pad_and_cover,
+            pad_cover: self.station.pad_cover,
             enemies,
             health,
             palette,
@@ -640,7 +640,7 @@ impl State {
         let rules = work.rules;
         let admission = play::RoomPlayerAdmission {
             lock: self.elevator_lock().room_lock(),
-            pad: self.station.pad_and_cover.pad_hold(),
+            pad: self.station.pad_cover.pad_hold(),
         };
         let turn = admission
             .running_cut(
@@ -733,7 +733,7 @@ impl State {
         );
         let PassageDraw {
             drawn,
-            pad: pad_and_cover,
+            pad: pad_cover,
             hud: out_of_play,
         } = self.passage_samples(&work, visit, &exports);
         let frame::RoomTurnFrame {
@@ -768,7 +768,7 @@ impl State {
             actors: sounds,
         })?;
         self.sender = effects.sender.into_state();
-        self.station.cover(pad_and_cover);
+        self.station.cover(pad_cover);
         self.samus.drawn_in_passage(&drawn);
         let taken = self.present_passage(PassagePresentation {
             room_video,

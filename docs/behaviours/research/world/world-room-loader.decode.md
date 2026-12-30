@@ -239,7 +239,7 @@ spec has no such type: the population's giving clears the old room's actors, all
   (`crates/data/src/assets/world/doorways.rs`) holds every doorway of the rooms imported; one leads
   into the Ceres elevator room, "Falling Tile Room to Ceres Elevator Room" (header `$83:AB58`), and
   the importer's test `each_doorway_names_the_rule_its_door_code_runs`
-  (`crates/import/src/world/tests.rs`) asserts it alone runs `DoorRule::ToCeresElevatorShaft` (door
+  (`crates/import/src/world/tests.rs`) asserts it alone runs `DoorRule::ToCeresShaft` (door
   code `$E4E0`, `crates/import/src/world.rs` `DOOR_RULES`). Mounted vents: parameter 4 and 5 vents
   (`ShaftLeft`, `ShaftRight` in `crates/import/src/actors.rs`) are placed in the passage from the
   falling tile room into the elevator room (boss-ceres-ridley's decode, Drawing the shaft's mounted

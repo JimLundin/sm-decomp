@@ -163,7 +163,7 @@ fn building(doorway: DoorwayId, pending_draws: u16) -> Doors {
             },
             speed: None,
             spawn: None,
-            escape_route: EscapeRoute::FallingTilesToElevator,
+            escape_route: EscapeRoute::FallingTiles,
         }),
         slide_frames: 0,
         contents: ContentsProgress::Population,

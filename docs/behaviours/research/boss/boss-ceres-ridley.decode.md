@@ -2952,7 +2952,7 @@ uses the camera and projectile position. For the admitted pad windows, quake is
 zero and the origin and pieces are on screen. Compare the observed pad/cover
 start slot at `$0590`, all four low bytes and the two packed high settings for
 each authored piece in prepared WRAM `$0370..058F` and physical OAM. These
-buffers witness native content. The existing clean `PadAndCoverStep::figures`
+buffers witness native content. The existing clean `PadCoverStep::figures`
 is the scope's figure receipt. The played display currently does not append
 it, which is recorded in the gap notes.
 

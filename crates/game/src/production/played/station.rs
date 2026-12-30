@@ -133,7 +133,7 @@ impl Report {
 pub struct State {
     pub actors: StationActors,
     pub supplementary: actors::SupplementaryActors,
-    pub pad_and_cover: PadAndCover,
+    pub pad_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
     pub stage: Stage,
 }
@@ -385,7 +385,7 @@ impl State {
     }
 
     pub(super) const fn cover(&mut self, cover: PadAndCover) {
-        self.pad_and_cover = cover;
+        self.pad_cover = cover;
     }
 
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {

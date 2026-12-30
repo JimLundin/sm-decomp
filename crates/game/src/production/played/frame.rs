@@ -173,7 +173,7 @@ impl play::RoomWork for RoomWork<'_> {
 pub(super) struct OrdinaryCandidate {
     pub player: samus::RoomTurn,
     pub movement: Samus,
-    pub pad_and_cover: PadAndCover,
+    pub pad_cover: PadAndCover,
     pub enemies: station::Enemies,
     pub health: PlayedFrame,
     pub palette: Palettes,
@@ -211,7 +211,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_> {
     type Refusal = Fault;
 
     fn pad(&mut self, candidate: &mut OrdinaryCandidate) {
-        candidate.pad_and_cover = self.state.station.pad(
+        candidate.pad_cover = self.state.station.pad(
             &mut candidate.movement,
             &self.rules.ceres,
             &self.content.pad_program,
@@ -359,7 +359,7 @@ impl play::PassageRoom for PassageReceivers<'_> {
     }
 
     fn pad(&mut self, moved: &mut Samus, report: &Report) -> PadAndCover {
-        play::passage_pad(report, self.state.station.pad_and_cover, |_| {
+        play::passage_pad(report, self.state.station.pad_cover, |_| {
             self.state.station.pad(moved, &self.ceres, self.pad_program)
         })
     }

@@ -2,10 +2,10 @@ use super::{
     compare::Observation, data_failure, index::NativeProjection, native_search::Coordinates,
     result::Outcome,
 };
-use player::movement::Direction;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use types::Heading;
 
 const REACHED: &str = "movement.reached.complete";
 const INSIDE: &str = "movement.inside";
@@ -77,10 +77,10 @@ const fn way(value: types::Way) -> Way {
     match value {
         types::Way::Look => Way::Look,
         types::Way::Move(direction) => match direction {
-            Direction::Down => Way::Down,
-            Direction::Left => Way::Left,
-            Direction::Right => Way::Right,
-            Direction::Up => Way::Up,
+            Heading::Down => Way::Down,
+            Heading::Left => Way::Left,
+            Heading::Right => Way::Right,
+            Heading::Up => Way::Up,
         },
     }
 }

@@ -367,7 +367,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         (Wrapping(0x80), Wrapping(0))
     );
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
-    assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
+    assert_eq!(arriving.station.pad_cover.pad_hold(), PadHold::Holding);
     shows_suit_colours(&arriving);
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(arriving.arrival.arrival.brightness, DARK);
@@ -396,11 +396,11 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
         )
     };
     let _ = step(&mut arriving, &passing).unwrap();
-    assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
+    assert_eq!(arriving.station.pad_cover.pad_hold(), PadHold::Holding);
     let created = arriving.samus.movement.pose;
     let not_yet = with_readiness(Readiness::NotYet);
     let mut held = 1;
-    while arriving.station.pad_and_cover.is_holding_her() {
+    while arriving.station.pad_cover.is_holding_her() {
         assert_ne!(held, 600, "the pad lets her go");
         let _ = step(&mut arriving, &not_yet).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");

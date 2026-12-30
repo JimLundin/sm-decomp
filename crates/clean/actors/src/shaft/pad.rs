@@ -174,12 +174,12 @@ pub struct PadAndCover {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PadAndCoverFigures {
+pub struct PadCoverFigures {
     pub pad: Option<PadFigure>,
     pub cover: Option<Pair<Px>>,
 }
 
-impl PadAndCoverFigures {
+impl PadCoverFigures {
     const NONE: Self = Self {
         pad: None,
         cover: None,
@@ -187,27 +187,27 @@ impl PadAndCoverFigures {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PadAndCoverStep {
-    pub pad_and_cover: PadAndCover,
+pub struct PadCoverStep {
+    pub pad_cover: PadAndCover,
     pub her_y: Fixed,
-    pub figures: PadAndCoverFigures,
+    pub figures: PadCoverFigures,
 }
 
 impl PadAndCover {
     #[must_use]
-    pub fn arrival(her: Pair<Px>, rules: &Rules) -> PadAndCoverStep {
-        PadAndCoverStep {
-            pad_and_cover: Self {
+    pub fn arrival(her: Pair<Px>, rules: &Rules) -> PadCoverStep {
+        PadCoverStep {
+            pad_cover: Self {
                 pad: Some(Pad::place(her, rules.pad_wait)),
                 cover: Some(Cover::place(her)),
             },
             her_y: types::px(her.y),
-            figures: PadAndCoverFigures::NONE,
+            figures: PadCoverFigures::NONE,
         }
     }
 
     #[must_use]
-    pub fn run(self, her_height: Fixed, rules: &Rules, program: &PadProgram) -> PadAndCoverStep {
+    pub fn run(self, her_height: Fixed, rules: &Rules, program: &PadProgram) -> PadCoverStep {
         let starting_y = her_height.pixel();
         let PadRun {
             pad: carried_pad,
@@ -223,10 +223,10 @@ impl PadAndCover {
             pad: carried_pad.map(|pad| pad.advance_picture(program)),
             cover: self.cover.and_then(|cover| cover.run(her_y, rules.floor)),
         };
-        PadAndCoverStep {
-            pad_and_cover: next_state,
+        PadCoverStep {
+            pad_cover: next_state,
             her_y: types::fixed(her_y, her_height.sub()),
-            figures: PadAndCoverFigures {
+            figures: PadCoverFigures {
                 pad: next_state.pad.and_then(|pad| pad.figure(program)),
                 cover: next_state.cover.map(|cover| cover.position),
             },

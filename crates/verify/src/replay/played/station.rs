@@ -76,7 +76,7 @@ pub(crate) fn seed(
     Ok(played::station::State {
         supplementary: actors::SupplementaryActors::empty(),
         actors,
-        pad_and_cover: shaft::pad_and_cover(wram, &content.pad_program)?,
+        pad_cover: shaft::pad_cover(wram, &content.pad_program)?,
         escape_shaft: None,
         stage,
     })

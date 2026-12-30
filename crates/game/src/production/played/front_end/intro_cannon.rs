@@ -1,8 +1,9 @@
 use super::super::{intro::Fault, intro_missiles, intro_rooms};
-use player::movement::{Direction, DirectionalTravels, TravelDistance};
+use player::movement::{DirectionalTravels, TravelDistance};
 use player::pose::Action;
 use projectiles::{ShootButton, ShootPress};
 use std::num::Wrapping;
+use types::Heading;
 use types::save_files::Binding;
 use types::supplies::Stock;
 use types::weapons::FiringDirection;
@@ -97,10 +98,10 @@ impl Cannon {
     fn inheritance(&self) -> projectiles::Inheritance {
         let travel = |direction| distance(self.travels[direction]);
         projectiles::Inheritance {
-            left: travel(Direction::Left),
-            right: travel(Direction::Right),
-            up: travel(Direction::Up),
-            down: travel(Direction::Down),
+            left: travel(Heading::Left),
+            right: travel(Heading::Right),
+            up: travel(Heading::Up),
+            down: travel(Heading::Down),
             camera_vertical_fraction: projectiles::PixelFraction(0),
         }
     }

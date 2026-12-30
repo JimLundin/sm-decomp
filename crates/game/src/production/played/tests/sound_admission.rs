@@ -144,7 +144,7 @@ fn sound_start(start: SoundStart) -> State {
                     },
                     &rules().ceres,
                 )
-                .pad_and_cover,
+                .pad_cover,
             );
             room.hold_whole_energy(types::WholeEnergy::new(29).unwrap());
         }

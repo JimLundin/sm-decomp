@@ -269,7 +269,7 @@ fn passage_cut(lines_end: rooms::doors::PassageLineEffects) -> Report {
 
 fn view_after(setup: Setup, view: RoomView) -> Option<RoomView> {
     match setup {
-        Setup::ShaftView => Some(after_door_setup(view, DoorRule::ToCeresElevatorShaft)),
+        Setup::ShaftView => Some(after_door_setup(view, DoorRule::ToCeresShaft)),
         Setup::LinesEnd => Some(after_passage_cut(
             view,
             &passage_cut(rooms::doors::PassageLineEffects::End),
@@ -280,7 +280,7 @@ fn view_after(setup: Setup, view: RoomView) -> Option<RoomView> {
         )),
         Setup::StartLinesEnd => Some(split_ended(view)),
         Setup::RoomLoaded => Some(affine_off(view)),
-        Setup::ShaftExit => Some(after_door_setup(view, DoorRule::FromCeresElevatorShaft)),
+        Setup::ShaftExit => Some(after_door_setup(view, DoorRule::FromCeresShaft)),
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => None,
     }
 }
@@ -468,10 +468,7 @@ struct ShaftObservation {
 }
 
 fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
-    let updated_view = after_door_setup(
-        affine_off(split_ended(view)),
-        DoorRule::ToCeresElevatorShaft,
-    );
+    let updated_view = after_door_setup(affine_off(split_ended(view)), DoorRule::ToCeresShaft);
     let setup = start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, grid);
     let sealed = match setup {
         Some(RoomSetup::Sealed(placement)) => Some(placement),
@@ -504,7 +501,7 @@ impl ShaftObservation {
                 ..self
             }),
             "R-exit-built" => Some(Self {
-                view: after_door_setup(affine_off(self.view), DoorRule::FromCeresElevatorShaft),
+                view: after_door_setup(affine_off(self.view), DoorRule::FromCeresShaft),
                 ..self
             }),
             "R-exit-setup" => Some(self),

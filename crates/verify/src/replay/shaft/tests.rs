@@ -1,7 +1,7 @@
 use super::{
     AlternatingLook, COVER, ElevatorAtStart, FIRST_LOOK, Frames, HELD_HANDLER, HOLD, ID,
     INSTRUCTION, PAD, PadProgram, PadWait, SAMUS_STATE_HANDLER, SECOND_LOOK, SPRITEMAP, TIMER,
-    Wrapping, X, Y, actual, expected, pad_and_cover,
+    Wrapping, X, Y, actual, expected, pad_cover,
 };
 use crate::replay::result::Outcome;
 use actors::shaft::pad::PadFrame;
@@ -55,12 +55,12 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     let held_state = unsupported("her lock without the Ceres pad, or the pad without her lock");
     let pad_cursor = unsupported("Ceres pad's imported picture");
     assert_eq!(
-        pad_and_cover(&wram, &program).err(),
+        pad_cover(&wram, &program).err(),
         Some(held_state.clone()),
         "the pad without her lock"
     );
     write(&mut wram, SAMUS_STATE_HANDLER, HELD_HANDLER);
-    let read = pad_and_cover(&wram, &program).unwrap();
+    let read = pad_cover(&wram, &program).unwrap();
     let pad = read.pad.unwrap();
     assert_eq!(pad.wait, PadWait::new(29).unwrap());
     assert_eq!(pad.position.y, Wrapping(28));
@@ -71,17 +71,14 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
         expected(&wram, ElevatorAtStart::Unlocked).unwrap()
     );
     write(&mut wram, HOLD + 0x22, 4);
-    assert_eq!(
-        pad_and_cover(&wram, &program).err(),
-        Some(pad_cursor.clone())
-    );
+    assert_eq!(pad_cover(&wram, &program).err(), Some(pad_cursor.clone()));
     write(&mut wram, HOLD + 0x22, 2);
     write(&mut wram, SPRITEMAP + 0x22, FIRST_LOOK);
-    assert_eq!(pad_and_cover(&wram, &program).err(), Some(pad_cursor));
+    assert_eq!(pad_cover(&wram, &program).err(), Some(pad_cursor));
     assert_eq!(read.cover.unwrap().position.y, Wrapping(97));
     write(&mut wram, ID + 0x22, 0);
     assert_eq!(
-        pad_and_cover(&wram, &program).err(),
+        pad_cover(&wram, &program).err(),
         Some(held_state),
         "her lock without the pad"
     );
@@ -103,7 +100,7 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
         hold: Frames::of::<3>(),
     };
     let program = PadProgram::new(show, Vec::from([show]));
-    let held = pad_and_cover(&wram, &program).unwrap();
+    let held = pad_cover(&wram, &program).unwrap();
     let observed = actual(&held, &program).unwrap();
     assert_eq!(
         observed,

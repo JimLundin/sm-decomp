@@ -229,7 +229,7 @@ impl Shaft {
         assert_eq!(row.her_y, None);
         let step = PadAndCover::arrival(point(arrival), rules);
         assert_eq!(drawn_row(step.figures), DrawnRow::default());
-        self.assembly = step.pad_and_cover;
+        self.assembly = step.pad_cover;
         self.her_y = step.her_y;
     }
 
@@ -246,7 +246,7 @@ impl Shaft {
 
     fn run(&mut self, rules: &Rules, program: &PadProgram) -> DrawnRow {
         let step = self.assembly.run(self.her_y, rules, program);
-        self.assembly = step.pad_and_cover;
+        self.assembly = step.pad_cover;
         self.her_y = step.her_y;
         drawn_row(step.figures)
     }

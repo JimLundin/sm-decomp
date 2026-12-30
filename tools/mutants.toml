@@ -1036,14 +1036,14 @@ responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''        let PassageDraw {
             drawn,
-            pad: pad_and_cover,
+            pad: pad_cover,
             hud: out_of_play,
         } = self.passage_samples(&work, visit, &exports);'''
 after = '''        let intended_position = exports.scene.her;
         exports.scene.her = self.samus.movement.position;
         let PassageDraw {
             drawn,
-            pad: pad_and_cover,
+            pad: pad_cover,
             hud: out_of_play,
         } = self.passage_samples(&work, visit, &exports);
         exports.scene.her = intended_position;'''
@@ -3122,10 +3122,10 @@ rule = "boss-ceres-ridley/PadFlickers"
 responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
 before = '''        samus.place_at_height(step.her_y);
-        step.pad_and_cover'''
+        step.pad_cover'''
 after = '''        samus.place_at_height(step.her_y);
-        let mut carried = step.pad_and_cover;
-        if let (Some(previous), Some(next)) = (self.pad_and_cover.pad, &mut carried.pad) {
+        let mut carried = step.pad_cover;
+        if let (Some(previous), Some(next)) = (self.pad_cover.pad, &mut carried.pad) {
             next.cursor = previous.cursor;
         }
         carried'''

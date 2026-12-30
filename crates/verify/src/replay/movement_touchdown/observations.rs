@@ -3,7 +3,7 @@ use player::appearance::{Figure, TouchdownGraphics};
 use player::movement::Samus;
 
 use super::Outputs;
-use player::movement::{Direction, FloorResponseKind};
+use player::movement::FloorResponseKind;
 use player::movement::{TravelDistance, VerticalSpeed};
 use player::pose::Action;
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,7 @@ use sound::{CueAllowance, CueId, SenderProgress, SoundGroup};
 use std::collections::VecDeque;
 use std::num::Wrapping;
 use types::Fixed;
+use types::Heading;
 
 fn fixed_fp16(Wrapping(raw): Fixed) -> i64 {
     i64::from(raw)
@@ -289,7 +290,7 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
-        &[travelled_fp16(movement.travelled[Direction::Down])],
+        &[travelled_fp16(movement.travelled[Heading::Down])],
     ));
     fields.push(PositionEvidence::from_position(movement.position_after_moves).before_fit());
     let response = movement.floor_response.map(|response| FloorEvidence {

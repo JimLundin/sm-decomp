@@ -37,7 +37,7 @@ fn setting_off() -> Doors {
             },
             speed: None,
             spawn: None,
-            escape_route: EscapeRoute::FallingTilesToElevator,
+            escape_route: EscapeRoute::FallingTiles,
         }),
         slide_frames: 0,
         contents: ContentsProgress::BeforeSet,

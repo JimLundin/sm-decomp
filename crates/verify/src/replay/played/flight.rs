@@ -464,9 +464,9 @@ impl Flying {
         rows.admit(BORROWED, MASKED);
         let input = flight_admission::Cut {
             work: if super::is_finished(&self.previous) {
-                Some(flight::WorkStart)
+                session::modes::WorkStart::Began
             } else {
-                None
+                session::modes::WorkStart::Continues
             },
             end: super::screens::frame_end(current, self.controller),
             load: self.timing.load(&row, local),

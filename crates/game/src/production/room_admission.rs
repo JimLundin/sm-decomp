@@ -727,10 +727,7 @@ fn station_admitted(
         || !actors.can_restore_vents(&content.vent_content.programs)
         || !actors.is_overlay_admitted(&content.overlay_program)
         || !actors.has_restorable_ridley(&content.ridley)
-        || !state
-            .station
-            .pad_and_cover
-            .is_admitted_by(&content.pad_program)
+        || !state.station.pad_cover.is_admitted_by(&content.pad_program)
     {
         Err(AdmissionFault::Played(played::Fault::Actor(
             ActorFault::STATION_STATE,

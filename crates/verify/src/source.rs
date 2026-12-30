@@ -1064,14 +1064,14 @@ pub const SAMUS_BOUNCE_STATE: WramWord = WramWord {
 };
 
 pub struct DirectionalTravelWords {
-    pub direction: player::movement::Direction,
+    pub direction: types::Heading,
     pub whole: WramWord,
     pub fraction: WramWord,
 }
 
 pub const SAMUS_DIRECTIONAL_TRAVEL: [DirectionalTravelWords; 4] = [
     DirectionalTravelWords {
-        direction: player::movement::Direction::Left,
+        direction: types::Heading::Left,
         whole: WramWord {
             name: "SAMUS_LEFT_TRAVEL",
             offset: 0x0DAA,
@@ -1082,7 +1082,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [DirectionalTravelWords; 4] = [
         },
     },
     DirectionalTravelWords {
-        direction: player::movement::Direction::Right,
+        direction: types::Heading::Right,
         whole: WramWord {
             name: "SAMUS_RIGHT_TRAVEL",
             offset: 0x0DAE,
@@ -1093,7 +1093,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [DirectionalTravelWords; 4] = [
         },
     },
     DirectionalTravelWords {
-        direction: player::movement::Direction::Up,
+        direction: types::Heading::Up,
         whole: WramWord {
             name: "SAMUS_UP_TRAVEL",
             offset: 0x0DB2,
@@ -1104,7 +1104,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [DirectionalTravelWords; 4] = [
         },
     },
     DirectionalTravelWords {
-        direction: player::movement::Direction::Down,
+        direction: types::Heading::Down,
         whole: WramWord {
             name: "SAMUS_DOWN_TRAVEL",
             offset: 0x0DB6,

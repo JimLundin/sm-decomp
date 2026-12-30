@@ -219,14 +219,14 @@ pub fn advance<T: Copy + Eq>(
     rows: &[TimelineRow<T>],
     state: TimelineState,
     opportunity: TimelineOpportunity<'_, T>,
-    mut phase: impl FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress,
+    phase: impl FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress,
 ) -> TimelineReport<T> {
     let mut walk = TimelineTurn {
         rows,
         start: state.position,
         display: state.display,
         opportunity,
-        phase: &mut phase,
+        phase,
         music: Vec::new(),
         hand_on: None,
     };
@@ -238,17 +238,19 @@ pub fn advance<T: Copy + Eq>(
     }
 }
 
-struct TimelineTurn<'a, T> {
+struct TimelineTurn<'a, T, P> {
     rows: &'a [TimelineRow<T>],
     start: Cursor,
     display: TimelineLight,
     opportunity: TimelineOpportunity<'a, T>,
-    phase: &'a mut dyn FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress,
+    phase: P,
     music: Vec<MusicRequest>,
     hand_on: Option<T>,
 }
 
-impl<T: Copy + Eq> TimelineTurn<'_, T> {
+impl<T: Copy + Eq, P: FnMut(T, &mut TimelineLight) -> TimelinePhaseProgress>
+    TimelineTurn<'_, T, P>
+{
     fn advance(&mut self) -> TimelinePosition<T> {
         let Some(row) = self.current_row() else {
             return TimelinePosition::Exhausted;

@@ -99,7 +99,7 @@ The station's actor work still owns turns and replacement.
 Its supplied picture rows use
 [`types::program::clip::Clip`](../world/world-blocks.md#thescriptsrun).
 The [arrival](../screens/screens-arrival.md) places the pad and floor cover. The arrival's
-fade-in and later room work supply the existing projectile opportunities. `PadAndCoverStep`
+fade-in and later room work supply the existing projectile opportunities. `PadCoverStep`
 reports the
 `types::Fixed` height and the `PadFigure` at its resulting position. Pad presence
 gives `play::PadHold` for the player's next opportunity. The same actor keeps
@@ -718,8 +718,8 @@ the last two.
 | Output | Type | Read by |
 | --- | --- | --- |
 | she is held | pad presence, read as `play::PadHold` | samus-movement and samus-appearance (§5) |
-| her height | `types::Fixed` y in `PadAndCoverStep::her_y`, with its fraction carried through the pad turn | samus-movement, the view and the HUD that turn |
-| the pad's and the cover's figures and positions | `PadAndCoverStep::figures`, with the pad's optional `PadFigure` and the cover's optional position. Neither is drawn on placement. The pad's held look is available from its current row | drawing (C1) |
+| her height | `types::Fixed` y in `PadCoverStep::her_y`, with its fraction carried through the pad turn | samus-movement, the view and the HUD that turn |
+| the pad's and the cover's figures and positions | `PadCoverStep::figures`, with the pad's optional `PadFigure` and the cover's optional position. Neither is drawn on placement. The pad's held look is available from its current row | drawing (C1) |
 | the beacon's step | 0 to 7, or none (`BeaconCycles`) | output: the screen's colours take the step's colour set (the renderer); none leaves them as they are |
 | the platform's look | `PlatformLook`, or none (`PlatformTurns`) | output: the planes (E4); none leaves the picture as it is |
 

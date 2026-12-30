@@ -127,7 +127,7 @@ pub fn run_row_with(
     rom: &[u8],
     sources: &Sources,
     observing: &Observe<'_>,
-    observe: &mut dyn FnMut(&FrameRecord) -> Result<(), String>,
+    observe: &mut impl FnMut(&FrameRecord) -> Result<(), String>,
 ) -> Result<RowRun, RowError> {
     let start = match &sources.seed {
         Some(seed) => Start::State(seed.state.clone()),

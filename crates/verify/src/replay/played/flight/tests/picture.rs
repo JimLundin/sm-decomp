@@ -1,7 +1,7 @@
 use crate::replay::departure::ReceivingCut;
 use crate::replay::played;
 use crate::replay::result::Outcome;
-use game::production::{flight_admission, played::flight};
+use game::production::flight_admission;
 use oracle_record::{FrameRecord, PpuRegisters};
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
@@ -49,11 +49,11 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
     }
 }
 
-const fn work_start(previous: &FrameRecord) -> Option<flight::WorkStart> {
+const fn work_start(previous: &FrameRecord) -> session::modes::WorkStart {
     if played::is_finished(previous) {
-        Some(flight::WorkStart)
+        session::modes::WorkStart::Began
     } else {
-        None
+        session::modes::WorkStart::Continues
     }
 }
 

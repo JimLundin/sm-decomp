@@ -198,7 +198,7 @@ fn falling_into(room: State, shape: &ScrollRoom) -> State {
     let samus = falling_at(&room, her);
     let loaded_station = room.station;
     let station = super::super::station::State {
-        pad_and_cover: crate::production::shaft::GONE,
+        pad_cover: crate::production::shaft::GONE,
         ..loaded_station
     };
     let view = ViewPosition(at(0, shape.view_top));
@@ -316,12 +316,12 @@ fn held_on_pad(snapshot: RoomSnapshot, entry: &RoomAdmission) -> RoomSnapshot {
         },
         &entry.rules().ceres,
     )
-    .pad_and_cover;
+    .pad_cover;
     let station = room.station;
     RoomSnapshot {
         room: State {
             station: crate::production::played::station::State {
-                pad_and_cover: arrival,
+                pad_cover: arrival,
                 ..station
             },
             ..room
