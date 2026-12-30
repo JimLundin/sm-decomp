@@ -232,11 +232,11 @@ fn publish_update(
     input: &super::intro_cannon::PreparedInput,
     missiles: &intro_missiles::Content,
 ) -> Result<Vec<projectiles::MissileCandidate>, Fault> {
-    let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-    let prepared = input.update(&owners.room.actor, *stock, missiles)?;
+    let stock = owners.entry.supplies.ammunition[Ammo::Missiles];
+    let prepared = input.update(&owners.room.actor, stock, missiles)?;
     owners
         .cannon
-        .publish(&mut owners.room.actor, stock, prepared)
+        .publish(&mut owners.room.actor, &mut owners.entry.supplies, prepared)
 }
 
 fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {

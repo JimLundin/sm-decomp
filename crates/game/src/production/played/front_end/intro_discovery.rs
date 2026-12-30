@@ -283,11 +283,11 @@ fn fire_recorded(
     missiles: &intro_missiles::Content,
 ) -> Result<(), Fault> {
     let input = owners.cannon.inputs(&owners.room.actor, fire, missiles)?;
-    let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-    let prepared = input.update(&owners.room.actor, *stock, missiles)?;
+    let stock = owners.entry.supplies.ammunition[Ammo::Missiles];
+    let prepared = input.update(&owners.room.actor, stock, missiles)?;
     let _ = owners
         .cannon
-        .publish(&mut owners.room.actor, stock, prepared)?;
+        .publish(&mut owners.room.actor, &mut owners.entry.supplies, prepared)?;
     Ok(())
 }
 
@@ -323,16 +323,17 @@ fn release(
         owners.stock_at_start(turn.motion.items),
     );
     actor.samus.apply_item_controls(item_controls);
-    let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
     let prepared = input.continue_release(
         spaced,
         Launcher {
             actor: &actor,
-            stock: *stock,
+            stock: owners.entry.supplies.ammunition[Ammo::Missiles],
         },
         &turn.actors.missiles,
     )?;
-    let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
+    let _ = owners
+        .cannon
+        .publish(&mut actor, &mut owners.entry.supplies, prepared)?;
     actor.carry.hold_demo(request.pad);
     Ok(actor)
 }
