@@ -5,7 +5,7 @@ lazy from collections.abc import Iterator
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import source_findings
+from sm_tools.core.ci.crate_rules import LEGACY_DETAIL, source_findings
 from sm_tools.shell.interfaces.ci.crate_rules import (
     check_inventory,
     dependencies,
@@ -87,6 +87,22 @@ def lines(text: str, source_name: str) -> Iterator[int]:
             "rule 5 (no raw WRAM slice)",
         ),
         ("pub(super) struct r#Colour;", "Colour"),
+        (
+            '#[serde(rename = "Cells")]\nstruct Room;',
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            'struct Room { #[serde(default, rename = "row")] rows: u8 }',
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            'enum Kind { #[serde(alias = "made")] Constructed }',
+            "legacy name (no serde rename or alias)",
+        ),
+        (
+            'struct Room { #[serde(rename(deserialize = "row"))] rows: u8 }',
+            "legacy name (no serde rename or alias)",
+        ),
     )),
 )
 def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
@@ -110,11 +126,25 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         "let _: [u16; 2] = [0x7e, 0xffff];",
         "fn publish(source: &[u8], wram: Buffer) {}",
         "use render::Colour;\n// struct Colour;\nstruct Colourful;",
+        '#[serde(rename_all = "snake_case", deny_unknown_fields)]\nenum Kind {}',
+        '#[other(rename = "row")]\nstruct Room;',
+        '// #[serde(rename = "row")]\nconst ROW: &str = "#[serde(alias = \\"r\\")]";',
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
     text = rust_text(code)
     assert FrozenList(rules(text)) == FrozenList()
+
+
+def test_legacy_names_say_how_to_fix_them() -> None:
+    code = 'struct Room {\n    #[serde(rename = "row")]\n    rows: u8,\n}'
+    found = source_findings(FrozenOrderedDict(((GAME, code),)))
+    assert FrozenList((issue.line, issue.detail) for issue in found) == (
+        (2, LEGACY_DETAIL),
+    )
+    assert LEGACY_DETAIL.endswith(
+        "fix: rename the data to the Rust name, or drop the field"
+    )
 
 
 def test_rules_keep_to_their_crates() -> None:
@@ -366,7 +396,7 @@ def test_asset_rule_skips_test_files_and_other_crates() -> None:
         Sample(name="bool_flag"),
         "fn sample() { let flags = [true, false]; }",
         "fn sample() { let _: [bool; 4] = ready(); }",
-        '#[serde(rename = "pose", from /* wire */ = r#"Vec<bool>"#)] enum Pose { Hidden }',
+        '#[serde(default, from /* wire */ = r#"Vec<bool>"#)] enum Pose { Hidden }',
         '#[cfg_attr(test, serde(try_from = "core :: primitive :: bool"))] struct Pose;',
         'fn sample() { Observation::encoded("state", &u8::from(detected())); }',
         'fn sample() { compare::Observation::unframed("state", &(detected() as i16)); }',
@@ -386,7 +416,7 @@ def test_named_cases_find_explicit_storage_and_wire_adapters(
 def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:
     code = r"""
         enum Publication { Held, Visible }
-        #[serde(try_from = "u16", rename = "bool")]
+        #[serde(try_from = "u16", expecting = "bool")]
         struct Reading { mask: u16, publication: Publication }
         fn record(value: u16) {
             Observation::encoded("frame", &Publication::Visible);
