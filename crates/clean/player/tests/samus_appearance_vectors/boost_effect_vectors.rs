@@ -27,8 +27,8 @@ const BOOSTING: EffectOffer = EffectOffer::usual(CueId::Boosting);
 
 #[test]
 fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
-    let AppearanceVectors { file, library } = read_file();
-    let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), Vec::from([4]));
+    let AppearanceVectors { mut file, library } = read_file();
+    let clip = running_clip(file.clips.remove("run").unwrap().steps, Vec::from([4]));
     let bank = effect_bank(SoundGroup::Ambient);
     let before = awaiting_silence();
     let expected_after = with_queue(

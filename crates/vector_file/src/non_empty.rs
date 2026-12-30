@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::ListError;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(try_from = "Vec<T>")]
 pub struct NonEmpty<T> {
     first: T,
