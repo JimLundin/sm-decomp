@@ -38,6 +38,13 @@ impl Journey {
         }
     }
 
+    fn moved_to(self, next: Option<File>) -> Self {
+        match next {
+            Some(file) => Self { file, ..self },
+            None => self,
+        }
+    }
+
     fn context(&self) -> Result<Box<Context>, AdmissionFault> {
         Ok(match &self.file {
             File::Opening => self.opening.clone(),
@@ -199,22 +206,16 @@ impl Production {
             Some(run) => self.finish_scene(run, &mut bus),
             None => Ok(None),
         };
-        self.journey = journey;
         match next {
             Ok(file) => {
-                self.move_to(file);
+                self.journey = journey.map(|run| run.moved_to(file));
                 Ok(bus)
             }
             Err(fault) => {
+                self.journey = journey;
                 self.state = previous;
                 Err(fault)
             }
-        }
-    }
-
-    fn move_to(&mut self, next: Option<File>) {
-        if let Some((run, file)) = self.journey.as_mut().zip(next) {
-            run.file = file;
         }
     }
 

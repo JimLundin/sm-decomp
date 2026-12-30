@@ -89,10 +89,7 @@ fn switch_content_look(
 
 impl RoomAdmission {
     pub(super) fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
-        let mut appearance = self.content.appearance.clone();
-        appearance.switch_look(pack)?;
-        self.content.appearance = appearance;
-        Ok(())
+        self.content.appearance.switch_look(pack)
     }
 
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
