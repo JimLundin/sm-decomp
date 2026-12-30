@@ -340,9 +340,7 @@ impl DoorCase {
         let rules = rooms::doors::Rules::default();
         let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
         let Some(id) = expected.doorway else {
-            assert_eq!(expected.passage, Some(PassageOutcome::NoPassage));
-            assert_eq!(start.doors(), &rooms::doors::Doors::Play);
-            return Vec::from([start]);
+            return no_passage(expected, start);
         };
         let through = types::DoorwayId(id);
         assert_eq!(start.doors().doorway(), Some(through), "no passage");
@@ -721,4 +719,10 @@ impl DoorCase {
     pub(crate) fn id(&self) -> &str {
         &self.id
     }
+}
+
+fn no_passage(expected: &Transition, start: rooms::doors::Exports) -> Vec<rooms::doors::Exports> {
+    assert_eq!(expected.passage, Some(PassageOutcome::NoPassage));
+    assert_eq!(start.doors(), &rooms::doors::Doors::Play);
+    Vec::from([start])
 }

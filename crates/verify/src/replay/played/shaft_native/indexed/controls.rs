@@ -11,17 +11,12 @@ use crate::replay::played::{
 use game::state::video::{OamEntry, Video};
 use std::ops::BitOrAssign;
 
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Result<(), Outcome> {
-    const HALL: &str = "chain-any-0010-DF8D";
-    const START: usize = 24;
-    const CUT: u64 = 445;
-    const FIELD: &str = "mounted-vent.published-oam";
+const HALL: &str = "chain-any-0010-DF8D";
+const START: usize = 24;
+const CUT: u64 = 445;
+const FIELD: &str = "mounted-vent.published-oam";
 
-    let fixture = RoomFixture::load()?;
-    let (mut run, mut rows, seed) = fixture.start(HALL, 0)?;
-    play_span(&mut run, &mut rows, seed, 1..=CUT - 1)?;
+fn vent_turn(rows: &mut crate::replay::played::rows::Rows) -> Result<Turn, Outcome> {
     let previous = rows.record(CUT - 1)?;
     let current = rows.record(CUT)?;
     let place = rows.place(CUT)?;
@@ -29,13 +24,22 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         place.borrowed(),
         RowLocation::new("chain-any-0011-DF45", 166)
     );
-    let turn = Turn {
+    Ok(Turn {
         controller: seed_controller(&previous)?,
         previous,
         current,
         cut: CUT,
         place,
-    };
+    })
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start(HALL, 0)?;
+    play_span(&mut run, &mut rows, seed, 1..=CUT - 1)?;
+    let turn = vent_turn(&mut rows)?;
     let prior = run.restore_room(CUT - 1)?;
     let _ = turn.fields(&mut run)?;
     let video = run.view()?.video;
@@ -55,10 +59,7 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         .compare(CUT, FIELD, span.clone())
     };
     let baseline = compare(video)?;
-    let mut mutated = video.clone();
-    let hidden_entry = slot_mut(&mut mutated, hidden);
-    hidden_entry.tile ^= 1;
-    hidden_entry.attributes ^= 0x0e;
+    let mut mutated = hidden_changed(video, hidden);
     let changed = compare(&mutated)?;
     assert!(
         changed.native == baseline.native && changed.held == baseline.held,
@@ -66,15 +67,27 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
     );
 
     slot_mut(&mut mutated, visible).x ^= 1;
-    let difference = Err(Outcome::Difference {
-        cut: CUT,
-        field: FIELD.into(),
-    });
+    let difference = visible_difference();
     assert_eq!(compare(&mutated).map(|_| ()), difference);
 
     let contested = contested_video(video, visible, span.end);
     assert_eq!(compare(&contested).map(|_| ()), difference);
     Ok(())
+}
+
+fn hidden_changed(video: &RoomVideo, hidden: usize) -> RoomVideo {
+    let mut mutated = video.clone();
+    let hidden_entry = slot_mut(&mut mutated, hidden);
+    hidden_entry.tile ^= 1;
+    hidden_entry.attributes ^= 0x0e;
+    mutated
+}
+
+fn visible_difference() -> Result<(), Outcome> {
+    Err(Outcome::Difference {
+        cut: CUT,
+        field: FIELD.into(),
+    })
 }
 
 fn slot_mut(video: &mut RoomVideo, slot: usize) -> &mut OamEntry {

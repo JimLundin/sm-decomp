@@ -106,32 +106,17 @@ pub(crate) fn run(
     let mut replay = crate::replay::played::rows::Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut)?;
-        let append = appends.iter().find(|append| append.cut == cut);
-        let video = &run.view()?.video.video;
-        let held = append
-            .map(|point| HeldPicture::read(video, point.cursor))
-            .transpose()?;
-        let scope = match &held {
-            Some(picture) => picture.scope,
-            None => super::PictureScope::Room,
-        };
-        let checkpoint = match held {
-            Some(_) => Some(run.restore_room(cut)?),
-            None => None,
-        };
-        let fields = scoped_fields(&mut run, scope, turn)?;
-        if let Some(mut saved) = checkpoint {
-            let _rerun = resumed_kept(&mut saved, &run, turn, &fields)?;
-            result.restored(1)?;
-        }
-        if let Some(resumed) = &mut continuation {
-            let _rerun = resumed_kept(resumed, &run, turn, &fields)?;
-        }
+        let held = fight_cut(
+            &mut run,
+            continuation.as_mut(),
+            FightCut { appends, turn, cut },
+            result,
+        )?;
         if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(run.restore_room(cut)?);
         }
-        if let Some(value) = held {
-            record_picture(result, cut, fields, &value.observations)?;
+        if let Some(HeldFields { fields, picture }) = held {
+            record_picture(result, cut, fields, &picture.observations)?;
         }
     }
     match continuation {
@@ -141,6 +126,47 @@ pub(crate) fn run(
         )),
         Some(_) => Ok(()),
     }
+}
+
+struct HeldFields {
+    fields: Vec<Observation>,
+    picture: HeldPicture,
+}
+
+struct FightCut<'a> {
+    appends: &'a [crate::replay::index::DoorAppend; 2],
+    turn: &'a super::rows::Turn,
+    cut: u64,
+}
+
+fn fight_cut(
+    run: &mut super::Run,
+    continuation: Option<&mut super::Run>,
+    FightCut { appends, turn, cut }: FightCut<'_>,
+    result: &mut crate::replay::runner::Receipt,
+) -> Result<Option<HeldFields>, Outcome> {
+    let append = appends.iter().find(|append| append.cut == cut);
+    let video = &run.view()?.video.video;
+    let held = append
+        .map(|point| HeldPicture::read(video, point.cursor))
+        .transpose()?;
+    let scope = match &held {
+        Some(picture) => picture.scope,
+        None => super::PictureScope::Room,
+    };
+    let checkpoint = match held {
+        Some(_) => Some(run.restore_room(cut)?),
+        None => None,
+    };
+    let fields = scoped_fields(run, scope, turn)?;
+    if let Some(mut saved) = checkpoint {
+        let _rerun = resumed_kept(&mut saved, run, turn, &fields)?;
+        result.restored(1)?;
+    }
+    if let Some(resumed) = continuation {
+        let _rerun = resumed_kept(resumed, run, turn, &fields)?;
+    }
+    Ok(held.map(|picture| HeldFields { fields, picture }))
 }
 
 fn scoped_fields(
