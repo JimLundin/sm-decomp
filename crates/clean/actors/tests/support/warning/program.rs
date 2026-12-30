@@ -128,7 +128,7 @@ impl Checkpoint {
     fn advanced<'a>(
         &mut self,
         inputs: WarningInputs,
-        content: &WarningContent<'a, Art>,
+        content: &'a WarningContent<'a, Art>,
     ) -> Frame<'a> {
         let effects = step_warning(&mut self.warning, inputs, content);
         self.apply(&effects.picture);
@@ -279,7 +279,7 @@ impl ProgramVector {
         &self,
         from: u16,
         mut checkpoint: Checkpoint,
-        content: &WarningContent<'a, Art>,
+        content: &'a WarningContent<'a, Art>,
     ) -> Vec<Frame<'a>> {
         (from..=self.end)
             .map(|cut| checkpoint.advanced(self.inputs(cut), content))

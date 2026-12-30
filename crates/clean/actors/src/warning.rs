@@ -81,7 +81,7 @@ pub struct WarningEffects<'a, T> {
     pub activation: Option<EscapeActivation>,
 }
 
-impl<'a, T> WarningEffects<'a, T> {
+impl<T> WarningEffects<'_, T> {
     const fn quiet() -> Self {
         Self {
             picture: WarningPictureUpdates::unchanged(),
@@ -91,37 +91,44 @@ impl<'a, T> WarningEffects<'a, T> {
         }
     }
 
-    fn load_art(&mut self, loaded: usize, content: &WarningContent<'a, T>) -> WarningPhase {
-        let Some(batch) = content.schedule.get(loaded) else {
+    const fn start_escape(&mut self) -> WarningPhase {
+        self.activation = Some(START_ESCAPE);
+        WarningPhase::Escape
+    }
+}
+
+struct WarningStep<'a, T> {
+    content: &'a WarningContent<'a, T>,
+    effects: WarningEffects<'a, T>,
+}
+
+impl<T> WarningStep<'_, T> {
+    fn load_art(&mut self, loaded: usize) -> WarningPhase {
+        let Some(batch) = self.content.schedule.get(loaded) else {
             return WarningPhase::WarningReady;
         };
-        self.picture.art = batch;
-        match WarningArtProgress::new(loaded.saturating_add(1), content.schedule.len()) {
+        self.effects.picture.art = batch;
+        match WarningArtProgress::new(loaded.saturating_add(1), self.content.schedule.len()) {
             Some(progress) => WarningPhase::SettingArt(progress),
             None => {
-                self.picture.words = Some(WarningTextWrite {
+                self.effects.picture.words = Some(WarningTextWrite {
                     palette: WarningPalette::HeadingText,
-                    cells: content.heading,
+                    cells: self.content.heading,
                 });
-                self.music = Some(WARNING_ART);
+                self.effects.music = Some(WARNING_ART);
                 WarningPhase::Heading(HeadingHold::FULL)
             }
         }
     }
 
-    fn advance_text(
-        &mut self,
-        subtitle: Cursor,
-        english: Cursor,
-        content: &WarningContent<'a, T>,
-    ) -> WarningPhase {
-        let Some(subtitle_program) = content.subtitle else {
-            return self.type_next(english, None, content);
+    fn advance_text(&mut self, subtitle: Cursor, english: Cursor) -> WarningPhase {
+        let Some(subtitle_program) = self.content.subtitle else {
+            return self.type_next(english, None);
         };
         let ran = subtitle_program.run(subtitle);
         let next_subtitle = match ran.handed.first() {
             Some(program::Event::Show { shows, .. }) => {
-                self.picture.words = Some(WarningTextWrite {
+                self.effects.picture.words = Some(WarningTextWrite {
                     palette: WarningPalette::Japanese,
                     cells: shows,
                 });
@@ -129,23 +136,19 @@ impl<'a, T> WarningEffects<'a, T> {
             }
             Some(program::Event::Signal(_) | program::Event::Spawn(_)) | None => ran.after,
         };
-        self.type_next(english, next_subtitle, content)
+        self.type_next(english, next_subtitle)
     }
 
-    fn type_next(
-        &mut self,
-        english: Cursor,
-        subtitle: Option<Cursor>,
-        content: &WarningContent<'a, T>,
-    ) -> WarningPhase {
-        let ran = clip::run(english, &content.english.cells);
+    fn type_next(&mut self, english: Cursor, subtitle: Option<Cursor>) -> WarningPhase {
+        let ran = clip::run(english, &self.content.english.cells);
         if let Some(&program::Event::Show {
             shows: &WarningEnglishCell::Letter { glyph, stroke },
             ..
         }) = ran.handed.first()
         {
-            self.picture.show_letter(glyph);
-            self.stroke = stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
+            self.effects.picture.show_letter(glyph);
+            self.effects.stroke =
+                stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
         }
         match (ran.after, subtitle) {
             (Some(original), Some(translated)) => WarningPhase::SubtitleWait {
@@ -156,43 +159,35 @@ impl<'a, T> WarningEffects<'a, T> {
                 WarningPhase::Typing(WarningTypingProgress::Running(original))
             }
             (None, Some(_)) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
-                content.english.terminal_rest,
+                self.content.english.terminal_rest,
             )),
             (None, None) => WarningPhase::EscapeReady,
         }
     }
 
-    fn next_phase(
-        &mut self,
-        phase: WarningPhase,
-        inputs: WarningInputs,
-        content: &WarningContent<'a, T>,
-    ) -> WarningPhase {
+    fn next_phase(&mut self, phase: WarningPhase, inputs: WarningInputs) -> WarningPhase {
         match phase {
             WarningPhase::WarningReady => {
-                self.picture.copy_colours(inputs.foreground);
-                self.load_art(0, content)
+                self.effects.picture.copy_colours(inputs.foreground);
+                self.load_art(0)
             }
-            WarningPhase::SettingArt(progress) => self.load_art(progress.get(), content),
-            WarningPhase::Heading(left) => hold_heading(left, inputs.language, content.subtitle),
+            WarningPhase::SettingArt(progress) => self.load_art(progress.get()),
+            WarningPhase::Heading(left) => {
+                hold_heading(left, inputs.language, self.content.subtitle)
+            }
             WarningPhase::SubtitleWait { subtitle, english } => {
-                self.advance_text(subtitle, english, content)
+                self.advance_text(subtitle, english)
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                self.type_next(english, None, content)
+                self.type_next(english, None)
             }
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
                 Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
                 None => WarningPhase::EscapeReady,
             },
-            WarningPhase::EscapeReady => self.start_escape(),
+            WarningPhase::EscapeReady => self.effects.start_escape(),
             WarningPhase::Escape => WarningPhase::Escape,
         }
-    }
-
-    const fn start_escape(&mut self) -> WarningPhase {
-        self.activation = Some(START_ESCAPE);
-        WarningPhase::Escape
     }
 }
 
@@ -200,19 +195,22 @@ impl<'a, T> WarningEffects<'a, T> {
 pub fn step_warning<'a, T>(
     state: &mut WarningState,
     inputs: WarningInputs,
-    content: &WarningContent<'a, T>,
+    content: &'a WarningContent<'a, T>,
 ) -> WarningEffects<'a, T> {
-    let mut effects = WarningEffects::quiet();
+    let mut step = WarningStep {
+        content,
+        effects: WarningEffects::quiet(),
+    };
     if inputs.mode != WarningTurnMode::Held {
         let glow = state
             .step_glow(inputs)
             .and_then(|look| content.glow_palettes.get(usize::from(look.get())));
         if let Some(&colours) = glow {
-            effects.picture.glow_colours(colours);
+            step.effects.picture.glow_colours(colours);
         }
-        state.enter_phase(effects.next_phase(state.phase, inputs, content));
+        state.enter_phase(step.next_phase(state.phase, inputs));
     }
-    effects
+    step.effects
 }
 
 impl WarningState {
