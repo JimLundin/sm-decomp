@@ -38,7 +38,7 @@ pub(crate) fn read(index: &Path, baseline: &Path) -> Result<String, String> {
     toml::to_string(&Catalog {
         index_lock: case_index.lock,
         case,
-        floor: loaded_baseline.cases,
+        floor: loaded_baseline.case,
     })
     .map_err(|_| "Encoding".to_owned())
 }
