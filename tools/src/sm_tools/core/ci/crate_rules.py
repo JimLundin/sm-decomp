@@ -1,5 +1,6 @@
 import re
 from enum import Enum, auto
+from itertools import accumulate, islice
 from pathlib import PurePosixPath
 from typing import Final, assert_never, final
 lazy from collections.abc import Iterator
@@ -12,6 +13,13 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.ci import named_cases
 from sm_tools.core.ci.video_write import writes
+from sm_tools.core.faults.check_mutants import (
+    CATALOGUE_ENTRY,
+    MANIFEST,
+    Fenced,
+    after_fences,
+    outside_fences,
+)
 from sm_tools.core.repository.rust import (
     COMMENTS,
     RUST,
@@ -60,6 +68,13 @@ HER_DETAIL: Final = (
     "this name says her for Samus; fix: name it samus_… or player_…"
     " (SamusPoses, player_height)"
 )
+HER_RULE: Final = "Samus naming (no her)"
+HER_NAME_DETAIL: Final = (
+    "this name says her for Samus; fix: name it for Samus"
+    " (SamusBlink, samus-last-pose)"
+)
+WORDS: Final = re.compile(r"[_\-/]")
+FAULT_NAME: Final = re.compile(r'(?:name|rule) = "(?P<name>[^"]*)"')
 ADDRESS_FORMS: Final = "|".join((
     rf"0x7[EeFf]_?{H}{{4}}",
     rf"\${H}{{2}}:?{H}{{4}}",
@@ -120,11 +135,14 @@ def named(pattern: Pattern[str], *, node: Node) -> bool:
     return node.child_count == 0 and pattern.search(spelling(node)) is not None
 
 
+def names_her(name: str) -> bool:
+    return HER in WORDS.split(CAMEL.sub("_", name).lower())
+
+
 def says_her(node: Node) -> bool:
-    name = spelling(node).removeprefix("r#")
-    return node.type in IDENTIFIERS and HER in CAMEL.sub(
-        "_", name
-    ).lower().split("_")
+    return node.type in IDENTIFIERS and names_her(
+        spelling(node).removeprefix("r#")
+    )
 
 
 def hex_width(node: Node) -> int | None:
@@ -280,7 +298,7 @@ RULES: Final = FrozenList((
         owners=NONE,
     ),
     Rule(
-        name="Samus naming (no her)",
+        name=HER_RULE,
         kind=Kind.HER,
         crates=CrateScope.ALL,
         owners=NONE,
@@ -713,3 +731,43 @@ def inventory_findings(
             if name not in expected
         ),
     ))
+
+
+def her_finding(path: PurePosixPath, *, line: int, name: str) -> Finding:
+    return Finding(
+        path=path,
+        line=line,
+        rule=HER_RULE,
+        detail=f"{name}: {HER_NAME_DETAIL}",
+    )
+
+
+def catalogue_name(fenced: Fenced) -> str | None:
+    entry = (
+        CATALOGUE_ENTRY.fullmatch(fenced.line)
+        if outside_fences(fenced)
+        else None
+    )
+    return entry.group(1) if entry else None
+
+
+def catalogue_findings(spec: PurePosixPath, *, text: str) -> Iterator[Finding]:
+    lines = (line.strip() for line in text.splitlines())
+    fenced = accumulate(lines, after_fences, initial=Fenced(line="", fences=0))
+    names = map(catalogue_name, islice(fenced, 1, None))
+    return (
+        her_finding(spec, line=number, name=name)
+        for number, name in enumerate(names, start=1)
+        if name is not None and names_her(name)
+    )
+
+
+def fault_findings(text: str) -> Iterator[Finding]:
+    return (
+        her_finding(
+            PurePosixPath(MANIFEST), line=number, name=found.group("name")
+        )
+        for number, line in enumerate(text.splitlines(), start=1)
+        if (found := FAULT_NAME.fullmatch(line.strip()))
+        and names_her(found.group("name"))
+    )
