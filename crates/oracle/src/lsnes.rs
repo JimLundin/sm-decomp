@@ -360,41 +360,57 @@ impl Trace {
         ))
     }
 
-    fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
+    fn read_hits(&mut self) -> Result<Vec<Hit>, Cause> {
         let io = |error: std::io::Error| Cause::Record(error.to_string());
         let file = std::fs::File::open(&self.log).map_err(io)?;
         let mut reader = BufReader::new(file);
         let _ = reader.seek(SeekFrom::Start(self.read)).map_err(io)?;
-        let mut lines = Vec::new();
         let mut text = String::new();
-        while let TraceLine::Hit(hit) =
-            self.read_line(&mut reader, &mut text, lines.len().strict_add(1))?
-        {
-            lines.push(hit);
-        }
+        let read = (1_usize..)
+            .map(|number| self.read_line(&mut reader, &mut text, number))
+            .map_while(traced_hit_line)
+            .collect::<Result<Vec<Hit>, Cause>>()?;
         self.read = reader.stream_position().map_err(io)?;
-        if let Some(first) = lines
+        Ok(read)
+    }
+
+    fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
+        let read = self.read_hits()?;
+        let discarded = read
             .iter()
             .position(|hit| self.start == TraceStart::DiscardUntilReturn && hit.pc == self.rti)
-        {
-            self.start = TraceStart::FirstCut;
-            let _ = lines.drain(0..=first);
-        }
-        if matches!(
-            lines.first(),
-            Some(hit) if hit.pc == self.rti && hit.beam.v >= BOUNDARY_LINE
-        ) {
-            let _ = lines.remove(0);
-        }
-        let mut hits = std::mem::take(&mut self.carried);
+            .and_then(|first| read.split_at_checked(first.strict_add(1)));
+        let after_return = match discarded {
+            Some((_, after)) => {
+                self.start = TraceStart::FirstCut;
+                after
+            }
+            None => read.as_slice(),
+        };
+        let lines = match after_return.split_first() {
+            Some((hit, rest)) if hit.pc == self.rti && hit.beam.v >= BOUNDARY_LINE => rest,
+            _ => after_return,
+        };
         let returned = match cut {
             Cut::NmiReturn(_) => lines.iter().rposition(|hit| hit.pc == self.rti),
             Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => None,
         };
-        if let Some(at) = returned {
-            self.carried = lines.split_off(at.strict_add(1));
-        }
-        hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
+        let delivered_end = match returned {
+            Some(at) => at.strict_add(1),
+            None => lines.len(),
+        };
+        let rti = self.rti;
+        let hits: Vec<Hit> = std::mem::take(&mut self.carried)
+            .into_iter()
+            .chain(
+                lines
+                    .iter()
+                    .take(delivered_end)
+                    .copied()
+                    .filter(|hit| hit.pc != rti),
+            )
+            .collect();
+        self.carried = lines.iter().skip(delivered_end).copied().collect();
         Ok(hits)
     }
 }
@@ -656,6 +672,14 @@ pub fn oracle() -> crate::lock::Oracle {
         version: String::from("rr2-beta23 (bsnes v085)"),
         server: server_sha256(),
         fixes: Vec::new(),
+    }
+}
+
+fn traced_hit_line(line: Result<TraceLine, Cause>) -> Option<Result<Hit, Cause>> {
+    match line {
+        Ok(TraceLine::Hit(hit)) => Some(Ok(hit)),
+        Ok(TraceLine::Cut) => None,
+        Err(cause) => Some(Err(cause)),
     }
 }
 

@@ -1,4 +1,4 @@
-use crate::reader::{Reader, Refused};
+use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use types::Quarter;
@@ -17,20 +17,26 @@ const HEIGHT: u8 = 0x1f;
 pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
     let read = Reader::new(rom, "square slope shapes");
     let squares = read.records::<4>(SQUARES, SQUARE_SHAPES)?;
-    let surfaces = read
-        .record("slope surfaces")
-        .records::<COLUMNS>(SURFACES, SHAPES)?;
-    let factors = read
-        .record("slope speed factors")
-        .records::<FACTOR_BYTES>(FACTORS, SHAPES)?;
-    Ok(decode(squares, surfaces, factors))
+    let surfaces = read.record("slope surfaces");
+    let factors = read.record("slope speed factors");
+    Ok(decode(
+        squares,
+        surfaces
+            .records::<COLUMNS>(SURFACES, SHAPES)?
+            .as_array::<SHAPES>()
+            .ok_or_else(|| surfaces.refused(Why::Layout))?,
+        factors
+            .records::<FACTOR_BYTES>(FACTORS, SHAPES)?
+            .as_array::<SHAPES>()
+            .ok_or_else(|| factors.refused(Why::Layout))?,
+    ))
 }
 
 #[must_use]
-fn decode(
+fn decode<const SHAPE_COUNT: usize>(
     squares: &[[u8; 4]],
-    surfaces: &[[u8; COLUMNS]],
-    factors: &[[u8; FACTOR_BYTES]],
+    surfaces: &[[u8; COLUMNS]; SHAPE_COUNT],
+    factors: &[[u8; FACTOR_BYTES]; SHAPE_COUNT],
 ) -> Slopes {
     let decoded_squares = squares.iter().copied().map(square_shape);
     let decoded_surfaces = surfaces

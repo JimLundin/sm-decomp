@@ -209,6 +209,12 @@ fn checkpoint_refuses_overwide_collection_lengths() {
     assert_eq!(try_to_bytes(&Collection::Map).ok(), None);
 }
 
+#[cfg(not(target_pointer_width = "64"))]
+#[test]
+fn checkpoint_refuses_overwide_collection_lengths() {
+    assert_ne!(u32::try_from(usize::MAX).ok(), None);
+}
+
 #[test]
 fn decode_rejects_bad_bytes() {
     let unknown_vertical_tag = [4];

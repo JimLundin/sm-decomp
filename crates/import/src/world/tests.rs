@@ -261,9 +261,10 @@ fn escape(version: &Version) -> Option<&str> {
 }
 
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
-    for (ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
-        match (ours.exit, theirs) {
-            (world::Door::To(through), room::Door::ToRoom(at)) => {
+    assert_eq!(room.doors.len(), decoded.doors.doors.len(), "{id:?}: doors");
+    for (index, ours) in room.doors.iter().enumerate() {
+        match (ours.exit, decoded.doors.doors.get(index).copied()) {
+            (world::Door::To(through), Some(room::Door::ToRoom(at))) => {
                 let into = world.leads_to(ours.exit).unwrap();
                 assert_eq!(key(into), Some(at));
                 assert_eq!(
@@ -278,7 +279,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
                     )
                 );
             }
-            pair => assert_eq!(pair, (world::Door::Nowhere, room::Door::Nowhere)),
+            pair => assert_eq!(pair, (world::Door::Nowhere, Some(room::Door::Nowhere))),
         }
     }
 }
@@ -300,7 +301,10 @@ fn check_conditions(id: RoomId, room: &Room, decoded: &room::Room) {
 fn check_versions(image: Lorom<'_>, id: RoomId, room: &Room, decoded: &room::Room) {
     let places = version_places(image, id).unwrap();
     assert_eq!(places.len(), room.conditional.len().saturating_add(1));
-    for ((place, state), held) in decoded.states().into_iter().enumerate().zip(&places) {
+    let states = decoded.states();
+    assert_eq!(states.len(), places.len(), "{id:?}: versions");
+    for (place, state) in states.into_iter().enumerate() {
+        let held = places.get(place).expect("a held version place");
         let version = room.version(place).unwrap();
         assert!(
             room.level(place).unwrap() == state.layers.layer1,
@@ -757,15 +761,11 @@ fn room_configuration_selects_tile_admission() {
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
     let invented = NativeRoom::new(RoomId(241), 0x8700, EnemyTiles::None);
-    let mut sheets = EnemySheets::new();
     let state = synthetic.decoded();
-    let absent = version(image, one_screen(invented), state.clone(), &mut sheets).unwrap();
-    assert_eq!(absent.starting_enemy_tiles.as_slice(), []);
-    assert_eq!(absent.door_enemy_tiles.as_slice(), []);
-    assert_eq!(sheets.len(), 0, "sheets must be empty");
-    assert_eq!(absent.enemies.first().unwrap().species, MORPH_BALL_EYE);
+    check_absent_tiles(image, invented, state.clone());
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
+    let mut sheets = EnemySheets::new();
     let _ = sheets.insert(EnemyTileSource::Common, cached.clone());
     let _ = sheets.insert(species, cached.clone());
     let initial = NativeRoom {
@@ -791,6 +791,15 @@ fn room_configuration_selects_tile_admission() {
     check_passage_tiles(image, invented, state, &mut sheets);
     assert_eq!(sheets.get(&species), Some(&cached));
     assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
+}
+
+fn check_absent_tiles(image: Lorom<'_>, invented: super::NativeRoom, state: RoomState) {
+    let mut sheets = EnemySheets::new();
+    let absent = version(image, one_screen(invented), state, &mut sheets).unwrap();
+    assert_eq!(absent.starting_enemy_tiles.as_slice(), []);
+    assert_eq!(absent.door_enemy_tiles.as_slice(), []);
+    assert_eq!(sheets.len(), 0, "sheets must be empty");
+    assert_eq!(absent.enemies.first().unwrap().species, MORPH_BALL_EYE);
 }
 
 fn check_passage_tiles(

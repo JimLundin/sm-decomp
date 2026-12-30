@@ -244,9 +244,8 @@ impl DifferenceRange {
 
 fn ranges(left: &[u8], right: &[u8]) -> Vec<DifferenceRange> {
     left.iter()
-        .zip(right)
         .enumerate()
-        .filter(|(_, (a, b))| a != b)
+        .filter(|&(address, a)| right.get(address) != Some(a))
         .map(|(address, _)| address)
         .fold(Vec::new(), widen)
 }

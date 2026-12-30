@@ -27,12 +27,12 @@ fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
         .flatten()
         .map(|vector| vector.id.as_str())
         .collect();
-    let cited: Vec<&str> = SPEC
+    let cited: Vec<String> = SPEC
         .split("\n### ")
         .skip(1)
         .filter_map(|section| section.split_once('\n'))
         .filter(|&(_, body)| has_citing_line(body, &ids))
-        .map(|(id, _)| id)
+        .map(|(id, _)| String::from(id))
         .collect();
     vector_file::spec::check(SPEC, &cited)
 }

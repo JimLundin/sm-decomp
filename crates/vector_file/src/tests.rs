@@ -50,14 +50,15 @@ fn error_contains(error: &str, expected: &str) -> Result<(), String> {
 #[test]
 fn checks_each_case_once_and_in_order() {
     let ids = ["first", "second", "third"];
-    let mut checked = Vec::new();
-    let count = super::check_cases(
-        ids.into_iter()
-            .inspect(|&id| checked.push(id))
-            .map(|id| super::case_result(id, &[])),
+    let passed = super::check_cases(ids.map(|id| super::case_result(id, &[])));
+    assert_eq!(passed, Ok(3));
+    let failed = super::check_cases(ids.map(|id| super::case_result(id, &["differs".into()])));
+    assert_eq!(
+        failed,
+        Err(String::from(
+            "3 of 3 cases failed:\nfirst:\ndiffers\nsecond:\ndiffers\nthird:\ndiffers"
+        ))
     );
-    assert_eq!(count, Ok(3));
-    assert_eq!(checked, ids);
 }
 
 #[test]

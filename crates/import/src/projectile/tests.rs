@@ -631,7 +631,8 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
             "heading clip identity"
         );
         assert_eq!(clip.frames.len(), places.frames.len(), "frame coverage");
-        for (&frame, &pointer) in clip.frames.iter().zip(&places.frames) {
+        for (index, &frame) in clip.frames.iter().enumerate() {
+            let pointer = places.frames.get(index).copied().expect("frame coverage");
             let source = rom.read(RomAddress::new(0x93, pointer), 8).unwrap();
             check_frame_bytes(imported, places.id, frame, source);
             let PowerTrailId(appearance) = frame.trail_appearance;
@@ -777,12 +778,14 @@ fn check_muzzle_sample(rom: Lorom<'_>, sample: &MuzzleSample, offset: u16) {
 }
 
 fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
-    for (&pointer, picture) in imported
-        .places
-        .pictures
-        .iter()
-        .zip(&imported.content.power.sheet.sprites)
-    {
+    let sprites = &imported.content.power.sheet.sprites;
+    assert_eq!(
+        imported.places.pictures.len(),
+        sprites.len(),
+        "picture count"
+    );
+    for (index, &pointer) in imported.places.pictures.iter().enumerate() {
+        let picture = sprites.get(index).expect("picture count");
         let count = usize::from(source_word(rom, 0x93, pointer).unwrap());
         assert_eq!(count, picture.entries.len(), "picture coverage");
         let source = rom
@@ -792,9 +795,9 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
             )
             .unwrap();
         let (rows, _) = source.as_chunks::<5>();
-        for (sprite, &[x_lo, x_hi, y, attributes_lo, attributes_hi]) in
-            picture.entries.iter().zip(rows)
-        {
+        for (entry, sprite) in picture.entries.iter().enumerate() {
+            let &[x_lo, x_hi, y, attributes_lo, attributes_hi] =
+                rows.get(entry).expect("picture coverage");
             let x = u16::from_le_bytes(sprite.x.to_le_bytes()) & 0x1ff;
             assert!(x == (u16::from_le_bytes([x_lo, x_hi]) & 0x1ff), "picture x");
             assert_eq!(

@@ -66,12 +66,12 @@ fn an_entry_is_a_heading_with_a_kind_line() {
 
 #[test]
 fn every_entry_checked_by_vectors_cited_passes() {
-    assert_eq!(check(SPEC, &["DoorOpens", "SoundCue"]), Ok(()));
+    assert_eq!(check(SPEC, &names(&["DoorOpens", "SoundCue"])), Ok(()));
 }
 
 #[test]
 fn an_entry_no_vector_cites_fails() {
-    let error = check(SPEC, &["DoorOpens"]).unwrap_err();
+    let error = check(SPEC, &names(&["DoorOpens"])).unwrap_err();
     assert_eq!(
         error,
         "SoundCue: checked by vectors, but no vector cites it"
@@ -80,7 +80,7 @@ fn an_entry_no_vector_cites_fails() {
 
 #[test]
 fn a_cited_name_the_spec_lacks_fails() {
-    let error = check(SPEC, &["DoorOpens", "SoundCue", "DoorCloses"]).unwrap_err();
+    let error = check(SPEC, &names(&["DoorOpens", "SoundCue", "DoorCloses"])).unwrap_err();
     assert_eq!(
         error,
         "DoorCloses: a vector cites it, but the spec has no such entry"
@@ -90,7 +90,7 @@ fn a_cited_name_the_spec_lacks_fails() {
 #[test]
 fn a_kind_word_outside_the_five_fails() {
     let spec = SPEC.replace("- kind: timing, output", "- kind: timing, handoff");
-    let error = check(&spec, &["DoorOpens", "SoundCue"]).unwrap_err();
+    let error = check(&spec, &names(&["DoorOpens", "SoundCue"])).unwrap_err();
     assert_ne!(
         error.find("SoundCue: `kind: timing, handoff` is outside"),
         None,
@@ -101,7 +101,7 @@ fn a_kind_word_outside_the_five_fails() {
 #[test]
 fn a_missing_switch_line_fails() {
     let spec = SPEC.replace("- switch: Fixed\n", "");
-    let error = check(&spec, &["DoorOpens", "SoundCue"]).unwrap_err();
+    let error = check(&spec, &names(&["DoorOpens", "SoundCue"])).unwrap_err();
     assert_ne!(
         error.strip_suffix("SoundCue: no `- switch:` line"),
         None,
@@ -112,7 +112,7 @@ fn a_missing_switch_line_fails() {
 #[test]
 fn a_repeated_id_fails() {
     let spec = SPEC.replace("### SoundCue", "### DoorOpens");
-    let error = check(&spec, &["DoorOpens"]).unwrap_err();
+    let error = check(&spec, &names(&["DoorOpens"])).unwrap_err();
     assert_ne!(
         error.find("DoorOpens: repeats the entry at line 10"),
         None,
@@ -172,4 +172,8 @@ fn citation_scanning_refuses_boolean_values() {
         assert_eq!(cited(input).ok(), None, "{input}");
     }
     assert_eq!(cited("entries = { ignored = [1] }"), Ok(Vec::new()));
+}
+
+fn names(ids: &[&str]) -> Vec<String> {
+    ids.iter().copied().map(String::from).collect()
 }

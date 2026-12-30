@@ -252,7 +252,7 @@ fn test_session(parent: &Path) -> Lsnes {
 #[test]
 fn successful_quit_uses_the_session_directory_policy() {
     let clean = super::protocol_tests::Sandbox::new();
-    drop(test_session(clean.path()));
+    let _ = test_session(clean.path());
     assert_eq!(std::fs::read(clean.path().join("quit")).unwrap(), b"quit");
     assert_eq!(clean.path().read_dir().unwrap().count(), 1);
 

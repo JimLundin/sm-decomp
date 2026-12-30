@@ -57,13 +57,11 @@ fn checked_warning_imports_from_the_cartridge() {
     assert_eq!(rows.len(), 58);
     let mut printed = 0;
     for (index, row) in rows.iter().enumerate() {
-        let Step::Show { shows, hold } = row else {
-            panic!("expected a timed cell")
-        };
+        let Timed { shows, hold } = shown(row).expect("expected a timed cell");
         assert_eq!(hold.get(), if index == 0 { 1 } else { 3 });
         if let WarningEnglishCell::Letter { stroke, .. } = shows {
             printed += 1;
-            assert_eq!(*stroke, stroke_after(printed));
+            assert_eq!(stroke, stroke_after(printed));
         }
     }
     assert_eq!(printed, 54);
@@ -85,6 +83,55 @@ const fn stroke_after(printed: usize) -> WarningStroke {
         WarningStroke::Offered
     } else {
         WarningStroke::Silent
+    }
+}
+
+type EnglishFrame = Step<types::program::clip::Clip<WarningEnglishCell>>;
+
+#[derive(Debug, PartialEq, Eq)]
+enum EnglishStep {
+    Letter(WarningStroke),
+    Blank,
+    End,
+    Other,
+}
+
+struct Timed {
+    shows: WarningEnglishCell,
+    hold: types::program::Frames,
+}
+
+const fn shown(step: &EnglishFrame) -> Option<Timed> {
+    match step {
+        Step::Show { shows, hold } => Some(Timed {
+            shows: *shows,
+            hold: *hold,
+        }),
+        Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::Family(_)
+        | Step::End => None,
+    }
+}
+
+const fn english_step(step: &EnglishFrame) -> EnglishStep {
+    match step {
+        Step::Show {
+            shows: WarningEnglishCell::Letter { stroke, .. },
+            ..
+        } => EnglishStep::Letter(*stroke),
+        Step::Show {
+            shows: WarningEnglishCell::Blank(_),
+            ..
+        } => EnglishStep::Blank,
+        Step::End => EnglishStep::End,
+        Step::Goto(_)
+        | Step::Repeat { .. }
+        | Step::Signal(_)
+        | Step::Spawn(_)
+        | Step::Family(_) => EnglishStep::Other,
     }
 }
 
@@ -110,30 +157,20 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
             .map(|(column, symbol)| first_row_letter(column, symbol)),
     );
     let english = program(read, letters.clone(), 4).unwrap();
-    let [
-        Step::Show {
-            shows: WarningEnglishCell::Letter { stroke: Silent, .. },
-            ..
-        },
-        Step::Show {
-            shows: WarningEnglishCell::Blank(_),
-            hold: space,
-        },
-        Step::Show {
-            shows: WarningEnglishCell::Letter {
-                stroke: Offered, ..
-            },
-            hold: letter,
-        },
-        Step::End,
-    ] = english.cells.steps()
-    else {
-        panic!("expected a silent letter, a pause and an audible letter")
-    };
+    let steps = english.cells.steps();
     assert_eq!(
-        (space.get(), letter.get(), english.terminal_rest.get()),
-        (5, 5, 4)
+        Vec::from_iter(steps.iter().map(english_step)),
+        [
+            EnglishStep::Letter(Silent),
+            EnglishStep::Blank,
+            EnglishStep::Letter(Offered),
+            EnglishStep::End,
+        ],
+        "expected a silent letter, a pause and an audible letter"
     );
+    let holds = Vec::from_iter(steps.iter().filter_map(shown).map(|timed| timed.hold.get()));
+    assert_eq!(holds.get(1..), Some([5, 5].as_slice()));
+    assert_eq!(english.terminal_rest.get(), 4);
     check_unpaced(read, letters);
 }
 

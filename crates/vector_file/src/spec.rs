@@ -65,9 +65,9 @@ pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
     outcomes.into_iter().collect()
 }
 
-pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
+pub fn check(spec: &str, cited: &[String]) -> Result<(), String> {
     let entries = entries(spec)?;
-    let cited_names: BTreeSet<&str> = cited.iter().map(AsRef::as_ref).collect();
+    let cited_names: BTreeSet<&str> = cited.iter().map(String::as_str).collect();
     let ids: BTreeSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
     let uncited = entries
         .iter()

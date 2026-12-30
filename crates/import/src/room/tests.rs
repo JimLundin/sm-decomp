@@ -287,16 +287,29 @@ fn check_morph_header(state: &RoomState) {
     assert_eq!(state.setup_code, RomAddress::new(0x8f, 0x91d5));
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum DoorLead {
+    Room,
+    Elsewhere,
+}
+
+const fn door_lead(door: Door) -> DoorLead {
+    match door {
+        Door::ToRoom(_) => DoorLead::Room,
+        Door::Nowhere | Door::HeaderInRam(_) => DoorLead::Elsewhere,
+    }
+}
+
 fn check_morph_doors(room: &Room, state: &RoomState) {
-    assert!(matches!(
-        room.doors.doors.as_slice(),
+    assert_eq!(
+        Vec::from_iter(room.doors.doors.iter().copied().map(door_lead)),
         [
-            Door::ToRoom(_),
-            Door::ToRoom(_),
-            Door::ToRoom(_),
-            Door::Nowhere | Door::HeaderInRam(_),
-        ],
-    ));
+            DoorLead::Room,
+            DoorLead::Room,
+            DoorLead::Room,
+            DoorLead::Elsewhere
+        ]
+    );
     let areas: Vec<ScrollArea> = std::iter::repeat_n(ScrollArea::Red, 5)
         .chain([ScrollArea::Green])
         .chain(std::iter::repeat_n(ScrollArea::Red, 10))
