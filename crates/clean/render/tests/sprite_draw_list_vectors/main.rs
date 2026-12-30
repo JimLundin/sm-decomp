@@ -15,24 +15,20 @@ use render::sprite::{
     SpriteRequestIndex, SpriteRequestOutcome, SpriteSize, SpriteWindow, frame,
 };
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
-use serde::de::{DeserializeOwned, IgnoredAny};
 use types::{Flip, Pair};
 
 const FIRST_RANK: SpriteRank = SpriteRank::of::<0>();
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct DrawListFile {
-    #[serde(rename = "vector")]
-    frames: vector_file::NonEmpty<FrameVector>,
+    vector: vector_file::NonEmpty<FrameVector>,
     append: vector_file::NonEmpty<append::AppendVector>,
     contribution: vector_file::NonEmpty<append::ContributionVector>,
     admission: vector_file::NonEmpty<content::AdmissionVector>,
     cleanup_fixture: vector_file::NonEmpty<content::CleanupVector>,
     figure_content: vector_file::NonEmpty<content::FigureVector>,
-    #[serde(rename = "publication")]
-    _publication: IgnoredAny,
 }
 
 #[derive(Deserialize)]
@@ -49,10 +45,7 @@ struct FrameVector {
     hidden: HiddenRow,
     survivors: Option<Vec<SurvivorRow>>,
     surviving_points: Option<Vec<SurvivingPoint>>,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -496,6 +489,7 @@ fn ordinary_slot(placement: Placement) -> u16 {
 }
 
 fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     if let Some(rows) = &vector.survivors {
         let expected = Vec::from_iter(rows.iter().flat_map(SurvivorRow::looks));
         let got = Vec::from_iter(frame.ordinary_points().map(
@@ -812,7 +806,7 @@ fn derived_outcomes_reject_unknown_requests_and_conflicting_statuses() {
 
 #[test]
 fn every_frame_vector_passes() {
-    let frames = fixtures().frames;
+    let frames = fixtures().vector;
     for vector in &frames {
         check_frame(vector);
     }

@@ -1,12 +1,10 @@
 # Cell marks use numbers or named mark values. The typed marks below give every field.
 # hud_lines is the split's count of HUD lines, or "None" with no split.
 # sealed_cells lists the four door cells that are solid at the cut.
-# requested_* is the room's transform. The recorded observations also carry what the display
-# (E4) shows, which no entry here decides: ppu_mode, and published_* for the transform on screen.
+# requested_* is the room's transform.
 
 [[vector]]
 id = "C-shaft-view"
-source = "constructed"
 entries = ["ShaftViewStarts"]
 before = { hud_lines = "None", enabled = "Off", room_mode = "Tiled", hud_mode = "Tiled", matrix = [32, -3, 4, 128], pivot = [9, 17], outside = "Repeat", mirrors = "Across", scroll = [8, 47], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 12 }
 input = { setup = "ShaftView" }
@@ -14,7 +12,6 @@ after = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tile
 
 [[vector]]
 id = "C-split-ends"
-source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "LinesEnd" }
@@ -22,7 +19,6 @@ after = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "
 
 [[vector]]
 id = "C-split-held"
-source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "LinesHeld" }
@@ -30,7 +26,6 @@ after = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tile
 
 [[vector]]
 id = "C-start-split-ends"
-source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "StartLinesEnd" }
@@ -38,7 +33,6 @@ after = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "
 
 [[vector]]
 id = "C-view-across-build"
-source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "RoomLoaded" }
@@ -46,7 +40,6 @@ after = { hud_lines = "None", enabled = "Off", room_mode = "Affine", hud_mode = 
 
 [[vector]]
 id = "C-shaft-exit"
-source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "ShaftExit" }
@@ -54,7 +47,6 @@ after = { hud_lines = "None", enabled = "Off", room_mode = "Tiled", hud_mode = "
 
 [[vector]]
 id = "C-seal-door"
-source = "constructed"
 entries = ["ShaftDoorSeals"]
 before = { placement = "Absent", haze = "None", cells = [
     { at = [2, 0], kind = "Air", look = 17, flip = "Down", mark = 2 },
@@ -80,7 +72,6 @@ after = { placement = "Pending", haze = "Placed", cells = [
 
 [[vector]]
 id = "C-seal-keeps-typed-marks"
-source = "constructed"
 entries = ["ShaftDoorSeals"]
 before = { placement = "Absent", haze = "None", cells = [
     { at = [2, 1], kind = { StandIn = "Across" }, look = 31, flip = "Across", mark = { Reach = -2 } },
@@ -100,7 +91,6 @@ after = { placement = "Pending", haze = "Placed", cells = [
 
 [[vector]]
 id = "C-seal-placement-retires"
-source = "constructed"
 entries = ["ShaftDoorSeals"]
 before = { placement = "Pending", haze = "Placed", cells = [
     { at = [2, 1], kind = "Solid", look = 14, flip = "Across", mark = 3 },
@@ -118,7 +108,6 @@ after = { placement = "Absent", haze = "Placed", cells = [
 
 [[vector]]
 id = "C-seal-and-retire-same-turn"
-source = "constructed"
 entries = ["ShaftDoorSeals"]
 before = { placement = "Absent", haze = "None", cells = [
     { at = [4, 6], kind = "Door", look = 31, flip = "None", mark = 1 },
@@ -136,7 +125,6 @@ after = { placement = "Absent", haze = "Placed", cells = [
 
 [[vector]]
 id = "C-ordinary-keeps-door"
-source = "constructed"
 entries = ["ShaftDoorSeals"]
 before = { placement = "Absent", cells = [
     { at = [2, 1], kind = "Door", look = 14, flip = "Across", mark = 3 },
@@ -157,17 +145,12 @@ after = { placement = "Absent", cells = [
 # the setup by then (world-room-loader's harness note): the setup's fields are compared; the
 # original's actors are still part-way there, which this observation leaves out
 id = "R-entry-setup"
-source = "rS2:222"
 entries = ["ShaftViewStarts", "ShaftDoorSeals"]
-cut = "Interrupted"
 room_mode = "Affine"
-ppu_mode = "Tiled"
 enabled = "On"
 hud_lines = 31
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
-published_matrix = [256, 0, 0, 256]
-published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 sealed_cells = [[15, 38], [15, 39], [15, 40], [15, 41]]
@@ -176,17 +159,12 @@ haze = "Placed"
 
 [[observation]]
 id = "R-placement-retired"
-source = "rS2:234"
 entries = ["ShaftDoorSeals"]
-cut = "Complete"
 room_mode = "Affine"
-ppu_mode = "Tiled"
 enabled = "On"
 hud_lines = 31
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
-published_matrix = [256, 0, 0, 256]
-published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 sealed_cells = [[15, 38], [15, 39], [15, 40], [15, 41]]
@@ -195,17 +173,12 @@ haze = "Placed"
 
 [[observation]]
 id = "R-exit-split-ends"
-source = "rS1:293"
 entries = ["ShaftViewEnds"]
-cut = "Complete"
 room_mode = "Affine"
-ppu_mode = "Tiled"
 enabled = "On"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
-published_matrix = [256, 0, 0, 256]
-published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 
@@ -214,31 +187,21 @@ hold = 60
 # 325 inside its contents work, so the room's mode request is out of scope here (LEGACY's "a
 # passage's room whole on one frame")
 id = "R-exit-built"
-source = "rS1:296"
 entries = ["ShaftViewEnds"]
-cut = "Interrupted"
-ppu_mode = "Tiled"
 enabled = "Off"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
-published_matrix = [256, 0, 0, 256]
-published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 
 [[observation]]
 id = "R-exit-setup"
-source = "rS1:325"
 entries = ["ShaftViewEnds"]
-cut = "Interrupted"
 room_mode = "Tiled"
-ppu_mode = "Tiled"
 enabled = "Off"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
-published_matrix = [256, 0, 0, 256]
-published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60

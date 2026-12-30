@@ -115,14 +115,12 @@ impl DoorShow {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename = "DoorShow")]
 struct DoorShowRow {
     variant: DoorVariant,
     presentation: PresentationRow,
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename = "Presentation")]
 struct PresentationRow {
     phase: Phase,
     figure: Option<Figure>,
@@ -264,7 +262,6 @@ pub struct DoorProgram {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "DoorProgram")]
 struct DoorProgramRows {
     entries: EnumMap<DoorVariant, StepIndex>,
     rows: Program<DoorFamily>,

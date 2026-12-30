@@ -32,10 +32,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct WorkCutVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     cuts: vector_file::NonEmpty<WorkCut>,
 }
@@ -603,6 +600,7 @@ fn state_differences(state: OptionsState, after: &After) -> [Option<String>; 9] 
 fn the_options_load_work_cuts_report_the_reached_end() {
     let work = vectors().work_cut_vector;
     for vector in work {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let mut state = before_state(&vector.before);
         for cut in vector.cuts {
             let report = match cut.load_work_end {

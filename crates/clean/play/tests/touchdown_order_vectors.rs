@@ -41,14 +41,7 @@ enum Exchange {
 #[serde(deny_unknown_fields)]
 struct TouchdownVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u32>,
+    entries: Vec<String>,
     contact: ContactCase,
     graphics: GraphicsCase,
     visits: Vec<Exchange>,
@@ -182,6 +175,7 @@ fn the_fixture_tells_the_before_figure_from_the_completed_one() {
 #[test]
 fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
     for row in vectors() {
+        assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
         let id = &row.id;
         let offered = offers(row.contact);
         let publication = TouchdownPublication {

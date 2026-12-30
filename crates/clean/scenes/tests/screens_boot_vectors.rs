@@ -7,7 +7,6 @@ use scenes::boot::{
     LogoHoldFrames, Outcome, PowerOnFrame, PowerOnState, Rules, SETTLING, SOUND_LOADING,
     ScreenLight, step,
 };
-use screen_vectors::Source;
 use serde::Deserialize;
 use types::program::{At, Cursor, Frames, StepIndex, Times};
 
@@ -22,10 +21,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     #[serde(default)]
     rules: RulesRecord,
     before: StateRecord,
@@ -99,50 +95,18 @@ enum AfterRecord {
 #[serde(deny_unknown_fields)]
 struct HandoffVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: StateRecord,
     work: CutEnd,
     handoff: HandoffRecord,
-    #[serde(rename = "after")]
-    _after: TitleAfter,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HandoffRecord {
     receiver: Receiver,
-    #[serde(rename = "first_work")]
-    _first_work: FirstWork,
     screen: ScreenRow,
     frames: FinishedFrames,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum FirstWork {
-    ThisCut,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-enum TitlePlace {
-    Loading,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TitleAfter {
-    #[serde(rename = "owner")]
-    _owner: Receiver,
-    #[serde(rename = "place")]
-    _place: TitlePlace,
-    #[serde(rename = "screen")]
-    _screen: ScreenRow,
-    #[serde(rename = "frames")]
-    _frames: FinishedFrames,
 }
 
 fn rules(record: &RulesRecord) -> Rules {
@@ -275,6 +239,7 @@ fn every_vector_passes() {
 }
 
 fn check_vector(vector: Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let rules = rules(&vector.rules);
     let start = state(&vector.before, rules);
     let steps = Vec::from_iter(vector.steps);
@@ -309,6 +274,7 @@ fn continued(
 #[test]
 fn handoff_carries_the_power_on_values() {
     for record in vectors().handoff {
+        assert_ne!(record.entries.len(), 0, "{}: cites no entry", record.id);
         let HandoffRecord {
             receiver: Receiver::Title,
             ..

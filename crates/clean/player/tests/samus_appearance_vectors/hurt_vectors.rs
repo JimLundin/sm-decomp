@@ -34,8 +34,7 @@ enum HurtPart {
 pub(crate) struct HurtVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Before,
     energy_fell: super::EnergyChange,
@@ -104,8 +103,7 @@ struct After {
 pub(crate) struct DrawnEnergyVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     parts: Vec<HurtPart>,
     before: Drawn,
     energy: u16,
@@ -324,6 +322,7 @@ fn hurt_offer(cue: CueId) -> EffectOffer {
 }
 
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     let expected: Vec<EffectOffer> = vector
         .after
@@ -447,6 +446,7 @@ fn check_outputs(vector: &HurtVector, outputs: &FrameOutputs, id: &str) {
 }
 
 fn drawn_frame(vector: &DrawnEnergyVector) -> AppearanceFrame {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let given = VectorInputs {
         pose: READ_POSE,
         energy: vector.energy,

@@ -1,5 +1,3 @@
-#![cfg(test)]
-
 use enum_map::EnumMap;
 use hud::{
     CountdownArt, CountdownContribution, CountdownPicture, CountdownRefusal, Digit, Figure, Flip,
@@ -12,7 +10,6 @@ use render::sprite::{
     SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use vector_file::NonEmpty;
 
 const RULES: Rules = Rules::REFERENCE;
@@ -34,16 +31,10 @@ fn the_ten_digits_are_the_countdown_indices() {
 }
 
 #[derive(Deserialize)]
-struct AppendFile {
-    countdown_append: NonEmpty<CountdownVector>,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CountdownVector {
+pub(crate) struct CountdownVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     picture: Option<PictureKind>,
     start: Option<u16>,
     place: Option<[u16; 2]>,
@@ -60,12 +51,6 @@ struct CountdownVector {
     input_piece: Option<InputPieceIn>,
     normalized_offset: Option<PieceOffset>,
     output_piece: Option<OutputPieceIn>,
-    #[serde(rename = "publishes")]
-    _adapter_publication: Option<Publication>,
-    #[serde(rename = "displayed_before")]
-    _adapter_displayed_before: Option<IgnoredAny>,
-    #[serde(rename = "displayed")]
-    _adapter_displayed: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,33 +85,15 @@ fn answer_kind(
 }
 
 #[derive(Deserialize)]
-enum Publication {
-    Held,
-    Publishes,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CutIn {
     picture: PictureKind,
     prepared: String,
-    #[serde(rename = "publishes")]
-    _adapter_publication: Publication,
-    #[serde(rename = "displayed")]
-    _adapter_displayed: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputPieceIn {
-    #[serde(rename = "x")]
-    _adapter_x: IgnoredAny,
-    #[serde(rename = "y")]
-    _adapter_y: IgnoredAny,
-    #[serde(rename = "picture")]
-    _adapter_picture: IgnoredAny,
-    #[serde(rename = "priority")]
-    _adapter_priority: IgnoredAny,
     colour: SpriteColourRow,
     size: SpriteSize,
     flip: Flip,
@@ -212,6 +179,7 @@ enum Content {
 
 impl Content {
     fn of(vector: &CountdownVector) -> Self {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         match (
             vector.counts,
             &vector.normalized_offset,
@@ -568,7 +536,7 @@ fn labelled_problems(vector: &CountdownVector) -> Vec<String> {
 
 #[test]
 fn every_countdown_append_vector_passes() {
-    let file: AppendFile = toml::from_str(&vector_file::read("interface-hud").unwrap()).unwrap();
+    let file = crate::convert::load().unwrap();
     let failures: Vec<String> = file
         .countdown_append
         .iter()

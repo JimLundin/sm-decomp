@@ -56,8 +56,6 @@ completed_position = [26, 18]
 map = "Present"
 map_position = [25, 17]
 camera_position_input = [26, 18]
-appearance_calls = 1
-camera_calls = 1
 candidate = "Installs"
 
 [[running_frame]]
@@ -69,8 +67,6 @@ early_position = [32, 19]
 completed_position = [31, 19]
 map = "Absent"
 camera_position_input = [31, 19]
-appearance_calls = 1
-camera_calls = 1
 candidate = "Installs"
 
 [[running_frame]]
@@ -80,6 +76,4 @@ source = "constructed: missing carried clip"
 previous_position = [18, 39]
 map = "Present"
 player_refusal = "carried clip"
-appearance_calls = 0
-camera_calls = 0
 candidate = "Withheld"

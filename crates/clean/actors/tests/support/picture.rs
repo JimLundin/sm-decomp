@@ -37,7 +37,6 @@ use serde::Deserialize;
 use types::{Flip, Pair, Px, Side};
 
 use super::population::{OwnerName, PALETTE_OWNERS};
-use super::source::Source;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -281,13 +280,7 @@ struct PictureAfter {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PictureVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "frame")]
-    _frame: Option<u32>,
     #[serde(default)]
     view: [u16; 2],
     view_before: Option<[u16; 2]>,

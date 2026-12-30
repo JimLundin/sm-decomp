@@ -20,7 +20,8 @@ struct Vectors {
 struct Vector {
     id: String,
     source: Source,
-    entries: Vec<Entry>,
+    entries: Vec<String>,
+    change: Change,
     before: HazeState,
     after: HazeState,
     output: Output,
@@ -34,22 +35,19 @@ enum Source {
     Constructed,
 }
 
-#[derive(Deserialize)]
-enum Entry {
-    #[serde(rename = "HazeBrightens")]
-    Brightens,
-    #[serde(rename = "HazeSettles")]
-    Settles,
-    #[serde(rename = "HazeHolds")]
-    Holds,
+#[derive(Clone, Copy, Deserialize)]
+enum Change {
+    BrightEdgeGrew,
+    ReachedSteady,
+    StayedSteady,
 }
 
-impl Entry {
-    const fn change(self) -> HazeChange {
+impl Change {
+    const fn haze(self) -> HazeChange {
         match self {
-            Self::Brightens => HazeChange::BrightEdgeGrew,
-            Self::Settles => HazeChange::ReachedSteady,
-            Self::Holds => HazeChange::StayedSteady,
+            Self::BrightEdgeGrew => HazeChange::BrightEdgeGrew,
+            Self::ReachedSteady => HazeChange::ReachedSteady,
+            Self::StayedSteady => HazeChange::StayedSteady,
         }
     }
 }
@@ -106,17 +104,18 @@ fn run_vector(
         id,
         source,
         entries,
+        change,
         before,
         after,
         output,
         continues,
     } = vector;
+    assert_ne!(entries.len(), 0, "{id}: cites no entry");
     let prior = before;
     let step = ordinary_opportunity(prior);
     assert_eq!(step.state, after, "{id} ({source:?}): after");
     output.check(step.display, &id);
-    let expected_changes: Vec<HazeChange> = entries.into_iter().map(Entry::change).collect();
-    assert_eq!(expected_changes, [step.change], "{id}: haze change");
+    assert_eq!(change.haze(), step.change, "{id}: haze change");
     check_restore(prior, step, &id);
 
     if let Some(previous_id) = continues {

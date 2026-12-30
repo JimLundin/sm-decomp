@@ -53,14 +53,12 @@
 
 [[vector]]
 id = "R-begin"
-source = "recorded"
 entries = ["FlightBegins"]
 entry = "FlightBegins"
 after = { stage = "Starting", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 
 [[vector]]
 id = "R-setup"
-source = "recorded"
 entries = ["FlightIsMadeReady", "PlaneTransforms", "SpritesDrawFrontToBack", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "Starting", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { ready = { angle = 0xC0, zoom = 400, plane = [-50, -90], stars = [100, 70], speed = -900 } } }
@@ -69,7 +67,6 @@ output = { hands_on = "none", transform = [0, -400, 400, 0], scroll = [-50, -90]
 
 [[vector]]
 id = "C-setup-lit"
-source = "constructed"
 entries = ["FlightIsMadeReady", "PlaneTransforms"]
 before = { stage = "Starting", angle = 0x41, zoom = 300, plane = [[5, 0x4000], [-3, 0xC000]], sprites = {}, flash = [2, 3, 4], level = 9, screen = "Shown", count = 6 }
 inputs = { music_reply = { waiting = "Pending", set = "sample_set", track = { Shared = "sample_track" } }, scene = { ready = { angle = 0x40, zoom = 1000, plane = [3, 4], stars = [5, 6], speed = 7 } } }
@@ -78,7 +75,6 @@ output = { transform = [0, 1000, -1000, 0], scroll = [3, 4], music = [{ change =
 
 [[vector]]
 id = "R-wait"
-source = "recorded"
 entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = "WaitingForMusic", angle = 0xE0, zoom = 512, plane = [[-72, 0x0000], [-104, 0x0000]], sprites = { RushingStars = { x = 112, x_fraction = 0x0000, y = 87, y_fraction = 0x0000, speed = -1024 } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { music_reply = { waiting = "Pending", set = "sample_set", track = "silence" } }
@@ -87,7 +83,6 @@ output = { hands_on = "none", random_draws = 1, music_sample = { waiting = "Pend
 
 [[vector]]
 id = "R-appear"
-source = "recorded"
 entries = ["PictureAppears", "StarsRushPast", "FlightIsMadeReady", "SpritesDrawFrontToBack"]
 before = { stage = "WaitingForMusic", angle = 0xE0, zoom = 512, plane = [[-72, 0x0000], [-104, 0x0000]], sprites = { RushingStars = { x = 112, x_fraction = 0x0000, y = 87, y_fraction = 0x0000, speed = -1024 } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { music_reply = { waiting = "Ready", set = "sample_set", track = { Shared = "sample_track" } } }
@@ -96,7 +91,6 @@ output = { transform = [362, -362, 362, 362], scroll = [-76, -108], drawn = [{ k
 
 [[vector]]
 id = "C-appear-from-lit"
-source = "constructed"
 entries = ["PictureAppears", "StarsRushPast"]
 before = { stage = "WaitingForMusic", angle = 0xE0, zoom = 512, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = 10, x_fraction = 0x0000, y = 20, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 3, screen = "Blanked", count = 0 }
 after = { stage = "RushingIn", angle = 0xE0, zoom = 512, plane = [[0, 0x8000], [0, 0x8000]], sprites = { RushingStars = { x = 10, x_fraction = 0x8000, y = 20, y_fraction = 0x8000, speed = 128 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
@@ -105,7 +99,6 @@ after = { stage = "RushingIn", angle = 0xE0, zoom = 512, plane = [[0, 0x8000], [
 
 [[vector]]
 id = "R-rush-first"
-source = "recorded"
 entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms", "FlightEnds"]
 before = { stage = "RushingIn", angle = 0xE0, zoom = 512, plane = [[-76, 0x8000], [-108, 0x8000]], sprites = { RushingStars = { x = 108, x_fraction = 0x8000, y = 83, y_fraction = 0x8000, speed = -896 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "RushingIn", angle = 0xE0, zoom = 496, plane = [[-79, 0x8000], [-111, 0x8000]], sprites = { RushingStars = { x = 105, x_fraction = 0x8000, y = 80, y_fraction = 0x8000, speed = -768 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
@@ -113,7 +106,6 @@ output = { hands_on = "none", transform = [350, -351, 351, 350], scroll = [-79, 
 
 [[vector]]
 id = "R-rush-mid"
-source = "recorded"
 entries = ["GunshipRushesIn", "StarsRushPast", "PlaneTransforms", "EachFrameDrawsOnce"]
 before = { stage = "RushingIn", angle = 0xE0, zoom = 256, plane = [[-64, 0x8000], [-96, 0x8000]], sprites = { RushingStars = { x = 120, x_fraction = 0x8000, y = 95, y_fraction = 0x8000, speed = 1152 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "RushingIn", angle = 0xE0, zoom = 240, plane = [[-59, 0x8000], [-91, 0x8000]], sprites = { RushingStars = { x = 125, x_fraction = 0x8000, y = 100, y_fraction = 0x8000, speed = 1280 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
@@ -121,7 +113,6 @@ output = { transform = [169, -170, 170, 169], scroll = [-59, -91], random_draws 
 
 [[vector]]
 id = "R-turn"
-source = "recorded"
 entries = ["GunshipRushesIn", "ViewTurnsAway", "StarsRushPast", "SpritesDrift", "PlaneTransforms", "VortexAlternates", "SpritesDrawFrontToBack"]
 before = { stage = "RushingIn", angle = 0xE0, zoom = 16, plane = [[64, 0x0000], [32, 0x0000]], sprites = { RushingStars = { x = 248, x_fraction = 0x0000, y = 223, y_fraction = 0x0000, speed = 3072 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { angle = 0x30, plane = [-10, -100], sprites = { Station = { x = 60, y = 140, drift = 4096, wrap = "Wraps" }, LargeAsteroids = { x = 300, y = 20, drift = 16384, wrap = "Wraps" }, Vortex = { x = 200, y = 50, drift = -8192, wrap = "RunsOn" } } } } }
@@ -130,7 +121,6 @@ output = { transform = [6, 14, -14, 6], scroll = [-10, -100], drawn = [{ kind = 
 
 [[vector]]
 id = "C-turn-fraction"
-source = "constructed"
 entries = ["GunshipRushesIn", "ViewTurnsAway", "PlaneTransforms"]
 before = { stage = "RushingIn", angle = 0xE0, zoom = 20, plane = [[10, 0x8000], [-5, 0x4000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 900 } }, flash = [7, 0, 9], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { angle = 0x20, plane = [-31, -120], sprites = { DistantStars = { x = -30, y = 80, drift = -8192, wrap = "RunsOn" } } } } }
@@ -141,7 +131,6 @@ output = { transform = [14, 14, -14, 14], scroll = [-31, -120] }
 
 [[vector]]
 id = "R-away-first"
-source = "recorded"
 entries = ["GunshipFliesAway", "FlashFades", "PlaneTransforms", "FlightEnds"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 16, plane = [[-32, 0x0000], [-128, 0x0000]], sprites = {}, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = 0x20, zoom = 32, plane = [[-33, 0xE000], [-128, 0x0000]], sprites = {}, flash = [30, 30, 30], level = 15, screen = "Shown", count = 0 }
@@ -149,7 +138,6 @@ output = { hands_on = "none", transform = [22, 22, -22, 22], scroll = [-33, -128
 
 [[vector]]
 id = "R-drift"
-source = "recorded"
 entries = ["SpritesDrift", "EachFrameDrawsOnce"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 16, plane = [[-32, 0x0000], [-128, 0x0000]], sprites = { Station = { x = 116, x_fraction = 0x1000, y = 160, y_fraction = 0x0000, drift = 12288, wrap = "Wraps" }, LargeAsteroids = { x = 80, x_fraction = 0x4000, y = 159, y_fraction = 0x0000, drift = -4096, wrap = "RunsOn" } }, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = 0x20, zoom = 32, plane = [[-33, 0xE000], [-128, 0x0000]], sprites = { Station = { x = 116, x_fraction = 0x4000, y = 160, y_fraction = 0x0000, drift = 12288, wrap = "Wraps" }, LargeAsteroids = { x = 80, x_fraction = 0x3000, y = 159, y_fraction = 0x0000, drift = -4096, wrap = "RunsOn" } }, flash = [30, 30, 30], level = 15, screen = "Shown", count = 0 }
@@ -157,7 +145,6 @@ output = { random_draws = 1 }
 
 [[vector]]
 id = "R-away-fast"
-source = "recorded"
 entries = ["GunshipFliesAway", "FlashFades", "PlaneTransforms"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 3808, plane = [[-59, 0x4000], [-128, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = 0x20, zoom = 3840, plane = [[-59, 0x2000], [-128, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
@@ -165,28 +152,24 @@ output = { transform = [2715, 2715, -2715, 2715], scroll = [-59, -128] }
 
 [[vector]]
 id = "C-flash-floor"
-source = "constructed"
 entries = ["FlashFades", "GunshipFliesAway"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 100, plane = [[0, 0x1000], [4, 0x0000]], sprites = {}, flash = [0, 5, 1], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FlyingAway", angle = 0x20, zoom = 116, plane = [[-1, 0xF000], [4, 0x0000]], sprites = {}, flash = [0, 4, 0], level = 15, screen = "Shown", count = 0 }
 
 [[vector]]
 id = "C-drift-wrap"
-source = "constructed"
 entries = ["SpritesDrift"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { LargeAsteroids = { x = 511, x_fraction = 0xF000, y = 30, y_fraction = 0x0000, drift = 20480, wrap = "Wraps" }, Station = { x = -2, x_fraction = 0x0000, y = 40, y_fraction = 0x0000, drift = 2048, wrap = "Wraps" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 after = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { LargeAsteroids = { x = 0, x_fraction = 0x4000, y = 30, y_fraction = 0x0000, drift = 20480, wrap = "Wraps" }, Station = { x = 510, x_fraction = 0x0800, y = 40, y_fraction = 0x0000, drift = 2048, wrap = "Wraps" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 
 [[vector]]
 id = "C-drift-negative"
-source = "constructed"
 entries = ["SpritesDrift", "VortexAlternates"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { DistantStars = { x = 0, x_fraction = 0x1000, y = 87, y_fraction = 0x0000, drift = -12288, wrap = "RunsOn" }, Vortex = { x = 600, x_fraction = 0x0000, y = 5, y_fraction = 0x0000, drift = -4096, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "Second" }
 after = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { DistantStars = { x = -1, x_fraction = 0xE000, y = 87, y_fraction = 0x0000, drift = -12288, wrap = "RunsOn" }, Vortex = { x = 599, x_fraction = 0xF000, y = 5, y_fraction = 0x0000, drift = -4096, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First" }
 
 [[vector]]
 id = "R-station"
-source = "recorded"
 entries = ["GunshipFliesAway", "StationComesIntoView", "PlaneTransforms"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 8192, plane = [[-76, 0x2000], [-128, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
@@ -197,7 +180,6 @@ output = { transform = [256, 0, 0, 256], scroll = [0, 0], typed = [{ letter = "Q
 
 [[vector]]
 id = "C-label-content"
-source = "constructed"
 entries = ["StationComesIntoView", "LabelIsTyped"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 9000, plane = [[3, 0x0000], [3, 0x0000]], sprites = {}, flash = [4, 4, 4], level = 12, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ hold = 5 }, { letter = "K", column = 0, row = 0, hold = 2 }] } }
@@ -206,7 +188,6 @@ output = { typed = [] }
 
 [[vector]]
 id = "R-label-hold"
-source = "recorded"
 entries = ["LabelIsTyped", "EachFrameDrawsOnce", "FlightEnds"]
 before = { stage = { Label = { at = { On = 0 }, hold = 14 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
@@ -215,7 +196,6 @@ output = { hands_on = "none", typed = [], random_draws = 1 }
 
 [[vector]]
 id = "R-label-letter"
-source = "recorded"
 entries = ["LabelIsTyped"]
 before = { stage = { Label = { at = { On = 0 }, hold = 1 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
@@ -224,7 +204,6 @@ output = { typed = [{ letter = "Z", column = 4, row = 7 }] }
 
 [[vector]]
 id = "R-label-end"
-source = "recorded"
 entries = ["LabelIsTyped"]
 before = { stage = { Label = { at = { On = 2 }, hold = 1 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
@@ -233,7 +212,6 @@ output = { typed = [] }
 
 [[vector]]
 id = "C-label-end-adjusted"
-source = "constructed"
 entries = ["LabelIsTyped", "PictureDarkens"]
 rules = { rhythm = 4 }
 before = { stage = { Label = { at = { On = 0 }, hold = 1 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 11, screen = "Shown", count = 0 }
@@ -242,7 +220,6 @@ after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [
 
 [[vector]]
 id = "C-label-empty"
-source = "constructed"
 entries = ["StationComesIntoView", "LabelIsTyped", "PictureDarkens"]
 rules = { rhythm = 4 }
 before = { stage = "FlyingAway", angle = 0x20, zoom = 9000, plane = [[3, 0x0000], [3, 0x0000]], sprites = {}, flash = [4, 4, 4], level = 12, screen = "Shown", count = 0 }
@@ -254,7 +231,6 @@ output = { typed = [] }
 
 [[vector]]
 id = "R-fade-count"
-source = "recorded"
 entries = ["PictureDarkens", "FlightEnds"]
 before = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 1 }
 after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
@@ -262,14 +238,12 @@ output = { hands_on = "none" }
 
 [[vector]]
 id = "R-fade-step"
-source = "recorded"
 entries = ["PictureDarkens", "FlightEnds"]
 before = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 14, screen = "Shown", count = 1 }
 
 [[vector]]
 id = "C-fade-adjusted"
-source = "constructed"
 entries = ["PictureDarkens"]
 rules = { rhythm = 3 }
 before = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 9, screen = "Shown", count = 0 }
@@ -277,7 +251,6 @@ after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [
 
 [[vector]]
 id = "R-fade-last"
-source = "recorded"
 entries = ["PictureDarkens", "FlightEnds", "PlaneTransforms", "SpritesDrawFrontToBack", "EachFrameDrawsOnce", "VortexAlternates"]
 before = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = { LargeAsteroids = { x = 251, x_fraction = 0x8000, y = 159, y_fraction = 0x0000, drift = 4096, wrap = "Wraps" }, Station = { x = 158, x_fraction = 0xE000, y = 160, y_fraction = 0x0000, drift = 8192, wrap = "Wraps" }, SmallAsteroids = { x = 149, x_fraction = 0x7000, y = 96, y_fraction = 0x0000, drift = 2048, wrap = "Wraps" }, Vortex = { x = 138, x_fraction = 0x4000, y = 87, y_fraction = 0x0000, drift = -4096, wrap = "RunsOn" }, DistantStars = { x = -118, x_fraction = 0x4000, y = 87, y_fraction = 0x0000, drift = -8192, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 1, screen = "Shown", count = 0, vortex_look = "Second" }
 inputs = { scene = { looks = { LargeAsteroids = [[0, 0]], Station = [[0, 0]], SmallAsteroids = [[0, 0]], Vortex = [[0, 0]], VortexSecond = [[0, 0]], DistantStars = [[0, 0]] } } }
@@ -286,7 +259,6 @@ output = { transform = [0, 0, 0, 0], scroll = [0, 0], completion = "Arrived", ha
 
 [[vector]]
 id = "C-fade-at-zero"
-source = "constructed"
 entries = ["PictureDarkens", "FlightEnds"]
 before = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Shown", count = 0 }
 after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 0, screen = "Shown", count = 1 }
@@ -294,7 +266,6 @@ output = { completion = "Flying", hands_on = "none" }
 
 [[vector]]
 id = "C-done"
-source = "constructed"
 entries = ["FlightEnds", "PlaneTransforms", "FlightIsMadeReady", "EachFrameDrawsOnce"]
 before = { stage = "Done", angle = 0xE0, zoom = 3, plane = [[7, 0x0000], [-2, 0x0000]], sprites = {}, flash = [1, 2, 3], level = 0, screen = "Blanked", count = 0 }
 inputs = { music = "Pending" }
@@ -303,7 +274,6 @@ output = { transform = [2, -3, 3, 2], scroll = [7, -2], completion = "Arrived", 
 
 [[vector]]
 id = "C-done-lit"
-source = "constructed"
 entries = ["FlightEnds"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 7, screen = "Shown", count = 0 }
 after = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 7, screen = "Shown", count = 0 }
@@ -313,7 +283,6 @@ output = { completion = "Arrived", hands_on = { level = 7, screen = "Shown" }, r
 
 [[vector]]
 id = "C-turn-vortex"
-source = "constructed"
 entries = ["ViewTurnsAway", "VortexAlternates", "SpritesDrawFrontToBack", "PiecesArePlaced"]
 before = { stage = "RushingIn", angle = 0x00, zoom = 31, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { angle = 0x00, plane = [5, 6], sprites = { Station = { x = 100, y = 50, drift = 0, wrap = "Wraps" }, Vortex = { x = 10, y = 20, drift = 0, wrap = "RunsOn" } } }, looks = { Station = [[0, 0]], Vortex = [[1, 1]], VortexSecond = [[2, 2]] } } }
@@ -322,7 +291,6 @@ output = { transform = [31, 0, 0, 31], scroll = [5, 6], drawn = [{ kind = { Drif
 
 [[vector]]
 id = "C-vortex-back"
-source = "constructed"
 entries = ["VortexAlternates", "SpritesDrawFrontToBack", "PiecesArePlaced"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { Vortex = { x = 50, x_fraction = 0x0000, y = 60, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "Second" }
 inputs = { scene = { looks = { Vortex = [[3, 0]], VortexSecond = [[0, 3], [0, 4]] } } }
@@ -331,7 +299,6 @@ output = { drawn = [{ kind = { Vortex = "First" }, x = 50, y = 60, pieces = [[53
 
 [[vector]]
 id = "C-vortex-holds-picture"
-source = "constructed"
 entries = ["VortexAlternates", "SpritesDrawFrontToBack", "PiecesArePlaced"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { Vortex = { x = 50, x_fraction = 0x0000, y = 60, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First", vortex_hold = 2 }
 inputs = { scene = { vortex = [{ picture = "First", hold = 2 }, { picture = "Second", hold = 1 }, { goto = 0 }], looks = { Vortex = [[3, 0]], VortexSecond = [[0, 3], [0, 4]] } } }
@@ -342,7 +309,6 @@ output = { drawn = [{ kind = { Vortex = "First" }, x = 50, y = 60, pieces = [[53
 
 [[vector]]
 id = "R-draw-order"
-source = "recorded"
 entries = ["SpritesDrawFrontToBack", "PiecesArePlaced", "OutOfRangeSpritesAreLeftOut", "VortexAlternates", "SpritesDrift", "GunshipFliesAway", "FlashFades", "PlaneTransforms"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 16, plane = [[-32, 0x0000], [-128, 0x0000]], sprites = { LargeAsteroids = { x = 80, x_fraction = 0x4000, y = 159, y_fraction = 0x0000, drift = 8192, wrap = "Wraps" }, Station = { x = 116, x_fraction = 0x1000, y = 160, y_fraction = 0x0000, drift = -4096, wrap = "Wraps" }, SmallAsteroids = { x = 128, x_fraction = 0x0800, y = 96, y_fraction = 0x0000, drift = 12288, wrap = "Wraps" }, Vortex = { x = 223, x_fraction = 0xE000, y = 87, y_fraction = 0x0000, drift = -16384, wrap = "RunsOn" }, DistantStars = { x = -33, x_fraction = 0xE000, y = 87, y_fraction = 0x0000, drift = 2048, wrap = "RunsOn" } }, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0, vortex_look = "First" }
 inputs = { scene = { looks = { LargeAsteroids = [[0, 0], [-16, 8]], Station = [[4, -4]], SmallAsteroids = [[0, 0]], Vortex = [[0, 0]], VortexSecond = [[-8, 0], [8, 0]], DistantStars = [[40, -90]] } } }
@@ -351,7 +317,6 @@ output = { transform = [22, 22, -22, 22], scroll = [-33, -128], drawn = [{ kind 
 
 [[vector]]
 id = "C-draw-order-all"
-source = "constructed"
 entries = ["SpritesDrawFrontToBack", "VortexAlternates"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { DistantStars = { x = 6, x_fraction = 0x0000, y = 6, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Vortex = { x = 5, x_fraction = 0x0000, y = 5, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, SmallAsteroids = { x = 3, x_fraction = 0x0000, y = 3, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Station = { x = 2, x_fraction = 0x0000, y = 2, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, LargeAsteroids = { x = 4, x_fraction = 0x0000, y = 4, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, RushingStars = { x = 1, x_fraction = 0x0000, y = 1, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First" }
 after = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { DistantStars = { x = 6, x_fraction = 0x0000, y = 6, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Vortex = { x = 5, x_fraction = 0x0000, y = 5, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, SmallAsteroids = { x = 3, x_fraction = 0x0000, y = 3, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Station = { x = 2, x_fraction = 0x0000, y = 2, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, LargeAsteroids = { x = 4, x_fraction = 0x0000, y = 4, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, RushingStars = { x = 1, x_fraction = 0x0000, y = 1, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "Second" }
@@ -359,7 +324,6 @@ output = { drawn = [{ kind = "RushingStars", x = 1, y = 1 }, { kind = { Drifting
 
 [[vector]]
 id = "C-far-edges"
-source = "constructed"
 entries = ["OutOfRangeSpritesAreLeftOut", "SpritesDrawFrontToBack", "PiecesArePlaced"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = -300, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 0 }, LargeAsteroids = { x = 700, x_fraction = 0x0000, y = -128, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Station = { x = 10, x_fraction = 0x0000, y = 383, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, SmallAsteroids = { x = 5, x_fraction = 0x0000, y = 382, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, DistantStars = { x = 10, x_fraction = 0x0000, y = -129, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { looks = { RushingStars = [[0, 0]], LargeAsteroids = [[0, 0], [0, 127]], Station = [[0, 0]], SmallAsteroids = [[0, 0]], DistantStars = [[0, 0]] } } }
@@ -368,7 +332,6 @@ output = { drawn = [{ kind = "RushingStars", x = -300, y = 0, pieces = [[212, 0]
 
 [[vector]]
 id = "C-far-vortex"
-source = "constructed"
 entries = ["OutOfRangeSpritesAreLeftOut", "VortexAlternates"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { Vortex = { x = 20, x_fraction = 0x0000, y = 1000, y_fraction = 0x0000, drift = -65536, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0, vortex_look = "First" }
 inputs = { scene = { looks = { Vortex = [[0, 0]], VortexSecond = [[0, 0]] } } }
@@ -377,7 +340,6 @@ output = { drawn = [], budget = [] }
 
 [[vector]]
 id = "C-pieces-hidden"
-source = "constructed"
 entries = ["PiecesArePlaced", "SpritesDrawFrontToBack"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { Station = { x = 10, x_fraction = 0x0000, y = 100, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, SmallAsteroids = { x = 40, x_fraction = 0x0000, y = 95, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, DistantStars = { x = 60, x_fraction = 0x0000, y = 50, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { looks = { Station = [[0, 123], [0, 124], [-20, 0], [255, 0]], SmallAsteroids = [[0, -127], [0, -128]] } } }
@@ -386,7 +348,6 @@ output = { drawn = [{ kind = { Drifting = "Station" }, x = 10, y = 100, pieces =
 
 [[vector]]
 id = "C-pieces-edges"
-source = "constructed"
 entries = ["PiecesArePlaced", "OutOfRangeSpritesAreLeftOut"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { DistantStars = { x = 0, x_fraction = 0x0000, y = -128, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, LargeAsteroids = { x = 300, x_fraction = 0x0000, y = -1, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { looks = { DistantStars = [[0, 127], [0, 96], [0, 95]], LargeAsteroids = [[0, -31], [0, -32], [0, 127]] } } }
@@ -395,7 +356,6 @@ output = { drawn = [{ kind = { Drifting = "LargeAsteroids" }, x = 300, y = -1, p
 
 [[vector]]
 id = "C-pieces-low"
-source = "constructed"
 entries = ["PiecesArePlaced", "OutOfRangeSpritesAreLeftOut"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { LargeAsteroids = { x = 16, x_fraction = 0x0000, y = 353, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Station = { x = 0, x_fraction = 0x0000, y = 382, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, SmallAsteroids = { x = 16, x_fraction = 0x0000, y = 256, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { scene = { looks = { LargeAsteroids = [[0, 127], [0, 126]], Station = [[0, 98], [0, 97], [0, 127], [0, -127], [0, -128]], SmallAsteroids = [[0, -33], [0, -32], [0, 127]] } } }
@@ -406,7 +366,6 @@ output = { drawn = [{ kind = { Drifting = "LargeAsteroids" }, x = 16, y = 353, p
 # A 16-slot table makes a capped-out reference observable without repeating full-size art.
 [[vector]]
 id = "C-flight-admitted-figures"
-source = "constructed"
 entries = ["SpritesDrawFrontToBack", "OutOfRangeSpritesAreLeftOut"]
 before = { stage = "Done", angle = 0x00, zoom = 0, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 20, y_fraction = 0x0000, speed = 0 }, LargeAsteroids = { x = 15, x_fraction = 0x0000, y = 383, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" }, Station = { x = 25, x_fraction = 0x0000, y = 25, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [0, 0, 0], level = 0, screen = "Blanked", count = 0 }
 inputs = { sprite_slots = 16, scene = { looks = { RushingStars = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0], [12, 0], [13, 0], [14, 0], [15, 0]], LargeAsteroids = [[0, 0]], Station = [[0, 0]] } } }

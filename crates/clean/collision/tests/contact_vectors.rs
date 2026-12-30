@@ -45,8 +45,8 @@ enum Entry {
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Source {
-    #[serde(rename = "constructed")]
     Constructed,
 }
 

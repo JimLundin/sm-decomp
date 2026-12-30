@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod countdown_append;
+
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -78,8 +80,7 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(crate) struct VectorFile {
-        #[serde(rename = "countdown_append")]
-        _countdown_appends: serde::de::IgnoredAny,
+        pub countdown_append: vector_file::NonEmpty<crate::countdown_append::CountdownVector>,
         pub pictures: PicturesIn,
         pub vector: vector_file::NonEmpty<VectorIn>,
         pub countdown: vector_file::NonEmpty<CountdownIn>,
@@ -102,10 +103,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct BoundItemsIn {
         pub id: String,
-        #[serde(rename = "source")]
-        pub _source: Source,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         #[serde(default)]
         pub bindings: Vec<BindingRow>,
         pub held: Vec<ControllerButton>,
@@ -119,10 +117,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct ItemControlsIn {
         pub id: String,
-        #[serde(rename = "source")]
-        pub _source: Source,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         pub decision: hud::ItemControls,
         pub moved_by: MovedByIn,
         pub facing: Facing,
@@ -158,10 +153,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct StartupIn {
         pub id: String,
-        #[serde(rename = "source")]
-        pub _source: Source,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         pub rules: Option<RulesIn>,
         pub frame: u8,
         pub energy: [WholeEnergy; 2],
@@ -187,8 +179,6 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct StartupObservedIn {
         pub id: String,
-        #[serde(rename = "row")]
-        pub _row: String,
         pub before: u32,
         pub after: u32,
         pub held_through: Option<u32>,
@@ -198,12 +188,6 @@ mod shape {
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
         pub preview_colours: [[ColourSet; 5]; 3],
-    }
-
-    #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-    pub(crate) enum CountdownScope {
-        Model,
-        IntegrationAdmission,
     }
 
     #[derive(Deserialize)]
@@ -250,10 +234,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct LayoutIn {
         pub id: String,
-        #[serde(rename = "source")]
-        pub _source: CountdownSource,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         pub picture: CountdownPictureIn,
         pub figure_pieces: Option<FiguresIn>,
         pub expected: Option<CountdownExpected>,
@@ -315,29 +296,14 @@ mod shape {
     }
 
     #[derive(Deserialize)]
-    pub(crate) enum CountdownSource {
-        #[serde(rename = "recorded")]
-        Recorded,
-        #[serde(rename = "constructed")]
-        Constructed,
-    }
-
-    #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub(crate) struct CountdownIn {
         pub id: String,
-        #[serde(rename = "scope")]
-        pub _scope: CountdownScope,
-        #[serde(rename = "source")]
-        pub _source: CountdownSource,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         pub before: CurrentCountdownIn,
         pub expected: CountdownExpected,
         pub after: CurrentCountdownIn,
         pub energy: Option<WholeEnergy>,
-        #[serde(rename = "protection_frames")]
-        pub _protection_frames: Option<u16>,
         pub frames: vector_file::NonEmpty<CountdownFrameIn>,
     }
 
@@ -381,10 +347,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub(crate) struct VectorIn {
         pub id: String,
-        #[serde(rename = "source")]
-        pub _source: Source,
-        #[serde(rename = "entries")]
-        pub _entries: Vec<String>,
+        pub entries: Vec<String>,
         pub rules: Option<RulesIn>,
         pub step: StepIn,
         pub frame: Option<u8>,
@@ -393,12 +356,6 @@ mod shape {
         #[serde(default)]
         pub inputs: InputsIn,
         pub after: AfterIn,
-    }
-
-    #[derive(Deserialize)]
-    pub(crate) enum Source {
-        #[serde(rename = "constructed")]
-        Constructed,
     }
 
     #[derive(Deserialize, Clone, Copy)]
@@ -817,6 +774,7 @@ mod convert {
 
     impl VectorIn {
         pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
+            assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
             match (self.step, self.frame) {
                 (StepIn::Frame, None) => self.check_frame_range(pictures),
                 (_, frame) => self.run_at(frame.map(FrameCount), pictures),
@@ -966,6 +924,7 @@ mod convert {
     }
 
     fn countdown_inputs(case: &CountdownIn) -> Result<FrameInputs, String> {
+        assert_ne!(case.entries.len(), 0, "{}: cites no entry", case.id);
         let energy = case.energy.unwrap_or(WholeEnergy::ZERO);
         let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
         let energy_inputs = InputsIn {
@@ -1124,6 +1083,7 @@ mod convert {
         case: &StartupIn,
         pictures: &HudPictures,
     ) -> Result<StartupStates, String> {
+        assert_ne!(case.entries.len(), 0, "{}: cites no entry", case.id);
         let opening = opening_frame(case.opening_fill, &case.opening)?;
         let preview = opening_preview(&case.preview)?;
         let [now, capacity] = case.energy;
@@ -1576,6 +1536,7 @@ mod convert {
 
     impl LayoutIn {
         pub(crate) fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
+            assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
             let pieces = match (&self.figure_pieces, file_pieces) {
                 (Some(given), _) => figure_pieces(given),
                 (None, &recorded_pieces) => recorded_pieces,
@@ -2192,6 +2153,7 @@ mod convert {
     }
 
     fn check_drop(case: &ItemControlsIn, selected: Selection) {
+        assert_ne!(case.entries.len(), 0, "{}: cites no entry", case.id);
         if let Some(drop) = &case.later_drop {
             assert_eq!(
                 selected.dropped(drop_of(drop.what)),
@@ -2557,10 +2519,6 @@ const UNKNOWN: &[FixtureEdit] = &[
         replacement: "muted_by = \"Somersault\"",
     },
     FixtureEdit {
-        original: "source = \"constructed\"",
-        replacement: "source = \"recorded\"",
-    },
-    FixtureEdit {
         original: "step = \"BossEvent\"",
         replacement: "step = \"Pause\"",
     },
@@ -2696,10 +2654,6 @@ const COUNTDOWN_UNKNOWN: &[FixtureEdit] = &[
     FixtureEdit {
         original: "id = \"R-countdown-dormant\"",
         replacement: "id = \"R-countdown-dormant\"\nspeed = 1",
-    },
-    FixtureEdit {
-        original: "scope = \"Model\"\nsource",
-        replacement: "scope = \"Anything\"\nsource",
     },
     FixtureEdit {
         original: "before = \"Dormant\"",
@@ -2933,6 +2887,7 @@ fn every_bound_item_controls_case_passes() {
 }
 
 fn check_bound_items(case: shape::BoundItemsIn) {
+    assert_ne!(case.entries.len(), 0, "{}: cites no entry", case.id);
     let sample = ControllerSample {
         held: case.held.into_iter().collect(),
         pressed: case.pressed.into_iter().collect(),

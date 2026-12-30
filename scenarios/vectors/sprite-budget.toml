@@ -19,7 +19,6 @@
 
 [[vector]]
 id = "R-flight-stars"
-source = "recorded"
 entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
 before = { used = 0 }
 steps = [
@@ -31,7 +30,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "R-flight-full"
-source = "recorded"
 entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
 before = { used = 0 }
 steps = [
@@ -47,7 +45,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "R-flight-full-second"
-source = "recorded"
 entries = ["FrameBeginsEmpty", "CappedDrawStopsWhenFull", "LeftoverSlotsShowNothing"]
 before = { used = 0 }
 steps = [
@@ -65,7 +62,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "R-door-early"
-source = "recorded"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 5 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 8, placed = [{ at = 5, count = 8 }] }]
@@ -73,7 +69,6 @@ after = { used = 13 }
 
 [[vector]]
 id = "R-door-busy"
-source = "recorded"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 59 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 8, placed = [{ at = 59, count = 8 }] }]
@@ -81,7 +76,6 @@ after = { used = 67 }
 
 [[vector]]
 id = "R-door-shaking"
-source = "recorded"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 41 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 8, placed = [{ at = 41, count = 8 }] }]
@@ -91,7 +85,6 @@ after = { used = 49 }
 
 [[vector]]
 id = "C-begin"
-source = "constructed"
 entries = ["FrameBeginsEmpty"]
 before = { used = 77 }
 steps = [{ kind = "Begin" }]
@@ -99,7 +92,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-begin-past-the-end"
-source = "constructed"
 entries = ["FrameBeginsEmpty"]
 before = { used = 133 }
 steps = [{ kind = "Begin" }]
@@ -109,7 +101,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-wrapping"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots"]
 before = { used = 5 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 3, placed = [{ at = 5, count = 3 }] }]
@@ -117,7 +108,6 @@ after = { used = 8 }
 
 [[vector]]
 id = "C-wrapping-in-turn"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots", "LoneSpriteTakesTheNextSlot"]
 before = { used = 0 }
 steps = [
@@ -129,7 +119,6 @@ after = { used = 11 }
 
 [[vector]]
 id = "C-wrapping-empty"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots"]
 before = { used = 5 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 0, placed = [] }]
@@ -137,7 +126,6 @@ after = { used = 5 }
 
 [[vector]]
 id = "C-wrapping-to-the-last"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots"]
 before = { used = 100 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 27, placed = [{ at = 100, count = 27 }] }]
@@ -145,7 +133,6 @@ after = { used = 127 }
 
 [[vector]]
 id = "C-wrap-exactly"
-source = "constructed"
 entries = ["WrappingDrawWraps"]
 before = { used = 120 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 8, placed = [{ at = 120, count = 8 }] }]
@@ -153,7 +140,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-wrap-past"
-source = "constructed"
 entries = ["WrappingDrawWraps"]
 before = { used = 120 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 10, placed = [{ at = 120, count = 8 }, { at = 0, count = 2 }] }]
@@ -161,7 +147,6 @@ after = { used = 2 }
 
 [[vector]]
 id = "C-wrap-longer-than-the-table"
-source = "constructed"
 entries = ["WrappingDrawWraps"]
 before = { used = 0 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 130, placed = [{ at = 0, count = 128 }, { at = 0, count = 2 }] }]
@@ -169,7 +154,6 @@ after = { used = 2 }
 
 [[vector]]
 id = "C-wrap-exactly-shows-none"
-source = "constructed"
 entries = ["WrappingDrawWraps", "LeftoverSlotsShowNothing"]
 before = { used = 0 }
 steps = [
@@ -181,7 +165,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-wrap-past-shows-two"
-source = "constructed"
 entries = ["WrappingDrawWraps", "LeftoverSlotsShowNothing"]
 before = { used = 120 }
 steps = [
@@ -192,7 +175,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-wrapping-on-a-full-table"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 before = { used = 128 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 3, placed = [{ beyond = 0 }, { at = 1, count = 2 }] }]
@@ -200,7 +182,6 @@ after = { used = 3 }
 
 [[vector]]
 id = "C-wrapping-past-the-end"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 before = { used = 130 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 1, placed = [{ beyond = 2 }] }]
@@ -208,7 +189,6 @@ after = { used = 3 }
 
 [[vector]]
 id = "C-wrapping-at-the-reach"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 before = { used = 135 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 2, placed = [{ beyond = 7 }, { at = 8, count = 1 }] }]
@@ -216,7 +196,6 @@ after = { used = 9 }
 
 [[vector]]
 id = "C-wrapping-refused"
-source = "constructed"
 entries = ["PastTheReachRefused"]
 before = { used = 136 }
 steps = [{ kind = "RefusedDraw", draw = "wrapping", pieces = 2 }]
@@ -224,7 +203,6 @@ after = { used = 136 }
 
 [[vector]]
 id = "C-wrapping-empty-past-the-reach"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots", "PastTheReachRefused"]
 before = { used = 136 }
 steps = [{ kind = "Draw", draw = "wrapping", pieces = 0, placed = [] }]
@@ -234,7 +212,6 @@ after = { used = 136 }
 
 [[vector]]
 id = "C-capped-fills-exactly"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 100 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 28, placed = [{ at = 100, count = 28 }] }]
@@ -242,7 +219,6 @@ after = { used = 128 }
 
 [[vector]]
 id = "C-capped-stops"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 126 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 3, placed = [{ at = 126, count = 2 }], unshown = 1 }]
@@ -250,7 +226,6 @@ after = { used = 128 }
 
 [[vector]]
 id = "C-capped-on-a-full-table"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 128 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 4, placed = [], unshown = 4 }]
@@ -258,7 +233,6 @@ after = { used = 128 }
 
 [[vector]]
 id = "C-capped-past-the-end"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 129 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 2, placed = [], unshown = 2 }]
@@ -266,7 +240,6 @@ after = { used = 129 }
 
 [[vector]]
 id = "C-capped-past-the-reach"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull", "PastTheReachRefused"]
 before = { used = 136 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 2, placed = [], unshown = 2 }]
@@ -274,7 +247,6 @@ after = { used = 136 }
 
 [[vector]]
 id = "C-capped-empty"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 before = { used = 10 }
 steps = [{ kind = "Draw", draw = "capped", pieces = 0, placed = [] }]
@@ -282,7 +254,6 @@ after = { used = 10 }
 
 [[vector]]
 id = "C-capped-then-wrapping"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull", "PastTheEndLandsBeyond"]
 before = { used = 120 }
 steps = [
@@ -295,7 +266,6 @@ after = { used = 2 }
 
 [[vector]]
 id = "C-lone"
-source = "constructed"
 entries = ["LoneSpriteTakesTheNextSlot"]
 before = { used = 7 }
 steps = [{ kind = "Draw", draw = "lone", placed = [{ at = 7, count = 1 }] }]
@@ -303,7 +273,6 @@ after = { used = 8 }
 
 [[vector]]
 id = "C-lone-in-the-last-slot"
-source = "constructed"
 entries = ["LoneSpriteTakesTheNextSlot"]
 before = { used = 127 }
 steps = [{ kind = "Draw", draw = "lone", placed = [{ at = 127, count = 1 }] }]
@@ -311,7 +280,6 @@ after = { used = 128 }
 
 [[vector]]
 id = "C-lone-past-the-end"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 before = { used = 128 }
 steps = [{ kind = "Draw", draw = "lone", placed = [{ beyond = 0 }] }]
@@ -319,7 +287,6 @@ after = { used = 129 }
 
 [[vector]]
 id = "C-lone-at-the-reach"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 before = { used = 135 }
 steps = [{ kind = "Draw", draw = "lone", placed = [{ beyond = 7 }] }]
@@ -327,7 +294,6 @@ after = { used = 136 }
 
 [[vector]]
 id = "C-lone-refused"
-source = "constructed"
 entries = ["PastTheReachRefused"]
 before = { used = 136 }
 steps = [{ kind = "RefusedDraw", draw = "lone" }]
@@ -335,7 +301,6 @@ after = { used = 136 }
 
 [[vector]]
 id = "C-lone-sprites-past-the-end"
-source = "constructed"
 entries = ["LoneSpriteTakesTheNextSlot", "PastTheEndLandsBeyond", "LeftoverSlotsShowNothing"]
 before = { used = 126 }
 steps = [
@@ -351,7 +316,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-finish-empty"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 before = { used = 0 }
 steps = [{ kind = "Finish", hidden = { from = 0, to = 127 } }]
@@ -359,7 +323,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-finish"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 before = { used = 21 }
 steps = [{ kind = "Finish", hidden = { from = 21, to = 127 } }]
@@ -367,7 +330,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-finish-one-left"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 before = { used = 127 }
 steps = [{ kind = "Finish", hidden = { from = 127, to = 127 } }]
@@ -375,7 +337,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-finish-full"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 before = { used = 128 }
 steps = [{ kind = "Finish", hidden = {} }]
@@ -383,7 +344,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "C-finish-past-the-end"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 before = { used = 133 }
 steps = [{ kind = "Finish", hidden = {} }]
@@ -393,7 +353,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "A-16-wrapping"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots"]
 rules = { slots = 16 }
 before = { used = 3 }
@@ -402,7 +361,6 @@ after = { used = 15 }
 
 [[vector]]
 id = "A-16-wraps"
-source = "constructed"
 entries = ["WrappingDrawWraps"]
 rules = { slots = 16 }
 before = { used = 14 }
@@ -411,7 +369,6 @@ after = { used = 2 }
 
 [[vector]]
 id = "A-256-does-not-wrap"
-source = "constructed"
 entries = ["WrappingDrawTakesTheNextSlots"]
 rules = { slots = 256 }
 before = { used = 120 }
@@ -420,7 +377,6 @@ after = { used = 130 }
 
 [[vector]]
 id = "A-16-capped"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 rules = { slots = 16 }
 before = { used = 12 }
@@ -429,7 +385,6 @@ after = { used = 16 }
 
 [[vector]]
 id = "A-256-capped"
-source = "constructed"
 entries = ["CappedDrawStopsWhenFull"]
 rules = { slots = 256 }
 before = { used = 126 }
@@ -438,7 +393,6 @@ after = { used = 129 }
 
 [[vector]]
 id = "A-16-lone"
-source = "constructed"
 entries = ["LoneSpriteTakesTheNextSlot"]
 rules = { slots = 16 }
 before = { used = 15 }
@@ -447,7 +401,6 @@ after = { used = 16 }
 
 [[vector]]
 id = "A-16-lone-past-the-end"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 rules = { slots = 16 }
 before = { used = 16 }
@@ -456,7 +409,6 @@ after = { used = 17 }
 
 [[vector]]
 id = "A-16-wrapping-past-the-end"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 rules = { slots = 16 }
 before = { used = 16 }
@@ -465,7 +417,6 @@ after = { used = 3 }
 
 [[vector]]
 id = "A-256-lone-at-the-reach"
-source = "constructed"
 entries = ["PastTheEndLandsBeyond"]
 rules = { slots = 256 }
 before = { used = 271 }
@@ -474,7 +425,6 @@ after = { used = 272 }
 
 [[vector]]
 id = "A-16-lone-refused"
-source = "constructed"
 entries = ["PastTheReachRefused"]
 rules = { slots = 16 }
 before = { used = 17 }
@@ -483,7 +433,6 @@ after = { used = 17 }
 
 [[vector]]
 id = "A-256-lone-not-refused"
-source = "constructed"
 entries = ["LoneSpriteTakesTheNextSlot"]
 rules = { slots = 256 }
 before = { used = 136 }
@@ -492,7 +441,6 @@ after = { used = 137 }
 
 [[vector]]
 id = "A-16-finish"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 rules = { slots = 16 }
 before = { used = 9 }
@@ -501,7 +449,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "A-16-finish-full"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 rules = { slots = 16 }
 before = { used = 16 }
@@ -510,7 +457,6 @@ after = { used = 0 }
 
 [[vector]]
 id = "A-256-finish"
-source = "constructed"
 entries = ["LeftoverSlotsShowNothing"]
 rules = { slots = 256 }
 before = { used = 130 }

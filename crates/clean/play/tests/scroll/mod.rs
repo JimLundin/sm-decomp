@@ -1,4 +1,4 @@
-use super::{Source, at, door_exports, energy, hud_outputs, hud_state};
+use super::{at, door_exports, energy, hud_outputs, hud_state};
 use crate::clip_inputs::Clips;
 
 pub(crate) mod scope;
@@ -31,10 +31,7 @@ use vector_file::NonEmpty;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Vector {
     id: FixtureName,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: Source,
+    entries: Vec<String>,
     room: RoomRow,
     before: Before,
     cut: NonEmpty<Cut>,
@@ -696,6 +693,7 @@ impl Vector {
 }
 
 pub(crate) fn check(vector: &Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id.0);
     let InitialRoom {
         installed,
         carried,
@@ -1337,7 +1335,6 @@ fn scroll_cuts_require_typed_visits_and_rectangular_screens() {
     let text = r#"
         id = "one"
         entries = ["OrdinaryRoomContinuation"]
-        source = "constructed"
         room = { screens = [["Open"]], heights = [106, 150] }
         before = { player = [1, 2], radius = [1, 2], downward_speed = 5, camera = [0, 0], remembered = [1, 2] }
     "#;

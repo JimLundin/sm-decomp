@@ -1,5 +1,3 @@
-#![cfg(test)]
-
 use core::fmt::{self, Debug};
 use core::num::Wrapping;
 
@@ -19,7 +17,6 @@ use scenes::intro::{
     RoomContributions, RoomPicture, Rules, SamusTurn, Script, ScriptContext, Shows, Step, enter,
     take_cut,
 };
-use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::options::Settings;
@@ -34,27 +31,9 @@ const REBOUND: Binding = Binding::Button(ControllerButton::Select);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    #[serde(rename = "vector")]
-    _frames: IgnoredAny,
-    timing_vector: Vec<TimingVector>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Recorded,
-    Constructed,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TimingVector {
+pub(crate) struct TimingVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     entry: Option<EntryPart>,
     expected_entry: Option<ExpectedEntry>,
     initial: Option<Initial>,
@@ -181,13 +160,11 @@ enum Work {
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 enum Pending {
-    #[serde(rename = "")]
     Nothing,
     Room,
     Picture,
-    #[serde(rename = "opening_setup")]
     OpeningSetup,
     Scene,
 }
@@ -197,8 +174,6 @@ enum Pending {
 struct Initial {
     next: Work,
     pad: Option<AdvancePress>,
-    #[serde(rename = "stage_sounds")]
-    _stage_sounds: Option<Vec<String>>,
     room_sounds: Option<Vec<String>>,
     text_sounds: Option<Vec<String>>,
     installed: Option<String>,
@@ -1298,6 +1273,7 @@ fn check_entered(
 }
 
 fn run(vector: &TimingVector) -> Vec<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let mut failures = Failures {
         id: vector.id.clone(),
         found: Vec::new(),
@@ -1313,9 +1289,7 @@ fn run(vector: &TimingVector) -> Vec<String> {
 }
 
 fn timing_vectors() -> Vec<TimingVector> {
-    let file: VectorFile = toml::from_str(&vector_file::read("screens-intro").unwrap())
-        .expect("the vector file reads");
-    file.timing_vector
+    crate::intro_file().timing_vector
 }
 
 #[test]
@@ -1466,12 +1440,9 @@ fn a_refused_installation_takes_no_turn_on_one_cut() {
 
 #[test]
 fn a_mixed_case_is_refused() {
-    let mixed: VectorFile = toml::from_str(
+    let row: TimingVector = toml::from_str(
         r#"
-        vector = []
-        [[timing_vector]]
         id = "mixed"
-        source = "constructed"
         entries = []
         initial = { next = "text" }
         cuts = [{ offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { draw = 1 } }]
@@ -1480,7 +1451,6 @@ fn a_mixed_case_is_refused() {
         "#,
     )
     .expect("the mixed case reads");
-    let row = mixed.timing_vector.first().expect("a timing row");
     assert_ne!(row.case().err(), None);
 }
 

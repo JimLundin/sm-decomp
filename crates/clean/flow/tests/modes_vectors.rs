@@ -23,10 +23,7 @@ struct ModesFile {
 #[serde(deny_unknown_fields)]
 struct TakeVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     takes: NonEmpty<Take>,
 }
 
@@ -75,6 +72,7 @@ fn every_intro_cut_is_admitted_as_expected() {
 }
 
 fn check_takes(vector: &TakeVector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let _ = vector
         .takes
         .iter()

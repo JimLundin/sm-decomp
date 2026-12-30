@@ -28,6 +28,7 @@ struct MovementReceipt {
 }
 
 fn receipt(vector: &Vector) -> MovementReceipt {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     assert_eq!(vector.lead_in.len(), 0, "vector.lead_in must be empty");
     let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
@@ -244,8 +245,7 @@ struct VectorFile {
 struct BoundActionsVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     #[serde(default)]
     bindings: Vec<BindingRow>,
     held: Vec<ControllerButton>,
@@ -275,8 +275,7 @@ enum BoundResult {
 struct RingPushVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: Before,
     pose: PoseTable,
     grant: RingGrant,
@@ -295,8 +294,7 @@ enum RingGrant {
 struct JumpHistory {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: HistoryTable,
     input: DrawInput,
     after: HistoryTable,
@@ -307,7 +305,6 @@ struct JumpHistory {
 struct HistoryTable {
     frames: u16,
     last_draw_held: JumpButton,
-    #[serde(rename = "landed_or_ended")]
     handover: FrameBefore,
 }
 
@@ -336,8 +333,7 @@ struct DrawInput {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesTable>,
     #[serde(default)]
     items: Vec<ItemName>,
@@ -485,8 +481,7 @@ struct FrameTable {
 struct PoseStep {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     #[serde(default)]
     items: Vec<ItemName>,
     pose: PoseTable,
@@ -726,7 +721,6 @@ struct Before {
     falling: Option<VerticalFall>,
     #[serde(default)]
     jump_held: u16,
-    #[serde(rename = "landed_or_ended")]
     handover: Option<FrameBefore>,
     dashing: Option<Dashing>,
     knockback: Option<KnockbackTable>,
@@ -761,7 +755,6 @@ struct After {
     bounces: Option<u8>,
     pose: Option<PoseTable>,
     jump_held: Option<u16>,
-    #[serde(rename = "landed_or_ended")]
     handover: Option<FrameBefore>,
     placed: Option<Observation<Fixed>>,
     rising: Option<types::motion::Ascent>,
@@ -775,7 +768,6 @@ struct After {
     dash_lost: Option<player::appearance::DashEnd>,
     handed_over: Option<player::movement::AnimationHandover>,
     heading_down: Option<player::appearance::DrawVerticalHeading>,
-    #[serde(rename = "speed_y_after_moves")]
     moved_speed_y: Option<Signed>,
     knockback: Option<AfterKnockback>,
     falling: Option<VerticalFall>,
@@ -945,7 +937,6 @@ fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
 enum TouchdownCueName {
     SpinEnded,
     ScrewAttackEnded,
-    #[serde(rename = "SamusLandedOrWallJumped")]
     Landed,
     SamusLandedHard,
 }
@@ -1030,8 +1021,7 @@ impl DistanceMap {
 struct DistanceHistory {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: DistanceMap,
     refresh: TravelRefresh,
     travels: Vec<MeasuredTravel>,
@@ -1350,10 +1340,8 @@ enum CellKind {
     AirWithSpikes,
     BreaksToShots,
     HoldsGrapple,
-    #[serde(rename = "AirShotsActOn")]
     ShotAir,
     BreaksToBombs,
-    #[serde(rename = "AirBombsActOn")]
     BombedAir,
     ReactingBlock,
     ReactingAir,
@@ -1403,7 +1391,6 @@ impl EndName {
 #[serde(rename_all = "snake_case")]
 enum MetName {
     AnimationEnd,
-    #[serde(rename = "animation_end_unless_jump")]
     EndUnlessJump,
     Floor,
     NoFloor,
@@ -2168,6 +2155,7 @@ fn mismatches(
 }
 
 fn run_pose_step(step: &PoseStep) -> Option<String> {
+    assert_ne!(step.entries.len(), 0, "{}: cites no entry", step.id);
     if [&step.pose, &step.after.pose]
         .iter()
         .any(|p| p.radius.is_some())
@@ -2521,12 +2509,7 @@ fn push_memory(e: &ExpectedState, samus: &Samus) -> [Compared; 5] {
     let Wrapping(held_frames) = samus.jump_held.frames;
     [
         part("jump_held", e.jump_held, held_frames, held_frames_text),
-        part(
-            "landed_or_ended",
-            e.handover,
-            samus.jump_held.before,
-            debug_value,
-        ),
+        part("handover", e.handover, samus.jump_held.before, debug_value),
         part(
             "knockback.time",
             e.knockback_time.map(|t| t.frames),
@@ -2694,7 +2677,7 @@ fn for_samus_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
             debug_value,
         ),
         Compared::new(
-            "speed_y_after_moves",
+            "moved_speed_y",
             after.moved_speed_y.map(Signed::show),
             speed_y(outcome.speed_y_after).show(),
         ),
@@ -2767,6 +2750,7 @@ fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels)
 }
 
 fn history_miss(history: &DistanceHistory, comparison: &Compared) -> String {
+    assert_ne!(history.entries.len(), 0, "{}: cites no entry", history.id);
     format!(
         "{} ({}): {} expected {:?}, actual {}",
         history.id, history.source, comparison.field, comparison.expected, comparison.actual
@@ -2809,6 +2793,7 @@ fn every_distance_history() {
 }
 
 fn jump_history_miss(history: &JumpHistory) -> Option<String> {
+    assert_ne!(history.entries.len(), 0, "{}: cites no entry", history.id);
     let mut memory = history.before.model();
     if history.input.drawn == DrawFrame::Drawn {
         memory.draw(history.input.held);
@@ -2871,6 +2856,7 @@ fn bound_control(rows: &[BindingRow], control: Control, default: Binding) -> Bin
 #[test]
 fn every_bound_actions_case_passes() {
     for case in file().bound_actions {
+        assert_ne!(case.entries.len(), 0, "{}: cites no entry", case.id);
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         let bindings = bound_controls(&case.bindings);
         let sample = ControllerSample {
@@ -2892,6 +2878,7 @@ fn every_bound_actions_case_passes() {
 fn every_ring_push() {
     let vectors = file().ring_push;
     for vector in vectors {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let before = start(&vector.before, vector.pose.pose());
         let mut samus = before;
         if let RingGrant::Offered(grant) = vector.grant {
@@ -3806,8 +3793,7 @@ fn recorded_choice_tells_a_same_pose_choice_from_none() {
 struct GetawayVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     request: GetawayRequest,
     #[serde(default)]
     view_left: u16,
@@ -4109,6 +4095,7 @@ fn check_successor(name: &str, after: &GetawaySuccessor, samus: &Samus) {
 }
 
 fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut samus: Samus) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let name = &vector.id;
     let mut restored = restored_samus(&samus);
     let mut body = upright_body;
@@ -4376,8 +4363,7 @@ fn every_getaway_vector() {
 struct GetawayHistory {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     start_pose: Option<HistoryPose>,
     prior: HistoryPose,
     older: HistoryPose,
@@ -4647,6 +4633,7 @@ fn history_start(
     before: &GetawayTable,
     release: Option<&GetawayVector>,
 ) -> Samus {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let initial = match release {
         Some(base) => base.before.samus(),
         None => before.samus(),
@@ -4889,8 +4876,7 @@ fn every_getaway_history_vector() {
 struct CreatedVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     creation: Creation,
     after: WholeState,
 }
@@ -4900,8 +4886,7 @@ struct CreatedVector {
 struct StoodVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: WholeState,
     after: WholeState,
 }
@@ -4968,7 +4953,6 @@ struct WholeState {
     motion: MotionName,
     seated: Seat,
     jump_held: u16,
-    #[serde(rename = "landed_or_ended")]
     handover: FrameBefore,
     last_draw_held: JumpButton,
     knockback: KnockbackTable,
@@ -5077,7 +5061,6 @@ enum EarlierChoice {
 
 #[derive(Deserialize, Clone, Copy)]
 enum NoChoice {
-    #[serde(rename = "none")]
     None,
 }
 
@@ -5103,6 +5086,7 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
 }
 
 fn failed_creation(vector: &CreatedVector) -> Option<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let [x, y] = vector.creation.position;
     let place = Position { x, y };
     let made = Samus::appears(place, vector.creation.standing_facing());
@@ -5113,6 +5097,7 @@ fn failed_creation(vector: &CreatedVector) -> Option<String> {
 }
 
 fn failed_stand(vector: &StoodVector) -> Option<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let mut samus = vector.before.samus();
     samus.stand_facing_left();
     let fields = vector
@@ -5152,7 +5137,7 @@ fn every_stand() {
 fn marked_state(first: usize) -> String {
     let m = |n: usize| format!("%{}%", first.wrapping_add(n));
     format!(
-        r#"{{ position = [0x0000_0000, 0x0000_0000], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = {{ sign = "Positive", size = 0x0000_0000 }}, dash = 0x0000_0000, speed_y = {{ sign = "Positive", size = 0x0000_0000 }}, bounces = 0, dashing = "Off", falling = "Steady", motion = "Follows", seated = "Unseated", jump_held = 0, landed_or_ended = "Other", last_draw_held = "Up", knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "Absent", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = {{ sign = "Positive", size = 0x0000_0000 }}, right = {{ sign = "Positive", size = 0x0000_0000 }}, up = {{ sign = "Positive", size = 0x0000_0000 }}, down = {{ sign = "Positive", size = 0x0000_0000 }}{} }}{} }}"#,
+        r#"{{ position = [0x0000_0000, 0x0000_0000], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = {{ sign = "Positive", size = 0x0000_0000 }}, dash = 0x0000_0000, speed_y = {{ sign = "Positive", size = 0x0000_0000 }}, bounces = 0, dashing = "Off", falling = "Steady", motion = "Follows", seated = "Unseated", jump_held = 0, handover = "Other", last_draw_held = "Up", knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "Absent", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = {{ sign = "Positive", size = 0x0000_0000 }}, right = {{ sign = "Positive", size = 0x0000_0000 }}, up = {{ sign = "Positive", size = 0x0000_0000 }}, down = {{ sign = "Positive", size = 0x0000_0000 }}{} }}{} }}"#,
         m(0),
         m(1),
         m(2),

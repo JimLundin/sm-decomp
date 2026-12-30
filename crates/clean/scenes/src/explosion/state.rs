@@ -261,7 +261,6 @@ fn burst_pass(rows: &[program::Step<Clip<BurstShow>>]) -> Option<BurstPass> {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "BurstTrack")]
 struct BurstTrackContent {
     program: program::Program<Clip<BurstShow>>,
     palette: PictureColours,

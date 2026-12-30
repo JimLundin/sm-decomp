@@ -24,7 +24,6 @@ pub struct Moment {
     pub items: Set<Item>,
     pub animation_ends: Option<ClipEnd>,
     pub speed: Fixed,
-    #[serde(rename = "airborne")]
     pub support: PoseSupport,
     pub met: Option<Met>,
 }

@@ -176,8 +176,7 @@ enum StepAction {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesRow>,
     before: Before,
     frame: Option<FrameRow>,
@@ -260,8 +259,7 @@ struct Before {
     other_parts: Option<Vec<usize>>,
     held_until_run: Option<Vec<usize>>,
     screens: Option<Vec<String>>,
-    #[serde(rename = "screens_after")]
-    beyond: Option<String>,
+    trailing_screens: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -272,8 +270,7 @@ struct After {
     other_parts: Option<Vec<usize>>,
     held_until_run: Option<Vec<usize>>,
     screens: Option<Vec<String>>,
-    #[serde(rename = "screens_after")]
-    beyond: Option<String>,
+    trailing_screens: Option<String>,
     answers: Option<Vec<String>>,
     written: Option<Vec<VectorPoint<u16>>>,
     sounds: Option<Vec<SoundRow>>,
@@ -415,8 +412,7 @@ struct StandInRow {
 struct DrawingVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesRow>,
     frames: NonEmpty<DrawCheck>,
 }
@@ -492,8 +488,7 @@ enum DrawRefusal {
 struct MotionVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     room: MotionRoomRow,
     asks: NonEmpty<MotionCheck>,
 }
@@ -1380,6 +1375,7 @@ fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
 }
 
 fn room_size(vector: &Vector) -> Pair<usize> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let cells = vector.before.cells.iter().chain(&vector.after.cells);
     let last = cells.fold(Pair { x: 0, y: 0 }, |last, row| Pair {
         x: last.x.max(row.at.x),
@@ -1576,7 +1572,7 @@ fn before(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> Stat
             side.other_parts.as_ref(),
             side.held_until_run.as_ref(),
         ),
-        screens: screens(side.screens.as_ref(), side.beyond.as_ref()),
+        screens: screens(side.screens.as_ref(), side.trailing_screens.as_ref()),
     }
 }
 
@@ -1599,7 +1595,7 @@ fn after(reactions: &BTreeMap<ReactionName, Reaction>, vector: &Vector) -> Expec
             side.other_parts.as_ref(),
             side.held_until_run.as_ref(),
         ),
-        screens: screens(side.screens.as_ref(), side.beyond.as_ref()),
+        screens: screens(side.screens.as_ref(), side.trailing_screens.as_ref()),
     };
     let report = Report {
         answers: side.answers.iter().flatten().map(|a| answer(a)).collect(),
@@ -1752,6 +1748,7 @@ impl DrawnRow {
 }
 
 fn labels(vector: &DrawingVector) -> BTreeMap<String, Look> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let given = vector
         .frames
         .iter()
@@ -2095,6 +2092,7 @@ fn check_motion(
     reactions: &BTreeMap<ReactionName, Reaction>,
     vector: &MotionVector,
 ) -> Vec<String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let room = &vector.room;
     let content = motion_content(reactions, room);
     let names = Names {

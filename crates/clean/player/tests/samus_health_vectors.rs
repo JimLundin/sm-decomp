@@ -79,10 +79,9 @@ struct RingProtection {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
 enum Source {
-    #[serde(rename = "recorded")]
     Recorded,
-    #[serde(rename = "constructed")]
     Constructed,
 }
 
@@ -135,11 +134,8 @@ enum Time {
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 enum Suit {
-    #[serde(rename = "NeitherSuit")]
     Neither,
-    #[serde(rename = "VariaSuit")]
     Varia,
-    #[serde(rename = "GravitySuit")]
     Gravity,
 }
 

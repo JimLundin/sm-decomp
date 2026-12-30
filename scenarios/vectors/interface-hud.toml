@@ -123,7 +123,6 @@ XRayScope = [[{ picture = 0x0F5, flip = "None" }, { picture = 0x1C9, flip = "Non
 # R1's frame (the harness case r05:228) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R1"
-source = "constructed"
 entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 244
@@ -215,7 +214,6 @@ explored = [[32, 20], [33, 19], [33, 20]]
 # R2's frame (the harness case r07:134) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R2"
-source = "constructed"
 entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 149
@@ -319,7 +317,6 @@ explored = [[22, 7], [23, 7], [24, 6], [24, 7], [25, 6], [26, 6]]
 # R3's frame (the harness case r10:13) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R3"
-source = "constructed"
 entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 29
@@ -434,7 +431,6 @@ explored = [[11, 14], [11, 15], [12, 14], [14, 13], [14, 14], [14, 15]]
 # R4's frame (the harness case samus-grapple-release:11) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R4"
-source = "constructed"
 entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 27
@@ -547,7 +543,6 @@ explored = [[32, 11], [32, 12], [33, 11], [33, 12], [34, 11]]
 # R5's frame (the harness case area-brinstar:1) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R5"
-source = "constructed"
 entries = ["EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 18
@@ -608,7 +603,6 @@ explored = [[26, 13]]
 # R6's frame (the harness case area-maridia:2) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R6"
-source = "constructed"
 entries = ["AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 18
@@ -716,7 +710,6 @@ explored = [[10, 23], [11, 23], [12, 23]]
 # R7's frame (the harness case samus-grapple-release:231) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R7"
-source = "constructed"
 entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 247
@@ -828,7 +821,6 @@ explored = [[38, 11], [39, 11], [40, 11]]
 # R8's frame (the harness case r05:185) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R8"
-source = "constructed"
 entries = ["AmmoCounts", "AutoReserveSign", "EnergyGauge", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 201
@@ -920,7 +912,6 @@ explored = [[32, 20], [33, 19], [33, 20]]
 # R9's frame (the harness case area-maridia:393) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R9"
-source = "constructed"
 entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 218
@@ -1036,7 +1027,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 # R10's frame (the harness case r06:662) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R10"
-source = "constructed"
 entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 166
@@ -1141,7 +1131,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }]
 # R11's frame (the harness case area-maridia:396) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R11"
-source = "constructed"
 entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 221
@@ -1261,7 +1250,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }, { Click = { cue 
 # R12's frame (the harness case r09:92) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R12"
-source = "constructed"
 entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 108
@@ -1385,7 +1373,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }, { Click = { cue 
 # R13's frame (the harness case r04:265) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R13"
-source = "constructed"
 entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 25
@@ -1483,7 +1470,6 @@ events = [{ Switched = {} }, { Click = { cue = "ItemSwitchClick", occasion = "Us
 # R14's frame (the harness case r05:6) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R14"
-source = "constructed"
 entries = ["AutoReserveSign", "CancellingTheItem", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 22
@@ -1584,7 +1570,6 @@ events = [{ Switched = {} }, { Click = { cue = "ItemSwitchClick", occasion = "Us
 # R15's frame (the harness case r11:269) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R15"
-source = "constructed"
 entries = ["AutoReserveSign", "CyclingItems", "EnergyGauge", "MiniMapWindow", "SamusBlink", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 214
@@ -1706,7 +1691,6 @@ events = [{ Switched = {} }]
 # R16's frame (the harness case area-brinstar:170) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R16"
-source = "constructed"
 entries = ["EnergyGauge", "Exploring", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 187
@@ -1771,7 +1755,6 @@ explored = [[26, 13], [26, 14]]
 # R17's frame (the harness case r01:55) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R17"
-source = "constructed"
 entries = ["EnergyGauge", "Exploring", "MiniMapWindow", "SamusBlink"]
 step = "Frame"
 frame = 184
@@ -1842,7 +1825,6 @@ explored = [[27, 6], [27, 7]]
 # R18's frame (the harness case samus-ceres-push:2) over invented content: its RAM values,
 # the scene four map rows down, invented pictures
 id = "C-R18"
-source = "constructed"
 entries = ["EnergyGauge", "MiniMapStill"]
 step = "Frame"
 frame = 18
@@ -1902,7 +1884,6 @@ explored = [[18, 21], [19, 21]]
 # Select from missiles with no super missiles left: the selection skips to
 # the power bombs
 id = "C-select-skip"
-source = "constructed"
 entries = ["CyclingItems", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -1964,7 +1945,6 @@ events = [{ Switched = { item = { Ammo = "PowerBombs" } } }, { Click = { cue = "
 # Select from the power bombs without the grapple beam: it skips to the
 # x-ray scope
 id = "C-select-lacks"
-source = "constructed"
 entries = ["CyclingItems", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -2029,7 +2009,6 @@ events = [{ Switched = { item = "XRayScope" } }, { Click = { cue = "ItemSwitchCl
 # Select with nothing to select: every item is skipped and the
 # selection comes back to nothing; the switch still happens
 id = "C-select-nothing-to-have"
-source = "constructed"
 entries = ["CyclingItems"]
 step = "Frame"
 frame = 8
@@ -2064,7 +2043,6 @@ events = [{ Switched = {} }]
 [[vector]]
 # Select with item cancel held: the new item is also the one-shot item
 id = "C-one-shot-set"
-source = "constructed"
 entries = ["OneShotItem", "CyclingItems", "SelectionHighlight", "OneShotFlash"]
 step = "Frame"
 frame = 19
@@ -2122,7 +2100,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 [[vector]]
 # Select without item cancel held clears the one-shot item
 id = "C-one-shot-cleared"
-source = "constructed"
 entries = ["OneShotItem", "CyclingItems", "SelectionHighlight"]
 step = "Frame"
 frame = 8
@@ -2183,7 +2160,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }, { Click = { cue 
 [[vector]]
 # Item cancel and Select pressed on one frame: the cancel wins
 id = "C-cancel-wins"
-source = "constructed"
 entries = ["CancellingTheItem", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -2239,7 +2215,6 @@ events = [{ Switched = {} }, { Click = { cue = "ItemSwitchClick", occasion = "Us
 [[vector]]
 # Select while she can't switch (she faces the screen): nothing changes
 id = "C-cannot-switch"
-source = "constructed"
 entries = ["CyclingItems"]
 step = "Frame"
 frame = 8
@@ -2288,7 +2263,6 @@ selection = { Item = { Ammo = "Missiles" } }
 [[vector]]
 # The weapons cancel the selection after a shot of the one-shot item
 id = "C-shot-cancels"
-source = "constructed"
 entries = ["CancellingTheItem", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -2347,7 +2321,6 @@ events = [{ Click = { cue = "ItemSwitchClick", occasion = "Usual" } }]
 # The weapons cancel the selection while she can't switch: it is cancelled all
 # the same
 id = "C-shot-cancels-cannot-switch"
-source = "constructed"
 entries = ["CancellingTheItem", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -2406,7 +2379,6 @@ events = [{ Click = { cue = "ItemSwitchClick", occasion = "Usual" } }]
 [[vector]]
 # The one-shot item, the frame count mod 32 being 16 or more: highlighted
 id = "C-flash-on"
-source = "constructed"
 entries = ["OneShotFlash"]
 step = "Frame"
 frame = 53
@@ -2453,7 +2425,6 @@ selection = { OneShot = { Ammo = "Missiles" } }
 [[vector]]
 # The same, mod 32 under 16: plain, though it is the selected item
 id = "C-flash-off"
-source = "constructed"
 entries = ["OneShotFlash"]
 step = "Frame"
 frame = 47
@@ -2509,7 +2480,6 @@ selection = { OneShot = { Ammo = "Missiles" } }
 # A missile tank picked up while the missiles' icon is blank: the icon appears,
 # plain
 id = "C-icon-drawn"
-source = "constructed"
 entries = ["IconsAppear", "AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -2551,7 +2521,6 @@ selection = "None"
 # A missile tank picked up while the icon's top-left cell shows the blank's picture in
 # the plain colours: the pickup reads the picture alone, so the icon is drawn
 id = "C-icon-drawn-tinted"
-source = "constructed"
 entries = ["IconsAppear", "AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -2593,7 +2562,6 @@ selection = "None"
 [[vector]]
 # A missile tank picked up while the icon shows (highlighted): it is kept
 id = "C-icon-kept"
-source = "constructed"
 entries = ["IconsAppear", "AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -2637,7 +2605,6 @@ selection = { Item = { Ammo = "Missiles" } }
 [[vector]]
 # The grapple beam picked up: its icon appears
 id = "C-icon-grapple"
-source = "constructed"
 entries = ["IconsAppear"]
 step = "Frame"
 frame = 8
@@ -2677,7 +2644,6 @@ selection = "None"
 # A count that changes while its capacity is 0 isn't drawn, and the count
 # last shown stays
 id = "C-ammo-no-capacity"
-source = "constructed"
 entries = ["AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -2724,7 +2690,6 @@ selection = "None"
 # Counts past what their cells hold: 1,234 missiles show 234 and 117 super
 # missiles 17
 id = "C-ammo-past-cells"
-source = "constructed"
 entries = ["AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -2777,7 +2742,6 @@ selection = "None"
 [[vector]]
 # Energy 1,599 of 1,599: only fourteen tanks fit, and the digits show 99
 id = "C-tanks-fourteen"
-source = "constructed"
 entries = ["EnergyGauge"]
 step = "Frame"
 frame = 8
@@ -2835,7 +2799,6 @@ selection = "None"
 [[vector]]
 # Energy 99 of 299: both tanks empty, the digits 99
 id = "C-tanks-empty-row"
-source = "constructed"
 entries = ["EnergyGauge"]
 step = "Frame"
 frame = 8
@@ -2886,7 +2849,6 @@ selection = "None"
 # Energy 196 of 299: the first tank full, the second empty, the digits 96;
 # the empty tank and the digit 6 are drawn with their flips
 id = "C-flips-drawn"
-source = "constructed"
 entries = ["EnergyGauge"]
 step = "Frame"
 frame = 8
@@ -2937,7 +2899,6 @@ selection = "None"
 # Selecting the grapple beam while its icon is blank: its cells stay
 # blank; the click still sounds
 id = "C-highlight-blank"
-source = "constructed"
 entries = ["SelectionHighlight", "SwitchClick", "CyclingItems"]
 step = "Frame"
 frame = 8
@@ -2994,7 +2955,6 @@ events = [{ Switched = { item = "GrappleBeam" } }, { Click = { cue = "ItemSwitch
 # The highlight reaches the power bombs' icon, its top-left cell the blank's picture in
 # the plain colours: not the blank cell, so it takes the highlighted colours
 id = "C-highlight-tinted"
-source = "constructed"
 entries = ["SelectionHighlight", "CyclingItems", "SwitchClick"]
 step = "Frame"
 frame = 8
@@ -3058,7 +3018,6 @@ events = [{ Switched = { item = { Ammo = "PowerBombs" } } }, { Click = { cue = "
 # flip, which is not the blank cell (unflipped), so it takes the highlighted colours, its flip
 # kept; the cell beside it shows the blank cell and keeps it; the bottom row lights
 id = "C-highlight-blank-flipped"
-source = "constructed"
 entries = ["SelectionHighlight", "SwitchClick", "CyclingItems"]
 step = "Frame"
 frame = 8
@@ -3120,7 +3079,6 @@ events = [{ Switched = { item = "GrappleBeam" } }, { Click = { cue = "ItemSwitch
 [[vector]]
 # The highlight moves while she wall jumps: no click
 id = "C-click-wall-jump"
-source = "constructed"
 entries = ["SwitchClick"]
 step = "Frame"
 frame = 8
@@ -3182,7 +3140,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }]
 [[vector]]
 # The highlight moves while time is stopped: no click
 id = "C-click-time-stopped"
-source = "constructed"
 entries = ["SwitchClick"]
 step = "Frame"
 frame = 8
@@ -3244,7 +3201,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }]
 [[vector]]
 # The highlight moves while she spin jumps: no click
 id = "C-click-spin"
-source = "constructed"
 entries = ["SwitchClick"]
 step = "Frame"
 frame = 8
@@ -3306,7 +3262,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }]
 [[vector]]
 # The highlight moves while the grapple beam is out: no click
 id = "C-click-grapple"
-source = "constructed"
 entries = ["SwitchClick"]
 step = "Frame"
 frame = 8
@@ -3369,7 +3324,6 @@ events = [{ Switched = { item = { Ammo = "SuperMissiles" } } }]
 # Reserve tanks set to manual: the sign isn't drawn, the cells keep what
 # they show
 id = "C-sign-manual"
-source = "constructed"
 entries = ["AutoReserveSign"]
 step = "Frame"
 frame = 8
@@ -3418,7 +3372,6 @@ selection = "None"
 # She has no reserve tank: the sign's cells keep what they show, as when
 # they are set to refill by hand
 id = "C-sign-no-tank"
-source = "constructed"
 entries = ["AutoReserveSign"]
 step = "Frame"
 frame = 8
@@ -3466,7 +3419,6 @@ selection = "None"
 [[vector]]
 # Reserve tanks on auto with energy in them, the sign shown dim: it lights
 id = "C-sign-lights"
-source = "constructed"
 entries = ["AutoReserveSign"]
 step = "Frame"
 frame = 8
@@ -3528,7 +3480,6 @@ selection = "None"
 [[vector]]
 # Reserve tanks on auto and empty, the sign shown lit: it dims
 id = "C-sign-dims"
-source = "constructed"
 entries = ["AutoReserveSign"]
 step = "Frame"
 frame = 8
@@ -3591,7 +3542,6 @@ selection = "None"
 # Her energy is the energy last shown, its cells showing other digits and an
 # empty tank: nothing is drawn, they keep what they show
 id = "C-energy-unchanged-stale"
-source = "constructed"
 entries = ["EnergyGauge"]
 step = "Frame"
 frame = 8
@@ -3640,7 +3590,6 @@ selection = "None"
 # The missiles' count is the one last shown, its cells showing other digits:
 # nothing is drawn, they keep what they show
 id = "C-ammo-unchanged-stale"
-source = "constructed"
 entries = ["AmmoCounts"]
 step = "Frame"
 frame = 8
@@ -3689,7 +3638,6 @@ selection = "None"
 # Her x past the room's blocks: the mini-map holds (no cell is explored,
 # its cells keep what they show, the blink too)
 id = "C-mm-outside"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -3781,7 +3729,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 [[vector]]
 # Her y past the room's blocks, her x inside them: the mini-map holds
 id = "C-mm-outside-below"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -3873,7 +3820,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 [[vector]]
 # Her x left of the room (FFF8): read as past its blocks; it holds
 id = "C-mm-outside-left"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -3965,7 +3911,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 [[vector]]
 # While she saves the game, the mini-map holds
 id = "C-mm-not-running"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -4057,7 +4002,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 [[vector]]
 # The mini-map is off: it holds
 id = "C-mm-off"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -4151,7 +4095,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # The mini-map is off and is turned on this frame: it updates, and it is no
 # longer off
 id = "C-mm-turned-on"
-source = "constructed"
 entries = ["MiniMapStill", "MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 16
@@ -4264,7 +4207,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # The mini-map is off, is turned on and Mother Brain's first form falls, in one
 # frame: the turn-on comes first, so the fall leaves it off and it doesn't update
 id = "C-mm-turned-on-and-fall"
-source = "constructed"
 entries = ["MiniMapStill", "BossBlanksTheMap"]
 step = "Frame"
 frame = 16
@@ -4378,7 +4320,6 @@ explored = [[19, 10], [20, 10], [21, 9], [21, 10], [22, 10], [23, 10]]
 # The mini-map is turned on while it doesn't run: it is no longer off, and it
 # doesn't update
 id = "C-mm-turned-on-not-running"
-source = "constructed"
 entries = ["MiniMapStill"]
 step = "Frame"
 frame = 16
@@ -4474,7 +4415,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # Mother Brain's first form falls while the mini-map doesn't run: the window
 # goes blank and her screens are explored all the same
 id = "C-mm-boss-not-running"
-source = "constructed"
 entries = ["BossBlanksTheMap", "MiniMapStill", "EnergyGauge"]
 step = "Frame"
 frame = 0
@@ -4587,7 +4527,6 @@ explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 # Mother Brain's first form falls while the mini-map is already off: the window
 # goes blank and her screens are explored all the same
 id = "C-mm-boss-while-off"
-source = "constructed"
 entries = ["BossBlanksTheMap", "MiniMapStill", "EnergyGauge"]
 step = "Frame"
 frame = 0
@@ -4701,7 +4640,6 @@ explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 # Her map collected: the cells it charts show their pictures in the
 # charted colours, explored cells in the explored colours
 id = "C-mm-charted"
-source = "constructed"
 entries = ["MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 0
@@ -4811,7 +4749,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 [[vector]]
 # The same cells charted, the map not collected: blank
 id = "C-mm-charted-uncollected"
-source = "constructed"
 entries = ["MiniMapWindow", "Exploring", "SamusBlink"]
 step = "Frame"
 frame = 8
@@ -4922,7 +4859,6 @@ explored = [[19, 10], [20, 10], [21, 9]]
 # Her cell's picture is the diagonal picture: the cell over hers is
 # explored too, shown on the next frame
 id = "C-mm-diagonal"
-source = "constructed"
 entries = ["DiagonalPicture", "Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
@@ -5032,7 +4968,6 @@ explored = [[19, 10], [20, 9], [20, 10]]
 # A picture 512 below the diagonal's number counts as the diagonal picture too:
 # both numbers are read mod 512
 id = "C-mm-diagonal-512-apart"
-source = "constructed"
 entries = ["DiagonalPicture"]
 step = "Frame"
 frame = 8
@@ -5141,7 +5076,6 @@ explored = [[20, 9], [20, 10]]
 [[vector]]
 # The diagonal picture in the cell over hers, not in hers: only hers is explored
 id = "C-mm-diagonal-above-only"
-source = "constructed"
 entries = ["DiagonalPicture", "Exploring"]
 step = "Frame"
 frame = 8
@@ -5252,7 +5186,6 @@ explored = [[20, 10]]
 # another picture: only her own window cell counts, so the cell over hers stays
 # unexplored
 id = "C-mm-diagonal-beside"
-source = "constructed"
 entries = ["DiagonalPicture", "Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
@@ -5363,7 +5296,6 @@ explored = [[19, 10], [20, 10], [20, 11], [21, 10]]
 # takes its state from 32 columns back and a row lower, a cell charted and not
 # explored: it shows charted, so the cell over hers stays unexplored
 id = "C-mm-diagonal-charted"
-source = "constructed"
 entries = ["DiagonalPicture", "LastColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -5507,7 +5439,6 @@ explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], 
 # The same, with the cell 32 columns back and a row lower explored: her window cell
 # shows explored, so the diagonal picture explores the cell over hers
 id = "C-mm-diagonal-shifted"
-source = "constructed"
 entries = ["DiagonalPicture", "LastColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -5651,7 +5582,6 @@ explored = [[28, 11], [29, 10], [30, 9], [30, 11], [30, 12], [31, 11], [32, 10],
 # Her cell in the map's column 0: the window shows the cells 32 columns along and
 # a row higher, pictures and all
 id = "C-mm-first-columns-0"
-source = "constructed"
 entries = ["FirstColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -5782,7 +5712,6 @@ explored = [[0, 9], [0, 10], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], 
 # Her cell in the map's column 1: the window shows the cells 32 columns along and
 # a row higher, pictures and all
 id = "C-mm-first-columns-1"
-source = "constructed"
 entries = ["FirstColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -5919,7 +5848,6 @@ explored = [[0, 9], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], 
 # cell is column 0, the map's columns taken mod 64, and the first columns' rule
 # reads the window
 id = "C-mm-column-wraps"
-source = "constructed"
 entries = ["Exploring", "FirstColumnsShift"]
 step = "Frame"
 frame = 8
@@ -6051,7 +5979,6 @@ explored = [[0, 9], [0, 10], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], 
 # last column the beyond pictures; what is explored or charted is read 32 columns
 # back and a row lower
 id = "C-mm-last-columns-62"
-source = "constructed"
 entries = ["LastColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -6196,7 +6123,6 @@ explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], 
 # last column the beyond pictures; what is explored or charted is read 32 columns
 # back and a row lower
 id = "C-mm-last-columns-63"
-source = "constructed"
 entries = ["LastColumnsShift", "Exploring"]
 step = "Frame"
 frame = 8
@@ -6336,7 +6262,6 @@ explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], 
 # screens along the room's top row are explored, the mini-map doesn't update for
 # the rest of the frame, and the status bar is still drawn (her energy changed)
 id = "C-mm-boss"
-source = "constructed"
 entries = ["BossBlanksTheMap", "MiniMapStill", "EnergyGauge"]
 step = "Frame"
 frame = 0
@@ -6449,7 +6374,6 @@ explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 # Entering Crocomire's room: its screens 3 to 5 along the top row, across the map's last
 # column into its first
 id = "C-mm-boss-across"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6514,7 +6438,6 @@ explored = [[0, 10], [1, 10], [63, 10]]
 # Entering Kraid's room: the window blanks and his four screens are explored; the
 # selection, the one-shot item's colours and the rest of the bar stay
 id = "C-mm-boss-alone"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6581,7 +6504,6 @@ explored = [[19, 9], [19, 10], [20, 9], [20, 10], [20, 11], [21, 10]]
 [[vector]]
 # Entering Ridley's room in Ceres: the window blanks and nothing is explored
 id = "C-mm-boss-alone-none"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6648,7 +6570,6 @@ explored = [[20, 10], [20, 11], [21, 10]]
 [[vector]]
 # Entering Draygon's room: her four screens, two across and two down
 id = "C-mm-boss-draygon"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6715,7 +6636,6 @@ explored = [[40, 5], [40, 6], [41, 5], [41, 6]]
 [[vector]]
 # Entering Phantoon's room: his one screen
 id = "C-mm-boss-phantoon"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6782,7 +6702,6 @@ explored = [[12, 14], [13, 15]]
 [[vector]]
 # Entering Ridley's room in Norfair: his two screens, one under the other
 id = "C-mm-boss-ridley"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 step = "BossEvent"
 [vector.before]
@@ -6850,7 +6769,6 @@ explored = [[33, 20], [33, 21], [34, 21]]
 # Her cell in column 31: the window runs on into columns 32 and 33, the
 # same rows
 id = "C-mm-halves"
-source = "constructed"
 entries = ["MiniMapWindow", "Exploring"]
 step = "Frame"
 frame = 8
@@ -6960,7 +6878,6 @@ explored = [[30, 9], [31, 10], [32, 10], [33, 11]]
 # Her cell in the map's last row: the window's bottom row lies below the
 # map and shows the map's blank
 id = "C-mm-last-row"
-source = "constructed"
 entries = ["MiniMapWindow", "Exploring"]
 step = "Frame"
 frame = 8
@@ -7057,7 +6974,6 @@ explored = [[18, 30], [18, 31], [19, 30], [19, 31], [20, 30], [20, 31], [21, 30]
 # Her cell in column 0, row 1: the window reads a row higher
 # still, and its top row, above the map, shows the map's blank
 id = "C-mm-first-columns-row-1"
-source = "constructed"
 entries = ["FirstColumnsShift", "MiniMapWindow", "Exploring"]
 step = "Frame"
 frame = 8
@@ -7170,7 +7086,6 @@ explored = [[0, 1], [1, 2], [30, 0], [30, 1], [31, 0], [31, 1], [32, 0], [32, 1]
 # Her cell in column 62, row 30: the bottom row's state is read
 # from row 32, below the map, so it shows the map's blank
 id = "C-mm-last-columns-row-30"
-source = "constructed"
 entries = ["LastColumnsShift", "MiniMapWindow", "Exploring"]
 step = "Frame"
 frame = 8
@@ -7295,7 +7210,6 @@ explored = [[28, 30], [28, 31], [29, 30], [29, 31], [30, 30], [30, 31], [31, 30]
 # Her cell below the map (a room on row 31, her in its second
 # screen down): nothing is explored; the window's top row shows row 31, the rest blank
 id = "C-mm-her-cell-outside"
-source = "constructed"
 entries = ["Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
@@ -7391,7 +7305,6 @@ explored = [[20, 31], [21, 31]]
 # A step outside play (a door's passage out of the room of a boss), the mini-map off and
 # nothing turning it on: every cell and value stays, and the mini-map stays off
 id = "C-out-of-play-still"
-source = "constructed"
 entries = ["OutOfPlay"]
 step = "OutOfPlay"
 [vector.before]
@@ -7453,7 +7366,6 @@ explored = [[20, 10], [20, 11], [21, 10]]
 # room of a boss): it is no longer off, and its window keeps the blank until a frame of
 # play draws it
 id = "C-out-of-play-turned-on"
-source = "constructed"
 entries = ["OutOfPlay"]
 step = "OutOfPlay"
 [vector.before]
@@ -7516,7 +7428,6 @@ explored = [[20, 10], [20, 11], [21, 10]]
 # OneShotFlash adjusted: 4 frames each way. The frame count 50 is 2 into its 8, so the one-shot
 # item's icon is plain (the reference's 16 would leave it highlighted, 50 mod 32 being 18)
 id = "C-flash-adjusted"
-source = "constructed"
 entries = ["OneShotFlash"]
 step = "Frame"
 rules = { one_shot_flash = 4 }
@@ -7588,7 +7499,6 @@ selection = { OneShot = { Ammo = "Missiles" } }
 # SamusBlink adjusted: 4 frames each way, on C-R16's frame. The frame count 187 is 3 into its 8,
 # so her cell takes the blink colours (the reference's 8 leaves it as drawn, 187 mod 16 being 11)
 id = "C-blink-adjusted"
-source = "constructed"
 entries = ["SamusBlink", "MiniMapWindow", "Exploring"]
 step = "Frame"
 rules = { samus_blink = 4 }
@@ -7658,7 +7568,6 @@ explored = [[26, 13], [26, 14]]
 # reference's. Entering his room from cell (19, 9): the window blanks, and (21, 9) and (19, 11)
 # are explored, none of the reference's four
 id = "C-mm-boss-adjusted"
-source = "constructed"
 entries = ["BossBlanksTheMap"]
 rules = { boss_screens = { Kraid = [[2, 0], [0, 2]] } }
 step = "BossEvent"
@@ -7728,7 +7637,6 @@ explored = [[19, 11], [20, 10], [20, 11], [21, 9], [21, 10]]
 # the mini-map on), over invented content: nothing selected, the mini-map off before the step
 # and on after it, every cell and value as it was
 id = "C-out-of-play-kraid"
-source = "constructed"
 entries = ["OutOfPlay"]
 step = "OutOfPlay"
 [vector.before]
@@ -7792,7 +7700,6 @@ explored = [[20, 10], [20, 11], [21, 10]]
 # Progress keeps for the new area; every cell and the selection stay, the window's included,
 # until a frame of play draws it
 id = "C-out-of-play-new-area"
-source = "constructed"
 entries = ["OutOfPlay"]
 step = "OutOfPlay"
 [vector.before]
@@ -7854,7 +7761,6 @@ explored = [[40, 5], [41, 5], [41, 6]]
 # selection becomes none, and with it the one-shot item; the cells and the item last shown
 # stay
 id = "C-out-of-play-dropped"
-source = "constructed"
 entries = ["OutOfPlay", "CancellingTheItem"]
 step = "OutOfPlay"
 [vector.before]
@@ -7916,7 +7822,6 @@ explored = [[20, 10], [20, 11], [21, 10]]
 # frame count and selection. The selection is dropped after the status bar is drawn, so the
 # super missiles' icon stays lit and the item last shown stays; the mini-map doesn't run
 id = "C-death-drops"
-source = "constructed"
 entries = ["CancellingTheItem", "MiniMapStill"]
 step = "Frame"
 frame = 3
@@ -7985,7 +7890,6 @@ selection = "None"
 # starting with the game's drop-the-selection option on): the missiles' icon goes plain, nothing is
 # lit, and the highlight's move clicks
 id = "C-dropped-before"
-source = "constructed"
 entries = ["CancellingTheItem", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 20
@@ -8060,7 +7964,6 @@ events = [{ Click = { cue = "ItemSwitchClick", occasion = "Usual" } }]
 # missiles while the grapple beam is the one-shot item): the grapple beam stays selected and
 # lit, though the frame count 3 would have flashed it plain; the missiles' count is drawn
 id = "C-one-shot-dropped"
-source = "constructed"
 entries = ["CancellingTheItem", "OneShotFlash", "AmmoCounts"]
 step = "Frame"
 frame = 3
@@ -8137,7 +8040,6 @@ selection = { Item = "GrappleBeam" }
 # after her moves (x 256: her room's second screen across, map cell (11, 10)); a step
 # after them would not move the mini-map this frame. The click is muted by her spin jump
 id = "C-select-stock-at-start"
-source = "constructed"
 entries = ["CyclingItems", "Switching", "AmmoCounts", "EnergyGauge", "SwitchClick", "Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
@@ -8190,7 +8092,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }]
 # last of the selected ammunition gone. The switch reports missiles; the highlight never
 # moves off none, so there is no click; the count's digits are drawn at 0
 id = "C-select-last-missile"
-source = "constructed"
 entries = ["CyclingItems", "Switching", "CancellingTheItem", "SwitchClick", "AmmoCounts"]
 step = "Frame"
 [vector.before]
@@ -8217,7 +8118,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }]
 # dropped after the status bar is drawn: the new icon is drawn and lit, the highlight's
 # move clicks, and the frame ends with none selected but missiles last shown
 id = "C-select-dropped-after"
-source = "constructed"
 entries = ["CyclingItems", "Switching", "CancellingTheItem", "IconsAppear", "SelectionHighlight", "SwitchClick", "AmmoCounts"]
 step = "Frame"
 [vector.inputs]
@@ -8247,7 +8147,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 # first form falls: the fall has the last word, so it is off again, blank, her four screens
 # explored, and it doesn't update
 id = "C-mm-turned-on-and-fall-origin"
-source = "constructed"
 entries = ["MiniMapStill", "BossBlanksTheMap"]
 step = "Frame"
 [vector.before]
@@ -8283,7 +8182,6 @@ changed = [
 # The mini-map is off and holds, while the energy gauge draws her new energy in the same
 # frame: one full tank and the digits 0 and 7
 id = "C-mm-off-gauge"
-source = "constructed"
 entries = ["MiniMapStill", "EnergyGauge"]
 step = "Frame"
 frame = 8
@@ -8307,7 +8205,6 @@ changed = [
 # Her cell shows the diagonal: the cell over hers is explored after the window is drawn, so
 # the window's cell over hers still shows the map's blank this frame
 id = "C-mm-diagonal-after-window"
-source = "constructed"
 entries = ["DiagonalPicture", "Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
@@ -8346,7 +8243,6 @@ changed = [
 # Select while someone else holds her (she doesn't face the screen): she can't switch, so
 # nothing changes, as C-cannot-switch
 id = "C-select-held"
-source = "constructed"
 entries = ["CyclingItems"]
 step = "Frame"
 frame = 8
@@ -8395,7 +8291,6 @@ selection = { Item = { Ammo = "Missiles" } }
 [[vector]]
 # Select while the station's elevator holds her: she can't switch, so nothing changes
 id = "C-select-elevator"
-source = "constructed"
 entries = ["CyclingItems"]
 step = "Frame"
 frame = 8
@@ -8444,7 +8339,6 @@ selection = { Item = { Ammo = "Missiles" } }
 [[vector]]
 # Item cancel while someone else holds her: she can't switch, so the selection stays
 id = "C-cancel-held"
-source = "constructed"
 entries = ["CancellingTheItem"]
 step = "Frame"
 frame = 8
@@ -8494,7 +8388,6 @@ selection = { Item = { Ammo = "Missiles" } }
 # C-R9's frame with a demo that plays by itself moving her: she can switch as the player
 # can, so Select moves to missiles as in C-R9
 id = "C-select-demo"
-source = "constructed"
 entries = ["CyclingItems", "SelectionHighlight", "SwitchClick"]
 step = "Frame"
 frame = 218
@@ -8614,8 +8507,7 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 #   and its place in whole screen pixels and 1/256ths of a pixel (spec §5.1).
 # - expected: "Pass", or "Unsupported" when the HUD refuses a frame before any effect; the
 #   frames before it play, and after is the countdown as the refused frame finds it.
-# - energy and protection_frames (optional): her energy and protection from hits beside it,
-#   which no rule here reads.
+# - energy (optional): the energy beside it, which no rule here reads.
 # - [[countdown.frames]], in order, one per frame of play: scene, "MaintainCountdown" (the
 #   scene runs the countdown), "PresentationOnly" (it only shows it) or "Unknown"; finished
 #   (optional, default 0), the count of finished frames as the last frame left it (spec §5.1);
@@ -8631,8 +8523,6 @@ events = [{ Switched = { item = { Ammo = "Missiles" } } }, { Click = { cue = "It
 
 [[countdown]]
 id = "R-countdown-dormant"
-scope = "Model"
-source = "recorded"
 entries = ["EscapeCountdown"]
 before = "Dormant"
 expected = "Pass"
@@ -8644,8 +8534,6 @@ picture = "Absent"
 
 [[countdown]]
 id = "R-countdown-start"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownBegins", "CountdownShown"]
 before = "Dormant"
 expected = "Pass"
@@ -8659,8 +8547,6 @@ picture = { place = [128, 128], time = [1, 0, 0] }
 
 [[countdown]]
 id = "R-countdown-wait"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownWaits", "CountdownShown"]
 before = { time = [1, 0, 0], age = 0, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8688,8 +8574,6 @@ picture = { place = [128, 128], time = [1, 0, 0] }
 
 [[countdown]]
 id = "R-countdown-wait-ends"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownWaits", "CountdownTicks", "CountdownShown"]
 before = { time = [1, 0, 0], age = 14, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8712,8 +8596,6 @@ picture = { place = [128, 128], time = [0, 59, 98] }
 
 [[countdown]]
 id = "R-countdown-first-ticks"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownTicks", "CountdownShown"]
 before = { time = [0, 59, 98], age = 17, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8736,8 +8618,6 @@ picture = { place = [128, 128], time = [0, 59, 94] }
 
 [[countdown]]
 id = "R-countdown-second-turns"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownTicks", "CountdownShown"]
 before = { time = [0, 59, 2], age = 76, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8755,8 +8635,6 @@ picture = { place = [128, 128], time = [0, 58, 98] }
 
 [[countdown]]
 id = "R-countdown-hold-ends"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownTicks", "CountdownSlides", "CountdownShown"]
 before = { time = [0, 58, 71], age = 94, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8779,8 +8657,6 @@ picture = { place = [128, 127], time = [0, 58, 66] }
 
 [[countdown]]
 id = "R-countdown-x-corner"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownTicks", "CountdownSlides", "CountdownShown"]
 before = { time = [0, 56, 96], age = 96, place = [[219, 0], [49, 152]] }
 expected = "Pass"
@@ -8803,8 +8679,6 @@ picture = { place = [220, 48], time = [0, 56, 91] }
 
 [[countdown]]
 id = "R-countdown-in-place"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownTicks", "CountdownSlides", "CountdownShown"]
 before = { time = [0, 56, 91], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -8822,8 +8696,6 @@ picture = { place = [220, 48], time = [0, 56, 88] }
 
 [[countdown]]
 id = "R-countdown-elevator"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownShown"]
 before = { time = [0, 49, 14], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -8844,8 +8716,6 @@ picture = { place = [220, 48], time = [0, 49, 14] }
 [[countdown]]
 # a frame of play that runs the countdown, before one has begun, three times over
 id = "C-countdown-repeat"
-scope = "Model"
-source = "constructed"
 entries = ["EscapeCountdown"]
 before = "Dormant"
 expected = "Pass"
@@ -8866,14 +8736,11 @@ picture = "Absent"
 [[countdown]]
 # her energy and her protection from hits beside a countdown not begun: no rule reads them
 id = "C-countdown-independent"
-scope = "Model"
-source = "constructed"
 entries = ["EscapeCountdown"]
 before = "Dormant"
 expected = "Pass"
 after = "Dormant"
 energy = 47
-protection_frames = 9
 [[countdown.frames]]
 scene = "MaintainCountdown"
 answer = "NoExpiry"
@@ -8882,8 +8749,6 @@ picture = "Absent"
 [[countdown]]
 # a frame that only shows the countdown, before one has begun
 id = "C-countdown-shown-dormant"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = "Dormant"
 expected = "Pass"
@@ -8901,8 +8766,6 @@ picture = "Absent"
 [[countdown]]
 # a scene whose choice isn't known: refused before any effect (not model coverage)
 id = "C-countdown-unknown-scene"
-scope = "IntegrationAdmission"
-source = "constructed"
 entries = ["EscapeCountdown"]
 before = "Dormant"
 expected = "Unsupported"
@@ -8914,8 +8777,6 @@ scene = "Unknown"
 # frames that only show a running countdown mid-slide: it stands still, its picture at its
 # place's whole pixels
 id = "C-countdown-shown-only"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = { time = [0, 42, 17], age = 96, place = [[175, 96], [90, 13]] }
 expected = "Pass"
@@ -8934,8 +8795,6 @@ picture = { place = [175, 90], time = [0, 42, 17] }
 [[countdown]]
 # a start at three minutes, another time than the station's
 id = "C-countdown-start-three"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownBegins", "CountdownShown"]
 before = "Dormant"
 expected = "Pass"
@@ -8950,8 +8809,6 @@ picture = { place = [128, 128], time = [3, 0, 0] }
 [[countdown]]
 # a start while a countdown runs, mid-slide: it begins again, and doesn't run this frame
 id = "C-countdown-restart"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownBegins"]
 before = { time = [0, 12, 34], age = 96, place = [[200, 128], [60, 7]] }
 expected = "Pass"
@@ -8966,8 +8823,6 @@ picture = { place = [128, 128], time = [1, 0, 0] }
 [[countdown]]
 # a start on a frame that only shows the countdown: refused before any effect
 id = "C-countdown-start-shown-only"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownBegins"]
 before = "Dormant"
 expected = "Unsupported"
@@ -8980,8 +8835,6 @@ start = [1, 0]
 [[countdown]]
 # a countdown begun at no time left: in its first 16 frames it never runs out
 id = "C-countdown-wait-at-zero"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownWaits", "CountdownRunsOut"]
 before = { time = [0, 0, 0], age = 3, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -8995,8 +8848,6 @@ picture = { place = [128, 128], time = [0, 0, 0] }
 [[countdown]]
 # the last two centiseconds taken exactly: it runs out
 id = "C-countdown-expire-exact"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks", "CountdownRunsOut"]
 before = { time = [0, 0, 2], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9010,8 +8861,6 @@ picture = { place = [220, 48], time = [0, 0, 0] }
 [[countdown]]
 # two centiseconds taken from one: it runs out at zero, not below
 id = "C-countdown-expire-past"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks", "CountdownRunsOut"]
 before = { time = [0, 0, 1], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9025,8 +8874,6 @@ picture = { place = [220, 48], time = [0, 0, 0] }
 [[countdown]]
 # a countdown already out, run again: it stays at zero and answers that it ran out again
 id = "C-countdown-expired-again"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownRunsOut"]
 before = { time = [0, 0, 0], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9040,8 +8887,6 @@ picture = { place = [220, 48], time = [0, 0, 0] }
 [[countdown]]
 # one centisecond from 0'01"00: the second turns over to 0'00"99, not out
 id = "C-countdown-last-second"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks", "CountdownRunsOut"]
 before = { time = [0, 1, 0], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9055,8 +8900,6 @@ picture = { place = [220, 48], time = [0, 0, 99] }
 [[countdown]]
 # the rhythm across the count's wrap: 65535 is step 127 (two), 0 is step 0 (one)
 id = "C-countdown-rhythm-wraps"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks"]
 before = { time = [2, 30, 50], age = 40, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -9076,8 +8919,6 @@ picture = { place = [128, 128], time = [2, 30, 47] }
 # the rhythm's last row differs from the others at its steps 24, 25, 27, 29 and 30: count 24
 # (the first row's step 24) takes one, 120 and 248 (the last row's step 24) take two
 id = "C-countdown-rhythm-last-row"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks"]
 before = { time = [1, 10, 10], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9101,8 +8942,6 @@ picture = { place = [220, 48], time = [1, 10, 5] }
 [[countdown]]
 # the slide reaching its top before its right: the height stops at 48, the right goes on
 id = "C-countdown-y-corner-first"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownSlides", "CountdownTicks"]
 before = { time = [0, 40, 0], age = 96, place = [[210, 0], [48, 100]] }
 expected = "Pass"
@@ -9122,8 +8961,6 @@ picture = { place = [211, 48], time = [0, 39, 96] }
 # a frame that only shows the countdown in its wait (age 15): the age stays, so the running
 # frame after it still waits and takes nothing
 id = "C-countdown-shown-in-wait"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown", "CountdownWaits"]
 before = { time = [1, 0, 0], age = 15, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -9143,8 +8980,6 @@ picture = { place = [128, 128], time = [1, 0, 0] }
 # a frame that only shows the countdown while it ticks in the middle (age 50): time and age
 # stay, then the running frame takes its step and the age goes on from 50
 id = "C-countdown-shown-in-hold"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown", "CountdownTicks"]
 before = { time = [0, 45, 30], age = 50, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -9163,8 +8998,6 @@ picture = { place = [128, 128], time = [0, 45, 28] }
 [[countdown]]
 # 128 running frames from count 0: every step of the rhythm, 2'00"00 less 213 hundredths
 id = "C-countdown-rhythm-all"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownTicks"]
 before = { time = [2, 0, 0], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9812,8 +9645,6 @@ picture = { place = [220, 48], time = [1, 57, 87] }
 
 [[countdown]]
 id = "R-countdown-passage-drawn"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownShown"]
 before = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9831,8 +9662,6 @@ picture = { place = [220, 48], time = [0, 56, 59] }
 # a running countdown in the corner while the elevator holds her: the scene would run it, but
 # the frame only shows it
 id = "C-countdown-elevator-holds"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = { time = [0, 30, 0], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9848,8 +9677,6 @@ picture = { place = [220, 48], time = [0, 30, 0] }
 # a countdown in its wait: the frame the elevator holds her doesn't count toward the wait, the
 # next frame, the player moving her, does
 id = "C-countdown-elevator-in-wait"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown", "CountdownWaits"]
 before = { time = [1, 0, 0], age = 5, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -9869,8 +9696,6 @@ picture = { place = [128, 128], time = [1, 0, 0] }
 [[countdown]]
 # the elevator holds her before any countdown has begun: nothing is shown
 id = "C-countdown-elevator-dormant"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown", "EscapeCountdown"]
 before = "Dormant"
 expected = "Pass"
@@ -9884,8 +9709,6 @@ picture = "Absent"
 [[countdown]]
 # a start while the elevator holds her is outside the spec: refused before any effect
 id = "C-countdown-elevator-start"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = "Dormant"
 expected = "Unsupported"
@@ -9900,8 +9723,6 @@ start = [1, 0]
 # a passage's step the doors draw the countdown on, mid-slide: shown at its place's whole
 # pixels, standing still; then a step they don't draw it on: absent, still standing
 id = "C-countdown-passage-drawn"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = { time = [0, 41, 7], age = 96, place = [[150, 200], [95, 17]] }
 expected = "Pass"
@@ -9919,8 +9740,6 @@ picture = "Absent"
 # a passage's step the doors don't draw it on, in the countdown's wait: absent, and the wait
 # doesn't advance
 id = "C-countdown-passage-hidden"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -9933,8 +9752,6 @@ picture = "Absent"
 [[countdown]]
 # the doors draw the countdown before one has begun: nothing to show
 id = "C-countdown-passage-dormant"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = "Dormant"
 expected = "Pass"
@@ -9946,8 +9763,6 @@ picture = "Absent"
 
 [[countdown]]
 id = "R-countdown-passage-hidden"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownShown"]
 before = { time = [0, 51, 89], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9959,8 +9774,6 @@ picture = "Absent"
 
 [[countdown]]
 id = "R-countdown-passage-contents"
-scope = "Model"
-source = "recorded"
 entries = ["CountdownShown"]
 before = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
 expected = "Pass"
@@ -9978,8 +9791,6 @@ picture = { place = [220, 48], time = [0, 56, 59] }
 # two passage steps on which the doors draw nothing, in the countdown's wait: nothing is drawn
 # anew, and the countdown stands
 id = "C-countdown-passage-nothing-drawn"
-scope = "Model"
-source = "constructed"
 entries = ["CountdownShown"]
 before = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
 expected = "Pass"
@@ -10012,7 +9823,6 @@ digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]
 
 [[countdown_layout]]
 id = "R-layout-start"
-source = "recorded"
 entries = ["CountdownLayout"]
 picture = { place = [128, 128], time = [1, 0, 0] }
 colours = 5
@@ -10029,7 +9839,6 @@ figures = [
 
 [[countdown_layout]]
 id = "R-layout-corner"
-source = "recorded"
 entries = ["CountdownLayout"]
 picture = { place = [220, 48], time = [0, 56, 89] }
 colours = 5
@@ -10046,7 +9855,6 @@ figures = [
 
 [[countdown_layout]]
 id = "R-layout-elevator"
-source = "recorded"
 entries = ["CountdownLayout"]
 picture = { place = [220, 48], time = [0, 49, 14] }
 colours = 5
@@ -10064,7 +9872,6 @@ figures = [
 [[countdown_layout]]
 # the largest time, mid-slide: every digit a 9 but the seconds' tens, a 5
 id = "C-layout-nines"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [173, 77], time = [99, 59, 99] }
 colours = 5
@@ -10082,7 +9889,6 @@ figures = [
 [[countdown_layout]]
 # 0'05"07: a tens digit of 0 is drawn, every pair has two digits
 id = "C-layout-zeros"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [128, 128], time = [0, 5, 7] }
 colours = 5
@@ -10100,7 +9906,6 @@ figures = [
 [[countdown_layout]]
 # every digit different, so each one's place is pinned: 12'34"56 at (200, 60)
 id = "C-layout-mixed"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [200, 60], time = [12, 34, 56] }
 colours = 5
@@ -10118,7 +9923,6 @@ figures = [
 [[countdown_layout]]
 # no countdown shown: no figures
 id = "C-layout-absent"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = "Absent"
 figures = []
@@ -10127,7 +9931,6 @@ figures = []
 # a place past the countdown's places: x 250, whose hundredths would sit at 270 and 278, off
 # the screen. Refused
 id = "C-layout-outside"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [250, 48], time = [0, 30, 0] }
 expected = "Unsupported"
@@ -10137,7 +9940,6 @@ figures = []
 # the piece counts change the draw's count only: 12'34"56 at (200, 60) as C-layout-mixed, TIME
 # of 6 pieces and every digit of 1, so 6 + 6 = 12
 id = "C-layout-counts"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [200, 60], time = [12, 34, 56] }
 figure_pieces = { time = 6, digits = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] }
@@ -10156,7 +9958,6 @@ figures = [
 [[countdown_layout]]
 # a passage's step on which the doors draw nothing: nothing is laid out anew
 id = "C-layout-kept"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = "Kept"
 figures = []
@@ -10164,7 +9965,6 @@ figures = []
 [[countdown_layout]]
 # x a pixel left of the places, the other coordinate at an edge it may take: refused
 id = "C-layout-x127"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [127, 128], time = [0, 30, 0] }
 expected = "Unsupported"
@@ -10173,7 +9973,6 @@ figures = []
 [[countdown_layout]]
 # x a pixel right of the places, the other coordinate at an edge it may take: refused
 id = "C-layout-x221"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [221, 48], time = [0, 30, 0] }
 expected = "Unsupported"
@@ -10182,7 +9981,6 @@ figures = []
 [[countdown_layout]]
 # y a pixel above the places, the other coordinate at an edge it may take: refused
 id = "C-layout-y47"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [128, 47], time = [0, 30, 0] }
 expected = "Unsupported"
@@ -10191,7 +9989,6 @@ figures = []
 [[countdown_layout]]
 # y a pixel below the places, the other coordinate at an edge it may take: refused
 id = "C-layout-y129"
-source = "constructed"
 entries = ["CountdownLayout"]
 picture = { place = [220, 129], time = [0, 30, 0] }
 expected = "Unsupported"
@@ -10208,7 +10005,6 @@ figures = []
 # the original content from the importer. The cited cuts identify when to compare.
 [[startup_observed]]
 id = "R-new-file-hud"
-row = "any-ceres-arrival"
 before = 183
 after = 184
 held_through = 192
@@ -10221,7 +10017,6 @@ preview_colours = [[2, 3, 3, 3, 2], [3, 3, 3, 3, 3], [2, 3, 3, 2, 3]]
 
 [[startup_observed]]
 id = "R-new-file-first-play"
-row = "any-ceres-arrival"
 before = 192
 after = 193
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
@@ -10233,7 +10028,6 @@ preview_colours = [[3, 3, 3, 3, 3], [3, 3, 7, 3, 3], [3, 3, 3, 3, 3]]
 
 [[startup]]
 id = "C-new-file-energy"
-source = "constructed"
 entries = ["NewFileStatusBar", "NewFileMiniMap", "EnergyGauge", "SamusBlink"]
 frame = 16
 energy = [237, 399]
@@ -10279,7 +10073,6 @@ replaced = [
 
 [[startup]]
 id = "C-new-file-zero"
-source = "constructed"
 entries = ["NewFileStatusBar", "NewFileMiniMap", "SamusBlink"]
 rules = { samus_blink = 4 }
 frame = 4
@@ -10325,7 +10118,6 @@ replaced = [
 
 [[item_controls]]
 id = "C-item-controls-skipped"
-source = "constructed"
 entries = ["Switching", "CyclingItems"]
 decision = "Skipped"
 moved_by = "Demo"
@@ -10339,7 +10131,6 @@ switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-demo-neutral"
-source = "constructed"
 entries = ["Switching", "CyclingItems", "OneShotItem"]
 decision = "Ran"
 moved_by = "Demo"
@@ -10352,7 +10143,6 @@ switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-facing-screen"
-source = "constructed"
 entries = ["Switching", "CancellingTheItem"]
 decision = "Ran"
 moved_by = "Demo"
@@ -10366,7 +10156,6 @@ switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-elevator"
-source = "constructed"
 entries = ["Switching", "CyclingItems"]
 decision = "Ran"
 moved_by = "Elevator"
@@ -10380,7 +10169,6 @@ switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-cancel-wins"
-source = "constructed"
 entries = ["Switching", "CancellingTheItem"]
 decision = "Ran"
 moved_by = "Player"
@@ -10395,7 +10183,6 @@ switched = "Switched"
 
 [[item_controls]]
 id = "C-item-controls-before-drop"
-source = "constructed"
 entries = ["Switching", "CyclingItems", "OneShotItem"]
 decision = "Ran"
 moved_by = "Demo"
@@ -10457,12 +10244,11 @@ next = 128
 id = "C-countdown-append-hold"
 entries = ["CountdownInTheSharedPicture"]
 prepared_before = "A"
-displayed_before = "B"
 cuts = [
-  { picture = "Kept", publishes = "Held", prepared = "A", displayed = "B" },
-  { picture = "Kept", publishes = "Publishes", prepared = "A", displayed = "A" },
-  { picture = "Absent", publishes = "Held", prepared = "", displayed = "A" },
-  { picture = "Absent", publishes = "Publishes", prepared = "", displayed = "" },
+  { picture = "Kept", prepared = "A" },
+  { picture = "Kept", prepared = "A" },
+  { picture = "Absent", prepared = "" },
+  { picture = "Absent", prepared = "" },
 ]
 
 # Content counts list TIME first, then digits 0 through 9.
@@ -10477,9 +10263,7 @@ refusal = "Aggregate"
 writes = []
 next = 127
 prepared_before = "A"
-displayed_before = "B"
 prepared = "A"
-displayed = "B"
 
 [[countdown_append]]
 id = "C-countdown-append-unused"
@@ -10487,36 +10271,29 @@ entries = ["CountdownInTheSharedPicture"]
 picture = "Absent"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
 refusal = "Art"
-publishes = "Publishes"
 prepared_before = "A"
-displayed_before = "B"
 prepared = "A"
-displayed = "B"
 
 [[countdown_append]]
 id = "C-countdown-append-unread"
 entries = ["CountdownInTheSharedPicture"]
 picture = "Kept"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
-publishes = "Publishes"
 prepared_before = "A"
-displayed_before = "B"
 prepared = "A"
-displayed = "A"
 
 [[countdown_append]]
 id = "C-countdown-append-normalise"
 entries = ["CountdownInTheSharedPicture"]
 place = [128, 48]
 # An invented TIME piece with a signed column offset and a row offset as supplied by content.
-input_piece = { x = 511, y = 255, picture = 1025, colour = 7, priority = 7, size = "large", flip = "Both" }
+input_piece = { colour = 7, size = "large", flip = "Both" }
 normalized_offset = [-1, -1]
 output_piece = { column = 127, row = 47, picture = 1, colour = 5, priority = 3, size = "large", flip = "Both" }
 
 # Each case starts with types::save_files::default_controls() before applying its overrides.
 [[bound_items]]
 id = "C-bound-items"
-source = "constructed"
 entries = ["BoundItemControls"]
 held = ["Y", "Select"]
 pressed = ["Y"]
@@ -10525,7 +10302,6 @@ cancel = "Pressed"
 
 [[bound_items]]
 id = "C-bound-items-swap"
-source = "constructed"
 entries = ["BoundItemControls"]
 bindings = [{ control = "ItemSelect", binding = { Button = "Y" } }, { control = "ItemCancel", binding = { Button = "Select" } }]
 held = ["Select"]
@@ -10535,7 +10311,6 @@ cancel = "Held"
 
 [[bound_items]]
 id = "C-bound-items-shared"
-source = "constructed"
 entries = ["BoundItemControls"]
 bindings = [{ control = "Shoot", binding = { Button = "A" } }, { control = "ItemSelect", binding = { Button = "A" } }]
 held = ["Down", "A", "Start"]
@@ -10545,7 +10320,6 @@ cancel = "NotPressed"
 
 [[bound_items]]
 id = "C-bound-items-refuse"
-source = "constructed"
 entries = ["BoundItemControls"]
 bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } } }]
 held = ["B"]
@@ -10554,7 +10328,6 @@ refused = "ItemCancel"
 
 [[bound_items]]
 id = "C-bound-items-both"
-source = "constructed"
 entries = ["BoundItemControls"]
 bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } } }, { control = "ItemSelect", binding = { Unrecognized = { Word = 222 } } }]
 held = []

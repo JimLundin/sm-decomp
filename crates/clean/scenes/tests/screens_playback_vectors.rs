@@ -105,8 +105,7 @@ watch = [
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     before: StateRecord,
     input: InputRecord,
     after: StateRecord,
@@ -274,6 +273,7 @@ fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
 }
 
 fn has_valid_before(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> bool {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     scene_pad(vector, invented).can_accept_phase(phase(&vector.id, &vector.before))
 }
 

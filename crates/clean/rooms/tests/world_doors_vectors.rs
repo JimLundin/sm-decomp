@@ -36,10 +36,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     continues: Option<String>,
     rules: Option<RulesRecord>,
     complete_load: Option<Vec<MusicRequest>>,
@@ -52,12 +49,6 @@ struct Vector {
     #[serde(default)]
     inputs: InputsRecord,
     after: AfterRecord,
-}
-
-#[derive(Deserialize)]
-enum Source {
-    #[serde(rename = "constructed")]
-    Constructed,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
@@ -242,8 +233,6 @@ enum CurrentSet {
 struct ReachRecord {
     cell: [u16; 2],
     way: Way,
-    #[serde(rename = "through")]
-    _through: Option<[u16; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -300,19 +289,14 @@ enum RunName {
 
 #[derive(Deserialize, Clone, Copy)]
 enum SoundName {
-    #[serde(rename = "held")]
     Held,
-    #[serde(rename = "let through")]
     LetThrough,
-    #[serde(rename = "silence")]
     Silence,
 }
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 enum SamusSoundName {
-    #[serde(rename = "at the door")]
     AtTheDoor,
-    #[serde(rename = "spin again")]
     SpinAgain,
 }
 
@@ -789,6 +773,7 @@ impl Differences {
 }
 
 fn check_after_keys(vector: &Vector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let after = &vector.after;
     assert_eq!(
         after.completed_load.is_some(),

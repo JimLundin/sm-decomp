@@ -30,12 +30,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct RoomVector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u32>,
+    entries: Vec<String>,
     arriving: RoomPreparation,
     crossing: CarriedDoors,
     turn: String,
@@ -88,33 +83,12 @@ enum SequenceRetention {
     Advanced,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum PreparationReceipt {
-    Prepared,
-    Unprepared,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum QueueReceipt {
-    Admitted,
-    Refused,
-}
-
-#[derive(Deserialize)]
-enum RecordedCompletion {
-    Overrun,
-    Finished,
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClockVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "cuts")]
-    _cuts: Option<Vec<u32>>,
+    entries: Vec<String>,
     room_turn: Option<String>,
     work_begins: Option<WorkStart>,
     passage_phase: Option<ClockPassagePhase>,
@@ -127,23 +101,7 @@ struct ClockVector {
     completion: Option<Completion>,
     before: Option<RecordedCounts>,
     after: Option<RecordedCounts>,
-    #[serde(rename = "completed")]
-    _completed: Option<RecordedCompletion>,
-    #[serde(rename = "prepared")]
-    _prepared: Option<PreparationReceipt>,
     published: Option<PassagePublication>,
-    #[serde(rename = "count_steps_per_cut")]
-    _steps_per_cut: Option<u32>,
-    #[serde(rename = "draws")]
-    _draws: Option<Vec<u32>>,
-    #[serde(rename = "count_steps")]
-    _count_steps: Option<Vec<u32>>,
-    #[serde(rename = "offer_admitted")]
-    _offer_admitted: Option<QueueReceipt>,
-    #[serde(rename = "permission_restored")]
-    _permission_restored: Option<u32>,
-    #[serde(rename = "first_presentation")]
-    _first_presentation: Option<u32>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -217,6 +175,7 @@ fn vectors() -> Result<VectorFile, String> {
 }
 
 fn room_case(vector: &RoomVector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     let turn = RoomTurn::of(vector.arriving, &vector.crossing.doors());
     assert_eq!(format!("{turn:?}"), vector.turn, "{id}: chosen turn");
@@ -245,6 +204,7 @@ fn drawn(mut sequence: RandomSequence, draws: usize) -> RandomSequence {
 }
 
 fn opening_case(vector: &ClockVector, work: WorkStart) -> Result<(), String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let supplied = match vector.supplied_starting_sequence {
         Some(StartingSequence::Supplied) => Some(SUPPLIED),
         Some(StartingSequence::Carried) | None => None,

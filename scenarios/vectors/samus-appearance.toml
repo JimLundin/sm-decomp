@@ -2902,10 +2902,6 @@ source = "chain-any-0011-DF45:165"
 entries = ["ElevatorStandingPicture"]
 [elevator_body.case.recorded]
 suspended = "Continues"
-look = ["Left", 0]
-centre = [144, 75]
-origin = [208, 75]
-piece_counts = [4, 3]
 
 [[elevator_body]]
 id = "R-elevator-body-suspended"
@@ -2913,10 +2909,6 @@ source = "chain-any-0011-DF45:240"
 entries = ["ElevatorStandingPicture"]
 [elevator_body.case.recorded]
 suspended = "Suspended"
-look = ["Left", 0]
-centre = [144, 75]
-origin = [237, 75]
-piece_counts = [4, 3]
 
 # Ordinary room body admission. The counts and phase are the drawing opportunity's inputs.
 [[protection_flicker]]
@@ -3937,12 +3929,6 @@ writes = [
   { signed = [-8, 1], plane = [504, 1], look = { picture = 35, colour_row = 4, priority = 0, size = "small", flip = "Down" } },
   { signed = [-257, 19], plane = [255, 19], look = { picture = 36, colour_row = 5, priority = 3, size = "large", flip = "Both" } },
 ]
-existing_settings = [0, 0, 1, 0]
-introduced_settings = [3, 0, 0, 2]
-final_settings = [3, 0, 1, 2]
-low = [[253, 16, 33, 20], [255, 254, 34, 102], [248, 1, 35, 136], [255, 19, 36, 250]]
-slots = [13, 14, 15, 16]
-span = [13, 17]
 
 [[append]]
 id = "C-ordinary-append-wrap"
@@ -3950,9 +3936,6 @@ example = "wrap"
 entries = ["OrdinaryBodyAppends"]
 start = 127
 groups = [{ placing = "Wrapping", pieces = 2 }, { placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 1 }]
-slots = [127, 0, 1, 2]
-span = [127, 3]
-cleanup_on_publish = [3, 127]
 
 [[append]]
 id = "C-ordinary-append-empty"
@@ -3960,10 +3943,10 @@ example = "empty"
 entries = ["OrdinaryBodyAppends"]
 start = 13
 cases = [
-  { opportunity = "None", art = "Unread", span = "None", next = 13 },
-  { opportunity = "Ordinary", art = "Unavailable", span = "None", next = 13 },
-  { opportunity = "Flicker", art = "MissingLook", span = [13, 13], next = 13 },
-  { opportunity = "Ordinary", art = "EmptyUpperAbsentOthers", span = [13, 13], next = 13 },
+  { opportunity = "None", art = "Unread" },
+  { opportunity = "Ordinary", art = "Unavailable" },
+  { opportunity = "Flicker", art = "MissingLook" },
+  { opportunity = "Ordinary", art = "EmptyUpper" },
 ]
 
 [[append]]
@@ -3973,9 +3956,8 @@ entries = ["OrdinaryBodyAppends"]
 start = 13
 raw_look = { tile = 1025, palette = 15, priority = 7, size = "Small", flip = "Across" }
 normalized_look = { picture = 1, colour_row = 7, priority = 3, size = "small", flip = "Across" }
-attributes_byte = 126
 cases = [
-  { art = "OversizedUpper", group_counts = [65536], refusal = "Pieces", next = 13 },
+  { art = "OversizedUpper", group_counts = [65536], refusal = "Pieces" },
 ]
 
 [[append]]
@@ -3986,10 +3968,7 @@ start = 127
 groups = [{ placing = "Wrapping", pieces = 1 }, { placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 65536 }]
 # First upper fills slot 127 and wraps. The chest then takes slot 0.
 # The lower count, checked at its own group, refuses and leaves the cursor at 1.
-written_slots = [127, 0]
 refusal = "Pieces"
-next = 1
-span = "NoResult"
 
 [[append]]
 id = "C-ordinary-append-stray"
@@ -4000,23 +3979,17 @@ groups = [{ placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 2 }
 # The chest fills slot 127. The first lower-map piece is large and would land beyond.
 # Both lower-map writes are withheld, including the second otherwise-valid slot.
 first_lower_settings = 2
-written_slots = [127]
 refusal = "StrayWrite"
-next = 128
-span = "NoResult"
 
 [[append]]
 id = "C-ordinary-append-missing-step"
 example = "missing-step"
 entries = ["OrdinaryBodyAppends"]
 cases = [
-  { missing = "SelectedFigure", refusal = "SamusBody", opens_picture = "Unread" },
-  { missing = "SelectedStep", refusal = "SamusBody", opens_picture = "Unread" },
+  { missing = "SelectedFigure", refusal = "SamusBody" },
+  { missing = "SelectedStep", refusal = "SamusBody" },
 ]
 start = 13
-next = 13
-before_settings = [3, 1]
-after_settings = [3, 1]
 
 [[append]]
 id = "C-ordinary-append-reach"
@@ -4024,10 +3997,7 @@ example = "reach"
 entries = ["OrdinaryBodyAppends"]
 start = 135
 groups = [{ placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 1 }]
-written_slots = [{ Beyond = 7 }]
 refusal = "PastTheReach"
-next = 136
-span = "NoResult"
 
 # Zero on a shown step is also admitted, and differs from one for RisingHold.
 [[vector]]

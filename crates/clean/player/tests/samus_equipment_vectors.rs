@@ -14,8 +14,7 @@ struct Vectors {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     inputs: VectorItems,
     expected: ExpectedEquipment,
 }
@@ -39,6 +38,7 @@ fn every_equipment_vector_passes() -> Result<(), String> {
     let vectors: Vectors = toml::from_str(&text).map_err(|error| error.to_string())?;
     assert_ne!(vectors.vector.len(), 0, "vectors.vector must not be empty");
     for vector in vectors.vector {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let items: Set<Item> = vector.inputs.items_switched_on.into_iter().collect();
         let Vector { id, source, .. } = vector;
         let equipment = Equipment::from(items);

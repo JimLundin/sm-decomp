@@ -40,7 +40,6 @@ impl SpriteSpan {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "SpriteSpan")]
 struct SpanEndpoints {
     from: i16,
     to: i16,

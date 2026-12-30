@@ -52,8 +52,7 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     music: Option<MusicWaiting>,
     cut: Option<CutEnd>,
     entry: Option<Entry>,
@@ -648,6 +647,7 @@ fn burst_of(
 }
 
 fn start_of(vector: &Vector, scene: &ExplosionScene) -> ExplosionState {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     if vector.entry == Some(Entry::StationExplosionBegins) {
         ExplosionState::begun()
     } else {
@@ -1488,8 +1488,7 @@ const UNLISTED_HOLD: u16 = 1;
 struct EntryVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     entry: Option<CarriedRow>,
     before: Option<ObservedBefore>,
     takes: vector_file::NonEmpty<Take>,
@@ -1694,6 +1693,7 @@ struct EntryRun {
 
 impl EntryRun {
     fn take(&mut self, vector: &EntryVector, take: Take, explosion: &Explosion<'_>) {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         match take {
             Take::Admit => self.admit(vector),
             Take::Restore => self.station = Some(restored(self.station())),
@@ -2035,8 +2035,7 @@ enum BurstRestoreVector {
 struct CursorVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     cases: vector_file::NonEmpty<RestoredCut>,
 }
 
@@ -2045,8 +2044,7 @@ struct CursorVector {
 struct DuplicateVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     advance: vector_file::NonEmpty<RestoredCutEnd>,
     age: Option<u32>,
     bursts: Vec<RestoredBurst>,
@@ -2158,6 +2156,7 @@ impl Retention {
 }
 
 fn check_restored_cursors(vector: &CursorVector, explosion: &Explosion<'_>) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     assert_eq!(vector.source, "constructed", "{}", vector.id);
     for case in &vector.cases {
         check_restored_cut(case, explosion, &vector.id);
@@ -2274,6 +2273,7 @@ fn previous_display(
 }
 
 fn duplicate_station(vector: &DuplicateVector) -> StationState<CarriedHealth, Vec<u16>> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     restore_station(
         vector.age.unwrap_or(700),
         vector

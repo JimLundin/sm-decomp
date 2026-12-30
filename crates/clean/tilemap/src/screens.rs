@@ -6,7 +6,6 @@ use crate::inputs::ScreenChange;
 pub const SCREEN_COUNT: usize = 50;
 
 #[derive(Deserialize)]
-#[serde(rename = "ScreensSize")]
 struct SavedScreensSize {
     across: u8,
     down: u8,
@@ -56,7 +55,6 @@ impl TryFrom<SavedScreensSize> for ScreensSize {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename = "Screens")]
 struct SavedScreens {
     size: ScreensSize,
     kinds: Vec<ScreenKind>,
@@ -94,7 +92,6 @@ impl TryFrom<SavedScreens> for Screens {
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(rename = "ScreensAtStart")]
 enum SavedStart {
     Table(Vec<ScreenKind>),
     Preset(Vec<ScreenKind>),

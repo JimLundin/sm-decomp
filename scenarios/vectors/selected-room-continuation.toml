@@ -1,7 +1,6 @@
 [[continuation]]
 id = "C-ordinary"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 mode = "Ordinary"
 samples = ["Pad", "Blocks", "Camera", "Body", "Hud"]
 reactions = ["Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door"]
@@ -9,13 +8,11 @@ reactions = ["Flight", "Reach", "QuakeSample", "QuakeAdvance", "Door"]
 [[continuation]]
 id = "C-passage"
 entries = ["PassageRoomContinuation"]
-source = "constructed"
 mode = "Passage"
 
 [[continuation]]
 id = "C-refusal"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 mode = "Ordinary"
 refuses = "Body"
 samples = ["Pad", "Blocks", "Camera", "Body"]
@@ -24,7 +21,6 @@ reactions = []
 [[continuation]]
 id = "C-block-refusal"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 mode = "Ordinary"
 refuses = "Blocks"
 samples = ["Pad", "Blocks"]
@@ -33,34 +29,10 @@ reactions = []
 [[continuation]]
 id = "C-late-refusal"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 mode = "Ordinary"
 refuses = "Reach"
 samples = ["Pad", "Blocks", "Camera", "Body", "Hud"]
 reactions = ["Flight", "Reach"]
-
-[[observation]]
-id = "R-camera"
-entries = ["OrdinaryRoomContinuation"]
-source = "recorded"
-cut = 7
-sample = "CompletedMovement"
-
-[[observation]]
-id = "R-map"
-entries = ["OrdinaryRoomContinuation"]
-source = "recorded"
-row = "Ceres early map"
-cut = 79
-sample = "EarlyMapPosition"
-
-[[observation]]
-id = "R-reach"
-entries = ["OrdinaryRoomContinuation"]
-source = "recorded"
-row = "Ceres shaft elevator"
-cut = 164
-sample = "CompletedMovement"
 
 # Ordinary scroll continuations. Each [[scroll]] starts a fresh preset room.
 # `room.screens` lists the room's own rows, using Open, Short and Closed.
@@ -92,7 +64,6 @@ sample = "CompletedMovement"
 [[scroll]]
 id = "C-scroll-contact-runs"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
@@ -124,7 +95,6 @@ expect = { player = [128, 358], third_kind = "Open", reserved = 0, camera = [0, 
 [[scroll]]
 id = "C-scroll-contact-held"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
@@ -183,7 +153,6 @@ expect = { player = [128, 358], third_kind = "Open", reserved = 0, camera = [0, 
 [[scroll]]
 id = "C-scroll-contact-centre"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [8, 22], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
@@ -202,7 +171,6 @@ expect = { player = [128, 360], third_kind = "Open", touched = "No", reserved = 
 [[scroll]]
 id = "C-scroll-contact-top"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [8, 20], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
@@ -221,7 +189,6 @@ expect = { player = [128, 360], third_kind = "Closed", touched = "No", reserved 
 [[scroll]]
 id = "C-scroll-centre-across-edge"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open"], ["Open"]], heights = [104, 150], scroll = { cell = [0, 23], screen = [0, 2], becomes = "Open" } }
 before = { player = [256, 353], radius = [5, 21], downward_speed = 5, camera = [0, 250], remembered = [256, 353] }
 
@@ -247,7 +214,6 @@ expect = { player = [256, 358], third_kind = "Open", touched = "No", reserved = 
 [[scroll]]
 id = "C-scroll-touch-across-wrap"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 room = { screens = [["Open"], ["Closed"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"]], heights = [106, 150], scroll = { cell = [0, 279], screen = [0, 1], becomes = "Open" } }
 before = { player = [0, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [0, 355] }
 
@@ -285,7 +251,6 @@ expect = { player = [0, 360], changed_kind = "Open", third_kind = "Open", touche
 [[scroll_scope]]
 id = "C-scroll-player-scope"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 kind = "Player"
 fixture = "C-scroll-contact-held"
 cases = [
@@ -305,7 +270,6 @@ cases = [
 [[scroll_scope]]
 id = "C-scroll-stand-in-scope"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 kind = "Geometry"
 fixture = "C-scroll-touch-across-wrap"
 cases = [
@@ -324,7 +288,6 @@ cases = [
 [[scroll_scope]]
 id = "C-scroll-place-scope"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 kind = "Places"
 fixture = "C-scroll-contact-held"
 cases = [
@@ -342,7 +305,6 @@ cases = [
 [[scroll_scope]]
 id = "C-scroll-inside-scope"
 entries = ["OrdinaryRoomContinuation"]
-source = "constructed"
 kind = "Inside"
 fixture = "C-scroll-centre-across-edge"
 cases = [

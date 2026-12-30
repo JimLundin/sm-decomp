@@ -2,7 +2,7 @@
 # A raw slot "words" list is already encoded and zero-padded to 814 words.
 # A typed "run" encodes all the fields below, with zero for omitted words.
 # Pairs are [sum, complement]. Each slot takes either words or a run.
-# Each vector's setup table holds its cartridge: slots A, B and C, mark,
+# Each vector's setup table holds its cartridge: slots slot_a, slot_b and slot_c, mark,
 # selection, retained_fill, spare_word and the run fields.
 # Complete synthetic image: mark, selection, retained bytes, spare words,
 # then slots in menu order. Each slot is payload, primary pair, mirror pair.
@@ -91,7 +91,7 @@ action = "read"
 want = { read = "Decoded", cartridge_image = "Preserved" }
 [vector.setup]
 slot = "A"
-A = { words = [65520, 32], primary = [16, 65519], mirror = [6, 9] }
+slot_a = { words = [65520, 32], primary = [16, 65519], mirror = [6, 9] }
 
 [[vector]]
 id = "C-mirror"
@@ -100,7 +100,7 @@ action = "read"
 want = { read = "Decoded", cartridge_image = "Preserved" }
 [vector.setup]
 slot = "B"
-B = { words = [1, 5], primary = [6, 0], mirror = [6, 65529] }
+slot_b = { words = [1, 5], primary = [6, 0], mirror = [6, 65529] }
 
 [[vector]]
 id = "C-split-check"
@@ -109,7 +109,7 @@ action = "read"
 want = { read = "Empty", cleared = ["C"], check_words = "Preserved" }
 [vector.setup]
 slot = "C"
-C = { words = [2, 3], primary = [5, 0], mirror = [0, 65530] }
+slot_c = { words = [2, 3], primary = [5, 0], mirror = [0, 65530] }
 
 [[vector]]
 id = "C-stale-check"
@@ -118,7 +118,7 @@ action = "read_twice"
 want = { read = "Empty", cleared = ["A"], second_read = "Decoded", check_words = "Preserved" }
 [vector.setup]
 slot = "A"
-A = { words = [9], primary = [0, 65535], mirror = [7, 2] }
+slot_a = { words = [9], primary = [0, 65535], mirror = [7, 2] }
 
 [[vector]]
 id = "C-boot-stops"
@@ -127,9 +127,9 @@ action = "boot"
 want = { inspected = ["A", "B"], cleared = ["A"], mark = "Completed", demos = 4 }
 [vector.setup]
 mark = "Completed"
-A = { words = [7] }
-B = { words = [10, 20], primary = [30, 65505] }
-C = { words = [99] }
+slot_a = { words = [7] }
+slot_b = { words = [10, 20], primary = [30, 65505] }
+slot_c = { words = [99] }
 
 [[vector]]
 id = "C-boot-unmarked"
@@ -138,7 +138,7 @@ action = "boot"
 want = { inspected = ["A"], cleared = [], mark = "Other", demos = 3 }
 [vector.setup]
 mark = "Other"
-A = { words = [4], mirror = [4, 65531] }
+slot_a = { words = [4], mirror = [4, 65531] }
 
 [[vector]]
 id = "C-boot-empty"
@@ -147,9 +147,9 @@ action = "boot"
 want = { inspected = ["A", "B", "C"], cleared = ["A", "B", "C"], mark = "Incomplete", demos = 3, image_digest = "5c8e391cc05bd2a759a12cc40fa68cd864d22556fccdc20a5fc9812033992f51" }
 [vector.setup]
 mark = "Completed"
-A = { words = [20] }
-B = { words = [3] }
-C = { words = [42] }
+slot_a = { words = [20] }
+slot_b = { words = [3] }
+slot_c = { words = [42] }
 
 [[vector]]
 id = "C-cursor-weak"
@@ -158,8 +158,8 @@ action = "menu"
 want = { cursor = "B", slot_reads = ["Empty", "Decoded", "Empty"], cleared = ["C"], check_words = "Preserved" }
 [vector.setup]
 selection = [1, 0]
-B = { words = [6], primary = [6, 65529] }
-C = { words = [2] }
+slot_b = { words = [6], primary = [6, 65529] }
+slot_c = { words = [2] }
 
 [[vector]]
 id = "C-cursor-overlap"
@@ -187,7 +187,7 @@ slot = "C"
 selection = [1, 65534]
 retained_fill = 84
 spare_word = 1500
-C = { run = { energy = 4, capacity = 9, destination = "ZebesFlight", area = "Crateria", station = 3, kept_profile = 6, placement_disabled = 1, startup_word = 1, event = 2, boss = 3, item_count = 5, map = 7, tail = 11 }, mirror = [64, 65471] }
+slot_c = { run = { energy = 4, capacity = 9, destination = "ZebesFlight", area = "Crateria", station = 3, kept_profile = 6, placement_disabled = 1, startup_word = 1, event = 2, boss = 3, item_count = 5, map = 7, tail = 11 }, mirror = [64, 65471] }
 
 [[vector]]
 id = "C-select-fresh"
@@ -208,9 +208,9 @@ slot = "B"
 selection = [2, 65533]
 retained_fill = 76
 spare_word = 1642
-A = { words = [5] }
-B = { words = [42], primary = [42, 65493], mirror = [42, 65493] }
-C = { words = [15] }
+slot_a = { words = [5] }
+slot_b = { words = [42], primary = [42, 65493], mirror = [42, 65493] }
+slot_c = { words = [15] }
 run = { energy = 65535, capacity = 65535, destination = "CeresArrival", area = "Ceres", station = 0, kept_profile = 12, placement_disabled = 1, startup_word = 1, event = 4, boss = 5, item_count = 6, map = 7, tail = 13 }
 live_map = 55
 
@@ -221,7 +221,7 @@ action = "save"
 want = { slot = "C", destination = "ZebesFlight", area = "Crateria", station = 2, saved_map = 21, tail = 15, pending_primary = [100, 65435], pending_mirror = [200, 65335], primary = [110, 65425], mirror = [110, 65425], pending_digest = "244f8b7482fa7661c56b117b2f2dd7e96db54ae8bc9eed244f83c2211f46c3ad", image_digest = "a6373bc99576b7b335bd983410e6e168301305b313dbdb58dd0ca9709b5aea64" }
 [vector.setup]
 slot = "C"
-C = { words = [100], primary = [100, 65435], mirror = [200, 65335] }
+slot_c = { words = [100], primary = [100, 65435], mirror = [200, 65335] }
 run = { energy = 8, capacity = 9, destination = "ZebesFlight", area = "Crateria", station = 2, kept_profile = 3, startup_word = 1, event = 12, boss = 13, item_count = 14, map = 2, tail = 15 }
 live_map = 21
 
@@ -233,7 +233,7 @@ want = { read = "Empty", cleared = ["B"], check_words = "Preserved", area = "Cra
 [vector.setup]
 slot = "B"
 working = { kept_profile = 345, map = 39 }
-B = { run = { energy = 9, capacity = 17, destination = "ZebesFlight", area = "Ceres", station = 2, event = 42, boss = 43, item_count = 7, tail = 199 }, primary = [8, 3], mirror = [4, 7] }
+slot_b = { run = { energy = 9, capacity = 17, destination = "ZebesFlight", area = "Ceres", station = 2, event = 42, boss = 43, item_count = 7, tail = 199 }, primary = [8, 3], mirror = [4, 7] }
 
 [[vector]]
 id = "C-fresh-keeps-profile"
@@ -245,9 +245,9 @@ slot = "B"
 selection = [2, 65533]
 retained_fill = 72
 spare_word = 375
-A = { run = { energy = 8, capacity = 9, area = "Crateria", kept_profile = 123, map = 17, tail = 44 }, primary = [205, 65330] }
-B = { run = { energy = 13, capacity = 25, destination = "ZebesFlight", area = "Ceres", station = 5, kept_profile = 19, event = 6, boss = 4, item_count = 3, map = 31, tail = 80 } }
-C = { words = [71] }
+slot_a = { run = { energy = 8, capacity = 9, area = "Crateria", kept_profile = 123, map = 17, tail = 44 }, primary = [205, 65330] }
+slot_b = { run = { energy = 13, capacity = 25, destination = "ZebesFlight", area = "Ceres", station = 5, kept_profile = 19, event = 6, boss = 4, item_count = 3, map = 31, tail = 80 } }
+slot_c = { words = [71] }
 
 [[vector]]
 id = "C-select-resumes"
@@ -259,9 +259,9 @@ slot = "C"
 selection = [1, 0]
 retained_fill = 73
 spare_word = 376
-A = { words = [7] }
-B = { words = [11] }
-C = { words = [13] }
+slot_a = { words = [7] }
+slot_b = { words = [11] }
+slot_c = { words = [13] }
 
 [[vector]]
 id = "C-save-resumes"
@@ -273,7 +273,7 @@ slot = "B"
 selection = [1, 65534]
 retained_fill = 74
 spare_word = 377
-B = { words = [91], primary = [91, 65444], mirror = [91, 65444] }
+slot_b = { words = [91], primary = [91, 65444], mirror = [91, 65444] }
 run = { energy = 63, capacity = 99, destination = "CeresArrival", area = "Ceres", kept_profile = 12, tail = 37 }
 changed_after_checkpoint = { energy = 55, capacity = 55, destination = "ZebesFlight", area = "Crateria", station = 14, kept_profile = 1, tail = 201 }
 
@@ -286,7 +286,7 @@ want = { read = "Decoded", cartridge_image = "Preserved", destination = 600, are
 slot = "A"
 retained_fill = 75
 spare_word = 378
-A = { words = [7, 9, 600, 117, 3], primary = [736, 64799] }
+slot_a = { words = [7, 9, 600, 117, 3], primary = [736, 64799] }
 
 [[vector]]
 id = "R-inspect-load"
@@ -335,8 +335,8 @@ action = { work = [
     { frame = { screen = "loading", step = "Step3" }, after = { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"], cursor = "A", cleared = ["C"] } },
 ] }
 [vector.setup]
-B = { words = [6], primary = [6, 65529] }
-C = { words = [2] }
+slot_b = { words = [6], primary = [6, 65529] }
+slot_c = { words = [2] }
 
 [[vector]]
 id = "C-choice-made"
@@ -407,7 +407,7 @@ action = { work = [
     { frame = { screen = "arrival" }, after = { pending = "none", primary = [16, 65519], cartridge_image = "Preserved" } },
 ] }
 [vector.setup]
-B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
+slot_b = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
 
 [[vector]]
 id = "C-route-intro"
@@ -416,7 +416,7 @@ action = "choose"
 want = { slot = "A", read = "Decoded", destination = "Intro", begins = "intro" }
 [vector.setup]
 slot = "A"
-A = { run = { destination = "Intro", area = "Crateria" }, primary = [4, 65531] }
+slot_a = { run = { destination = "Intro", area = "Crateria" }, primary = [4, 65531] }
 
 [[vector]]
 id = "C-route-escape"
@@ -425,7 +425,7 @@ action = "choose"
 want = { slot = "C", read = "Decoded", destination = "ZebesFlight", begins = "escape" }
 [vector.setup]
 slot = "C"
-C = { run = { destination = "ZebesFlight", area = "Crateria", station = 3 }, primary = [15, 65520] }
+slot_c = { run = { destination = "ZebesFlight", area = "Crateria", station = 3 }, primary = [15, 65520] }
 
 [[vector]]
 id = "C-route-ceres"
@@ -434,7 +434,7 @@ action = "choose"
 want = { slot = "B", read = "Decoded", destination = "CeresArrival", begins = "ceres-arrival" }
 [vector.setup]
 slot = "B"
-B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
+slot_b = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
 
 [[vector]]
 id = "C-route-play"
@@ -443,7 +443,7 @@ action = "choose"
 want = { slot = "A", read = "Decoded", destination = "InPlay", station = 2, begins = "in-play" }
 [vector.setup]
 slot = "A"
-A = { run = { destination = "InPlay", area = "Crateria", station = 2 }, primary = [12, 65523] }
+slot_a = { run = { destination = "InPlay", area = "Crateria", station = 2 }, primary = [12, 65523] }
 
 [[vector]]
 id = "C-route-unknown"
@@ -452,7 +452,7 @@ action = "choose"
 want = { slot = "A", read = "Decoded", destination = 600, begins = "none" }
 [vector.setup]
 slot = "A"
-A = { words = [0, 0, 600, 4], primary = [604, 64931] }
+slot_a = { words = [0, 0, 600, 4], primary = [604, 64931] }
 
 [[vector]]
 id = "C-fresh-profile"

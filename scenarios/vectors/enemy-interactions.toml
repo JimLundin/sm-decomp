@@ -366,7 +366,6 @@ after = { draw = [[230, 33, -128], [230, 33, 383]] }
 # stable effect slot and its draw; vents pair the vent's position among the station's actors
 # (the population's order, boss-ceres-ridley §22) and its draw. An ordered row may contain one or more sprite pieces.
 # dust_visit reports the offer to Appearance, independent of its returned placement.
-# publishes describes the scheduler input. A held cut does not prepare even if it publishes.
 # An empty order with prepare = "Prepare" starts a fresh empty picture.
 
 [[shaft_picture]]
@@ -422,28 +421,28 @@ after = { dust_visit = "Visited", prepare = "Prepare", order = [] }
 id = "R-shaft-prepare"
 source = "chain-any-0010-DF8D:239"
 entries = ["ShaftPictureOpportunity"]
-input = { route = "Passage", work = "Continued", overlay_turn = "Visited", publishes = "Held" }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited" }
 after = { dust_visit = "Skipped", prepare = "Prepare" }
 
 [[shaft_picture]]
 id = "R-shaft-publish"
 source = "chain-any-0010-DF8D:240"
 entries = ["ShaftPictureOpportunity"]
-input = { route = "Passage", work = "Held", overlay_turn = "Skipped", publishes = "Publishes" }
+input = { route = "Passage", work = "Held", overlay_turn = "Skipped" }
 after = { dust_visit = "Skipped", prepare = "Hold", order = [] }
 
 [[shaft_picture]]
 id = "R-shaft-locked"
 source = "chain-any-0011-DF45:166"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Locked", timer = "time", standing = "still", vents = [[4, "steam"]], publishes = "Publishes" }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Locked", timer = "time", standing = "still", vents = [[4, "steam"]] }
 after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "still", "steam"] }
 
 [[shaft_picture]]
 id = "R-shaft-passage-order"
 source = "chain-any-0010-DF8D:278"
 entries = ["ShaftPictureOrder"]
-input = { route = "Passage", work = "Continued", overlay_turn = "Visited", effects = [[17, "first"], [16, "second"], [15, "third"]], overlay = "wall", body = "held-look", vents = [[10, "steam"]], held = "held-look", publishes = "Publishes" }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited", effects = [[17, "first"], [16, "second"], [15, "third"]], overlay = "wall", body = "held-look", vents = [[10, "steam"]], held = "held-look" }
 after = { dust_visit = "Skipped", prepare = "Prepare", order = ["first", "second", "third", "wall", "held-look", "steam", "held-look"] }
 
 [[shaft_picture]]
@@ -457,12 +456,12 @@ after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "horizon
 id = "R-shaft-reach"
 source = "chain-any-0011-DF45:164"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Unlocked", timer = "time", overlay = "wall", standing = "still", publishes = "Publishes" }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Unlocked", timer = "time", overlay = "wall", standing = "still" }
 after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "wall"] }
 
 [[shaft_picture]]
 id = "R-shaft-ordinary"
 source = "chain-any-0011-DF45:17"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = "Continued", overlay_turn = "Visited", timer = "time", effects = [[11, "g"], [12, "f"], [13, "e"], [14, "d"], [15, "c"], [16, "b"], [17, "a"]], overlay = "wall", dust = "dust", body = "moving", vents = [[11, "near"], [12, "far"]], publishes = "Publishes" }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", timer = "time", effects = [[11, "g"], [12, "f"], [13, "e"], [14, "d"], [15, "c"], [16, "b"], [17, "a"]], overlay = "wall", dust = "dust", body = "moving", vents = [[11, "near"], [12, "far"]] }
 after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "a", "b", "c", "d", "e", "f", "g", "wall", "dust", "moving", "near", "far"] }

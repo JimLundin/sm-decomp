@@ -2,10 +2,6 @@
 id = "R-touchdown-input"
 entries = ["SelectedSystems"]
 source = "recorded"
-row = "Magnet Stairs touchdown"
-cuts = [57, 124]
-preceding_owner = "Movement"
-reader = "Contact"
 
 [[selected_systems]]
 id = "C-selected-touchdown"

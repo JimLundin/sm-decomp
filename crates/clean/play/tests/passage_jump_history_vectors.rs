@@ -18,10 +18,7 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct VisitVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
     phase: PhaseKind,
     work_start: Option<WorkStart>,
     reported_draw: Option<RoomDraw>,
@@ -107,6 +104,7 @@ struct Case {
 }
 
 fn cases(row: &VisitVector) -> Vec<Case> {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let starts = either(row.work_start, [WorkStart::Began, WorkStart::Continues]);
     let draws = either(row.reported_draw, [RoomDraw::Drawn, RoomDraw::Held]);
     let inputs = Vec::from_iter(

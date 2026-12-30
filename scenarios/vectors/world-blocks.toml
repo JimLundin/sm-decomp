@@ -98,7 +98,7 @@
 #   marked Nothing's request, BlocksMarkedNothing, TheScriptsRun).
 # - screens (optional): the room's screens, one string a row, "C" Closed, "O" Open, "S" Short, as
 #   in scenarios/vectors/world-camera.toml; given where a scroll cell is involved.
-# - screens_after (optional): the run of screens after the room's last screen to the 50th, one
+# - trailing_screens (optional): the run of screens after the room's last screen to the 50th, one
 #   letter a screen as in screens (world-camera's BelowTheRoom); given where a room's start sets
 #   the screens.
 # - frame (optional): moving lists any of "Dashing", "Shinesparking" and "ScrewAttacking";
@@ -4229,14 +4229,14 @@ entries = ["RoomStart"]
 cells = []
 places = []
 screens = ["OOOO", "OOOO"]
-screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+trailing_screens = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 [vector.frame]
 room_screens = { across = 3, down = 2, table = "CSOOSCSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS" }
 [vector.after]
 cells = []
 places = []
 screens = ["CSO", "OSC"]
-screens_after = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+trailing_screens = "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
 
 # a preset room 3 by 2 screens: its own six take their kinds; from the seventh on, the last room's 50 screens keep theirs
 [[vector]]
@@ -4247,14 +4247,14 @@ entries = ["RoomStart"]
 cells = []
 places = []
 screens = ["OOOO", "OOOO"]
-screens_after = "SCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
+trailing_screens = "SCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
 [vector.frame]
 room_screens = { across = 3, down = 2, preset = "CCCOOO" }
 [vector.after]
 cells = []
 places = []
 screens = ["CCC", "OOO"]
-screens_after = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
+trailing_screens = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
 
 # The smaller preset replaces its own two positions. Its first two following
 # positions belonged to the preceding room. The far end keeps its two kinds.
@@ -4266,14 +4266,14 @@ entries = ["RoomStart"]
 cells = []
 places = []
 screens = ["OS", "OS"]
-screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
+trailing_screens = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
 [vector.frame]
 room_screens = { across = 1, down = 2, preset = "OO" }
 [vector.after]
 cells = []
 places = []
 screens = ["O", "O"]
-screens_after = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
+trailing_screens = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
 
 # The cell opens the first position below the room when its reaction runs.
 [[vector]]
@@ -4284,14 +4284,14 @@ entries = ["ScrollCells"]
 cells = [{ at = [8, 22], kind = "TouchAir", look = { picture = 0x310, flip = "None" }, mark = "Scroll" }]
 places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
 screens = ["O", "O"]
-screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+trailing_screens = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 [vector.frame]
 requests = [{ inside = [8, 22], point = "Centre" }]
 [vector.after]
 cells = [{ at = [8, 22], kind = "TouchAir", look = { picture = 0x310, flip = "None" }, mark = "Scroll" }]
 places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
 screens = ["O", "O"]
-screens_after = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+trailing_screens = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 
 # On a paused turn the touched reaction and the Closed kind are both carried.
 [[vector]]
@@ -4302,7 +4302,7 @@ entries = ["ScrollCells", "TheScriptsRun"]
 cells = [{ at = [8, 22], kind = "TouchAir", look = { picture = 0x310, flip = "None" }, mark = "Scroll" }]
 places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
 screens = ["O", "O"]
-screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+trailing_screens = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 [vector.frame]
 requests = [{ inside = [8, 22], point = "Centre" }]
 run = "Paused"
@@ -4311,7 +4311,7 @@ cells = [{ at = [8, 22], kind = "TouchAir", look = { picture = 0x310, flip = "No
 places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22], touched = "Yes" }]
 held_until_run = [38]
 screens = ["O", "O"]
-screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+trailing_screens = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
 
 # Authored rooms use the same vector catalogue. The kind selects the authored runner.
 # Keys are zero-based room or catalog entries. Unlisted keys are absent. NoPassage is an exit

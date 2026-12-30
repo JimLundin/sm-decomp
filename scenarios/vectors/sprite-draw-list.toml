@@ -29,7 +29,6 @@
 
 [[vector]]
 id = "C-window-none"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }] }
@@ -41,7 +40,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-window-inside"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesPark"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }] }
@@ -53,7 +51,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-window-at-the-edges"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesWrap"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }] }
@@ -69,7 +66,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-window-rows-outside"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -84,7 +80,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-window-takes-no-slot"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 8, y = 0, picture = 2 }], b = [{ x = 0, y = 0, picture = 3 }] }
@@ -103,7 +98,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-window-columns-outside"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest"]
 order = ["actors_last"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }] }
@@ -119,7 +113,6 @@ hidden = { from = 0, to = 127 }
 
 [[vector]]
 id = "C-wraps"
-source = "constructed"
 entries = ["SpritePiecesWrap"]
 order = ["samus"]
 figures = { a = [{ x = -5, y = -3, picture = 1 }, { x = 250, y = 100, picture = 2 }] }
@@ -132,7 +125,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-wraps-around"
-source = "constructed"
 entries = ["SpritePiecesWrap", "SpriteFrameShowsEachPiece"]
 order = ["samus_shots"]
 figures = { a = [{ x = 250, y = 10, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -150,7 +142,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-leaves-out"
-source = "constructed"
 entries = ["SpritePiecesLeftOut"]
 order = ["actors_during_turns"]
 figures = { a = [
@@ -170,7 +161,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-leaves-out-wraps-the-row"
-source = "constructed"
 entries = ["SpritePiecesLeftOut"]
 order = ["actors_during_turns"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 0, y = 1, picture = 2 }] }
@@ -182,7 +172,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-leaves-out-all"
-source = "constructed"
 entries = ["SpritePiecesLeftOut", "SpriteRequestsCountAgainstTheBudget"]
 order = ["actors_during_turns"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 0, y = 10, picture = 2 }], b = [{ x = 0, y = 0, picture = 3 }] }
@@ -197,7 +186,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-parks-on-screen"
-source = "constructed"
 entries = ["SpritePiecesPark"]
 order = ["countdown"]
 figures = { a = [
@@ -220,7 +208,6 @@ hidden = { from = 5, to = 127 }
 
 [[vector]]
 id = "C-parks-from-below"
-source = "constructed"
 entries = ["SpritePiecesPark"]
 order = ["scene_objects"]
 figures = { a = [
@@ -243,7 +230,6 @@ hidden = { from = 5, to = 127 }
 
 [[vector]]
 id = "C-parks-from-above"
-source = "constructed"
 entries = ["SpritePiecesPark"]
 order = ["scene_objects"]
 figures = { a = [
@@ -261,7 +247,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-parks-from-far-below"
-source = "constructed"
 entries = ["SpritePiecesPark"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 0, y = -10, picture = 2 }], b = [{ x = 0, y = 0, picture = 3 }, { x = 0, y = -60, picture = 4 }] }
@@ -279,7 +264,6 @@ hidden = { from = 4, to = 127 }
 
 [[vector]]
 id = "C-parks-at-the-switch"
-source = "constructed"
 entries = ["SpritePiecesPark"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = -20, picture = 1 }, { x = 0, y = 0, picture = 2 }], b = [{ x = 0, y = -40, picture = 3 }, { x = 0, y = 0, picture = 4 }], c = [{ x = 0, y = 0, picture = 5 }, { x = 0, y = -100, picture = 6 }] }
@@ -305,7 +289,6 @@ hidden = { from = 8, to = 127 }
 
 [[vector]]
 id = "C-sinks-at-the-switch"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 10, picture = 1 }, { x = 0, y = 16, picture = 2 }], b = [{ x = 0, y = 0, picture = 3 }, { x = 0, y = -1, picture = 4 }], c = [{ x = 0, y = 0, picture = 5 }, { x = 0, y = 1, picture = 6 }] }
@@ -329,7 +312,6 @@ hidden = { from = 8, to = 127 }
 
 [[vector]]
 id = "C-sinks-on-screen"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = [{ actors = 5 }]
 figures = { a = [{ x = 0, y = 55, picture = 1 }, { x = 0, y = 56, picture = 2 }], b = [{ x = 0, y = -100, picture = 3 }, { x = 0, y = -101, picture = 4 }] }
@@ -347,7 +329,6 @@ hidden = { from = 4, to = 127 }
 
 [[vector]]
 id = "C-sinks-from-below"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = [{ actors = 5 }]
 figures = { a = [
@@ -369,7 +350,6 @@ hidden = { from = 4, to = 127 }
 
 [[vector]]
 id = "C-sinks-from-above"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = [{ actors = 5 }]
 figures = { a = [{ x = 0, y = 10, picture = 1 }, { x = 0, y = 9, picture = 2 }, { x = 0, y = -5, picture = 3 }] }
@@ -385,7 +365,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-sinks-carry"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = [{ actors = 2 }]
 figures = { a = [
@@ -407,7 +386,6 @@ hidden = { from = 4, to = 127 }
 
 [[vector]]
 id = "C-sinks-carry-sinks"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = [{ actors = 2 }]
 figures = { a = [{ x = 0, y = 55, picture = 1, size = "large" }, { x = 0, y = 55, picture = 2 }] }
@@ -422,7 +400,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-sinks-without-the-carry"
-source = "constructed"
 entries = ["SpritePiecesSink"]
 order = ["actor_shots_behind"]
 figures = { a = [
@@ -444,7 +421,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-colours-own"
-source = "constructed"
 entries = ["SpriteColoursOfAPiece"]
 order = ["samus"]
 figures = { a = [{ x = 0, y = 0, picture = 1, row = 3 }, { x = 8, y = 0, picture = 2, row = 5 }] }
@@ -457,7 +433,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-colours-replaced"
-source = "constructed"
 entries = ["SpriteColoursOfAPiece"]
 order = ["countdown"]
 figures = { a = [{ x = 0, y = 0, picture = 1, row = 3 }, { x = 8, y = 0, picture = 2, row = 5 }] }
@@ -472,7 +447,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-colours-joined"
-source = "constructed"
 entries = ["SpriteColoursOfAPiece"]
 order = [{ actors = 1 }]
 figures = { a = [
@@ -492,7 +466,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-colours-joined-overlaps"
-source = "constructed"
 entries = ["SpriteColoursOfAPiece"]
 order = [{ actors = 1 }]
 figures = { a = [{ x = 0, y = 0, picture = 1, row = 3 }, { x = 8, y = 0, picture = 2, row = 6 }] }
@@ -507,7 +480,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-piece-passes-through"
-source = "constructed"
 entries = ["SpriteColoursOfAPiece", "SpriteFrameShowsEachPiece"]
 order = ["effects"]
 figures = { a = [
@@ -525,7 +497,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-art-base"
-source = "constructed"
 entries = ["SpriteArtBaseCarries"]
 order = ["effects"]
 figures = { a = [{ x = 0, y = 0, picture = 1, row = 2 }, { x = 8, y = 0, picture = 495, row = 2 }] }
@@ -538,7 +509,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-art-base-carries"
-source = "constructed"
 entries = ["SpriteArtBaseCarries", "SpriteColoursOfAPiece"]
 order = [{ actors = 4 }]
 figures = { a = [
@@ -556,7 +526,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-art-base-carries-on"
-source = "constructed"
 entries = ["SpriteArtBaseCarries"]
 order = [{ actors = 4 }]
 figures = { a = [
@@ -574,7 +543,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-order-layers"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder", "SpritePiecesWrap"]
 order = ["samus", "scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -590,7 +558,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-order-swapped"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = ["scene_objects", "samus"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -606,7 +573,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-order-rank"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -622,7 +588,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-order-as-given"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = [{ actors = 3 }]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }], c = [{ x = 0, y = 0, picture = 3 }] }
@@ -640,7 +605,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-order-layer-not-listed"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -654,7 +618,6 @@ hidden = { from = 1, to = 127 }
 
 [[vector]]
 id = "C-order-gameplay"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder"]
 order = [
   "actors_during_turns", "countdown", "effects", "bursts", "actor_shots_ahead",
@@ -699,7 +662,6 @@ hidden = { from = 13, to = 127 }
 
 [[vector]]
 id = "C-frame-begins-empty"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget"]
 order = ["held_samus"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 0, y = 8, picture = 2 }] }
@@ -712,7 +674,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-count-parked-takes-a-slot"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 0, y = 127, picture = 2 }, { x = 0, y = 8, picture = 3 }] }
@@ -731,7 +692,6 @@ hidden = { from = 5, to = 127 }
 
 [[vector]]
 id = "C-overflow-capped-loses-the-last-layer"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteLayersInFrameOrder", "SpriteFrameShowsEachPiece"]
 order = ["countdown", "samus", "scene_objects"]
 figures = { many = [{ count = 60, x = 0, y = 0, picture = 1 }], few = [{ count = 20, x = 0, y = 0, picture = 2 }] }
@@ -750,7 +710,6 @@ hidden = {}
 
 [[vector]]
 id = "C-overflow-wrapping-covers-the-first"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["countdown", "samus"]
 figures = { first = [{ count = 100, x = 0, y = 0, picture = 1 }], second = [{ count = 40, x = 0, y = 0, picture = 2 }] }
@@ -767,7 +726,6 @@ survivors = [{ from = 0, to = 11, request = 0, picture = 2 }]
 
 [[vector]]
 id = "C-count-lone-each-piece"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget"]
 order = ["samus"]
 figures = { a = [{ x = 0, y = 0, picture = 1 }, { x = 8, y = 0, picture = 2 }, { x = 16, y = 0, picture = 3 }] }
@@ -781,7 +739,6 @@ hidden = { from = 3, to = 127 }
 
 [[vector]]
 id = "C-count-lone-past-the-end"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects", "samus"]
 figures = { many = [{ count = 127, x = 0, y = 0, picture = 1 }], a = [
@@ -803,7 +760,6 @@ hidden = {}
 
 [[vector]]
 id = "C-count-refused"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget"]
 order = ["scene_objects"]
 figures = { full = [{ count = 128, x = 0, y = 0, picture = 1 }], eight = [{ count = 8, x = 0, y = 0, picture = 2 }], one = [{ x = 0, y = 0, picture = 3 }], two = [{ count = 2, x = 0, y = 0, picture = 4 }] }
@@ -822,7 +778,6 @@ hidden = {}
 
 [[vector]]
 id = "C-count-refused-each-draw"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget"]
 order = ["scene_objects"]
 figures = { full = [{ count = 128, x = 0, y = 0, picture = 1 }], eight = [{ count = 8, x = 0, y = 0, picture = 2 }], two = [{ count = 2, x = 0, y = 0, picture = 3 }], three = [{ count = 3, x = 0, y = 0, picture = 4 }] }
@@ -841,7 +796,6 @@ hidden = {}
 
 [[vector]]
 id = "C-placed-decoding-distinguishes-parking"
-source = "constructed"
 entries = ["SpritePiecesPark", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = -32, picture = 1 }], b = [{ x = 0, y = -33, picture = 2 }] }
@@ -857,7 +811,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-overflow-wrapping-fills-exactly"
-source = "constructed"
 entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects"]
 figures = { a = [{ count = 128, x = 0, y = 0, picture = 1 }] }
@@ -868,7 +821,6 @@ survivors = []
 
 [[vector]]
 id = "C-discovery-scene-first-shares-budget"
-source = "constructed"
 entries = ["SpriteLayersInFrameOrder", "SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects", "samus", "samus_shots"]
 figures = { shell = [{ count = 126, x = 0, y = 0, picture = 2 }], caret = [{ x = 0, y = 0, picture = 1 }], room = [{ x = 0, y = 0, picture = 3 }], shot = [{ x = 0, y = 0, picture = 4 }] }
@@ -889,7 +841,6 @@ survivors = [{ from = 0, to = 0, request = 3, picture = 4 }]
 
 [[vector]]
 id = "C-placed-decoding-distinguishes-sinking"
-source = "constructed"
 entries = ["SpritePiecesSink", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = -16, picture = 1 }], b = [{ x = 0, y = -1, picture = 2, size = "large", row = 6, priority = 3, flip = "both" }] }
@@ -905,7 +856,6 @@ hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-discovery-cinematic-window-and-parking"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesPark", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects", "samus", "samus_shots"]
 figures = { a = [{ x = 0, y = -33, picture = 1 }], b = [{ x = 0, y = 0, picture = 2 }] }
@@ -934,7 +884,6 @@ hidden = { from = 3, to = 127 }
 
 [[append]]
 id = "C-append-shared-wrap"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 126
 groups = [
@@ -946,7 +895,6 @@ hide = [2, 127]
 
 [[append]]
 id = "C-append-capped-prefix"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
@@ -958,7 +906,6 @@ hide = []
 
 [[append]]
 id = "C-append-empty"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
@@ -968,7 +915,6 @@ hide = [0, 127]
 
 [[append]]
 id = "C-append-budget-refusal"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 134
 groups = [
@@ -979,7 +925,6 @@ hide = []
 
 [[append]]
 id = "C-append-destination-refusal"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 127
 groups = [
@@ -989,7 +934,6 @@ hide = [1, 127]
 
 [[append]]
 id = "C-append-beyond-settings"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 128
 groups = [
@@ -999,7 +943,6 @@ hide = [2, 127]
 
 [[append]]
 id = "C-append-carried-settings"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
@@ -1010,7 +953,6 @@ hide = [2, 127]
 
 [[append]]
 id = "C-append-lone-keeps-settings"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 0
 groups = [
@@ -1020,7 +962,6 @@ hide = [2, 127]
 
 [[append]]
 id = "C-append-lone-beyond-uses-low-fields"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 start = 128
 groups = [
@@ -1032,7 +973,6 @@ hide = []
 
 [[vector]]
 id = "C-outcomes-keep-source"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesLeftOut", "SpriteRequestOutcomes"]
 slots = 16
 order = ["scene_objects"]
@@ -1055,7 +995,6 @@ hidden = {}
 
 [[vector]]
 id = "C-visible-overwrite-and-cleanup"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece", "SpriteRequestOutcomes", "SpritePiecesPark", "SpritePiecesSink"]
 slots = 16
 order = ["scene_objects"]
@@ -1080,7 +1019,6 @@ surviving_points = [[0, 3, 2]]
 
 [[vector]]
 id = "C-visible-parking-overwrites-point"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece", "SpritePiecesPark"]
 slots = 16
 order = ["scene_objects"]
@@ -1101,7 +1039,6 @@ surviving_points = []
 # An omitted endpoint and an out-of-i16 endpoint exercise Serde rejection.
 [[admission]]
 id = "C-span-admission"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesLeftOut"]
 spans = [
   { bounds = { from = -32768, to = 32767 }, accepted = "Yes" },
@@ -1127,7 +1064,6 @@ clips = [
 # bounds, including equal bounds. Partial, inverted and out-of-table pairs fail.
 [[cleanup_fixture]]
 id = "C-cleanup-fixture-admission"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece"]
 slots = 16
 cases = [
@@ -1141,7 +1077,6 @@ cases = [
 
 [[contribution]]
 id = "C-append-call-order"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot", "SpriteLayersInFrameOrder", "SpriteRequestOutcomes"]
 slots = 16
 order = ["countdown", "scene_objects"]
@@ -1159,7 +1094,6 @@ separate = [
 
 [[contribution]]
 id = "C-append-outcome"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot", "SpriteRequestsCountAgainstTheBudget", "SpriteRequestOutcomes"]
 slots = 16
 start = 16
@@ -1174,7 +1108,6 @@ combined = [{ requests = [0, 1, 2], next = 16, refusal = "PastTheReach", expecte
 
 [[contribution]]
 id = "C-append-cursor-admission"
-source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 cursor = [
   { slots = 16, start = 3, restore = "Yes", finish = { hidden = [3, 15], next = 0 }, accepts_empty = "Yes" },
@@ -1190,7 +1123,6 @@ cursor = [
 # The part fixture uses one local figure's ordered pieces and boxes per listed origin.
 [[figure_content]]
 id = "C-figure-content"
-source = "constructed"
 entries = ["SpriteFigureContent"]
 figures = [
   { key = "mark", pieces = [{ x = 9, y = 10, picture = 41 }], boxes = [{ bounds = [-2, 1, 4, 3], accepted = "Yes" }, { bounds = [8, 9, 8, 9], accepted = "Yes" }, { bounds = [4, 1, -2, 3], accepted = "No" }, { bounds = [4, 3, 8, 1], accepted = "No" }] },
@@ -1201,7 +1133,6 @@ replacement = { key = "mark", pieces = [{ x = 20, y = 2, picture = 17 }], expect
 
 [[figure_content]]
 id = "C-multipart-part-order"
-source = "constructed"
 entries = ["SpriteFigureContent"]
 origin = [150, 110]
 parts = [
@@ -1214,7 +1145,6 @@ expected_boxes = [[153, 104, 156, 110], [157, 107, 159, 109], [139, 117, 144, 12
 
 [[admission]]
 id = "C-request-defaults"
-source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesWrap", "SpriteArtBaseCarries", "SpriteColoursOfAPiece"]
 input = { layer = "scene_objects", place = [-1, 257], placing = "capped", piece = { x = 0, y = 0, picture = 27, row = 3, priority = 2, flip = "down" } }
 expected = { rank = 0, base = 0, colours = "own", clip = "wraps", window = "none", placing = "capped" }
@@ -1222,7 +1152,6 @@ write = { at = 0, column = 511, row = 1, picture = 27, colours = 3, priority = 2
 
 [[vector]]
 id = "C-frame-with-refusal"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece", "SpriteRequestsCountAgainstTheBudget"]
 slots = 128
 order = ["scene_objects"]
@@ -1241,7 +1170,6 @@ hidden = {}
 
 [[vector]]
 id = "C-frame-empty-plan"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece"]
 order = ["scene_objects"]
 figures = {}
@@ -1252,7 +1180,6 @@ hidden = { from = 0, to = 127 }
 
 [[vector]]
 id = "C-frame-expanded-cleanup"
-source = "constructed"
 entries = ["SpriteFrameShowsEachPiece"]
 slots = 256
 order = ["scene_objects"]
@@ -1266,7 +1193,6 @@ hidden = { from = 0, to = 255 }
 
 [[vector]]
 id = "C-art-base-before-replaced-colour"
-source = "constructed"
 entries = ["SpriteArtBaseCarries", "SpriteColoursOfAPiece"]
 order = ["scene_objects"]
 figures = { a = [{ x = 0, y = 0, picture = 511, row = 7, priority = 3, flip = "both", size = "large" }] }

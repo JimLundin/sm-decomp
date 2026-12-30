@@ -51,10 +51,7 @@ enum Expected {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     requests: Vec<RequestRow>,
     frames: u8,
     rules: Option<RulesRow>,
@@ -221,6 +218,7 @@ fn wrong_colour(number: usize, actual: Colour, expected: Colour) -> String {
 }
 
 fn named_run(effects: &Effects, vector: &Vector) -> Result<(), String> {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     run(effects, vector).map_err(|error| format!("{}: {error}", vector.id))
 }
 

@@ -27,7 +27,6 @@ use types::program::clip;
 use types::program::{At, Cursor, Frames, StepIndex};
 use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
-use super::source::Source;
 use crate::vent_fixture::vent_content;
 
 const TILT_SAMPLES: [TiltSample; 2] = [
@@ -163,8 +162,6 @@ fn restore<T: Serialize + DeserializeOwned>(state: &T) -> T {
 #[serde(deny_unknown_fields)]
 pub(crate) struct OverlayVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     before: Option<OverlayPhaseRow>,
     input: OverlayInput,
@@ -397,8 +394,6 @@ const fn reference_show() -> Cursor {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RotationVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     track: Vec<TiltRow>,
     start: RotationRequest,
@@ -470,8 +465,6 @@ impl RotationVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReachVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     input: ReachInput,
     arrival: Option<ArrivalRow>,
@@ -564,8 +557,6 @@ impl ReachVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ProjectionVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     before: [i32; 2],
     input: ProjectionInput,
@@ -668,8 +659,6 @@ const fn untouched_participation(participation: Participation) -> MountedVentPar
 #[serde(deny_unknown_fields)]
 pub(crate) struct MountedVentVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
     input: MountedVentInput,
     after: MountedVentAfter,

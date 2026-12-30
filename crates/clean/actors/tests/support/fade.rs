@@ -2,8 +2,6 @@ use actors::passage_fade::FadeSteps;
 use actors::passage_fade::PassageFade;
 use serde::Deserialize;
 
-use super::source::Source;
-
 #[derive(Deserialize, Clone, Copy)]
 enum FadePhaseName {
     Brightening,
@@ -32,13 +30,7 @@ struct StepsRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FadeStepsVector {
     pub id: String,
-    #[serde(rename = "source")]
-    pub _source: Source,
     pub entries: Vec<String>,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "frame")]
-    _frame: Option<u32>,
     passage: PassageRow,
     after: StepsRow,
 }

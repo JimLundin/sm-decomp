@@ -20,7 +20,6 @@
 
 [[vector]]
 id = "R-recoil-to-fall"
-source = "recorded"
 entries = ["SampleIntroBody"]
 before = { pose = "RecoilLeft", radius = [5, 21] }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21], choice = "FallLeft" }
@@ -28,7 +27,6 @@ after = { radius = [5, 21] }
 
 [[vector]]
 id = "R-fall-reselected"
-source = "recorded"
 entries = ["SampleIntroBody", "RememberIntroPose"]
 before = { pose = "FallLeft", radius = [5, 21], last = "FallLeft", older = "RecoilLeft" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 19], choice = "FallLeft" }
@@ -36,7 +34,6 @@ after = { radius = [5, 19], last = "FallLeft", older = "FallLeft" }
 
 [[vector]]
 id = "R-run-carries"
-source = "recorded"
 entries = ["RememberIntroPose"]
 before = { pose = "LeftwardRun", radius = [5, 21], last = "LeftwardRun", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21] }
@@ -44,7 +41,6 @@ after = { last = "LeftwardRun", older = "StandLeft" }
 
 [[vector]]
 id = "R-lock-handoff"
-source = "recorded"
 entries = ["RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], previous = [155, 0, 115, 0], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
@@ -53,7 +49,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "R-locked-stands"
-source = "recorded"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "BattleLocked", choice = "StandLeft" }
@@ -62,7 +57,6 @@ output = { item_controls = "Skipped", weapons = "ShotsOnly" }
 
 [[vector]]
 id = "C-locked-body"
-source = "constructed"
 entries = ["SampleIntroBody"]
 before = { pose = "FallLeft", radius = [5, 21] }
 inputs = { kind = "Turn", phase = "BattleLocked", entry_body = [5, 19] }
@@ -70,7 +64,6 @@ after = { radius = [5, 21] }
 
 [[vector]]
 id = "C-lock-from-recoil"
-source = "constructed"
 entries = ["RememberIntroPose"]
 before = { pose = "RecoilLeft", radius = [5, 21], last = "RecoilLeft", older = "FallLeft" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21], place = "StandLeft", choice = "StandLeft" }
@@ -78,7 +71,6 @@ after = { last = "StandLeft", older = "StandLeft" }
 
 [[vector]]
 id = "R-intro-created"
-source = "recorded"
 entries = ["IntroSamusCreated"]
 before = {}
 inputs = { kind = "Create", creation = { centre = [0, 0, 0, 0], radius = [0, 0] }, made = "StandFront" }
@@ -86,7 +78,6 @@ after = { previous = [0, 0, 0, 0], last = "StandFront", older = "StandFront", ra
 
 [[vector]]
 id = "C-created-afresh"
-source = "constructed"
 entries = ["IntroSamusCreated"]
 before = {}
 inputs = { kind = "Create", creation = { centre = [0, 0, 0, 0], radius = [0, 0] }, made = "StandFront" }
@@ -94,7 +85,6 @@ after = { previous = [0, 0, 0, 0], last = "StandFront", older = "StandFront", ra
 
 [[vector]]
 id = "R-room-after-creation"
-source = "recorded"
 entries = ["IntroSamusCreated", "RememberIntroPose"]
 before = { radius = [0, 0], previous = [0, 0, 0, 0], last = "StandFront", older = "StandFront" }
 inputs = { kind = "RoomStart", place = "StandLeft", placed_previous = [155, 0, 115, 0] }
@@ -102,7 +92,6 @@ after = { radius = [0, 0], previous = [155, 0, 115, 0], last = "StandLeft", olde
 
 [[vector]]
 id = "R-first-fight-turn"
-source = "recorded"
 entries = ["IntroSamusCreated", "SampleIntroBody", "RememberIntroPose"]
 before = { pose = "StandLeft", radius = [0, 0], last = "StandLeft", older = "StandFront" }
 inputs = { kind = "Turn", phase = "Battle", entry_body = [5, 21], choice = "StandLeft" }
@@ -110,7 +99,6 @@ after = { radius = [5, 21], last = "StandLeft", older = "StandLeft" }
 
 [[vector]]
 id = "C-created-left"
-source = "constructed"
 entries = ["IntroSamusCreated"]
 before = {}
 inputs = { kind = "Create", creation = { centre = [100, 32768, 40, 16384], radius = [0, 0] }, made = "StandLeft" }
@@ -118,7 +106,6 @@ after = { previous = [100, 32768, 40, 16384], last = "StandLeft", older = "Stand
 
 [[vector]]
 id = "R-discovery-room-start"
-source = "recorded"
 entries = ["RememberIntroPose"]
 before = { radius = [5, 21], previous = [155, 0, 115, 0], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "RoomStart", place = "StandLeft", placed_previous = [376, 0, 147, 0] }
@@ -126,7 +113,6 @@ after = { radius = [5, 21], previous = [376, 0, 147, 0], last = "StandLeft", old
 
 [[vector]]
 id = "C-locked-choice"
-source = "constructed"
 entries = ["RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "RecoilLeft", radius = [5, 21], last = "RecoilLeft", older = "FallLeft" }
 inputs = { kind = "Turn", phase = "BattleLocked", entry_body = [5, 19], choice = "StandLeft" }
@@ -135,7 +121,6 @@ output = { item_controls = "Skipped", weapons = "ShotsOnly" }
 
 [[vector]]
 id = "R-discovery-turn"
-source = "recorded"
 entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], previous = [376, 0, 147, 0], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Approach", entry_body = [5, 21], choice = "LeftwardRun" }
@@ -144,7 +129,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-released-turn"
-source = "constructed"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21], last = "StandLeft", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Released", entry_body = [5, 19], choice = "FallLeft" }
@@ -153,7 +137,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "R-discovery-release-turn"
-source = "recorded"
 entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
 # The movement-owned running-left proposal stays pending. There is no resolved choice.
 before = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], last = "LeftwardRun", older = "StandLeft" }
@@ -163,7 +146,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-watch-samples-entry"
-source = "constructed"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "LeftwardRun", radius = [5, 19], last = "LeftwardRun", older = "StandLeft" }
 inputs = { kind = "Turn", phase = "Watch", entry_body = [5, 21] }
@@ -172,7 +154,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-off-turn"
-source = "constructed"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21] }
 inputs = { kind = "Turn", phase = "Off", entry_body = [5, 19] }
@@ -181,7 +162,6 @@ output = { item_controls = "Ran", weapons = "WithCannon" }
 
 [[vector]]
 id = "C-locked-missing-body"
-source = "constructed"
 entries = ["SampleIntroBody", "FinishIntroControlTurn"]
 before = { pose = "StandLeft", radius = [5, 21] }
 inputs = { kind = "Turn", phase = "BattleLocked" }
@@ -190,7 +170,6 @@ output = { item_controls = "Skipped", weapons = "ShotsOnly" }
 
 [[vector]]
 id = "C-unlocked-missing-body"
-source = "constructed"
 entries = ["SampleIntroBody"]
 before = { pose = "StandLeft", radius = [5, 21], last = "StandLeft", older = "LeftwardRun" }
 inputs = { kind = "Turn", phase = "Watch" }

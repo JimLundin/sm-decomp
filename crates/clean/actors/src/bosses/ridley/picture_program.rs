@@ -80,14 +80,12 @@ pub struct RidleyPictures {
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "RidleyPictures")]
 struct RidleyPictureRows {
     roar_picture: PictureRows,
     takeoff_picture: PictureRows,
 }
 
 #[derive(Deserialize)]
-#[serde(rename = "RidleyPictureProgram")]
 struct PictureRows {
     rows: Program<PictureFamily>,
 }

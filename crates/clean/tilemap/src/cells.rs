@@ -8,7 +8,6 @@ use types::{Cell, Look, Pair, Picture};
 const MOST_CELLS: usize = 12_800;
 
 #[derive(Deserialize)]
-#[serde(rename = "RoomCells")]
 struct SavedRoomCells {
     width: u8,
     cells: Vec<RoomCell>,

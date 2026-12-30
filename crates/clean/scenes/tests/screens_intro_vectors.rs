@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod intro_timing;
+
 use core::fmt::Debug;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
@@ -30,18 +32,14 @@ const FULL_LIGHT: u8 = Level::FULL.get();
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: vector_file::NonEmpty<Vector>,
-    #[serde(rename = "timing_vector")]
-    _timing: serde::de::IgnoredAny,
+    timing_vector: Vec<intro_timing::TimingVector>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     rules: Option<RulesPart>,
     phase: Option<Phase>,
     continues: Option<String>,
@@ -51,13 +49,6 @@ struct Vector {
     output: Option<Output>,
     absent_output: Option<Vec<OutputField>>,
     gone: Option<Vec<Gone>>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Recorded,
-    Constructed,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
@@ -891,6 +882,7 @@ impl ScreenRow {
 }
 
 fn rules(vector: &Vector) -> Rules {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let Some(rules) = &vector.rules else {
         return Rules::REFERENCE;
     };
@@ -1166,9 +1158,12 @@ fn run_fresh(vector: &Vector, checkpoints: &mut Checkpoints) -> Vec<String> {
     failures.found
 }
 
+fn intro_file() -> VectorFile {
+    vector_file::load("screens-intro").expect("the vector file reads")
+}
+
 fn vectors() -> vector_file::NonEmpty<Vector> {
-    let file: VectorFile = vector_file::load("screens-intro").expect("the vector file reads");
-    file.vector
+    intro_file().vector
 }
 
 struct IntroVectorResult {

@@ -29,16 +29,13 @@ struct HandoffsFile {
 #[serde(deny_unknown_fields)]
 struct HandOnVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     mode: Mode,
     report: ModeEnd,
     report_cut: u32,
     admission_cut: u32,
     first_work_cut: u32,
     to: Mode,
-    #[serde(rename = "entry_kind")]
-    _entry_kind: String,
     offered: Entry,
     received: Entry,
 }
@@ -73,28 +70,15 @@ enum OptionsAdmission {
 }
 
 #[derive(Deserialize)]
-enum EntryCoverage {
-    Implemented,
-    Unimplemented,
-}
-
-#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileStartVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     options_admission: Option<OptionsAdmission>,
     route: Option<FileBegins>,
     menu_exit: MenuExit,
     report: Report,
-    #[serde(rename = "at")]
-    _at: String,
     to: Target,
-    #[serde(rename = "entry_kind")]
-    _entry_kind: Option<String>,
-    #[serde(rename = "entry_coverage")]
-    _entry_coverage: EntryCoverage,
     offered: Option<Entry>,
     received: Option<Entry>,
 }
@@ -123,6 +107,7 @@ fn first_work_cut(first_work: FirstWork, report_cut: u32) -> u32 {
 }
 
 fn check_hand_on(vector: &HandOnVector, routed: &HandOn<Entry>) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     assert_eq!(routed.owner, vector.to, "{id}: owner");
     assert_eq!(routed.entry, vector.received, "{id}: received");
@@ -166,6 +151,7 @@ fn options_entry_stage() -> FileSelectStage {
 }
 
 fn check_refused(vector: &FileStartVector) {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let id = &vector.id;
     assert_eq!(vector.menu_exit, MenuExit::NoReport, "{id}: menu exit");
     assert_eq!(vector.report, Report::NoReport, "{id}: report");

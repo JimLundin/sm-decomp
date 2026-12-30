@@ -10,38 +10,18 @@ use types::{Buttons, Position, button};
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Vector {
-    Room(Case<CollisionGrid, Option<Opening>, Show>),
-    Placement(Case<Actor, Placement, Place>),
+    Room(Case<CollisionGrid, Option<Opening>>),
+    Placement(Case<Actor, Placement>),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Case<State, Input, Entry> {
+struct Case<State, Input> {
     id: String,
-    #[serde(rename = "source")]
-    _source: Source,
-    #[serde(rename = "entries")]
-    _entries: [Entry; 1],
+    entries: Vec<String>,
     before: State,
     input: Input,
     after: State,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum Source {
-    Constructed,
-    Oracle,
-}
-
-#[derive(Deserialize)]
-enum Show {
-    ShowIntroRoom,
-}
-
-#[derive(Deserialize)]
-enum Place {
-    PlaceSamusInIntroRoom,
 }
 
 #[derive(Deserialize)]
@@ -127,7 +107,7 @@ impl Actor {
 }
 
 fn room_after(
-    case: &Case<CollisionGrid, Option<Opening>, Show>,
+    case: &Case<CollisionGrid, Option<Opening>>,
     show: impl FnOnce(CollisionGrid, RoomCue<'_>) -> CollisionGrid,
 ) -> CollisionGrid {
     let room = case.before.clone();
@@ -162,21 +142,41 @@ fn show_looks_only(room: CollisionGrid, cue: RoomCue<'_>) -> CollisionGrid {
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {
-    vector_file::load_vectors("world-intro-rooms").expect("the vector file reads")
+    let input = vector_file::read("world-intro-rooms").expect("the vector file reads");
+    toml::from_str::<File>(&input)
+        .expect("the vector file holds its vectors")
+        .vector
 }
 
 fn room_vectors(
     vectors: &vector_file::NonEmpty<Vector>,
-) -> impl Iterator<Item = &Case<CollisionGrid, Option<Opening>, Show>> {
+) -> impl Iterator<Item = &Case<CollisionGrid, Option<Opening>>> {
     vectors.iter().filter_map(|vector| match vector {
         Vector::Room(case) => Some(case),
         Vector::Placement(_) => None,
     })
 }
 
+impl Vector {
+    fn id(&self) -> &str {
+        match self {
+            Self::Room(case) => &case.id,
+            Self::Placement(case) => &case.id,
+        }
+    }
+
+    fn entries(&self) -> &[String] {
+        match self {
+            Self::Room(case) => &case.entries,
+            Self::Placement(case) => &case.entries,
+        }
+    }
+}
+
 #[test]
 fn every_vector_passes() {
     for vector in vectors() {
+        assert_ne!(vector.entries().len(), 0, "{}: cites no entry", vector.id());
         match vector {
             Vector::Room(case) => assert_eq!(room_after(&case, shown), case.after, "{}", case.id),
             Vector::Placement(case) => {
@@ -201,12 +201,12 @@ fn a_backed_cell_requires_its_own_mark() {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct File {
-    #[serde(rename = "vector")]
-    _cases: vector_file::NonEmpty<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
 }
 
-fn has_mixed_kinds(case: &Case<CollisionGrid, Option<Opening>, Show>) -> bool {
+fn has_mixed_kinds(case: &Case<CollisionGrid, Option<Opening>>) -> bool {
     case.before
         .cells
         .array_windows::<2>()

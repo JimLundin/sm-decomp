@@ -19,14 +19,7 @@ use types::{ControllerButton, Facing, Fixed, Pair, Parts, Position};
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u32>,
+    entries: Vec<String>,
     continues: Option<String>,
     event: Event,
     input: Option<Input>,
@@ -221,6 +214,7 @@ const fn change(c: &ChangeRecord) -> EquipmentChange {
 }
 
 fn rules(vector: &Vector) -> IntroEntryRules {
+    assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
     let reference = IntroEntryRules::reference();
     IntroEntryRules {
         default_map: match &vector.rules.default_map {

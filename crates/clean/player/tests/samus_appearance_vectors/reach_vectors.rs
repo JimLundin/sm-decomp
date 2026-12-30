@@ -34,8 +34,7 @@ struct RecoilState {
 pub(crate) struct RecoilVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     figure: player::appearance::Figure,
     figure_after: player::appearance::Figure,
     before: RecoilState,
@@ -99,6 +98,7 @@ const fn appearance_with_progress(state: Appearance, progress: ClipProgress) -> 
 fn recoil_restart_vectors() {
     let AppearanceVectors { file, library } = read_file();
     for vector in &file.recoil_restart {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         vector.run(&library);
     }
     assert_ne!(
@@ -139,8 +139,7 @@ struct Reach {
 pub(crate) struct ReachVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     figure: player::appearance::Figure,
     before: Playing,
     reach: Option<Reach>,
@@ -155,6 +154,7 @@ pub(crate) struct ReachVector {
 fn elevator_reach_vectors() {
     let AppearanceVectors { file, library } = read_file();
     for vector in &file.elevator_reach {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let reach = vector.reach.as_ref().map(|reach| ElevatorReach {
             side: reach.side,
             clip: match reach.clip {
@@ -202,8 +202,7 @@ enum Placement {
 pub(crate) struct PlacementVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     placement: Placement,
     placed: Option<player::appearance::Figure>,
     figure: player::appearance::Figure,
@@ -217,6 +216,7 @@ pub(crate) struct PlacementVector {
 
 impl PlacementVector {
     fn placement(&self) -> Option<StandingPlacement> {
+        assert_ne!(self.entries.len(), 0, "{}: cites no entry", self.id);
         let placed = self.placed;
         match self.placement {
             Placement::None => {
@@ -288,8 +288,7 @@ fn intro_placement_vectors() {
 pub(crate) struct DashVector {
     id: String,
     source: String,
-    #[serde(rename = "entries")]
-    pub(crate) _entries: Vec<String>,
+    pub(crate) entries: Vec<String>,
     dashing_after_moves: player::appearance::DashDuringMoves,
     began: player::appearance::DashStart,
     lost: player::appearance::DashEnd,
@@ -300,6 +299,7 @@ pub(crate) struct DashVector {
 fn dash_from_moves_vectors() {
     let AppearanceVectors { file, .. } = read_file();
     for vector in &file.dash_from_moves {
+        assert_ne!(vector.entries.len(), 0, "{}: cites no entry", vector.id);
         let report = DashReport {
             dashing_after_moves: vector.dashing_after_moves,
             began: vector.began,

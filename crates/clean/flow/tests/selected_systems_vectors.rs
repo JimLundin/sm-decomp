@@ -14,28 +14,14 @@ struct VectorFile {
 #[serde(tag = "source", rename_all = "lowercase", deny_unknown_fields)]
 enum SelectedVector {
     Constructed(SelectedCase),
-    Recorded {
-        #[serde(rename = "id")]
-        _id: String,
-        #[serde(rename = "entries")]
-        _entries: Vec<String>,
-        #[serde(rename = "row")]
-        _row: Option<String>,
-        #[serde(rename = "cuts")]
-        _cuts: Option<Vec<u32>>,
-        #[serde(rename = "preceding_owner")]
-        _preceding_owner: Option<System>,
-        #[serde(rename = "reader")]
-        _reader: Option<String>,
-    },
+    Recorded { id: String, entries: Vec<String> },
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SelectedCase {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     selected: UniqueOwners,
     visited: Vec<System>,
     refusal: Option<System>,
@@ -75,6 +61,20 @@ impl SelectedVector {
             Self::Recorded { .. } => None,
         }
     }
+
+    fn id(&self) -> &str {
+        match self {
+            Self::Constructed(case) => &case.id,
+            Self::Recorded { id, .. } => id,
+        }
+    }
+
+    fn entries(&self) -> &[String] {
+        match self {
+            Self::Constructed(case) => &case.entries,
+            Self::Recorded { entries, .. } => entries,
+        }
+    }
 }
 
 fn selected_case(case: &SelectedCase) -> Result<(), String> {
@@ -110,5 +110,14 @@ fn constructed_selected_frames_visit_in_order_until_a_refusal() -> Result<(), St
         .iter()
         .filter_map(SelectedVector::constructed);
     let _ = vector_file::check_cases(cases.map(selected_case))?;
+    Ok(())
+}
+
+#[test]
+fn every_vector_cites_an_entry() -> Result<(), String> {
+    let file: VectorFile = vector_file::load("selected-systems")?;
+    for vector in &file.selected_systems {
+        assert_ne!(vector.entries().len(), 0, "{}: cites no entry", vector.id());
+    }
     Ok(())
 }

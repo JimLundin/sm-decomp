@@ -44,10 +44,9 @@ struct VectorFile {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 enum Source {
-    #[serde(rename = "recorded")]
     Recorded,
-    #[serde(rename = "constructed")]
     Constructed,
 }
 
@@ -61,19 +60,8 @@ enum Refused {
 #[serde(deny_unknown_fields)]
 struct ShotVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u32>,
-    #[serde(rename = "cuts")]
-    _cuts: Option<Vec<u32>>,
-    #[serde(rename = "actor_consumed_shot")]
-    _actor_consumed_shot: Option<ActorShot>,
-    #[serde(rename = "flying_picture")]
-    _flying_picture: Option<FlyingPicture>,
     #[serde(default)]
     contacts: Vec<u8>,
     draw: Option<ShotDraw>,
@@ -86,36 +74,14 @@ struct ShotVector {
 #[serde(deny_unknown_fields)]
 struct RoomSoundVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cuts")]
-    _cuts: Option<Vec<u32>>,
-    #[serde(rename = "permission_restored")]
-    _permission_restored: Option<u32>,
-    #[serde(rename = "first_presentation")]
-    _first_presentation: Option<u32>,
     permission_before: Option<Sounds>,
     cue: Option<RoomCue>,
     release: Option<SoundRelease>,
     service: Option<SoundService>,
     offer_admitted: Option<OfferAdmission>,
     permission_after: Option<Sounds>,
-    #[serde(rename = "visits")]
-    _visits: Option<Vec<String>>,
-}
-
-#[derive(Deserialize)]
-enum ActorShot {
-    Consumed,
-}
-
-#[derive(Deserialize)]
-enum FlyingPicture {
-    Visible,
-    Absent,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -237,13 +203,8 @@ struct Boost {
 #[serde(deny_unknown_fields)]
 struct RoomOrderVector {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     source: Source,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cut")]
-    _cut: Option<u16>,
     service: RoomSoundService,
     room: Option<PassageCut>,
     permission_before: Option<Sounds>,
@@ -392,6 +353,9 @@ fn run_shot(contacts: &[u8], draw: Option<ShotDraw>, refusal: Option<Refused>) -
 #[test]
 fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
     let file = vectors();
+    for row in &file.shot_work {
+        assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
+    }
     for row in file
         .shot_work
         .iter()
@@ -482,6 +446,7 @@ fn effect_bank(restart_occasion: EffectOccasion) -> EffectBank {
 }
 
 fn sender_before(bank: &EffectBank, row: &RoomSoundVector) -> EffectSender {
+    assert_ne!(row.entries.len(), 0, "{}: cites no entry", row.id);
     let mut sender = EffectSender::new(
         bank,
         OfferCurrent {
