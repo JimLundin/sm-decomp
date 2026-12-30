@@ -596,6 +596,34 @@ pub struct MissileCandidate {
     pub slot: ShotSlot,
     pub whole_x: u16,
 }
+
+impl MissileCandidate {
+    const fn reaches(self, left_of: i16) -> Option<ShotSlot> {
+        if self.whole_x.cast_signed() < left_of {
+            Some(self.slot)
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EncounterContact {
+    Enduring { left_of: i16 },
+    Inactive,
+}
+
+impl EncounterContact {
+    #[must_use]
+    pub fn slot(self, candidates: &[MissileCandidate]) -> Option<ShotSlot> {
+        let &shot = candidates.first()?;
+        match self {
+            Self::Enduring { left_of } => shot.reaches(left_of),
+            Self::Inactive => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntroFightUpdate {
     pub events: Vec<Event>,

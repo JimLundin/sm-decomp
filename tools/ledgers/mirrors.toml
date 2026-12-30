@@ -20,7 +20,7 @@ entry = "WallJump"
 
 [[mirror]]
 path = "crates/clean/player/src/movement/step.rs"
-function = "react_after_draw"
+function = "react"
 entry = "GetawayTravels"
 
 [[mirror]]

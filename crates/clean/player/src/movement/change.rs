@@ -14,15 +14,14 @@ use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
-use crate::pose::{Action, Aim, Body, Turn};
-use types::weapons::FiringDirection;
-use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, px};
+use crate::pose::{Action, Aim, Body, Pose, Turn};
+use types::{Facing, Fixed, Item, Parts, Radius, Side, VerticalSpeed, World, px};
 
 pub(crate) struct PoseChange {
     pub pose: Option<crate::pose::Pose>,
     pub handed_over: AnimationHandover,
     pub placed: Option<Fixed>,
-    pub pending_aim: Option<FiringDirection>,
+    pub firing: Option<crate::pose::Pose>,
     pub floor_response: Option<FloorResponse>,
     pub contact: Option<Contact>,
     pub recorded: Option<crate::pose::Pose>,
@@ -53,7 +52,7 @@ impl Samus {
         &self,
         situation: &Situation,
         moves: &MovesMade,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Selection {
         let start = &moves.start;
         let frame = t.frame;
@@ -85,7 +84,7 @@ impl Samus {
         &self,
         moves: &MovesMade,
         situation: &Situation,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Option<Contact> {
         let met = moves.met?;
         if met == Met::Floor
@@ -99,22 +98,18 @@ impl Samus {
         }
     }
 
-    pub(crate) fn take_pose<W: World>(
+    pub(crate) fn take_pose<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         moves: &MovesMade,
         selection: Selection,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<PoseChange, Refused<W::Reason>> {
         let start = &moves.start;
         let Selection {
             choice: chosen,
             contact,
         } = selection;
-        let stepped = if chosen.aim_step == AimStep::StepsForward {
-            self.step_forward(start, chosen, t)?
-        } else {
-            chosen
-        };
+        let stepped = self.aim_step(start, chosen, t)?;
         let FittedChoice {
             accepted,
             fitting: fitted,
@@ -122,7 +117,7 @@ impl Samus {
         let fitted_contact = contact.filter(|_| fitted.has_accepted_pose());
         self.pose = accepted.pose;
         let recorded = self.choices.record(self.picked(chosen, start));
-        let pending_aim = transition_firing_aim(start.pose, accepted.pose, t.frame);
+        let firing = transition_firing_pose(start.pose, accepted.pose, t.frame);
         if let Some(lower) = accepted.lower {
             self.lower(lower, t)?;
         }
@@ -133,7 +128,7 @@ impl Samus {
             pose: self.changed_pose(start),
             handed_over: chosen.handed_over,
             placed,
-            pending_aim,
+            firing,
             floor_response: response.or(moves.floor_stop),
             contact: fitted_contact,
             recorded,
@@ -183,11 +178,23 @@ impl Samus {
         }
     }
 
-    fn step_forward<W: World>(
+    fn aim_step<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         start: &Self,
         chosen: Choice,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
+    ) -> Result<Choice, Refused<W::Reason>> {
+        match chosen.aim_step {
+            AimStep::StepsForward => self.step_forward(start, chosen, t),
+            AimStep::KeepsPlace => Ok(chosen),
+        }
+    }
+
+    fn step_forward<W: World, B: FnMut(Pose) -> Radius>(
+        &mut self,
+        start: &Self,
+        chosen: Choice,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Choice, Refused<W::Reason>> {
         let before = self.position;
         let heading = Side::of(start.pose.facing).heading();
@@ -206,10 +213,10 @@ impl Samus {
         })
     }
 
-    fn fit_choice<W: World>(
+    fn fit_choice<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         chosen: Choice,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<FittedChoice, Refused<W::Reason>> {
         let Some(changing) = self.pose_to_fit(chosen) else {
             return Ok(FittedChoice {
@@ -246,10 +253,10 @@ impl Samus {
         }
     }
 
-    fn lower<W: World>(
+    fn lower<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         lower: Lowers,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<(), Refused<W::Reason>> {
         let from = self.bounds(t);
         let looked = t.probe_vertical(from.vertical(t.rules.lowers(lower), Probe::Blocks))?;
@@ -262,7 +269,7 @@ impl Samus {
         &mut self,
         contact: Contact,
         start: &Self,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Option<FloorResponse> {
         let kind = match contact {
             Contact::WallKick => None,
@@ -282,7 +289,12 @@ impl Samus {
         response
     }
 
-    fn apply_effects(&mut self, moves: &MovesMade, accepted: Choice, t: &MovementTurn<impl World>) {
+    fn apply_effects(
+        &mut self,
+        moves: &MovesMade,
+        accepted: Choice,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) {
         let start = &moves.start;
         if accepted.effects.iter().any(|e| e.should_end_dash()) {
             self.run.end_dash();
@@ -299,7 +311,7 @@ impl Samus {
         &mut self,
         moves: &MovesMade,
         accepted: Choice,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) {
         let was = moves.start.pose.action;
         let stopped = &moves.left;
@@ -319,7 +331,7 @@ impl Samus {
         &mut self,
         effect: Effect,
         stopped: &Self,
-        t: &MovementTurn<impl World>,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) {
         self.apply(effect, stopped, t);
         if effect == Effect::LoseDash
@@ -332,15 +344,15 @@ impl Samus {
     }
 }
 
-pub(crate) fn transition_firing_aim(
+fn transition_firing_pose(
     old: crate::pose::Pose,
     new: crate::pose::Pose,
     frame: &MovementFrame,
-) -> Option<FiringDirection> {
+) -> Option<crate::pose::Pose> {
     if old == new {
         None
     } else {
-        firing_pose(old, new, frame).and_then(|pose| (frame.cannon_heading)(pose))
+        firing_pose(old, new, frame)
     }
 }
 
@@ -384,7 +396,12 @@ impl Effect {
     }
 }
 impl Samus {
-    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &MovementTurn<impl World>) {
+    pub(crate) fn apply(
+        &mut self,
+        effect: Effect,
+        start: &Self,
+        t: &MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) {
         let pose = self.pose;
         match effect {
             Effect::Rise => self.vertical.jump(self.run.dash, &t.frame.items, t.rules),
