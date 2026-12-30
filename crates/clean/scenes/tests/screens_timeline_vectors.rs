@@ -364,7 +364,10 @@ impl Fixture {
     }
 }
 
-fn no_control_exit((): ()) -> Exit {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ControlPhase;
+
+fn no_control_exit(ControlPhase: ControlPhase) -> Exit {
     panic!("these controls have no declared exit");
 }
 
@@ -530,7 +533,7 @@ impl Vector {
     }
 }
 
-fn brighten_row() -> TimelineRow<()> {
+fn brighten_row() -> TimelineRow<ControlPhase> {
     let step = Levels::new(3).unwrap();
     TimelineRow::Fade(
         FadeRow {
@@ -543,7 +546,7 @@ fn brighten_row() -> TimelineRow<()> {
     )
 }
 
-fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<()>>> {
+fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<ControlPhase>>> {
     let brighten = brighten_row();
     match program {
         Program::PressControl => Some(Vec::from([
@@ -567,7 +570,7 @@ fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<()>>> {
         Program::PhaseControl => Some(Vec::from([
             TimelineRow::Phase {
                 when: TimelineWork::EveryCut,
-                phase: (),
+                phase: ControlPhase,
                 then: TimelineContinuation::NextOpportunity,
             },
             brighten,
@@ -576,13 +579,17 @@ fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<()>>> {
     }
 }
 
-fn control_rows(program: Program) -> Vec<TimelineRow<()>> {
+fn control_rows(program: Program) -> Vec<TimelineRow<ControlPhase>> {
     let rows = listed_control_rows(program);
     assert_ne!(rows, None, "expected a control program");
     rows.expect("expected a control program")
 }
 
-fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> TimelineReport<()> {
+fn run_control(
+    program: Program,
+    state: TimelineState,
+    work: &WorkEnd,
+) -> TimelineReport<ControlPhase> {
     assert_eq!(work.signal, None, "control rows receive no signal");
     let rows = control_rows(program);
     let reply = work.reply();
@@ -590,7 +597,7 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
         &rows,
         state,
         opportunity(reply.as_ref(), work.cut(), work.buttons()),
-        |(), display| {
+        |ControlPhase, display| {
             display.show(ScreenLight::BLACK);
             match work.phase.expect("admitted work provides a phase reply") {
                 Phase::Going => TimelinePhaseProgress::Going,

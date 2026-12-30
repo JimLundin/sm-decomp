@@ -686,7 +686,7 @@ fn announced_size(
             Err(RecvTimeoutError::Timeout) => Err(Cause::Silent(waited)),
         }?;
         if let Some(size) = size_announced(&line) {
-            return dec_uint::<_, usize, ()>
+            return dec_uint::<_, usize, winnow::error::EmptyError>
                 .parse(size)
                 .map_err(|_| Cause::Record(format!("announced {line}")));
         }

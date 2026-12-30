@@ -620,7 +620,7 @@ impl Scoped {
             actor: Actor {
                 samus: self.scoped_samus(samus),
                 health: self.health,
-                shots: (),
+                shots: NoShots,
                 carry: self.carry.clone(),
                 turns: self.turns,
             },
@@ -633,7 +633,7 @@ impl Scoped {
             health,
             carry,
             turns,
-            shots: (),
+            shots: NoShots,
         } = state.actor;
         self.health = health;
         self.carry = carry;
@@ -651,6 +651,9 @@ impl Scoped {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct NoShots;
+
 #[derive(Clone, Copy)]
 pub(crate) struct SamusParts {
     pub movement: player::movement::Samus,
@@ -666,7 +669,7 @@ pub(crate) struct ScopedTurn {
 impl Scoped {
     fn advance_scoped(
         &mut self,
-        state: &mut State<()>,
+        state: &mut State<NoShots>,
         input: Opportunity,
         environment: RoomMotion<'_>,
     ) -> Result<Option<FirstTurn>, Fault> {
