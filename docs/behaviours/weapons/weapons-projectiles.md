@@ -570,7 +570,7 @@ encounter's burst request.
     `prepare_shot`)
   - `CinematicMissilePictures` (`SCREEN_WIDTH`, `SCREEN_HEIGHT`, `ScreenOrigin::relative_centre`,
     `age_puff`, `intro_pictures`, `intro_presentation`)
-  - `EndingShot` (`UpdatePass<'a, W>::update_slot`, `remove_shot`)
+  - `EndingShot` (`UpdatePass<'a, W>::update_slot`, `ShotState::remove`)
   - `FlyingBeam` (`BeamSpeed::accelerated`, `FixedPosition::integer`, `FixedPosition::move_by`,
     `Rules`, `UpdatePass<'a, W>::fly_beam`, `accelerate`)
   - `HoldingShoot` (`UpdatePass<'a, W>::launch_beam`, `cannon_available`, `first_radius`,
@@ -580,7 +580,7 @@ encounter's burst request.
   - `LeavingView` (`ScreenCentre::is_lifetime_visible`, `ScreenOrigin::relative_centre`,
     `UpdatePass<'a, W>::launch_beam`, `UpdatePass<'a, W>::update_slot`, `is_inside_view`,
     `remove_outside_lifetime_view`, `is_lifetime_visible`)
-  - `MissileBurst` (`UpdatePass<'a, W>::fly_missile`, `encounter_hit`, `missile_burst`)
+  - `MissileBurst` (`UpdatePass<'a, W>::fly_missile`, `encounter_hit`, `ShotState::missile_burst`)
   - `MissileExhaust` (`EXHAUST_INTERVAL`, `Offset::applied_to`, `UpdatePass<'a, W>::fly_missile`,
     `missile_exhaust`, `pixel_word`, `place_puff`)
   - `MissileRelease` (`MISSILE_PROTECTION`, `MISSILE_SPACING`, module, `UpdatePass<'a,
@@ -594,8 +594,8 @@ encounter's burst request.
   - `NewlyCreated`
   - `ShotContact` (`EdgeGeometry::from_motion`, `EdgeGeometry::is_requested`,
     `FixedPosition::shift_integer`, `Radius::along`, `Radius::far_edge`, `ShotBody::centre`,
-    `UpdatePass`, `UpdatePass<'a, W>::fly_beam`, `UpdatePass<'a, W>::update_slots`, `burst`,
-    `ShotBody::contact`, `Contact::blocked`, `edge_geometry`, `within_room_screens`)
+    `UpdatePass`, `UpdatePass<'a, W>::fly_beam`, `UpdatePass<'a, W>::update_slots`,
+    `ShotState::burst`, `ShotBody::contact`, `Contact::blocked`, `edge_geometry`, `within_room_screens`)
   - `ShotSpacing` (`UpdatePass<'a, W>::run`, `BeamTurn::update`, `update_spacing`,
     `space_discovery_release`, `SpacedWeaponsTurn`)
   - `MissileRelease` (`SpacedWeaponsTurn::continue_release`, `UpdatePass::fire_and_move`)
