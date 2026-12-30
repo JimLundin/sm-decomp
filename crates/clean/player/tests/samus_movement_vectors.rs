@@ -5185,7 +5185,7 @@ fn stood_tables() -> String {
         r#"
 id = "stood-tables"
 source = "constructed"
-entries = ["TheIntroStandsHerLeft"]
+entries = ["TheIntroStandsSamusLeft"]
 before = {}
 after = {}
 "#,

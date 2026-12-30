@@ -297,7 +297,7 @@ targets = [
 ]
 
 [[rule]]
-id = "world-camera/FollowingHer"
+id = "world-camera/FollowingSamus"
 targets = [
   { role = "model", path = "crates/clean/camera/src/follow.rs" },
   { role = "adapter", path = "crates/game/src/production/systems.rs" },
@@ -640,7 +640,7 @@ targets = [
 ]
 
 [[rule]]
-id = "samus-movement/WhatHerMovesMet"
+id = "samus-movement/WhatSamusMovesMet"
 targets = [
   { role = "model", path = "crates/clean/player/src/movement/chart/table.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },

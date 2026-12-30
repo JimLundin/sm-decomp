@@ -39,12 +39,12 @@ rooms starts ([world-intro-rooms](../world/world-intro-rooms.md)' `PlaceSamusInI
 its
 playback hands her over ([samus-intro-turns](samus-intro-turns.md)' `FinishIntroControlTurn`, the
 standing-left hand-off). What that does to her movement State is this domain's
-(`TheIntroStandsHerLeft`): her pose and her two latest pose choices.
+(`TheIntroStandsSamusLeft`): her pose and her two latest pose choices.
 [Appearance](samus-appearance.md#placedstandingleft)
 owns her clip and figure. The pose history of the intro's
 carry is samus-intro-turns' (`RememberIntroPose`).
 
-**The room she asks about** (§8, `HerMotionAsksSpans`, `TheRoomRefuses`). Her motion meets the
+**The room she asks about** (§8, `SamusMotionAsksSpans`, `TheRoomRefuses`). Her motion meets the
 room through the shared `types::World`, the room as Samus meets it. Its
 question is a span of her body in [world-blocks](../world/world-blocks.md)' words (its §1.3, her
 motion's
@@ -116,7 +116,7 @@ Every quantity here is something the player sees or can measure frame by frame.
 | dash | `P.S` ≥ 0 | the extra speed from holding run, added the way she is moving (her facing when her horizontal speed is 0); it carries into a jump or the ball (the mockball), and with the speed booster her jumps start faster by it | `Dash`, `TurningRound`, `Jumping` |
 | vertical speed | signed `P.S`, downward positive; at 0, also whether she is falling (§1.2) | how fast she rises or falls; on the ground, a speed she keeps without moving by it, except as the ball or while her body changes shape | `RisingAndFalling`, `Jumping`, `Landing`, `Moonfall`, `FollowingTheGround`; output (samus-appearance reads `vertical speed after her moves`, §1.4) |
 | bounces | count 0..=2 | how many times the ball has bounced since it last rested | `Landing` |
-| the y a placement put her at, if any | y: `P.S`, or none | the screen scrolls after her vertical move as measured from where pose fit or a change of shape placed her this frame (`PoseFitAfterMoves`, `ShrinkingLowersHer`), a placement of 0 px included, so the scroll doesn't chase those placements; with none, it measures from where it last saw her. The camera reads only its pixel part and keeps its own subpixel; the subpixel given is hers at the frame's start (`PoseFitAfterMoves`) | output (the camera's domain reads its pixel part; each frame works it out, so it isn't State) |
+| the y a placement put her at, if any | y: `P.S`, or none | the screen scrolls after her vertical move as measured from where pose fit or a change of shape placed her this frame (`PoseFitAfterMoves`, `ShrinkingLowersSamus`), a placement of 0 px included, so the scroll doesn't chase those placements; with none, it measures from where it last saw her. The camera reads only its pixel part and keeps its own subpixel; the subpixel given is hers at the frame's start (`PoseFitAfterMoves`) | output (the camera's domain reads its pixel part; each frame works it out, so it isn't State) |
 | rising | `bool`, at the frame's end | the view aims lower while she rises, so it shows more above her; her vertical speed can't tell it at a rise at 0, or on the frame whose pull spends the rise, where the speed already points down (`RisingAndFalling`) | output (the camera's domain reads it) |
 | pose | §2 | the sprite | every behaviour; output |
 | dashing | `bool`, at the frame's end | her run's pace and, with the speed booster, its stages towards boosting (samus-appearance); her dash can't show it, since crouched she goes on dashing with a dash of 0 (`Dashing`) | `Dashing`; output |
@@ -200,13 +200,13 @@ or falling at 0.
 | pad | held: run, jump, shoot, left, right, up, down, aim up, aim down; just pressed: each of them, held this frame and not the frame before | most behaviours |
 | items switched on | `types::Set<types::Item>` from `session::progress::Inventory::items_switched_on` | the item checks below |
 | her equipment | `player::equipment::Equipment` from [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) | `HowSheIsDrawn` |
-| world | the shared `types::World` (the header): the answers to the spans of her body she asks, cell by cell (`HerMotionAsksSpans`), and to each touch of a cell answered per touch (`OtherBlockKinds`), each of which the room may refuse (`TheRoomRefuses`); and the solid enemies, in the room's order, which it never refuses (`SolidEnemies`) | §8 |
+| world | the shared `types::World` (the header): the answers to the spans of her body she asks, cell by cell (`SamusMotionAsksSpans`), and to each touch of a cell answered per touch (`OtherBlockKinds`), each of which the room may refuse (`TheRoomRefuses`); and the solid enemies, in the room's order, which it never refuses (`SolidEnemies`) | §8 |
 | spin turned far | `SpinTurn`, `FarEnough` or `NotFarEnough` | `WallJump` |
 | her animation's end | none, an end, or an end unless a jump: the end her animation reaches this frame, known from the frame's start (samus-appearance's `ClipEnds`) | `PoseFollows`, `AnimationEnds` |
 | elevator | `ElevatorMotion`, moving or held | `RidingTheElevator` |
 | the frame's hit | none, or a hit with its side and push time (§12), known before her moves and read by the frame's second step (§12, the frame's two steps) | `PushTime` |
 | frame parity | `Even` or `Odd`: the game's frame count, alternating every frame | `BlocksStopFlush` |
-| body size | each pose's half-width and half-height in px (`radius`): the game's data, for any pose, the one the step chooses included. A frame's moves use the body of the pose she starts it in; the chosen pose's body is read within the frame only where it grows (`PoseFitAfterMoves`) or a change of shape lowers her (`ShrinkingLowersHer`), and otherwise first holds on the next frame, so a record's body at a frame's end can still be the body she started it in (J1's spin start shows 21 px). While a moving elevator carries her facing the screen (`RidingTheElevator`), the caller gives, as the body of the pose she starts the frame in, the body she had as the ride began, which the ride keeps, not the body of facing the screen (her y there is the elevator's). After a creation (§1.5) her body is 0 px by 0 px until a frame's start gives her pose's: in the intro, its room's first turn gives the standing body, 5 px by 21 px, before her moves (any-intro-2219:1); after the new game's start it stays 0 by 0 through every recorded cut of the elevator's ride that follows (any-ceres-arrival:3 to :4996), the body she had as the ride began. The intro's stand (§1.6) leaves her body as it was | §8, `PoseFitAfterMoves` |
+| body size | each pose's half-width and half-height in px (`radius`): the game's data, for any pose, the one the step chooses included. A frame's moves use the body of the pose she starts it in; the chosen pose's body is read within the frame only where it grows (`PoseFitAfterMoves`) or a change of shape lowers her (`ShrinkingLowersSamus`), and otherwise first holds on the next frame, so a record's body at a frame's end can still be the body she started it in (J1's spin start shows 21 px). While a moving elevator carries her facing the screen (`RidingTheElevator`), the caller gives, as the body of the pose she starts the frame in, the body she had as the ride began, which the ride keeps, not the body of facing the screen (her y there is the elevator's). After a creation (§1.5) her body is 0 px by 0 px until a frame's start gives her pose's: in the intro, its room's first turn gives the standing body, 5 px by 21 px, before her moves (any-intro-2219:1); after the new game's start it stays 0 by 0 through every recorded cut of the elevator's ride that follows (any-ceres-arrival:3 to :4996), the body she had as the ride began. The intro's stand (§1.6) leaves her body as it was | §8, `PoseFitAfterMoves` |
 
 **The items she reads**, of progress's `Item`s, and what each changes. "With" an item, here and
 below, means with it switched on:
@@ -290,7 +290,7 @@ samus-intro-turns' `FinishIntroControlTurn`. Like a creation, the stand is not a
 makes no move, the pad and the chart choose nothing, and no output of §1 or §1.4 is reported. Her
 place at a room's start is world-intro-rooms', written after the stand.
 
-### TheIntroStandsHerLeft
+### TheIntroStandsSamusLeft
 - kind: mechanic.
 - summary: the intro stands her still, aimed forward, facing left, and keeps the rest of her
   State.
@@ -329,7 +329,7 @@ place at a room's start is world-intro-rooms', written after the stand.
 - switch: none.
 - params: none.
 - On a new-file Station turn → use the bindings from [ChooseFile](../run/save-files.md#choosefile)
-  returned by [IntroLendsHerEquipment](samus-intro-entry.md#introlendsherequipment).
+  returned by [IntroLendsSamusEquipment](samus-intro-entry.md#introlendssamusequipment).
   The usual directions request left, right, up or down respectively. Demo play, saved
   arrivals and other direction maps are outside this rule. [C-bound-default, C-bound-swap,
   C-bound-shared]
@@ -378,7 +378,7 @@ ends, `AnimationEnds`), upright while `StandingUp`.
 
 The ball `Still` is the ball at rest. While her body grows or shrinks, she moves as
 `SpeedBuildsAndBrakes` says. The frame a crouch or a morph starts, she is lowered
-(`ShrinkingLowersHer`); the frame a taller pose starts, pose fit places her (`PoseFitAfterMoves`).
+(`ShrinkingLowersSamus`); the frame a taller pose starts, pose fit places her (`PoseFitAfterMoves`).
 
 ### HowSheIsDrawn
 - kind: output.
@@ -669,11 +669,11 @@ axis. These are named choices, not angles rounded to a movement direction.
   no step (C-cap), and a landing or a fall that replaces the pad's running pose brings no step, and an animation's
   end handing over a pose neither brings nor cancels it.
 - A block or a solid enemy in the way of the step puts her against the wall instead
-  (`WhatHerMovesMet`), so a standing start next to a wall with the pad asking to run leaves her
+  (`WhatSamusMovesMet`), so a standing start next to a wall with the pad asking to run leaves her
   against it. Against the wall with forward held is the same: the row into running brings the
   step, the wall she is against stops it, and she stays against the wall where she is (R18, R88,
   R117, R149). A wall stop that frame while running puts her against the wall too, without a step
-  (`WhatHerMovesMet`).
+  (`WhatSamusMovesMet`).
 - A solid enemy within the step's reach (`SolidEnemies`) → it stops the step with no move at all
   [C-aim-enemy]
 - One she already touches still clears her y subpixel, as any test against one does
@@ -779,8 +779,8 @@ axis. These are named choices, not angles rounded to a movement direction.
   more) acts as one of 1 to 8 does below; 32,776 doesn't [C-held-wrap, C-held-long, C-held-edge,
   C-held-long-edge]
 - The frame after one on which she landed from a straight jump, a backward leap, a fall, a spin or a
-  wall jump (`WhatHerMovesMet`'s rows into `Landing`, where pose fit takes the change, pushing her or not),
-  or on which the animation of a turn or of a landing ended and handed over its pose
+  wall jump (`WhatSamusMovesMet`'s rows into `Landing`, where pose fit takes the change, pushing her
+  or not), or on which the animation of a turn or of a landing ended and handed over its pose
   (`AnimationEnds`), with the count at 1 to 8 → jump counts as just pressed for the pad chart that
   frame (`PadChart`), and the count is 0 before that frame's end adds to it [JH1, JH2, JH3, JH4,
   C-held-9, C-held-built, C-held-landed]
@@ -884,7 +884,7 @@ axis. These are named choices, not angles rounded to a movement direction.
   moves` (§1): where her horizontal move, the
   near-wall test, the ground pull or her vertical move, and the elevator's descent leave her,
   before the aim change's step (`AimingAndShooting`) and before the pose change's push, lift and
-  lowering (`PoseFitAfterMoves`, `ShrinkingLowersHer`) [C-after-moves-screen-edge,
+  lowering (`PoseFitAfterMoves`, `ShrinkingLowersSamus`) [C-after-moves-screen-edge,
   C-touch-aim-step, C-adj-aim-step, C-fit-ceiling, C-fit-land-tunnel, C-shrink-floor, C-cap,
   C-elevator]
 - So on a frame without a step, a push, a lift or a lowering it is her position at the frame's
@@ -925,7 +925,7 @@ axis. These are named choices, not angles rounded to a movement direction.
 - So the block look up writes her y subpixel before the block look down does, and the enemy looks
   all run before a block look writes it.
 - A look refuses the change → the looks after it don't run [original only]
-- Against blocks, a look of 8 px or more (the far-side look and `ShrinkingLowersHer`'s included)
+- Against blocks, a look of 8 px or more (the far-side look and `ShrinkingLowersSamus`'s included)
   → it is stopped by whatever a look of 8 px the same way would stop, with the room that look
   found; only when nothing stops the 8 px look is it the look of its own distance
   [C-fit-step-ceiling, C-fit-step-floor, C-fit-step-enemy]
@@ -989,7 +989,7 @@ axis. These are named choices, not angles rounded to a movement direction.
   those moves is, and what comes after the push is: the crouch take-off's 10 px lift (PF1: from
   02C0.FFFF, pushed 3 px to 02BD, lifted to 02B3.FFFF, placed at 02BD.FFFF).
 - So any other frame, a growing body that finds nothing or a refused change included (and not a
-  change of shape, `ShrinkingLowersHer`), has no placement (W11, C-fit-step-enemy).
+  change of shape, `ShrinkingLowersSamus`), has no placement (W11, C-fit-step-enemy).
 - checked: oracle (PF1, item-morph-ball:1311: crouched to the take-off, the body grows 3 px and
   she rises 3 px, then the 10 px lift, in one frame; U1, crouched to standing, 5 px; PF2, a
   landing from a jump, 2 px; PF3, a landing from a spin, 9 px; the push up from a floor in every
@@ -1015,7 +1015,7 @@ axis. These are named choices, not angles rounded to a movement direction.
   (the crouch taken instead, rising 4 px), C-fit-tunnel-aimed (the crouch taken instead, no rise:
   none), C-fit-step-enemy and C-fit-land-refused (a refusal: none).
 
-### ShrinkingLowersHer
+### ShrinkingLowersSamus
 - kind: mechanic.
 - summary: the frame she starts to crouch or morph, she is lowered; a change of shape started
   from a bouncing ball ends its bounce.
@@ -1235,7 +1235,7 @@ axis. These are named choices, not angles rounded to a movement direction.
   animation shows it, skipping ahead to the point where the spin has turned far enough, so the
   input "spin turned far" (§1.3) holds from the next frame. How far an animation has run is out of
   scope (§10), so the step reports the readying for the animation to show. Each frame reports one
-  of three outcomes of the near-wall test: readied, kicked (also `WhatHerMovesMet`'s wall jump) or
+  of three outcomes of the near-wall test: readied, kicked (also `WhatSamusMovesMet`'s wall jump) or
   neither.
 - A test move of 8 px towards a wall, from where her x is after this frame's move, would be
   stopped (`BlocksStopFlush`, `SolidEnemies`) → the wall is near her: fewer than 8 px of air
@@ -1243,7 +1243,7 @@ axis. These are named choices, not angles rounded to a movement direction.
 - Her pose is chosen anew on a frame, and only on one, where: (1) the pose chosen (`PoseFollows`)
   is another, a take-off and a spin reversed included (her facing is part of her pose); (2) the
   pad chart row is her situation's last row, whatever pose it gives; or (3) what her moves met
-  decides her pose (`WhatHerMovesMet`), a kept pose included, so a ceiling that stops a spin's
+  decides her pose (`WhatSamusMovesMet`), a kept pose included, so a ceiling that stops a spin's
   rise chooses the spin again. A frame whose fitting row's next pose is the one she is in (in a
   spin, forward held, with jump or not) and whose moves meet nothing that decides chooses nothing.
   Whether a frame chooses is decided by the pose chosen, but what the choice records is the pose
@@ -1435,7 +1435,7 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
 - An animation ending this frame, unless its end gives way (`AnimationEnds`) → it hands over its
   pose [P10, P11, P12, P19, P23]
 - No animation ending, her moves met something that chooses a pose → that pose
-  (`WhatHerMovesMet`, which says which wins when several apply) [P4, P5, P6, P7, P8]
+  (`WhatSamusMovesMet`, which says which wins when several apply) [P4, P5, P6, P7, P8]
 - Neither → the pad chart's pose (`PadChart`), from the pose and the pad at the frame's start; its
   last row for her situation covers nothing fitting [P1, P3, P13]
 - The frame runs in this order, and this is what the player can tell apart at its end: she moves as
@@ -1451,7 +1451,7 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
   only]
 - A change into `Morphing` (from a crouch or in the air) without `MorphBall` → it is refused: the
   frame ends in the pose she had, aim included, the pad's other rows don't step in, and none of
-  the change's effects come: no lowering and no placement (`ShrinkingLowersHer`) [NM1,
+  the change's effects come: no lowering and no placement (`ShrinkingLowersSamus`) [NM1,
   C-morph-no-ball-air]
 - So crouched without the morph ball, down and forward pressed together, she stays crouched that
   frame, though forward alone would stand her up (NM1).
@@ -1524,7 +1524,7 @@ outgoing actor's movement State.
 - Both held, falling as the spring ball → it turns round [original only]
 - Both held, the spring ball on its hop → it turns rightward [original only]
 - "Falling" and "on its hop" are its pose (`Falling`, `Jumping`), not the way it moves: a bounce
-  keeps the pose it landed in (`WhatHerMovesMet`), so a spring ball rising from a bounce after a
+  keeps the pose it landed in (`WhatSamusMovesMet`), so a spring ball rising from a bounce after a
   fall is still falling and turns round, and one bouncing after its hop is still on its hop.
 - Both held, the ball in the air without the spring ball → it keeps its facing: forward held wins
   [original only]
@@ -1535,7 +1535,7 @@ outgoing actor's movement State.
 - So she draws it by holding shoot while running forward, jumping, falling or wall jumping, or by
   pressing shoot in a spin, where the ranks make that row the winner; any other outcome stows it:
   an aim, a turn, holding forward in a jump, a landing (except one that lands firing,
-  `WhatHerMovesMet`), walking off a ledge, the end of an animation (a take-off ends in a jump with
+  `WhatSamusMovesMet`), walking off a ledge, the end of an animation (a take-off ends in a jump with
   the gun stowed, whatever she holds). A Pad cell that starts "gun stowed:" fits only while her
   gun is stowed.
 - A next pose → its legs are `Together` unless its cell says "striding"; "kept" keeps them as
@@ -1551,7 +1551,7 @@ outgoing actor's movement State.
 | --- | --- | --- | --- |
 | standing still facing the screen | left or right held; right held beats left held | `Turning`, facing that side | `TurningRound` |
 | | anything else, or nothing held | kept | she follows the pad again (a skid ends) |
-| standing still, or landing | down pressed | crouched `Crouching`, crouch aim | she is lowered 5 px (`ShrinkingLowersHer`) |
+| standing still, or landing | down pressed | crouched `Crouching`, crouch aim | she is lowered 5 px (`ShrinkingLowersSamus`) |
 | | jump pressed; beats down pressed | upright `TakingOff`, take-off aim | `Jumping`'s take-off |
 | | back, shoot and an aim button held; beats back and both aim buttons held | `Moonwalking` facing back, `DownForward` with aim down, else `UpForward` | none |
 | | back and both aim buttons held | `Turning` | `TurningRound` |
@@ -1564,7 +1564,7 @@ outgoing actor's movement State.
 | | aim up or aim down held | `Still`, `UpForward` with aim up, else `DownForward` | none |
 | | back held; beats up held and aim up or aim down held | `Turning` | `TurningRound` |
 | | anything else, or nothing held | kept, aim `Forward`; landing, kept as she is | she follows the pad again (a skid ends) |
-| running | down pressed; beats jump pressed | crouched `Crouching`, `Forward` | she is lowered 5 px (`ShrinkingLowersHer`) |
+| running | down pressed; beats jump pressed | crouched `Crouching`, `Forward` | she is lowered 5 px (`ShrinkingLowersSamus`) |
 | | jump pressed | `Spinning` | `Jumping`'s spin start |
 | | forward and shoot held | `Running`, `Forward`, gun drawn | none |
 | | forward and an aim button held; beats forward with up or down held, and forward and shoot held | `Running`, `UpForward` with aim up, else `DownForward` | none |
@@ -1579,7 +1579,7 @@ outgoing actor's movement State.
 | | jump and back held; beats jump with up, down or an aim button held | `Turning` in a jump | `TurningRound` |
 | | shoot held | `Jumping`, `Forward`, gun drawn | none |
 | | anything else, or nothing held (jump alone too) | kept | as running |
-| in a straight jump | aiming `Down`: down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersHer`) |
+| in a straight jump | aiming `Down`: down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersSamus`) |
 | | aiming `Down`, she faces `Right`: forward, jump and shoot held; forward with up, down or an aim button held beats it | `Jumping`, `Forward`, gun drawn | none |
 | | forward with up, down or an aim button held | `Jumping`, air aim | none |
 | | forward held; beats shoot held and jump held | `Jumping`, `Forward`, striding | none |
@@ -1596,14 +1596,14 @@ outgoing actor's movement State.
 | | back held | `Spinning`, facing back: the spin reversed | `TurningRound` |
 | | forward held | kept | none |
 | | anything else, or nothing held | kept | none |
-| falling (upright) | aiming `Down`: down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersHer`) |
+| falling (upright) | aiming `Down`: down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersSamus`) |
 | | forward with up or down held | `Falling`, `UpForward` with up, else `DownForward` | none |
 | | shoot held; beats forward held | `Falling`, `Forward`, gun drawn | none |
 | | forward held | `Falling`, `Forward`, gun as it was | none |
 | | up, down or an aim button held; beats shoot held and forward held | `Falling`, air aim | none |
 | | back held; beats shoot held, forward held, and up, down or an aim button held; aiming `Down` or with the gun drawn, up or down held beats it | `Turning` in a fall | `TurningRound` |
 | | anything else, or nothing held | kept if aimed `Down` or `Forward`. Aim `Forward` with the gun stowed if aimed `Up`, `UpForward` or `DownForward` | dash 0 |
-| crouched | down pressed; beats jump pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersHer`) |
+| crouched | down pressed; beats jump pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersSamus`) |
 | | up pressed; beats every other row naming a pressed button | `StandingUp`, crouch aim | none |
 | | jump pressed | upright `TakingOff`, `Forward` | `Jumping`'s take-off |
 | | back pressed; beats down pressed and jump pressed | crouched `Turning` | `TurningRound` |
@@ -1627,20 +1627,20 @@ outgoing actor's movement State.
 | | crouched turning aimed `Up`, `UpForward`, `DownForward` or `Down`: nothing held | crouched `Still`, facing `Left` whichever way she turns, aim `Forward` | she follows the pad again, and dashing ends |
 | | nothing held | kept | she follows the pad again (`TurningRound`) |
 | changing body: `Crouching`, `StandingUp`, `Morphing`, `Unmorphing` | anything, or nothing held | kept | none: the pad has no say until the animation ends |
-| moonwalking | down pressed; beats jump pressed | crouched `Crouching`, facing the way she looks, `Forward` | she is lowered 5 px (`ShrinkingLowersHer`) |
+| moonwalking | down pressed; beats jump pressed | crouched `Crouching`, facing the way she looks, `Forward` | she is lowered 5 px (`ShrinkingLowersSamus`) |
 | | jump pressed | `Turning` from the moonwalk's jump, facing kept (the way she walks), aim kept, then a spin the way she walks (`AnimationEnds`) | `TurningRound` |
 | | the way she walks, shoot and an aim button held | `Moonwalking`, `UpForward` with aim up, else `DownForward`; with both aim buttons held, `UpForward` facing left and `DownForward` facing right | none |
 | | the way she walks and shoot held | `Moonwalking`, `Forward` | none |
 | | the way she looks held | `Running` that way, `Forward` | none |
 | | the way she walks held | `Turning`, facing kept (the way she walks) | `TurningRound` |
 | | anything else, or nothing held | upright `Still`, facing the way she looks | she follows the pad again |
-| wall jumping | down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersHer`) |
+| wall jumping | down pressed | ball `Morphing` | she is lowered 9 px (`ShrinkingLowersSamus`) |
 | | shoot held; beats jump held | `Jumping`, `Forward`, gun drawn | none |
 | | aim up or aim down held; beats shoot held and jump held | `Jumping`, `UpForward` with aim up, else `DownForward` | none |
 | | back held; beats every other row naming one button | `Spinning`, facing back | `TurningRound` |
 | | jump held | kept | none |
 | | anything else, or nothing held | `Spinning` | horizontal speed 0, dash 0, following the pad |
-| against the wall | down pressed | crouched `Crouching`, `Forward` | she is lowered 5 px (`ShrinkingLowersHer`) |
+| against the wall | down pressed | crouched `Crouching`, `Forward` | she is lowered 5 px (`ShrinkingLowersSamus`) |
 | | jump pressed; beats down pressed | upright `TakingOff`, `Forward` | `Jumping`'s take-off |
 | | back and an aim button held | `Moonwalking` facing back, `DownForward` with aim down, else `UpForward` | none |
 | | forward with up or down held; beats down pressed | `Running`, `UpForward` with up, else `DownForward` | none |
@@ -1664,7 +1664,7 @@ outgoing actor's movement State.
   `Forward`; landing, kept as she is; gun drawn; gun as it was; striding; facing back; the new
   facing; facing the way she looks; crouch aim; take-off
   aim; air aim; with, else; then a spin the way she walks; aim kept; the same ball facing that
-  side; the ball off the ground, rising; she is lowered (`ShrinkingLowersHer`); `Jumping`'s
+  side; the ball off the ground, rising; she is lowered (`ShrinkingLowersSamus`); `Jumping`'s
   take-off; `Jumping`'s spin start; `Jumping`'s spring-ball hop; `TurningRound`; none; she follows
   the pad again; as running; horizontal speed 0, dash 0, following the pad; dash 0; crouched
   turning aimed `Up`, `UpForward`, `DownForward` or `Down`:; facing `Left` whichever way she
@@ -1755,7 +1755,7 @@ outgoing actor's movement State.
 - Up or down held with forward → the forward diagonal wins [P9, P20]
 - checked: oracle (P2, P9, P24).
 
-### WhatHerMovesMet
+### WhatSamusMovesMet
 - kind: mechanic.
 - summary: the poses that what her moves met chooses over the pad.
 - params: none (the table is data).
@@ -1962,7 +1962,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   overlaps across it [C-step-far, C-step-left, C-step-down, C-step-up, C-span-step]
 - So reaching the far half of a block with both halves solid, she stops at the far half's face,
   her body overlapping the near half.
-- A stepped block on a span that crosses the room's top or left edge (`HerMotionAsksSpans`) → the
+- A stepped block on a span that crosses the room's top or left edge (`SamusMotionAsksSpans`) → the
   quarters her body overlaps across it are counted on her edges' pixel positions mod 65,536, as
   her span is: at the cell 4,095 she overlaps the quarters from her top or left edge's on, and at
   the cell 0 those up to her bottom or right edge's, so the edge doesn't hide a quarter from her
@@ -2071,7 +2071,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   after every horizontal move (below), a downward move stopped by a stepped block, and a look down
   that a stepped block stops. So a frame's pull is 1 px when that frame's horizontal move seated
   her, or the previous frame's pull or look down stopped on a stepped block.
-- A downward move, or a look down (`PoseFitAfterMoves`, `ShrinkingLowersHer`), stopped by a
+- A downward move, or a look down (`PoseFitAfterMoves`, `ShrinkingLowersSamus`), stopped by a
   stepped block → it seats her [C-step-down, C-down-odd]
 - A stepped block, like a solid one, is met in every column her body spans and stops her flush
   with subpixel FFFF (`BlocksStopFlush`).
@@ -2210,11 +2210,11 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   that crumbles); what they then do belongs to their own domains. Motion reports which cells she
   reaches, in order, so the world can raise those reactions. Two reports come out of a frame.
 - **The cells her moves and looks reach.** They are the cells of the spans she asks
-  (`HerMotionAsksSpans`), each span in its order, up to the cell that stops her.
+  (`SamusMotionAsksSpans`), each span in its order, up to the cell that stops her.
 - Each move of the frame (the horizontal move, the near-wall test of `WallJump`, the ground pull or
   her vertical move, the aim change's step, the elevator's 1 px), then each look of the pose change
   (pose fit's block looks, `PoseFitAfterMoves`, in the order given there, or the look of
-  `ShrinkingLowersHer`) → in the order they happen, the cells of her leading edge's line at the
+  `ShrinkingLowersSamus`) → in the order they happen, the cells of her leading edge's line at the
   move's target, the line `BlocksStopFlush` names [C-touch-run, C-touch-wall, C-near-wall-item,
   C-touch-aim-step, C-touch-near-wall-look, C-touch-fit-looks, C-touch-lowering-look]
 - A horizontal move → the column of her leading edge at the target, in each row her body spans
@@ -2311,7 +2311,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
   C-kind-stand-in, C-refuse-touch, C-refuse-after-stop, C-refuse-stand-in); also on the original.
 
 
-### HerMotionAsksSpans
+### SamusMotionAsksSpans
 - kind: mechanic.
 - summary: her motion asks the room about spans of her body, one for each line a move or a look
   tests, and reads each cell's answer in the span's order.
@@ -2374,9 +2374,9 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - switch: none.
 - The room may refuse a cell of a span (world-blocks reports one outside the room,
   `PastTheEdges`, whose answer is not the room's) and a touch of a cell answered per touch (one
-  whose answer no part of the room gives yet, world-blocks' `AnswersToHerMotion`). It never
+  whose answer no part of the room gives yet, world-blocks' `AnswersToSamusMotion`). It never
   refuses the solid enemies (`SolidEnemies`).
-- A refused cell she reads (`HerMotionAsksSpans`) → the frame is refused: the caller is told the
+- A refused cell she reads (`SamusMotionAsksSpans`) → the frame is refused: the caller is told the
   question, the span (its first cell, its way and its length) and the refused cell, and the room's
   reason; nothing of her State changes, and the frame reports none of its outputs (§1, §1.4,
   `TouchedCells`) [C-refuse-move, C-refuse-look, C-refuse-stand-in]
@@ -2438,7 +2438,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - **Pushes:** conveyors, quicksand, bomb jumps, grapple, shinespark. A hit's knockback is §12.
   Ridley's flyby shove is §13.
 - **Her outputs under a push.** Where a push moves her in a frame, pose fit and the shrink still
-  place her as `PoseFitAfterMoves` and `ShrinkingLowersHer` say, and the placement is
+  place her as `PoseFitAfterMoves` and `ShrinkingLowersSamus` say, and the placement is
   still theirs, but from where the push left her, and the push decides what they meet: in
   terrain-quicksand the sand carries her 1.C000 down, and the look down meets the sand at once, so a
   body 7 px taller is pushed up 7 px (62, 75), and it holds her up so that the crouch she starts
@@ -2479,7 +2479,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 2. Answered: the pose chart's steps are §7's `pose_step` vectors. In the motion vectors her pose
    changes by a jump, a fall, a turn from the ground or a spin reversed; for pose fit, by a
    landing, a take-off, standing up and unmorphing (PF1-PF3, U1, the C-fit vectors); and for
-   `ShrinkingLowersHer`, by starting to crouch or morph (SH1-SH3, C-shrink-floor).
+   `ShrinkingLowersSamus`, by starting to crouch or morph (SH1-SH3, C-shrink-floor).
 3. `RidingTheElevator` and stepped blocks have constructed vectors only: no recorded frame is
    clean for them (`SolidEnemies` now has W13 and W20). `SlopesCarry`'s ground pull onto and
    past a sloped floor has harness cases (SL1-SL3) and constructed vectors over invented rooms
@@ -2509,7 +2509,8 @@ acts on her motion as below. These rules are Samus's; other actors get their own
    only. No record presses both in one frame; open until one does.
 12. Answered: a turn in a jump or a fall that meets the floor before its animation ends stays the
    turn, its vertical speed still growing, and lands only after the turn ends (`Landing`,
-   `WhatHerMovesMet`; TL1-TL3, TP1, TP3). The ground turn sinking onto a floor is the same (TL4, TP2).
+   `WhatSamusMovesMet`; TL1-TL3, TP1, TP3). The ground turn sinking onto a floor is the same (TL4,
+   TP2).
 13. A moonwalk's jump turn with the moonwalk aimed (§7, the moonwalk's own aim): no record has one,
    and the chart's rows for that turn (`PadChart`, "turning ... from the moonwalk's jump") are
    checked for the unaimed turn only.
@@ -2522,7 +2523,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 16. No vector yet covers the check after a horizontal move on a column far past: a ceiling column
     just past pushes her 0 px and seats her, one far past does neither. Constructed vectors would
     settle it; until then it rests on the original.
-17. The looks' cells (the near-wall test's, pose fit's and the look of `ShrinkingLowersHer`) are
+17. The looks' cells (the near-wall test's, pose fit's and the look of `ShrinkingLowersSamus`) are
     reported in `TouchedCells` with the way `Look`. Open is only how the doors' and damage's
     domains answer a `Look` cell: in the original a door to a room starts her passage and spikes
     hurt her from one, as from a move, she takes an item and a scrolling cell acts, while
@@ -2540,30 +2541,30 @@ acts on her motion as below. These rules are Samus's; other actors get their own
     ending on a rise at 0 or on a fall's first frame from rest), where the original's ball is
     `Still` and then walks off. No record or vector has one; open.
 21. Answered: a change of shape started from a bouncing ball ends her vertical motion and its
-    bounces (`ShrinkingLowersHer`, C-unmorph-on-bounce).
+    bounces (`ShrinkingLowersSamus`, C-unmorph-on-bounce).
 22. A crouched turn aimed up, down or up-forward, on the ground with a vertical speed she keeps
     there (`FollowingTheGround`; crouching from a run keeps +1.3400 in samus-shinespark-left
     176-189, and an upward one is C-ground-rise-kept's): the original moves it as a turn in a jump,
     by that speed under the pull, where the unaimed crouched turn keeps the speed without moving by
     it, as the spec says of every pose on the ground. The records have the aimed crouched turns only
     with no vertical motion, where the two move alike; open until the oracle shows one.
-23. The intro's stand while she moves (`TheIntroStandsHerLeft`): at every recorded stand her speeds,
-    dash, bounces, jump held through, push and shove are 0 or idle, so the records can't tell a
-    stand that keeps them from one that clears them. The entry keeps them, as game does today;
-    open until a record stands her moving. A stand that turns her round with a speed under way is
-    open too: the original keeps her speed's size and whether it carries on, skids or follows the
-    pad, so carrying on it would then point the way she newly faces; read as a signed speed kept,
-    she would skid instead. No vector holds one: C-stand-kept faces left already.
+23. The intro's stand while she moves (`TheIntroStandsSamusLeft`): at every recorded stand her
+    speeds, dash, bounces, jump held through, push and shove are 0 or idle, so the records can't
+    tell a stand that keeps them from one that clears them. The entry keeps them, as game does
+    today; open until a record stands her moving. A stand that turns her round with a speed under
+    way is open too: the original keeps her speed's size and whether it carries on, skids or follows
+    the pad, so carrying on it would then point the way she newly faces; read as a signed speed
+    kept, she would skid instead. No vector holds one: C-stand-kept faces left already.
 24. A refused cell after the cell that stops her (`TheRoomRefuses`) refuses nothing, because she
     never reads it: the original reads no block after the first that stops her. A room may instead
     refuse the whole span when any of its cells is outside it; the spec holds the cell-by-cell
     reading, which keeps every frame the original plays (C-refuse-after-stop).
 25. Her body is 0 px by 0 px after the new game's start through the whole recorded elevator ride
-    (§1.3). A span across a body of 0 has the length `HerMotionAsksSpans` gives, 4,096 cells where
+    (§1.3). A span across a body of 0 has the length `SamusMotionAsksSpans` gives, 4,096 cells where
     the edge is on a cell's first pixel; no recorded frame with that body makes a move that asks
     one, and none is in this spec's vectors.
-26. The choice before at the intro's room starts (`TheIntroStandsHerLeft`): the hand-off's shift of
-    the choices is in the original, but at the fight's start the record holds the same for the
+26. The choice before at the intro's room starts (`TheIntroStandsSamusLeft`): the hand-off's shift
+    of the choices is in the original, but at the fight's start the record holds the same for the
     choice before as for none, and the room start's own writes of the choices aren't traced. The
     entry shifts at both moments, as game does; no rule can tell the difference.
 
@@ -2600,7 +2601,7 @@ frame's hit as the frame starts, before the first; samus-health takes its damage
 2. **Her reaction, after any hit that frame is known:** the hit's push time and side
    (`PushTime`), the push's start (`PushStarts`) in place of the chosen pose, or else the chosen
    pose; the aim change's step (`AimingAndShooting`), pose fit (`PoseFitAfterMoves`) and the
-   lowering (`ShrinkingLowersHer`) for the pose she takes; the leap's start and the let-go at a
+   lowering (`ShrinkingLowersSamus`) for the pose she takes; the leap's start and the let-go at a
    push frame's end (`PushMoves`, `BackwardLeap`); the push's end (`PushEnds`); and the push
    time's count at the frame's end. It gives the rest: her pose, position and speeds as the
    frame ends, the y a placement put her at, "push started", and the State. With no hit and no
@@ -2620,7 +2621,7 @@ as jump held through is (§1.2): a vector gives it as `before.knockback` and com
 | push time left | `PushFrames`, frames | how long the push goes on | `PushTime`, `PushStarts`, `PushEnds` |
 | push side | `Side` | the way she is thrown | `PushMoves` |
 | late ring push (input) | `Hit`: `Side` and `PushFrames`, frames | the way and time the ring sets | `RingPush` |
-| push under way | `Push`: none, `Up`, `Down` | thrown up or driven down | `PushMoves`, `PushEnds`, `AfterThePush`; world-camera `LeadingHer` (output) |
+| push under way | `Push`: none, `Up`, `Down` | thrown up or driven down | `PushMoves`, `PushEnds`, `AfterThePush`; world-camera `LeadingSamus` (output) |
 | push started (output) | `bool`: `PushStarts` started a push this frame; not State | her colours pulse | output (samus-appearance `HurtColours`) |
 
 **Her poses in a push** (§2's action): `Recoiling`, upright, her facing kept; `Leaping`, upright,
@@ -2629,7 +2630,7 @@ size): the game's half-heights are 21 px and 19 px. In the ball the
 push keeps her pose. In `Recoiling` her horizontal speed points the knockback's side, in
 `Leaping` backward (against her facing), and in every other pose the way §1 says. World-camera
 relies on `Leaping` keeping her facing: it reads her as going backwards in the leap once the
-push is over (its `LeadingHer`).
+push is over (its `LeadingSamus`).
 
 ### PushTime
 - kind: timing.
@@ -2941,15 +2942,15 @@ collision body and speed content come from the existing pose and room inputs.
   - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
 - [src/movement/created.rs](../../../crates/clean/player/src/movement/created.rs)
   - `NewlyCreated` (module, `NewSamus`, `SIDE_BEFORE_ANY_HIT`, `Samus::appears`, `standing_still`)
-  - `TheIntroStandsHerLeft` (module, `Samus::stand_facing_left`)
+  - `TheIntroStandsSamusLeft` (module, `Samus::stand_facing_left`)
 - [src/movement.rs](../../../crates/clean/player/src/movement.rs)
   - `GetawayArms`
   - `GetawayStarts`
   - `GetawayTravels`
-  - `HerMotionAsksSpans`
   - `Jumping`
   - `NewlyCreated`
-  - `TheIntroStandsHerLeft`
+  - `SamusMotionAsksSpans`
+  - `TheIntroStandsSamusLeft`
   - `TheRoomRefuses`
   - `TransitionFiringAim`
   - `TravelledDistances`
@@ -2990,7 +2991,7 @@ collision body and speed content come from the existing pose and room inputs.
   - `Jumping` (`a_passage_then_an_active_frame_keep_one_history`,
     `an_active_frame_after_a_passage_counts_against_the_last_draw`)
 - [tests/samus_movement_spans.rs](../../../crates/clean/player/tests/samus_movement_spans.rs)
-  - `HerMotionAsksSpans`
+  - `SamusMotionAsksSpans`
 - [tests/samus_movement_state.rs](../../../crates/clean/player/tests/samus_movement_state.rs)
   - `Dashing` (`complete_state_round_trip_and_retention`)
   - `Jumping` (`complete_state_round_trip_and_retention`)
@@ -3006,15 +3007,15 @@ collision body and speed content come from the existing pose and room inputs.
   - `MovesAsShePosed` (`position_after_moves_is_compared_apart_from_the_step`)
   - `NewlyCreated` (`every_creation`)
   - `PadChart` (`lowering_needs_down_pressed_not_merely_held`)
-  - `ShrinkingLowersHer` (`lowering_needs_down_pressed_not_merely_held`)
+  - `ShrinkingLowersSamus` (`lowering_needs_down_pressed_not_merely_held`)
   - `SlopesCarry` (`the_first_enemy_in_order_decides`)
   - `SolidEnemies` (`the_first_enemy_in_order_decides`)
-  - `TheIntroStandsHerLeft` (`every_stand`)
+  - `TheIntroStandsSamusLeft` (`every_stand`)
   - `TransitionFiringAim` (`every_firing_direction_is_published_and_checkpointed_unchanged`)
   - `WallJump` (`recorded_choice_tells_a_same_pose_choice_from_none`)
 - [clean/types/src/lib.rs](../../../crates/clean/types/src/lib.rs)
   - `AcceptedFloorResponse` (`VerticalSpeed`)
-  - `HerMotionAsksSpans` (`GridCell`, `GridCell::holding`, `Span`, `Span::one`, `SpanLength`,
+  - `SamusMotionAsksSpans` (`GridCell`, `GridCell::holding`, `Span`, `Span::one`, `SpanLength`,
     `SpanLength::across`, `SpanWay`, `World::span`)
   - `OtherBlockKinds` (`World::lets_through`)
   - `PushTime` (`PushFrames`, `PushFrames::less_one`)

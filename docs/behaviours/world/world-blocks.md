@@ -53,7 +53,7 @@ to her (`DoorCells`).
 **What samus-movement supplies.** [TouchedCells](../samus/samus-movement.md#touchedcells) gives the
 ordered `types::InsideTouch` and `types::ReachedTouch` reports. The requests use the room cells
 that answered those spans, after resolving stand-ins. Her motion also asks how each reacting cell
-meets it (`AnswersToHerMotion`). The answer is
+meets it (`AnswersToSamusMotion`). The answer is
 per touch and may differ from one touch of a cell to the next.
 
 **What her weapons must export** (the beams, missiles and bombs domain, W1): each frame, the cells
@@ -207,7 +207,7 @@ The blocks' content repeats nothing, so the count is none in every vector.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the frame's requests | one list of `tilemap::Request` values in the frame's order (§7). Each request may be **inside**, `types::InsideTouch` from samus-movement; **touch**, from the room cell and way in samus-movement's `types::ReachedTouch`; **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A movement request names the answered room cell, following stand-ins and the counting rule of `PastTheEdges`. Motion refusals remain with samus-movement's `TheRoomRefuses`. What her weapons meet is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToHerMotion`, `BlocksMarkedNothing` |
+| the frame's requests | one list of `tilemap::Request` values in the frame's order (§7). Each request may be **inside**, `types::InsideTouch` from samus-movement; **touch**, from the room cell and way in samus-movement's `types::ReachedTouch`; **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A movement request names the answered room cell, following stand-ins and the counting rule of `PastTheEdges`. Motion refusals remain with samus-movement's `TheRoomRefuses`. What her weapons meet is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToSamusMotion`, `BlocksMarkedNothing` |
 | how she moves | a set of `tilemap::Motion` values at the touch: `Dashing` means [appearance's boost stage](../samus/samus-appearance.md#1-what-the-player-can-tell-about-her-animation) is 4. `Shinesparking` and `ScrewAttacking` are the active shinespark and screw attack poses | `SpeedBlocks`, `BombBlocks` |
 | whether block reactions run | `tilemap::Run::{Runs, Paused}`, as supplied by the room schedule. A scoped room cut may supply this opportunity separately from player work and camera follow | `TheScriptsRun` |
 | the room's placements | when the room starts, in the room's order: scroll cells with their changes, stand-ins with their way and reach, and the other parts' placements | `RoomStart` |
@@ -219,14 +219,14 @@ The blocks' content repeats nothing, so the count is none in every vector.
 | the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction; a frame that gives any other is refused (`DrawsByPlace`) | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`, `DrawsByPlace` |
 | the room's doors | for each place among the room's doors, the placement's exit or no passage (R1) | `DoorCells` |
 | terrain shapes | the shapes used by placed cells, resolved at room loading (R2) | `SlopeCells` |
-| her motion's questions | spans of her body: each its first cell `(x, y)`, each 0 to 4,095; the way it steps, `Down` (down a column), `Left` (leftward along a row) or `Right` (rightward along a row); and its length, 1 or more cells (`PastTheEdges`) | `WhatHerMotionMeets`, `PastTheEdges` |
+| her motion's questions | spans of her body: each its first cell `(x, y)`, each 0 to 4,095; the way it steps, `Down` (down a column), `Left` (leftward along a row) or `Right` (rightward along a row); and its length, 1 or more cells (`PastTheEdges`) | `WhatSamusMotionMeets`, `PastTheEdges` |
 | the room's size | 1 to 255 cells across, 1 or more down, at most 12,800 cells | `PastTheEdges`, `StandIns` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| each touch's answer | in order, one per touch: `Air`, `Solid`, or `Other` for a cell marked `Other`, which its part answers (`AnswersToHerMotion`, `BlocksMarkedNothing`) | samus-movement, in the same frame |
+| each touch's answer | in order, one per touch: `Air`, `Solid`, or `Other` for a cell marked `Other`, which its part answers (`AnswersToSamusMotion`, `BlocksMarkedNothing`) | samus-movement, in the same frame |
 | the cells written | in order, each cell `(x, y)` a step wrote, whether or not its look changed (`WhatTheScreenRedraws`) | output: the harness |
 | the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
@@ -336,7 +336,7 @@ is `none`. A row holds:
   touches that do, which are every touch, the touches by one way (`Down`, `Left`, `Look`, `Right` or
   `Up`), or the touches by any way while she is in one of a list of motions (dashing,
   shinesparking, screw attacking). With every place taken, a touch of a cell whose row's touches
-  ask it to react lets her through, by any way and in any motion (`FullPlacesLetHerThrough`).
+  ask it to react lets her through, by any way and in any motion (`FullPlacesLetSamusThrough`).
   Otherwise a touch the row names acts, and any other meets the cell by its body.
 - **its hits:** a list, each naming what reaches the cell (some of `Beam`, `Bomb`, `Grapple`,
   `Missile`, `PowerBomb` and `SuperMissile`), the bodies it acts on (a block and reacting air, or a
@@ -786,7 +786,7 @@ names; "the whole look" is that reaction's (§2).
 - checked: constructed; on record with no vector, r11's frames 140 to 158, where the oracle saw a
   power bomb's blast meet crumble blocks ten times and start none.
 
-### AnswersToHerMotion
+### AnswersToSamusMotion
 - kind: mechanic.
 - summary: how each reacting cell meets her motion, touch by touch.
 - params: none.
@@ -847,7 +847,7 @@ names; "the whole look" is that reaction's (§2).
   is inside it, or is marked `Inert`; no harness case shows a blast on a station's or a save
   station's cells, whose place is free again by the frame's end).
 
-### FullPlacesLetHerThrough
+### FullPlacesLetSamusThrough
 - kind: quirk.
 - summary: with every place taken, a cell whose row's touches ask it to react lets her through
   when she touches it.
@@ -1026,7 +1026,7 @@ the camera brings the cell into view again.
   Until then nothing here frees another part's place.
 - **Her motion:** the touches, their ways, the cells she is inside and their points; how a stand-in
   is followed to the cell it stands for ([samus-movement](../samus/samus-movement.md)'s
-  `HerMotionAsksSpans`); what she meets past the room's edge, since every request names a cell of
+  `SamusMotionAsksSpans`); what she meets past the room's edge, since every request names a cell of
   the room: the room refuses such a cell, and her frame is refused (samus-movement's
   `TheRoomRefuses`).
 - **Her weapons (W1):** which cells of the room a beam, a missile or a blast reaches; how a shot
@@ -1052,7 +1052,7 @@ whether each door leads to
   whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
   places another part's placement no part yet takes is the caller's typed Unsupported.
 - **Her motion, §9:** the spans of her body she asks about, each named by samus-movement's
-  `HerMotionAsksSpans` and handed to this domain unchanged; and a cell this domain reports outside
+  `SamusMotionAsksSpans` and handed to this domain unchanged; and a cell this domain reports outside
   the room, which the room refuses, so her frame is refused with that question and the reason
   (samus-movement's `TheRoomRefuses`).
 - **The grapple (weapons-projectiles' grapple), §9:** what her motion meets of the cells just after
@@ -1100,7 +1100,7 @@ kind as it gave it, `PlainAir` included. **`PlainAir`**: no room of the 63 cache
 (the 48 rooms they enter hold 131,328 cells), so no record shows her meet it; it is air to her by
 the rule below, and the gaps record that no observation tells it from `Air`.
 
-### WhatHerMotionMeets
+### WhatSamusMotionMeets
 - kind: mechanic.
 - summary: each cell meets her motion as its kind says.
 - params: none.
@@ -1110,7 +1110,7 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 - `GrappleBlock`, `ShotBlock`, `Solid` or `Spikes` → solid, by any way, whatever its mark
   [C-meets-solid-kinds]
 - `BombBlock` or `TouchBlock` → answered per touch: her motion asks this domain at each touch
-  (`AnswersToHerMotion`, `BlocksMarkedNothing`, `FullPlacesLetHerThrough`) [C-meets-answered]
+  (`AnswersToSamusMotion`, `BlocksMarkedNothing`, `FullPlacesLetSamusThrough`) [C-meets-answered]
 - A `TouchBlock` marked `Other` → its part answers it, as `BlocksMarkedNothing` says; an item's
   cell belongs to Items (W3), which receives the touch and the cell [C-meets-answered]
 - `Door` → `DoorCells`; `Slope` → `SlopeCells`; `StandInAcross` or `StandInDown` → `StandIns`

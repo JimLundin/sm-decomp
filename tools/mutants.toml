@@ -49,7 +49,7 @@ case = "weapons-contact/M0-four-searches"
 
 [[fault]]
 name = "hud-clock-offset"
-rule = "interface-hud/HerBlink"
+rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = '''&hud_inputs(self, turn)'''
@@ -172,7 +172,7 @@ case = "chain-any-0003-DFD7/0-80"
 
 [[fault]]
 name = "running-camera-reads-carried-position"
-rule = "world-camera/FollowingHer"
+rule = "world-camera/FollowingSamus"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
 before = "        let frame = camera::Frame {\n            samus,"
@@ -191,7 +191,7 @@ case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-camera-omitted"
-rule = "world-camera/FollowingHer"
+rule = "world-camera/FollowingSamus"
 responsibility = "played"
 file = "crates/game/src/production/systems.rs"
 before = "flow::SelectedFrame::from_selection(selection)"
@@ -238,7 +238,7 @@ case = "chain-any-0003-DFD7/0-142"
 
 [[fault]]
 name = "camera-centre-follow-omitted"
-rule = "world-camera/FollowingHer"
+rule = "world-camera/FollowingSamus"
 responsibility = "camera"
 file = "crates/game/src/production/systems.rs"
 before = "Ok(state.step(rules, &borrowed.camera.ok_or(missing)?))"
@@ -341,7 +341,7 @@ case = "chain-any-0003-DFD7/16-41"
 
 [[fault]]
 name = "played-camera-state-held"
-rule = "world-camera/FollowingHer"
+rule = "world-camera/FollowingSamus"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = "self.camera = camera;"
@@ -458,7 +458,7 @@ case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-hud-frame-count-late"
-rule = "interface-hud/HerBlink"
+rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "frame: clock.count,"
@@ -1095,7 +1095,7 @@ case = "any-ceres-arrival/0-222"
 
 [[fault]]
 name = "played-opening-hud-uses-a-later-clock"
-rule = "interface-hud/HerBlink"
+rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "                frame: frame.clock.count,"
@@ -1532,7 +1532,7 @@ case = "any-power-on/0-569"
 
 [[fault]]
 name = "played-intro-debit-not-written-to-the-count"
-rule = "samus-intro-entry/IntroLendsHerEquipment"
+rule = "samus-intro-entry/IntroLendsSamusEquipment"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_missiles.rs"
 before = "*owners.stock = stock;"

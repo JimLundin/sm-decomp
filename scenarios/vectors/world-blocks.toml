@@ -365,7 +365,7 @@ sounds = []
 # every place held: a crumble touched from above lets her through and nothing starts
 id = "C-place-full"
 source = "constructed"
-entries = ["Places", "FullPlacesLetHerThrough", "AnswersToHerMotion"]
+entries = ["Places", "FullPlacesLetSamusThrough", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x310, flip = "None" }, reaction = "crumble" },
@@ -390,7 +390,7 @@ sounds = []
 # every place held: even from the side a crumble lets her through
 id = "C-place-full-side"
 source = "constructed"
-entries = ["FullPlacesLetHerThrough"]
+entries = ["FullPlacesLetSamusThrough"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x310, flip = "None" }, reaction = "crumble" },
@@ -415,7 +415,7 @@ sounds = []
 # every place held: a speed block lets her through though she isn't dashing
 id = "C-place-full-speed"
 source = "constructed"
-entries = ["FullPlacesLetHerThrough"]
+entries = ["FullPlacesLetSamusThrough"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x330, flip = "None" }, reaction = "speed" },
@@ -464,7 +464,7 @@ sounds = []
 # one place free, two crumbles touched: the second lets her through
 id = "C-place-last"
 source = "constructed"
-entries = ["Places", "FullPlacesLetHerThrough"]
+entries = ["Places", "FullPlacesLetSamusThrough"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x310, flip = "None" }, reaction = "crumble" },
@@ -874,7 +874,7 @@ places = [
 # a move right reaches a scroll cell: its screens change this frame, and it lets her through
 id = "C-scroll-move"
 source = "constructed"
-entries = ["ScrollCells", "AnswersToHerMotion"]
+entries = ["ScrollCells", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchAir", look = { picture = 0x3FF, flip = "None" }, mark = "Scroll" },
@@ -1156,7 +1156,7 @@ sounds = []
 # a crumble block reached by a move right stops her and doesn't crumble
 id = "C-crumble-side"
 source = "constructed"
-entries = ["CrumbleBlocks", "AnswersToHerMotion"]
+entries = ["CrumbleBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x310, flip = "None" }, reaction = "crumble" },
@@ -1225,7 +1225,7 @@ sounds = []
 # a crumble that is air to her, reached from above, starts and lets her through
 id = "C-crumble-air"
 source = "constructed"
-entries = ["CrumbleBlocks", "AnswersToHerMotion"]
+entries = ["CrumbleBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchAir", look = { picture = 0x3A0, flip = "None" }, reaction = "crumble" },
@@ -1302,7 +1302,7 @@ sounds = []
 # dashing, she runs into a speed block: it is air at once, shows from this frame and she goes on
 id = "C-speed-dash"
 source = "constructed"
-entries = ["SpeedBlocks", "AnswersToHerMotion", "Sounds"]
+entries = ["SpeedBlocks", "AnswersToSamusMotion", "Sounds"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x3A1, flip = "Across" }, reaction = "speed" },
@@ -1352,7 +1352,7 @@ sounds = [{ sound = "Shatter", queue_limit = 5 }]
 # not dashing, a speed block stops her and nothing starts
 id = "C-speed-walk"
 source = "constructed"
-entries = ["SpeedBlocks", "AnswersToHerMotion"]
+entries = ["SpeedBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x330, flip = "None" }, reaction = "speed" },
@@ -1424,7 +1424,7 @@ sounds = []
 # screw attacking into a bomb block: it is air at once and its touched script runs, with its own sound
 id = "C-bomb-screw"
 source = "constructed"
-entries = ["BombBlocks", "AnswersToHerMotion", "Sounds"]
+entries = ["BombBlocks", "AnswersToSamusMotion", "Sounds"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "BombBlock", look = { picture = 0x340, flip = "None" }, reaction = "bomb" },
@@ -1499,7 +1499,7 @@ sounds = [{ sound = "Shatter", queue_limit = 5 }]
 # walking into a bomb block: it stops her
 id = "C-bomb-walk"
 source = "constructed"
-entries = ["BombBlocks", "AnswersToHerMotion"]
+entries = ["BombBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "BombBlock", look = { picture = 0x340, flip = "None" }, reaction = "bomb" },
@@ -1522,7 +1522,7 @@ sounds = []
 # a bomb block that is air to her lets her through when she walks in
 id = "C-bomb-air-walk"
 source = "constructed"
-entries = ["BombBlocks", "AnswersToHerMotion"]
+entries = ["BombBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "BombAir", look = { picture = 0x340, flip = "None" }, reaction = "bomb" },
@@ -1686,7 +1686,7 @@ sounds = []
 # she walks into a shot block: it stops her and nothing starts
 id = "C-shot-touch"
 source = "constructed"
-entries = ["ShotBlocks", "AnswersToHerMotion"]
+entries = ["ShotBlocks", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "ShotBlock", look = { picture = 0x350, flip = "None" }, reaction = "shot" },
@@ -1709,7 +1709,7 @@ sounds = []
 # dashing and screw attacking, she looks into a shot, a super missile and a power bomb block: each stops her and none starts
 id = "C-shot-touch-look"
 source = "constructed"
-entries = ["AnswersToHerMotion", "ShotBlocks", "SuperMissileBlocks", "PowerBombBlocks"]
+entries = ["AnswersToSamusMotion", "ShotBlocks", "SuperMissileBlocks", "PowerBombBlocks"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "ShotBlock", look = { picture = 0x350, flip = "None" }, reaction = "shot" },
@@ -1743,7 +1743,7 @@ sounds = []
 # every place held: a shot, a super missile and a power bomb block still stop her
 id = "C-shot-touch-full"
 source = "constructed"
-entries = ["AnswersToHerMotion", "FullPlacesLetHerThrough"]
+entries = ["AnswersToSamusMotion", "FullPlacesLetSamusThrough"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "ShotBlock", look = { picture = 0x350, flip = "None" }, reaction = "shot" },
@@ -2185,7 +2185,7 @@ sounds = []
 # a block marked Nothing, met as a crumble block, lets her through and holds a place until the run
 id = "C-nothing-touch"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "AnswersToHerMotion", "Places"]
+entries = ["BlocksMarkedNothing", "AnswersToSamusMotion", "Places"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x3C0, flip = "None" }, mark = "Nothing", met_as = "Crumble" },
@@ -2214,7 +2214,7 @@ sounds = []
 # one met as a bomb block, touched from the side, lets her through and holds a place
 id = "C-nothing-bomb-touch"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
+entries = ["BlocksMarkedNothing", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "BombBlock", look = { picture = 0x3C0, flip = "None" }, mark = "Nothing", met_as = "Bomb" },
@@ -2243,7 +2243,7 @@ sounds = []
 # one met as a shot block stops her by its body and takes no place
 id = "C-nothing-shot-touch"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
+entries = ["BlocksMarkedNothing", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "ShotBlock", look = { picture = 0x3C0, flip = "None" }, mark = "Nothing", met_as = "Shot" },
@@ -2622,7 +2622,7 @@ sounds = []
 # a block and reacting air marked Inert: she meets each by its body, a beam and a bomb's blast take no place, and the crumble she lands on takes 39
 id = "C-inert"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "AnswersToHerMotion"]
+entries = ["BlocksMarkedNothing", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "BombBlock", look = { picture = 0x3C0, flip = "None" }, mark = "Inert" },
@@ -2860,7 +2860,7 @@ sounds = []
 # cells marked Other, another part's: her touch of a block and of reacting air is answered Other, and the block reached by the grapple and by a beam changes nothing and takes no place; her centre inside reacting air marked Other whose mark doesn't hold a place when she is inside it holds none, and her top edge inside one whose mark does holds one until the run; the crumble she lands on takes 38
 id = "C-other"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "AnswersToHerMotion", "Places"]
+entries = ["BlocksMarkedNothing", "AnswersToSamusMotion", "Places"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "ShotBlock", look = { picture = 0x3B0, flip = "None" }, mark = "Other" },
@@ -2898,7 +2898,7 @@ sounds = []
 # a station's access: a block marked Other met as crumble blocks; a bomb's and a power bomb's blast on it each hold a place until the run, a beam holds none, her touch is answered Other, and the crumble she lands on takes 37
 id = "C-other-blast"
 source = "constructed"
-entries = ["BlocksMarkedNothing", "Places", "AnswersToHerMotion"]
+entries = ["BlocksMarkedNothing", "Places", "AnswersToSamusMotion"]
 [vector.before]
 cells = [
   { at = [4, 7], kind = "TouchBlock", look = { picture = 0x3B2, flip = "None" }, mark = "Other", met_as = "Crumble" },
@@ -2982,7 +2982,7 @@ answers = ["Solid"]
 written = []
 sounds = []
 
-# Adjusted vectors: at least one per Parameter entry, and one for FullPlacesLetHerThrough at an
+# Adjusted vectors: at least one per Parameter entry, and one for FullPlacesLetSamusThrough at an
 # adjusted row, each run with a row of the rules changed (`rules`),
 # so a model that holds the reference rows fixed gets its outcome wrong. Each is worked from the
 # spec's arms at the adjusted row; the reference rows' outcome is given for contrast.
@@ -2995,7 +2995,7 @@ sounds = []
 #   C-bomb-by-bomb).
 # - C-adj-shot-touch (ShotBlocks, a shot block broken by any touch): walking into one breaks it
 #   (the reference: C-shot-touch, it stops her and nothing starts).
-# - C-adj-shot-touch-full (ShotBlocks with FullPlacesLetHerThrough, the same row with every
+# - C-adj-shot-touch-full (ShotBlocks with FullPlacesLetSamusThrough, the same row with every
 #   place taken): she walks through it and nothing starts (the reference: C-shot-touch-full, it
 #   stops her).
 # - C-adj-super-by-missile (SuperMissileBlocks, a missile breaks one as a super missile does): a
@@ -3126,7 +3126,7 @@ sounds = []
 # shot blocks break to any touch, with every place taken: she walks through one and it doesn't start
 id = "C-adj-shot-touch-full"
 source = "constructed"
-entries = ["ShotBlocks", "FullPlacesLetHerThrough"]
+entries = ["ShotBlocks", "FullPlacesLetSamusThrough"]
 rules = { shot = { touch = { when = "Any", start = { script = "broken", from = "First", change = "Plain" } } } }
 [vector.before]
 cells = [
@@ -3764,7 +3764,7 @@ frames = [
 [[vector]]
 id = "C-meets-air-kinds"
 source = "constructed"
-entries = ["WhatHerMotionMeets"]
+entries = ["WhatSamusMotionMeets"]
 room = { width = 6, height = 1, cells = [
   { at = [1, 0], kind = "BombAir", reaction = "bomb" },
   { at = [2, 0], kind = "PlainAir", number = 255 },
@@ -3785,7 +3785,7 @@ asks = [
 [[vector]]
 id = "C-meets-solid-kinds"
 source = "constructed"
-entries = ["WhatHerMotionMeets"]
+entries = ["WhatSamusMotionMeets"]
 room = { width = 5, height = 1, cells = [
   { at = [0, 0], kind = "GrappleBlock", number = 7 },
   { at = [1, 0], kind = "ShotBlock", reaction = "shot" },
@@ -3805,7 +3805,7 @@ asks = [
 [[vector]]
 id = "C-meets-answered"
 source = "constructed"
-entries = ["WhatHerMotionMeets"]
+entries = ["WhatSamusMotionMeets"]
 room = { width = 3, height = 1, cells = [
   { at = [0, 0], kind = "BombBlock", reaction = "bomb" },
   { at = [1, 0], kind = "TouchBlock", reaction = "crumble" },
@@ -3823,7 +3823,7 @@ asks = [
 [[vector]]
 id = "C-door-leads"
 source = "constructed"
-entries = ["DoorCells", "WhatHerMotionMeets"]
+entries = ["DoorCells", "WhatSamusMotionMeets"]
 room = { width = 1, height = 2, doors = ["Nowhere", { ToAnotherRoom = 1 }], cells = [
   { at = [0, 0], kind = "Door", door = 1 },
   { at = [0, 1], kind = "Door", door = 1, flag = "Set" },
@@ -3873,7 +3873,7 @@ asks = [
 [[vector]]
 id = "C-slope-stepped"
 source = "constructed"
-entries = ["SlopeCells", "WhatHerMotionMeets"]
+entries = ["SlopeCells", "WhatSamusMotionMeets"]
 room = { width = 1, height = 1, slopes = { step = { square = ["Open", "Open", "Open", "Solid"] } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "step", flip = "None", spare = "Set" },
 ] }
@@ -3953,7 +3953,7 @@ asks = [
 [[vector]]
 id = "C-stand-in-across"
 source = "constructed"
-entries = ["StandIns", "WhatHerMotionMeets"]
+entries = ["StandIns", "WhatSamusMotionMeets"]
 room = { width = 4, height = 2, cells = [
   { at = [0, 0], kind = "TouchBlock", reaction = "crumble-wide" },
   { at = [2, 0], kind = "StandInAcross", reach = -2 },

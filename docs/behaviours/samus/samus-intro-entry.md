@@ -42,9 +42,9 @@ and its fraction.
 | --- | --- | --- |
 | Her supplies | Inventory counts and capacities, in whole units: the energy capacity, and a count and a capacity each of missiles, super missiles, power bombs and reserve energy | weapons, run-progress, output |
 | Her settings | The options' settings the file carries, moonwalk among them, in the options' own type | samus-movement (moonwalk), output |
-| Her control map | A pad button per action as the file binds it, the same type as the file's map: Shoot, Jump, Run, Cancel, Select, Aim down and Aim up. The four directions keep their own buttons. | weapons (the shoot button), IntroLendsHerEquipment, output |
-| The player's control map | The map in use when the first lend arrived, kept for the return, the same type as the file's map | IntroLendsHerEquipment |
-| Whether Samus exists | Waiting, holding the file's whole energy, or created | SamusEntersTheIntro, IntroLendsHerEquipment |
+| Her control map | A pad button per action as the file binds it, the same type as the file's map: Shoot, Jump, Run, Cancel, Select, Aim down and Aim up. The four directions keep their own buttons. | weapons (the shoot button), IntroLendsSamusEquipment, output |
+| The player's control map | The map in use when the first lend arrived, kept for the return, the same type as the file's map | IntroLendsSamusEquipment |
+| Whether Samus exists | Waiting, holding the file's whole energy, or created | SamusEntersTheIntro, IntroLendsSamusEquipment |
 
 Cells: quantities, domain types and readers.
 
@@ -119,13 +119,13 @@ none of those values.
   zero fractions, standing still and facing the screen, with no item selected and cached
   radii zero, the same at every creation. Her energy is the held energy, the one field that
   differs between creations. This is the only way she is created, and the lend comes
-  on the intro's first frame. Samus is created. IntroLendsHerEquipment then applies the lend
+  on the intro's first frame. Samus is created. IntroLendsSamusEquipment then applies the lend
   [R-opening-setup, C-opening-loan, C-lend-amounts].
 - A frame or cut with neither input → keep her State, and report no creation
   [R-opening-finished, R-page-one-wait, C-hidden-actor].
 - checked: oracle (R cases); constructed (C cases).
 
-### IntroLendsHerEquipment
+### IntroLendsSamusEquipment
 
 - kind: mechanic.
 - summary: the played scenes use the lent missiles and the default controls, and the player's
@@ -165,14 +165,14 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
 - [src/intro_entry/entry.rs](../../../crates/clean/player/src/intro_entry/entry.rs)
   - `SamusEntersTheIntro`
 - [src/intro_entry/lending.rs](../../../crates/clean/player/src/intro_entry/lending.rs)
-  - `IntroLendsHerEquipment`
+  - `IntroLendsSamusEquipment`
 - [src/intro_entry.rs](../../../crates/clean/player/src/intro_entry.rs)
-  - `IntroLendsHerEquipment` (`IntroEntryState::receive`)
+  - `IntroLendsSamusEquipment` (`IntroEntryState::receive`)
   - `SamusEntersTheIntro` (`IntroEntryState::receive`)
 - [src/intro_entry/rules.rs](../../../crates/clean/player/src/intro_entry/rules.rs)
-  - `IntroLendsHerEquipment` (`IntroEntryRules::default_map`)
+  - `IntroLendsSamusEquipment` (`IntroEntryRules::default_map`)
 - [clean/player/src/intro_entry/state.rs](../../../crates/clean/player/src/intro_entry/state.rs)
   - `SamusEntersTheIntro` (`Creation::CENTRE`, `Creation::FACING`, `Creation::RADIUS`,
     `Creation::SELECTION`)
 - [clean/types/src/save_files.rs](../../../crates/clean/types/src/save_files.rs)
-  - `IntroLendsHerEquipment` (`default_controls`)
+  - `IntroLendsSamusEquipment` (`default_controls`)

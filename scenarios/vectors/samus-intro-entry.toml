@@ -46,7 +46,7 @@ after = { energy = 99, energy_capacity = 99, missiles = 0, missile_capacity = 0,
 
 [[vector]]
 id = "R-opening-setup"
-entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+entries = ["SamusEntersTheIntro", "IntroLendsSamusEquipment"]
 source = "recorded"
 row = "any-intro-0568"
 cut = 1
@@ -77,7 +77,7 @@ after = { actor_started = "Created", missiles = 900, missile_capacity = 900, moo
 
 [[vector]]
 id = "C-opening-loan"
-entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+entries = ["SamusEntersTheIntro", "IntroLendsSamusEquipment"]
 source = "constructed"
 event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
@@ -94,7 +94,7 @@ after = { actor_started = "Created", missiles = 899, missile_capacity = 900, cre
 
 [[vector]]
 id = "R-return"
-entries = ["IntroLendsHerEquipment"]
+entries = ["IntroLendsSamusEquipment"]
 source = "recorded"
 row = "any-fly-to-ceres"
 cut = 0
@@ -105,7 +105,7 @@ after = { actor_started = "Created", energy_capacity = 99, missiles = 0, missile
 
 [[vector]]
 id = "C-return"
-entries = ["IntroLendsHerEquipment"]
+entries = ["IntroLendsSamusEquipment"]
 source = "constructed"
 event = "return"
 input = { missiles = 0, missile_capacity = 0, map = "players" }
@@ -114,7 +114,7 @@ after = { actor_started = "Created", energy_capacity = 299, missiles = 0, missil
 
 [[vector]]
 id = "C-loan-and-return"
-entries = ["IntroLendsHerEquipment"]
+entries = ["IntroLendsSamusEquipment"]
 source = "constructed"
 continues = "C-opening-loan"
 event = "return"
@@ -123,7 +123,7 @@ after = { actor_started = "Created", energy_capacity = 199, missiles = 0, missil
 
 [[vector]]
 id = "C-lend-amounts"
-entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+entries = ["SamusEntersTheIntro", "IntroLendsSamusEquipment"]
 source = "constructed"
 event = "lend"
 input = { missiles = 12, missile_capacity = 34, map = "default" }
@@ -132,7 +132,7 @@ after = { actor_started = "Created", missiles = 12, missile_capacity = 34, bindi
 
 [[vector]]
 id = "C-lend-again"
-entries = ["IntroLendsHerEquipment"]
+entries = ["IntroLendsSamusEquipment"]
 source = "constructed"
 event = "lend"
 input = { missiles = 900, missile_capacity = 900, map = "default" }
@@ -141,7 +141,7 @@ after = { actor_started = "Created", energy_capacity = 99, missiles = 900, missi
 
 [[vector]]
 id = "C-return-amounts"
-entries = ["IntroLendsHerEquipment"]
+entries = ["IntroLendsSamusEquipment"]
 source = "constructed"
 event = "return"
 input = { missiles = 5, missile_capacity = 40, map = "players" }
@@ -150,7 +150,7 @@ after = { actor_started = "Created", missiles = 5, missile_capacity = 40, bindin
 
 [[vector]]
 id = "A-default-map"
-entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+entries = ["SamusEntersTheIntro", "IntroLendsSamusEquipment"]
 source = "constructed"
 rules = { default_map = ["A", "X", "Y", "B", "R", "Select", "L"] }
 event = "lend"
@@ -160,7 +160,7 @@ after = { actor_started = "Created", missiles = 900, missile_capacity = 900, bin
 
 [[vector]]
 id = "A-default-map-player-default"
-entries = ["SamusEntersTheIntro", "IntroLendsHerEquipment"]
+entries = ["SamusEntersTheIntro", "IntroLendsSamusEquipment"]
 source = "constructed"
 rules = { default_map = ["L", "R", "Select", "A", "B", "X", "Y"] }
 event = "lend"

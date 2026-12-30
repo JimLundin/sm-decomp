@@ -284,7 +284,7 @@ palette 4 colour 4).
 | Arriving | `$82:E3C0` (placing, `n` 0), `$82:E4A9`..`$82:E524` (`n` 1, the track queued; the original's contents: `$82:E4AA`..`$82:E4E0` and the library background), `$82:E526` (the wait), `$82:E52B` (the visor), `$82:E53C` (the PLM handler) |
 | WhereSheLands | `$82:E3C5`..`$82:E3E2` (placing), `$82:E547`..`$82:E55F` (the snap), `$82:E6A2`..`$82:E6E8` (stepping clear; the bottom row's branch is unfinished: `CMP #$00E0` falls through) |
 | Landing | `$82:E540`..`$82:E564`, `$82:E659` (`$87:8064`), `$82:E664` (`$80:8EF4`, `$82:E0D5`), `$82:E6A2` (`$90:F084`, the liquid) |
-| SheKeepsHerMotion | the records (nothing in the passage writes her pose or speeds) |
+| SamusKeepsMotion | the records (nothing in the passage writes her pose or speeds) |
 | WhatRuns | `$A0:8EB6`/`$A0:8FD4`/`$A0:884D` in `$82:E1CA`, `$82:E29E`, `$82:E2E0` (not on the finishing call), `$82:E737` (with `$86:8104`, `$87:8064`); `$87:8064` in `$82:E659`; `$84:85B4` at `$82:E53C`; the timer drawn `$82:E292` after every function while `0943` ≠ 0 (so not after `$E4A9`'s first frame of work, which the routine's second ends) and `$82:E267` at game state Ah, skipped with the CRE bit |
 
 ## Findings behind the spec's choices
@@ -411,7 +411,7 @@ Real content no vector may carry, loaded by the importer in the integrator's har
 | H1 | every passage, its first `Squaring` frame of work | the doorway's arrival from the World records | Squaring, SettingOff |
 | H2 | every passage, its `Brightening` frames | the new room's colours as the room's loading set them | Brightening |
 | H3 | every passage, its first frame of work | the HUD's colour groups and the rooms' CRE flags | TheFades |
-| H4 | every frame of every passage | her pose, speeds and momentum | SheKeepsHerMotion |
+| H4 | every frame of every passage | her pose, speeds and momentum | SamusKeepsMotion |
 
 **Recorded cases** behind the vectors (positions and colours moved to invented ones):
 

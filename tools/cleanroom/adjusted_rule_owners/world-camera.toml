@@ -1,10 +1,10 @@
 # Ownership follows the Parameter declarations in docs/behaviours/world/world-camera.md.
 # Keys are the vector adapter's top-level rule subtrees.
 [owners]
-# FollowingHer declares the extra distance; its downstream consumers are not owners.
-extra = ["FollowingHer"]
-# LeadingHer declares the right and left lead distances.
-ahead = ["LeadingHer"]
+# FollowingSamus declares the extra distance; its downstream consumers are not owners.
+extra = ["FollowingSamus"]
+# LeadingSamus declares the right and left lead distances.
+ahead = ["LeadingSamus"]
 # ClosedScreens declares the push distance.
 push = ["ClosedScreens"]
 # ShortScreens declares the margin.
