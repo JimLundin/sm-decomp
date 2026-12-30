@@ -436,6 +436,14 @@ fn population_failure(cut: u64) -> Outcome {
 }
 
 #[cfg(test)]
+const fn placed_wait(phase: actors::vent::VentPhase) -> Option<actors::vent::FirstPuffWait> {
+    match phase {
+        actors::vent::VentPhase::Placed(wait) => Some(wait),
+        actors::vent::VentPhase::AwaitingFirstPuff(_) | actors::vent::VentPhase::Playing(_) => None,
+    }
+}
+
+#[cfg(test)]
 fn check_placement(
     sources: &Sources,
     before: &FrameRecord,
@@ -463,9 +471,9 @@ fn check_placement(
     check_mounted(installed, &native_slots, &placement, &vents)?;
     for (slot, vent) in (2..).zip(vents) {
         let _ = shared_random::advance_random(&mut random);
-        let actors::vent::VentPhase::Placed(wait) = vent.phase else {
-            panic!("shaft vent slot {slot} has already run");
-        };
+        let placed = placed_wait(vent.phase);
+        assert_ne!(placed, None, "shaft vent slot {slot} has already run");
+        let wait = placed.expect("a placed vent");
         assert_eq!(
             u16::from(wait.runs()),
             1_u16.saturating_add(random.number.0 % 32),
