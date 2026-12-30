@@ -368,9 +368,8 @@ impl State {
                 sinks,
             },
         })?;
-        sinks.display.receive((), || -> Result<(), Fault> {
-            warning_drawing::publish(&mut room_video.video, output.station.warning.as_ref())?;
-            self.prepare_affine(room_video, &output.station, content)
+        sinks.display.receive((), || {
+            self.prepare_station(room_video, &output.station, content)
         })?;
         if passing.timing.is_publishing() {
             Self::published(room_video, content, sinks.display, output)
@@ -392,6 +391,16 @@ impl State {
             serviced_vram,
             ..output
         })
+    }
+
+    fn prepare_station(
+        &self,
+        room_video: &mut RoomVideo,
+        station: &station::Report,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        warning_drawing::publish(&mut room_video.video, station.warning.as_ref())?;
+        self.prepare_affine(room_video, station, content)
     }
 
     fn prepare_affine(

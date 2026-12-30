@@ -51,10 +51,11 @@ fn error_contains(error: &str, expected: &str) -> Result<(), String> {
 fn checks_each_case_once_and_in_order() {
     let ids = ["first", "second", "third"];
     let mut checked = Vec::new();
-    let count = super::check_cases(ids.into_iter().map(|id| {
-        checked.push(id);
-        super::case_result(id, &[])
-    }));
+    let count = super::check_cases(
+        ids.into_iter()
+            .inspect(|&id| checked.push(id))
+            .map(|id| super::case_result(id, &[])),
+    );
     assert_eq!(count, Ok(3));
     assert_eq!(checked, ids);
 }

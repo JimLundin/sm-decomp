@@ -4,6 +4,7 @@ use super::rows::RowLocation;
 use super::{colours, seed_controller};
 use crate::replay::landing_site;
 use game::production::RoomSnapshot;
+use game::state::video::Oam;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -13,10 +14,7 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let carried = landing_site::oam(&seed).unwrap();
-    run.edit_room(|RoomSnapshot { video: room, .. }| {
-        room.video.batch.stage_oam(&carried);
-        room.video.memory.show_oam(carried);
-    });
+    run.edit_room(|snapshot| carry_oam(snapshot, &carried));
     let mut cursor = super::RoomTurnCursor::new(seed, controller);
     for cut in 1..=222 {
         let current = rows.record(cut).unwrap();
@@ -33,6 +31,11 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
         }
         cursor.finish(turn.current);
     }
+}
+
+fn carry_oam(RoomSnapshot { video: room, .. }: &mut RoomSnapshot, carried: &Oam) {
+    room.video.batch.stage_oam(carried);
+    room.video.memory.show_oam(*carried);
 }
 
 fn assert_room_palette(

@@ -438,25 +438,16 @@ fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
     let expected = defeat_after_warning(run.view().unwrap().progress.clone(), &ready, &active);
     check_dormant_countdown(&run, &ready, &active, &next);
     let ready_controller = super::seed_controller(&ready).unwrap();
-    let mut before_passage = None;
+    let mut watch = EscapeWatch {
+        row,
+        expected,
+        before_passage: None,
+    };
     let result = run
         .witness_through(
             &mut rows,
             Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
-            |played, cut, _| {
-                assert_eq!(
-                    played.view()?.progress,
-                    &expected,
-                    "{row} {cut} carried MainBoss"
-                );
-                before_passage = check_escape_clock(
-                    played.view()?.state.hud.countdown,
-                    cut,
-                    row,
-                    before_passage,
-                );
-                Ok(())
-            },
+            |played, cut, _| watch.carried(played, cut),
         )
         .unwrap();
     let restored_turns = end.strict_sub(ready_cut);
@@ -465,6 +456,30 @@ fn carry_warning_defeat(fixture: &RoomFixture, row: &str, end: u64) {
     diagnostic(&format!(
         "COUNTDOWN row={row} start={COUNTDOWN_START_CUT} restored_turns={restored_turns}"
     ));
+}
+
+struct EscapeWatch<'row> {
+    row: &'row str,
+    expected: session::progress::Progress,
+    before_passage: Option<::hud::BegunCountdown>,
+}
+
+impl EscapeWatch<'_> {
+    fn carried(&mut self, played: &super::Run<'_>, cut: u64) -> Result<(), super::Outcome> {
+        let row = self.row;
+        assert_eq!(
+            played.view()?.progress,
+            &self.expected,
+            "{row} {cut} carried MainBoss"
+        );
+        self.before_passage = check_escape_clock(
+            played.view()?.state.hud.countdown,
+            cut,
+            row,
+            self.before_passage,
+        );
+        Ok(())
+    }
 }
 
 fn held_native_defeat(
@@ -1890,23 +1905,28 @@ fn darkening_applies_only_reported_actor_turns() {
     ]);
 }
 
+fn joined(
+    cue: sound::CueId,
+    queue: sound::SoundGroup,
+    allowance: sound::CueAllowance,
+    waiting: u8,
+) -> sound::EffectOfferResult {
+    sound::EffectOfferResult {
+        cue,
+        occasion: sound::EffectOccasion::Usual,
+        queue,
+        allowance,
+        waiting: sound::SoundsWaiting::new(waiting).unwrap(),
+        permission: sound::OfferPermission::Enabled,
+        result: sound::EffectDisposition::Joined,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn room_offers_keep_actor_landing_warning_and_drawing_order() {
-    use sound::{
-        CueAllowance, CueId, EffectDisposition, EffectOccasion, EffectOfferResult, OfferPermission,
-        SoundGroup, SoundsWaiting,
-    };
+    use sound::{CueAllowance, CueId, SoundGroup};
 
-    let joined = |cue, queue, allowance, waiting| EffectOfferResult {
-        cue,
-        occasion: EffectOccasion::Usual,
-        queue,
-        allowance,
-        waiting: SoundsWaiting::new(waiting).unwrap(),
-        permission: OfferPermission::Enabled,
-        result: EffectDisposition::Joined,
-    };
     let contact = |cue, waiting| joined(cue, SoundGroup::Contact, CueAllowance::Six, waiting);
     for (row, cut, offers) in [
         (

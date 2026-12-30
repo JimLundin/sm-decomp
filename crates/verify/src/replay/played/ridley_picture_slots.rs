@@ -1,4 +1,5 @@
 #[cfg(test)]
+use crate::replay::Outcome;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
 
@@ -89,17 +90,7 @@ fn ridley_body_and_door_take_the_native_slots() {
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST),
-            |current, cut, _| {
-                if is_drawn_cut(cut) {
-                    let video = &current.view().unwrap().video.video;
-                    pictures.push(CapturedPicture {
-                        cut,
-                        prepared: video.batch.oam,
-                        physical: video.memory.oam,
-                    });
-                }
-                Ok(())
-            },
+            |current, cut, _| capture_drawn(&mut pictures, current, cut),
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
@@ -109,6 +100,22 @@ fn ridley_body_and_door_take_the_native_slots() {
         .flat_map(|span| span_differences(&mut rows, span, &pictures))
         .collect();
     assert_eq!(wrong, Vec::<String>::new());
+}
+
+fn capture_drawn(
+    pictures: &mut Vec<CapturedPicture>,
+    current: &Run<'_>,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if is_drawn_cut(cut) {
+        let video = &current.view()?.video.video;
+        pictures.push(CapturedPicture {
+            cut,
+            prepared: video.batch.oam,
+            physical: video.memory.oam,
+        });
+    }
+    Ok(())
 }
 
 fn span_differences(
