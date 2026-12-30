@@ -95,6 +95,10 @@ jobs:
         id: proven
         if: github.event_name == 'push'
         run: uv run --project tools --locked ci-steps proven
+      # The Rust rules key reads the locked dependency graph offline.
+      - name: Fetch the locked Rust dependencies
+        if: github.event_name != 'schedule' && !inputs.nightly
+        run: cargo fetch --locked
       - name: Find the units without a recorded pass
         if: github.event_name != 'schedule' && !inputs.nightly
         id: verify
