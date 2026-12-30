@@ -1,7 +1,8 @@
 use super::{Fault, StandingFrame, standing_art, standing_frame};
 use crate::production::blackout::body::prepare;
-use crate::state::video::{NmiBatch, StandingStrips};
-use data::assets::samus::body::StandingStripId;
+use crate::state::video::{NmiBatch, Oam, StandingStrips};
+use data::assets::samus::body::{Standing, StandingStripId};
+use player::appearance::{BodyHalf, ElevatorArt, StandingPoseArt, StandingStepArt, Step};
 
 #[test]
 fn a_missing_upload_refuses_the_whole_picture_before_queuing_it() {
@@ -14,16 +15,45 @@ fn a_missing_upload_refuses_the_whole_picture_before_queuing_it() {
         },
         ..right
     };
-    let mut art = standing_art();
-    let missing = art.pictures.left.steps.get_mut(&left.step).unwrap();
-    missing.upper.first_strip = StandingStripId(99);
-    let mut batch = NmiBatch::default();
-    batch.oam.high[0] = u8::MAX;
+    let art = missing_left_upper(left.step);
+    let fresh = NmiBatch::default();
+    let mut high = fresh.oam.high;
+    high[0] = u8::MAX;
+    let mut batch = NmiBatch {
+        oam: Oam { high, ..fresh.oam },
+        ..fresh
+    };
     let before = batch.clone();
     assert_eq!(prepare(&mut batch, left, &art), Err(Fault::StandingPicture));
     assert_eq!(batch, before);
     prepare(&mut batch, right, &art).unwrap();
     assert_ne!(batch.standing_strips, StandingStrips::default());
+}
+
+fn missing_left_upper(step_id: Step) -> Standing {
+    let base = standing_art();
+    let step = base.pictures.left.steps.get(&step_id).cloned().unwrap();
+    let mut left_steps = base.pictures.left.steps.clone();
+    let _ = left_steps.insert(
+        step_id,
+        StandingStepArt {
+            upper: BodyHalf {
+                first_strip: StandingStripId(99),
+                ..step.upper
+            },
+            ..step
+        },
+    );
+    Standing {
+        pictures: ElevatorArt {
+            left: StandingPoseArt {
+                steps: left_steps,
+                ..base.pictures.left
+            },
+            right: base.pictures.right,
+        },
+        uploads: base.uploads,
+    }
 }
 
 #[test]

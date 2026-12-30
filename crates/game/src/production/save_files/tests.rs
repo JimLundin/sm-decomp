@@ -17,7 +17,7 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
         active: Some(Slot::First),
         ..power_on(&format, &BatteryImage::zeroed())
     };
-    let mut run = format.decode(&EncodedRun::zeroed());
+    let decoded = format.decode(&EncodedRun::zeroed());
     let write = |files: &mut SaveFilesState, snapshot: &RunSnapshot| {
         let _ = advance(
             files,
@@ -34,15 +34,31 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
         )?;
         Ok(())
     };
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
     let before = state.clone();
     assert_eq!(
-        write(&mut state, &run),
+        write(
+            &mut state,
+            &shooting_with(&decoded, ControllerButton::Start)
+        ),
         Err(Fault::Unencodable(Unencodable(ControllerButton::Start)))
     );
     assert_eq!(state, before);
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
-    assert_eq!(write(&mut state, &run), Ok(()));
+    assert_eq!(
+        write(&mut state, &shooting_with(&decoded, ControllerButton::X)),
+        Ok(())
+    );
+}
+
+fn shooting_with(run: &RunSnapshot, button: ControllerButton) -> RunSnapshot {
+    let mut controls = run.profile.controls;
+    controls[Control::Shoot] = Binding::Button(button);
+    RunSnapshot {
+        profile: PlayerProfile {
+            controls,
+            ..run.profile.clone()
+        },
+        ..run.clone()
+    }
 }
 
 fn inspected_files(format: &Format) -> SaveFilesState {

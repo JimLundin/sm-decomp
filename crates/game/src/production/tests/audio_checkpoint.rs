@@ -6,16 +6,32 @@ use sound::{
 };
 
 fn music_history(pitch: u8) -> State {
-    let mut state = fixtures::transport();
-    state.song.tracks.first_mut().expect("a music track").pitch = MusicalPitch::new(pitch).unwrap();
-    state
+    let base = fixtures::transport();
+    let mut tracks = base.song.tracks;
+    let first = tracks.first().cloned().expect("a music track");
+    tracks[0] = sound::TrackState {
+        pitch: MusicalPitch::new(pitch).unwrap(),
+        ..first
+    };
+    State {
+        song: sound::SongState {
+            tracks,
+            ..base.song
+        },
+        ..base
+    }
 }
 
 fn effect_history(pitch: u8) -> State {
     let cue = CueId::Beam;
     let request = Request::Cue(cue);
-    let mut sender = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    sender.request_lines[SoundGroup::Action] = request;
+    let fresh = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    let mut request_lines = fresh.request_lines;
+    request_lines[SoundGroup::Action] = request;
+    let sender = SenderCheckpoint {
+        request_lines,
+        ..fresh
+    };
     fixtures::transport_with_action(sender, Some(EffectPitch::new(pitch).unwrap()))
 }
 
@@ -151,10 +167,22 @@ fn restore_refuses_effect_pitch_above_maximum() {
 
 #[test]
 fn audio_admits_the_appended_cue_with_its_checked_clip() {
-    let mut state = fixtures::transport();
-    state.sender.senders[SoundGroup::Ambient].progress =
-        sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
-    state.sender.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
+    let base = fixtures::transport();
+    let mut senders = base.sender.senders;
+    senders[SoundGroup::Ambient] = sound::SenderState {
+        progress: sound::SenderProgress::AwaitCue(CueId::ShaftExplosion),
+        ..senders[SoundGroup::Ambient].clone()
+    };
+    let mut request_lines = base.sender.request_lines;
+    request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
+    let state = State {
+        sender: SenderCheckpoint {
+            senders,
+            request_lines,
+            ..base.sender
+        },
+        ..base
+    };
     assert_eq!(
         fixtures::admit_audio(state.clone(), fixtures::audio_content()).err(),
         Some(AdmissionFault::Audio(
