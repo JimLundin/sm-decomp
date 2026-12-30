@@ -41,13 +41,18 @@ struct Matrix {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ZoomCase {
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
+    source: Source,
     id: String,
     input: u16,
     expect: ZoomResult,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Source {
+    Constructed,
+    Recorded,
 }
 
 #[derive(Deserialize)]
@@ -99,8 +104,20 @@ impl TransformCase {
 }
 
 impl ZoomCase {
+    fn check_provenance(&self) {
+        let id = &self.id;
+        assert_ne!(self.entries.len(), 0, "{id} cites its spec entries");
+        let source = if id.starts_with("C-") {
+            Source::Constructed
+        } else {
+            Source::Recorded
+        };
+        assert_eq!(self.source, source, "{id} source");
+    }
+
     fn check(&self) -> Result<(), String> {
         let id = &self.id;
+        self.check_provenance();
         let checked =
             || PlaneZoom::new(self.input).ok_or_else(|| format!("{id} invalid input zoom"));
         match self.expect {
