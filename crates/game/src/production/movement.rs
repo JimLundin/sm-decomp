@@ -54,11 +54,16 @@ fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), Production
     }
 }
 
+pub(super) struct MovementPlace<'turn, W> {
+    pub inputs: &'turn MovementInputs,
+    pub world: &'turn W,
+}
+
 pub(super) fn advance_scoped<W: types::World>(
     samus: &mut player::movement::Samus,
-    (content, rules): (&MovementContent, &player::movement::MovementRules),
-    inputs: &MovementInputs,
-    world: &W,
+    content: &MovementContent,
+    rules: &player::movement::MovementRules,
+    MovementPlace { inputs, world }: MovementPlace<'_, W>,
 ) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
 {
     let current_pose = samus.pose;
@@ -77,18 +82,28 @@ pub(super) fn advance_scoped<W: types::World>(
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     check_elevator(current_pose, inputs.elevator)?;
-    let value = step(samus, &inputs.frame(&heading), &mut body, (world, rules));
+    let value = step(
+        samus,
+        &inputs.frame(&heading),
+        &mut body,
+        StepWorld { world, rules },
+    );
     if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
     }
     Ok(value)
 }
 
+struct StepWorld<'turn, W> {
+    world: &'turn W,
+    rules: &'turn player::movement::MovementRules,
+}
+
 fn step<W: types::World>(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
-    (world, rules): (&W, &player::movement::MovementRules),
+    StepWorld { world, rules }: StepWorld<'_, W>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
         admitted, body, world, rules,

@@ -1130,9 +1130,12 @@ impl<'a> FrameWork<'a> {
             )),
             None => movement::advance_scoped(
                 state,
-                (content, &self.rules.movement),
-                &frame.inputs,
-                &frame.world.room(),
+                content,
+                &self.rules.movement,
+                movement::MovementPlace {
+                    inputs: &frame.inputs,
+                    world: &frame.world.room(),
+                },
             )?
             .map_err(ProductionFault::Movement),
         }
