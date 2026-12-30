@@ -3,6 +3,7 @@ use player::appearance::SpinTurn;
 use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use tilemap::{MotionRefusal, RoomWorld};
 use types::weapons::FiringDirection;
 use types::{Buttons, Item, Parity, Radius, Set};
 
@@ -54,13 +55,15 @@ fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), Production
     }
 }
 
-pub(super) fn advance_scoped<W: types::World>(
+pub(super) fn advance_scoped(
     samus: &mut player::movement::Samus,
     (content, rules): (&MovementContent, &player::movement::MovementRules),
     inputs: &MovementInputs,
-    world: &W,
-) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
-{
+    world: &RoomWorld<'_>,
+) -> Result<
+    Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>>,
+    ProductionFault,
+> {
     let current_pose = samus.pose;
     let initial = content
         .pose(current_pose)
@@ -84,12 +87,12 @@ pub(super) fn advance_scoped<W: types::World>(
     Ok(value)
 }
 
-fn step<W: types::World>(
+fn step(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
-    (world, rules): (&W, &player::movement::MovementRules),
-) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
+    (world, rules): (&RoomWorld<'_>, &player::movement::MovementRules),
+) -> Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
         admitted, body, world, rules,
     ))?;
