@@ -1,5 +1,5 @@
 use super::{Pools, SHOTS, TRAIL_CODE, TrailSource};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::projectile::{ExhaustFrame, IntroMissile, Offset};
 use data::spritemap::SpriteAttributes;
@@ -15,7 +15,7 @@ const EXHAUST_FRAME_LIMIT: usize = 32;
 
 pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let read = Reader::new(rom, "intro missile damage");
-    let damage = Damage::try_from(read.word(Place::new(SHOTS, MISSILE_DESCRIPTOR))?)
+    let damage = Damage::try_from(read.word(RomAddress::new(SHOTS, MISSILE_DESCRIPTOR))?)
         .map_err(|_| read.refused(Why::Range))?;
     let mut pool = Pools::default();
     let flight_reader = read.record("intro missile flight");
@@ -37,7 +37,7 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
         Err(impact_reader.refused(Why::Layout))
     }?;
     let exhaust_reader = impact_reader.record("intro missile exhaust");
-    if exhaust_reader.word(Place::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
+    if exhaust_reader.word(RomAddress::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
         Err(exhaust_reader.refused(Why::Layout))
     } else {
         Ok(IntroMissile {
@@ -63,7 +63,10 @@ fn exhaust(read: Reader<'_>) -> Result<Vec<ExhaustFrame>, Refused> {
 }
 
 fn exhaust_frame(read: Reader<'_>, index: usize) -> Result<Option<ExhaustFrame>, Refused> {
-    let pointer = read.advance(Place::new(TRAIL_CODE, EXHAUST), index.saturating_mul(4))?;
+    let pointer = read.advance(
+        RomAddress::new(TRAIL_CODE, EXHAUST),
+        index.saturating_mul(4),
+    )?;
     match NonZeroU16::new(read.word(pointer)?) {
         None => Ok(None),
         Some(hold) if hold.get() > i16::MAX.unsigned_abs() => Err(read.refused(Why::Layout)),

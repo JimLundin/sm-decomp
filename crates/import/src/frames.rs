@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use data::assets::samus::{SpriteId, SpriteSheet};
 use data::spritemap::Spritemap;
 use std::num::NonZeroU16;
@@ -6,17 +6,17 @@ use types::program::Frames;
 
 pub struct FinishedSheet {
     pub sheet: SpriteSheet,
-    pub places: Vec<Place>,
+    pub places: Vec<RomAddress>,
 }
 
 #[derive(Default)]
 pub struct SheetBuilder {
-    places: Vec<Place>,
+    places: Vec<RomAddress>,
     sheet: SpriteSheet,
 }
 
 impl SheetBuilder {
-    pub fn picture(&mut self, read: Reader<'_>, at: Place) -> Result<SpriteId, Refused> {
+    pub fn picture(&mut self, read: Reader<'_>, at: RomAddress) -> Result<SpriteId, Refused> {
         let existing = self.places.iter().position(|&place| place == at);
         let append_index = self.places.len();
         let index = existing.unwrap_or(append_index);
@@ -41,7 +41,7 @@ impl SheetBuilder {
         }
     }
 
-    pub fn drawing(&mut self, read: Reader<'_>, at: Place) -> Result<SpriteId, Refused> {
+    pub fn drawing(&mut self, read: Reader<'_>, at: RomAddress) -> Result<SpriteId, Refused> {
         let id = self.picture(read, at)?;
         self.get(id)
             .filter(|map| (1..=128).contains(&map.entries.len()))
@@ -52,7 +52,7 @@ impl SheetBuilder {
 
 pub struct Frame {
     pub hold: u16,
-    pub picture: Place,
+    pub picture: RomAddress,
 }
 
 pub enum Entry {
@@ -61,7 +61,7 @@ pub enum Entry {
 }
 
 pub struct FrameList {
-    at: Place,
+    at: RomAddress,
     stride: usize,
     art_bank: u8,
 }
@@ -79,7 +79,7 @@ impl Frame {
 
 impl FrameList {
     #[must_use]
-    pub const fn new(at: Place, extra_bytes: usize, art_bank: u8) -> Self {
+    pub const fn new(at: RomAddress, extra_bytes: usize, art_bank: u8) -> Self {
         Self {
             at,
             stride: 4usize.saturating_add(extra_bytes),
@@ -88,7 +88,7 @@ impl FrameList {
     }
 
     #[must_use]
-    pub const fn place(&self) -> Place {
+    pub const fn place(&self) -> RomAddress {
         self.at
     }
 
@@ -128,7 +128,7 @@ impl FrameList {
         self.at = read.advance(self.at, self.stride)?;
         Ok(Frame {
             hold,
-            picture: Place::new(self.art_bank, pointer),
+            picture: RomAddress::new(self.art_bank, pointer),
         })
     }
 }

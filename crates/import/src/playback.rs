@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use core::num::NonZeroU16;
 use data::assets::playback::{PadHold, ScenePad};
@@ -50,7 +50,7 @@ fn timeline_hold(
     walking_left_at: Option<u16>,
     entry: u16,
 ) -> Result<PadHold, Refused> {
-    let at = Place {
+    let at = RomAddress {
         bank: 0x91,
         offset: start.wrapping_add(entry.wrapping_mul(6)),
     };
@@ -62,7 +62,7 @@ fn timeline_hold(
     read_hold(read, at, stop)
 }
 
-fn read_hold(read: Reader, at: Place, stop: Stop) -> Result<PadHold, Refused> {
+fn read_hold(read: Reader, at: RomAddress, stop: Stop) -> Result<PadHold, Refused> {
     let bytes = read.array(at)?;
     let [d0, d1, h0, h1, p0, p1] = bytes;
     let turns = NonZeroU16::new(u16::from_le_bytes([d0, d1]))

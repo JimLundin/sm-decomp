@@ -1,5 +1,5 @@
 use super::{
-    BANK, Lorom, PUFF_FIGURES, Place, Reader, Rules, VentFacing, Why, picture_start, visible,
+    BANK, Lorom, PUFF_FIGURES, Reader, RomAddress, Rules, VentFacing, Why, picture_start, visible,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image};
 use types::program::Frames;
@@ -7,7 +7,7 @@ use types::program::Frames;
 #[test]
 fn a_visible_vent_row_cannot_select_another_facings_art() {
     let start = 0xf04d;
-    let at = Place::new(BANK, start);
+    let at = RomAddress::new(BANK, start);
     let figure = picture_start(VentFacing::Up);
     let words: Vec<u16> = [
         0xf11d,

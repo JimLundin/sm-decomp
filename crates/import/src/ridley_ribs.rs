@@ -1,5 +1,5 @@
 use crate::art::Depth;
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::art::Tile;
 use data::assets::ridley_ribs::{Art, STRIP_TILES};
@@ -8,7 +8,7 @@ const RIBS_CLOSED: [u16; 2] = [0x9840, 0x9a40];
 const RIBS_PARTLY_OPEN: [u16; 2] = [0xb800, 0xb900];
 const RIBS_WIDE: [u16; 2] = [0xb840, 0xb940];
 
-const TABLE: Place = Place::new(0xa6, 0xda71);
+const TABLE: RomAddress = RomAddress::new(0xa6, 0xda71);
 
 const ENTRY_BYTES: usize = 6;
 const TABLE_BYTES: usize = 4 * ENTRY_BYTES + 2;
@@ -49,10 +49,14 @@ fn strips(
 }
 
 fn strip(read: Reader<'_>, offset: u16) -> Result<[Tile; STRIP_TILES], Refused> {
-    read.sheet(Place::new(RIBS_TILE_BANK, offset), Depth::Four, STRIP_TILES)?
-        .as_slice()
-        .try_into()
-        .map_err(|_| read.refused(Why::Layout))
+    read.sheet(
+        RomAddress::new(RIBS_TILE_BANK, offset),
+        Depth::Four,
+        STRIP_TILES,
+    )?
+    .as_slice()
+    .try_into()
+    .map_err(|_| read.refused(Why::Layout))
 }
 
 #[cfg(test)]

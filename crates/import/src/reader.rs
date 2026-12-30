@@ -6,7 +6,7 @@ use data::spritemap::Spritemap;
 
 pub use crate::art::Depth;
 
-pub use crate::rom::RomAddress as Place;
+pub use crate::rom::RomAddress;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refused {
@@ -74,11 +74,11 @@ impl<'a> Reader<'a> {
         Refused::new(self.record, why)
     }
 
-    pub fn word(self, at: Place) -> Result<u16, Refused> {
+    pub fn word(self, at: RomAddress) -> Result<u16, Refused> {
         Ok(u16::from_le_bytes(self.array(at)?))
     }
 
-    pub fn words(self, at: Place, count: usize) -> Result<Vec<u16>, Refused> {
+    pub fn words(self, at: RomAddress, count: usize) -> Result<Vec<u16>, Refused> {
         Ok(self
             .records(at, count)?
             .iter()
@@ -87,24 +87,24 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
-    pub fn word_array<const N: usize>(self, at: Place) -> Result<[u16; N], Refused> {
+    pub fn word_array<const N: usize>(self, at: RomAddress) -> Result<[u16; N], Refused> {
         crate::art::words(self.bytes(at, N.saturating_mul(2))?)
             .ok_or_else(|| self.refused(Why::Outside))
     }
 
-    pub fn array<const N: usize>(self, at: Place) -> Result<[u8; N], Refused> {
+    pub fn array<const N: usize>(self, at: RomAddress) -> Result<[u8; N], Refused> {
         self.tail(at)?
             .first_chunk()
             .copied()
             .ok_or_else(|| self.refused(Why::Outside))
     }
 
-    pub fn byte(self, at: Place) -> Result<u8, Refused> {
+    pub fn byte(self, at: RomAddress) -> Result<u8, Refused> {
         let [byte] = self.array(at)?;
         Ok(byte)
     }
 
-    pub fn bytes(self, at: Place, count: usize) -> Result<&'a [u8], Refused> {
+    pub fn bytes(self, at: RomAddress, count: usize) -> Result<&'a [u8], Refused> {
         self.rom
             .read(at, count)
             .map_err(|error| self.address_fault(error))
@@ -112,18 +112,18 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn records<const N: usize>(
         self,
-        at: Place,
+        at: RomAddress,
         count: usize,
     ) -> Result<&'a [[u8; N]], Refused> {
         complete_records(self.bytes(at, count.saturating_mul(N))?)
             .ok_or_else(|| self.refused(Why::Layout))
     }
 
-    pub fn advance(self, at: Place, count: usize) -> Result<Place, Refused> {
+    pub fn advance(self, at: RomAddress, count: usize) -> Result<RomAddress, Refused> {
         at.advance(count).ok_or_else(|| self.refused(Why::Outside))
     }
 
-    pub fn operand(self, at: Place, opcode: u8) -> Result<u16, Refused> {
+    pub fn operand(self, at: RomAddress, opcode: u8) -> Result<u16, Refused> {
         if self.bytes(at, 1)? == [opcode] {
             self.word(self.advance(at, 1)?)
         } else {
@@ -131,16 +131,16 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub fn colours<const N: usize>(self, at: Place) -> Result<[Colour; N], Refused> {
+    pub fn colours<const N: usize>(self, at: RomAddress) -> Result<[Colour; N], Refused> {
         crate::art::colours(self.bytes(at, N.saturating_mul(2))?)
             .ok_or_else(|| self.refused(Why::Range))
     }
 
-    pub fn palette(self, at: Place) -> Result<RowColours, Refused> {
+    pub fn palette(self, at: RomAddress) -> Result<RowColours, Refused> {
         self.colours(at).map(RowColours)
     }
 
-    pub fn cells(self, at: Place, count: usize) -> Result<Vec<Cell>, Refused> {
+    pub fn cells(self, at: RomAddress, count: usize) -> Result<Vec<Cell>, Refused> {
         Ok(self
             .words(at, count)?
             .into_iter()
@@ -148,25 +148,25 @@ impl<'a> Reader<'a> {
             .collect())
     }
 
-    pub fn sheet(self, at: Place, depth: Depth, tiles: usize) -> Result<TileSheet, Refused> {
+    pub fn sheet(self, at: RomAddress, depth: Depth, tiles: usize) -> Result<TileSheet, Refused> {
         let bytes = self.bytes(at, tiles.saturating_mul(depth.tile_bytes()))?;
         crate::art::sheet(bytes, depth).ok_or_else(|| self.refused(Why::Layout))
     }
 
-    pub fn spritemap(self, at: Place) -> Result<Spritemap, Refused> {
+    pub fn spritemap(self, at: RomAddress) -> Result<Spritemap, Refused> {
         let count = usize::from(self.word(at)?);
         let first = self.advance(at, 2)?;
         let entries = self.records::<ENTRY_BYTES>(first, count)?;
         Ok(spritemap::decode(entries))
     }
 
-    pub fn decompressed(self, at: Place) -> Result<Vec<u8>, Refused> {
+    pub fn decompressed(self, at: RomAddress) -> Result<Vec<u8>, Refused> {
         Ok(decompress(self.tail(at)?)
             .map_err(|_| self.refused(Why::Compressed))?
             .bytes)
     }
 
-    pub(crate) fn tail(self, at: Place) -> Result<&'a [u8], Refused> {
+    pub(crate) fn tail(self, at: RomAddress) -> Result<&'a [u8], Refused> {
         self.rom.from(at).map_err(|error| self.address_fault(error))
     }
 

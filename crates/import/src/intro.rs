@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use core::num::Wrapping;
 use data::assets::intro::{GridSize, Palette, Scene};
@@ -163,8 +163,8 @@ fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
     let read = Reader::new(rom, "intro");
     let object = |name, bank, object, list| {
         let record_reader = read.record(name);
-        let header = record_reader.advance(Place::new(SPRITES, object), LIST_AT)?;
-        let start = Place::new(bank, record_reader.word(header)?);
+        let header = record_reader.advance(RomAddress::new(SPRITES, object), LIST_AT)?;
+        let start = RomAddress::new(bank, record_reader.word(header)?);
         script(record_reader, start, list)
     };
     let one = object("intro page one", TEXT, PAGE_ONE, List::Text)?;
@@ -175,12 +175,13 @@ fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
     let six = object("intro page six", TEXT, PAGE_SIX, List::Text)?;
     let eyes_blinking = object("intro eyes blinking", TEXT, EYES, List::Text)?;
     let staring = read.record("intro eyes staring");
-    let eyes_staring = script(staring, Place::new(TEXT, EYES_STARING), List::Text)?;
+    let eyes_staring = script(staring, RomAddress::new(TEXT, EYES_STARING), List::Text)?;
     let baby = object("intro baby", SPRITES, BABY, List::Sprite)?;
     let delivery = object("intro delivery", SPRITES, DELIVERY, List::Sprite)?;
     let caret_steady = object("intro caret steady", SPRITES, CARET, List::Sprite)?;
     let blinking = read.record("intro caret blinking");
-    let caret_blinking = script(blinking, Place::new(SPRITES, CARET_BLINKING), List::Sprite)?;
+    let blink_start = RomAddress::new(SPRITES, CARET_BLINKING);
+    let caret_blinking = script(blinking, blink_start, List::Sprite)?;
     Ok(Lists {
         one,
         two,
@@ -284,17 +285,17 @@ struct SceneArt {
 
 fn scene_art(rom: Lorom<'_>) -> Result<SceneArt, Refused> {
     let read = Reader::new(rom, "intro full palette");
-    let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
+    let full = Palette(read.colours(RomAddress::new(TEXT, FULL_COLOURS))?);
     let caret_colours = (FIRST_CARET_COLOUR..=u8::MAX)
         .zip(
             read.record("intro caret colours")
-                .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
+                .colours::<CARET_COLOUR_COUNT>(RomAddress::new(TEXT, CARET_COLOURS))?,
         )
         .map(|(index, colour)| IndexedColour { index, colour })
         .collect();
     let caret = read.record("intro caret figure");
     let caret_figure = caret
-        .spritemap(Place::new(TEXT, CARET_PICTURE))?
+        .spritemap(RomAddress::new(TEXT, CARET_PICTURE))?
         .figure()
         .ok_or_else(|| caret.refused(Why::Layout))?;
     Ok(SceneArt {
@@ -347,7 +348,7 @@ fn dissolve_set(dissolve: Dissolve) -> DissolveSets {
 
 #[derive(Clone, Copy)]
 struct RoomSource {
-    start: Place,
+    start: RomAddress,
     grid: GridSize,
     stored_rows: u16,
 }
@@ -358,7 +359,7 @@ pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refu
         fight: load(
             "intro fight room",
             RoomSource {
-                start: Place::new(TEXT, 0xbec3),
+                start: RomAddress::new(TEXT, 0xbec3),
                 grid: GridSize {
                     columns: 16,
                     rows: 16,
@@ -369,7 +370,7 @@ pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refu
         discovery: load(
             "intro discovery room",
             RoomSource {
-                start: Place::new(TEXT, 0xc083),
+                start: RomAddress::new(TEXT, 0xc083),
                 grid: GridSize {
                     columns: 32,
                     rows: 16,
@@ -393,7 +394,11 @@ fn stored_room(
     room(record, source.grid, cells)
 }
 
-fn room_block(read: Reader<'_>, start: Place, index: usize) -> Result<data::level::Block, Refused> {
+fn room_block(
+    read: Reader<'_>,
+    start: RomAddress,
+    index: usize,
+) -> Result<data::level::Block, Refused> {
     read.word(read.advance(start, index.saturating_mul(2))?)
         .map(|word| data::level::Block::new(word, 0))
 }
@@ -453,8 +458,8 @@ enum Progress {
 
 struct ScriptWalk {
     list: List,
-    start: Place,
-    here: Place,
+    start: RomAddress,
+    here: RomAddress,
     steps: Vec<Step<IntroPictures>>,
     after: Vec<AfterStep>,
     control: ScriptControl,
@@ -553,7 +558,7 @@ impl ScriptWalk {
     }
 }
 
-fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Refused> {
+fn script(read: Reader<'_>, start: RomAddress, list: List) -> Result<ImportedList, Refused> {
     let mut walk = ScriptWalk {
         list,
         start,
@@ -589,7 +594,7 @@ impl ScriptControl {
             .ok_or_else(|| read.refused(Why::Layout))
     }
 
-    fn set_count(&mut self, read: Reader<'_>, here: Place) -> Result<(), Refused> {
+    fn set_count(&mut self, read: Reader<'_>, here: RomAddress) -> Result<(), Refused> {
         let times = Times::new(read.word(read.advance(here, 2)?)?)
             .ok_or_else(|| read.refused(Why::Range))?;
         match self.count {
@@ -607,7 +612,7 @@ impl ScriptControl {
     fn step(
         &mut self,
         read: Reader<'_>,
-        here: Place,
+        here: RomAddress,
         Instruction { list, opcode }: Instruction,
     ) -> Result<DecodedStep, Refused> {
         match list {
@@ -619,7 +624,7 @@ impl ScriptControl {
     fn text_step(
         &self,
         read: Reader<'_>,
-        here: Place,
+        here: RomAddress,
         opcode: u16,
     ) -> Result<DecodedStep, Refused> {
         match opcode {
@@ -641,7 +646,7 @@ impl ScriptControl {
     fn sprite_step(
         &mut self,
         read: Reader<'_>,
-        here: Place,
+        here: RomAddress,
         opcode: u16,
     ) -> Result<DecodedStep, Refused> {
         match opcode {
@@ -654,12 +659,12 @@ impl ScriptControl {
         }
     }
 
-    fn goto(&self, read: Reader<'_>, here: Place) -> Result<DecodedStep, Refused> {
+    fn goto(&self, read: Reader<'_>, here: RomAddress) -> Result<DecodedStep, Refused> {
         let to = self.index_of(read, read.word(read.advance(here, 2)?)?)?;
         Ok(DecodedStep::emit(Step::Goto(to), 4))
     }
 
-    fn countdown(&mut self, read: Reader<'_>, here: Place) -> Result<DecodedStep, Refused> {
+    fn countdown(&mut self, read: Reader<'_>, here: RomAddress) -> Result<DecodedStep, Refused> {
         let target = read.word(read.advance(here, 2)?)?;
         let times = match self.count.take() {
             Some(LoopCount { set_at, times }) if set_at < target => Ok(times),
@@ -690,9 +695,9 @@ fn is_repeated_show(steps: &[Step<IntroPictures>], at: usize, step: &Step<IntroP
         .any(is_show))
 }
 
-fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
+fn text_drawing(read: Reader<'_>, step: RomAddress) -> Result<Shows, Refused> {
     let [column, row] = read.word(read.advance(step, 2)?)?.to_le_bytes();
-    let drawing = Place::new(TEXT, read.word(read.advance(step, 4)?)?);
+    let drawing = RomAddress::new(TEXT, read.word(read.advance(step, 4)?)?);
     match read.word(drawing)? {
         DRAW_NOTHING => Ok(Shows::Nothing),
         DRAW_LETTER => Ok(Shows::Text(Letter {
@@ -719,7 +724,7 @@ fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
     }
 }
 
-fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
+fn sprite_picture(read: Reader<'_>, step: RomAddress) -> Result<Shows, Refused> {
     let pointer = read.word(read.advance(step, 2)?)?;
     if pointer == NO_SPRITE {
         Ok(Shows::Nothing)

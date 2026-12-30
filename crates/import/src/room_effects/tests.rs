@@ -1,5 +1,5 @@
 use super::{
-    DELETE, Lorom, Place, Reader, SMOKE, SPRITEMAP_BANK, SheetBuilder, Why, finite_clip,
+    DELETE, Lorom, Reader, RomAddress, SMOKE, SPRITEMAP_BANK, SheetBuilder, Why, finite_clip,
     shaft_burst,
 };
 use crate::rom::{TestPatch, blank_image, patched_image, test_offset};
@@ -25,7 +25,7 @@ fn authenticated_release_supplies_both_effects() {
 
 #[test]
 fn finite_clip_preserves_pictures_and_rejects_extra_control() {
-    let map = Place::new(SPRITEMAP_BANK, 0x8000);
+    let map = RomAddress::new(SPRITEMAP_BANK, 0x8000);
     let clip_start = test_offset(SMOKE);
     let image = blank_image(
         crate::rom::Rom::SIZE,

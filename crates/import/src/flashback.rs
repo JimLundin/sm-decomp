@@ -1,5 +1,5 @@
 use crate::frames::{Entry, FrameList, SheetBuilder};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::flashback::Scene;
 use data::assets::samus::{SpriteId, SpriteSheet};
@@ -47,7 +47,7 @@ const BEGIN_MOVING: u16 = 0xb8c5;
 
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "flashback boss palette");
-    let normal_palette = read.palette(Place::new(ART_BANK, NORMAL_BOSS))?;
+    let normal_palette = read.palette(RomAddress::new(ART_BANK, NORMAL_BOSS))?;
     let brain = brain_clip(read)?;
     let DecodedClip {
         program: ring,
@@ -183,7 +183,7 @@ impl ClipWalk {
             motion: commands,
         } = source;
         Self {
-            list: FrameList::new(Place::new(PROGRAM_BANK, span.start), 0, ART_BANK),
+            list: FrameList::new(RomAddress::new(PROGRAM_BANK, span.start), 0, ART_BANK),
             motion: match commands {
                 MotionCommands::Fixed => ClipMotion::Fixed(RepeatTarget {
                     destination: span.start,
@@ -232,7 +232,11 @@ impl ClipWalk {
         })
     }
 
-    fn begin_moving(&mut self, read: Reader<'_>, at: Place) -> Result<Option<ShownFrame>, Refused> {
+    fn begin_moving(
+        &mut self,
+        read: Reader<'_>,
+        at: RomAddress,
+    ) -> Result<Option<ShownFrame>, Refused> {
         let next = match (&self.motion, self.shown) {
             (ClipMotion::Forming, 1..) => read.advance(at, 2),
             _ => Err(read.refused(Why::Layout)),
@@ -249,7 +253,7 @@ impl ClipWalk {
 fn clip_image(
     read: Reader<'_>,
     sheet: &mut SheetBuilder,
-    picture: Place,
+    picture: RomAddress,
     prior: usize,
 ) -> Result<Option<ClipImage>, Refused> {
     if picture.offset == 0 && prior > 0 {

@@ -1,5 +1,5 @@
 use crate::frames::{FrameList, SheetBuilder};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::discovery::Scene;
 use scenes::discovery::{
@@ -166,11 +166,11 @@ struct SceneReader<'a> {
 
 impl SceneReader<'_> {
     fn value(&self, at: u16) -> Result<u16, Refused> {
-        self.read.word(Place::new(LIST_BANK, at))
+        self.read.word(RomAddress::new(LIST_BANK, at))
     }
 
     fn picture(&mut self, at: u16) -> Result<DrawingRef, Refused> {
-        let address = Place::new(ART_BANK, self.value(at)?);
+        let address = RomAddress::new(ART_BANK, self.value(at)?);
         let data::assets::samus::SpriteId(id) = self.drawings.drawing(self.read, address)?;
         Ok(DrawingRef(id))
     }
@@ -181,7 +181,7 @@ impl SceneReader<'_> {
     }
 
     const fn frame_list(at: u16) -> FrameList {
-        FrameList::new(Place::new(LIST_BANK, at), 0, ART_BANK)
+        FrameList::new(RomAddress::new(LIST_BANK, at), 0, ART_BANK)
     }
 
     fn read_frame(&mut self, list: &mut FrameList) -> Result<Frame, Refused> {

@@ -1,8 +1,8 @@
 use super::{
-    Clip, ClipEnding, ClipFrame, ClipId, ClipPlaces, Content, FiringDirection, Frame, Imported,
-    Lorom, Muzzle, MuzzleAim, Offset, POSE_DEFINITIONS, Pair, Place, PowerBeam, Radius, Reader,
-    Refused, TrailAppearance, TrailAppearanceId, TrailOffsets, Why, import, map, muzzle_aim,
-    validate,
+    Clip, ClipEnding, ClipFrame, ClipPlaces, Content, FiringDirection, Frame, Imported, Lorom,
+    Muzzle, MuzzleAim, Offset, POSE_DEFINITIONS, Pair, PowerBeam, PowerClipId, PowerTrailId,
+    Radius, Reader, Refused, RomAddress, TrailAppearance, TrailOffsets, Why, import, map,
+    muzzle_aim, validate,
 };
 use crate::rom::{Rom, blank_image};
 use data::assets::samus::SpriteId;
@@ -57,7 +57,7 @@ const WIRE_HEADINGS: [WireHeading; 10] = [
 ];
 
 fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
-    Reader::new(rom, "projectile proof").word(Place::new(bank, at))
+    Reader::new(rom, "projectile proof").word(RomAddress::new(bank, at))
 }
 
 fn advance(at: u16, offset: u16) -> Option<u16> {
@@ -241,7 +241,7 @@ fn check_invented_heading(
     let power = &imported.content.power;
     assert_eq!(
         imported.places.clips.get(index).map(|clip| clip.id),
-        Some(ClipId::Flight(heading))
+        Some(PowerClipId::Flight(heading))
     );
     let clip = &power.flight[heading];
     let frame = clip.frames.first().copied().unwrap();
@@ -500,7 +500,7 @@ fn check_flight_refusals(content: &Content) -> Content {
     );
     let unknown_trail = Frame {
         picture: SpriteId(0),
-        trail_appearance: TrailAppearanceId(u16::MAX),
+        trail_appearance: PowerTrailId(u16::MAX),
         ..frame
     };
     assert_eq!(
@@ -512,7 +512,7 @@ fn check_flight_refusals(content: &Content) -> Content {
         content,
         first_end,
         Frame {
-            trail_appearance: TrailAppearanceId(0),
+            trail_appearance: PowerTrailId(0),
             ..unknown_trail
         },
     )
@@ -621,8 +621,8 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
     for places in &imported.places.clips {
         let clip = power.clip(places.id);
         let expected_start = match places.id {
-            ClipId::Impact => source_word(rom, 0x93, 0x867b).unwrap(),
-            ClipId::Flight(heading) => source_word(
+            PowerClipId::Impact => source_word(rom, 0x93, 0x867b).unwrap(),
+            PowerClipId::Flight(heading) => source_word(
                 rom,
                 0x93,
                 advance(descriptor, wire_offset(heading).checked_add(2).unwrap()).unwrap(),
@@ -635,9 +635,9 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         );
         assert_eq!(clip.frames.len(), places.frames.len(), "frame coverage");
         for (&frame, &pointer) in clip.frames.iter().zip(&places.frames) {
-            let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
+            let source = rom.read(RomAddress::new(0x93, pointer), 8).unwrap();
             check_frame_bytes(imported, places.id, frame, source);
-            let TrailAppearanceId(appearance) = frame.trail_appearance;
+            let PowerTrailId(appearance) = frame.trail_appearance;
             let trail = power.trails.get(usize::from(appearance));
             check_trail(rom, trail.copied().unwrap(), places.id);
         }
@@ -645,7 +645,7 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
     }
 }
 
-fn check_frame_bytes(imported: &Imported, id: ClipId, frame: Frame, source: &[u8]) {
+fn check_frame_bytes(imported: &Imported, id: PowerClipId, frame: Frame, source: &[u8]) {
     let SpriteId(sprite) = frame.picture;
     let picture = imported
         .places
@@ -660,8 +660,8 @@ fn check_frame_bytes(imported: &Imported, id: ClipId, frame: Frame, source: &[u8
     }
     .bytes();
     let observed = match id {
-        ClipId::Impact => 6,
-        ClipId::Flight(_) => 8,
+        PowerClipId::Impact => 6,
+        PowerClipId::Flight(_) => 8,
     };
     assert!(
         source.get(..observed).eq(&rebuilt.get(..observed)),
@@ -669,15 +669,15 @@ fn check_frame_bytes(imported: &Imported, id: ClipId, frame: Frame, source: &[u8
     );
 }
 
-fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
+fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: PowerClipId) {
     match id {
-        ClipId::Impact => assert_eq!(trail, TrailAppearance::Inactive, "impact appearance"),
-        ClipId::Flight(heading) => {
+        PowerClipId::Impact => assert_eq!(trail, TrailAppearance::Inactive, "impact appearance"),
+        PowerClipId::Flight(heading) => {
             let table = source_word(rom, 0x9b, 0xa4b3).unwrap();
 
             let pointer =
                 source_word(rom, 0x9b, advance(table, wire_offset(heading)).unwrap()).unwrap();
-            let bytes = rom.read(Place::new(0x9b, pointer), 4).unwrap();
+            let bytes = rom.read(RomAddress::new(0x9b, pointer), 4).unwrap();
             let &[left_x, left_y, right_x, right_y]: &[u8; 4] = bytes.try_into().unwrap();
             let expected = TrailAppearance::PowerBeam(TrailOffsets {
                 left: Offset {
@@ -797,7 +797,7 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
         assert_eq!(count, picture.entries.len(), "picture coverage");
         let source = rom
             .read(
-                Place::new(0x93, advance(pointer, 2).unwrap()),
+                RomAddress::new(0x93, advance(pointer, 2).unwrap()),
                 count.checked_mul(5).unwrap(),
             )
             .unwrap();

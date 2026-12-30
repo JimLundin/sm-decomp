@@ -1,9 +1,9 @@
 use super::{Depth, sheet};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::{Lorom, TestPatch, blank_image};
 use data::assets::art::ROW_COLOURS;
 
-const START: Place = Place::new(0, 0x8000);
+const START: RomAddress = RomAddress::new(0, 0x8000);
 
 #[test]
 fn a_model_palette_refuses_a_colour_word_wider_than_15_bits() {

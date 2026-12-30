@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::replay::compare::Observation;
-use import::reader::{Place, Reader};
+use import::reader::{Reader, RomAddress};
 
 pub(crate) struct CartridgePages {
     pub(crate) station: [Observation; 3],
@@ -17,14 +17,14 @@ fn part(bytes: &[u8], span: std::ops::Range<usize>) -> &[u8] {
 
 impl CartridgePages {
     pub(crate) fn read(read: Reader<'_>) -> Self {
-        let decompress = |bank, address| read.decompressed(Place::new(bank, address)).unwrap();
+        let decompress = |bank, address| read.decompressed(RomAddress::new(bank, address)).unwrap();
         let field = |name: &str, bytes| Observation {
             field: name.into(),
             bytes,
         };
         let maps = decompress(0x96, 0xfe69);
         let page_input = part(&maps, 0x600..0xc00);
-        let outside = read.byte(Place::new(0x8b, 0xc1b8)).unwrap();
+        let outside = read.byte(RomAddress::new(0x8b, 0xc1b8)).unwrap();
         let station = page_input
             .iter()
             .copied()
@@ -33,7 +33,7 @@ impl CartridgePages {
             .collect();
         let pixels = decompress(0x95, 0xa82f);
         let shared_pixels = part(&pixels, 0..0x4000);
-        let common = read.bytes(Place::new(0x9a, 0xd200), 0x1a00).unwrap();
+        let common = read.bytes(RomAddress::new(0x9a, 0xd200), 0x1a00).unwrap();
         let space = decompress(0x96, 0xd10a);
         let sprites = [common, part(&space, 0x1a00..0x4000)].concat();
         let flat = decompress(0x97, 0x8adb);

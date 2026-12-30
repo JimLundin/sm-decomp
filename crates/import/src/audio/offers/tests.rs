@@ -1,5 +1,5 @@
 use super::{
-    EffectBankRow, EffectOffer, EnumMap, Lorom, Place, Reader, Refused, Why, block_offer,
+    EffectBankRow, EffectOffer, EnumMap, Lorom, Reader, Refused, RomAddress, Why, block_offer,
     cue_for_native, cue_source, decode, discovery_offers, native_alias,
 };
 use crate::audio;
@@ -154,7 +154,7 @@ fn native_cue_codes_are_scoped_to_their_queue() {
     }
 }
 
-fn overwrite(image: &mut [u8], place: Place, replacement: &[u8]) {
+fn overwrite(image: &mut [u8], place: RomAddress, replacement: &[u8]) {
     let start = Lorom::new(image).file_offset(place).unwrap();
     let target = image
         .get_mut(start..start.strict_add(replacement.len()))
@@ -163,7 +163,7 @@ fn overwrite(image: &mut [u8], place: Place, replacement: &[u8]) {
 }
 
 struct Corruption {
-    place: Place,
+    place: RomAddress,
     replacement: Patch,
     cue: super::CueId,
     why: Why,
@@ -186,43 +186,43 @@ impl Patch {
 
 const CORRUPTIONS: [Corruption; 7] = [
     Corruption {
-        place: Place::new(0x90, 0xa41c),
+        place: RomAddress::new(0x90, 0xa41c),
         replacement: Patch::Byte(0x03),
         cue: Footstep,
         why: Why::Unknown,
     },
     Corruption {
-        place: Place::new(0x90, 0xb8df),
+        place: RomAddress::new(0x90, 0xb8df),
         replacement: Patch::Word(0xc291),
         cue: Beam,
         why: Why::Unknown,
     },
     Corruption {
-        place: Place::new(0x8b, 0xbb4e),
+        place: RomAddress::new(0x8b, 0xbb4e),
         replacement: Patch::Word(0x90cb),
         cue: DiscoveryCry,
         why: Why::Unknown,
     },
     Corruption {
-        place: Place::new(0x80, 0x90d2),
+        place: RomAddress::new(0x80, 0x90d2),
         replacement: Patch::Byte(2),
         cue: ShaftExplosion,
         why: Why::Range,
     },
     Corruption {
-        place: Place::new(0x82, 0x8405),
+        place: RomAddress::new(0x82, 0x8405),
         replacement: Patch::Word(0x90cb),
         cue: BackgroundSilence,
         why: Why::Layout,
     },
     Corruption {
-        place: Place::new(0x84, 0xcc22),
+        place: RomAddress::new(0x84, 0xcc22),
         replacement: Patch::Byte(0x06),
         cue: BlockCrumbles,
         why: Why::Unknown,
     },
     Corruption {
-        place: Place::new(0x90, 0xf45a),
+        place: RomAddress::new(0x90, 0xf45a),
         replacement: Patch::Word(0x9049),
         cue: PlainSpin,
         why: Why::Layout,
@@ -269,17 +269,17 @@ fn scene_and_block_import_use_the_same_named_occasions() {
         (0xcc35, 0x8c46, BlockBreaksOnContact, BombBlock),
         (0xcb71, 0x8c10, BlockCrumbles, SuperMissileBlock),
     ] {
-        let place = Place::new(0x84, at);
+        let place = RomAddress::new(0x84, at);
         assert_eq!(blocks.word(place), Ok(opcode));
         assert_eq!(
             block_offer(blocks, place, opcode),
             Ok(Some(EffectOffer::new(cue, occasion)))
         );
     }
-    overwrite(&mut image, Place::new(0x84, 0xcb73), &[0x06]);
+    overwrite(&mut image, RomAddress::new(0x84, 0xcb73), &[0x06]);
     let script = Reader::new(Lorom::new(&image), "block script");
     assert_eq!(
-        block_offer(script, Place::new(0x84, 0xcb71), 0x8c10),
+        block_offer(script, RomAddress::new(0x84, 0xcb71), 0x8c10),
         Err(script.refused(Why::Unknown))
     );
 }

@@ -2,12 +2,12 @@ use std::slice::from_ref;
 
 use super::{
     BODY_SHOT, ContactBoxOffsets, ContactFamily, FigureContactReactions, FigureShotReaction,
-    FigureTouchReaction, PLACED_SHOT, PLACED_TOUCH, PUFF, PUFF_SHOT, PUFF_TOUCH, Place, Reader,
-    Why,
+    FigureTouchReaction, PLACED_SHOT, PLACED_TOUCH, PUFF, PUFF_SHOT, PUFF_TOUCH, Reader,
+    RomAddress, Why,
 };
 use crate::rom::{Lorom, TestPatch, blank_image, patched_image};
 
-const AT: Place = Place::new(0x80, 0x8000);
+const AT: RomAddress = RomAddress::new(0x80, 0x8000);
 
 struct ContactRow {
     left: u16,
@@ -144,11 +144,11 @@ fn a_contact_list_cannot_finish_in_the_next_bank() {
     let row = [1, 0, 0, 0, 0, PLACED_TOUCH, PLACED_SHOT];
     let bytes = blank_image(
         0x1_0000,
-        &[TestPatch::words(Place::new(0x80, 0xfff4), &row)],
+        &[TestPatch::words(RomAddress::new(0x80, 0xfff4), &row)],
     );
     let read = Reader::new(Lorom::new(&bytes), "contact overflow");
     assert_eq!(
-        ContactFamily::default().boxes(read, Place::new(0x80, 0xfff4)),
+        ContactFamily::default().boxes(read, RomAddress::new(0x80, 0xfff4)),
         Err(read.refused(Why::Outside))
     );
 }
@@ -160,8 +160,8 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
     let bytes = blank_image(
         64,
         &[
-            TestPatch::words(Place::new(0x80, 0x8000), &part),
-            TestPatch::words(Place::new(0x80, 0x8020), &contact),
+            TestPatch::words(RomAddress::new(0x80, 0x8000), &part),
+            TestPatch::words(RomAddress::new(0x80, 0x8020), &contact),
         ],
     );
     let read = Reader::new(Lorom::new(&bytes), "placed");
@@ -178,7 +178,7 @@ fn check_recoloured_art(bytes: &[u8]) {
     let coloured = patched_image(bytes, &[TestPatch::bytes(16, &[1, 0, 255, 1, 255, 1, 2])]);
     let nonzero = Reader::new(Lorom::new(&coloured), "nonzero colour");
     let authored = nonzero
-        .spritemap(Place::new(0x80, 0x8010))
+        .spritemap(RomAddress::new(0x80, 0x8010))
         .unwrap()
         .figure()
         .unwrap();

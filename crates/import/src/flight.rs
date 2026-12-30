@@ -1,4 +1,4 @@
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
     Drift, Drifter, Keystroke, LabelPlace, LabelProgram, PlaneAngle, PlaneZoom, RushSpeed, Scene,
@@ -194,8 +194,8 @@ fn colours(pictures: &SpritePictures) -> SpriteColourRows {
 }
 
 fn load_map(reader: Reader<'_>, list: u16, offset: usize) -> Result<Spritemap, Refused> {
-    let pointer = reader.word(reader.advance(Place::new(CODE, list), offset)?)?;
-    let map = reader.spritemap(Place::new(LABEL, pointer))?;
+    let pointer = reader.word(reader.advance(RomAddress::new(CODE, list), offset)?)?;
+    let map = reader.spritemap(RomAddress::new(LABEL, pointer))?;
     if map.entries.is_empty() || map.entries.len() > 128 {
         Err(reader.refused(Why::Layout))
     } else {
@@ -237,7 +237,7 @@ fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
 }
 
 fn vortex(read: Reader<'_>) -> Result<VortexProgram, Refused> {
-    let first = Place::new(CODE, VORTEX_LIST);
+    let first = RomAddress::new(CODE, VORTEX_LIST);
     let second = read.advance(first, 4)?;
     let back = read.advance(second, 4)?;
     if read.word(back)? != GOTO || read.word(read.advance(back, 2)?)? != VORTEX_LIST {
@@ -273,7 +273,7 @@ enum LabelEnd {
 }
 
 struct LabelWalk {
-    at: Place,
+    at: RomAddress,
     steps: Vec<Step<types::program::clip::Clip<Keystroke>>>,
     end: LabelEnd,
 }
@@ -327,9 +327,9 @@ impl LabelWalk {
 
 fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
     let mut walk = LabelWalk {
-        at: Place::new(
+        at: RomAddress::new(
             LABEL,
-            read.word(read.advance(Place::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
+            read.word(read.advance(RomAddress::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
         ),
         steps: Vec::new(),
         end: LabelEnd::Reading,
@@ -341,7 +341,7 @@ fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
 }
 
 fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
-    let drawing_place = Place::new(LABEL, drawing);
+    let drawing_place = RomAddress::new(LABEL, drawing);
     match read.word(drawing_place)? {
         DRAW_NOTHING => Ok(Keystroke::Pause),
         DRAW_TILES => typed_letter(read, place, drawing_place),
@@ -349,7 +349,11 @@ fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Re
     }
 }
 
-fn typed_letter(read: Reader<'_>, place: u16, drawing_place: Place) -> Result<Keystroke, Refused> {
+fn typed_letter(
+    read: Reader<'_>,
+    place: u16,
+    drawing_place: RomAddress,
+) -> Result<Keystroke, Refused> {
     if read.word(read.advance(drawing_place, 2)?)? == 0x0101 {
         let letter = letter(read.word(read.advance(drawing_place, 4)?)?)
             .ok_or_else(|| read.refused(Why::Unknown))?;
@@ -367,7 +371,7 @@ fn typed_letter(read: Reader<'_>, place: u16, drawing_place: Place) -> Result<Ke
 }
 
 fn load(read: Reader<'_>, offset: u16) -> Result<u16, Refused> {
-    read.operand(Place::new(CODE, offset), LOAD)
+    read.operand(RomAddress::new(CODE, offset), LOAD)
 }
 
 fn angle(read: Reader<'_>, offset: u16) -> Result<PlaneAngle, Refused> {
@@ -383,7 +387,7 @@ fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {
 }
 
 fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
-    let place = Place::new(CODE, offset);
+    let place = RomAddress::new(CODE, offset);
     let code = read.array::<2>(place)?;
     let step = i32::from(read.word(read.advance(place, 2)?)?);
     match code {
@@ -394,7 +398,7 @@ fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
 }
 
 fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
-    let after = read.advance(Place::new(CODE, offset), WRAP_AT)?;
+    let after = read.advance(RomAddress::new(CODE, offset), WRAP_AT)?;
     match read.byte(after)? {
         MASK => masked_wrap(read, after),
         STORE => Ok(SpriteWrap::RunsOn),
@@ -402,7 +406,7 @@ fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
     }
 }
 
-fn masked_wrap(read: Reader<'_>, after: Place) -> Result<SpriteWrap, Refused> {
+fn masked_wrap(read: Reader<'_>, after: RomAddress) -> Result<SpriteWrap, Refused> {
     if read.word(read.advance(after, 1)?)? == WRAP_MASK {
         Ok(SpriteWrap::Wraps)
     } else {

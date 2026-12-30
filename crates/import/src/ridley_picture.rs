@@ -1,7 +1,7 @@
 mod programs;
 
 use crate::figure::{ContactFamily, PlacedFigure, actor_figure};
-use crate::reader::{Place, Reader, Refused, Why};
+use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use actors::bosses::ridley::art::{BodyPart, RidleyArt, TIP_LOOKS, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
@@ -85,8 +85,8 @@ fn body_pair(
         .find(|maps| maps.look == look)
         .ok_or_else(|| read.refused(Why::Unknown))?;
     Ok(BodyPair {
-        left: extended(read, Place::new(BANK, maps.left), 4, contacts)?,
-        right: extended(read, Place::new(BANK, maps.right), 4, contacts)?,
+        left: extended(read, RomAddress::new(BANK, maps.left), 4, contacts)?,
+        right: extended(read, RomAddress::new(BANK, maps.right), 4, contacts)?,
     })
 }
 
@@ -96,7 +96,7 @@ fn baby_figure(baby: Reader<'_>, look: BabyLook) -> Result<SpriteFigure, Refused
         .find(|map| map.look == look)
         .map(|map| map.offset)
         .ok_or_else(|| baby.refused(Why::Unknown))?;
-    let simple = baby.spritemap(Place::new(BANK, offset))?;
+    let simple = baby.spritemap(RomAddress::new(BANK, offset))?;
     if simple.entries.len() == 5 {
         simple.figure().ok_or_else(|| baby.refused(Why::Range))
     } else {
@@ -110,7 +110,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let pairs = EnumMap::try_from_fn(|look| body_pair(read, look, &mut contacts))?;
     let bodies = pairs.clone().map(|_, pair| pair.left);
     let right = pairs.map(|_, pair| pair.right);
-    let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
+    let front = extended(read, RomAddress::new(BANK, 0xead7), 1, &mut contacts)?;
     let baby = read.record("Ceres Ridley baby");
     let babies = EnumMap::try_from_fn(|look| baby_figure(baby, look))?;
     let ordinary = RidleyArt {
@@ -145,7 +145,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
 fn tail_link(read: Reader<'_>, offset: u16) -> Result<SpriteFigure, Refused> {
     simple(
         read.record("Ceres Ridley tail links"),
-        Place::new(BANK, offset),
+        RomAddress::new(BANK, offset),
         1,
     )
 }
@@ -163,7 +163,7 @@ fn tail_tips(read: Reader<'_>) -> Result<[SpriteFigure; TIP_LOOKS], Refused> {
 fn tail_tip(tip: Reader<'_>, look: usize) -> Result<SpriteFigure, Refused> {
     simple(
         tip,
-        pointer(tip, Place::new(BANK, TIPS), look.saturating_mul(2))?,
+        pointer(tip, RomAddress::new(BANK, TIPS), look.saturating_mul(2))?,
         1,
     )
 }
@@ -196,14 +196,14 @@ fn wing(
         wings_reader,
         pointer(
             wings_reader,
-            Place::new(BANK, WINGS),
+            RomAddress::new(BANK, WINGS),
             index.saturating_mul(2),
         )?,
         count,
     )
 }
 
-fn require_header_count(read: Reader<'_>, at: Place, expected: usize) -> Result<(), Refused> {
+fn require_header_count(read: Reader<'_>, at: RomAddress, expected: usize) -> Result<(), Refused> {
     if usize::from(read.word(at)?) == expected {
         Ok(())
     } else {
@@ -211,7 +211,7 @@ fn require_header_count(read: Reader<'_>, at: Place, expected: usize) -> Result<
     }
 }
 
-fn simple(read: Reader<'_>, at: Place, count: usize) -> Result<SpriteFigure, Refused> {
+fn simple(read: Reader<'_>, at: RomAddress, count: usize) -> Result<SpriteFigure, Refused> {
     require_header_count(read, at, count)?;
     actor_figure(read, &read.spritemap(at)?, Vec::new())
 }
@@ -225,7 +225,7 @@ fn maps<const N: usize>(
 
 fn extended(
     read: Reader<'_>,
-    at: Place,
+    at: RomAddress,
     count: usize,
     contacts: &mut ContactFamily,
 ) -> Result<Vec<BodyPart>, Refused> {
@@ -237,7 +237,7 @@ fn extended(
 
 fn body_part(
     read: Reader<'_>,
-    at: Place,
+    at: RomAddress,
     index: usize,
     contacts: &mut ContactFamily,
 ) -> Result<BodyPart, Refused> {
@@ -249,8 +249,8 @@ fn body_part(
     }
 }
 
-fn pointer(read: Reader<'_>, at: Place, offset: usize) -> Result<Place, Refused> {
-    Ok(Place::new(BANK, read.word(read.advance(at, offset)?)?))
+fn pointer(read: Reader<'_>, at: RomAddress, offset: usize) -> Result<RomAddress, Refused> {
+    Ok(RomAddress::new(BANK, read.word(read.advance(at, offset)?)?))
 }
 
 #[cfg(test)]
