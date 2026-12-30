@@ -60,7 +60,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
 
 fn check_physical_durations(
     source_region: CueLibrary<'_>,
-    resources: &mut Resources<'_, '_>,
+    resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let first = definition(SoundGroup::Contact, 1, 2);
@@ -85,7 +85,7 @@ fn check_physical_durations(
 
 fn check_cue_refusals(
     source_region: CueLibrary<'_>,
-    resources: &mut Resources<'_, '_>,
+    resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let duplicate = definition(SoundGroup::Contact, 2, 2);
@@ -104,7 +104,7 @@ fn check_cue_refusals(
 fn check_unsupported_effect(
     source: &[u8],
     source_region: CueLibrary<'_>,
-    resources: &mut Resources<'_, '_>,
+    resources: &mut Resources<'_>,
 ) {
     let first = definition(SoundGroup::Contact, 1, 2);
     let unsupported = patched_image(source, &[TestPatch::bytes(8, &[0xfc])]);

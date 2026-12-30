@@ -28,7 +28,7 @@ const VOICES: [VoiceId; 8] = [
 pub(super) fn decode(
     area: &Upload<'_>,
     track: u8,
-    resources: &mut Resources<'_, '_>,
+    resources: &mut Resources<'_>,
 ) -> Result<DecodedMusic, Refused> {
     let song = area.block(AREA_TRACKS)?;
     let tables = area.slice(ARTICULATION..ARTICULATION.saturating_add(24))?;
@@ -107,11 +107,11 @@ struct Tracks<'rom> {
     used: Vec<Range<usize>>,
 }
 
-impl<'rom> Tracks<'rom> {
+impl Tracks<'_> {
     fn track(
         &mut self,
         root: usize,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<TrackContent, Refused> {
         let mut calls = PhraseCalls {
             start: root,
@@ -133,7 +133,7 @@ impl<'rom> Tracks<'rom> {
         &mut self,
         start: usize,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<Vec<MusicEvent>, Refused> {
         let opening = PhraseRead {
             reader: Reader {
@@ -169,11 +169,11 @@ impl<'rom> Tracks<'rom> {
         }
     }
 
-    fn events_through(
+    fn events_through<'rom>(
         &mut self,
         from: PhraseRead<'rom>,
         mut calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<PhraseRead<'rom>, Refused> {
         let flow = core::iter::repeat(())
             .try_fold(from, |read, ()| self.read_one(read, &mut calls, resources));
@@ -183,11 +183,11 @@ impl<'rom> Tracks<'rom> {
         }
     }
 
-    fn read_one(
+    fn read_one<'rom>(
         &mut self,
         mut read: PhraseRead<'rom>,
         calls: &mut Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> ControlFlow<Result<PhraseRead<'rom>, Refused>, PhraseRead<'rom>> {
         match self.timed_event(&mut read, calls.as_deref_mut(), resources) {
             Ok(event) => read.extended(event).map_break(Ok),
@@ -197,9 +197,9 @@ impl<'rom> Tracks<'rom> {
 
     fn timed_event(
         &mut self,
-        read: &mut PhraseRead<'rom>,
+        read: &mut PhraseRead<'_>,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<MusicEvent, Refused> {
         let event = self.event(&mut read.reader, calls, resources)?;
         check_timing(read.events.last(), &event)?;
@@ -210,7 +210,7 @@ impl<'rom> Tracks<'rom> {
         &mut self,
         reader: &mut Reader<'_>,
         calls: Option<&mut PhraseCalls>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<MusicEvent, Refused> {
         let [opcode] = reader.take()?;
         match opcode {
@@ -251,7 +251,7 @@ impl<'rom> Tracks<'rom> {
         &mut self,
         opcode: u8,
         reader: &mut Reader<'_>,
-        resources: &mut Resources<'_, '_>,
+        resources: &mut Resources<'_>,
     ) -> Result<MusicEvent, Refused> {
         match opcode {
             0xe0 => {
