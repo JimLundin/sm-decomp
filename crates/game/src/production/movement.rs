@@ -47,6 +47,16 @@ impl MovementInputs {
     }
 }
 
+impl MovementInputs {
+    fn with_frame<Ran>(
+        self,
+        cannon_heading: impl Fn(Pose) -> Option<FiringDirection>,
+        run: impl FnOnce(&player::movement::MovementFrame<'_>) -> Ran,
+    ) -> Ran {
+        run(&self.frame(&cannon_heading))
+    }
+}
+
 fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), ProductionFault> {
     if elevator.is_moving() && pose.facing == types::Facing::Screen {
         Err(ProductionFault::Unsupported(Unsupported::ElevatorBody))
@@ -76,19 +86,23 @@ pub(super) fn advance_scoped(
             current_pose,
         )))?;
     let mut missing = None;
-    let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     check_elevator(current_pose, inputs.elevator)?;
-    let value = step(
-        samus,
-        &inputs.frame(&heading),
-        |pose| match content.radius(pose) {
-            Some(radius) => radius,
-            None => {
-                missing = Some(pose);
-                initial.radius
-            }
+    let value = inputs.with_frame(
+        |pose| content.pose(pose).and_then(|entry| entry.cannon_heading),
+        |frame| {
+            step(
+                samus,
+                frame,
+                |pose| match content.radius(pose) {
+                    Some(radius) => radius,
+                    None => {
+                        missing = Some(pose);
+                        initial.radius
+                    }
+                },
+                Surroundings { world, rules },
+            )
         },
-        Surroundings { world, rules },
     );
     if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
