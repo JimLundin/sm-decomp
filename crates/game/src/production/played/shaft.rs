@@ -65,7 +65,7 @@ impl EscapeShaft {
         })
     }
 
-    fn late_turn(
+    pub(super) fn late_turn(
         &mut self,
         start: Option<StartShaftRotation>,
         track: &Track,
@@ -222,21 +222,3 @@ impl super::State {
 
 #[cfg(test)]
 mod tests;
-
-pub(super) struct LateReach<'a> {
-    pub shaft: &'a mut EscapeShaft,
-    pub start: Option<StartShaftRotation>,
-    pub track: &'a Track,
-}
-
-impl play::LateReachReceiver for LateReach<'_> {
-    type Receipt = ElevatorLock;
-    type Refusal = Fault;
-
-    fn late_reach(
-        &mut self,
-        player: play::LateRoomReach,
-    ) -> Result<Option<Self::Receipt>, Self::Refusal> {
-        Ok(self.shaft.late_turn(self.start, self.track, &player))
-    }
-}
