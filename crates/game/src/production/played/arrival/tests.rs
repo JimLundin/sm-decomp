@@ -91,6 +91,23 @@ impl ArrivalCut {
         })
     }
 
+    fn idle(
+        &mut self,
+        state: &mut crate::production::played::State,
+        crossing: &Passing,
+        content: &Content,
+    ) -> Result<Outputs, Fault> {
+        self.step(
+            state,
+            Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing: crossing,
+                hud: hud_frame(),
+            },
+            content,
+        )
+    }
+
     fn step(
         &mut self,
         state: &mut crate::production::played::State,
@@ -384,31 +401,20 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let mut arriving = preparing(StatusBarWait::Up);
     let mut cut = ArrivalCut::new();
     let passing = with_readiness(Readiness::Ready);
-    let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
-        cut.step(
-            state,
-            Frame {
-                inputs: &inputs(types::Buttons::default()),
-                passing: crossing,
-                hud: hud_frame(),
-            },
-            &content,
-        )
-    };
-    let _ = step(&mut arriving, &passing).unwrap();
+    let _ = cut.idle(&mut arriving, &passing, &content).unwrap();
     assert_eq!(arriving.station.pad_and_cover.pad_hold(), PadHold::Holding);
     let created = arriving.samus.movement.pose;
     let not_yet = with_readiness(Readiness::NotYet);
     let mut held = 1;
     while arriving.station.pad_and_cover.is_holding_her() {
         assert_ne!(held, 600, "the pad lets her go");
-        let _ = step(&mut arriving, &not_yet).unwrap();
+        let _ = cut.idle(&mut arriving, &not_yet, &content).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
         held += 1;
     }
     let before = arriving.clone();
     assert_eq!(
-        step(&mut arriving, &not_yet),
+        cut.idle(&mut arriving, &not_yet, &content),
         Err(crate::production::played::Fault::Player(
             player::Unplayed::Body(created)
         ))
