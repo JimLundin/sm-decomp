@@ -108,6 +108,12 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     );
 }
 
+#[derive(serde::Serialize)]
+struct RawProgress {
+    length: Bytes,
+    accepted: Bytes,
+}
+
 #[test]
 fn the_landing_checkpoint_checks_sprite_progress_and_colour_rows() {
     let length = Bytes(6);
@@ -116,7 +122,11 @@ fn the_landing_checkpoint_checks_sprite_progress_and_colour_rows() {
         let saved = canonical::try_to_bytes(&phase).unwrap();
         assert_eq!(canonical::from_bytes::<Phase>(&saved).unwrap(), phase);
     }
-    let invalid = canonical::try_to_bytes(&(length, Bytes(7))).unwrap();
+    let invalid = canonical::try_to_bytes(&RawProgress {
+        length,
+        accepted: Bytes(7),
+    })
+    .unwrap();
     assert_eq!(
         canonical::from_bytes::<SpriteProgress>(&invalid),
         Err(canonical::DecodeError::Refused)
