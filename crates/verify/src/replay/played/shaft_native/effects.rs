@@ -258,13 +258,11 @@ fn show_beacon(beacon: &data::assets::actors::BeaconColours, cut: &FrameRecord, 
         .sets
         .get(usize::from(step.place()))
         .expect("a beacon colour set");
-    assert!(
-        set.iter()
-            .enumerate()
-            .all(|(index, colour)| beacon_word(cut, index) == Some(colour.bits())),
-        "beacon palette at {}",
-        cut.index
-    );
+    let shown: Vec<Option<u16>> = (0..set.len())
+        .map(|index| beacon_word(cut, index))
+        .collect();
+    let expected: Vec<Option<u16>> = set.iter().map(|colour| Some(colour.bits())).collect();
+    assert!(shown == expected, "beacon palette at {}", cut.index);
 }
 
 #[cfg(test)]
