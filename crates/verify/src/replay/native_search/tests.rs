@@ -324,9 +324,7 @@ fn open_air() -> game::production::world::MovementWorld {
 fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let NativePaths { packet, rom } = source();
     let case = native_case(&packet);
-    let Admission {
-        input: mut inputs, ..
-    } = load(
+    let Admission { input: inputs, .. } = load(
         &case,
         &Sources {
             rom,
@@ -341,8 +339,9 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
         .advance(&mut production, case.end.cut_inclusive)
         .unwrap();
     let before = production.clone();
-    inputs.input.world = open_air();
-    let failure = inputs.advance(&mut production, case.end.cut_inclusive);
+    let failure = inputs
+        .in_world(open_air())
+        .advance(&mut production, case.end.cut_inclusive);
     let retained = Some(failure.as_ref().unwrap_or(&output).clone());
     assert_eq!(
         failure.err().map(without_detail),
