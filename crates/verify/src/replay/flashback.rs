@@ -240,11 +240,30 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     Ok(())
 }
 
+#[cfg(test)]
+const fn first_hold<F: types::program::Family>(
+    steps: &mut [types::program::Step<F>],
+) -> Option<&mut F::Hold> {
+    use types::program::Step;
+    match steps.first_mut() {
+        Some(Step::Show { hold, .. }) => Some(hold),
+        Some(
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End,
+        )
+        | None => None,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     use game::production::AdmissionFault;
-    use types::program::{At, Cursor, Frames, Step, StepIndex, clip};
+    use types::program::{At, Cursor, Frames, StepIndex, clip};
 
     let sources = super::played::tests::sources();
     let rom = super::cartridge::open(&sources.rom).unwrap();
@@ -270,9 +289,7 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     ] {
         assert_eq!(admit_breath(invalid, &art), Err(AdmissionFault::WrongScope));
     }
-    let Some(Step::Show { hold, .. }) = art.scene.brain.steps_mut().first_mut() else {
-        panic!("missing opening breath")
-    };
+    let hold = first_hold(art.scene.brain.steps_mut()).expect("missing opening breath");
     *hold = Frames::new(hold.get() + 1).unwrap();
     let changed = admit_breath(shown, &art).unwrap();
     assert_eq!(
