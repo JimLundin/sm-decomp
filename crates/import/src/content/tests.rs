@@ -37,11 +37,11 @@ fn pinned_rom_content_round_trips_through_the_runtime_codec() {
     let decoded = canonical::from_bytes::<Content>(&encoded).unwrap();
     decoded.validate().unwrap();
     assert!(
-        decoded.eq(&imported),
+        decoded == imported,
         "decoded runtime content differs from direct import"
     );
     assert!(
-        canonical::try_to_bytes(&decoded).unwrap().eq(&encoded),
+        canonical::try_to_bytes(&decoded).unwrap() == encoded,
         "the runtime content has a different canonical encoding after reading"
     );
     let (_, cut_short) = encoded.as_slice().split_last().expect("encoded content");
@@ -70,7 +70,7 @@ fn pinned_rom_samus_art_round_trips_through_the_runtime_codec() {
     let decoded_body: Body = canonical::from_bytes(&encoded_body).unwrap();
     let decoded_standing: Standing = canonical::from_bytes(&encoded_standing).unwrap();
     assert!(
-        decoded_body.eq(&body) && decoded_standing.eq(&standing),
+        decoded_body == body && decoded_standing == standing,
         "decoded Samus art differs from direct import"
     );
 }
