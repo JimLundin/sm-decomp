@@ -26,12 +26,16 @@ use super::{Observation, Outcome};
 use crate::replay::compare::ObservationLanes;
 use data::assets::shaft::PlatformTile;
 #[cfg(test)]
+use game::production::blackout::LiveRoom;
+#[cfg(test)]
 use game::production::played::room_video::ShaftOverlay;
 use game::state::video::Video;
 use picture::{
     BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_art,
     compare_shaft_backdrop,
 };
+#[cfg(test)]
+use scenes::blackout::BlackoutPhase;
 
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
@@ -1200,15 +1204,14 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         }
         cursor.finish(turn.current);
     }
-    assert_eq!(
-        run.view()
-            .unwrap()
-            .state
-            .blackout
-            .as_ref()
-            .map(game::production::blackout::LiveRoom::phase),
-        Some(scenes::blackout::BlackoutPhase::AwaitBlank)
-    );
+    let phase = run
+        .view()
+        .unwrap()
+        .state
+        .blackout
+        .as_ref()
+        .map(LiveRoom::phase);
+    assert_eq!(phase, Some(BlackoutPhase::AwaitBlank));
     super::tests::diagnostic(&format!(
         "LOCKED_SHAFT arrival=0..{final_overrun} shaft=165..239 cuts={}",
         final_overrun - first_locked + 1
