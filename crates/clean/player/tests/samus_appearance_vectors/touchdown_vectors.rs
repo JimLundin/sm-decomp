@@ -80,7 +80,7 @@ impl ArrivalVector {
             }),
         };
         assert_eq!(
-            moves.dust_drawing(point(VIEW), clip, &content),
+            moves.dust_drawing(point(VIEW), clip, |figure| content.half_height(figure)),
             Ok(expected),
             "{} ({}): the dust's arrival",
             self.id,

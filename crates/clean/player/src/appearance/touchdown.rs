@@ -1,7 +1,6 @@
 use crate::pose::Action;
 use types::Side;
 
-use crate::appearance::body::BodyContent;
 use crate::appearance::dust::{DustArrival, DustClip, DustDrawing, RoomPoint};
 use crate::appearance::inputs::Figure;
 
@@ -43,7 +42,7 @@ impl AppearanceMoves {
         self,
         view: RoomPoint,
         clip: DustClip,
-        content: &impl BodyContent,
+        half_height: impl FnOnce(Figure) -> Option<u16>,
     ) -> Result<DustDrawing, MissingHalfHeight> {
         let Self::Moved {
             pose_change,
@@ -58,9 +57,7 @@ impl AppearanceMoves {
             Some(figure) => DustArrival::WallJump {
                 facing: Side::of(figure.pose.facing),
                 centre,
-                half_height: content
-                    .half_height(&figure)
-                    .ok_or(MissingHalfHeight(figure))?,
+                half_height: half_height(figure).ok_or(MissingHalfHeight(figure))?,
             },
             None => match touchdown {
                 TouchdownGraphics::Held => DustArrival::None,

@@ -4,9 +4,9 @@ use sound::CueId;
 use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
-    Ahead, Appearance, AppearanceContent, ArtDisplacement, BodyContent, BodyDrawing, BodyLook,
-    BodyObject, Clip, Figure, FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step,
-    StepPicture, TilesId,
+    Ahead, Appearance, AppearanceContent, ArtDisplacement, BodyDrawing, BodyLook, BodyObject, Clip,
+    Figure, FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture,
+    TilesId,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -157,13 +157,9 @@ fn by_step(rows: &ClipArt, labels: &Labels) -> impl Iterator<Item = StepFrame> {
     })
 }
 
-impl BodyContent for VectorContent {
-    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
+impl VectorContent {
+    fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
         self.clip(&look.figure)?.frame(look.step)
-    }
-
-    fn half_height(&self, _: &Figure) -> Option<u16> {
-        None
     }
 }
 
@@ -506,7 +502,7 @@ impl MountedLooks {
         }
     }
     fn body_name(&self, drawing: &BodyDrawing, content: &VectorContent) -> &str {
-        match drawing.picture(content) {
+        match drawing.picture(content.mounted_frame(drawing.look)) {
             Ok(draws) => {
                 let [draw] = draws.as_array::<1>().expect("expected one draw");
                 let [piece] = draw.pieces.as_array::<1>().expect("expected one piece");
@@ -520,7 +516,7 @@ impl MountedLooks {
     }
 
     fn tiles_name(&self, look: BodyLook, content: &VectorContent) -> &str {
-        let Some(tiles) = look.frame(content).and_then(|frame| frame.tiles) else {
+        let Some(tiles) = content.mounted_frame(look).and_then(|frame| frame.tiles) else {
             return "SamusTiles";
         };
         assert_eq!(tiles.bottom, None);
@@ -673,7 +669,8 @@ fn check_terminal_look(figure: Figure, terminal: Step, content: &VectorContent) 
         step: terminal,
     };
     assert_eq!(
-        look.frame(content)
+        content
+            .mounted_frame(look)
             .and_then(|shown| shown.tiles)
             .and_then(|tiles| tiles.bottom),
         Some(TilesId(33))
@@ -685,7 +682,10 @@ fn check_terminal_look(figure: Figure, terminal: Step, content: &VectorContent) 
         layer_origin: point,
         rotating: None,
     };
-    assert_eq!(drawing.picture(content), Err(MissingLook(look)));
+    assert_eq!(
+        drawing.picture(content.mounted_frame(look)),
+        Err(MissingLook(look))
+    );
 }
 
 #[test]

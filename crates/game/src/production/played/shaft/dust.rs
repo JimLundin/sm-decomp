@@ -18,7 +18,7 @@ pub(super) fn advance(
     let clip = art.clip();
     let drawing = player
         .touchdown_moves()
-        .dust_drawing(view, clip, content)
+        .dust_drawing(view, clip, |figure| content.half_height(figure))
         .map_err(|MissingHalfHeight(figure)| Fault::Player(player::Unplayed::Body(figure.pose)))?;
     Ok(player.draw_kick_dust(drawing))
 }

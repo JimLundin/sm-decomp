@@ -2,8 +2,8 @@ use actors::population::stage::Stage;
 use actors::shaft::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use core::num::Wrapping;
 use player::appearance::{
-    BodyContent, BodyDraw, BodyLook, Figure, MissingLook, MountedFrame, OrdinaryBodyDraw,
-    PassageBodies, PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
+    BodyDraw, BodyLook, Figure, MissingLook, MountedFrame, OrdinaryBodyDraw, PassageBodies,
+    PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
 use types::{Pair, Parity, Position};
 
@@ -11,12 +11,14 @@ use super::{Content, Fault, State};
 use crate::production::played::Inputs;
 use player::PlayerReport;
 
-impl BodyContent for Content {
-    fn mounted_frame(&self, &look: &BodyLook) -> Option<&MountedFrame> {
+impl Content {
+    #[must_use]
+    pub fn mounted_frame(&self, look: BodyLook) -> Option<&MountedFrame> {
         self.appearance.frame(look)
     }
 
-    fn half_height(&self, figure: &Figure) -> Option<u16> {
+    #[must_use]
+    pub fn half_height(&self, figure: Figure) -> Option<u16> {
         self.movement.radius(figure.pose).map(
             |Pair {
                  y: Wrapping(half), ..
@@ -93,9 +95,9 @@ impl State {
         if !chance.is_body_drawn() {
             return Ok(Some(Vec::new()));
         }
-        let draws = her
-            .body_drawing(camera, self.rotating_view())
-            .picture(content)
+        let drawing = her.body_drawing(camera, self.rotating_view());
+        let draws = drawing
+            .picture(content.mounted_frame(drawing.look))
             .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))?;
         Ok(Some(draws))
     }
@@ -137,7 +139,7 @@ impl State {
             },
         };
         drawing
-            .bodies(content)
+            .bodies(content.mounted_frame(drawing.body.look))
             .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))
     }
 }

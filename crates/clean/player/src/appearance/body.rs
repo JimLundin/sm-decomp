@@ -17,18 +17,6 @@ pub struct BodyLook {
     pub step: Step,
 }
 
-pub trait BodyContent {
-    fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame>;
-    fn half_height(&self, figure: &Figure) -> Option<u16>;
-}
-
-impl BodyLook {
-    #[must_use]
-    pub fn frame(self, content: &impl BodyContent) -> Option<&MountedFrame> {
-        content.mounted_frame(&self)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RotatingView {
     pub pivot: RoomPoint,
@@ -111,11 +99,9 @@ impl BodyDrawing {
         }
     }
 
-    pub fn picture(&self, content: &impl BodyContent) -> Result<Vec<BodyDraw>, MissingLook> {
-        let picture = self
-            .look
-            .frame(content)
-            .and_then(|frame| frame.picture.as_ref())
+    pub fn picture(&self, frame: Option<&MountedFrame>) -> Result<Vec<BodyDraw>, MissingLook> {
+        let picture = frame
+            .and_then(|mounted| mounted.picture.as_ref())
             .ok_or(MissingLook(self.look))?;
         let centre = less(self.centre, self.layer_origin);
         let drawn_centre = less(self.projected_centre(), self.layer_origin);
