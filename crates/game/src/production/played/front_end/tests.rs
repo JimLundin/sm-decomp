@@ -1031,31 +1031,35 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
 
 #[test]
 fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
-    use super::Continuation;
     use crate::production::AdmissionFault;
 
     let opening = power_on_production();
     let mut world = opening.world().clone();
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.active = Some(Slot::First);
-    let mut restore = |entry: scenes::arrival::SavedArrival| {
-        let run = entry.start.run.as_ref().clone();
-        world.cartridge.as_mut().unwrap().state.run = Some(run);
-        let state = Continuation {
-            state: on_screen(Screen::SavedArrival(Box::new(entry))),
-        };
-        world.start_clock(fixture_clock());
-        restore_checkpoint(&opening, world.clone(), state.clone())
-            .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
-    };
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
-    restore(valid).unwrap();
+    restore_pending(&opening, &mut world, valid).unwrap();
     for entry in refused_entries() {
         assert_eq!(
-            restore(entry),
+            restore_pending(&opening, &mut world, entry),
             Err(AdmissionFault::FrontEnd(Fault::CheckpointContent))
         );
     }
+}
+
+fn restore_pending(
+    opening: &crate::production::Production,
+    world: &mut crate::State<OpeningMusicState>,
+    entry: scenes::arrival::SavedArrival,
+) -> Result<(), crate::production::AdmissionFault> {
+    let run = entry.start.run.as_ref().clone();
+    world.cartridge.as_mut().unwrap().state.run = Some(run);
+    let state = super::Continuation {
+        state: on_screen(Screen::SavedArrival(Box::new(entry))),
+    };
+    world.start_clock(fixture_clock());
+    restore_checkpoint(opening, world.clone(), state.clone())
+        .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
 }
 
 #[test]
