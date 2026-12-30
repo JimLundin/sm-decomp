@@ -211,7 +211,7 @@ impl State {
                     refresh: frame.refresh,
                 },
                 content: &content.vent_content,
-                style: |_| vent_style(content.depths.vent),
+                style: vent_style(content.depths.vent),
             },
         )
         .ok_or(Fault::Escape)?;

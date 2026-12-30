@@ -1276,17 +1276,14 @@ fn check_vent_clocks(placed_actors: &mut StationActors, refresh: ActorShake) {
     }
 }
 
-fn slot_four_style(at: Slot) -> VentDrawStyle {
-    assert_eq!(at, slot(4));
-    VentDrawStyle {
-        depth: SpriteActorDepth::new(1).unwrap(),
-        rank: SpriteRank::of::<0>(),
-        colour_row: SpriteColourRow::FIRST,
-        art_base: SpriteArtBase::ZERO,
-        placing: Placing::Wrapping,
-        clip: SpriteClip::Wraps,
-    }
-}
+const MOUNTED_VENT_STYLE: VentDrawStyle = VentDrawStyle {
+    depth: SpriteActorDepth::new(1).unwrap(),
+    rank: SpriteRank::of::<0>(),
+    colour_row: SpriteColourRow::FIRST,
+    art_base: SpriteArtBase::ZERO,
+    placing: Placing::Wrapping,
+    clip: SpriteClip::Wraps,
+};
 
 fn invalid_turns(turns: &[ActorTurn]) -> [Vec<ActorTurn>; 2] {
     let incomplete: Vec<ActorTurn> = turns
@@ -1325,7 +1322,7 @@ fn check_mounted_pictures(mut actors: StationActors, content: &VentContent) {
     let drawing = VentDrawing {
         views: view,
         content,
-        style: slot_four_style,
+        style: MOUNTED_VENT_STYLE,
     };
     for invalid in invalid_turns(&frame.station.turns) {
         assert_eq!(

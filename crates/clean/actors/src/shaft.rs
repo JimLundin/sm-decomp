@@ -95,10 +95,10 @@ pub struct ShownOverlay {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct VentDrawing<'figure, Style> {
+pub struct VentDrawing<'figure> {
     pub views: ShaftDrawViews,
     pub content: &'figure VentContent,
-    pub style: Style,
+    pub style: VentDrawStyle,
 }
 
 struct UnmountedVent;
@@ -119,7 +119,7 @@ impl MountedVentVisit {
     fn picture(
         &self,
         actors: &mut StationActors,
-        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
+        drawing: &VentDrawing<'_>,
     ) -> Result<Option<VentPicture>, UnmountedVent> {
         let vent = actors.mounted_vent_mut(self.slot).ok_or(UnmountedVent)?;
         Ok(self.vent_picture(vent, drawing).map(|request| VentPicture {
@@ -131,13 +131,11 @@ impl MountedVentVisit {
     fn vent_picture(
         &self,
         vent: &mut MountedVent,
-        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
+        drawing: &VentDrawing<'_>,
     ) -> Option<SpriteDrawRequest> {
         let views = drawing.views;
         let request = match self.participation {
-            Participation::Ran => {
-                vent.draw(drawing.content, views.draw, || (drawing.style)(self.slot))
-            }
+            Participation::Ran => vent.draw(drawing.content, views.draw, drawing.style),
             Participation::Skipped => None,
         };
         if views.refresh.is_asked() {
@@ -153,7 +151,7 @@ impl ActorPictures {
         actors: &mut StationActors,
         overlay: ShownOverlay,
         turns: &[ActorTurn],
-        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
+        drawing: &VentDrawing<'_>,
     ) -> Option<Self> {
         let mounted = turns.iter().filter_map(MountedVentVisit::from_turn);
         if !mounted
