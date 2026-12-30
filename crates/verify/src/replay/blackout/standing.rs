@@ -50,11 +50,6 @@ impl NativeStrips {
 }
 
 const OTHER_SUITS: u16 = 0x21;
-struct StripRegion {
-    field: &'static str,
-    base: usize,
-}
-
 enum StripSlot {
     UpperFirst,
     UpperSecond,
@@ -70,24 +65,21 @@ const STRIP_SLOTS: [StripSlot; 4] = [
 ];
 
 impl StripSlot {
-    const fn region(&self) -> StripRegion {
+    const fn field(&self) -> &'static str {
         match self {
-            Self::UpperFirst => StripRegion {
-                field: "upper-first",
-                base: 0x6000,
-            },
-            Self::UpperSecond => StripRegion {
-                field: "upper-second",
-                base: 0x6100,
-            },
-            Self::LowerFirst => StripRegion {
-                field: "lower-first",
-                base: 0x6080,
-            },
-            Self::LowerSecond => StripRegion {
-                field: "lower-second",
-                base: 0x6180,
-            },
+            Self::UpperFirst => "upper-first",
+            Self::UpperSecond => "upper-second",
+            Self::LowerFirst => "lower-first",
+            Self::LowerSecond => "lower-second",
+        }
+    }
+
+    const fn base(&self) -> usize {
+        match self {
+            Self::UpperFirst => 0x6000,
+            Self::UpperSecond => 0x6100,
+            Self::LowerFirst => 0x6080,
+            Self::LowerSecond => 0x6180,
         }
     }
 
@@ -110,13 +102,6 @@ impl StripSlot {
     }
 }
 
-#[cfg(test)]
-const STRIPS: [StripRegion; 4] = [
-    StripSlot::UpperFirst.region(),
-    StripSlot::UpperSecond.region(),
-    StripSlot::LowerFirst.region(),
-    StripSlot::LowerSecond.region(),
-];
 const STRIP_WORDS: usize = 0x80;
 const BODY_SLOTS: core::ops::Range<usize> = TIMER_END..BODY_END;
 #[derive(Default)]
@@ -404,7 +389,7 @@ fn strip_update(tile: &SpriteTile, shown: Option<&Tile>) -> StripUpdate {
 }
 
 fn strip_pixels(tiles: &[SpriteTile], slot: &StripSlot, strips: &StripArt) -> Vec<StripUpdate> {
-    let base = slot.region().base;
+    let base = slot.base();
     let art = strips.read(slot).unwrap_or_default();
     let wanted = base..base.wrapping_add(STRIP_WORDS);
     tiles
@@ -446,8 +431,10 @@ fn published_strip(
     slot: &StripSlot,
     vram: &[u16],
 ) -> Result<Observation, Outcome> {
-    let StripRegion { field: name, base } = slot.region();
-    Ok(standing_field(name, published_pixels(tiles, base, vram)?))
+    Ok(standing_field(
+        slot.field(),
+        published_pixels(tiles, slot.base(), vram)?,
+    ))
 }
 
 struct StandingPictures {
@@ -640,13 +627,17 @@ fn compare_published(
 ) -> Result<(), Outcome> {
     let native_body = pictures.expected.tiles(BODY_SLOTS);
     let live_tiles = pictures.actual.tiles(BODY_SLOTS);
-    for StripRegion { field: name, base } in STRIPS {
+    for slot in STRIP_SLOTS {
+        let base = slot.base();
         if published_pixels(&live_tiles, base, video.memory.vram.as_slice())?
             == published_pixels(&native_body, base, &record.vram)?
         {
             Ok(())
         } else {
-            Err(difference(cut, &format!("live-shaft.standing-{name}")))
+            Err(difference(
+                cut,
+                &format!("live-shaft.standing-{}", slot.field()),
+            ))
         }?;
     }
     let hud_rows = 0x5820..0x5880;

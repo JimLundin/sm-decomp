@@ -84,17 +84,6 @@ impl SemanticObservation {
     }
 }
 
-struct QuantityRow<T> {
-    name: &'static str,
-    value: T,
-}
-
-impl<T> QuantityRow<T> {
-    const fn new(name: &'static str, value: T) -> Self {
-        Self { name, value }
-    }
-}
-
 const fn quantity(field: String, value: i64) -> SemanticObservation {
     SemanticObservation {
         field,
@@ -174,15 +163,16 @@ fn track_fields(index: usize, track: &sound::TrackState) -> Vec<SemanticObservat
     let MusicTurns(duration) = track.duration;
     let Loudness(loudness) = track.loudness;
     let TimbreId(timbre) = track.timbre;
+    let field = |name: &str, value| quantity(format!("track{index}.{name}"), value);
     [
-        QuantityRow::new("note", i64::from(note.get())),
-        QuantityRow::new("release", i64::from(track.release)),
-        QuantityRow::new("duration", i64::from(duration.get())),
-        QuantityRow::new("articulation", i64::from(track.articulation)),
-        QuantityRow::new("repeats", i64::from(repeats)),
-        QuantityRow::new("pitch", i64::from(track.pitch.get())),
-        QuantityRow::new("loudness", i64::from(loudness)),
-        QuantityRow::new(
+        field("note", i64::from(note.get())),
+        field("release", i64::from(track.release)),
+        field("duration", i64::from(duration.get())),
+        field("articulation", i64::from(track.articulation)),
+        field("repeats", i64::from(repeats)),
+        field("pitch", i64::from(track.pitch.get())),
+        field("loudness", i64::from(loudness)),
+        field(
             "ramp_remaining",
             i64::from(
                 track
@@ -192,17 +182,17 @@ fn track_fields(index: usize, track: &sound::TrackState) -> Vec<SemanticObservat
                     .unwrap_or_default(),
             ),
         ),
-        QuantityRow::new("timbre", i64::from(timbre)),
-        QuantityRow::new("offset", i64::from(offset)),
-        QuantityRow::new("strength", i64::from(track.strength)),
+        field("timbre", i64::from(timbre)),
+        field("offset", i64::from(offset)),
+        field("strength", i64::from(track.strength)),
     ]
     .into_iter()
-    .map(|QuantityRow { name, value }| quantity(format!("track{index}.{name}"), value))
     .chain(track.ramp.iter().flat_map(|ramp| ramp_fields(index, ramp)))
     .collect()
 }
 
 fn mix_fields(mix: &sound::SongMix) -> impl Iterator<Item = SemanticObservation> {
+    let mix_field = |name: &str, value: u16| quantity(format!("mix.{name}"), i64::from(value));
     let Loudness(master) = mix.master;
     [
         sound::VoiceId::FirstMusic,
@@ -224,19 +214,15 @@ fn mix_fields(mix: &sound::SongMix) -> impl Iterator<Item = SemanticObservation>
         field: String::from(ECHO_ENABLED),
         value: SemanticValue::EchoWrites(mix.echo_enabled),
     }])
-    .chain(
-        [
-            QuantityRow::new("percussion", mix.percussion),
-            QuantityRow::new("master", master),
-            QuantityRow::new("echo_left", mix.echo_left),
-            QuantityRow::new("echo_right", mix.echo_right),
-            QuantityRow::new("echo_delay", u16::from(mix.echo_delay)),
-            QuantityRow::new("feedback", u16::from(mix.feedback)),
-            QuantityRow::new("filter", mix.filter),
-        ]
-        .into_iter()
-        .map(|QuantityRow { name, value }| quantity(format!("mix.{name}"), i64::from(value))),
-    )
+    .chain([
+        mix_field("percussion", mix.percussion),
+        mix_field("master", master),
+        mix_field("echo_left", mix.echo_left),
+        mix_field("echo_right", mix.echo_right),
+        mix_field("echo_delay", u16::from(mix.echo_delay)),
+        mix_field("feedback", u16::from(mix.feedback)),
+        mix_field("filter", mix.filter),
+    ])
 }
 
 fn echo_input(mix: &sound::SongMix, voice: sound::VoiceId) -> EchoInput {

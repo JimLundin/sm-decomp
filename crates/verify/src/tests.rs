@@ -185,10 +185,7 @@ const SYNTHETIC_TABLE: WramTable = WramTable {
     stride: 4,
 };
 
-const SYNTHETIC_FIELD: SlotField = SlotField {
-    name: "synthetic field",
-    offset: 2,
-};
+const SYNTHETIC_FIELD: SlotField = SlotField::XPos;
 
 const SYNTHETIC_ARRAY: WramArray = WramArray {
     name: "synthetic array",
@@ -217,9 +214,7 @@ fn table_and_array_readers_reject_address_wraparound() {
     assert_eq!(array.word(2).unwrap().read(&bytes), Ok(0xABCD));
     assert_eq!(
         table.word(field, u16::MAX),
-        Err(DecodeError::WramTooShort {
-            region: "synthetic field"
-        })
+        Err(DecodeError::WramTooShort { region: "x_pos" })
     );
     assert_eq!(
         array.word(u16::MAX),
@@ -239,9 +234,7 @@ fn table_and_array_offsets_past_the_address_space_are_refused() {
             ..table
         }
         .word(SYNTHETIC_FIELD, 0),
-        Err(DecodeError::WramTooShort {
-            region: "synthetic field"
-        })
+        Err(DecodeError::WramTooShort { region: "x_pos" })
     );
     assert_eq!(
         WramArray {

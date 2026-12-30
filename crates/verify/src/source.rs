@@ -873,21 +873,125 @@ pub struct WramTable {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SlotField {
-    pub name: &'static str,
-    pub offset: u16,
+pub enum SlotField {
+    Species,
+    XPos,
+    XSubpos,
+    YPos,
+    YSubpos,
+    XRadius,
+    YRadius,
+    Properties,
+    ExtraProperties,
+    Health,
+    Spritemap,
+    Timer,
+    Instruction,
+    InstructionTimer,
+    PaletteIndex,
+    Layer,
+    FlashTimer,
+    FrozenTimer,
+    InvincibilityTimer,
+    ShakeTimer,
+    FrameCounter,
+    Bank,
+    VarA,
+    VarB,
+    VarC,
+    VarD,
+    VarE,
+    VarF,
+    Parameter1,
+    Parameter2,
+}
+
+impl SlotField {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Species => "enemy_ptr",
+            Self::XPos => "x_pos",
+            Self::XSubpos => "x_subpos",
+            Self::YPos => "y_pos",
+            Self::YSubpos => "y_subpos",
+            Self::XRadius => "x_width",
+            Self::YRadius => "y_height",
+            Self::Properties => "properties",
+            Self::ExtraProperties => "extra_properties",
+            Self::Health => "health",
+            Self::Spritemap => "spritemap_pointer",
+            Self::Timer => "timer",
+            Self::Instruction => "current_instruction",
+            Self::InstructionTimer => "instruction_timer",
+            Self::PaletteIndex => "palette_index",
+            Self::Layer => "layer",
+            Self::FlashTimer => "flash_timer",
+            Self::FrozenTimer => "frozen_timer",
+            Self::InvincibilityTimer => "invincibility_timer",
+            Self::ShakeTimer => "shake_timer",
+            Self::FrameCounter => "frame_counter",
+            Self::Bank => "bank",
+            Self::VarA => "var_a",
+            Self::VarB => "var_b",
+            Self::VarC => "var_c",
+            Self::VarD => "var_d",
+            Self::VarE => "var_e",
+            Self::VarF => "var_f",
+            Self::Parameter1 => "parameter_1",
+            Self::Parameter2 => "parameter_2",
+        }
+    }
+
+    #[must_use]
+    pub const fn offset(self) -> u16 {
+        match self {
+            Self::Species => 0x00,
+            Self::XPos => 0x02,
+            Self::XSubpos => 0x04,
+            Self::YPos => 0x06,
+            Self::YSubpos => 0x08,
+            Self::XRadius => 0x0A,
+            Self::YRadius => 0x0C,
+            Self::Properties => 0x0E,
+            Self::ExtraProperties => 0x10,
+            Self::Health => 0x14,
+            Self::Spritemap => 0x16,
+            Self::Timer => 0x18,
+            Self::Instruction => 0x1A,
+            Self::InstructionTimer => 0x1C,
+            Self::PaletteIndex => 0x1E,
+            Self::Layer => 0x22,
+            Self::FlashTimer => 0x24,
+            Self::FrozenTimer => 0x26,
+            Self::InvincibilityTimer => 0x28,
+            Self::ShakeTimer => 0x2A,
+            Self::FrameCounter => 0x2C,
+            Self::Bank => 0x2E,
+            Self::VarA => 0x30,
+            Self::VarB => 0x32,
+            Self::VarC => 0x34,
+            Self::VarD => 0x36,
+            Self::VarE => 0x38,
+            Self::VarF => 0x3A,
+            Self::Parameter1 => 0x3C,
+            Self::Parameter2 => 0x3E,
+        }
+    }
 }
 
 impl WramTable {
     pub fn word(self, field: SlotField, slot: u16) -> Result<WramWord, DecodeError> {
         slot.checked_mul(self.stride)
             .and_then(|start| start.checked_add(self.offset))
-            .and_then(|start| start.checked_add(field.offset))
+            .and_then(|start| start.checked_add(field.offset()))
             .map(|offset| WramWord {
-                name: field.name,
+                name: field.name(),
                 offset,
             })
-            .ok_or(DecodeError::WramTooShort { region: field.name })
+            .ok_or_else(|| DecodeError::WramTooShort {
+                region: field.name(),
+            })
     }
 }
 
@@ -897,42 +1001,38 @@ pub const ENEMY_DATA: WramTable = WramTable {
     stride: 0x40,
 };
 
-const fn enemy(name: &'static str, offset: u16) -> SlotField {
-    SlotField { name, offset }
-}
-
-pub const ENEMY_SPECIES: SlotField = enemy("enemy_ptr", 0x00);
-pub const ENEMY_X_POS: SlotField = enemy("x_pos", 0x02);
-pub const ENEMY_X_SUBPOS: SlotField = enemy("x_subpos", 0x04);
-pub const ENEMY_Y_POS: SlotField = enemy("y_pos", 0x06);
-pub const ENEMY_Y_SUBPOS: SlotField = enemy("y_subpos", 0x08);
-pub const ENEMY_X_RADIUS: SlotField = enemy("x_width", 0x0A);
-pub const ENEMY_Y_RADIUS: SlotField = enemy("y_height", 0x0C);
-pub const ENEMY_PROPERTIES: SlotField = enemy("properties", 0x0E);
-pub const ENEMY_EXTRA_PROPERTIES: SlotField = enemy("extra_properties", 0x10);
-pub const ENEMY_HEALTH: SlotField = enemy("health", 0x14);
-pub const ENEMY_SPRITEMAP: SlotField = enemy("spritemap_pointer", 0x16);
-pub const ENEMY_TIMER: SlotField = enemy("timer", 0x18);
-pub const ENEMY_INSTRUCTION: SlotField = enemy("current_instruction", 0x1A);
-pub const ENEMY_INSTRUCTION_TIMER: SlotField = enemy("instruction_timer", 0x1C);
-pub const ENEMY_PALETTE_INDEX: SlotField = enemy("palette_index", 0x1E);
-pub const ENEMY_LAYER: SlotField = enemy("layer", 0x22);
-pub const ENEMY_FLASH_TIMER: SlotField = enemy("flash_timer", 0x24);
-pub const ENEMY_FROZEN_TIMER: SlotField = enemy("frozen_timer", 0x26);
-pub const ENEMY_INVINCIBILITY_TIMER: SlotField = enemy("invincibility_timer", 0x28);
-pub const ENEMY_SHAKE_TIMER: SlotField = enemy("shake_timer", 0x2A);
-pub const ENEMY_FRAME_COUNTER: SlotField = enemy("frame_counter", 0x2C);
-pub const ENEMY_BANK: SlotField = enemy("bank", 0x2E);
+pub const ENEMY_SPECIES: SlotField = SlotField::Species;
+pub const ENEMY_X_POS: SlotField = SlotField::XPos;
+pub const ENEMY_X_SUBPOS: SlotField = SlotField::XSubpos;
+pub const ENEMY_Y_POS: SlotField = SlotField::YPos;
+pub const ENEMY_Y_SUBPOS: SlotField = SlotField::YSubpos;
+pub const ENEMY_X_RADIUS: SlotField = SlotField::XRadius;
+pub const ENEMY_Y_RADIUS: SlotField = SlotField::YRadius;
+pub const ENEMY_PROPERTIES: SlotField = SlotField::Properties;
+pub const ENEMY_EXTRA_PROPERTIES: SlotField = SlotField::ExtraProperties;
+pub const ENEMY_HEALTH: SlotField = SlotField::Health;
+pub const ENEMY_SPRITEMAP: SlotField = SlotField::Spritemap;
+pub const ENEMY_TIMER: SlotField = SlotField::Timer;
+pub const ENEMY_INSTRUCTION: SlotField = SlotField::Instruction;
+pub const ENEMY_INSTRUCTION_TIMER: SlotField = SlotField::InstructionTimer;
+pub const ENEMY_PALETTE_INDEX: SlotField = SlotField::PaletteIndex;
+pub const ENEMY_LAYER: SlotField = SlotField::Layer;
+pub const ENEMY_FLASH_TIMER: SlotField = SlotField::FlashTimer;
+pub const ENEMY_FROZEN_TIMER: SlotField = SlotField::FrozenTimer;
+pub const ENEMY_INVINCIBILITY_TIMER: SlotField = SlotField::InvincibilityTimer;
+pub const ENEMY_SHAKE_TIMER: SlotField = SlotField::ShakeTimer;
+pub const ENEMY_FRAME_COUNTER: SlotField = SlotField::FrameCounter;
+pub const ENEMY_BANK: SlotField = SlotField::Bank;
 pub const ENEMY_AI_VARIABLES: [SlotField; 6] = [
-    enemy("var_a", 0x30),
-    enemy("var_b", 0x32),
-    enemy("var_c", 0x34),
-    enemy("var_d", 0x36),
-    enemy("var_e", 0x38),
-    enemy("var_f", 0x3A),
+    SlotField::VarA,
+    SlotField::VarB,
+    SlotField::VarC,
+    SlotField::VarD,
+    SlotField::VarE,
+    SlotField::VarF,
 ];
-pub const ENEMY_PARAMETER_1: SlotField = enemy("parameter_1", 0x3C);
-pub const ENEMY_PARAMETER_2: SlotField = enemy("parameter_2", 0x3E);
+pub const ENEMY_PARAMETER_1: SlotField = SlotField::Parameter1;
+pub const ENEMY_PARAMETER_2: SlotField = SlotField::Parameter2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WramArray {
