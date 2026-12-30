@@ -29,3 +29,8 @@ lit_measured = "let lit = measured;\n"
 set_measured = "let set = measured;\n"
 data_failure = "replay: played: DataFailure { cut: None, source: \"pad\" }"
 unsupported = "replay: played: Unsupported { cut: None, dependency: \"pad\" }"
+
+her_variant = "enum Footing { OnHerFeet }"
+her_field = "struct S { x_her_y: u8 }"
+her_inside_words = "struct There { hero: u8, further: u8, whether: u8 }"
+her_inside_names = "fn where_ciphers() {}\nstruct Heroes;\nconst OTHER: u8 = 0;"
