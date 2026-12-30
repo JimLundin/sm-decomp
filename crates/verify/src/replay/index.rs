@@ -414,16 +414,14 @@ pub enum Checkpoints {
     Required,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize)]
 #[serde(try_from = "IndexDocument")]
 pub struct Index {
     pub format: u16,
     pub engine_api: String,
     pub observation_schema: String,
     pub lock: PathBuf,
-    #[serde(rename = "borrowed")]
     pub operations: Operations,
-    #[serde(rename = "case")]
     pub cases: Vec<Case>,
 }
 
@@ -438,10 +436,9 @@ struct IndexDocument {
     fixture: Vec<FixturePair>,
     played_witnesses: Option<Witnesses>,
     native_packet: Option<Vec<NativePacket>>,
-    #[serde(default, rename = "borrowed")]
-    operations: Operations,
-    #[serde(rename = "case")]
-    cases: Vec<Case<Declaration>>,
+    #[serde(default)]
+    borrowed: Operations,
+    case: Vec<Case<Declaration>>,
 }
 
 fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
@@ -519,9 +516,9 @@ impl TryFrom<IndexDocument> for Index {
             .map(|data| Witnesses::resolve(Some(data)).ok_or(PLAYED_WITNESSES))
             .transpose()?;
         let cases = doc
-            .cases
+            .case
             .into_iter()
-            .map(|declared| case(declared, &doc.operations))
+            .map(|declared| case(declared, &doc.borrowed))
             .collect::<Option<Vec<Case>>>()
             .ok_or(DocumentFault::CaseOperation)?
             .into_iter()
@@ -532,7 +529,7 @@ impl TryFrom<IndexDocument> for Index {
             engine_api: doc.engine_api,
             observation_schema: doc.observation_schema,
             lock: doc.lock,
-            operations: doc.operations,
+            operations: doc.borrowed,
             cases,
         })
     }

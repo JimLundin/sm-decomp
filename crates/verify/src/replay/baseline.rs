@@ -26,8 +26,7 @@ pub struct Floor {
 pub struct Baseline {
     pub format: u16,
     pub index_sha256: String,
-    #[serde(rename = "case")]
-    pub cases: Vec<Floor>,
+    pub case: Vec<Floor>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,9 +58,9 @@ impl core::fmt::Debug for Observed {
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Summary {
-    pub passed_cases: usize,
-    pub held_boundary_cases: usize,
-    pub unsupported_cases: usize,
+    pub passed: usize,
+    pub held_boundary: usize,
+    pub unsupported: usize,
 }
 
 impl Baseline {
@@ -101,7 +100,7 @@ impl Baseline {
         &self,
         cases: &BTreeMap<&CaseId, &Case>,
     ) -> Result<BTreeMap<CaseId, CaseFloor>, BaselineFault> {
-        self.cases
+        self.case
             .iter()
             .try_fold(BTreeMap::new(), |map, one| with_floor(map, cases, one))
     }
@@ -256,12 +255,12 @@ impl Summary {
     fn record(&mut self, reading: FloorReading) -> Option<Observed> {
         match reading {
             FloorReading::Passed => {
-                self.passed_cases = self.passed_cases.saturating_add(1);
+                self.passed = self.passed.saturating_add(1);
                 None
             }
             FloorReading::HeldBoundary => {
-                self.held_boundary_cases = self.held_boundary_cases.saturating_add(1);
-                self.unsupported_cases = self.unsupported_cases.saturating_add(1);
+                self.held_boundary = self.held_boundary.saturating_add(1);
+                self.unsupported = self.unsupported.saturating_add(1);
                 None
             }
             FloorReading::DigestMismatch(observed) => Some(observed),
