@@ -30,6 +30,7 @@ mod op {
 const NOTHING: [u16; 5] = [0xb62f, 0xb633, 0xb653, 0xb657, 0xb65b];
 const INSIDE_NOTHING: [u16; 4] = [0xb62f, 0xb653, 0xb657, 0xb65b];
 const SCROLL_TOUCH: u16 = 0xb6ff;
+const NO_FAMILY: Mark = Mark::Other(OtherMetAs::NoFamily);
 
 struct Setup {
     family: Family,
@@ -772,9 +773,7 @@ fn bombable(read: Reader<'_>, places: &Places, index: u16) -> Result<Mark, Refus
         COLLISION_BANK,
         table::BOMBABLE.wrapping_add(index.wrapping_mul(2)),
     ))?;
-    Ok(places
-        .mark_of(plm, MetAs::Bomb)
-        .unwrap_or(Mark::Other(OtherMetAs::NoFamily)))
+    Ok(places.mark_of(plm, MetAs::Bomb).unwrap_or(NO_FAMILY))
 }
 
 fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> {

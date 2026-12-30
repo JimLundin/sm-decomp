@@ -361,11 +361,14 @@ fn bound_block_offer(read: Reader<'_>, at: Place, opcode: u16) -> Result<EffectO
                 occasion,
                 opcode: bound_opcode,
                 ..
-            } if bound_opcode == opcode => Some(EffectOffer::new(cue, occasion)),
-            Source::Block { .. }
-            | Source::Calls { .. }
-            | Source::SpinRestart(_)
-            | Source::Shutter => None,
+            } => {
+                if bound_opcode == opcode {
+                    Some(EffectOffer::new(cue, occasion))
+                } else {
+                    None
+                }
+            }
+            Source::Calls { .. } | Source::SpinRestart(_) | Source::Shutter => None,
         })
         .ok_or_else(|| read.refused(Why::Unknown))
 }
