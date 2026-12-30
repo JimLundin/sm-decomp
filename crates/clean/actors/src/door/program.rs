@@ -416,10 +416,10 @@ impl DoorProgram {
     }
 }
 
-fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs> {
+fn entrance_inputs(samus_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs> {
     [Stage::Calm, Stage::Getaway, Stage::Escape]
         .into_iter()
-        .flat_map(move |stage| stage_inputs(stage, her_positions))
+        .flat_map(move |stage| stage_inputs(stage, samus_positions))
 }
 
 fn stage_inputs(stage: Stage, [near, far]: [Pair<Px>; 2]) -> [Inputs; 4] {

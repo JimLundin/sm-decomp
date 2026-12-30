@@ -94,7 +94,7 @@ impl HoverRuns {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Fight {
-    pub her_energy: u16,
+    pub samus_energy: u16,
     pub hits_taken: u16,
 }
 
@@ -109,7 +109,7 @@ impl Fight {
     pub(super) fn hover_rule(self, inputs: &HoverInputs) -> Ruled {
         match self.hits_taken {
             HIS_HITS_LIMIT.. => Ruled::FakeHandoff,
-            _ => match self.her_energy {
+            _ => match self.samus_energy {
                 ..SAMUS_ENERGY_LIMIT => Ruled::PullAway,
                 _ => Ruled::FliesOn(inputs.steered()),
             },

@@ -339,7 +339,7 @@ impl Opportunity {
             random,
             None,
             Fight {
-                her_energy: 99,
+                samus_energy: 99,
                 hits_taken: 0,
             },
         );

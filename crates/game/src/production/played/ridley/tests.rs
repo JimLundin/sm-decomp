@@ -90,7 +90,7 @@ fn ran_by(
             random: 1,
             her: Some(her),
             fight: actors::bosses::ridley::flight::Fight {
-                her_energy: 99,
+                samus_energy: 99,
                 hits_taken: 0,
             },
             passage: actors::bosses::ridley::phase::RidleyPassage::Clear,

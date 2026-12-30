@@ -918,7 +918,7 @@ impl InvalidRow {
 }
 
 const UNHURT_FIGHT: Fight = Fight {
-    her_energy: 99,
+    samus_energy: 99,
     hits_taken: 0,
 };
 

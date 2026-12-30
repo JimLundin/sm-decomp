@@ -29,7 +29,7 @@ fn at(x: u16, y: u16) -> Position {
 struct ScrollRoom {
     layout: ScreenLayout,
     lower_threshold: u16,
-    her_y: u16,
+    samus_y: u16,
     view_top: u16,
 }
 
@@ -58,14 +58,14 @@ impl GridExtent {
 const WITH_TOUCH: ScrollRoom = ScrollRoom {
     layout: ScreenLayout::WithContact,
     lower_threshold: 106,
-    her_y: 355,
+    samus_y: 355,
     view_top: 240,
 };
 
 const CARRIED: ScrollRoom = ScrollRoom {
     layout: ScreenLayout::Carried,
     lower_threshold: 104,
-    her_y: 353,
+    samus_y: 353,
     view_top: 250,
 };
 
@@ -194,7 +194,7 @@ fn install(snapshot: RoomSnapshot, shape: &ScrollRoom) -> Production {
 }
 
 fn falling_into(room: State, shape: &ScrollRoom) -> State {
-    let her = at(128, shape.her_y);
+    let her = at(128, shape.samus_y);
     let samus = falling_at(&room, her);
     let loaded_station = room.station;
     let station = super::super::station::State {

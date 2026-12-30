@@ -71,9 +71,9 @@ impl PadRulesRow {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AssemblyRow {
-    her_y: u16,
+    samus_y: u16,
     #[serde(default)]
-    her_fraction: u16,
+    samus_fraction: u16,
     held: PadHold,
     pad: Option<SavedPad>,
     cover: Option<[u16; 2]>,
@@ -148,13 +148,13 @@ impl SavedPad {
 struct TurnRow {
     arrival: Option<[u16; 2]>,
     advance: Option<ProgramAdvance>,
-    her_y: Option<u16>,
+    samus_y: Option<u16>,
     after: AssemblyRow,
 }
 
 struct Shaft {
     assembly: PadAndCover,
-    her_y: Fixed,
+    samus_y: Fixed,
 }
 
 impl Shaft {
@@ -165,12 +165,12 @@ impl Shaft {
                 position: point(position),
             }),
         };
-        assert_eq!(assembly.is_holding_her(), row.held == PadHold::Holds);
+        assert_eq!(assembly.is_holding_samus(), row.held == PadHold::Holds);
         assert_eq!(row.drawn, None);
         assert_eq!(row.released, PadRelease::Held);
         Self {
             assembly,
-            her_y: types::fixed(Wrapping(row.her_y), row.her_fraction),
+            samus_y: types::fixed(Wrapping(row.samus_y), row.samus_fraction),
         }
     }
 
@@ -191,14 +191,14 @@ impl Shaft {
         let was_held = pad_hold(&self.assembly);
         let drawn = self.offer(row, rules, program);
         let held = pad_hold(&self.assembly);
-        let Wrapping(her_y) = self.her_y.pixel();
+        let Wrapping(samus_y) = self.samus_y.pixel();
         assert_eq!(
             Some(self.assembly).filter(|assembly| assembly.is_admitted_by(program)),
             Some(self.assembly)
         );
         AssemblyRow {
-            her_y,
-            her_fraction: self.her_y.sub(),
+            samus_y,
+            samus_fraction: self.samus_y.sub(),
             held,
             pad: self
                 .assembly
@@ -226,16 +226,16 @@ impl Shaft {
 
     fn arrive(&mut self, row: &TurnRow, arrival: [u16; 2], rules: &Rules) {
         assert_eq!(row.advance, None);
-        assert_eq!(row.her_y, None);
+        assert_eq!(row.samus_y, None);
         let step = PadAndCover::arrival(point(arrival), rules);
         assert_eq!(drawn_row(step.figures), DrawnRow::default());
         self.assembly = step.pad_cover;
-        self.her_y = step.her_y;
+        self.samus_y = step.samus_y;
     }
 
     fn advance(&mut self, row: &TurnRow, rules: &Rules, program: &PadProgram) -> Option<DrawnRow> {
-        if let Some(y) = row.her_y {
-            self.her_y = types::fixed(Wrapping(y), self.her_y.sub());
+        if let Some(y) = row.samus_y {
+            self.samus_y = types::fixed(Wrapping(y), self.samus_y.sub());
         }
         if row.advance == Some(ProgramAdvance::Skipped) {
             None
@@ -245,9 +245,9 @@ impl Shaft {
     }
 
     fn run(&mut self, rules: &Rules, program: &PadProgram) -> DrawnRow {
-        let step = self.assembly.run(self.her_y, rules, program);
+        let step = self.assembly.run(self.samus_y, rules, program);
         self.assembly = step.pad_cover;
-        self.her_y = step.her_y;
+        self.samus_y = step.samus_y;
         drawn_row(step.figures)
     }
 }
@@ -510,7 +510,7 @@ fn does_not_project_a_pad_show_with_a_repeat_count() {
 }
 
 fn pad_hold(assembly: &PadAndCover) -> PadHold {
-    if assembly.is_holding_her() {
+    if assembly.is_holding_samus() {
         PadHold::Holds
     } else {
         PadHold::Free
