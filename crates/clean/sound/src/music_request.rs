@@ -253,7 +253,7 @@ impl MusicRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PreparedMusicRequest {
-    waiting: WaitingMusicChange<SelectedMusic>,
+    waiting: WaitingSelection,
     admission: MusicAdmission,
 }
 
@@ -266,9 +266,15 @@ impl PreparedMusicRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WaitingMusicChange<Selection = MusicSelection> {
-    pub change: Selection,
+pub struct WaitingMusicChange {
+    pub change: MusicSelection,
     pub delay: MusicPasses,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct WaitingSelection {
+    change: SelectedMusic,
+    delay: MusicPasses,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -441,7 +447,7 @@ impl MusicBank {
             MusicChange::SelectedTrack(choice) => SelectedMusic::Track(self.check_track(&choice)?),
         };
         Ok(PreparedMusicRequest {
-            waiting: WaitingMusicChange {
+            waiting: WaitingSelection {
                 change,
                 delay: offer.delay,
             },
@@ -473,9 +479,9 @@ impl MusicBank {
         };
         let active = match checkpoint.active {
             None => None,
-            Some(ActiveMusicChange::LoadingSet) => Some(ActiveMusicChange::LoadingSet),
+            Some(ActiveMusicChange::LoadingSet) => Some(ActiveSelection::LoadingSet),
             Some(ActiveMusicChange::Counting { change, remaining }) => {
-                Some(ActiveMusicChange::Counting {
+                Some(ActiveSelection::Counting {
                     change: self.check_selection(&change)?,
                     remaining,
                 })
@@ -485,8 +491,8 @@ impl MusicBank {
             .waiting
             .into_iter()
             .map(|waiting| self.check_waiting(waiting))
-            .collect::<Result<VecDeque<WaitingMusicChange<SelectedMusic>>, MusicOfferError>>()?;
-        Ok(MusicRequestState(MusicRequestCheckpoint {
+            .collect::<Result<VecDeque<WaitingSelection>, MusicOfferError>>()?;
+        Ok(MusicRequestState(SelectedQueue {
             waiting,
             left_behind: checkpoint.left_behind,
             active,
@@ -504,7 +510,7 @@ impl MusicBank {
         if let Some(track) = &inner.track {
             self.check_selected_track(track)?;
         }
-        if let Some(ActiveMusicChange::Counting { change, .. }) = &inner.active {
+        if let Some(ActiveSelection::Counting { change, .. }) = &inner.active {
             self.check_selected_music(change)?;
         }
         for waiting in &inner.waiting {
@@ -542,8 +548,8 @@ impl MusicBank {
     fn check_waiting(
         &self,
         WaitingMusicChange { change, delay }: WaitingMusicChange,
-    ) -> Result<WaitingMusicChange<SelectedMusic>, MusicOfferError> {
-        Ok(WaitingMusicChange {
+    ) -> Result<WaitingSelection, MusicOfferError> {
+        Ok(WaitingSelection {
             change: self.check_selection(&change)?,
             delay,
         })
@@ -577,9 +583,18 @@ impl MusicBank {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub enum ActiveMusicChange<Selection = MusicSelection> {
+pub enum ActiveMusicChange {
     Counting {
-        change: Selection,
+        change: MusicSelection,
+        remaining: MusicPassesLeft,
+    },
+    LoadingSet,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum ActiveSelection {
+    Counting {
+        change: SelectedMusic,
         remaining: MusicPassesLeft,
     },
     LoadingSet,
@@ -632,13 +647,23 @@ pub enum MusicEffects {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MusicRequestCheckpoint<Selection = MusicSelection, Set = MusicSet, Track = MusicHeard> {
-    pub waiting: VecDeque<WaitingMusicChange<Selection>>,
+pub struct MusicRequestCheckpoint {
+    pub waiting: VecDeque<WaitingMusicChange>,
     pub left_behind: MusicQueueSize,
-    pub active: Option<ActiveMusicChange<Selection>>,
-    pub set: Option<Set>,
-    pub track: Track,
+    pub active: Option<ActiveMusicChange>,
+    pub set: Option<MusicSet>,
+    pub track: MusicHeard,
     pub hold: MusicEffectHold,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SelectedQueue {
+    waiting: VecDeque<WaitingSelection>,
+    left_behind: MusicQueueSize,
+    active: Option<ActiveSelection>,
+    set: Option<MusicSetId>,
+    track: Option<SelectedTrack>,
+    hold: MusicEffectHold,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -660,9 +685,7 @@ pub enum SetLoadError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MusicRequestState(
-    MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>>,
-);
+pub struct MusicRequestState(SelectedQueue);
 
 impl Serialize for MusicRequestState {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -697,7 +720,7 @@ impl From<MusicRequestState> for MusicRequestCheckpoint {
     }
 }
 
-impl<Selection, Set, Track> MusicRequestCheckpoint<Selection, Set, Track> {
+impl MusicRequestCheckpoint {
     fn playable_count(&self) -> usize {
         self.waiting
             .len()
@@ -706,7 +729,7 @@ impl<Selection, Set, Track> MusicRequestCheckpoint<Selection, Set, Track> {
 }
 
 impl MusicRequestState {
-    pub const POWER_ON: Self = Self(MusicRequestCheckpoint {
+    pub const POWER_ON: Self = Self(SelectedQueue {
         waiting: VecDeque::new(),
         left_behind: MusicQueueSize::EMPTY,
         active: None,
@@ -719,8 +742,8 @@ impl MusicRequestState {
     pub fn checkpoint(&self) -> MusicRequestCheckpoint {
         let active = match &self.0.active {
             None => None,
-            Some(ActiveMusicChange::LoadingSet) => Some(ActiveMusicChange::LoadingSet),
-            Some(ActiveMusicChange::Counting { change, remaining }) => {
+            Some(ActiveSelection::LoadingSet) => Some(ActiveMusicChange::LoadingSet),
+            Some(ActiveSelection::Counting { change, remaining }) => {
                 Some(ActiveMusicChange::Counting {
                     change: change.named(),
                     remaining: remaining.to_owned(),
@@ -805,7 +828,7 @@ impl MusicRequestState {
     #[must_use]
     pub const fn set_loading(&self) -> Option<&MusicSet> {
         match (&self.0.active, &self.0.set) {
-            (Some(ActiveMusicChange::LoadingSet), Some(set)) => Some(set.name()),
+            (Some(ActiveSelection::LoadingSet), Some(set)) => Some(set.name()),
             _ => None,
         }
     }
@@ -828,13 +851,19 @@ impl MusicRequestState {
     }
 }
 
-impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
+impl SelectedQueue {
+    fn playable_count(&self) -> usize {
+        self.waiting
+            .len()
+            .saturating_add(usize::from(self.active.is_some()))
+    }
+
     fn count_active(&mut self) -> Option<MusicSelection> {
         match self.active.take() {
-            Some(ActiveMusicChange::Counting { change, remaining }) => {
+            Some(ActiveSelection::Counting { change, remaining }) => {
                 self.count_down(change, remaining)
             }
-            None | Some(ActiveMusicChange::LoadingSet) => {
+            None | Some(ActiveSelection::LoadingSet) => {
                 self.start_oldest();
                 None
             }
@@ -848,7 +877,7 @@ impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
     ) -> Option<MusicSelection> {
         match remaining.less_one() {
             Some(next) => {
-                self.active = Some(ActiveMusicChange::Counting {
+                self.active = Some(ActiveSelection::Counting {
                     change,
                     remaining: next,
                 });
@@ -876,7 +905,7 @@ impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
         }
     }
 
-    fn take_a_place(&mut self, change: WaitingMusicChange<SelectedMusic>) {
+    fn take_a_place(&mut self, change: WaitingSelection) {
         self.left_behind = self.left_behind.one_fewer();
         self.waiting.push_back(change);
         if self.active.is_none() && self.waiting.len() == usize::from(CAPACITY) {
@@ -893,7 +922,7 @@ impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
         self.active = self
             .waiting
             .pop_front()
-            .map(|oldest| ActiveMusicChange::Counting {
+            .map(|oldest| ActiveSelection::Counting {
                 change: oldest.change,
                 remaining: MusicPassesLeft::from(oldest.delay),
             });
@@ -915,6 +944,6 @@ impl MusicRequestCheckpoint<SelectedMusic, MusicSetId, Option<SelectedTrack>> {
 
     fn set_takes_effect(&mut self, set: &MusicSetId) {
         self.set = Some(set.clone());
-        self.active = Some(ActiveMusicChange::LoadingSet);
+        self.active = Some(ActiveSelection::LoadingSet);
     }
 }
