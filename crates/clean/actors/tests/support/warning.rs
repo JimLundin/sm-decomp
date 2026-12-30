@@ -533,7 +533,11 @@ fn record_words(
             }
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
-                row.glyph = Some(english_letter(write.cells, glyph_names));
+                assert_eq!(
+                    row.glyph.replace(english_letter(write.cells, glyph_names)),
+                    None,
+                    "row.glyph.replace(english_letter(..)) must be None"
+                );
             }
         }
     }
