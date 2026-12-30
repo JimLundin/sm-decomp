@@ -100,8 +100,26 @@ pub(super) fn decode(
 struct Decoding {
     clips: BTreeMap<CueId, EffectClip>,
     aliases: CueAliases,
-    used: Vec<Range<usize>>,
+    used: UsedRanges,
     ports: HashSet<CueAlias>,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct UsedRanges(Vec<Range<usize>>);
+
+impl UsedRanges {
+    fn claim(&mut self, range: Range<usize>) -> Result<(), Refused> {
+        if self
+            .0
+            .iter()
+            .any(|old| range.start < old.end && old.start < range.end)
+        {
+            Err(cue_fault())
+        } else {
+            self.0.push(range);
+            Ok(())
+        }
+    }
 }
 
 impl Decoding {
@@ -133,7 +151,7 @@ fn clip(
     common: &Upload<'_>,
     shelved: ShelvedClip,
     resources: &mut Resources<'_>,
-    used: &mut Vec<Range<usize>>,
+    used: &mut UsedRanges,
 ) -> Result<EffectClip, Refused> {
     let ShelvedClip {
         library: Library {
@@ -154,12 +172,8 @@ fn clip(
         .collect::<Result<Vec<usize>, Refused>>()?;
     check_roots(&roots, head)?;
     let ClipParts { end, parts } = read_parts(payload, &roots, head, resources)?;
-    if used.iter().any(|old| list < old.end && old.start < end) {
-        Err(cue_fault())
-    } else {
-        used.push(list..end);
-        Ok(EffectClip { parts })
-    }
+    used.claim(list..end)?;
+    Ok(EffectClip { parts })
 }
 
 fn check_roots(roots: &[usize], head: usize) -> Result<(), Refused> {

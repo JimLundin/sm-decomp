@@ -1,6 +1,6 @@
 use super::{
-    ClipSource, CueAlias, CueId, Library, Refused, Resources, ShelvedClip, SoundGroup, Upload, Why,
-    clip, cue_fault, cue_library, decode, effect_fault, library, native_alias,
+    ClipSource, CueAlias, CueId, Library, Refused, Resources, ShelvedClip, SoundGroup, Upload,
+    UsedRanges, Why, clip, cue_fault, cue_library, decode, effect_fault, library, native_alias,
 };
 use crate::audio::{
     MUSIC_UPLOADS,
@@ -40,7 +40,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let common = Upload::parse(&image).unwrap();
     let area = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
-    let mut used = Vec::new();
+    let mut used = UsedRanges::default();
     let source = [
         0x04, 1, 0x04, 1, 0x08, 1, 0x0e, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 30, 30, 0x99, 6, 0xff,
     ];
@@ -70,7 +70,7 @@ fn check_physical_durations(
     upload: &Upload<'_>,
     directory_end: usize,
     resources: &mut Resources<'_>,
-    used: &mut Vec<Range<usize>>,
+    used: &mut UsedRanges,
 ) {
     let first = definition(SoundGroup::Contact, 1, 2);
     let content = clip(
@@ -102,7 +102,7 @@ fn check_cue_refusals(
     upload: &Upload<'_>,
     directory_end: usize,
     resources: &mut Resources<'_>,
-    used: &mut Vec<Range<usize>>,
+    used: &mut UsedRanges,
 ) {
     let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
@@ -121,7 +121,7 @@ fn check_cue_refusals(
             upload,
             shelved_block(upload, directory_end, wrong_arity),
             resources,
-            &mut Vec::new()
+            &mut UsedRanges::default()
         ),
         Err(cue_fault())
     );
@@ -140,7 +140,7 @@ fn check_unsupported_effect(source: &[u8], directory_end: usize, resources: &mut
             &parsed,
             shelved_block(&parsed, directory_end, first),
             resources,
-            &mut Vec::new()
+            &mut UsedRanges::default()
         ),
         Err(effect_fault())
     );
@@ -181,7 +181,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
             &upload,
             shelved_block(&upload, 0x10c, cue),
             &mut resources,
-            &mut Vec::new()
+            &mut UsedRanges::default()
         ),
         Err(Refused::new("audio upload pointer", Why::Unknown))
     );
@@ -200,15 +200,20 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
         alias: native_alias(CueId::ShaftExplosion),
         parts: 1,
     };
-    let mut used = Vec::new();
+    let mut used = UsedRanges::default();
     let library = cue_library(&area, definition.alias.group).unwrap();
     let shelved = ShelvedClip {
         library,
         definition,
     };
     let clip = clip(&common, shelved, &mut resources, &mut used).unwrap();
-    assert_eq!(used.len(), 1);
-    assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
+    assert_eq!(
+        used,
+        UsedRanges(Vec::from([Range {
+            start: 0x3e20,
+            end: 0x3e41
+        }]))
+    );
     assert_eq!(clip.parts.len(), 1);
     let part = clip.parts.first().expect("shaft effect part");
     assert_eq!(part.loop_start, None);
