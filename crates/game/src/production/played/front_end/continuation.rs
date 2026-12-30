@@ -1,5 +1,5 @@
 use super::{Actors, ActorsContent, PlayingIntro, Screen, Screens, State, frame};
-use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Rules};
+use super::{Cartridge, CartridgeFrame, ClockedReport, Content, Fault, FrameInput, Rules};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use flow::modes::{OpeningMusicState, SavedOpeningMusic};
@@ -20,7 +20,7 @@ pub struct Continuation<Opening> {
 pub struct Machine<'a> {
     pub video: &'a mut Video,
     pub cartridge: &'a mut Cartridge,
-    pub clock: &'a mut Option<frame::State>,
+    pub clock: Option<frame::State>,
 }
 
 #[derive(Clone, Copy)]
@@ -101,7 +101,7 @@ impl Continuation<OpeningMusicState> {
         }: Machine<'_>,
         CheckpointScope { content, rules }: CheckpointScope<'_>,
         cut: Cut,
-    ) -> Result<FrameReport, Fault> {
+    ) -> Result<ClockedReport, Fault> {
         self.state.cartridge_step(
             cartridge,
             clock,

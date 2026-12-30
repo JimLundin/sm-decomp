@@ -730,26 +730,21 @@ fn ceres_arrival_cartridge(format: &crate::exact::save_files::Format) -> super::
 #[test]
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let format = crate::exact::save_files::Format::test_format();
-    let mut cartridge = ceres_arrival_cartridge(&format);
+    let cartridge = ceres_arrival_cartridge(&format);
     assert_eq!(
         cartridge.file_start().map(|file| file.begins),
         Some(FileBegins::CeresArrival)
     );
-    let mut clock = Some(fixture_clock());
-    let mut state = saved_arrival_options();
-    let content = content();
+    let mut run = OptionsRun {
+        format,
+        cartridge,
+        state: saved_arrival_options(),
+        clock: Some(fixture_clock()),
+    };
     let a = set_of([ControllerButton::A]);
     let report = std::iter::once(a)
         .chain(std::iter::repeat_n(Set::default(), 32))
-        .map(|pressed| super::CartridgeFrame {
-            end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
-            in_flight: pressed,
-            rules: &Rules::REFERENCE,
-            content: &content,
-            intro: flow::modes::IntroCutTiming::Ordinary,
-            format: &format,
-        })
-        .map(|cut| state.cartridge_step(&mut cartridge, &mut clock, &cut))
+        .map(|pressed| run.play(pressed))
         .map(Result::unwrap)
         .find(|report| report.music.active == super::Mode::Arrival)
         .expect("Options did not report the saved Arrival");
@@ -761,7 +756,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
         })
     );
     assert_ne!(
-        state
+        run.state
             .screens()
             .and_then(|screens| screens.screen.saved_arrival()),
         None
@@ -793,10 +788,10 @@ impl OptionsRun {
         }
     }
 
-    fn play(&mut self, pressed: Set<ControllerButton>) -> Result<Vec<Sound>, Fault> {
-        self.state.step_with_cartridge(
+    fn play(&mut self, pressed: Set<ControllerButton>) -> Result<super::FrameReport, Fault> {
+        let super::ClockedReport { report, clock } = self.state.cartridge_step(
             &mut self.cartridge,
-            &mut self.clock,
+            self.clock,
             &super::CartridgeFrame {
                 end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
                 in_flight: pressed,
@@ -805,7 +800,9 @@ impl OptionsRun {
                 intro: flow::modes::IntroCutTiming::Ordinary,
                 format: &self.format,
             },
-        )
+        )?;
+        self.clock = clock;
+        Ok(report)
     }
 }
 
