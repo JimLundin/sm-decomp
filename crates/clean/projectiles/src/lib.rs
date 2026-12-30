@@ -1,6 +1,7 @@
 #![cfg(not(doctest))]
 mod domain;
 use collision::ProtectionFrames;
+use domain::Countdown;
 pub use domain::{
     Axis, BeamSpeed, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, ClipLibrary,
     Contact, ContactRefusal, ContactResponse, Damage, DrawView, EXHAUST_POSITIONS,
@@ -645,7 +646,7 @@ impl ShotBody {
     }
 
     const fn beam_trail(&mut self, slot: ShotSlot, interval: WrappingTimer) -> Option<Event> {
-        if self.trail.has_elapsed() {
+        if matches!(self.trail.tick(), Countdown::Elapsed) {
             self.trail = interval;
             Some(Event::Trail {
                 slot,
@@ -659,7 +660,7 @@ impl ShotBody {
     }
 
     fn advance_clip(&mut self, clips: &ClipLibrary) -> ClipProgress {
-        if self.remaining_hold.has_elapsed() {
+        if matches!(self.remaining_hold.tick(), Countdown::Elapsed) {
             self.next_clip_frame(clips)
         } else {
             ClipProgress::Continue
@@ -739,7 +740,7 @@ impl ShotBody {
         exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
         missile: &MissileContent,
     ) -> Option<Event> {
-        if self.trail.has_elapsed() {
+        if matches!(self.trail.tick(), Countdown::Elapsed) {
             Some(self.puff_request(slot, exhaust, missile))
         } else {
             None
@@ -1288,7 +1289,7 @@ fn puff_intent(puff: &ExhaustPuff, position: usize, view: ScreenOrigin) -> Optio
 }
 impl ExhaustPuff {
     fn advance_clip(&mut self, missile: &MissileContent) -> ClipProgress {
-        if self.remaining_hold.has_elapsed() {
+        if matches!(self.remaining_hold.tick(), Countdown::Elapsed) {
             self.show_next_frame(missile)
         } else {
             ClipProgress::Continue

@@ -785,7 +785,8 @@ fn advance_checked(
         .map_err(|fault| played_failure(&fault, cut))?;
     match decoded {
         Some(mut restored) => {
-            if is_checkpoint_diverged(&mut restored, production, input, &output) {
+            let replayed = restored.advance(input.into());
+            if is_checkpoint_diverged(replayed.as_ref(), &output, &restored, production) {
                 Err(Outcome::CheckpointFailure { cut })
             } else {
                 Ok(output)
@@ -796,12 +797,12 @@ fn advance_checked(
 }
 
 fn is_checkpoint_diverged(
-    restored: &mut Production,
-    live: &Production,
-    input: game::production::SceneFrame<'_>,
+    replayed: Result<&game::production::Bus, &game::production::ProductionFault>,
     output: &game::production::Bus,
+    restored: &Production,
+    live: &Production,
 ) -> bool {
-    restored.advance(input.into()).as_ref() != Ok(output) || restored != live
+    replayed != Ok(output) || restored != live
 }
 
 fn played_failure(fault: &game::production::ProductionFault, cut: u64) -> Outcome {
