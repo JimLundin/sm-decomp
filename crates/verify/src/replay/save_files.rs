@@ -69,7 +69,8 @@ fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<EnumMap<Area, Ex
             .read(&record.wram)
             .ok()?
             .as_chunks::<MAP_BYTES>()
-            .0,
+            .0
+            .first_chunk::<{ AREAS.len() }>()?,
     ) {
         maps[region].as_mut_slice().copy_from_slice(bytes);
     }

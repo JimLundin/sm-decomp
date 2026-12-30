@@ -160,6 +160,7 @@ const ROW_TEST_LIMIT: u16 = 0x1ff;
 
 const LABEL_LAYER: core::ops::Range<usize> = 0x5c00..0x6000;
 const LAYER_WIDTH: usize = 32;
+const LAYER_ROWS: usize = LABEL_LAYER.end.strict_sub(LABEL_LAYER.start) / LAYER_WIDTH;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Stage {
@@ -1613,11 +1614,16 @@ fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
 }
 
 fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObservation>, Outcome> {
-    fn layer(record: &FrameRecord) -> Result<&[[u16; LAYER_WIDTH]], Outcome> {
+    fn layer(record: &FrameRecord) -> Result<&[[u16; LAYER_WIDTH]; LAYER_ROWS], Outcome> {
         record
             .vram
             .get(LABEL_LAYER)
-            .map(|words| words.as_chunks::<LAYER_WIDTH>().0)
+            .and_then(|words| {
+                words
+                    .as_chunks::<LAYER_WIDTH>()
+                    .0
+                    .first_chunk::<LAYER_ROWS>()
+            })
             .ok_or_else(|| data_failure(None, "played flight label layer"))
     }
     let before = layer(previous)?;
