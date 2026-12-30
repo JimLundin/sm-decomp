@@ -240,10 +240,16 @@ pub struct PassageSamples<R: PassageRoom> {
 
 pub fn passage_samples<R: PassageRoom>(
     room: &mut R,
-    mut player: player::State,
+    arriving: player::State,
     exports: &Exports,
 ) -> PassageSamples<R> {
-    player.movement.position = exports.scene.her;
+    let mut player = State {
+        movement: Samus {
+            position: exports.scene.her,
+            ..arriving.movement
+        },
+        ..arriving
+    };
     room.jump_history(&mut player, &exports.report);
     let pad = room.pad(&mut player.movement, &exports.report);
     let hud = room.hud(&exports.report);
