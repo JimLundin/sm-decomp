@@ -1,3 +1,5 @@
+use crate::exact::sprites::HIDDEN_Y;
+use actors::shaft::picture::FigureRequest;
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 use render::budget::{self, PictureRun, TooManyPieces};
 use render::sprite;
@@ -61,7 +63,7 @@ impl SpriteDraw {
                 origin,
                 palette_bits: 0,
             },
-            core::convert::identity,
+            PieceRows::Mapped,
         );
     }
 
@@ -72,13 +74,13 @@ impl SpriteDraw {
             origin,
             palette_bits,
         }: PiecePlacement,
-        row: impl Fn(i32) -> i32,
+        rows: PieceRows,
     ) {
         self.pieces
             .extend(map.entries.iter().map(|entry| SpritePiece {
                 at: Pair {
                     x: origin.x.wrapping_add(i32::from(entry.x)),
-                    y: row(origin.y.wrapping_add(i32::from(entry.y.cast_signed()))),
+                    y: rows.row(origin.y.wrapping_add(i32::from(entry.y.cast_signed()))),
                 },
                 look: SpriteAttributes {
                     palette: entry.attributes.palette | palette_bits,
@@ -94,6 +96,21 @@ impl SpriteDraw {
             look,
             placing: Placing::Lone,
         });
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum PieceRows {
+    Mapped,
+    HiddenBurst,
+}
+
+impl PieceRows {
+    fn row(self, row: i32) -> i32 {
+        match self {
+            Self::Mapped => row,
+            Self::HiddenBurst => FigureRequest::burst_piece_row(row, HIDDEN_Y),
+        }
     }
 }
 

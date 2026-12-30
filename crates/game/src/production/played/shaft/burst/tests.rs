@@ -1,7 +1,8 @@
 use super::{
-    Burst, BurstKind, ContentFingerprint, Fault, Frames, HIDDEN_Y, NmiBatch, Pair, Placing,
-    ShaftEffects, Spritemap, burst_picture,
+    Burst, BurstKind, ContentFingerprint, Fault, Frames, NmiBatch, Pair, Placing, ShaftEffects,
+    Spritemap, burst_picture,
 };
+use crate::exact::sprites::HIDDEN_Y;
 use crate::production::played::station::ActorFault;
 use data::spritemap::SpriteSize;
 
