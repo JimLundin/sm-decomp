@@ -6,12 +6,27 @@ use player::appearance::{
 pub use data::assets::samus::body::FigureClip;
 use data::assets::samus::{body::Clips, looks};
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
     clips: Clips,
     pulse: PulseColours,
-    #[serde(skip)]
     pictures: looks::Pictures,
+}
+
+#[derive(serde::Serialize)]
+struct AppearanceWire<'content> {
+    clips: &'content Clips,
+    pulse: &'content PulseColours,
+}
+
+impl serde::Serialize for AppearanceContent {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        AppearanceWire {
+            clips: &self.clips,
+            pulse: &self.pulse,
+        }
+        .serialize(serializer)
+    }
 }
 
 impl AppearanceContent {

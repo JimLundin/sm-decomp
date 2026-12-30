@@ -284,13 +284,29 @@ enum CutCompletion {
     NmiStillRunning,
 }
 
-#[derive(Serialize)]
 struct Landing {
     cut: u64,
-    #[serde(skip_serializing)]
     whole_pixel_x: u16,
     events: Vec<u32>,
     completion: CutCompletion,
+}
+
+#[derive(Serialize)]
+struct LandingWire<'landing> {
+    cut: u64,
+    events: &'landing [u32],
+    completion: &'landing CutCompletion,
+}
+
+impl Serialize for Landing {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        LandingWire {
+            cut: self.cut,
+            events: &self.events,
+            completion: &self.completion,
+        }
+        .serialize(serializer)
+    }
 }
 
 impl Landing {

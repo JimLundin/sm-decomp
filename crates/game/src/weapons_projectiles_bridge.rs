@@ -17,13 +17,25 @@ pub enum Fault {
     Applicability,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PowerContent {
     assets: projectile::Content,
-    #[serde(skip)]
     model: projectiles::PowerBeam,
-    #[serde(skip)]
     largest_radius: Pair<projectiles::Radius>,
+}
+
+#[derive(serde::Serialize)]
+struct PowerWire<'content> {
+    assets: &'content projectile::Content,
+}
+
+impl serde::Serialize for PowerContent {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        PowerWire {
+            assets: &self.assets,
+        }
+        .serialize(serializer)
+    }
 }
 
 impl PowerContent {
