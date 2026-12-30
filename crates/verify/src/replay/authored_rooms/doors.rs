@@ -581,7 +581,8 @@ impl Approach {
 }
 
 fn replace(cells: &mut tilemap::RoomCells, point: Cell, kind: types::room_cell::CellKind) {
-    cells.get_mut(point).unwrap().kind = kind;
+    let cell = cells.get(point).unwrap().clone();
+    let _ = cells.replace(point, types::room_cell::RoomCell { kind, ..cell });
 }
 
 struct Progress {

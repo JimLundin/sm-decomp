@@ -952,7 +952,7 @@ impl FrameWork<'_> {
     }
 
     pub(super) fn camera(
-        mut camera: camera::Camera,
+        camera: camera::Camera,
         rules: &camera::Rules,
         &frame: &camera::Frame<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
@@ -962,9 +962,10 @@ impl FrameWork<'_> {
         };
         let selected = Self::selected(types::set_of([System::Camera]));
         if selected.systems.camera.is_some() {
-            Self::step_camera(&mut camera, rules, borrowed)?;
+            Self::step_camera(camera, rules, borrowed)
+        } else {
+            Ok(camera)
         }
-        Ok(camera)
     }
 
     pub(super) fn progress(
@@ -1031,15 +1032,7 @@ impl FrameWork<'_> {
                 )?),
                 ..bus
             }),
-            System::Camera => Self::step_camera(
-                self.world
-                    .camera
-                    .as_mut()
-                    .ok_or(ProductionFault::WrongScope)?,
-                &self.rules.camera,
-                borrowed,
-            )
-            .map(|()| bus),
+            System::Camera => self.camera_bus(borrowed, bus),
             System::Progress => Ok(Bus {
                 progress: Some(Self::step_progress(
                     self.world
@@ -1091,14 +1084,23 @@ impl FrameWork<'_> {
         animation::play(state, &model, frame).map_err(ProductionFault::Appearance)
     }
 
+    fn camera_bus(&mut self, borrowed: Borrowed<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
+        let camera = Self::step_camera(
+            self.world.camera.ok_or(ProductionFault::WrongScope)?,
+            &self.rules.camera,
+            borrowed,
+        )?;
+        self.world.hold_camera(camera);
+        Ok(bus)
+    }
+
     fn step_camera(
-        state: &mut camera::Camera,
+        state: camera::Camera,
         rules: &camera::Rules,
         borrowed: Borrowed<'_>,
-    ) -> Result<(), ProductionFault> {
+    ) -> Result<camera::Camera, ProductionFault> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Camera));
-        *state = state.step(rules, &borrowed.camera.ok_or(missing)?);
-        Ok(())
+        Ok(state.step(rules, &borrowed.camera.ok_or(missing)?))
     }
 
     fn step_progress(
@@ -1220,9 +1222,8 @@ impl FrameWork<'_> {
                             },
                         },
                     )
-                    .map_err(|fault| {
-                        ProductionFault::Unsupported(Unsupported::IntroRooms(fault))
-                    })?;
+                    .map_err(Unsupported::IntroRooms)
+                    .map_err(ProductionFault::Unsupported)?;
                 self.world.hold_samus(advanced.samus);
                 Ok(SceneOutputs::IntroRooms(advanced.turn.map(Box::new)))
             }
