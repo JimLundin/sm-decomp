@@ -1,5 +1,4 @@
 use crate::production::{AdmissionFault, Content, Rules};
-use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 const IDENTITY_VERSION: u8 = 1;
@@ -20,16 +19,16 @@ pub(crate) struct Identity {
 
 impl ContentDigest {
     pub(crate) fn of(content: &Content) -> Result<Self, AdmissionFault> {
-        digest(CONTENT_DOMAIN, content)
-            .map(Self)
+        canonical::try_identity_bytes(content)
+            .map(|payload| Self(digest(CONTENT_DOMAIN, &payload)))
             .map_err(|_| AdmissionFault::ContentEncoding)
     }
 }
 
 impl RulesDigest {
     pub(crate) fn of(rules: &Rules) -> Result<Self, AdmissionFault> {
-        digest(RULES_DOMAIN, rules)
-            .map(Self)
+        canonical::try_identity_bytes(rules)
+            .map(|payload| Self(digest(RULES_DOMAIN, &payload)))
             .map_err(|_| AdmissionFault::RulesEncoding)
     }
 }
@@ -59,11 +58,10 @@ impl Identity {
     }
 }
 
-fn digest(domain: &[u8], value: &impl Serialize) -> Result<[u8; 32], canonical::EncodeError> {
-    let payload = canonical::try_identity_bytes(value)?;
+fn digest(domain: &[u8], payload: &canonical::IdentityBytes) -> [u8; 32] {
     let mut hash = Sha256::new();
     hash.update(domain);
     hash.update([0, IDENTITY_VERSION]);
     hash.update(payload.as_slice());
-    Ok(hash.finalize().into())
+    hash.finalize().into()
 }
