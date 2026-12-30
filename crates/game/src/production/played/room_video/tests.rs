@@ -272,7 +272,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     platform_window(&mut staged, platform_origin)
         .copy_from_slice(&[0x1400, 0x3901, 0x9a02, 0xe403]);
     staged.begin_ordinary_sprites();
-    staged.video.batch.oam.low[0].x = 12;
+    move_first_sprite(&mut staged.video.batch, 12);
     staged.video.memory.vram.fill_words(shadow.clone(), 0);
 
     let mut restored_room = restore(staged);
@@ -420,7 +420,7 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     let mut room = RoomVideo::default();
     room.begin_ordinary_sprites();
     let reach = Rules::REFERENCE.slots.reach();
-    room.video.batch.oam.low[0].x = 17;
+    move_first_sprite(&mut room.video.batch, 17);
     room.video
         .batch
         .fill_sprites(SlotsUsed(reach.strict_add(1)));
@@ -445,7 +445,7 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     restored_room.publish_sprites().unwrap();
     assert_eq!(restored_room.video.batch.sprites, SlotsUsed::NONE);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
-    restored_room.video.batch.oam.low[0].x = 21;
+    move_first_sprite(&mut restored_room.video.batch, 21);
     restored_room.publish_sprites().unwrap();
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
 }
@@ -532,4 +532,11 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         crate::state::video::Scroll { x: 1023, y: 20 }
     );
     check_room_return(&mut restored, &art, cell);
+}
+
+fn move_first_sprite(batch: &mut crate::state::video::NmiBatch, x: u8) {
+    let mut low = batch.oam.low;
+    let first = low[0];
+    low[0] = crate::state::video::OamEntry { x, ..first };
+    batch.stage_oam(&crate::state::video::Oam { low, ..batch.oam });
 }

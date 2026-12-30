@@ -87,7 +87,7 @@ pub(crate) fn room_picture(
         x: live_x,
         y: live_y,
     });
-    video.picture = picture;
+    video.show_picture(picture);
     Ok(())
 }
 
