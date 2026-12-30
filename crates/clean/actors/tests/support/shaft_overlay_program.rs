@@ -30,7 +30,7 @@ use types::program::{At, Cursor, Frames, StepIndex, Times};
 use types::quake::ActorShake;
 use types::{Pair, Px, Side};
 
-use super::figure_vectors::slot_vent_style;
+use super::figure_vectors::VENT_STYLE;
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::source::Source;
 use crate::{point, ridley_content, stand_in_content};
@@ -651,7 +651,7 @@ impl ShownTurn {
             &VentDrawing {
                 views,
                 content: &vent_content,
-                style: slot_vent_style,
+                style: VENT_STYLE,
             },
         )
         .unwrap();

@@ -592,7 +592,7 @@ fn resolve_vents(
     let drawing = VentDrawing {
         views,
         content,
-        style: |_| style,
+        style,
     };
     ActorPictures::resolve(actors, shown, turns, &drawing)
         .unwrap()

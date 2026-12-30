@@ -210,14 +210,6 @@ pub(super) const VENT_STYLE: VentDrawStyle = VentDrawStyle {
     clip: SpriteClip::Wraps,
 };
 
-const fn vent_style() -> VentDrawStyle {
-    VENT_STYLE
-}
-
-pub(super) const fn slot_vent_style(_: actors::slots::Slot) -> VentDrawStyle {
-    VENT_STYLE
-}
-
 pub(crate) fn puff_figures(rows: &[PuffRow]) -> VentFigures {
     let blank = vent_figures();
     VentFigures {
@@ -391,7 +383,7 @@ fn check_steam_draw(
     camera: Pair<Px>,
 ) {
     let request = vent
-        .draw(content, DrawView(camera.into()), vent_style)
+        .draw(content, DrawView(camera.into()), VENT_STYLE)
         .unwrap();
     assert_eq!(
         &request.figure,

@@ -318,7 +318,7 @@ impl MountedVent {
         &mut self,
         content: &VentContent,
         view: DrawView,
-        style: impl FnOnce() -> VentDrawStyle,
+        style: VentDrawStyle,
     ) -> Option<SpriteDrawRequest> {
         let figure = self.vent.drawing_figure(content)?;
         let narrow = |value: i32| {
@@ -332,7 +332,7 @@ impl MountedVent {
             dy: narrow(y),
         };
         let origin = view.mounted_origin(mount, offset, &mut self.clock)?;
-        Some(style().request(
+        Some(style.request(
             figure.clone(),
             Pair {
                 x: origin.x,
