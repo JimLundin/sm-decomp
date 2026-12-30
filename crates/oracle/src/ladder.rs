@@ -27,12 +27,18 @@ impl Ladder {
             Ok(text) => text
                 .lines()
                 .filter(|line| !line.is_empty() && !line.starts_with('#'))
-                .map(|line| Rung::read(&manifest, line).map(|Rung { frame, sha }| (frame, sha)))
-                .collect::<Result<BTreeMap<u64, String>, String>>(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+                .map(|line| Rung::read(&manifest, line))
+                .collect::<Result<Vec<Rung>, String>>(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
             Err(error) => Err(format!("{}: {error}", manifest.display())),
         }?;
-        Ok(Self { directory, rungs })
+        Ok(Self {
+            directory,
+            rungs: rungs
+                .into_iter()
+                .map(|Rung { frame, sha }| (frame, sha))
+                .collect(),
+        })
     }
 
     pub fn state_path(&self, frame: u64) -> PathBuf {

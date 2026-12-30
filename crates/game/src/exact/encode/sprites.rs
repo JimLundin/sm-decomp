@@ -372,16 +372,18 @@ pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSp
 }
 
 fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<ClockSprite> {
-    batch
-        .oam
-        .low
-        .as_chunks::<HIGH_BYTE_LANES>()
-        .0
-        .iter()
-        .zip(batch.oam.high)
-        .flat_map(|(entries, bits)| clock_lanes(entries, bits))
-        .take(count)
-        .collect()
+    let (groups, _) = batch.oam.low.as_chunks::<HIGH_BYTE_LANES>();
+    let high = &batch.oam.high;
+    if groups.len() == high.len() {
+        groups
+            .iter()
+            .zip(high)
+            .flat_map(|(entries, &bits)| clock_lanes(entries, bits))
+            .take(count)
+            .collect()
+    } else {
+        Vec::new()
+    }
 }
 
 fn clock_lanes(entries: &[OamEntry], bits: u8) -> impl Iterator<Item = ClockSprite> {

@@ -766,8 +766,11 @@ fn room_configuration_selects_tile_admission() {
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
     let mut sheets = EnemySheets::new();
-    let _ = sheets.insert(EnemyTileSource::Common, cached.clone());
-    let _ = sheets.insert(species, cached.clone());
+    sheets.extend(
+        [EnemyTileSource::Common, species]
+            .into_iter()
+            .map(|source| (source, cached.clone())),
+    );
     let initial = NativeRoom {
         enemy_tiles: EnemyTiles::Initial,
         ..invented

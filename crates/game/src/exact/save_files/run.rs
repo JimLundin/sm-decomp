@@ -422,8 +422,13 @@ fn write_stock(raw: &mut [u16], words: &StockWords, values: Stock) {
     write(raw, words.maximum, values.capacity);
 }
 
-fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
-    let bindings = binding_words(profile)?;
+fn profile_words(profile: &PlayerProfile, bindings: &BindingWords) -> [u16; PROFILE] {
+    let mut words = [0; PROFILE];
+    write_profile(profile, bindings, &mut words);
+    words
+}
+
+fn write_profile(profile: &PlayerProfile, bindings: &BindingWords, raw: &mut [u16]) {
     copy_prefix(raw, profile.retained.words());
     write_gear(raw, 0, &profile.in_use);
     write_gear(raw, 1, &profile.owned);
@@ -453,7 +458,6 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     };
     write(raw, 24, weapon);
     encode_play_settings(profile, raw);
-    Ok(())
 }
 
 fn encode_play_settings(profile: &PlayerProfile, raw: &mut [u16]) {
@@ -783,9 +787,11 @@ impl Format {
     pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        if let Some(profile) = words.first_chunk_mut::<PROFILE>() {
-            let _ = encode_profile(&run.profile, profile);
-        }
+        let profile = match binding_words(&run.profile) {
+            Ok(bindings) => profile_words(&run.profile, &bindings),
+            Err(Unencodable(_)) => [0; PROFILE],
+        };
+        copy_prefix(words, &profile);
         write(words, 170, destination_word(run.restart.destination));
         let StationId(station) = run.restart.station;
         write(words, 171, station);
@@ -858,8 +864,7 @@ pub fn progress_from_bytes(bytes: &[u8; PROGRESS_BYTES], item_count: u16) -> Pro
 }
 
 pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Unencodable> {
-    let mut words = [0; PROFILE];
-    encode_profile(profile, &mut words)?;
+    let words = profile_words(profile, &binding_words(profile)?);
     let mut bytes = [0; PROFILE_BYTES];
     crate::exact::copy_prefix(&mut bytes, words.map(u16::to_le_bytes).as_flattened());
     Ok(bytes)
