@@ -212,14 +212,13 @@ impl Scroll {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Brightness(pub u8);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForcedBlank {
-    #[default]
     Inactive,
     Active,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Registers {
     pub forced_blank: ForcedBlank,
     pub brightness: Brightness,
@@ -237,6 +236,29 @@ pub struct Registers {
     pub sub_window_mask: Layers,
     pub colour_math: ColourMath,
     pub settings: DisplaySettings,
+}
+
+impl Default for Registers {
+    fn default() -> Self {
+        Self {
+            forced_blank: ForcedBlank::Inactive,
+            brightness: Brightness::default(),
+            objects: ObjectSelect::default(),
+            mode: BgMode::default(),
+            mosaic: Mosaic::default(),
+            tilemaps: Default::default(),
+            tile_bases: Default::default(),
+            scroll: Default::default(),
+            mode7: Mode7::default(),
+            windows: Windows::default(),
+            main_screen: Layers::default(),
+            sub_screen: Layers::default(),
+            main_window_mask: Layers::default(),
+            sub_window_mask: Layers::default(),
+            colour_math: ColourMath::default(),
+            settings: DisplaySettings::default(),
+        }
+    }
 }
 
 impl Registers {
@@ -504,9 +526,8 @@ pub struct LevelUploads {
     pub bg2: LayerUploads,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VramStep {
-    #[default]
     Row,
     Column,
 }
@@ -521,11 +542,21 @@ impl VramStep {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct VramTransfer {
     pub to: VramWord,
     pub step: VramStep,
     pub words: Vec<u16>,
+}
+
+impl Default for VramTransfer {
+    fn default() -> Self {
+        Self {
+            to: VramWord::default(),
+            step: VramStep::Row,
+            words: Vec::new(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -619,20 +650,31 @@ impl NmiBatch {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NmiRequest {
-    #[default]
     Idle,
     Requested,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
     pub published: Registers,
     pub batch: NmiBatch,
     pub nmi_requested: NmiRequest,
+}
+
+impl Default for Video {
+    fn default() -> Self {
+        Self {
+            memory: VideoMemory::default(),
+            committed: Registers::default(),
+            published: Registers::default(),
+            batch: NmiBatch::default(),
+            nmi_requested: NmiRequest::Idle,
+        }
+    }
 }
 
 impl Video {
@@ -654,20 +696,19 @@ impl Video {
     }
 
     #[must_use]
-    pub fn seeded(memory: VideoMemory, committed: Registers, batch: NmiBatch) -> Self {
+    pub const fn seeded(memory: VideoMemory, committed: Registers, batch: NmiBatch) -> Self {
         Self {
             memory,
             committed,
             published: committed,
             batch,
-            nmi_requested: NmiRequest::default(),
+            nmi_requested: NmiRequest::Idle,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Sprites {
-    #[default]
     Published,
     Pending,
 }

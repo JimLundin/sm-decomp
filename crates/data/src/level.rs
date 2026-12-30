@@ -13,9 +13,8 @@ const DOOR_FLAG: u8 = 0x80;
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileNumber(pub u16);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AxisFlip {
-    #[default]
     Normal,
     Reversed,
 }
@@ -59,11 +58,21 @@ impl AxisFlip {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Tile {
     pub number: TileNumber,
     pub x_flip: AxisFlip,
     pub y_flip: AxisFlip,
+}
+
+impl Default for Tile {
+    fn default() -> Self {
+        Self {
+            number: TileNumber::default(),
+            x_flip: AxisFlip::Normal,
+            y_flip: AxisFlip::Normal,
+        }
+    }
 }
 
 impl Tile {
@@ -86,12 +95,23 @@ impl Tile {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Bts(pub u8);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Slope {
     pub shape: u16,
     pub bit5: RoomMarkFlag,
     pub x_flip: AxisFlip,
     pub y_flip: AxisFlip,
+}
+
+impl Default for Slope {
+    fn default() -> Self {
+        Self {
+            shape: 0,
+            bit5: RoomMarkFlag::Clear,
+            x_flip: AxisFlip::Normal,
+            y_flip: AxisFlip::Normal,
+        }
+    }
 }
 
 impl Slope {
@@ -386,9 +406,8 @@ impl Layer2Block {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScrollArea {
-    #[default]
     Red,
     Blue,
     Green,

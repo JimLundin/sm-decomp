@@ -3,23 +3,29 @@ pub use render::sprite::SpriteFigure;
 use render::sprite::{self, SpriteColourRow, SpritePicture, SpritePriority};
 use types::Flip;
 
-#[derive(
-    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
-)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 pub enum SpriteSize {
-    #[default]
     Small,
     Large,
 }
 
-#[derive(
-    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
-)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 pub struct SpriteAttributes {
     pub tile: u16,
     pub palette: u8,
     pub priority: u8,
     pub flip: Flip,
+}
+
+impl Default for SpriteAttributes {
+    fn default() -> Self {
+        Self {
+            tile: 0,
+            palette: 0,
+            priority: 0,
+            flip: Flip::None,
+        }
+    }
 }
 
 impl SpriteAttributes {
@@ -52,14 +58,23 @@ impl SpriteAttributes {
     }
 }
 
-#[derive(
-    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
-)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 pub struct SpritemapEntry {
     pub x: i16,
     pub y: u8,
     pub size: SpriteSize,
     pub attributes: SpriteAttributes,
+}
+
+impl Default for SpritemapEntry {
+    fn default() -> Self {
+        Self {
+            x: 0,
+            y: 0,
+            size: SpriteSize::Small,
+            attributes: SpriteAttributes::default(),
+        }
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize)]

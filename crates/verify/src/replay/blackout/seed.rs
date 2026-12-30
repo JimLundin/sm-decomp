@@ -366,7 +366,7 @@ fn display(r: &FrameRecord) -> Result<Video, Outcome> {
             cgram: batch_cgram,
             ..NmiBatch::default()
         },
-        nmi_requested: NmiRequest::default(),
+        nmi_requested: NmiRequest::Idle,
     })
 }
 
