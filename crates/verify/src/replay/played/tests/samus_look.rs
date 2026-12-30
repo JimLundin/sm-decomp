@@ -490,7 +490,7 @@ fn compare_look<'a>(
         "the returned run replays the recorded fields at cut {LOOK_CUT}"
     );
     assert!(
-        Turn::room(&returned) == Turn::room(base),
+        returned.room() == base.room(),
         "return to base at cut {LOOK_CUT}"
     );
     Ok(PendingLook {
