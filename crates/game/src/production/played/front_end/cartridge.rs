@@ -275,41 +275,41 @@ impl CartridgeFrame<'_> {
     }
 }
 
-impl State<OpeningMusicState> {
-    pub fn step_with_cartridge(
-        &mut self,
-        cartridge: &mut Cartridge,
-        clock: &mut Option<frame::State>,
-        frame: &CartridgeFrame<'_>,
-    ) -> Result<Vec<super::Sound>, Fault> {
-        self.cartridge_step(cartridge, clock, frame)
-            .map(|report| report.sounds)
+fn answers(save: &Cartridge, pending_buttons: Set<ControllerButton>) -> Answers {
+    Answers {
+        save: scenes::file_select::SaveMemory {
+            files: save.files,
+            last_chosen: save.cursor,
+        },
+        pending_buttons,
+        file: save.file_start(),
     }
+}
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClockedReport {
+    pub report: FrameReport,
+    pub clock: Option<frame::State>,
+}
+
+impl State<OpeningMusicState> {
     pub fn cartridge_step(
         &mut self,
         cartridge: &mut Cartridge,
-        clock: &mut Option<frame::State>,
+        clock: Option<frame::State>,
         frame: &CartridgeFrame<'_>,
-    ) -> Result<FrameReport, Fault> {
+    ) -> Result<ClockedReport, Fault> {
         let mut next = self.clone();
         let mut step = FrameStep {
-            clock: *clock,
+            clock,
             end: frame.end,
         };
         let cut = frame.end.work.cut();
         let mut save = self.saved_ahead(cartridge, frame.format, cut)?;
-        let answers = Answers {
-            save: scenes::file_select::SaveMemory {
-                files: save.files,
-                last_chosen: save.cursor,
-            },
-            pending_buttons: frame.in_flight,
-            file: save.file_start(),
-        };
+        let answers = answers(&save, frame.in_flight);
         let report = next.step_report(&mut step, &frame.session(), &answers)?;
         let ran = if cut.is_unfinished() {
-            self.work_after_unfinished(*clock, frame, &answers)?
+            self.work_after_unfinished(clock, frame, &answers)?
         } else {
             after_screen(self, &next)
         };
@@ -318,12 +318,14 @@ impl State<OpeningMusicState> {
             .transpose()?;
         let cartridge_boot = self.finish_boot(&next, &mut save, frame.format)?;
         *self = next;
-        *clock = step.clock;
         cartridge.commit(save);
-        Ok(FrameReport {
-            cartridge_boot,
-            cartridge_work: receipt.or(report.cartridge_work),
-            ..report
+        Ok(ClockedReport {
+            report: FrameReport {
+                cartridge_boot,
+                cartridge_work: receipt.or(report.cartridge_work),
+                ..report
+            },
+            clock: step.clock,
         })
     }
 
