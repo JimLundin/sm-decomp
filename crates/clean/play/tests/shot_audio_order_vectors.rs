@@ -515,10 +515,10 @@ fn rooms_report(row: &RoomSoundVector) -> Report {
 const AMBIENT_SERVICE: RoomSoundService = RoomSoundService::Ambient(Request::Absent);
 const NO_SERVICE: RoomSoundService = RoomSoundService::All(EffectService::Withheld);
 
-fn send_crossing<A: AppearanceContent>(
+fn send_crossing(
     sender: &EffectSender,
     room: &Report,
-    appearance: Option<PassageSoundAppearance<'_, A>>,
+    appearance: Option<PassageSoundAppearance<'_, WallJump>>,
     sound: PassageRoomSound,
 ) -> Result<RoomSoundReport, RoomSoundRefusal> {
     sound.run(sender.clone(), room, appearance)
@@ -553,8 +553,7 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
             sender: next_sender,
             offers: reports,
             ..
-        } = send_crossing::<WallJump>(&sender, &room, None, crossing_sound(offers, service))
-            .unwrap();
+        } = send_crossing(&sender, &room, None, crossing_sound(offers, service)).unwrap();
         assert_eq!(reports.len(), offers.len(), "{id}: offers generated");
         if let Some(admitted) = row.offer_admitted {
             assert_eq!(
@@ -1174,7 +1173,7 @@ fn released_restart(pending: Doors, sender: EffectSender, held: &State) -> Effec
 }
 
 fn assert_shaft_reoffer(sender: &EffectSender) {
-    let later = send_crossing::<WallJump>(
+    let later = send_crossing(
         sender,
         &Report::play(),
         None,
@@ -1252,7 +1251,7 @@ fn required_passage_appearance_refuses_when_the_held_player_is_missing() {
     let bank = effect_bank(EffectOccasion::PassageSpinRestart);
     let sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     assert_eq!(
-        send_crossing::<WallJump>(
+        send_crossing(
             &sender,
             &release.report,
             None,
