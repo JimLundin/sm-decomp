@@ -54,6 +54,10 @@ pub enum Fault {
 }
 
 impl Journey {
+    pub const fn arrive_in(&mut self, light: ScreenLight) {
+        self.stage = Stage::Arrival(light);
+    }
+
     #[must_use]
     pub fn after_intro(intro: &super::intro::State) -> Option<Self> {
         if intro.intro.stage == scenes::intro::state::IntroStage::Done {

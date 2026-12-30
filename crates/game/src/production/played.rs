@@ -339,6 +339,10 @@ struct PassageCandidates {
 }
 
 impl State {
+    pub fn place_station(&mut self, station: station::State) {
+        self.station = station;
+    }
+
     pub fn step(&mut self, work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
         let frame::RoomTurnFrame {
             room_video,

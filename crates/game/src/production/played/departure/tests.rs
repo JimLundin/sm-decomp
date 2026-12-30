@@ -176,7 +176,7 @@ fn depart(run: super::Run, health: player::health::State) -> DepartingFlight {
         .expect("the completed station starts the flight");
     assert_eq!(start.health, health);
     let mut flying = super::frame::flight(start.clone());
-    flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
+    flying.leave();
     DepartingFlight {
         carry: run.carry,
         flying,

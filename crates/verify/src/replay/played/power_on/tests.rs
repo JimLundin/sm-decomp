@@ -596,14 +596,13 @@ fn arrived_world(
     trial: &Production,
     seed: &oracle_record::FrameRecord,
 ) -> game::State<OpeningMusicState> {
-    use game::production::played::flight::Stage;
     let mut world = trial.world().clone();
     let state = flight_mode(&mut world).expect("flight state");
     assert_eq!(
         state.goal,
         game::production::flight_admission::RoomGoal::Fresh
     );
-    state.journey.stage = Stage::Arrival(
+    state.journey.arrive_in(
         crate::replay::played::arrival::seed(&seed.wram)
             .unwrap()
             .arrival
