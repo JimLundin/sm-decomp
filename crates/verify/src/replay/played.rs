@@ -222,8 +222,7 @@ pub fn play_scheduled(
     schedule: &lag_schedule::Schedule,
 ) -> Result<Report, Outcome> {
     let lock = read_lock(sources)?;
-    let mut rows = open_rows(sources, &lock, lag_schedule::ROW)?;
-    rows.use_lag_schedule(schedule);
+    let mut rows = rows::Rows::scheduled(&lock, lock_root(sources)?, &sources.cache, schedule)?;
     power_on::play(
         &mut rows,
         &sources.rom,
@@ -379,7 +378,12 @@ fn play_ordinary(
     match Run::from_record(&seed, &content, &witnesses) {
         Ok(run) => {
             let expected = Witnessed::load(sources, span, &content, &witnesses)?;
-            play_run(rows, span, seed, run.expecting(&expected))
+            let expecting = Run {
+                health_tail: expected.health_tail.as_deref(),
+                early_map: expected.early_map.as_ref(),
+                ..run
+            };
+            play_run(rows, span, seed, expecting)
         }
         Err(outcome) => {
             Ok(rows.report(span.report_seed(&[]), 0, Stop::At(at(span.start, outcome))))
@@ -555,7 +559,10 @@ fn room_failure(fault: &game::content::ImportFault) -> Outcome {
 
 enum Start<'seed> {
     Live(Production, Box<power_on::CartridgeWitness>),
-    Seeded(SeedStart<'seed>),
+    Seeded {
+        record: &'seed FrameRecord,
+        picture: SeedPicture,
+    },
     Preparing(start::Arrival<'seed>),
 }
 
@@ -578,7 +585,9 @@ fn admit_room(
     match origin {
         Start::Live(production, witness) => admit_live(production, *witness, content),
         Start::Preparing(arrival) => admit_preparing(arrival, content, language),
-        Start::Seeded(seed) => admit_seeded(&seed, content, language),
+        Start::Seeded { record, picture } => {
+            admit_seeded(&SeedStart { record, picture }, content, language)
+        }
     }
 }
 
@@ -1152,15 +1161,7 @@ impl Witnessed {
     }
 }
 
-impl<'a> Run<'a> {
-    fn expecting(self, witnessed: &'a Witnessed) -> Self {
-        Self {
-            health_tail: witnessed.health_tail.as_deref(),
-            early_map: witnessed.early_map.as_ref(),
-            ..self
-        }
-    }
-
+impl Run<'_> {
     fn view(&self) -> Result<Room<'_>, Outcome> {
         match &self.outgoing {
             Some(outgoing) => room(outgoing),
@@ -1237,51 +1238,51 @@ impl<'a> Run<'a> {
         })
     }
 
-    fn for_case(
+    fn for_case<'a>(
         seed: &FrameRecord,
         content: &'a ordinary::Content,
         case: &'a super::index::Case,
-    ) -> Result<Self, Outcome> {
+    ) -> Result<Run<'a>, Outcome> {
         let witnesses = witnesses::selected(case)?;
         if matches!(
             case.expectations.played,
             Some(super::index::PlayedWindow::FightPicture { .. })
         ) {
-            Self::load(
-                Start::Seeded(SeedStart {
+            Run::load(
+                Start::Seeded {
                     record: seed,
                     picture: SeedPicture::Fight,
-                }),
+                },
                 content,
                 witnesses,
             )
         } else {
-            Self::from_record(seed, content, witnesses)
+            Run::from_record(seed, content, witnesses)
         }
     }
 
-    fn from_record(
+    fn from_record<'a>(
         seed: &FrameRecord,
         content: &'a ordinary::Content,
         witnesses: &'a witnesses::Witnesses,
-    ) -> Result<Self, Outcome> {
+    ) -> Result<Run<'a>, Outcome> {
         let arrival = arrival::seed(&seed.wram)?;
         let origin = if arrival.is_preparing() {
             Start::Preparing(start::Arrival::Seed(seed, arrival.arrival.brightness))
         } else {
-            Start::Seeded(SeedStart {
+            Start::Seeded {
                 record: seed,
                 picture: SeedPicture::Room,
-            })
+            }
         };
-        Self::load(origin, content, witnesses)
+        Run::load(origin, content, witnesses)
     }
 
-    fn load(
+    fn load<'a>(
         origin: Start<'_>,
         content: &'a ordinary::Content,
         witnesses: &'a witnesses::Witnesses,
-    ) -> Result<Self, Outcome> {
+    ) -> Result<Run<'a>, Outcome> {
         let language = match &origin {
             Start::Live(production, _) => {
                 production
@@ -1295,10 +1296,10 @@ impl<'a> Run<'a> {
                     .language
             }
             Start::Preparing(arrival) => arrival.language()?,
-            Start::Seeded(seed) => seed::language(&seed.record.wram)?,
+            Start::Seeded { record, .. } => seed::language(&record.wram)?,
         };
         let entry = admit_room(origin, content, language)?;
-        Ok(Self {
+        Ok(Run {
             production: entry.production,
             outgoing: None,
             played: entry.played,

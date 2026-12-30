@@ -724,7 +724,8 @@ impl Run {
                     &state,
                     scene_report,
                     &NativeFlight {
-                        observed,
+                        previous: observed.previous,
+                        current,
                         stage: recorded_stage,
                     },
                 )
@@ -807,9 +808,9 @@ impl Run {
         report: Option<FlightReport>,
         native: &NativeFlight<'_>,
     ) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
-        let crate::replay::departure::ReceivingCut {
+        let &NativeFlight {
             previous, current, ..
-        } = native.observed;
+        } = native;
         let ReportedWork { typed, music } = reported_work(report.as_ref())?;
         if report.is_some() {
             self.report = report;
@@ -1294,16 +1295,18 @@ const fn stage_of(function: u16) -> Option<Stage> {
 }
 
 struct NativeFlight<'a> {
-    observed: crate::replay::departure::ReceivingCut<'a>,
+    previous: &'a FrameRecord,
+    current: &'a FrameRecord,
     stage: Option<Stage>,
 }
 
 impl NativeFlight<'_> {
     fn fields(&self, label_steps: u64) -> Result<Fields, Outcome> {
-        let crate::replay::departure::ReceivingCut {
-            previous, current, ..
-        } = self.observed;
-        let stage = self.stage;
+        let Self {
+            previous,
+            current,
+            stage,
+        } = *self;
         let wram = &current.wram;
         let Sprites {
             stars,

@@ -190,20 +190,21 @@ pub(crate) fn run(
         return Err(data_failure(None, "shaft sound continuation start"));
     };
     compare_seed(&room, seed)?;
-    let mut sender = SenderReplay {
-        frame,
-        last: case.end.cut_inclusive,
-        pending: None,
-    };
     let crate::replay::played::indexed::RoomPlayback {
-        run: mut live,
+        run: live,
         mut rows,
         playback,
     } = room.playback(case);
+    let mut sender = SenderReplay {
+        frame,
+        last: case.end.cut_inclusive,
+        live,
+        pending: None,
+    };
     let mut replay = crate::replay::played::rows::Replay::new(playback);
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut)?;
-        sender.turn(&mut live, turn, result)?;
+        sender.turn(turn, result)?;
     }
     Ok(())
 }
@@ -211,16 +212,13 @@ pub(crate) fn run(
 struct SenderReplay<'a> {
     frame: u64,
     last: u64,
+    live: Run<'a>,
     pending: Option<Run<'a>>,
 }
 
-impl<'a> SenderReplay<'a> {
-    fn turn(
-        &mut self,
-        live: &mut Run<'a>,
-        turn: &Turn,
-        result: &mut runner::Receipt,
-    ) -> Result<(), Outcome> {
+impl SenderReplay<'_> {
+    fn turn(&mut self, turn: &Turn, result: &mut runner::Receipt) -> Result<(), Outcome> {
+        let live = &mut self.live;
         let cut = turn.cut;
         let mut checkpoint = live.checkpoint_after(self.frame, cut)?;
         let null = actual(&live.view()?.state.sender, &[])?;

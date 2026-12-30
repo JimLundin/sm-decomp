@@ -201,8 +201,8 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         cut,
         place: RowLocation::new(HALL.to_owned(), cut),
     };
-    let mut equivalent = changed_tile(&run, cut - 1, unused)?;
-    let mut changed = cleared_tile(&run, cut - 1, shown)?;
+    let mut equivalent = run.changed_tile(cut - 1, unused)?;
+    let mut changed = run.cleared_tile(cut - 1, shown)?;
     let palette = run.restore_room(cut - 1)?;
     let baseline = turn.fields(&mut run)?;
     let observations = turn.fields(&mut equivalent)?;
@@ -218,28 +218,22 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     check_colour_residue(&turn, palette, colour, &baseline)
 }
 
-fn changed_tile<'a>(
-    run: &crate::replay::played::Run<'a>,
-    cut: u64,
-    address: usize,
-) -> Result<crate::replay::played::Run<'a>, Outcome> {
-    let mut restored = run.restore_room(cut)?;
-    let mut room = restored.room_snapshot();
-    change_tile(&mut room.video.video, address);
-    restored.admit_room(room);
-    Ok(restored)
-}
+impl crate::replay::played::Run<'_> {
+    fn changed_tile(&self, cut: u64, address: usize) -> Result<Self, Outcome> {
+        let mut restored = self.restore_room(cut)?;
+        let mut room = restored.room_snapshot();
+        change_tile(&mut room.video.video, address);
+        restored.admit_room(room);
+        Ok(restored)
+    }
 
-fn cleared_tile<'a>(
-    run: &crate::replay::played::Run<'a>,
-    cut: u64,
-    address: usize,
-) -> Result<crate::replay::played::Run<'a>, Outcome> {
-    let mut restored = run.restore_room(cut)?;
-    let mut room = restored.room_snapshot();
-    clear_tile(&mut room.video.video, address);
-    restored.admit_room(room);
-    Ok(restored)
+    fn cleared_tile(&self, cut: u64, address: usize) -> Result<Self, Outcome> {
+        let mut restored = self.restore_room(cut)?;
+        let mut room = restored.room_snapshot();
+        clear_tile(&mut room.video.video, address);
+        restored.admit_room(room);
+        Ok(restored)
+    }
 }
 
 struct OverlayTiles {

@@ -28,8 +28,8 @@ pub(in crate::production) struct Script<'a> {
     pub bank: &'a MusicBank,
 }
 
-impl<'a> Script<'a> {
-    const fn music(&self) -> OpeningMusicContext<'a> {
+impl Script<'_> {
+    const fn music(&self) -> OpeningMusicContext<'_> {
         OpeningMusicContext {
             bank: self.bank,
             demo: DemoPlayback::Inactive,

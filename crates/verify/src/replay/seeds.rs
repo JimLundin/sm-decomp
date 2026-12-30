@@ -13,9 +13,9 @@ pub(crate) struct Seeds<'root> {
     tables: BTreeMap<String, MovieSeeds>,
 }
 
-impl<'root> Seeds<'root> {
-    pub(crate) const fn new(root: &'root Path) -> Self {
-        Self {
+impl Seeds<'_> {
+    pub(crate) const fn new(root: &Path) -> Seeds<'_> {
+        Seeds {
             root,
             tables: BTreeMap::new(),
         }
