@@ -161,9 +161,9 @@ fn stand_at_handoff(
 
 fn demo_pad(
     item_controls: ItemControls,
-    pad: Option<scenes::playback::DemoPad>,
+    sample: Option<scenes::playback::DemoPad>,
 ) -> Result<intro_rooms::DemoPad, Fault> {
-    match (item_controls, pad) {
+    match (item_controls, sample) {
         (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
             held: playback::buttons(pad.current.held),
             pressed: playback::buttons(pad.current.pressed),
@@ -207,7 +207,7 @@ fn demo_move(
             item_controls,
         )
         .map_err(Fault::IntroRoom)?;
-    let candidates = publish_update(owners, input, &content.missiles)?;
+    let candidates = publish_update(owners, &input, &content.missiles)?;
     if let Some(outcome) = &room_motion.movement {
         owners.cannon.moved(outcome);
     }
@@ -220,7 +220,7 @@ fn demo_move(
 
 fn publish_update(
     owners: &mut TurnOwners<'_>,
-    input: super::intro_cannon::PreparedInput,
+    input: &super::intro_cannon::PreparedInput,
     missiles: &intro_missiles::Content,
 ) -> Result<Vec<projectiles::MissileCandidate>, Fault> {
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
