@@ -10,6 +10,16 @@ pub struct PlayingIntro {
 }
 
 impl PlayingIntro {
+    pub fn resume_at(
+        &mut self,
+        scene: State,
+        room: crate::production::played::intro_rooms::State<Box<projectiles::State>>,
+        missiles: u16,
+    ) {
+        self.scene = scene;
+        self.actors.enter_room(room, missiles);
+    }
+
     #[must_use]
     pub const fn has_pending(&self) -> bool {
         self.pending.is_some()

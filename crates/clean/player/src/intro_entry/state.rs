@@ -63,6 +63,24 @@ impl IntroEntryState {
     ) {
         self.controls[control] = binding;
     }
+
+    pub fn hold_missiles(&mut self, count: u16) {
+        self.supplies = Supplies {
+            ammunition: self
+                .supplies
+                .ammunition
+                .map(|ammo, stock| with_missiles(ammo, stock, count)),
+            ..self.supplies
+        };
+    }
+}
+
+fn with_missiles(ammo: Ammo, stock: Stock, count: u16) -> Stock {
+    if ammo == Ammo::Missiles {
+        Stock { count, ..stock }
+    } else {
+        stock
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
