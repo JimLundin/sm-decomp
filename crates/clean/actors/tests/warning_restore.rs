@@ -3,7 +3,7 @@ use actors::warning::state::{
     HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningPhase, WarningTypingProgress,
 };
 use actors::warning::text::{
-    WarningEnglishCell, WarningEnglishProgram, WarningSubtitle, WarningTerminalRest,
+    WarningEnglishCell, WarningEnglishProgram, WarningStroke, WarningSubtitle, WarningTerminalRest,
 };
 use render::Colour;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times, clip};
@@ -41,7 +41,7 @@ fn english() -> WarningEnglishProgram {
             clip::show(
                 WarningEnglishCell::Letter {
                     glyph: LETTER,
-                    stroke: None,
+                    stroke: WarningStroke::Silent,
                 },
                 Frames::of::<3>(),
             ),
@@ -243,7 +243,7 @@ fn english_admission_accepts_altered_lettering_and_timing() {
                         cell: Pair { x: 31, y: 31 },
                         ..LETTER
                     },
-                    stroke: None,
+                    stroke: WarningStroke::Silent,
                 },
                 Frames::of::<65_535>(),
             ),
@@ -286,7 +286,7 @@ const fn plane_shows(cell: Pair<u16>) -> [WarningEnglishCell; 2] {
         WarningEnglishCell::Blank(cell),
         WarningEnglishCell::Letter {
             glyph: PositionedGlyph { cell, ..LETTER },
-            stroke: None,
+            stroke: WarningStroke::Silent,
         },
     ]
 }

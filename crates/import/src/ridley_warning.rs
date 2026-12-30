@@ -541,7 +541,9 @@ fn program(
     let terminal_rest = WarningTerminalRest::new(rest).ok_or_else(bad)?;
     let pace = Frames::new(rest.checked_add(1).ok_or_else(bad)?).ok_or_else(bad)?;
     let mut cells = EnglishCells {
-        strokes: [None, Some(WarningStroke)].into_iter().cycle(),
+        strokes: [WarningStroke::Silent, WarningStroke::Offered]
+            .into_iter()
+            .cycle(),
         hold: Frames::ONE,
         pace,
     };
@@ -557,7 +559,7 @@ fn program(
 }
 
 struct EnglishCells {
-    strokes: std::iter::Cycle<std::array::IntoIter<Option<WarningStroke>, 2>>,
+    strokes: std::iter::Cycle<std::array::IntoIter<WarningStroke, 2>>,
     hold: Frames,
     pace: Frames,
 }
