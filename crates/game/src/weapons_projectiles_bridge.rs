@@ -32,8 +32,8 @@ impl PowerContent {
         let trail = |id| power_appearance(&source.trails, id);
         let clips = projectile::FLIGHT_HEADINGS
             .into_iter()
-            .map(projectile::ClipId::Flight)
-            .chain([projectile::ClipId::Impact])
+            .map(projectile::PowerClipId::Flight)
+            .chain([projectile::PowerClipId::Impact])
             .map(|kind| {
                 let clip = projectile_clip(source.clip(kind), &source.sheet, trail)?;
                 Ok((projectiles::ClipId::PowerBeam(kind), clip))
@@ -42,7 +42,7 @@ impl PowerContent {
         let model = projectiles::PowerBeam {
             damage: source.damage,
             flying_clips: EnumMap::from_fn(flight_clip),
-            impact_clip: projectiles::ClipId::PowerBeam(projectile::ClipId::Impact),
+            impact_clip: projectiles::ClipId::PowerBeam(projectile::PowerClipId::Impact),
             clips,
         };
         let largest_radius = model.clips.values().flat_map(|clip| &clip.frames).fold(
@@ -169,7 +169,7 @@ pub(crate) fn projectile_clip(
     clip: &projectile::Clip,
     sheet: &SpriteSheet,
     mut trail: impl FnMut(
-        projectile::TrailAppearanceId,
+        projectile::PowerTrailId,
     ) -> Result<Option<projectiles::TrailAppearanceId>, Fault>,
 ) -> Result<projectiles::Clip, Fault> {
     let frames = clip
@@ -199,9 +199,9 @@ pub(crate) fn projectile_clip(
 
 fn power_appearance(
     trails: &[projectile::TrailAppearance],
-    id: projectile::TrailAppearanceId,
+    id: projectile::PowerTrailId,
 ) -> Result<Option<projectiles::TrailAppearanceId>, Fault> {
-    let projectile::TrailAppearanceId(index) = id;
+    let projectile::PowerTrailId(index) = id;
     let trail = trails.get(usize::from(index)).ok_or(Fault::Trail)?;
     Ok(match trail {
         projectile::TrailAppearance::PowerBeam(_) => {
@@ -283,7 +283,7 @@ fn largest_radii(
 }
 
 const fn flight_clip(heading: FiringDirection) -> projectiles::ClipId {
-    projectiles::ClipId::PowerBeam(projectile::ClipId::Flight(heading))
+    projectiles::ClipId::PowerBeam(projectile::PowerClipId::Flight(heading))
 }
 
 fn model_offsets(

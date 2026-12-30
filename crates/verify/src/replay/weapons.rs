@@ -489,10 +489,13 @@ fn directed_slot(
     located_shot(id, body, consumed)
 }
 
-fn clip_id(phase: u16, heading: FiringDirection) -> Result<assets::projectile::ClipId, Outcome> {
+fn clip_id(
+    phase: u16,
+    heading: FiringDirection,
+) -> Result<assets::projectile::PowerClipId, Outcome> {
     match phase {
-        0x8000 => Ok(assets::projectile::ClipId::Flight(heading)),
-        0x8700 => Ok(assets::projectile::ClipId::Impact),
+        0x8000 => Ok(assets::projectile::PowerClipId::Flight(heading)),
+        0x8700 => Ok(assets::projectile::PowerClipId::Impact),
         _ => Err(unsupported("weapons phase observation")),
     }
 }
@@ -513,18 +516,18 @@ fn end_cursor(places: &import::projectile::ClipPlaces, pointer: u16) -> Result<u
 }
 
 fn located_shot(
-    id: assets::projectile::ClipId,
+    id: assets::projectile::PowerClipId,
     body: projectiles::ShotBody,
     consumed: projectiles::ShotConsumption,
 ) -> Result<projectiles::ShotState, Outcome> {
     match (id, consumed) {
-        (assets::projectile::ClipId::Flight(_), _) => {
+        (assets::projectile::PowerClipId::Flight(_), _) => {
             Ok(projectiles::ShotState::Flying { body, consumed })
         }
-        (assets::projectile::ClipId::Impact, projectiles::ShotConsumption::Consumed) => Err(
+        (assets::projectile::PowerClipId::Impact, projectiles::ShotConsumption::Consumed) => Err(
             unsupported("occupied impact has unrepresented consumed marker"),
         ),
-        (assets::projectile::ClipId::Impact, projectiles::ShotConsumption::Available) => {
+        (assets::projectile::PowerClipId::Impact, projectiles::ShotConsumption::Available) => {
             Ok(projectiles::ShotState::Impact { body })
         }
     }
@@ -533,7 +536,7 @@ fn located_shot(
 struct BodyParts {
     retained: Retained,
     heading: FiringDirection,
-    id: assets::projectile::ClipId,
+    id: assets::projectile::PowerClipId,
     cursor: usize,
     frames: usize,
 }

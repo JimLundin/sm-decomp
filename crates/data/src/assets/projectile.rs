@@ -2,7 +2,7 @@ use super::samus::{SpriteId, SpriteSheet};
 use enum_map::EnumMap;
 use player::pose::Pose;
 use projectiles::{ClipEnding, Damage, FrameHold, MuzzleAim};
-pub use projectiles::{PowerClipId as ClipId, PowerTrailId as TrailAppearanceId};
+pub use projectiles::{PowerClipId, PowerTrailId};
 use types::weapons::FiringDirection;
 
 pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
@@ -23,7 +23,7 @@ pub struct Frame {
     pub hold: FrameHold,
     pub picture: SpriteId,
     pub radius: types::Pair<projectiles::Radius>,
-    pub trail_appearance: TrailAppearanceId,
+    pub trail_appearance: PowerTrailId,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -76,10 +76,10 @@ pub struct PowerBeam {
 
 impl PowerBeam {
     #[must_use]
-    pub fn clip(&self, id: ClipId) -> &Clip {
+    pub fn clip(&self, id: PowerClipId) -> &Clip {
         match id {
-            ClipId::Flight(heading) => &self.flight[heading],
-            ClipId::Impact => &self.impact,
+            PowerClipId::Flight(heading) => &self.flight[heading],
+            PowerClipId::Impact => &self.impact,
         }
     }
 }
@@ -115,8 +115,8 @@ pub struct IntroMissile {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Invalid {
-    ClipLayout(ClipId),
-    ClipLink(ClipId),
+    ClipLayout(PowerClipId),
+    ClipLink(PowerClipId),
     RepeatedMuzzle(Pose),
     UnknownMuzzle(Pose),
     MissingMuzzle(Pose),
@@ -136,14 +136,14 @@ impl Clip {
 impl Content {
     pub fn validate(&self) -> Result<(), Invalid> {
         let power = &self.power;
-        let flights = FLIGHT_HEADINGS.into_iter().map(ClipId::Flight);
-        for id in flights.chain([ClipId::Impact]) {
+        let flights = FLIGHT_HEADINGS.into_iter().map(PowerClipId::Flight);
+        for id in flights.chain([PowerClipId::Impact]) {
             power.validate_clip(id)?;
         }
         if power.impact.end == ClipEnding::Remove {
             self.validate_muzzles()
         } else {
-            Err(Invalid::ClipLayout(ClipId::Impact))
+            Err(Invalid::ClipLayout(PowerClipId::Impact))
         }
     }
 
@@ -182,7 +182,7 @@ fn check_known_muzzle(pose: Pose) -> Result<(), Invalid> {
 }
 
 impl PowerBeam {
-    fn validate_clip(&self, id: ClipId) -> Result<(), Invalid> {
+    fn validate_clip(&self, id: PowerClipId) -> Result<(), Invalid> {
         let clip = self.clip(id);
         if clip.frames.is_empty() {
             Err(Invalid::ClipLayout(id))
@@ -191,7 +191,7 @@ impl PowerBeam {
         }
     }
 
-    fn validate_clip_links(&self, id: ClipId, clip: &Clip) -> Result<(), Invalid> {
+    fn validate_clip_links(&self, id: PowerClipId, clip: &Clip) -> Result<(), Invalid> {
         if !clip.is_sheet_compatible(&self.sheet)
             || clip
                 .frames

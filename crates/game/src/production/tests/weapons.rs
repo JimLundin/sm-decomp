@@ -140,7 +140,7 @@ fn clip(end: projectiles::ClipEnding) -> projectile::Clip {
                 x: projectiles::Radius(2),
                 y: projectiles::Radius(2),
             },
-            trail_appearance: projectile::TrailAppearanceId(0),
+            trail_appearance: projectile::PowerTrailId(0),
         }]),
         end,
     }
