@@ -539,6 +539,24 @@ fn scheduled<T>(admission: Admission, turn: T) -> ScheduledTurn<T> {
     }
 }
 
+type PopulationTurned = Result<PopulationReceipt<ActorCandidate, DeferredDraws>, Refused>;
+
+fn scheduled_population<T: FnOnce(PopulationOffer, &mut OwnerInputs) -> PopulationTurned>(
+    admission: Admission,
+    turn: T,
+) -> ScheduledTurn<T> {
+    scheduled(admission, turn)
+}
+
+type PlayerTurned = Result<PlayerMoved, Refused>;
+
+fn scheduled_player<T: FnOnce(&PopulationEncounter, &mut sound::EffectBatch) -> PlayerTurned>(
+    admission: Admission,
+    turn: T,
+) -> ScheduledTurn<T> {
+    scheduled(admission, turn)
+}
+
 fn shaft_bank() -> sound::EffectBank {
     sound::EffectBank::new(&[sound::EffectBankRow::new(
         SHAFT_BURST.cue,
@@ -570,15 +588,10 @@ fn run_running(row: &RunningVector) -> ObservedCut<RunningObserved> {
         answer: Answer::of(refused, Owner::Player),
     };
     let cut = RunningCut {
-        population: scheduled(row.population, |offer, inputs: &mut OwnerInputs| {
+        population: scheduled_population(row.population, |offer, inputs| {
             population.turn(offer, inputs)
         }),
-        player: scheduled(
-            row.player,
-            |encounter: &PopulationEncounter, sound: &mut sound::EffectBatch| {
-                player.turn(encounter, sound)
-            },
-        ),
+        player: scheduled_player(row.player, |encounter, sound| player.turn(encounter, sound)),
         start: start(),
         contact_geometry: row.contact_geometry,
     };
@@ -693,32 +706,48 @@ type PassageObserved = play::PassageOutcome<
     Refused,
 >;
 
+type Exported = Result<ExportCandidate, Refused>;
+
+fn passage_cut<
+    'a,
+    A: FnOnce(PopulationOffer, &mut OwnerInputs) -> PopulationTurned,
+    E: FnOnce(&Doors, PassageWork, &mut OwnerInputs) -> Exported,
+>(
+    doors: &'a Doors,
+    row: &PassageVector,
+    population: A,
+    export: E,
+) -> PassageCut<'a, A, E> {
+    PassageCut {
+        doors,
+        work: row.work_start,
+        fade: row.fade_ready,
+        start: start(),
+        population,
+        export,
+    }
+}
+
 fn run_passage(row: &PassageVector) -> ObservedCut<PassageObserved> {
     let (log, transcript) = channel();
     let refused = row.refused;
     let doors = doors_in(row.phase);
-    let cut = PassageCut {
-        doors: &doors,
-        work: row.work_start,
-        fade: row.fade_ready,
-        start: start(),
-        population: |offer, inputs: &mut OwnerInputs| {
-            Actors {
-                log: log.clone(),
-                reply: encounter_named(EncounterName::BlockingContact),
-                answer: Answer::of(refused, Owner::Population),
-            }
-            .turn(offer, inputs)
-        },
-        export: |passing: &Doors, fade, inputs: &mut OwnerInputs| {
-            Export {
-                log: log.clone(),
-                report: row.report(),
-                answer: Answer::of(refused, Owner::Export),
-            }
-            .export(passing, fade, inputs)
-        },
+    let population = Actors {
+        log: log.clone(),
+        reply: encounter_named(EncounterName::BlockingContact),
+        answer: Answer::of(refused, Owner::Population),
     };
+    let export = Export {
+        log,
+        report: row.report(),
+        answer: Answer::of(refused, Owner::Export),
+    };
+    let cut = passage_cut(
+        &doors,
+        row,
+        |offer, inputs| population.turn(offer, inputs),
+        |passing, fade, inputs| export.export(passing, fade, inputs),
+    );
     let original = carried();
     let result = cut.run(original.clone());
     assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
