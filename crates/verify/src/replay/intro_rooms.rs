@@ -329,7 +329,11 @@ fn recorded_grid(wram: &[u8]) -> Result<GridReading, Outcome> {
     let words = source::LEVEL_DATA
         .read(wram)
         .ok()
-        .and_then(|level| level.as_chunks::<2>().0.first_chunk::<BACKED_CELLS>())
+        .and_then(|level| level.get(..BACKED_CELLS.saturating_mul(2)))
+        .and_then(|level| match level.as_chunks::<2>() {
+            (chunks, []) => chunks.first_chunk::<BACKED_CELLS>(),
+            (_, [_, ..]) => None,
+        })
         .ok_or_else(|| data_failure(None, "level data mirror"))?;
     let marks = source::BTS
         .read(wram)
