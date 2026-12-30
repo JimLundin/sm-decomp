@@ -3880,7 +3880,7 @@ impl GetawayTable {
 }
 
 impl GetawayVector {
-    fn movement_frame(&self, view_left: Px) -> MovementFrame<'static> {
+    fn movement_frame(&self, view_left: Px) -> MovementFrame<'_> {
         MovementFrame {
             view_left,
             getaway_slowdown: player::movement::GetawaySlowdown::new(self.slowdown).unwrap(),
