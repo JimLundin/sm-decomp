@@ -58,6 +58,22 @@ fn play(
     )
 }
 
+fn play_without_work(
+    state: &mut OpeningMusicState,
+    cut: OpeningCut,
+) -> Result<OpeningCutReport, OpeningCutFailure<UnexpectedWork>> {
+    let bank = bank();
+    take_opening_cut(
+        state,
+        cut,
+        OpeningMusicContext {
+            bank: &bank,
+            demo: DemoPlayback::Inactive,
+        },
+        unexpected_work,
+    )
+}
+
 fn ordinary(recipient: OpeningRecipient, frames: FrameEnd) -> OpeningCut {
     OpeningCut {
         recipient,
@@ -343,12 +359,7 @@ fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> Openin
 }
 
 fn held_menu(mut flow: OpeningMusicState, recipient: OpeningRecipient) -> OpeningMusicState {
-    let report = play(
-        &mut flow,
-        ordinary(recipient, FrameEnd::NoneFinished),
-        unexpected_work,
-    )
-    .unwrap();
+    let report = play_without_work(&mut flow, ordinary(recipient, FrameEnd::NoneFinished)).unwrap();
     assert_eq!(report.active, recipient.mode());
     assert_eq!(report.events, [OpeningEvent::Service(None)]);
     assert_eq!(flow.pass(), OpeningMusicPass::Open);
@@ -497,16 +508,11 @@ struct Retirement {
 
 fn held_then_retired(mut state: OpeningMusicState, recipient: OpeningRecipient) -> Retirement {
     let before = state.clone();
-    let held = play(
-        &mut state,
-        ordinary(recipient, FrameEnd::NoneFinished),
-        unexpected_work,
-    )
-    .unwrap();
+    let held = play_without_work(&mut state, ordinary(recipient, FrameEnd::NoneFinished)).unwrap();
     assert_eq!(held.active, recipient.mode());
     assert_eq!(held.events, Vec::new());
     assert_eq!(state, before);
-    let retired = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
+    let retired = play_without_work(&mut state, ordinary(recipient, one())).unwrap();
     Retirement {
         state,
         report: retired,
@@ -520,7 +526,7 @@ fn assert_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipien
         assert_eq!(effects(&report.cut), 1);
         assert_eq!(report.completed, 1);
     } else {
-        let report = play(&mut state, ordinary(recipient, one()), unexpected_work).unwrap();
+        let report = play_without_work(&mut state, ordinary(recipient, one())).unwrap();
         assert_eq!(report.active, recipient.mode());
         assert_eq!(report.events, Vec::new());
     }
@@ -652,10 +658,9 @@ fn final_intro_publication_before_its_end_keeps_the_outgoing_owner() {
 }
 
 fn flight_service(state: &mut OpeningMusicState) {
-    let report = play(
+    let report = play_without_work(
         state,
         ordinary(OpeningRecipient::FlightToCeres, FrameEnd::NoneFinished),
-        unexpected_work,
     )
     .unwrap();
     assert_eq!(report.events, vec![OpeningEvent::Service(None)]);
@@ -812,7 +817,7 @@ fn final_flight_admits_arrival_on_the_following_cut() {
     assert_eq!(report.active, Mode::FlightToCeres);
     assert_eq!(report.events.iter().find_map(admission), None);
     let flight_cut = ordinary(OpeningRecipient::FlightToCeres, FrameEnd::NoneFinished);
-    let flight_report = play(&mut state, flight_cut, unexpected_work).unwrap();
+    let flight_report = play_without_work(&mut state, flight_cut).unwrap();
     assert_eq!(flight_report.active, Mode::Arrival);
     assert_eq!(
         flight_report.events.iter().find_map(admission),
@@ -831,7 +836,7 @@ fn final_flight_admits_arrival_on_the_following_cut() {
 fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut) {
     let before = state.clone();
     assert_eq!(
-        play(&mut state, cut, unexpected_work),
+        play_without_work(&mut state, cut),
         Err(OpeningCutFailure::Opening(
             OpeningCutRefusal::InvalidContinuation
         ))
@@ -839,8 +844,11 @@ fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut) {
     assert_eq!(state, before);
 }
 
-fn unexpected_work(work: &OpeningSceneWork) -> Result<OpeningWorkReport, Infallible> {
-    panic!("unexpected scene work {work:?}");
+#[derive(Debug, PartialEq, Eq)]
+struct UnexpectedWork(OpeningSceneWork);
+
+fn unexpected_work(work: &OpeningSceneWork) -> Result<OpeningWorkReport, UnexpectedWork> {
+    Err(UnexpectedWork(work.clone()))
 }
 
 struct IntroReport {

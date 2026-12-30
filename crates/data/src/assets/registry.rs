@@ -4,6 +4,12 @@ pub struct Registered<K> {
     pub name: &'static str,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Names {
+    Unique,
+    Repeated,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Registry<K: 'static> {
     entries: &'static [Registered<K>],
@@ -12,8 +18,16 @@ pub struct Registry<K: 'static> {
 impl<K: Copy + PartialEq> Registry<K> {
     #[must_use]
     pub(crate) const fn new(entries: &'static [Registered<K>]) -> Self {
-        assert!(!has_repeat(entries), "duplicate registry name");
         Self { entries }
+    }
+
+    #[must_use]
+    pub const fn names(&self) -> Names {
+        if has_repeat(self.entries) {
+            Names::Repeated
+        } else {
+            Names::Unique
+        }
     }
 
     #[must_use]

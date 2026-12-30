@@ -3,6 +3,7 @@
 use super::super::{Sources, Stop, open_rows, power_on, read_lock, tests};
 use crate::cache::Cache;
 use crate::lock::{Lock, RowId, Sha256};
+use core::cmp::Ordering;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -119,7 +120,7 @@ fn pinned_bounds(
     assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
     let [start, end] = pinned.cuts;
     assert_eq!(start, 0);
-    assert!(end < row.frames.0);
+    assert_eq!(end.cmp(&row.frames.0), Ordering::Less);
     let _ = Cache::open(&sources.cache, row).unwrap();
     let first = seeds.first_frame(row).unwrap();
     let last = first.checked_add(end).unwrap();
@@ -231,8 +232,10 @@ fn check_case_spans(cases: &[Case], bounds: &BTreeMap<String, RowBounds>) {
                 .copied()
                 .expect("bounds of a case row");
             let [low, high] = span.cuts;
-            assert!(
-                low <= high && high <= last.checked_sub(first_cut).unwrap(),
+            assert_ne!(low.cmp(&high), Ordering::Greater, "{}", case.id);
+            assert_ne!(
+                high.cmp(&last.checked_sub(first_cut).unwrap()),
+                Ordering::Greater,
                 "{}",
                 case.id
             );

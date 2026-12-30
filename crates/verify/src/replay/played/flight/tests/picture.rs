@@ -286,9 +286,13 @@ impl ExpectedPicture {
         match self {
             Self::Accepted => assert_eq!(result, Ok(()), "cut {cut} {edit:?}"),
             Self::Difference(field) => rejects(result, cut, field.label(), edit),
-            Self::MissingPicture => assert!(
-                matches!(&result, Err(Outcome::DataFailure { cut: Some(84), .. })),
-                "cut {cut} {edit:?} expected missing picture, got {result:?}"
+            Self::MissingPicture => assert_eq!(
+                result,
+                Err(Outcome::DataFailure {
+                    cut: Some(84),
+                    source: "object picture entries".into(),
+                }),
+                "cut {cut} {edit:?} expected missing picture"
             ),
         }
     }
