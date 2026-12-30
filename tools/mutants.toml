@@ -1528,8 +1528,14 @@ name = "played-intro-debit-not-written-to-the-count"
 rule = "samus-intro-entry/IntroLendsHerEquipment"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_missiles.rs"
-before = "*owners.stock = stock;"
-after = "let _ = stock;"
+before = '''        Ok(Committed {
+            update: self.output,
+            supply,
+        })'''
+after = '''        Ok(Committed {
+            update: self.output,
+            supply: Supply { stock: held.stock, ..supply },
+        })'''
 case = "any-power-on/0-2310"
 
 [[fault]]
@@ -1646,24 +1652,40 @@ name = "played-intro-missile-flight-state-discarded"
 rule = "weapons-projectiles/MissileTravel"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_cannon.rs"
-before = '''        let result = prepared
+before = '''        let intro_missiles::Committed {
+            update: result,
+            supply:
+                intro_missiles::Supply {
+                    stock,
+                    selection,
+                    protection,
+                },
+        } = prepared
             .commit(
                 &mut actor.shots,
-                &mut intro_missiles::Owners {
-                    stock,
-                    selection: &mut actor.carry.selection,
-                    protection: &mut self.protection,
+                intro_missiles::Supply {
+                    stock: supplies.ammunition[Ammo::Missiles],
+                    selection: actor.carry.selection,
+                    protection: self.protection,
                 },
             )
             .map_err(Fault::IntroWeapon)?;'''
 after = '''        let carried_slots = (actor.shots.count.0 != 0).then(|| actor.shots.slots.clone());
-        let result = prepared
+        let intro_missiles::Committed {
+            update: result,
+            supply:
+                intro_missiles::Supply {
+                    stock,
+                    selection,
+                    protection,
+                },
+        } = prepared
             .commit(
                 &mut actor.shots,
-                &mut intro_missiles::Owners {
-                    stock,
-                    selection: &mut actor.carry.selection,
-                    protection: &mut self.protection,
+                intro_missiles::Supply {
+                    stock: supplies.ammunition[Ammo::Missiles],
+                    selection: actor.carry.selection,
+                    protection: self.protection,
                 },
             )
             .map_err(Fault::IntroWeapon)?;

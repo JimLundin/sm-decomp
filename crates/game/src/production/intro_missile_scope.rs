@@ -128,9 +128,10 @@ fn fight_turn(
         )
         .update(next, supply)
     })?;
-    let result = prepared
-        .commit(weapons, &mut state.owners())
+    let committed = prepared
+        .commit(weapons, state.supply())
         .map_err(ProductionFault::Weapons)?;
+    let result = state.keep_supply(committed);
     let impact = (turn.contact)(&result.candidates);
     if let Some(slot) = impact {
         intro_missiles::hit(weapons, slot, content)
@@ -145,12 +146,30 @@ fn fight_turn(
 }
 
 impl State {
-    const fn owners(&mut self) -> intro_missiles::Owners<'_> {
-        intro_missiles::Owners {
-            stock: &mut self.stock,
-            selection: &mut self.selection,
-            protection: &mut self.protection,
+    const fn supply(&self) -> intro_missiles::Supply {
+        intro_missiles::Supply {
+            stock: self.stock,
+            selection: self.selection,
+            protection: self.protection,
         }
+    }
+
+    fn keep_supply(
+        &mut self,
+        intro_missiles::Committed {
+            update,
+            supply:
+                intro_missiles::Supply {
+                    stock,
+                    selection,
+                    protection,
+                },
+        }: intro_missiles::Committed,
+    ) -> projectiles::IntroFightUpdate {
+        self.stock = stock;
+        self.selection = selection;
+        self.protection = protection;
+        update
     }
 
     fn present(

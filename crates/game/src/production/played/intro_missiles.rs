@@ -99,10 +99,16 @@ impl Content {
     }
 }
 
-pub struct Owners<'a> {
-    pub stock: &'a mut Stock,
-    pub selection: &'a mut Selection,
-    pub protection: &'a mut u16,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Supply {
+    pub stock: Stock,
+    pub selection: Selection,
+    pub protection: u16,
+}
+
+pub struct Committed {
+    pub update: projectiles::IntroFightUpdate,
+    pub supply: Supply,
 }
 
 pub const ITEM: Selectable = Selectable::Ammo(Ammo::Missiles);
@@ -200,38 +206,14 @@ pub fn prepare<Refusal>(
 }
 
 impl Prepared {
-    pub fn commit(
-        self,
-        state: &mut projectiles::State,
-        owners: &mut Owners<'_>,
-    ) -> Result<projectiles::IntroFightUpdate, Fault> {
-        let initial_supply = Supply {
-            stock: *owners.stock,
-            selection: *owners.selection,
-            protection: *owners.protection,
-        };
-        let supplies = self
-            .output
-            .events
-            .iter()
-            .try_fold(initial_supply, Supply::apply)?;
-        let Supply {
-            stock,
-            selection,
-            protection,
-        } = supplies;
-        *owners.stock = stock;
-        *owners.selection = selection;
-        *owners.protection = protection;
+    pub fn commit(self, state: &mut projectiles::State, held: Supply) -> Result<Committed, Fault> {
+        let supply = self.output.events.iter().try_fold(held, Supply::apply)?;
         state.commit(self.state);
-        Ok(self.output)
+        Ok(Committed {
+            update: self.output,
+            supply,
+        })
     }
-}
-
-struct Supply {
-    stock: Stock,
-    selection: Selection,
-    protection: u16,
 }
 
 impl Supply {

@@ -15,6 +15,12 @@ pub struct Supplies {
     pub reserves: Stock,
 }
 
+impl Supplies {
+    pub fn restock(&mut self, ammo: Ammo, stock: Stock) {
+        self.ammunition[ammo] = stock;
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IntroFile {
     pub energy: u16,
