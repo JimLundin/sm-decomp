@@ -89,6 +89,13 @@ fn switch_context_look(
     appearance.switch_look(pack)
 }
 
+pub struct ArrivalSeed<'a> {
+    pub arrival: super::flight_admission::ArrivalCarry,
+    pub light: render::light::ScreenLight,
+    pub colours: render::Palettes,
+    pub displayed: &'a render::Palette,
+}
+
 impl RoomAdmission {
     pub(super) fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
         let mut appearance = self.content.appearance.clone();
@@ -127,14 +134,14 @@ impl RoomAdmission {
 
     pub fn seed_arrival(
         &self,
-        initial: (
-            super::flight_admission::ArrivalCarry,
-            render::light::ScreenLight,
-        ),
-        (colours, displayed): (render::Palettes, &render::Palette),
+        ArrivalSeed {
+            arrival,
+            light,
+            colours,
+            displayed,
+        }: ArrivalSeed<'_>,
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
-        let (arrival, light) = initial;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             &self.content,
             played::start::NewGame {
