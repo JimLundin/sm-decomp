@@ -197,21 +197,11 @@ struct RulesTable {
     laps_per_stage: Option<[u8; 5]>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct AheadTable {
     end: Option<ClipEnd>,
-    #[serde(default)]
-    turned_far: player::appearance::SpinTurn,
-}
-
-impl Default for AheadTable {
-    fn default() -> Self {
-        Self {
-            end: None,
-            turned_far: player::appearance::SpinTurn::NotFarEnough,
-        }
-    }
+    turned_far: Option<player::appearance::SpinTurn>,
 }
 
 #[derive(Deserialize)]
@@ -905,7 +895,10 @@ fn check_ahead(
 ) {
     let ahead = Ahead {
         end: vector.ahead.end,
-        spin_turn: vector.ahead.turned_far,
+        spin_turn: vector
+            .ahead
+            .turned_far
+            .unwrap_or(player::appearance::SpinTurn::NotFarEnough),
     };
     assert_eq!(
         Ahead::of(&kept(before), frame.inputs.figure, content),

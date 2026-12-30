@@ -4,9 +4,8 @@ use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of}
 use crate::appearance::state::Appearance;
 use types::program;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SpinTurn {
-    #[default]
     NotFarEnough,
     FarEnough,
 }

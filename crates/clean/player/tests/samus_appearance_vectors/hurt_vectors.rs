@@ -40,8 +40,7 @@ pub(crate) struct HurtVector {
     before: Before,
     energy_fell: super::EnergyChange,
     push_started: player::movement::PushStart,
-    #[serde(default)]
-    cinematic: player::movement::MovementCinematic,
+    cinematic: Option<player::movement::MovementCinematic>,
     pose_after: Option<PoseAfter>,
     #[serde(default)]
     items: Vec<types::Item>,
@@ -110,8 +109,7 @@ pub(crate) struct DrawnEnergyVector {
     parts: Vec<HurtPart>,
     before: Drawn,
     energy: u16,
-    #[serde(default)]
-    push_started: player::movement::PushStart,
+    push_started: Option<player::movement::PushStart>,
     after: Drawn,
 }
 
@@ -360,7 +358,9 @@ fn hurt_given(vector: &HurtVector, figure: Figure) -> VectorInputs {
     VectorInputs {
         pose: figure,
         items: vector.items.clone(),
-        cinematic: vector.cinematic,
+        cinematic: vector
+            .cinematic
+            .unwrap_or(player::movement::MovementCinematic::Inactive),
         ..VectorInputs::default()
     }
 }
@@ -455,7 +455,12 @@ fn drawn_frame(vector: &DrawnEnergyVector) -> AppearanceFrame {
     hurt_frame(
         &vector.id,
         &vector.parts,
-        hurt_inputs(&given, vector.push_started),
+        hurt_inputs(
+            &given,
+            vector
+                .push_started
+                .unwrap_or(player::movement::PushStart::NoPush),
+        ),
         observations(
             &ObservedSuits {
                 completed: suit_reading(None),

@@ -350,16 +350,14 @@ struct Vector {
     pose: PoseTable,
     next_pose: Option<PoseTable>,
     sprite_before_movement: Option<player::pose::Sprite>,
-    #[serde(default)]
-    cinematic_active: player::movement::MovementCinematic,
+    cinematic_active: Option<player::movement::MovementCinematic>,
     frame: Option<Parity>,
     pad: Vec<ButtonName>,
     jump_pressed: JumpPress,
     #[serde(default)]
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
-    #[serde(default)]
-    spin_turned_far: player::appearance::SpinTurn,
+    spin_turned_far: Option<player::appearance::SpinTurn>,
     cannon_heading: Option<types::weapons::FiringDirection>,
     previous_cannon_heading: Option<types::weapons::FiringDirection>,
     hit: Option<HitTable>,
@@ -378,12 +376,17 @@ impl Vector {
             getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: ZERO,
             sprite_before_movement: self.sprite_before_movement.unwrap_or(Sprite::Plain),
-            cinematic: self.cinematic_active,
+            cinematic: self
+                .cinematic_active
+                .unwrap_or(player::movement::MovementCinematic::Inactive),
             pad: step.pad,
             pressed: step.pressed,
             items: items.into(),
             spin_turn: step.spin_turned_far,
-            elevator: self.world.elevator_moving,
+            elevator: self
+                .world
+                .elevator_moving
+                .unwrap_or(player::movement::ElevatorMotion::Held),
             parity: self.frame.unwrap_or(Parity::Even),
             animation_ends: step.animation_ends,
             cannon_heading: &no_cannon_heading,
@@ -473,8 +476,7 @@ struct FrameTable {
     #[serde(default)]
     pressed: Vec<ButtonName>,
     animation_ends: Option<EndName>,
-    #[serde(default)]
-    spin_turned_far: player::appearance::SpinTurn,
+    spin_turned_far: Option<player::appearance::SpinTurn>,
     cannon_heading: Option<types::weapons::FiringDirection>,
     previous_cannon_heading: Option<types::weapons::FiringDirection>,
     hit: Option<HitTable>,
@@ -669,8 +671,7 @@ struct WorldTable {
     enemy: Option<EnemyTable>,
     #[serde(default)]
     enemies: Vec<EnemyTable>,
-    #[serde(default)]
-    elevator_moving: player::movement::ElevatorMotion,
+    elevator_moving: Option<player::movement::ElevatorMotion>,
     #[serde(default)]
     cells: Vec<CellTable>,
     #[serde(default)]
@@ -1898,7 +1899,9 @@ fn step_of(f: &FrameTable) -> Step {
         pad: buttons(&f.pad),
         pressed: buttons(&f.pressed).union(jump),
         animation_ends: f.animation_ends.map(EndName::model),
-        spin_turned_far: f.spin_turned_far,
+        spin_turned_far: f
+            .spin_turned_far
+            .unwrap_or(player::appearance::SpinTurn::NotFarEnough),
         hit: f.hit.map(HitTable::model),
         headings: FiringHeadings {
             starting: f.previous_cannon_heading,

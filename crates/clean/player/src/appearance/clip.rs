@@ -8,11 +8,8 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::program::{self, NoRow, Program, StepIndex};
 
-#[derive(
-    Clone, Copy, PartialEq, Eq, Debug, Default, Enum, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Enum, serde::Serialize, serde::Deserialize)]
 pub enum BoostStage {
-    #[default]
     Stage0,
     Stage1,
     Stage2,
