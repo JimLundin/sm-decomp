@@ -8,11 +8,8 @@ use sound::{
 fn music_history(pitch: u8) -> State {
     let base = fixtures::transport();
     let mut tracks = base.song.tracks;
-    let first = tracks.first().cloned().expect("a music track");
-    tracks[0] = sound::TrackState {
-        pitch: MusicalPitch::new(pitch).unwrap(),
-        ..first
-    };
+    let first = tracks.first_mut().expect("a music track");
+    first.pitch = MusicalPitch::new(pitch).unwrap();
     State {
         song: sound::SongState {
             tracks,
@@ -86,10 +83,15 @@ fn check_rejected_pitch(
     assert_eq!(bytes.len(), alternate_bytes.len());
     let changes: Vec<PitchByte> = bytes
         .iter()
-        .zip(alternate_bytes)
         .enumerate()
-        .filter(|(_, (left, right))| left != right)
-        .map(|(offset, (&old, &new))| PitchByte { offset, old, new })
+        .map(|(offset, &old)| PitchByte {
+            offset,
+            old,
+            new: *alternate_bytes
+                .get(offset)
+                .expect("an alternate saved byte"),
+        })
+        .filter(|change| change.old != change.new)
         .collect();
     let &[PitchByte { offset, old, new }] = changes
         .as_array::<1>()

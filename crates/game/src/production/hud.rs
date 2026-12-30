@@ -41,7 +41,8 @@ pub fn countdown_art(figures: &Figures) -> Result<CountdownArt, CountdownFault> 
         .wrapping_figure()
         .ok_or(CountdownFault::Pieces)?;
     let digits =
-        EnumMap::<hud::Digit, _>::from_array(figures.digits.each_ref()).try_map(digit_figure)?;
+        EnumMap::<hud::Digit, &data::spritemap::Spritemap>::from_array(figures.digits.each_ref())
+            .try_map(digit_figure)?;
     Ok(CountdownArt { time, digits })
 }
 

@@ -3,7 +3,7 @@ use types::{Flip, Pair};
 
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
-use crate::state::video::{NmiBatch, Oam, OamEntry};
+use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, Oam, OamEntry};
 use render::budget::Rules;
 use render::budget::SlotsUsed;
 use render::piece::PieceOffset;
@@ -23,7 +23,7 @@ fn batch(sprites: u16) -> NmiBatch {
                 tile: u8::try_from(index).unwrap(),
                 attributes: 3,
             }),
-            high: [0xFF; _],
+            high: [0xFF; OAM_HIGH_BYTES],
         },
         sprites: SlotsUsed(sprites),
         ..NmiBatch::default()

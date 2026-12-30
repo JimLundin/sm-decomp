@@ -158,15 +158,20 @@ pub fn load_look(file: &Path) -> Result<crate::assets::samus::looks::Pack, Fault
     canonical::from_raw_bytes(&read(file, PACK_LIMIT)?).map_err(Fault::Decode)
 }
 
+#[cfg(unix)]
+fn open_without_blocking(options: &mut std::fs::OpenOptions) {
+    use std::os::unix::fs::OpenOptionsExt;
+    let _ = options.custom_flags(libc::O_NONBLOCK);
+}
+
+#[cfg(not(unix))]
+const fn open_without_blocking(_: &mut std::fs::OpenOptions) {}
+
 fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {
     let failed = |error: std::io::Error| Fault::Read(error.kind());
     let mut options = std::fs::File::options();
     let _ = options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        let _ = options.custom_flags(libc::O_NONBLOCK);
-    }
+    open_without_blocking(&mut options);
     let opened = options.open(file).map_err(failed)?;
     let metadata = opened.metadata().map_err(failed)?;
     if metadata.is_file() {

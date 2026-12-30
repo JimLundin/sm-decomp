@@ -52,9 +52,9 @@ pub(super) struct OrdinaryBodyFrame {
 impl State {
     const fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
-        let true = view.is_affine() else {
+        if !view.is_affine() {
             return None;
-        };
+        }
         let transform = view.room.transform;
         let [diagonal, cross, ..] = transform.matrix;
         Some(RotatingView {
@@ -160,8 +160,9 @@ pub(super) fn publish_suit_colours(
 }
 
 fn has_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
-    let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
-        return false;
-    };
-    preparation.has_order(ShaftPictureOrder::Body(BodyChoice::Ordinary))
+    matches!(
+        opportunity,
+        ShaftPictureOpportunity::Prepare(preparation)
+            if preparation.has_order(ShaftPictureOrder::Body(BodyChoice::Ordinary))
+    )
 }

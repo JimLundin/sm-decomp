@@ -128,7 +128,8 @@ impl State<OpeningMusicState> {
         turn: &mut Producing<'_>,
     ) -> Result<OpeningWorkReport, Fault> {
         match (&mut *self, work) {
-            (&mut Self::PowerOn(boot), &OpeningSceneWork::PowerOn(completion)) => {
+            (Self::PowerOn(current), &OpeningSceneWork::PowerOn(completion)) => {
+                let boot = *current;
                 Ok(OpeningWorkReport::PowerOn(self.apply_boot(
                     scenes::boot::step(
                         turn.context.rules.power_on,

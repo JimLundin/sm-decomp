@@ -115,7 +115,7 @@ impl Journey {
             cut.work.has_begun()
         } else {
             self.stage = Stage::Flight(state);
-            self.takes_flight_draw(report.as_ref())
+            self.should_take_flight_draw(report.as_ref())
         };
         let random = if draws {
             frame::draw(clock.random)
@@ -146,7 +146,7 @@ impl Journey {
         }
     }
 
-    fn takes_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {
+    fn should_take_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {
         matches!(report, Some(observed) if observed.random_draws == RandomDraws::One)
             && std::mem::replace(&mut self.setup_draw, SetupDraw::Pending) == SetupDraw::Pending
     }
