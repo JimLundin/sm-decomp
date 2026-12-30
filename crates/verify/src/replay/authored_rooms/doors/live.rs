@@ -275,13 +275,15 @@ impl DoorCase {
         let view = live.camera.position();
         assert_eq!(view, before.view);
         let expected_view = match expected.travel.unwrap() {
-            Heading::Left => [252, 0],
-            Heading::Up => [0, 251],
-            Heading::Down | Heading::Right => {
-                panic!("the authored passage has a left or up arrival")
-            }
+            Heading::Left => Some([252, 0]),
+            Heading::Up => Some([0, 251]),
+            Heading::Down | Heading::Right => None,
         };
-        assert_eq!([view.x.pixel().0, view.y.pixel().0], expected_view);
+        assert_eq!(
+            Some([view.x.pixel().0, view.y.pixel().0]),
+            expected_view,
+            "the authored passage has a left or up arrival"
+        );
         check_seen(live.camera.seen(), wanted, before.seen);
         let index = self
             .arrivals
