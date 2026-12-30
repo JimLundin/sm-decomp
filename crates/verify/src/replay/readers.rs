@@ -150,6 +150,13 @@ fn row_failure(first: u64, requested: Frame, error: &crate::cache::CacheError) -
 }
 
 impl InputReader {
+    fn recorded(&self, cut: Option<u64>) -> Result<&super::recorded::Inputs, Outcome> {
+        let Self::Recorded(source) = self else {
+            return Err(data_failure(cut, "recorded reader inputs"));
+        };
+        Ok(source)
+    }
+
     pub(crate) fn advance(
         &mut self,
         production: &mut Production,
@@ -325,10 +332,12 @@ impl ActualReader {
         production: &Production,
         projection: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
-        if matches!(self, Self::Recorded(_)) {
-            self.accept_bus(inputs, production, projection)
-        } else {
-            self.accept_any(inputs, production, projection)
+        match (&*self, inputs) {
+            (&Self::Recorded(actual), InputReader::Recorded(source)) => {
+                actual.accept(source, production, projection)
+            }
+            (Self::Recorded(_), _) => self.accept_bus(inputs, production, projection),
+            _ => self.accept_any(inputs, production, projection),
         }
     }
 
@@ -377,9 +386,6 @@ impl ActualReader {
             (Self::NativeSearch(retained), InputReader::NativeSearch(_), search_outputs) => {
                 native_search_turn(retained, search_outputs, cut)
             }
-            (Self::Recorded(actual), InputReader::Recorded(_), recorded) => {
-                actual.accept(production, &recorded, cut)
-            }
             (Self::Audio(aliases), InputReader::Audio(_), _) => audio::actual(production, aliases),
             (Self::Movement, InputReader::Movement { .. }, movement_outputs) => {
                 movement_turn(production, movement_outputs, cut)
@@ -388,7 +394,11 @@ impl ActualReader {
         }
     }
 
-    pub(crate) fn held(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn held(
+        &self,
+        inputs: &InputReader,
+        production: &Production,
+    ) -> Result<Vec<Observation>, Outcome> {
         match self {
             Self::Intro => super::played::intro::indexed::initial(production),
             Self::Flashback => super::flashback::actual(
@@ -413,7 +423,7 @@ impl ActualReader {
             &Self::SenderOffer(group, _) => super::sender_offer::actual(production, group),
             Self::MovementTouchdown(_) => super::movement_touchdown::initial(production),
             Self::NativeSearch(_) => super::touched_cells::initial(),
-            Self::Recorded(actual) => actual.initial(production),
+            &Self::Recorded(actual) => actual.initial(inputs.recorded(None)?, production),
             Self::Audio(aliases) => audio::actual(production, aliases),
             Self::Movement => movement_null(production),
         }
@@ -512,13 +522,13 @@ impl ExpectedReader {
         }
     }
 
-    pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&mut self, inputs: &InputReader, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(semantic_only(fields.clone())),
             Self::NativeSearch(expected) => expected.read(cut).map(semantic_only),
-            Self::Recorded(reader) => reader.read(cut),
+            Self::Recorded(reader) => reader.read(inputs.recorded(Some(cut))?, cut),
             Self::Audio(tape) => read_audio_cut(tape, cut),
             Self::Movement(expected) => expected.read(cut),
         }

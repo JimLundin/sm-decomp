@@ -698,7 +698,7 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
             },
         )
         .unwrap();
-    let held = reader.held(&production).unwrap();
+    let held = reader.held(&inputs, &production).unwrap();
     let start = Observation::encoded("playback.start", &Some(Handoff::StartBattle)).unwrap();
     assert_ne!(
         started.iter().position(|observation| observation == &start),
