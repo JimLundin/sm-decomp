@@ -3,6 +3,7 @@ use player::appearance::SpinTurn;
 use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
+use tilemap::{MotionRefusal, RoomWorld};
 use types::weapons::FiringDirection;
 use types::{Buttons, Item, Parity, Radius, Set};
 
@@ -59,13 +60,15 @@ pub(super) struct Scope<'a> {
     pub rules: &'a player::movement::MovementRules,
 }
 
-pub(super) fn advance_scoped<W: types::World>(
+pub(super) fn advance_scoped(
     samus: &mut player::movement::Samus,
     Scope { content, rules }: Scope<'_>,
     inputs: &MovementInputs,
-    world: &W,
-) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
-{
+    world: &RoomWorld<'_>,
+) -> Result<
+    Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>>,
+    ProductionFault,
+> {
     let current_pose = samus.pose;
     let initial = content
         .pose(current_pose)
@@ -94,17 +97,17 @@ pub(super) fn advance_scoped<W: types::World>(
     Ok(value)
 }
 
-struct Surroundings<'a, W> {
-    world: &'a W,
+struct Surroundings<'a> {
+    world: &'a RoomWorld<'a>,
     rules: &'a player::movement::MovementRules,
 }
 
-fn step<W: types::World>(
+fn step(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
-    Surroundings { world, rules }: Surroundings<'_, W>,
-) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
+    Surroundings { world, rules }: Surroundings<'_>,
+) -> Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
         admitted, body, world, rules,
     ))?;
