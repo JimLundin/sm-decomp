@@ -4,21 +4,18 @@ mod tests;
 
 use std::path::Path;
 
-use serde::{Deserialize, de::IgnoredAny};
+use serde::Deserialize;
 
 use super::Outcome;
 
 pub(crate) const PATH: &str = "scenarios/replay/movie-progress.toml";
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct Listed {
     pub(crate) movie: String,
     pub(crate) run: Vec<Listing>,
     #[serde(default)]
     pub(crate) admitted: Vec<Admitted>,
-    #[serde(rename = "stretch")]
-    _stretches: Option<IgnoredAny>,
 }
 
 impl Listed {
@@ -69,7 +66,6 @@ impl Listed {
             movie: "any".to_owned(),
             run: Vec::from([run]),
             admitted,
-            _stretches: None,
         }
         .validated()
         .unwrap()
