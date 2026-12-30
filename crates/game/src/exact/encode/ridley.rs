@@ -122,9 +122,9 @@ fn patch_span(vram: &[u16], patch: &MapPatch) -> Result<Range<usize>, VideoFault
 
 pub(crate) fn publish_flyby(
     video: &mut Video,
-    pending: &mut Option<FlybyBatch>,
+    pending: Option<&FlybyBatch>,
 ) -> Result<(), VideoFault> {
-    let Some(batch) = pending.as_ref() else {
+    let Some(batch) = pending else {
         return Ok(());
     };
     let vram = video.memory.vram.as_mut_slice();
@@ -152,7 +152,6 @@ pub(crate) fn publish_flyby(
     };
     video.committed.fly_by(&displayed, batch.mode);
     video.published.fly_by(&displayed, BgMode::TILED);
-    *pending = None;
     Ok(())
 }
 
