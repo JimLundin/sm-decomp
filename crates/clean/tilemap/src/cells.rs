@@ -122,23 +122,9 @@ impl TryFrom<SavedRoomCells> for RoomCells {
     }
 }
 
-struct CellSurface {
-    kind: CellKind,
-    look: Look,
-}
-
-impl CellSurface {
-    const fn apply(self, cell: &mut RoomCell) {
-        Self {
-            kind: cell.kind,
-            look: cell.look,
-        } = self;
-    }
-}
-
 pub(crate) const fn show(cell: &mut RoomCell, pattern: PatternCell) {
-    CellSurface {
-        kind: match pattern.becomes {
+    cell.resurface(
+        match pattern.becomes {
             Becomes::Air => CellKind::Air,
             Becomes::Block(reacts_to) => CellKind::Reacting(ReactingKind {
                 reacts_to,
@@ -146,9 +132,8 @@ pub(crate) const fn show(cell: &mut RoomCell, pattern: PatternCell) {
             }),
             Becomes::StandIn(way) => CellKind::StandIn(way),
         },
-        look: pattern.look,
-    }
-    .apply(cell);
+        pattern.look,
+    );
 }
 
 pub(crate) const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<Picture>) {
@@ -157,16 +142,8 @@ pub(crate) const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: 
 
 pub(crate) const fn resurface(cell: &mut RoomCell, kind: CellKind, whole_look: Option<Picture>) {
     match whole_look {
-        Some(picture) => CellSurface {
-            kind,
-            look: Look::unflipped(picture),
-        }
-        .apply(cell),
-        None => CellSurface {
-            kind,
-            look: cell.look,
-        }
-        .apply(cell),
+        Some(picture) => cell.resurface(kind, Look::unflipped(picture)),
+        None => cell.resurface(kind, cell.look),
     }
 }
 
