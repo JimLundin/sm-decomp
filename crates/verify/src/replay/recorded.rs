@@ -186,6 +186,10 @@ struct FramePair {
 }
 
 impl Frames {
+    fn current(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
+        record(&mut self.cache, cut)
+    }
+
     fn pair(&mut self, cut: u64) -> Result<&FramePair, Outcome> {
         let prior = match self.last.take() {
             Some(FramePair { current, .. }) if current.index.checked_add(1) == Some(cut) => current,
@@ -707,28 +711,33 @@ fn advance_departure(
 impl Expected {
     pub(crate) fn read(&mut self, inputs: &Inputs, cut: u64) -> Result<ExpectedCut, Outcome> {
         let source = &inputs.recipe;
-        let mut current = || record(&mut self.frames.cache, cut);
         let fields = match &self.recipe {
             ExpectedContext::ShotDrawing(tape) => super::shot_drawing::ExpectedCut::read(
                 tape,
-                &current()?.wram,
+                &self.frames.current(cut)?.wram,
                 source.weapons(cut)?,
                 cut,
             )?,
-            ExpectedContext::Weapons => weapons::expected(&current()?.wram, source.weapons(cut)?)?,
-            ExpectedContext::Camera => camera::expected(&current()?.wram)?,
-            ExpectedContext::Appearance => {
-                appearance::expected(&current()?.wram, source.appearance(Some(cut))?)?
+            ExpectedContext::Weapons => {
+                weapons::expected(&self.frames.current(cut)?.wram, source.weapons(cut)?)?
             }
-            ExpectedContext::Progress => progress::expected(&current()?.wram)?,
-            ExpectedContext::ColourEffects => {
-                super::colour_effects::expected(&current()?.wram, source.colour_effects(cut)?)?
-            }
+            ExpectedContext::Camera => camera::expected(&self.frames.current(cut)?.wram)?,
+            ExpectedContext::Appearance => appearance::expected(
+                &self.frames.current(cut)?.wram,
+                source.appearance(Some(cut))?,
+            )?,
+            ExpectedContext::Progress => progress::expected(&self.frames.current(cut)?.wram)?,
+            ExpectedContext::ColourEffects => super::colour_effects::expected(
+                &self.frames.current(cut)?.wram,
+                source.colour_effects(cut)?,
+            )?,
             &ExpectedContext::Explosion { requested } => {
                 let pair = self.frames.pair(cut)?;
                 super::explosion::scoped::expected(requested, &pair.prior, &pair.current)?
             }
-            ExpectedContext::Departure => super::departure::scoped::expected(&current()?)?,
+            ExpectedContext::Departure => {
+                super::departure::scoped::expected(&self.frames.current(cut)?)?
+            }
         };
         Ok(ExpectedCut {
             semantics: fields.iter().take(self.semantic_count).cloned().collect(),
