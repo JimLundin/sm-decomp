@@ -365,6 +365,16 @@ struct VentOffer {
     participation: actors::clock::Participation,
 }
 
+impl VentOffer {
+    fn mounted(actor: &actors::population::roster::ActorTurn) -> Option<Self> {
+        let result = actor.vent()?.mounted()?;
+        Some(Self {
+            slot: u16::from(actor.at.ordinal()),
+            participation: result.participation(),
+        })
+    }
+}
+
 pub(in crate::replay::played) fn check_vent_offers(
     turn: &Turn,
     report: &station::Report,
@@ -372,13 +382,7 @@ pub(in crate::replay::played) fn check_vent_offers(
     let Some(pass) = &report.actor_pass else {
         return Ok(());
     };
-    let mut offered = pass.turns.iter().filter_map(|actor| {
-        let result = actor.vent()?.mounted()?;
-        Some(VentOffer {
-            slot: u16::from(actor.at.ordinal()),
-            participation: result.participation(),
-        })
-    });
+    let mut offered = pass.turns.iter().filter_map(VentOffer::mounted);
     for slot in super::super::steam::slots(&turn.current.wram)? {
         let native = native_vent_offer(turn, slot)?;
         (if offered.next() == Some(native) {
