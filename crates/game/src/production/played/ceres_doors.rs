@@ -52,8 +52,8 @@ impl<'a> WithDoors<'a> {
 impl types::World for WithDoors<'_> {
     type Reason = tilemap::MotionRefusal;
 
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::SpanCell, Self::Reason> {
-        types::World::span(&self.geometry, span)
+    fn span_cell(&self, span: types::Span, number: usize) -> Result<types::SpanCell, Self::Reason> {
+        types::World::span_cell(&self.geometry, span, number)
     }
 
     fn inside_sample(&self, cell: types::GridCell) -> Result<types::SpanCell, Self::Reason> {

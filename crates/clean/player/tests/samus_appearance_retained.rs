@@ -363,16 +363,13 @@ impl player::SamusPoses for Floor {
 impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::SpanCell, Self::Reason> {
-        let mut cells = span.geometric_cells();
-        move || {
-            let cell: types::Cell = cells.next().unwrap().into();
-            let block = match self.solid_from_row {
-                Some(first) if cell.y >= first => types::Block::Solid,
-                _ => types::Block::Air,
-            };
-            Ok(types::SpanCell { cell, block })
-        }
+    fn span_cell(&self, span: types::Span, number: usize) -> Result<types::SpanCell, Self::Reason> {
+        let cell: types::Cell = span.geometric_cells().nth(number).unwrap().into();
+        let block = match self.solid_from_row {
+            Some(first) if cell.y >= first => types::Block::Solid,
+            _ => types::Block::Air,
+        };
+        Ok(types::SpanCell { cell, block })
     }
 
     fn lets_through(

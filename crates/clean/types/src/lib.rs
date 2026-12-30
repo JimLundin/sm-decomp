@@ -566,10 +566,10 @@ pub enum TouchPassage {
 
 pub trait World {
     type Reason;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Self::Reason>;
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, Self::Reason>;
 
     fn inside_sample(&self, cell: GridCell) -> Result<SpanCell, Self::Reason> {
-        (self.span(Span::one(cell)))()
+        self.span_cell(Span::one(cell), 0)
     }
 
     fn lets_through(&self, cell: Cell, way: Way) -> Result<TouchPassage, Self::Reason>;

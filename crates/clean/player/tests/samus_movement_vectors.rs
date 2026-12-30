@@ -1599,12 +1599,9 @@ fn is_above_face(index: u16, face: Option<u32>) -> bool {
 impl World for Room {
     type Reason = Refusal;
 
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Refusal> {
-        let mut cells = span.geometric_cells();
-        move || {
-            let cell = cells.next().unwrap().into();
-            self.answer(cell).map(|block| SpanCell { cell, block })
-        }
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, Refusal> {
+        let cell = span.geometric_cells().nth(number).unwrap().into();
+        self.answer(cell).map(|block| SpanCell { cell, block })
     }
     fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Refusal> {
         if self.unanswered.contains(&cell) {

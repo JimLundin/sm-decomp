@@ -400,9 +400,9 @@ impl DoorsRow {
             .unwrap(),
         };
         let live = world(cells, &unlisted);
-        let span = Span::one(GridCell::try_from(at).unwrap());
+        let answer = live.span_cell(Span::one(GridCell::try_from(at).unwrap()), 0);
         let refusal = DoorRefusal::Unlisted(key);
-        assert_eq!(live.span(span)().map(|met| met.block), Ok(Block::Solid));
+        assert_eq!(answer.map(|met| met.block), Ok(Block::Solid));
         assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
         let outside = Pair {
             x: u16::from(self.size.width),
@@ -451,14 +451,14 @@ impl DoorsRow {
 
     fn reached(&self, live: &RoomWorld, approach: &ApproachRow) -> Reach {
         let span = self.leading_edge(approach);
-        let mut answer = live.span(span);
         let visit = |reached: Vec<Cell>, offset| {
             let mut cells = reached;
             cells.push(Cell {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            let met = answer()
+            let met = live
+                .span_cell(span, usize::from(offset))
                 .expect("an approach within the authored room")
                 .block;
             approach_step(met, cells)

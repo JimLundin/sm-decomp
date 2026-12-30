@@ -459,7 +459,9 @@ struct ResolvedCell {
 impl<W: World, B: FnMut(Pose) -> Radius> MovementTurn<'_, W, B> {
     fn ask_one(&self, cell: GridCell) -> Result<SpanCell, Refused<W::Reason>> {
         let span = Span::one(cell);
-        (self.world.span(span))().map_err(|reason| refused(span, cell, reason))
+        self.world
+            .span_cell(span, 0)
+            .map_err(|reason| refused(span, cell, reason))
     }
 
     fn follow(
@@ -623,10 +625,11 @@ impl<W: World, B: FnMut(Pose) -> Radius> MovementTurn<'_, W, B> {
 
     fn first_block_stop(&mut self, a: &mut Axis) -> Result<Option<Moved>, Refused<W::Reason>> {
         let span = self.span(a);
-        let mut answers = self.world.span(span);
         span.geometric_cells()
-            .find_map(|cell| {
-                answers()
+            .enumerate()
+            .find_map(|(number, cell)| {
+                self.world
+                    .span_cell(span, number)
                     .map_err(|reason| refused(span, cell, reason))
                     .and_then(|answer| self.block_stop(a, cell, answer))
                     .transpose()
