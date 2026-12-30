@@ -24,7 +24,7 @@ use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
 use actors::clock::ActorClock;
 use actors::door::{CeresDoor, DoorVariant};
 use actors::population::stage::Stage;
-use enum_map::enum_map;
+use enum_map::EnumMap;
 use render::budget::{self, Placing};
 use render::piece::PieceOffset;
 use render::sprite::{
@@ -464,6 +464,25 @@ fn wing_figures(
     })
 }
 
+fn body_parts(vector: &PictureVector, names: &[&str], look: RidleyLook) -> Vec<BodyPart> {
+    vector
+        .bodies
+        .iter()
+        .find(|(name, _)| ridley_look(**name) == look)
+        .into_iter()
+        .flat_map(|(_, parts)| parts)
+        .map(|row| body_part(row, names))
+        .collect()
+}
+
+fn body_part(row: &PartRow, names: &[&str]) -> BodyPart {
+    let [x, y] = row.offset;
+    BodyPart {
+        offset: Pair { x, y },
+        figure: sprite_figure(&row.pieces, names),
+    }
+}
+
 fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
     let figure = |wanted| {
         let name = figure_name(wanted);
@@ -480,23 +499,14 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
                 TailTipLook::new(u8::try_from(look).unwrap()).unwrap(),
             ))
         }),
-        links: enum_map! { link => figure(PictureFigure::Link(link)) },
+        links: EnumMap::from_fn(|link| figure(PictureFigure::Link(link))),
         wings: WingFigures {
             left: wing_figures(Side::Left, figure),
             right: wing_figures(Side::Right, figure),
         },
-        babies: enum_map! { look => figure(PictureFigure::Baby(look)) },
+        babies: EnumMap::from_fn(|look| figure(PictureFigure::Baby(look))),
         door: figure(PictureFigure::Door),
-        bodies: enum_map! { look => vector.bodies.iter()
-            .find(|(name, _)| ridley_look(**name) == look)
-            .into_iter()
-            .flat_map(|(_, parts)| parts)
-            .map(|row| BodyPart {
-                offset: Pair { x: row.offset[0], y: row.offset[1] },
-                figure: sprite_figure(&row.pieces, names),
-            })
-            .collect()
-        },
+        bodies: EnumMap::from_fn(|look| body_parts(vector, names, look)),
         body_reactions: None,
     }
 }
@@ -852,12 +862,10 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
         },
     };
     RidleyContent {
-        baby_sets: enum_map! {
-            shown => match sets.baby.as_deref() {
-                Some(row) if shown == BABY_SHOWN => SeenColours(set(row)),
-                Some(_) | None => SeenColours::BLACK,
-            },
-        },
+        baby_sets: EnumMap::from_fn(|shown| match (sets.baby.as_deref(), shown) {
+            (Some(row), BABY_SHOWN) => SeenColours(set(row)),
+            (Some(_) | None, _) => SeenColours::BLACK,
+        }),
         eye_steps: eye_fades,
         getaway,
         ..stand_in
