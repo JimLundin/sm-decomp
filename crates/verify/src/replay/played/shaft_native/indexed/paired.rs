@@ -229,7 +229,7 @@ impl Witness {
 
     pub(in crate::replay::played) fn check(
         &mut self,
-        turn: PairedTurn,
+        turn: &PairedTurn,
         live: &crate::replay::played::Room<'_>,
         result: &RoomOutput,
     ) -> Result<(), Outcome> {
@@ -298,12 +298,12 @@ impl Witness {
 }
 
 fn compare_front(
-    front: Option<&mut FrontScrollEvidence>,
+    evidence: Option<&mut FrontScrollEvidence>,
     cut: u64,
     route: RoomRoute,
     scrolls: FrontScrollComparison,
 ) -> Result<(), Outcome> {
-    let Some(front) = front else {
+    let Some(front) = evidence else {
         return Ok(());
     };
     front.compare(cut, route, scrolls)
