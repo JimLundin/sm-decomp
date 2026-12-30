@@ -2,7 +2,7 @@
 
 mod live;
 
-use super::movement::{self, MovementTurn, Pad};
+use super::movement::{self, Button, JumpPress, MovementTurn, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
 use game::production::{played::passage, room_loading, world::MovementWorld};
@@ -15,6 +15,7 @@ use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 pub(crate) struct DoorCase {
+    id: String,
     size: [u16; 2],
     version: HallVersion,
     placements: Vec<Placement>,
@@ -30,8 +31,11 @@ pub(crate) struct DoorCase {
 struct Motion {
     speed_x: Fixed,
     facing: Facing,
-    #[serde(flatten)]
-    pad: Pad,
+    #[serde(rename = "pad")]
+    held: Vec<Button>,
+    #[serde(default)]
+    pressed: Vec<Button>,
+    jump_pressed: JumpPress,
 }
 
 #[derive(Deserialize)]
@@ -531,7 +535,7 @@ impl Approach {
                 radius: Pair { x, y },
                 next: None,
             },
-            &motion.pad,
+            motion.pad(),
             &grounded,
         )
     }
@@ -701,4 +705,20 @@ pub(crate) fn run(case: &DoorCase) {
 
 pub(crate) fn run_live(case: &DoorCase) {
     live::run(case);
+}
+
+impl Motion {
+    fn pad(&self) -> Pad<'_> {
+        Pad {
+            held: &self.held,
+            pressed: &self.pressed,
+            jump_pressed: self.jump_pressed,
+        }
+    }
+}
+
+impl DoorCase {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
 }

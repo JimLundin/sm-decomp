@@ -111,6 +111,6 @@ fn terrain_stages_reject_mixed_and_unknown_fields() {
 
 #[test]
 fn current_terrain_vectors_decode() {
-    let _ = super::super::case::<Terrain>("C-terrain-wide");
-    let _ = super::super::case::<Terrain>("C-terrain-missing");
+    let _ = super::super::case("C-terrain-wide", Terrain::id);
+    let _ = super::super::case("C-terrain-missing", Terrain::id);
 }

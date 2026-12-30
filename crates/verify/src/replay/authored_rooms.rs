@@ -25,37 +25,29 @@ const VECTORS: &str = include_str!("../../../../scenarios/vectors/world-blocks.t
 
 #[derive(Deserialize)]
 struct Vectors<T> {
-    vector: Vec<T>,
-}
-
-#[derive(Deserialize)]
-struct Named<T> {
-    id: String,
-    #[serde(flatten)]
-    case: T,
+    vector: Vec<Row<T>>,
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Row<T> {
-    Shaped(Named<T>),
+    Shaped(T),
     Other(IgnoredAny),
 }
 
-fn case<T: DeserializeOwned>(id: &str) -> T {
-    let rows: Vectors<Row<T>> = toml::from_str(VECTORS).unwrap();
+fn case<T: DeserializeOwned>(id: &str, id_of: impl Fn(&T) -> &str) -> T {
+    let rows: Vectors<T> = toml::from_str(VECTORS).unwrap();
     rows.vector
         .into_iter()
         .filter_map(Row::shaped)
-        .find(|named| named.id == id)
+        .find(|shaped| id_of(shaped) == id)
         .unwrap()
-        .case
 }
 
 impl<T> Row<T> {
-    fn shaped(self) -> Option<Named<T>> {
+    fn shaped(self) -> Option<T> {
         match self {
-            Self::Shaped(named) => Some(named),
+            Self::Shaped(shaped) => Some(shaped),
             Self::Other(_) => None,
         }
     }
@@ -208,18 +200,18 @@ fn load_through(
 #[test]
 #[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
 fn redirection_and_sealing_follow_the_reached_door_cells() {
-    doors::run(&case("C-door-wide"));
+    doors::run(&case("C-door-wide", doors::DoorCase::id));
 }
 
 #[test]
 #[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
 fn movement_uses_the_loaded_and_restored_terrain() {
-    terrain::run(&case("C-terrain-wide"));
-    terrain::run(&case("C-terrain-missing"));
+    terrain::run(&case("C-terrain-wide", terrain::Terrain::id));
+    terrain::run(&case("C-terrain-missing", terrain::Terrain::id));
 }
 
 #[test]
 #[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
 fn played_passage_preserves_sealed_doors_and_samus_placement_across_restore() {
-    doors::run_live(&case("C-door-wide"));
+    doors::run_live(&case("C-door-wide", doors::DoorCase::id));
 }

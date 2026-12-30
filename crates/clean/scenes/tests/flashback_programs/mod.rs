@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 
 use enum_map::{Enum, EnumMap};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use types::program::clip::{Clip, START, show};
 use types::program::{At, Cursor, Frames, Program, Row, Step, StepIndex, Times};
 use types::{Pair, Parts};
@@ -414,35 +414,46 @@ impl ProgramTrace {
 }
 
 #[derive(Deserialize)]
-#[serde(transparent)]
-struct TomlCheckpoint(
-    #[serde(deserialize_with = "EncounterCheckpoint::deserialize")] EncounterState,
-);
+#[serde(from = "EncounterCheckpoint")]
+struct TomlCheckpoint(EncounterState);
 
 #[derive(Deserialize)]
-#[serde(remote = "EncounterState", deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 struct EncounterCheckpoint {
     start: PendingStart,
     background_y: RoomBackgroundY,
     brain: Option<Brain>,
     next_pair: Option<PairSchedule>,
-    #[serde(deserialize_with = "toml_places")]
-    rings: EnumMap<RingPath, Option<Ring>>,
-    #[serde(deserialize_with = "toml_places")]
-    bursts: EnumMap<BurstPlace, Option<FlashbackBurst>>,
+    rings: HashMap<RingPath, Ring>,
+    bursts: HashMap<BurstPlace, FlashbackBurst>,
 }
 
-fn toml_places<'de, D, K, T>(deserializer: D) -> Result<EnumMap<K, Option<T>>, D::Error>
-where
-    D: Deserializer<'de>,
-    K: Enum + Eq + Hash + Deserialize<'de>,
-    T: Deserialize<'de>,
-{
-    let occupied = HashMap::<K, T>::deserialize(deserializer)?;
-    Ok(occupied
+impl From<EncounterCheckpoint> for TomlCheckpoint {
+    fn from(checkpoint: EncounterCheckpoint) -> Self {
+        let EncounterCheckpoint {
+            start,
+            background_y,
+            brain,
+            next_pair,
+            rings,
+            bursts,
+        } = checkpoint;
+        Self(EncounterState {
+            start,
+            background_y,
+            brain,
+            next_pair,
+            rings: occupied_places(rings),
+            bursts: occupied_places(bursts),
+        })
+    }
+}
+
+fn occupied_places<K: Enum + Eq + Hash, T>(occupied: HashMap<K, T>) -> EnumMap<K, Option<T>> {
+    occupied
         .into_iter()
         .map(|(place, picture)| (place, Some(picture)))
-        .collect())
+        .collect()
 }
 
 #[test]

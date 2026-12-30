@@ -8,23 +8,21 @@ use serde::Deserialize;
 use types::{Buttons, Radius, Touch, button};
 
 #[derive(Clone, Copy, Deserialize)]
-enum JumpPress {
+pub(crate) enum JumpPress {
     Absent,
     Pressed,
 }
 
-#[derive(Deserialize)]
-pub(crate) struct Pad {
-    #[serde(rename = "pad")]
-    held: Vec<Button>,
-    #[serde(default)]
-    pressed: Vec<Button>,
-    jump_pressed: JumpPress,
+#[derive(Clone, Copy)]
+pub(crate) struct Pad<'buttons> {
+    pub(crate) held: &'buttons [Button],
+    pub(crate) pressed: &'buttons [Button],
+    pub(crate) jump_pressed: JumpPress,
 }
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Button {
+pub(crate) enum Button {
     AimDown,
     Jump,
     Left,
@@ -85,7 +83,7 @@ fn next_radius(pose: Pose, change: PoseChange) -> Radius {
 pub(crate) fn advance(
     samus: Samus,
     change: PoseChange,
-    pad: &Pad,
+    pad: Pad<'_>,
     world: &MovementWorld,
 ) -> MovementTurn {
     let mut owner = super::super::admission::admit_movement(
@@ -124,8 +122,8 @@ fn pose_contents(current: Pose, change: PoseChange) -> Vec<PoseContent> {
         .collect()
 }
 
-fn pad_inputs(pad: &Pad) -> MovementInputs {
-    let buttons_pressed = buttons(&pad.pressed);
+fn pad_inputs(pad: Pad<'_>) -> MovementInputs {
+    let buttons_pressed = buttons(pad.pressed);
     let pressed = if matches!(pad.jump_pressed, JumpPress::Pressed) {
         buttons_pressed.union(button::JUMP)
     } else {
@@ -134,7 +132,7 @@ fn pad_inputs(pad: &Pad) -> MovementInputs {
     MovementInputs {
         sprite_before_movement: player::pose::Sprite::Plain,
         cinematic: player::movement::MovementCinematic::Inactive,
-        pad: buttons(&pad.held),
+        pad: buttons(pad.held),
         pressed,
         items: types::Set::default(),
         spin_turn: player::appearance::SpinTurn::NotFarEnough,
