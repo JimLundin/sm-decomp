@@ -189,18 +189,15 @@ fn faulted(text: &str, index: usize, fault: Fault) -> Option<Listed> {
     fault.plant(Listed::parse(text).unwrap(), index)
 }
 
-#[test]
-fn the_committed_runs_agree_with_the_lock() {
-    let Committed { root, text } = committed();
-    let lock = super::lock(&root).unwrap();
-    let mut seeds = Seeds::new(&root);
-    let mut listed = |listed: Listed| super::listed(&lock, &mut seeds, &listed.validated()?, "any");
-    let runs = super::runs(&root, &mut Seeds::new(&root), "any");
-    assert_eq!(Listed::parse(&text).and_then(&mut listed), runs);
-    assert_eq!(runs.as_ref().err(), None, "{runs:?}");
-    assert_ne!(runs.as_ref().map(Vec::len), Ok(0), "{runs:?}");
-    let count = Listed::parse(&text).unwrap().run.len();
-    assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
+fn check_listed(
+    lock: &super::Lock,
+    seeds: &mut Seeds,
+    listed: Listed,
+) -> Result<Vec<crate::lock::Run>, String> {
+    super::listed(lock, seeds, &listed.validated()?, "any")
+}
+
+fn refuse_planted_faults(lock: &super::Lock, seeds: &mut Seeds, text: &str, count: usize) {
     for fault in [
         Fault::UnknownRow,
         Fault::Longer,
@@ -213,15 +210,40 @@ fn the_committed_runs_agree_with_the_lock() {
         Fault::LaterBoundary,
         Fault::CompletedAtRefusal,
     ] {
-        let planted = Vec::from_iter((0..count).filter_map(|index| planted(&text, index, fault)));
+        let planted = Vec::from_iter((0..count).filter_map(|index| planted(text, index, fault)));
         assert_ne!(planted.len(), 0, "{fault:?} fits no run");
         for Planted { index, mutation } in planted {
-            assert_eq!(listed(mutation).ok(), None, "run {index}: {fault:?}");
+            assert_eq!(
+                check_listed(lock, seeds, mutation).ok(),
+                None,
+                "run {index}: {fault:?}"
+            );
         }
     }
+}
+
+#[test]
+fn the_committed_runs_agree_with_the_lock() {
+    let Committed { root, text } = committed();
+    let lock = super::lock(&root).unwrap();
+    let mut seeds = Seeds::new(&root);
+    let runs = super::runs(&root, &mut Seeds::new(&root), "any");
+    assert_eq!(
+        Listed::parse(&text).and_then(|listed| check_listed(&lock, &mut seeds, listed)),
+        runs
+    );
+    assert_eq!(runs.as_ref().err(), None, "{runs:?}");
+    assert_ne!(runs.as_ref().map(Vec::len), Ok(0), "{runs:?}");
+    let count = Listed::parse(&text).unwrap().run.len();
+    assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
+    refuse_planted_faults(&lock, &mut seeds, &text, count);
     let other = Listed {
         movie: String::from("100"),
         ..Listed::parse(&text).unwrap()
     };
-    assert_eq!(listed(other).ok(), None, "listed(other) must be refused");
+    assert_eq!(
+        check_listed(&lock, &mut seeds, other).ok(),
+        None,
+        "listed(other) must be refused"
+    );
 }
