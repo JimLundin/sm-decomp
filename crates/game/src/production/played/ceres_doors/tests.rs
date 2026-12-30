@@ -40,7 +40,7 @@ fn opening_ends(placement: DoorPlacement) -> CeresDoor {
 }
 
 #[test]
-fn a_door_that_opens_this_frame_still_blocks_her_moves() {
+fn a_door_that_opens_this_frame_still_blocks_samus_moves() {
     let mut blocked = state(Vec::from([opening_ends(DoorPlacement::NearSamus)]));
     let _ = play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
     assert_eq!(

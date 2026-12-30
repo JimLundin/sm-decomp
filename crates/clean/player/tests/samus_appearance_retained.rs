@@ -226,7 +226,7 @@ fn assert_saved_animation(text: &str) {
 }
 
 #[test]
-fn her_animation_saves_every_quantity_and_restores_it() {
+fn samus_animation_saves_every_quantity_and_restores_it() {
     for stage in BoostStage::ALL {
         for laps_left in [
             LapsLeft::WithoutBooster,
@@ -810,7 +810,7 @@ fn a_frozen_passage_frame_asks_at_the_door_then_draws() {
 }
 
 #[test]
-fn a_frame_plays_on_from_her_initialization() {
+fn a_frame_plays_on_from_samus_initialization() {
     let falling = upright(Action::Falling);
     let frame = frame(
         inputs(falling, falling),
@@ -832,7 +832,7 @@ fn a_frame_plays_on_from_her_initialization() {
 }
 
 #[test]
-fn item_controls_play_on_from_her_initialization() {
+fn item_controls_play_on_from_samus_initialization() {
     let standing = upright(Action::Still);
     let frame = AppearanceFrame {
         item_controls: ItemControlOutcome::Ran(ItemControlAnswer {
@@ -855,7 +855,7 @@ fn item_controls_play_on_from_her_initialization() {
 }
 
 #[test]
-fn drawing_reads_the_action_her_last_prepared_frame_kept() {
+fn drawing_reads_the_action_samus_last_prepared_frame_kept() {
     let running = upright(Action::Running);
     let falling = upright(Action::Falling);
     let start = appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster));

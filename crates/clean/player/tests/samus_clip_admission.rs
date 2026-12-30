@@ -231,7 +231,7 @@ fn the_other_marks_name_shown_rows() {
 }
 
 #[test]
-fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
+fn samus_ends_preserve_the_read_ahead_and_use_family_controls() {
     let paces = paces(3);
     for control in [Control::End, Control::EndUnlessJump] {
         let rows = [show(), show(), program::Step::Family(control)];
@@ -255,7 +255,7 @@ fn her_ends_preserve_the_read_ahead_and_use_family_controls() {
 }
 
 #[test]
-fn her_ends_refuse_a_kick_fast_fall_or_rising_mark() {
+fn samus_ends_refuse_a_kick_fast_fall_or_rising_mark() {
     let paces = paces(3);
     for control in [Control::End, Control::EndUnlessJump] {
         let rows = [show(), show(), program::Step::Family(control)];
@@ -283,7 +283,7 @@ fn her_ends_refuse_a_kick_fast_fall_or_rising_mark() {
 }
 
 #[test]
-fn her_clips_end_with_her_own_controls() {
+fn samus_clips_end_with_their_own_controls() {
     let paces = paces(3);
     for row in [
         program::Step::Goto(StepIndex(0)),

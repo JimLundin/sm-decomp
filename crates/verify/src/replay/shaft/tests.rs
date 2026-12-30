@@ -49,7 +49,7 @@ fn two_look_program() -> PadProgram {
 }
 
 #[test]
-fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
+fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_samus() {
     let mut wram = pad_cover_wram();
     let program = two_look_program();
     let held_state = unsupported("her lock without the Ceres pad, or the pad without her lock");

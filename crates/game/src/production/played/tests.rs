@@ -828,7 +828,7 @@ impl RoomFixture {
 }
 
 #[test]
-fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
+fn each_falling_frame_leaves_the_camera_at_samus_new_remembered_centre() {
     let mut fixture = RoomFixture::new(clock(), falling());
     let content = content();
     let input = inputs(types::Buttons::default());

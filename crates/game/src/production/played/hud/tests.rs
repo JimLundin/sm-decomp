@@ -138,7 +138,7 @@ fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameIn
 }
 
 #[test]
-fn the_switch_reads_her_facing_as_the_frame_begins() {
+fn the_switch_reads_samus_facing_as_the_frame_begins() {
     let base = state(Vec::new());
     let samus = base.samus;
     let movement = samus.movement;
@@ -168,7 +168,7 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
 }
 
 #[test]
-fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
+fn the_shafts_lock_passes_the_elevator_as_who_moves_samus() {
     use actors::shaft::picture::ElevatorAtStart;
     use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;

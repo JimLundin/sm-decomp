@@ -45,7 +45,7 @@ fn every_outcome() -> impl Iterator<Item = Outcome> {
 }
 
 #[test]
-fn a_crouch_and_a_morph_lower_her_by_their_distances() {
+fn a_crouch_and_a_morph_lower_samus_by_their_distances() {
     let adjusted = MovementRules {
         crouch_lowers: px(Wrapping(6)),
         morph_lowers: px(Wrapping(11)),

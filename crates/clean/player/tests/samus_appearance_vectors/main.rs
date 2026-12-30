@@ -1191,7 +1191,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
 }
 
 #[test]
-fn her_state_at_initialization_is_the_files() {
+fn samus_state_at_initialization_is_the_files() {
     let AppearanceVectors { file, .. } = read_file();
     let given = &file.initialization;
     let DustAtInitialization::None = given.dust;

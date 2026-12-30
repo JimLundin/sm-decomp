@@ -32,7 +32,7 @@ fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
 }
 
 #[test]
-fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_height() {
+fn while_the_pad_holds_samus_the_moves_and_animation_dont_run_and_it_sets_samus_height() {
     let mut held = state(Vec::new());
     held.station.place_pad(on_the_pad(
         actors::shaft::pad::wait::PadWait::new(1).unwrap(),

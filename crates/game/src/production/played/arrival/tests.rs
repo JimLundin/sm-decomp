@@ -362,7 +362,7 @@ fn shows_suit_colours(arriving: &crate::production::played::State) {
 }
 
 #[test]
-fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
+fn as_the_start_is_ready_she_arrives_on_the_pad_with_samus_suits_colours_and_the_fade_follows() {
     let content = power_suit_content();
     let mut cut = ArrivalCut::new();
     let mut arriving = white_goal(preparing(StatusBarWait::Up));
@@ -392,7 +392,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
 }
 
 #[test]
-fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
+fn while_the_pad_holds_samus_from_creation_no_body_of_samus_is_read() {
     let base_content = content();
     let content = Content {
         movement: crate::production::MovementContent::unread(),

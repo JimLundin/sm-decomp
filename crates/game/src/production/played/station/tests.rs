@@ -62,7 +62,7 @@ fn far_door() -> CeresDoor {
 }
 
 #[test]
-fn her_energy_as_the_frame_starts_reaches_his_hover() {
+fn samus_energy_as_the_frame_starts_reaches_his_hover() {
     let hovering = flying(
         FlightPhase::Hovering,
         Pair { x: 100, y: 40 },
