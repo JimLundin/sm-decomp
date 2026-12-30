@@ -634,13 +634,16 @@ fn check_wall_arrival(WallArrivalCase { count, admitted }: WallArrivalCase) {
 }
 
 fn return_flyby(actors: &mut StationActors) {
-    actors.ridley_mut().unwrap().phase =
-        RidleyPhase::Getaway(GetawayState::FlyingPast(FlybyProgress {
+    let ridley = actors.ridley_mut().unwrap();
+    *ridley = CeresRidley {
+        phase: RidleyPhase::Getaway(GetawayState::FlyingPast(FlybyProgress {
             shown: core::num::NonZeroUsize::MIN,
             scroll: Pair { x: 0, y: 0 },
             turn: FlybyTurn(1),
             beats: FlybyBeats::START,
-        }));
+        })),
+        ..*ridley
+    };
     let _ = advance(actors, start());
     assert_eq!(
         actors.ridley().unwrap().phase,

@@ -1,8 +1,8 @@
 use super::records::ResidentTurn;
 use super::{
     BTreeMap, Content, NO_TURN, ONE_MUSIC_TURN, ResidentMusicReply, ResidentRow, SongFixture,
-    SongMix, SongState, TrackPosition, content, fresh_state, music_reply, play, roundtrip, song,
-    vectors,
+    SongMix, SongState, TrackPosition, after_turn, content, fresh_state, music_reply, roundtrip,
+    song, vectors,
 };
 fn is_restart_cut(before: &SongState) -> bool {
     let first = before.tracks.first().expect("first resident track");
@@ -43,7 +43,7 @@ impl ResidentRun {
         if is_restart_cut(&self.state.song) {
             self.restarted = self.restarted.saturating_add(1);
         }
-        play(&mut self.state, &self.content, &[], ONE_MUSIC_TURN);
+        self.state = after_turn(&self.state, &self.content, &[], ONE_MUSIC_TURN);
         assert_eq!(self.state.music_reply, self.resident);
         assert_eq!(self.state.resident_music_reply, self.resident);
         assert_eq!(
@@ -77,11 +77,11 @@ fn every_original_byte_is_published_as_supplied() {
                 ..fresh
             }
         };
-        play(&mut state, &content, &[], ONE_MUSIC_TURN);
+        state = after_turn(&state, &content, &[], ONE_MUSIC_TURN);
         assert_eq!(state.music_reply, resident);
         assert_eq!(state.resident_music_reply, resident);
         let mut quiet = roundtrip(&state);
-        play(&mut quiet, &content, &[], NO_TURN);
+        quiet = after_turn(&quiet, &content, &[], NO_TURN);
         assert_eq!(
             quiet, state,
             "a frame without music turns publishes nothing"

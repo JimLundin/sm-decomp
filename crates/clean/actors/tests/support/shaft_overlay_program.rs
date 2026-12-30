@@ -323,6 +323,12 @@ struct TurnObservation {
     draws: usize,
 }
 
+#[derive(Debug, PartialEq)]
+struct Turned {
+    observation: TurnObservation,
+    actors: StationActors,
+}
+
 struct OverlayTrace {
     door_program: DoorProgram,
     program: OverlayProgram,
@@ -430,17 +436,17 @@ fn step(
         }
         Operation::Hold => None,
         Operation::Turn => {
-            let live = actors.as_mut().unwrap();
-            let mut restored = round_trip(live);
+            let live = actors.as_ref().unwrap();
+            let restored = round_trip(live);
             assert_eq!(
                 Some(&restored).filter(|kept| kept.is_overlay_admitted(&trace.program)),
                 Some(&restored)
             );
             let actual = turn(row, live, trace);
-            let replay = turn(row, &mut restored, trace);
+            let replay = turn(row, &restored, trace);
             assert_eq!(actual, replay);
-            assert_eq!(live, &restored);
-            Some(actual)
+            let _ = actors.replace(actual.actors);
+            Some(actual.observation)
         }
     }
 }
@@ -503,8 +509,7 @@ fn check_placed_door(actors: &StationActors, row: &OverlayRow, trace: &OverlayTr
         placed.shot_contact(&rules, doors),
         Some(DoorContact::WithoutFigure)
     );
-    let mut initial_actors = actors.clone();
-    let _ = turn(row, &mut initial_actors, trace);
+    let initial_actors = turn(row, actors, trace).actors;
     let &door = initial_actors.doors().next().unwrap();
     let show = door.presentation(doors).unwrap();
     match row.placed_door.unwrap() {
@@ -537,7 +542,7 @@ fn progress(row: &OverlayRow) -> StationProgress {
     }
 }
 
-fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> TurnObservation {
+fn turn(row: &OverlayRow, actors: &StationActors, trace: &OverlayTrace) -> Turned {
     let anchor = trace.anchor;
     let program = &trace.program;
     let start = FrameStart {
@@ -563,18 +568,17 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
         offer.figure,
         frame.actors.overlay().unwrap().figure(program)
     );
-    *actors = frame.actors;
-    if matches!(row.op, Some(Operation::Turn)) {
-        let shown = ShownTurn {
-            offer,
-            anchor,
-            turns: frame.station.turns,
-        };
-        shown.check(row, actors);
-    }
-    TurnObservation {
-        turn: offer,
-        draws: drawn.len(),
+    let shown = ShownTurn {
+        offer,
+        anchor,
+        turns: frame.station.turns,
+    };
+    Turned {
+        observation: TurnObservation {
+            turn: offer,
+            draws: drawn.len(),
+        },
+        actors: shown.checked(row, frame.actors),
     }
 }
 
@@ -623,6 +627,13 @@ struct ShownTurn {
 }
 
 impl ShownTurn {
+    fn checked(&self, row: &OverlayRow, mut actors: StationActors) -> StationActors {
+        if matches!(row.op, Some(Operation::Turn)) {
+            self.check(row, &mut actors);
+        }
+        actors
+    }
+
     fn check(&self, row: &OverlayRow, actors: &mut StationActors) {
         let vent_content = crate::vent_fixture::vent_content();
         let views = ShaftDrawViews {

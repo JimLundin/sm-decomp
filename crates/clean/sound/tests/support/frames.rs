@@ -3,7 +3,7 @@ use sound::{GroupState, ResidentMusicReply, SenderCheckpoint};
 use super::{
     BTreeMap, Content, CueId, EffectBank, EffectBankRow, EffectClip, EffectOccasion, EffectOffer,
     EffectPartContent, EffectSpan, EffectTurns, EffectWork, FrameCut, FrameRow, SenderState,
-    SongFixture, SongMix, SoundGroup, State, TimbreId, content, ep, fresh_state, nz, play,
+    SongFixture, SongMix, SoundGroup, State, TimbreId, after_turn, content, ep, fresh_state, nz,
     silent_song, song, vectors,
 };
 fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
@@ -176,14 +176,18 @@ pub(crate) fn frame_vector(row: &FrameRow, mix: &SongMix) {
         assert_ne!(source.trim().len(), 0, "{} has an empty source", row.id);
     }
     let group = row.group;
-    let FrameFixture { mut state, content } = frame_fixture(row, mix);
+    let FrameFixture {
+        state: first,
+        content,
+    } = frame_fixture(row, mix);
+    let mut state = first;
     for (number, step) in row.frames.iter().enumerate() {
         let offers = Vec::from_iter(
             step.offers
                 .iter()
                 .map(|&cue| EffectWork::Offer(EffectOffer::usual(cue))),
         );
-        play(&mut state, &content, &offers, step.cadence);
+        state = after_turn(&state, &content, &offers, step.cadence);
         let label = format!("{} frame {}", row.id, number.saturating_add(1));
         check_frame_cut(&step.expect, &state, group, &label);
     }

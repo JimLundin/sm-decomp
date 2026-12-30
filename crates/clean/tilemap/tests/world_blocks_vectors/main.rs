@@ -2279,12 +2279,21 @@ fn with_first_wait(reaction: Reaction, first_wait: Frames) -> Reaction {
     }
 }
 
-fn hold_second_show(reaction: &mut Reaction, frames: Frames) {
-    let shown = match reaction.scripts[Script::Broken].step_mut(StepIndex(1)) {
-        Some(program::Step::Show { hold, .. }) => Some(hold),
-        _ => None,
-    };
-    *shown.expect("expected the show after the leading sound") = frames;
+fn with_second_hold(mut reaction: Reaction, frames: Frames) -> Reaction {
+    let hold = reaction.scripts[Script::Broken]
+        .step_mut(StepIndex(1))
+        .and_then(|step| match step {
+            program::Step::Show { hold, .. } => Some(hold),
+            program::Step::Goto(_)
+            | program::Step::Repeat { .. }
+            | program::Step::Signal(_)
+            | program::Step::Spawn(_)
+            | program::Step::Family(_)
+            | program::Step::End => None,
+        })
+        .expect("expected the show after the leading sound");
+    *hold = frames;
+    reaction
 }
 
 #[test]
@@ -2295,7 +2304,7 @@ fn imported_timing_uses_frames_with_the_content_bound() {
     assert_eq!(longest.get(), 32_767);
     assert_eq!(content_frames(32_768), None);
     let too_long = Frames::new(32_768).unwrap();
-    let mut reaction = {
+    let waited = {
         let authored = parse()
             .reaction
             .get("power-bomb-with-looks")
@@ -2308,16 +2317,16 @@ fn imported_timing_uses_frames_with_the_content_bound() {
         );
         with_first_wait(reaction, longest)
     };
-    hold_second_show(&mut reaction, too_long);
+    let held_too_long = with_second_hold(waited, too_long);
     assert_eq!(
-        reaction.clone().admit([]),
+        held_too_long.clone().admit([]),
         Err(ContentRefusal::ShowHold {
             script: Script::Broken,
             show: StepIndex(1),
             hold: too_long
         }),
     );
-    hold_second_show(&mut reaction, longest);
+    let reaction = with_second_hold(held_too_long, longest);
     assert_eq!(reaction.clone().admit([]), Ok(reaction.clone()));
     assert_eq!(reaction.first_wait_of(Script::Broken), longest);
     assert_eq!(reaction.first_wait_of(Script::Touched), longest);

@@ -5,14 +5,14 @@ mod pad_fixture;
 mod ridley_fixture;
 mod vent_fixture;
 
-use actors::bosses::ridley::baby::BabyProgram;
+use actors::bosses::ridley::baby::{BabyChoice, BabyFamily, BabyProgram};
 use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureSignal, RidleyPictures};
 use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
 use actors::population::{rules::Rules, stage::Stage};
 use actors::shaft::look::FigureId;
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::pad::PadProgram;
-use actors::vent::program::{VentHold, VentProgram};
+use actors::vent::program::{VentFamily, VentHold, VentProgram};
 use actors::vent::puff::VentFacing;
 use collision::DoorContact;
 use core::num::Wrapping;
@@ -48,7 +48,13 @@ fn rejected<T: DeserializeOwned>(content: impl Serialize, reason: &str) {
 #[test]
 fn reading_a_baby_program_checks_its_continuations() {
     round_trip(ridley_fixture::baby_program());
-    let mut rows = ridley_fixture::baby_rows();
+    rejected::<BabyProgram>(
+        with_twin_choice(ridley_fixture::baby_rows()),
+        "invalid baby program",
+    );
+}
+
+fn with_twin_choice(mut rows: Program<BabyFamily>) -> Program<BabyFamily> {
     let choice = rows
         .steps_mut()
         .iter_mut()
@@ -62,8 +68,11 @@ fn reading_a_baby_program_checks_its_continuations() {
             | Step::End => None,
         })
         .unwrap();
-    choice.even = choice.odd;
-    rejected::<BabyProgram>(rows, "invalid baby program");
+    *choice = BabyChoice {
+        odd: choice.odd,
+        even: choice.odd,
+    };
+    rows
 }
 
 #[test]
@@ -169,8 +178,17 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     let _ = rows.remove(0);
     rejected::<VentProgram>(Program(rows), "invalid vent program");
 
-    let mut up_rows = content.programs.for_facing(VentFacing::Up).rows().clone();
-    let authored_hold = up_rows
+    let up_rows = content.programs.for_facing(VentFacing::Up).rows().clone();
+    rejected::<VentProgram>(with_resting_hold(up_rows), "invalid vent program");
+
+    let Program(mut left_rows) = content.programs.for_facing(VentFacing::Left).rows().clone();
+    let _ = left_rows.pop().unwrap();
+    left_rows.push(Step::Goto(StepIndex(1)));
+    rejected::<VentProgram>(Program(left_rows), "invalid vent program");
+}
+
+fn with_resting_hold(mut rows: Program<VentFamily>) -> Program<VentFamily> {
+    let authored_hold = rows
         .steps_mut()
         .iter_mut()
         .find_map(|row| match row {
@@ -184,12 +202,7 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
         })
         .unwrap();
     *authored_hold = VentHold::Rest;
-    rejected::<VentProgram>(up_rows, "invalid vent program");
-
-    let Program(mut left_rows) = content.programs.for_facing(VentFacing::Left).rows().clone();
-    let _ = left_rows.pop().unwrap();
-    left_rows.push(Step::Goto(StepIndex(1)));
-    rejected::<VentProgram>(Program(left_rows), "invalid vent program");
+    rows
 }
 
 const DOOR_POSITION: Pair<Px> = Pair {

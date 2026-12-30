@@ -13,8 +13,8 @@ use super::{
     ReleaseMemory, Request, ResidentMusicReply, ResidentRow, SERVICE_ONLY, SenderCheckpoint,
     SenderProgress, SenderState, SongFixture, SongMix, SongState, SoundGroup, Sounds,
     StagedProtection, StagedRow, State, TimbreId, TrackContent, TrackPosition, TrackState, Vectors,
-    VoiceId, agree, content, ep, fresh_state, mp, music_reply, nz, play, roundtrip, silent_song,
-    single_effect, song, vectors,
+    VoiceId, after_turn, agree, content, ep, fresh_state, mp, music_reply, nz, roundtrip,
+    silent_song, single_effect, song, vectors,
 };
 pub(crate) use frames::frame_vector;
 pub(crate) use resident::resident_vector;
@@ -207,7 +207,7 @@ pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
     let fixture = effect_fixture(row);
     let mut state = effect_state(&fixture, mix);
     for _ in 0..row.turns {
-        play(&mut state, &fixture.content, &[], ONE_EFFECT_TURN);
+        state = after_turn(&state, &fixture.content, &[], ONE_EFFECT_TURN);
     }
     let audio = &state.groups[fixture.group];
     assert_ne!(
@@ -277,18 +277,18 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
     let content = single_effect(cue, clip, Vec::new());
     let offer = EffectWork::Offer(EffectOffer::usual(cue));
     let group = SoundGroup::Ambient;
-    play(&mut state, &content, &[offer], ONE_EFFECT_TURN);
-    play(&mut state, &content, &[], ONE_EFFECT_TURN);
+    state = after_turn(&state, &content, &[offer], ONE_EFFECT_TURN);
+    state = after_turn(&state, &content, &[], ONE_EFFECT_TURN);
     assert_eq!(state.groups[group].reply, Request::Cue(cue));
     assert_eq!(state.groups[group].playback, Playback::Prepared { cue });
 
-    play(&mut state, &content, &[], ONE_EFFECT_TURN);
+    state = after_turn(&state, &content, &[], ONE_EFFECT_TURN);
     assert_eq!(
         state.groups[group].playback.owned_voices(),
         BTreeSet::from([EffectVoiceId::V7])
     );
     for _ in 0..3 {
-        play(&mut state, &content, &[], ONE_EFFECT_TURN);
+        state = after_turn(&state, &content, &[], ONE_EFFECT_TURN);
     }
     assert_eq!(
         state.groups[group].playback,
@@ -347,7 +347,7 @@ pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
     let content = staged_content();
     let fresh = fresh_state(silent_song(mix));
     let mut state = with_group(fresh, group, &staged_group(row, playing), row.staged);
-    play(&mut state, &content, &[], ONE_EFFECT_TURN);
+    state = after_turn(&state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
     let id = &row.id;
     assert_eq!(audio.handled, row.after_handled, "{id}");

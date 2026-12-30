@@ -1,7 +1,7 @@
 use super::{
     BTreeSet, EffectFixture, EffectVoiceId, MusicEvent, ONE_EFFECT_TURN, ONE_MUSIC_TURN,
-    SongFixture, SongMix, SongState, State, TrackContent, VoiceId, content, effect_fixture,
-    effect_state, play, song, vectors,
+    SongFixture, SongMix, SongState, State, TrackContent, VoiceId, after_turn, content,
+    effect_fixture, effect_state, song, vectors,
 };
 use std::iter::once;
 
@@ -77,7 +77,7 @@ impl EchoSubsets {
         };
         let retained_song = state.song.clone();
         let effect_content = content(fixture.content.effects.clone(), self.tracks.clone());
-        play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
+        state = after_turn(&state, &effect_content, &[], ONE_EFFECT_TURN);
         assert_eq!(state.song.tracks, retained_song.tracks);
         let owned = BTreeSet::from([EffectVoiceId::V7]);
         assert_eq!(state.groups[fixture.group].playback.owned_voices(), owned);
@@ -90,7 +90,7 @@ impl EchoSubsets {
         assert_eq!(state.song.mix.echo_voices, remaining);
         let chosen = with_echo_choice(&self.tracks, selected);
         let music = content(fixture.content.effects.clone(), chosen);
-        play(&mut state, &music, &[], ONE_MUSIC_TURN);
+        state = after_turn(&state, &music, &[], ONE_MUSIC_TURN);
         assert_eq!(&state.song.mix.echo_voices, selected);
         assert_eq!(state.reservations, self.reservations);
         assert_eq!(state.groups[fixture.group].playback.owned_voices(), owned);

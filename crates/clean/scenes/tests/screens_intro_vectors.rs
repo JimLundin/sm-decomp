@@ -291,15 +291,16 @@ impl ColourWords {
 }
 
 fn colours(part: &Part) -> FadingColours {
-    let mut colours = FadingColours::still_black();
+    let FadingColours(black) = FadingColours::still_black();
+    let mut colours = black;
     for (&key, &[levels, steps]) in part
         .colours
         .iter()
         .flat_map(|vector_file::Indexed(entries)| entries)
     {
-        *colours.colour_mut(key) = ColourWords { levels, steps }.colour();
+        colours[key] = ColourWords { levels, steps }.colour();
     }
-    colours
+    FadingColours(colours)
 }
 
 fn placed_baby(baby: &Placed<BabyScript>) -> Baby {

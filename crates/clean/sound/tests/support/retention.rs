@@ -4,7 +4,7 @@ use super::{
     GroupState, HistoryAction, HistoryRow, MusicEvent, MusicTurns, ONE_EFFECT_TURN, ONE_MUSIC_TURN,
     PartState, Playback, ReleaseHistory, ReleaseMemory, Request, SERVICE_ONLY, SongFixture,
     SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState, Vectors, VoiceId,
-    content, fresh_state, mp, nz, observed_voices, play, release_memory, single_effect, song,
+    after_turn, content, fresh_state, mp, nz, observed_voices, release_memory, single_effect, song,
     vectors, with_group, with_line,
 };
 const GROUP: SoundGroup = SoundGroup::Contact;
@@ -135,7 +135,7 @@ impl HistoryRun {
             Some(cue) => staged(start, cue),
             None => start,
         };
-        play(&mut state, &self.clips, &[], ONE_EFFECT_TURN);
+        state = after_turn(&state, &self.clips, &[], ONE_EFFECT_TURN);
         if let Some(voice) = preparation.reserve_after_play {
             let _ = state.reservations.insert(voice);
         }
@@ -151,8 +151,11 @@ impl HistoryRun {
     }
 }
 pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
-    let FootstepFixture { mut state, tracks } =
-        prepared_footstep(root, row.release_history.clone());
+    let FootstepFixture {
+        state: prepared,
+        tracks,
+    } = prepared_footstep(root, row.release_history.clone());
+    let mut state = prepared;
     state.song.mix.echo_voices.clone_from(&row.initial_echo);
     state.reservations.clone_from(&row.external_voices);
     let footstep = clip(Vec::from_iter(std::iter::repeat_n(
@@ -161,7 +164,7 @@ pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
     )));
     let effect_content = single_effect(CueId::Footstep, footstep.clone(), tracks);
     for turn in 0..row.turns {
-        play(&mut state, &effect_content, &[], ONE_EFFECT_TURN);
+        state = after_turn(&state, &effect_content, &[], ONE_EFFECT_TURN);
         assert_eq!(state.song.mix.echo_voices, row.after_echo);
         if turn == 0 {
             let acquired = observed_voices(&state.groups[GROUP].playback);
@@ -212,7 +215,7 @@ fn reselect_echo(reselected: &BTreeSet<VoiceId>, initial: State, footstep: Effec
         footstep,
         Vec::from_iter(std::iter::repeat_n(selecting, state.song.tracks.len())),
     );
-    play(&mut state, &music_content, &[], ONE_MUSIC_TURN);
+    state = after_turn(&state, &music_content, &[], ONE_MUSIC_TURN);
     assert_eq!(&state.song.mix.echo_voices, reselected);
     assert_eq!(state.reservations, reservations);
     assert_eq!(state.groups, groups);
@@ -258,7 +261,7 @@ fn restoring_and_idle_frames_keep_caller_supplied_dormant_history() {
                 ..initial
             };
             let groups = state.groups.clone();
-            play(&mut state, &content, &[], SERVICE_ONLY);
+            state = after_turn(&state, &content, &[], SERVICE_ONLY);
             assert_eq!(state.groups, groups);
             assert_eq!(state.song, song);
         }
