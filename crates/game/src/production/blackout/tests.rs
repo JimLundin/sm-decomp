@@ -458,12 +458,9 @@ fn standing_art() -> data::assets::samus::body::Standing {
             left: standing.clone(),
             right: standing,
         },
-        uploads: [
-            (StandingStripId(0), strip(1)),
-            (StandingStripId(1), strip(2)),
-            (StandingStripId(2), strip(3)),
-        ]
-        .into(),
+        uploads: (0..3)
+            .map(|id| (StandingStripId(id), strip(usize::from(id).strict_add(1))))
+            .collect(),
     }
 }
 
