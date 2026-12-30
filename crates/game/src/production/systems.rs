@@ -682,7 +682,7 @@ fn advance_video_mode(
                         .and_then(VideoState::platform_mut)
                         .ok_or(MISSING)?,
                     cartridge: world.cartridge.as_deref_mut().ok_or(MISSING)?,
-                    clock: &mut world.frame_clock,
+                    clock: world.frame_clock,
                 },
                 front_end::CheckpointScope {
                     content,
@@ -690,7 +690,7 @@ fn advance_video_mode(
                 },
                 cut,
             )
-            .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
+            .map(|clocked| SceneOutputs::FrontEnd(Box::new(world.keep_clock(clocked))))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault))),
         (
             Some(ModeState::CeresFlight(flight)),

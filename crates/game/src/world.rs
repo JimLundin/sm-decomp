@@ -1,3 +1,4 @@
+use crate::production::played::front_end::{ClockedReport, FrameReport};
 use flow::modes::OpeningMusicState;
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +20,11 @@ pub struct State<Opening> {
 impl<Opening> State<Opening> {
     pub const fn start_clock(&mut self, clock: crate::production::played::frame::State) {
         self.frame_clock = Some(clock);
+    }
+
+    pub fn keep_clock(&mut self, ClockedReport { report, clock }: ClockedReport) -> FrameReport {
+        self.frame_clock = clock;
+        report
     }
 
     pub(crate) const fn hold_samus(
