@@ -142,7 +142,18 @@ fn encoding_is_byte_exact() {
 fn identity_encodes_collection_lengths() {
     use std::collections::BTreeMap;
 
-    let value = ("a", vec![()], BTreeMap::from([(3_u8, 4_u8)]));
+    #[derive(Serialize)]
+    struct Collections<'a> {
+        text: &'a str,
+        units: Vec<()>,
+        map: BTreeMap<u8, u8>,
+    }
+
+    let value = Collections {
+        text: "a",
+        units: vec![()],
+        map: BTreeMap::from([(3_u8, 4_u8)]),
+    };
     let expected = [
         1, 0, 0, 0, 0, 0, 0, 0, b'a', 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 4,
     ];
@@ -423,11 +434,20 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
 #[test]
 fn a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold() {
     use core::num::{NonZeroI16, NonZeroU8};
-    let value = (NonZeroU8::new(7).unwrap(), NonZeroI16::new(-3).unwrap());
+    #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
+    struct Constrained {
+        small: NonZeroU8,
+        signed: NonZeroI16,
+    }
+
+    let value = Constrained {
+        small: NonZeroU8::new(7).unwrap(),
+        signed: NonZeroI16::new(-3).unwrap(),
+    };
     assert_eq!(try_to_bytes(&value).unwrap().as_slice(), [7, 0xfd, 0xff]);
     assert_eq!(from_bytes(&try_to_bytes(&value).unwrap()), Ok(value));
     assert_eq!(
-        from_raw_bytes::<(NonZeroU8, NonZeroI16)>(&[0, 0xfd, 0xff]),
+        from_raw_bytes::<Constrained>(&[0, 0xfd, 0xff]),
         Err(DecodeError::Refused)
     );
 }
