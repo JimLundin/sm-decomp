@@ -2121,8 +2121,10 @@ fn check_motion(
 impl MotionCheck {
     fn difference(&self, world: &RoomWorld, number: usize) -> Option<String> {
         let span = span(&self.ask);
-        let mut answer = world.span(span);
-        let actual = Vec::from_iter((0..span.length.get()).map(|_| answer().map(|met| met.block)));
+        let actual = Vec::from_iter(
+            (0..usize::from(span.length.get()))
+                .map(|cell| world.span_cell(span, cell).map(|met| met.block)),
+        );
         let expected = Vec::from_iter(self.meets.iter().map(met));
         differ(&format!("ask {number} meets"), &actual, &expected)
     }
@@ -2528,20 +2530,19 @@ fn tall_span_answers_keep_room_coordinates_and_the_stand_in_limit() {
         length: SpanLength::new(3).unwrap(),
         ..Span::one(from)
     };
-    let mut answer = world.span(span);
     assert_eq!(
-        answer(),
+        world.span_cell(span, 0),
         Ok(SpanCell {
             cell: Pair { x: 0, y: 4095 },
             block: Block::StandsFor(None)
         })
     );
     assert_eq!(
-        answer(),
+        world.span_cell(span, 1),
         Ok(SpanCell {
             cell: Pair { x: 0, y: 4096 },
             block: Block::Air
         })
     );
-    assert_eq!(answer(), Err(MotionRefusal::Outside));
+    assert_eq!(world.span_cell(span, 2), Err(MotionRefusal::Outside));
 }

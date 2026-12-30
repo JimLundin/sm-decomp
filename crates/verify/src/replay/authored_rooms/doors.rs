@@ -269,7 +269,11 @@ impl DoorCase {
         } in expected
         {
             let at = GridCell::new(x, y).unwrap();
-            let block = geometry(live).room().span(Span::one(at))().unwrap().block;
+            let block = geometry(live)
+                .room()
+                .span_cell(Span::one(at), 0)
+                .unwrap()
+                .block;
             assert_eq!(
                 block,
                 match material {

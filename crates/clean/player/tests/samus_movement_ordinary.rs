@@ -49,15 +49,12 @@ fn floor(row: u16) -> Block {
 
 impl World for Content {
     type Reason = Infallible;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Infallible> {
-        let mut cells = span.geometric_cells();
-        move || {
-            let cell: Cell = cells.next().unwrap().into();
-            Ok(SpanCell {
-                cell,
-                block: floor(cell.y),
-            })
-        }
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, Infallible> {
+        let cell: Cell = span.geometric_cells().nth(number).unwrap().into();
+        Ok(SpanCell {
+            cell,
+            block: floor(cell.y),
+        })
     }
     fn lets_through(&self, _at: Cell, _way: Way) -> Result<types::TouchPassage, Infallible> {
         Ok(types::TouchPassage::Blocked)
