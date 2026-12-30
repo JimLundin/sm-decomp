@@ -717,13 +717,13 @@ struct ComparedTurn {
     handoff: Option<Blank>,
 }
 
-enum CutCheck<Matched> {
+enum CutCheck<'m, Value> {
     None,
     Battery(Box<seed::Battery>),
-    Compared(Matched),
+    Compared(&'m mut dyn FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>),
 }
 
-impl<Matched> CutCheck<Matched> {
+impl<Value> CutCheck<'_, Value> {
     fn recorded(&mut self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
         match self {
             Self::Battery(saved) => saved.held(record, cut),
@@ -880,16 +880,13 @@ fn unwitnessed(
         playback,
         value: NoWitness,
     };
-    through_with::<_, fn(NoWitness, &Run<'_>, WitnessedCut) -> Result<NoWitness, Outcome>>(
-        run, rows, check, unchecked,
-    )
-    .map(|played| played.replay)
+    through_with(run, rows, check, unchecked).map(|played| played.replay)
 }
 
-fn through_with<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>(
+fn through_with<Value>(
     run: &mut Run,
     rows: &mut rows::Rows,
-    check: CutCheck<Matched>,
+    check: CutCheck<'_, Value>,
     Witness { playback, value }: Witness<Value>,
 ) -> Result<Collected<Value>, Outcome> {
     let rows::Playback {
@@ -917,22 +914,20 @@ fn through_with<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<V
     }
 }
 
-struct Witnessing<Value, Matched> {
-    fold: WitnessFold<Value, Matched>,
+struct Witnessing<'m, Value> {
+    fold: WitnessFold<'m, Value>,
     previous: FrameRecord,
     controller: Controller,
 }
 
-struct WitnessFold<Value, Matched> {
-    check: CutCheck<Matched>,
+struct WitnessFold<'m, Value> {
+    check: CutCheck<'m, Value>,
     end: u64,
     held: u64,
     value: Value,
 }
 
-impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>
-    Witnessing<Value, Matched>
-{
+impl<Value> Witnessing<'_, Value> {
     fn cut(
         self,
         run: &mut Run,
@@ -974,9 +969,7 @@ impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outco
     }
 }
 
-impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>>
-    WitnessFold<Value, Matched>
-{
+impl<'m, Value> WitnessFold<'m, Value> {
     fn compared(
         mut self,
         run: &mut Run,
@@ -986,7 +979,7 @@ impl<Value, Matched: FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outco
             fields,
             handoff,
         }: ComparedTurn,
-    ) -> Result<ControlFlow<Collected<Value>, Witnessing<Value, Matched>>, Outcome> {
+    ) -> Result<ControlFlow<Collected<Value>, Witnessing<'m, Value>>, Outcome> {
         let cut = turn.cut;
         let value = match &mut self.check {
             CutCheck::Compared(matched) => matched(self.value, run, WitnessedCut { cut, fields })?,
@@ -1504,16 +1497,16 @@ impl Run<'_> {
         &mut self,
         rows: &mut rows::Rows,
         witness: Witness<Value>,
-        matched: impl FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>,
+        mut matched: impl FnMut(Value, &Run<'_>, WitnessedCut) -> Result<Value, Outcome>,
     ) -> Result<Collected<Value>, Outcome> {
-        through_with(self, rows, CutCheck::Compared(matched), witness)
+        through_with(self, rows, CutCheck::Compared(&mut matched), witness)
     }
 
-    fn compared_turn<Matched>(
+    fn compared_turn<Value>(
         &mut self,
         rows: &mut rows::Rows,
         turn: rows::Turn,
-        check: &mut CutCheck<Matched>,
+        check: &mut CutCheck<'_, Value>,
     ) -> Result<ComparedTurn, Outcome> {
         let checkpoint = if rows.is_proving_checkpoints() || matches!(check, CutCheck::Compared(_))
         {
