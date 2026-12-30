@@ -1,11 +1,12 @@
 use super::super::{intro::Fault, intro_missiles, intro_rooms};
+use player::intro_entry::state::Supplies;
 use player::movement::{DirectionalTravels, TravelDistance};
 use player::pose::Action;
 use projectiles::{ShootButton, ShootPress};
 use std::num::Wrapping;
 use types::Heading;
 use types::save_files::Binding;
-use types::supplies::Stock;
+use types::supplies::{Ammo, Stock};
 use types::weapons::FiringDirection;
 use types::{ControllerButton, Parts, Set, button};
 
@@ -109,19 +110,30 @@ impl Cannon {
     pub(super) fn publish(
         &mut self,
         actor: &mut intro_rooms::Actor<Box<projectiles::State>>,
-        stock: &mut Stock,
+        supplies: &mut Supplies,
         prepared: intro_missiles::Prepared,
     ) -> Result<Vec<projectiles::MissileCandidate>, Fault> {
-        let result = prepared
+        let intro_missiles::Committed {
+            update: result,
+            supply:
+                intro_missiles::Supply {
+                    stock,
+                    selection,
+                    protection,
+                },
+        } = prepared
             .commit(
                 &mut actor.shots,
-                &mut intro_missiles::Owners {
-                    stock,
-                    selection: &mut actor.carry.selection,
-                    protection: &mut self.protection,
+                intro_missiles::Supply {
+                    stock: supplies.ammunition[Ammo::Missiles],
+                    selection: actor.carry.selection,
+                    protection: self.protection,
                 },
             )
             .map_err(Fault::IntroWeapon)?;
+        supplies.restock(Ammo::Missiles, stock);
+        actor.carry.select(selection);
+        self.protection = protection;
         if result
             .events
             .contains(&projectiles::Event::PendingAimConsumed)
