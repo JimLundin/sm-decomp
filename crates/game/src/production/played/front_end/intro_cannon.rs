@@ -187,16 +187,16 @@ impl PreparedInput {
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
         let mut world = intro_missiles::NoTerrain;
-        intro_missiles::prepare(
+        let supply = self.supply(stock, actor);
+        intro_missiles::prepare(&actor.shots, |next| {
             projectiles::IntroFightTurn::new(
                 self.update.clone(),
                 content.weapons(),
                 projectiles::Rules::REFERENCE,
                 &mut world,
-            ),
-            &actor.shots,
-            self.supply(stock, actor),
-        )
+            )
+            .update(next, supply)
+        })
     }
 
     pub(super) fn continue_release(
