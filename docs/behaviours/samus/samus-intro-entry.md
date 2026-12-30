@@ -167,8 +167,8 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
 - [src/intro_entry/lending.rs](../../../crates/clean/player/src/intro_entry/lending.rs)
   - `IntroLendsHerEquipment`
 - [src/intro_entry.rs](../../../crates/clean/player/src/intro_entry.rs)
-  - `IntroLendsHerEquipment` (`receive`)
-  - `SamusEntersTheIntro` (`receive`)
+  - `IntroLendsHerEquipment` (`IntroEntryState::receive`)
+  - `SamusEntersTheIntro` (`IntroEntryState::receive`)
 - [src/intro_entry/rules.rs](../../../crates/clean/player/src/intro_entry/rules.rs)
   - `IntroLendsHerEquipment` (`IntroEntryRules::default_map`)
 - [clean/player/src/intro_entry/state.rs](../../../crates/clean/player/src/intro_entry/state.rs)
