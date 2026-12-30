@@ -44,12 +44,8 @@ pub(crate) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
 }
 
 #[cfg(test)]
-pub(super) fn is_rom_match(bytes: &[u8], words: &[u16]) -> bool {
-    words
-        .iter()
-        .copied()
-        .flat_map(u16::to_le_bytes)
-        .eq(bytes.iter().copied())
+pub(super) fn le_bytes(words: &[u16]) -> Vec<u8> {
+    words.iter().copied().flat_map(u16::to_le_bytes).collect()
 }
 
 #[test]
@@ -75,15 +71,12 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         );
         prior = rows.record(cut)?;
         assert!(
-            is_rom_match(&strip.image, prior.vram.get(strip.range.clone()).unwrap()),
+            le_bytes(prior.vram.get(strip.range.clone()).unwrap()) == strip.image,
             "native strip at {cut}"
         );
         let played = &run.view()?.video.video.memory.vram;
         let actual = played.as_slice().get(strip.range).expect("published strip");
-        assert!(
-            is_rom_match(&strip.image, actual),
-            "published strip at {cut}"
-        );
+        assert!(le_bytes(actual) == strip.image, "published strip at {cut}");
     }
     play_span(&mut run, &mut rows, prior, 192..=222)?;
     Ok(())
@@ -204,14 +197,19 @@ fn compare_beam_upload(video: &Video, record: &FrameRecord, cut: u64) -> Result<
 
 #[cfg(test)]
 #[track_caller]
-fn has_native_vram(video: &Video, native: &FrameRecord, window: std::ops::Range<usize>) -> bool {
+fn played_vram(video: &Video, window: std::ops::Range<usize>) -> &[u16] {
     video
         .memory
         .vram
         .as_slice()
-        .get(window.clone())
+        .get(window)
         .expect("played VRAM window")
-        == native.vram.get(window).expect("native VRAM window")
+}
+
+#[cfg(test)]
+#[track_caller]
+fn native_vram(native: &FrameRecord, window: std::ops::Range<usize>) -> &[u16] {
+    native.vram.get(window).expect("native VRAM window")
 }
 
 #[test]
@@ -248,7 +246,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     );
     assert_eq!(ShaftOverlay::publish(&mut video, art), Ok(()));
     assert!(
-        has_native_vram(&video, &placed, strip.clone()),
+        played_vram(&video, strip.clone()) == native_vram(&placed, strip.clone()),
         "published strip"
     );
     check_rom_strip(&rom, &video, strip.clone());
@@ -262,7 +260,7 @@ fn check_rom_strip(rom: &Rom, video: &Video, strip: std::ops::Range<usize>) {
         .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
         .unwrap();
     assert!(
-        is_rom_match(source, video.memory.vram.as_slice().get(strip).unwrap()),
+        le_bytes(video.memory.vram.as_slice().get(strip).unwrap()) == source,
         "ROM strip"
     );
 }
@@ -283,7 +281,10 @@ fn check_outside_strip(video: &Video, before: &Video, strip: std::ops::Range<usi
     );
     assert!(video.batch == before.batch, "pending batch retained");
     assert!(video.committed == before.committed, "registers retained");
-    assert!(video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam);
+    assert!(
+        video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam,
+        "outside the strip the palette and OAM stay"
+    );
 }
 
 pub(super) fn compare(
@@ -574,7 +575,7 @@ fn arrival_produces_standard_background_before_hud() {
     let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
     assert!(
-        has_native_vram(&active_video.video, &retained, prefix),
+        played_vram(&active_video.video, prefix.clone()) == native_vram(&retained, prefix),
         "ROM-backed object words carried to the next sprite writer"
     );
     play_span(&mut run, &mut rows, retained, 86..=222).unwrap();
@@ -599,7 +600,7 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
         let room = run.view()?.video;
         if turn.cut <= 224 {
             assert!(
-                has_native_vram(&room.video, &turn.current, 0..0x4000),
+                played_vram(&room.video, 0..0x4000) == native_vram(&turn.current, 0..0x4000),
                 "shaft tileset layout at hall cut {}",
                 turn.cut
             );
@@ -608,9 +609,13 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
             .read(&turn.current.wram)
             .map_err(|_| super::data_failure(Some(turn.cut), "shaft BG2 shadow extent"))?;
         let (shadow_words, _) = shadow.as_chunks::<2>();
-        let expected = shadow_words.iter().copied().map(u16::from_le_bytes);
+        let expected: Vec<u16> = shadow_words
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
+            .collect();
         assert!(
-            matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)),
+            room.shaft_bg2_shadow() == Some(expected.as_slice()),
             "shaft tileset shadow at hall cut {}",
             turn.cut
         );
@@ -1410,7 +1415,7 @@ fn warning_object_upload_restores_the_live_video() {
     let previous = rows.record(1271).unwrap();
     let published = &run.view().unwrap().video.video;
     assert!(
-        has_native_vram(published, &previous, 0x7e00..0x7f00),
+        played_vram(published, 0x7e00..0x7f00) == native_vram(&previous, 0x7e00..0x7f00),
         "the first warning sheet reaches carried VRAM"
     );
     let mut restored = run.clone();
