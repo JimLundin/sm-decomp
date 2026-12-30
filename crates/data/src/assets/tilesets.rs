@@ -10,7 +10,7 @@ pub struct SharedElements {
     pub looks: Vec<BlockLook>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Tileset {
     pub id: TilesetId,
     pub sheet: TileSheet,
@@ -20,9 +20,20 @@ pub struct Tileset {
     pub block_source: BlockSource,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+impl Default for Tileset {
+    fn default() -> Self {
+        Self {
+            id: TilesetId::default(),
+            sheet: TileSheet::default(),
+            looks: Vec::new(),
+            palettes: PaletteSet::default(),
+            block_source: BlockSource::Own,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockSource {
-    #[default]
     Own,
     SharedThenOwn,
 }

@@ -149,7 +149,7 @@ pub struct AffineTileIndex(pub u8);
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct PaletteRow(pub u8);
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Cell {
     pub tile: TileRef,
     pub palette: PaletteRow,
@@ -158,9 +158,20 @@ pub struct Cell {
     pub flip_y: AxisFlip,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+impl Default for Cell {
+    fn default() -> Self {
+        Self {
+            tile: TileRef::default(),
+            palette: PaletteRow::default(),
+            priority: BackgroundPriority::Behind,
+            flip_x: AxisFlip::Normal,
+            flip_y: AxisFlip::Normal,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BackgroundPriority {
-    #[default]
     Behind,
     Front,
 }

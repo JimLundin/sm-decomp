@@ -194,16 +194,14 @@ enum JumpPress {
     Pressed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum VerticalFall {
-    #[default]
     Steady,
     Falling,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum VerticalPermission {
-    #[default]
     MayMove,
     NoMotion,
 }
@@ -725,8 +723,7 @@ struct Before {
     speed_y: Option<Signed>,
     #[serde(default)]
     bounces: u8,
-    #[serde(default)]
-    falling: VerticalFall,
+    falling: Option<VerticalFall>,
     #[serde(default)]
     jump_held: u16,
     #[serde(rename = "landed_or_ended")]
@@ -734,8 +731,7 @@ struct Before {
     dashing: Option<Dashing>,
     knockback: Option<KnockbackTable>,
     motion: Option<MotionName>,
-    #[serde(default)]
-    vertical_motion: VerticalPermission,
+    vertical_motion: Option<VerticalPermission>,
 }
 
 impl Before {
@@ -1828,14 +1824,17 @@ fn start_phase(before: &Before, pose: Pose, speed_y: Signed) -> Phase {
     let moving_phase = if is_airborne_action(pose.action) {
         Phase::Falling
     } else {
-        settled_phase(before.falling)
+        settled_phase(before.falling.unwrap_or(VerticalFall::Steady))
     };
     if speed_y.sign == Sign::Negative
         && (is_airborne_action(pose.action) || pose.action == Action::Recoiling)
     {
         Phase::Rising
     } else {
-        match before.vertical_motion {
+        match before
+            .vertical_motion
+            .unwrap_or(VerticalPermission::MayMove)
+        {
             VerticalPermission::NoMotion => Phase::Ground,
             VerticalPermission::MayMove => moving_phase,
         }
@@ -4917,13 +4916,13 @@ impl WholeState {
             dash: Some(self.dash),
             speed_y: Some(self.speed_y),
             bounces: self.bounces,
-            falling: self.falling,
+            falling: Some(self.falling),
             jump_held: self.jump_held,
             handover: Some(self.handover),
             dashing: Some(self.dashing),
             knockback: Some(self.knockback),
             motion: Some(self.motion),
-            vertical_motion: VerticalPermission::MayMove,
+            vertical_motion: Some(VerticalPermission::MayMove),
         };
         Samus {
             seat: self.seated,

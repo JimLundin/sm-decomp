@@ -1278,8 +1278,8 @@ fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
             .shapes
             .get(shape)
             .expect("a slope shape the vector names")
-            .oriented(row.flip.unwrap_or_default()),
-        flag: row.spare.unwrap_or_default(),
+            .oriented(row.flip.unwrap_or(Flip::None)),
+        flag: row.spare.unwrap_or(RoomMarkFlag::Clear),
     }))
 }
 
@@ -1333,7 +1333,7 @@ fn given_mark(names: &Names, row: &CellRow) -> Option<Mark> {
         (None, Some(reach), None, None) => Some(Mark::Reach(reach)),
         (None, None, Some(door), None) => Some(Mark::Door(DoorMark {
             door: DoorPlace(door),
-            flag: row.flag.unwrap_or_default(),
+            flag: row.flag.unwrap_or(RoomMarkFlag::Clear),
         })),
         (None, None, None, Some(_)) => Some(slope_mark(names, row).expect("a slope's shape")),
         (None, None, None, None) => Some(Mark::Number(number)),

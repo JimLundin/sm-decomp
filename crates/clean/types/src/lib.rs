@@ -866,21 +866,24 @@ impl Picture {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Default, Hash, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Flip {
-    #[default]
     None,
     Across,
     Down,
     Both,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Look {
     pub picture: Picture,
     pub flip: Flip,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self::unflipped(Picture::default())
+    }
 }
 
 impl Look {

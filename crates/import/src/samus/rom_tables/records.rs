@@ -7,9 +7,8 @@ pub mod animation;
 pub mod spritemap;
 pub mod tiles;
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MovementType {
-    #[default]
     Standing,
     Running,
     NormalJumping,
@@ -114,11 +113,10 @@ impl From<MovementType> for u8 {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PoseFacing {
     Forward,
     Left,
-    #[default]
     Right,
     Unknown(u8),
 }
@@ -192,7 +190,7 @@ impl From<Shot> for u8 {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PoseDefinition {
     pub facing: PoseFacing,
     pub movement: MovementType,
@@ -200,6 +198,19 @@ pub struct PoseDefinition {
     pub shot: Shot,
     pub y_offset: i8,
     pub y_radius: u8,
+}
+
+impl Default for PoseDefinition {
+    fn default() -> Self {
+        Self {
+            facing: PoseFacing::Right,
+            movement: MovementType::Standing,
+            next: None,
+            shot: Shot::default(),
+            y_offset: 0,
+            y_radius: 0,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
