@@ -17,8 +17,8 @@ use scenes::file_select::{
 use scenes::flight::Completion;
 use scenes::intro::state::{IntroStage, IntroState};
 use scenes::intro::{
-    self, AdvancePress, CutPermissions, DissolveSets, IntroContent, IntroCut, IntroCutEvent,
-    IntroTiming, Offer, Publication, ScriptContext,
+    self, AdvancePress, CutPermissions, DissolveSets, Installation, IntroContent, IntroCut,
+    IntroCutEvent, IntroTiming, Offer, Publication, ScriptContext,
 };
 use scenes::menu::FrameEnd;
 use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
@@ -912,8 +912,16 @@ impl StagedIntro {
             rules: intro::Rules::REFERENCE,
         };
         self.events = intro::take_cut(&mut self.timing, &input, script)
-            .install(|_| panic!("scene-only work has no room"))
-            .turn(|_, _| panic!("scene-only work has no room"));
+            .install(|_| Installation::Refused)
+            .turn(|_, _| None);
+        assert_eq!(
+            self.events.iter().position(|event| matches!(
+                event,
+                IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_)
+            )),
+            None,
+            "scene-only work has no room"
+        );
         OpeningWorkReport::Intro(IntroOpeningReport::from_events(
             &self.events,
             self.timing.publication(),

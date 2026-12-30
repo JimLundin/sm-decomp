@@ -30,11 +30,7 @@ impl<P, V> Default for CellTable<P, V> {
     }
 }
 
-impl<'de, P, V> Deserialize<'de> for CellTable<P, V>
-where
-    P: Deserialize<'de> + Ord,
-    V: Deserialize<'de>,
-{
+impl<'de, P: Deserialize<'de> + Ord, V: Deserialize<'de>> Deserialize<'de> for CellTable<P, V> {
     fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
         Vec::<Cell<P, V>>::deserialize(decoder)?
             .into_iter()
@@ -588,6 +584,8 @@ mod shape {
     }
 
     impl<const COLUMNS: i32, const ROWS: i32> PlaceIn<COLUMNS, ROWS> {
+        const BOUNDED: () = assert!(COLUMNS > 0 && ROWS > 0);
+
         pub(crate) const fn place(self) -> Place {
             Pair {
                 x: self.column,
@@ -607,6 +605,7 @@ mod shape {
     impl<const COLUMNS: i32, const ROWS: i32> TryFrom<Coordinates> for PlaceIn<COLUMNS, ROWS> {
         type Error = String;
         fn try_from(Coordinates { column, row }: Coordinates) -> Result<Self, String> {
+            let () = Self::BOUNDED;
             Ok(Self {
                 column: coordinate(column, COLUMNS)?,
                 row: coordinate(row, ROWS)?,

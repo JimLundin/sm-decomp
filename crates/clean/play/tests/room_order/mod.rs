@@ -636,23 +636,18 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
     .unwrap()
 }
 
-fn line_rows(state: &SenderCheckpoint) -> BTreeMap<SoundGroup, CueId> {
-    state
-        .request_lines
-        .iter()
-        .filter_map(|(group, line)| match line {
-            &Request::Cue(cue) => Some((group, cue)),
-
-            Request::Absent => None,
-        })
-        .collect()
+fn carried_lines(after: &BTreeMap<SoundGroup, CueId>) -> EnumMap<SoundGroup, Request> {
+    EnumMap::from_fn(|group| match after.get(&group) {
+        Some(&cue) => Request::Cue(cue),
+        None => Request::Absent,
+    })
 }
 
 fn assert_after(row: &RoomOrderVector, state: &SenderCheckpoint) {
     let id = &row.id;
     assert_eq!(
-        line_rows(state),
-        row.after_lines,
+        state.request_lines,
+        carried_lines(&row.after_lines),
         "{id}: carried request lines"
     );
     for group in SoundGroup::IN_TURN_ORDER {
