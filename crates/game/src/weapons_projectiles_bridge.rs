@@ -41,14 +41,15 @@ impl serde::Serialize for PowerContent {
 impl PowerContent {
     pub fn new(assets: projectile::Content) -> Result<Self, Fault> {
         let source = &assets.power;
-        let trail = |id| power_appearance(&source.trails, id);
         let clips = projectile::FLIGHT_HEADINGS
             .into_iter()
             .map(projectile::PowerClipId::Flight)
             .chain([projectile::PowerClipId::Impact])
             .map(|kind| {
-                let clip = projectile_clip(source.clip(kind), &source.sheet, trail)?;
-                Ok((projectiles::ClipId::PowerBeam(kind), clip))
+                Ok((
+                    projectiles::ClipId::PowerBeam(kind),
+                    power_clip(source, kind)?,
+                ))
             })
             .collect::<Result<projectiles::ClipLibrary, Fault>>()?;
         let model = projectiles::PowerBeam {
@@ -187,17 +188,7 @@ pub(crate) fn projectile_clip(
     let frames = clip
         .frames
         .iter()
-        .map(|frame| {
-            let SpriteId(picture) = frame.picture;
-            let _ = sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
-            let trail_appearance = trail(frame.trail_appearance)?;
-            Ok(projectiles::Frame {
-                hold: frame.hold,
-                picture: projectiles::PictureId(picture),
-                radius: frame.radius,
-                trail_appearance,
-            })
-        })
+        .map(|&frame| projectile_frame(frame, sheet, &mut trail))
         .collect::<Result<Vec<projectiles::Frame>, Fault>>()?;
     if !frames.is_empty() && clip.end.can_fit(frames.len()) {
         Ok(projectiles::Clip {
@@ -207,6 +198,33 @@ pub(crate) fn projectile_clip(
     } else {
         Err(Fault::Content)
     }
+}
+
+fn power_clip(
+    source: &projectile::PowerBeam,
+    kind: projectile::PowerClipId,
+) -> Result<projectiles::Clip, Fault> {
+    projectile_clip(source.clip(kind), &source.sheet, |id| {
+        power_appearance(&source.trails, id)
+    })
+}
+
+fn projectile_frame(
+    frame: projectile::Frame,
+    sheet: &SpriteSheet,
+    trail: &mut impl FnMut(
+        projectile::PowerTrailId,
+    ) -> Result<Option<projectiles::TrailAppearanceId>, Fault>,
+) -> Result<projectiles::Frame, Fault> {
+    let SpriteId(picture) = frame.picture;
+    let _ = sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
+    let trail_appearance = trail(frame.trail_appearance)?;
+    Ok(projectiles::Frame {
+        hold: frame.hold,
+        picture: projectiles::PictureId(picture),
+        radius: frame.radius,
+        trail_appearance,
+    })
 }
 
 fn power_appearance(
