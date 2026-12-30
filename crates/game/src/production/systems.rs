@@ -1159,28 +1159,26 @@ impl FrameWork<'_> {
         Ok(match work {
             MovementAudioWork::Separate { audio, .. } => {
                 let frame = audio.ok_or(missing)?;
+                let report = super::audio::play(state, content, frame.work, frame.cadence)?;
                 Bus {
-                    audio: Some(super::audio::play(
-                        state,
-                        content,
-                        frame.work,
-                        frame.cadence,
-                    )?),
+                    audio: Some(report),
                     ..bus
                 }
             }
             MovementAudioWork::Touchdown(input) => {
                 let _ = self.content.movement.as_deref().ok_or(wrong)?;
+                let samus = self.world.movement.as_ref().ok_or(wrong)?;
+                let _ = self.world.figure.ok_or(wrong)?;
                 let owners = super::movement_touchdown::Owners {
-                    samus: self.world.movement.as_ref().ok_or(wrong)?,
-                    previous: self.world.figure.as_mut().ok_or(wrong)?,
+                    samus,
                     audio: state,
                     content,
                 };
                 let movement = bus.movement.as_ref().ok_or(wrong)?;
                 let touchdown = super::movement_touchdown::publish(owners, movement, input)?;
+                self.world.hold_figure(touchdown.figure);
                 Bus {
-                    touchdown: Some(touchdown),
+                    touchdown: Some(touchdown.publications),
                     ..bus
                 }
             }

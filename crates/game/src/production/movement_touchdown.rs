@@ -45,7 +45,6 @@ impl Publications {
 
 pub(super) struct Owners<'a> {
     pub samus: &'a player::movement::Samus,
-    pub previous: &'a mut Figure,
     pub audio: &'a mut sound::State,
     pub content: &'a audio::Content,
 }
@@ -53,13 +52,12 @@ pub(super) struct Owners<'a> {
 pub(super) fn publish(
     Owners {
         samus,
-        previous,
         audio,
         content,
     }: Owners<'_>,
     movement: &player::movement::Outcome,
     input: Input<'_>,
-) -> Result<Publications, ProductionFault> {
+) -> Result<Touchdown, ProductionFault> {
     let figure = Figure {
         pose: samus.pose,
         sprite: movement.sprite,
@@ -80,8 +78,15 @@ pub(super) fn publish(
         publications: Publications::default(),
     };
     publication.publish(&mut visits)?;
-    *previous = figure;
-    Ok(visits.publications)
+    Ok(Touchdown {
+        publications: visits.publications,
+        figure,
+    })
+}
+
+pub(super) struct Touchdown {
+    pub publications: Publications,
+    pub figure: Figure,
 }
 
 #[derive(Clone, Copy)]
