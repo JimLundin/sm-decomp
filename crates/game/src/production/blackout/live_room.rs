@@ -36,11 +36,34 @@ pub struct RoomCut {
     pub display: played::RoomDisplay,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct LiveInputs {
+    pub cut: RoomCut,
     pub ordinary: OrdinaryHudInputs,
     pub language: Language,
     pub published_light: Option<ScreenLight>,
+}
+
+pub struct LiveFrame<'room> {
+    pub room_video: &'room mut RoomVideo,
+    pub clock: played::frame::State,
+    pub progress: &'room Progress,
+}
+
+pub struct LiveStep {
+    pub standing: super::StandingFrame,
+    pub cut: RoomCut,
+}
+
+pub struct Handover<'room> {
+    pub progress: &'room Progress,
+    pub cartridge: &'room front_end::Cartridge,
+    pub hud: LockedHud,
+}
+
+pub struct Transferred {
+    pub blackout: State,
+    pub video: Box<crate::state::video::Video>,
 }
 
 impl RoomCut {
@@ -64,15 +87,14 @@ impl LiveRoom {
     }
 
     pub fn reached(
-        (room, room_video, clock): (&mut played::State, &mut RoomVideo, played::frame::State),
+        room: &mut played::State,
+        frame: LiveFrame<'_>,
         handoff: &HandOn<ElevatorLock>,
-        cut: RoomCut,
-        LiveInputs {
-            ordinary,
-            language,
-            published_light,
-        }: LiveInputs,
+        inputs: LiveInputs,
     ) -> Result<Self, Fault> {
+        let LiveFrame {
+            room_video, clock, ..
+        } = frame;
         let Countdown::Begun(timer) = room.hud.countdown else {
             return Err(Fault::Timer);
         };
@@ -86,7 +108,7 @@ impl LiveRoom {
             },
             light: room.arrival.arrival.brightness,
             published: BlackoutPicture {
-                light: published_light.ok_or(Fault::Picture)?,
+                light: inputs.published_light.ok_or(Fault::Picture)?,
                 timer_sprites: sprites(&room_video.clock_picture.published),
             },
         }
@@ -95,12 +117,12 @@ impl LiveRoom {
             AdmissionFault::Light => Fault::Picture,
             AdmissionFault::Hold => Fault::State,
         })?;
-        let scene = prepare_light(cut, admitted, room_video, clock)?.encode(room_video);
+        let scene = prepare_light(inputs.cut, admitted, room_video, clock)?.encode(room_video);
         Ok(Self {
             scene,
             standing: None,
-            ordinary,
-            language,
+            ordinary: inputs.ordinary,
+            language: inputs.language,
         })
     }
 
@@ -122,14 +144,13 @@ impl LiveRoom {
 
     pub fn worked(
         &mut self,
-        (room, room_video, clock, progress): (
-            &mut played::State,
-            &mut RoomVideo,
-            played::frame::State,
-            &Progress,
-        ),
-        standing: super::StandingFrame,
-        cut: RoomCut,
+        room: &mut played::State,
+        LiveFrame {
+            room_video,
+            clock,
+            progress,
+        }: LiveFrame<'_>,
+        LiveStep { standing, cut }: LiveStep,
     ) -> Result<Option<Blank>, Fault> {
         let mut scene = self.scene.clone();
         let RoomOpportunity::Pass(grant) =
@@ -158,10 +179,14 @@ impl LiveRoom {
 
     pub fn into_blackout(
         self,
-        (room, room_video, progress): (&mut played::State, &mut RoomVideo, &Progress),
-        cartridge: &front_end::Cartridge,
-        hud: LockedHud,
-    ) -> Result<(State, Box<crate::state::video::Video>), TransferFault> {
+        room: &mut played::State,
+        room_video: &mut RoomVideo,
+        Handover {
+            progress,
+            cartridge,
+            hud,
+        }: Handover<'_>,
+    ) -> Result<Transferred, TransferFault> {
         if self.is_awaiting_blank() && self.standing.is_some() {
             let location = SaveLocation {
                 area: room.passage.room.area,
@@ -170,7 +195,7 @@ impl LiveRoom {
             let capture = cartridge
                 .capture_shaft_save(room, progress, location)
                 .map_err(TransferFault::Cartridge)?;
-            let state = State {
+            let blackout = State {
                 owners: Owners {
                     scene: self.scene,
                     countdown: Countdown::Dormant,
@@ -182,7 +207,10 @@ impl LiveRoom {
                 platform: room_video.pending_platform(),
                 hud: Some(hud),
             };
-            Ok((state, std::mem::take(&mut room_video.video)))
+            Ok(Transferred {
+                blackout,
+                video: std::mem::take(&mut room_video.video),
+            })
         } else {
             Err(TransferFault::Phase)
         }
@@ -283,12 +311,11 @@ impl played::State {
 
     pub fn advance_blackout(
         &mut self,
-        (room_video, clock, progress): (&mut RoomVideo, played::frame::State, &Progress),
-        standing: super::StandingFrame,
-        cut: RoomCut,
+        frame: LiveFrame<'_>,
+        step: LiveStep,
     ) -> Result<Option<Blank>, Fault> {
         let mut scene = self.blackout.take().ok_or(Fault::State)?;
-        let result = scene.worked((self, room_video, clock, progress), standing, cut);
+        let result = scene.worked(self, frame, step);
         self.blackout = Some(scene);
         result
     }

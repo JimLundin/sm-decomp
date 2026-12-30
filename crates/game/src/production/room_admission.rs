@@ -312,8 +312,19 @@ impl Production {
             },
             departure: departure.clone(),
         };
-        let (blackout, live_video) = live
-            .into_blackout((&mut room, &mut video, progress), cartridge, hud)
+        let blackout::Transferred {
+            blackout,
+            video: live_video,
+        } = live
+            .into_blackout(
+                &mut room,
+                &mut video,
+                blackout::Handover {
+                    progress,
+                    cartridge,
+                    hud,
+                },
+            )
             .map_err(ShaftAdmissionFault::Transfer)?;
         let shaft = Shaft {
             blackout,
@@ -468,57 +479,106 @@ pub(super) fn advance_room(
         cartridge.filter(|_| timing.is_publishing()),
         &content.cartridge_format,
     )?;
-    let worked = *clock;
-    let blackout = match (
-        &room.blackout,
-        output.blackout_handoff.as_ref(),
-        output.next_mode,
-    ) {
-        (None, Some(handoff), Some(front_end::Mode::Blackout)) => {
-            let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
-            let language = cut.language.ok_or_else(missing)?;
-            let name = data::assets::world::rooms::ROOMS
-                .name(room_id)
-                .ok_or_else(missing)?;
-            let [stock, _] = crate::exact::save_files::gear_words(&equipped);
-            let ordinary = room
-                .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
-                .ok_or_else(missing)?;
-            let published_light = video.published_light();
-            room.blackout = Some(
-                LiveRoom::reached(
-                    (room, video, worked),
-                    handoff,
-                    reach,
-                    blackout::LiveInputs {
-                        ordinary,
-                        language,
-                        published_light,
-                    },
-                )
-                .map_err(blackout_fault)?,
-            );
-            Ok(None)
-        }
-        (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
-        (Some(_), None, _) if timing.work_begun.has_begun() => {
-            let standing = StandingFrame::from_locked(&room.samus, room.camera.position(), view);
-            room.advance_blackout((video, worked, progress), standing, reach)
-                .map_err(blackout_fault)
-        }
-        (Some(live), None, _)
-            if reach.publication.should_publish() && live.is_publication_pending() =>
-        {
-            room.publish_blackout((video, worked), reach)
-                .map_err(blackout_fault)?;
-            Ok(None)
-        }
-        (Some(_) | None, None, _) => Ok(None),
-    }?;
+    let blackout = step_blackout(
+        room,
+        blackout::LiveFrame {
+            room_video: video,
+            clock: *clock,
+            progress,
+        },
+        &BlackoutTurn {
+            handoff: output.blackout_handoff.as_ref(),
+            next_mode: output.next_mode,
+            language: cut.language,
+            room_id,
+            equipped,
+            reach,
+            view,
+            timing,
+        },
+    )?;
     Ok(RoomOutput {
         room: output,
         blackout,
     })
+}
+
+struct BlackoutTurn<'turn> {
+    handoff: Option<&'turn flow::modes::HandOn<actors::shaft::rotation::ElevatorLock>>,
+    next_mode: Option<flow::modes::Mode>,
+    language: Option<types::options::Language>,
+    room_id: rooms::loader::RoomId,
+    equipped: ::save_files::Gear,
+    reach: blackout::RoomCut,
+    view: crate::state::video::Mode7,
+    timing: played::passage::Timing,
+}
+
+fn step_blackout(
+    room: &mut played::State,
+    frame: blackout::LiveFrame<'_>,
+    turn: &BlackoutTurn<'_>,
+) -> Result<Option<Blank>, super::ProductionFault> {
+    match (&room.blackout, turn.handoff, turn.next_mode) {
+        (None, Some(handoff), Some(front_end::Mode::Blackout)) => {
+            enter_blackout(room, frame, handoff, turn).map(|()| None)
+        }
+        (_, Some(_), _) => Err(blackout_fault(super::blackout::Fault::State)),
+        (Some(_), None, _) if turn.timing.work_begun.has_begun() => room
+            .advance_blackout(
+                frame,
+                blackout::LiveStep {
+                    standing: StandingFrame::from_locked(
+                        &room.samus,
+                        room.camera.position(),
+                        turn.view,
+                    ),
+                    cut: turn.reach,
+                },
+            )
+            .map_err(blackout_fault),
+        (Some(live), None, _)
+            if turn.reach.publication.should_publish() && live.is_publication_pending() =>
+        {
+            room.publish_blackout((frame.room_video, frame.clock), turn.reach)
+                .map(|()| None)
+                .map_err(blackout_fault)
+        }
+        (Some(_) | None, None, _) => Ok(None),
+    }
+}
+
+fn enter_blackout(
+    room: &mut played::State,
+    frame: blackout::LiveFrame<'_>,
+    handoff: &flow::modes::HandOn<actors::shaft::rotation::ElevatorLock>,
+    turn: &BlackoutTurn<'_>,
+) -> Result<(), super::ProductionFault> {
+    let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
+    let language = turn.language.ok_or_else(missing)?;
+    let name = data::assets::world::rooms::ROOMS
+        .name(turn.room_id)
+        .ok_or_else(missing)?;
+    let [stock, _] = crate::exact::save_files::gear_words(&turn.equipped);
+    let ordinary = room
+        .ordinary_hud(StatusBarStock(stock), RoomName(name.to_owned()))
+        .ok_or_else(missing)?;
+    let published_light = frame.room_video.published_light();
+    room.blackout = Some(
+        LiveRoom::reached(
+            room,
+            frame,
+            handoff,
+            blackout::LiveInputs {
+                cut: turn.reach,
+                ordinary,
+                language,
+                published_light,
+            },
+        )
+        .map_err(blackout_fault)?,
+    );
+    Ok(())
 }
 
 fn same_format(
