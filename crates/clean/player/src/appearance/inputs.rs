@@ -153,16 +153,14 @@ impl DashReport {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Submersion {
-    #[default]
     AboveLiquid,
     Submerged,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum ButtonHold {
-    #[default]
     Released,
     Held,
 }
@@ -178,9 +176,8 @@ impl ButtonHold {
     }
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum DrawVerticalHeading {
-    #[default]
     UpOrStill,
     Down,
 }

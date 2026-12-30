@@ -55,9 +55,8 @@ pub enum Seat {
     Seated,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum WallTest {
-    #[default]
     Neither,
     Readied,
     Kicked,

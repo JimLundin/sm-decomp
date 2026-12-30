@@ -429,7 +429,10 @@ impl Cut {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
             end: self.ahead.end,
-            spin_turn: self.ahead.turned_far,
+            spin_turn: self
+                .ahead
+                .turned_far
+                .unwrap_or(player::appearance::SpinTurn::NotFarEnough),
         };
         let before = state.animation.progress;
         for content in [&looks.base, &looks.alternate] {
