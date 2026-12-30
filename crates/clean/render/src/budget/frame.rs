@@ -75,19 +75,13 @@ impl SlotsUsed {
 pub fn draw(rules: Rules, used: &mut SlotsUsed, draw: Draw) -> Result<Drawn, PastTheReach> {
     let Pieces(requested) = draw.pieces();
     let placing = draw.placing();
-    let mut placements = Vec::new();
-    for shown in 0..requested {
-        let Some(placement) = used.place(rules, placing)? else {
-            return Ok(Drawn {
-                placements,
-                unshown: Pieces(requested.strict_sub(shown)),
-            });
-        };
-        placements.push(placement);
-    }
+    let placements = (0..requested)
+        .map_while(|_| used.place(rules, placing).transpose())
+        .collect::<Result<Vec<Placement>, PastTheReach>>()?;
+    let shown = u16::try_from(placements.len()).unwrap_or(requested);
     Ok(Drawn {
         placements,
-        unshown: Pieces(0),
+        unshown: Pieces(requested.strict_sub(shown)),
     })
 }
 

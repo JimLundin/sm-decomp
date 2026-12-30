@@ -605,28 +605,39 @@ fn run_control(program: Program, state: TimelineState, work: &WorkEnd) -> Timeli
 fn every_vector_passes() {
     let vectors: vector_file::NonEmpty<Vector> =
         vector_file::load_vectors("screens-timeline").expect("the vector file reads");
-    let mut completed = BTreeMap::<String, Fixture>::new();
+    let mut completed = Completed::default();
     for vector in vectors {
-        let mut fixture = resumed(&vector, &completed);
+        completed.run(vector);
+    }
+}
+
+#[derive(Default)]
+struct Completed {
+    fixtures: BTreeMap<String, Fixture>,
+}
+
+impl Completed {
+    fn run(&mut self, vector: Vector) {
+        let mut fixture = self.resumed(&vector);
         vector.check(fixture, &vector.before, &[]);
         let offered = opportunities(&vector, &mut fixture);
         vector.check(fixture, &vector.after, &offered);
         let id = vector.id;
         assert_eq!(
-            completed.insert(id.clone(), fixture),
+            self.fixtures.insert(id.clone(), fixture),
             None,
             "{id}: a repeated id"
         );
     }
-}
 
-fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {
-    match &vector.continues {
-        None => Fixture::from_sample(vector),
-        Some(prior) => {
-            let found = completed.get(prior).copied();
-            assert_ne!(found, None, "{}: {prior} has not run", vector.id);
-            found.expect("a prior run")
+    fn resumed(&self, vector: &Vector) -> Fixture {
+        match &vector.continues {
+            None => Fixture::from_sample(vector),
+            Some(prior) => {
+                let found = self.fixtures.get(prior).copied();
+                assert_ne!(found, None, "{}: {prior} has not run", vector.id);
+                found.expect("a prior run")
+            }
         }
     }
 }

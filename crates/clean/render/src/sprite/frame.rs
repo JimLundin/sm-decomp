@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -141,14 +141,13 @@ fn plan(
     used: SlotsUsed,
     requests: &[SpriteDrawRequest],
 ) -> SpriteContribution {
-    let mut listed = Vec::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
+    let listed = BTreeSet::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
         order.place_of(request.layer).map(|layer| ScheduledDraw {
             layer,
             rank: request.rank,
             index: SpriteRequestIndex(index),
         })
     }));
-    listed.sort_unstable_by(ScheduledDraw::drawn_before);
 
     let mut drawing = Drawing {
         rules,
@@ -182,19 +181,11 @@ struct DrawnRequest {
     outcome: SpriteRequestOutcome,
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct ScheduledDraw {
     layer: usize,
     rank: SpriteRank,
     index: SpriteRequestIndex,
-}
-
-impl ScheduledDraw {
-    fn drawn_before(&self, other: &Self) -> core::cmp::Ordering {
-        self.layer
-            .cmp(&other.layer)
-            .then(self.rank.cmp(&other.rank))
-            .then(self.index.cmp(&other.index))
-    }
 }
 
 struct Drawing {
