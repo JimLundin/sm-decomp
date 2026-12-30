@@ -84,9 +84,8 @@ pub(crate) fn install_overlay(
     Ok(())
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ShaftBackground {
-    #[default]
     Pending,
     EffectsPrepared,
     EffectsTransferred,

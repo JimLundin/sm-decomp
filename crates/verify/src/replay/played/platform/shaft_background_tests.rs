@@ -35,7 +35,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
     let fetching = fetching_doors();
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;
-    let initial = ShaftBackground::default();
+    let initial = ShaftBackground::Pending;
     let ShaftSources { effects, source } = shaft_sources();
     let origin = rows.record(221).unwrap();
     let mut background = BackgroundReplay {
