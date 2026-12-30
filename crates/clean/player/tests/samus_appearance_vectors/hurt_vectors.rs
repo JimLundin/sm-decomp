@@ -290,7 +290,7 @@ fn hurt_content(figure: Figure, library: &Library) -> VectorContent {
 }
 
 fn row_after(outputs: &FrameOutputs, id: &str) -> Fixture {
-    let Some(colours) = outputs.her_colours else {
+    let Some(colours) = outputs.samus_colours else {
         return Fixture::Before;
     };
     let taken = FIXTURES

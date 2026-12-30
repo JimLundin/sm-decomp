@@ -422,11 +422,11 @@ impl super::State {
         {
             Ok(None)
         } else {
-            self.her_contact(position, content).map(Some)
+            self.samus_contact(position, content).map(Some)
         }
     }
 
-    fn her_contact(&self, position: Position, content: &Content) -> Result<SamusTarget, Fault> {
+    fn samus_contact(&self, position: Position, content: &Content) -> Result<SamusTarget, Fault> {
         let samus = &self.samus.movement;
         let body = content
             .movement

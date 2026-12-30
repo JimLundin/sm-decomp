@@ -424,7 +424,7 @@ const fn quiet_outputs() -> player::appearance::FrameOutputs {
     player::appearance::FrameOutputs {
         contact: None,
         dry_colours: None,
-        her_colours: None,
+        samus_colours: None,
         hurt_colours: None,
         sounds: player::appearance::PlayerSoundOffers::NONE,
         passage_entry: None,

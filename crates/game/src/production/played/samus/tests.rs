@@ -28,7 +28,7 @@ fn left_shove() -> play::PopulationHit {
     }
 }
 
-fn her_turn(
+fn samus_turn(
     state: &crate::production::played::State,
     content: &crate::production::played::Content,
     sounds: &mut sound::EffectBatch,
@@ -40,7 +40,7 @@ fn her_turn(
         content,
         rules: &rules(),
     }
-    .her_frame(&[], sounds, contact)
+    .samus_frame(&[], sounds, contact)
     .unwrap()
     .report
 }
@@ -54,7 +54,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(84).unwrap();
     let mut sounds = state.effect_sender(&content).unwrap().batch();
     let hit = Some(left_shove());
-    let her = her_turn(&state, &content, &mut sounds, SamusContact { hit, energy });
+    let her = samus_turn(&state, &content, &mut sounds, SamusContact { hit, energy });
     assert_eq!(
         her.outcome.as_ref().unwrap().push_started,
         player::movement::PushStart::Started
@@ -78,7 +78,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         hit: None,
         energy: initial_energy,
     };
-    let next = her_turn(&state, &content, &mut sounds, calm);
+    let next = samus_turn(&state, &content, &mut sounds, calm);
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);
     assert_eq!(next.appearance.hurt_count.frames(), 3);

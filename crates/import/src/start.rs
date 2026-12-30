@@ -93,7 +93,7 @@ const NAMED: [NamedStartRow; 2] = [
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
     Ok(NewGame {
-        her_row: Reader::new(rom, "new game Samus palette").palette(SAMUS_ROW)?,
+        samus_row: Reader::new(rom, "new game Samus palette").palette(SAMUS_ROW)?,
     })
 }
 

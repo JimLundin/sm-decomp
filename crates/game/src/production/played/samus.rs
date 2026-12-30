@@ -102,7 +102,7 @@ impl MovingPlayer<'_> {
     ) -> Result<RoomTurn, Fault> {
         let energy = self.state.energy_after_hit(encounter.hit);
         let play::FrameStartBlocking(blocking) = &encounter.blocking;
-        self.her_frame(
+        self.samus_frame(
             blocking,
             sound,
             SamusContact {
@@ -156,7 +156,7 @@ struct SamusContact {
 }
 
 impl MovingPlayer<'_> {
-    fn her_frame(
+    fn samus_frame(
         &self,
         blocking: &[types::Hitbox],
         sound: &mut sound::EffectBatch,

@@ -75,7 +75,7 @@ const fn played_palette(hurt: Option<PulseObservations>) -> PaletteOpportunity {
 pub struct FrameOutputs {
     pub contact: Option<GraphicalContact>,
     pub dry_colours: Option<Result<DryColourReset, Unrecognized>>,
-    pub her_colours: Option<RowColours>,
+    pub samus_colours: Option<RowColours>,
     pub hurt_colours: Option<Result<Pulsed, Unrecognized>>,
     pub sounds: PlayerSoundOffers,
     pub passage_entry: Option<EffectOffer>,
@@ -185,7 +185,7 @@ fn finish_appearance(
     let outputs = FrameOutputs {
         contact: motion.contact,
         dry_colours: dry.outcome,
-        her_colours: pulsed.row,
+        samus_colours: pulsed.row,
         hurt_colours,
         sounds,
         passage_entry,
@@ -362,7 +362,7 @@ fn move_samus(
         rules,
     };
     let played =
-        play_her_clip(begun.animation, &playing, sound).map_err(AppearanceRefusal::Sound)?;
+        play_samus_clip(begun.animation, &playing, sound).map_err(AppearanceRefusal::Sound)?;
     let spin = spin_start(&inputs);
     let animation = played.animation;
     let started = animation.with_progress(start(animation.progress, from, &inputs, clip_after));
@@ -378,7 +378,7 @@ fn move_samus(
     })
 }
 
-fn play_her_clip(
+fn play_samus_clip(
     animation: Animation,
     playing: &ClipPlay<'_>,
     sound: &mut BoostSound<'_>,

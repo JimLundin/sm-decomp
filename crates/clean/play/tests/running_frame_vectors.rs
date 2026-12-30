@@ -414,7 +414,7 @@ fn running_right() -> PlayerFrame {
     }
 }
 
-fn her_turn(
+fn samus_turn(
     state: &State,
     content: PlayerContent<'_, Floor>,
     inputs: &PlayerFrame,
@@ -431,7 +431,7 @@ fn reported(state: &State, early: Position, completed: Position) -> PlayerReport
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let floor = Floor::new(None);
-    let report = her_turn(
+    let report = samus_turn(
         state,
         player_content(&clips, &floor, &rules),
         &running_right(),
@@ -513,7 +513,7 @@ fn check_refused_turn(row: &Constructed) {
     let clips = Clips::missing();
     let rules = MovementRules::default();
     let floor = Floor::new(None);
-    let refusal = her_turn(
+    let refusal = samus_turn(
         &state,
         player_content(&clips, &floor, &rules),
         &running_right(),
@@ -542,7 +542,7 @@ fn check_real_turn(map: EarlyMiniMap) {
     let inputs = running_right();
     let floor = Floor::new(None);
     let turn = || {
-        her_turn(
+        samus_turn(
             &state,
             player_content(&clips, &floor, &rules),
             &inputs,
@@ -701,7 +701,7 @@ fn spin_turn(floor: &Floor, inputs: &PlayerFrame) -> PlayerReport {
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let state = falling_spinner(energy());
-    her_turn(
+    samus_turn(
         &state,
         player_content(&clips, floor, &rules),
         inputs,
@@ -798,7 +798,7 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let state = boosted_runner(contact);
     let inputs = boosted_running_right();
     let frame = |sound: BoostSound<'_>| {
-        let report = her_turn(
+        let report = samus_turn(
             &state,
             player_content(&clips, &floor, &rules),
             &inputs,

@@ -357,7 +357,7 @@ pub fn start(
         place: pair(place.her),
         view: pair(place.view),
         station: types::StationId(place.key.number),
-        own: start.her_row,
+        own: start.samus_row,
     }
 }
 
