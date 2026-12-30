@@ -44,7 +44,8 @@ fn an_item_without_an_issue_is_refused() {
 
 #[test]
 fn the_reviewed_items_each_name_an_issue() {
-    let root = std::path::Path::new(super::super::TEST_REPOSITORY_ROOT);
+    let repository = super::super::test_repository_root();
+    let root = repository.as_path();
     assert_ne!(
         Listed::read(root).unwrap().admitted.len(),
         0,

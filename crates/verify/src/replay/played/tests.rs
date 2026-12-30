@@ -952,7 +952,8 @@ fn expect_selector_rejection(selector: &std::ffi::OsStr, error: &str) -> Result<
 fn sm_played_selects_cases_in_a_child_process() -> Result<(), String> {
     use super::declarations::Listed;
 
-    let root = std::path::Path::new(super::TEST_REPOSITORY_ROOT);
+    let repository = super::test_repository_root();
+    let root = repository.as_path();
     let listed = Listed::read(root)?;
     match std::env::var_os(SELECTOR_TEST_CHILD) {
         None => check_selector_children(&listed),
@@ -1048,7 +1049,8 @@ fn reviewed_runs_hold() -> Result<(), String> {
     use super::declarations::{Listed, PATH};
     use rayon::prelude::{IntoParallelIterator, ParallelIterator};
 
-    let root = std::path::Path::new(super::TEST_REPOSITORY_ROOT);
+    let repository = super::test_repository_root();
+    let root = repository.as_path();
     let listed = Listed::read(root)?;
     let selected = if listed.run.is_empty() {
         Err(format!("{PATH} lists no run"))
@@ -1364,7 +1366,8 @@ fn m0_room_three_played_alone() {
 fn every_masked_field_names_its_owner() {
     use super::declarations::{Admits, Listed};
 
-    let root = std::path::Path::new(super::TEST_REPOSITORY_ROOT);
+    let repository = super::test_repository_root();
+    let root = repository.as_path();
     let listed = Listed::read(root).unwrap();
     let masked = [
         super::power_on::MASKED,
