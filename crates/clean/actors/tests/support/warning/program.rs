@@ -67,7 +67,7 @@ struct CellRow {
 }
 
 impl CellRow {
-    fn show(&self, names: &mut Vec<String>) -> Step<clip::Clip<WarningEnglishCell>> {
+    fn show(&self, names: &mut GlyphNames) -> Step<clip::Clip<WarningEnglishCell>> {
         let cell = Pair {
             x: self.x,
             y: self.y,
@@ -84,7 +84,7 @@ impl CellRow {
             WarningEnglishCell::Letter {
                 glyph: PositionedGlyph {
                     cell,
-                    glyph: named_look(name, names),
+                    glyph: names.look(name),
                 },
                 stroke: selected,
             }
@@ -181,7 +181,7 @@ const BACKGROUND_ART: [WarningArtUpdate<Art>; 1] = [WarningArtUpdate {
 
 impl ProgramVector {
     pub(crate) fn check(&self) {
-        let mut names = ::std::vec::Vec::from(["Heading".to_owned()]);
+        let mut names = GlyphNames::heading_first();
         let english = self.english(&mut names);
         assert_eq!(
             Some(&english).filter(|program| program.is_admissible()),
@@ -192,7 +192,7 @@ impl ProgramVector {
         let subtitle_cells: Vec<PositionedGlyph> = self
             .subtitle_list
             .iter()
-            .map(|row| named_glyph(row, &mut names))
+            .map(|row| names.glyph(row))
             .collect();
         let subtitle = self
             .subtitle_runs
@@ -211,17 +211,17 @@ impl ProgramVector {
         let [heading_glyph] = heading;
         let start = self.start(heading_glyph, &mut names);
         let trace = self.run_from(0, start, &content);
-        self.check_observations(&trace, &names);
+        self.check_observations(&trace, &names.names);
         let effects = Vec::from_iter(
             trace
                 .iter()
-                .map(|frame| effects_row(&frame.effects, &content, &names, &subtitle_cells)),
+                .map(|frame| effects_row(&frame.effects, &content, &names.names, &subtitle_cells)),
         );
         self.check_offers(&effects);
         self.check_resume(&trace, &content);
     }
 
-    fn start(&self, heading: PositionedGlyph, names: &mut Vec<String>) -> Checkpoint {
+    fn start(&self, heading: PositionedGlyph, names: &mut GlyphNames) -> Checkpoint {
         let mut start = Checkpoint {
             warning: WarningState {
                 phase: WarningPhase::Heading(HeadingHold::new(1).unwrap()),
@@ -231,7 +231,7 @@ impl ProgramVector {
         };
         start.write(heading, 6);
         for tile in &self.initial_tiles {
-            start.write(named_glyph(tile, names), 0);
+            start.write(names.glyph(tile), 0);
         }
         start
     }
@@ -262,7 +262,7 @@ impl ProgramVector {
         );
     }
 
-    fn english(&self, names: &mut Vec<String>) -> WarningEnglishProgram {
+    fn english(&self, names: &mut GlyphNames) -> WarningEnglishProgram {
         let cells = self
             .cells
             .iter()
@@ -422,16 +422,27 @@ fn glyph_on_cut(cut: usize, GlyphRow { x, y, name }: GlyphRow) -> GlyphOnCut {
     GlyphOnCut { cut, x, y, name }
 }
 
-fn named_glyph(row: &GlyphRow, names: &mut Vec<String>) -> PositionedGlyph {
-    PositionedGlyph {
-        cell: Pair { x: row.x, y: row.y },
-        glyph: named_look(&row.name, names),
-    }
+struct GlyphNames {
+    names: Vec<String>,
 }
 
-fn named_look(name: &str, names: &mut Vec<String>) -> Look {
-    let glyph = look(names.len());
-    names.push(name.to_owned());
+impl GlyphNames {
+    fn heading_first() -> Self {
+        Self {
+            names: Vec::from(["Heading".to_owned()]),
+        }
+    }
 
-    glyph
+    fn glyph(&mut self, row: &GlyphRow) -> PositionedGlyph {
+        PositionedGlyph {
+            cell: Pair { x: row.x, y: row.y },
+            glyph: self.look(&row.name),
+        }
+    }
+
+    fn look(&mut self, name: &str) -> Look {
+        let glyph = look(self.names.len());
+        self.names.push(name.to_owned());
+        glyph
+    }
 }

@@ -115,11 +115,11 @@ impl<T> WarningStep<'_, T> {
         let Some(batch) = self.content.schedule.get(loaded) else {
             return WarningPhase::WarningReady;
         };
-        self.effects.picture.art = batch;
+        self.effects.picture.show_art(batch);
         match WarningArtProgress::new(loaded.saturating_add(1), self.content.schedule.len()) {
             Some(progress) => WarningPhase::SettingArt(progress),
             None => {
-                self.effects.picture.words = Some(WarningTextWrite {
+                self.effects.picture.show_words(WarningTextWrite {
                     palette: WarningPalette::HeadingText,
                     cells: self.content.heading,
                 });
@@ -136,7 +136,7 @@ impl<T> WarningStep<'_, T> {
         let ran = subtitle_program.run(subtitle);
         let next_subtitle = match ran.handed.first() {
             Some(program::Event::Show { shows, .. }) => {
-                self.effects.picture.words = Some(WarningTextWrite {
+                self.effects.picture.show_words(WarningTextWrite {
                     palette: WarningPalette::Japanese,
                     cells: shows,
                 });

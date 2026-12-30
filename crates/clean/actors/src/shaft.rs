@@ -114,6 +114,18 @@ impl MountedVentVisit {
         })
     }
 
+    fn picture(
+        &self,
+        actors: &mut StationActors,
+        drawing: &VentDrawing<'_, impl Fn(Slot) -> VentDrawStyle>,
+    ) -> Option<Option<VentPicture>> {
+        let vent = actors.mounted_vent_mut(self.slot)?;
+        Some(self.vent_picture(vent, drawing).map(|request| VentPicture {
+            slot: self.slot,
+            request,
+        }))
+    }
+
     fn vent_picture(
         &self,
         vent: &mut MountedVent,
@@ -161,18 +173,12 @@ impl ActorPictures {
         if views.refresh.is_asked() {
             head.clock.refresh(Participation::Ran);
         }
-        let mut vents = Vec::new();
-        for visit in mounted {
-            let vent = actors.mounted_vent_mut(visit.slot)?;
-            let request = visit.vent_picture(vent, drawing);
-            vents.extend(request.map(|pending| VentPicture {
-                slot: visit.slot,
-                request: pending,
-            }));
-        }
+        let vents = mounted
+            .map(|visit| visit.picture(actors, drawing))
+            .collect::<Option<Vec<_>>>()?;
         Some(Self {
             overlay: picture,
-            vents,
+            vents: vents.into_iter().flatten().collect(),
         })
     }
 }

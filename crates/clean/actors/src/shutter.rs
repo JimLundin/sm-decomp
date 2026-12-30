@@ -53,16 +53,20 @@ impl Shutter {
         }
     }
 
-    fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {
+    const fn opening(self, presence: HerPresence) -> Option<EffectOffer> {
         match (presence, self.state) {
-            (HerPresence::InTheRoom, ShutterState::Closed) => {
-                deferred.push(DOOR_CLICK);
-                Self {
-                    state: ShutterState::Open,
-                    ..self
-                }
-            }
-            (HerPresence::InTheRoom, ShutterState::Open) | (HerPresence::InPassage, _) => self,
+            (HerPresence::InTheRoom, ShutterState::Closed) => Some(DOOR_CLICK),
+            (HerPresence::InTheRoom, ShutterState::Open) | (HerPresence::InPassage, _) => None,
+        }
+    }
+
+    fn turn(self, presence: HerPresence) -> Self {
+        match self.opening(presence) {
+            Some(_) => Self {
+                state: ShutterState::Open,
+                ..self
+            },
+            None => self,
         }
     }
 }
@@ -102,9 +106,15 @@ impl ShutterSlots {
         self.occupants().filter_map(Shutter::hitbox).collect()
     }
 
-    pub(crate) fn turn(self, presence: HerPresence, deferred: &mut Vec<EffectOffer>) -> Self {
+    pub(crate) fn clicks(self, presence: HerPresence) -> Vec<EffectOffer> {
+        self.occupants()
+            .filter_map(|shutter| shutter.opening(presence))
+            .collect()
+    }
+
+    pub(crate) fn turn(self, presence: HerPresence) -> Self {
         let mut slots = self.slots();
-        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
+        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence))));
         Self::from(&slots)
     }
 

@@ -64,9 +64,9 @@ impl SupplementaryActors {
             HerPresence::InTheRoom => self.blocking(),
             HerPresence::InPassage => Vec::new(),
         };
-        let mut deferred = Vec::new();
+        let deferred = self.shutters.clicks(presence);
         let candidate = Self {
-            shutters: self.shutters.turn(presence, &mut deferred),
+            shutters: self.shutters.turn(presence),
         };
         SupplementaryTurn {
             candidate,

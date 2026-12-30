@@ -26,25 +26,61 @@ impl FixtureRows {
 }
 
 pub(crate) fn reference_rows() -> FixtureRows {
-    let mut rows = Vec::new();
-    let left = ordinary(&mut rows, DoorVariant::DoorLeft).starting;
-    let right = ordinary(&mut rows, DoorVariant::DoorRight);
-    let shaft = shaft(&mut rows, left);
-    let ridley = ridley(&mut rows, right.closed);
-    let wall_left = wall(&mut rows, DoorVariant::WallLeft);
-    let wall_right = wall(&mut rows, DoorVariant::WallRight);
+    let left = ordinary(0, DoorVariant::DoorLeft);
+    let right = ordinary(left.end(), DoorVariant::DoorRight);
+    let shaft = shaft(right.end(), left.entries.starting);
+    let ridley = ridley(shaft.end(), right.entries.closed);
+    let wall_left = wall(ridley.end(), DoorVariant::WallLeft);
+    let wall_right = wall(wall_left.end(), DoorVariant::WallRight);
+    let goto_start = wall_right.end();
+    let gotos = Block {
+        start: goto_start,
+        steps: [
+            Step::Goto(left.entries.starting),
+            Step::Goto(right.entries.starting),
+            Step::Goto(ridley.entries),
+        ],
+        entries: core::array::from_fn(|offset| index_at(goto_start, offset)),
+    };
+    let [left_goto, right_goto, ridley_goto] = gotos.entries;
     let entries = EnumMap::from_array([
-        push(&mut rows, Step::Goto(left)),
-        push(&mut rows, Step::Goto(right.starting)),
-        shaft,
-        push(&mut rows, Step::Goto(ridley)),
-        wall_left,
-        wall_right,
+        left_goto,
+        right_goto,
+        shaft.entries,
+        ridley_goto,
+        wall_left.entries,
+        wall_right.entries,
     ]);
+    let rows = left
+        .steps
+        .into_iter()
+        .chain(right.steps)
+        .chain(shaft.steps)
+        .chain(ridley.steps)
+        .chain(wall_left.steps)
+        .chain(wall_right.steps)
+        .chain(gotos.steps)
+        .collect();
     FixtureRows {
         entries,
         rows: Program(rows),
     }
+}
+
+struct Block<const N: usize, Entries> {
+    start: usize,
+    steps: [Step<DoorFamily>; N],
+    entries: Entries,
+}
+
+impl<const N: usize, Entries> Block<N, Entries> {
+    fn end(&self) -> usize {
+        self.start.checked_add(N).unwrap()
+    }
+}
+
+fn index_at(start: usize, offset: usize) -> StepIndex {
+    StepIndex(start.checked_add(offset).unwrap())
 }
 
 const POLL: DoorHold = DoorHold::Poll(Frames::of::<2>());
@@ -63,12 +99,11 @@ struct OrdinaryEntries {
     closed: StepIndex,
 }
 
-fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> OrdinaryEntries {
+fn ordinary(start: usize, variant: DoorVariant) -> Block<16, OrdinaryEntries> {
     use DoorCondition::SamusNear;
     use FigureLook::{Ajar1, Ajar2, Ajar3, Closed, Open};
 
-    let start = rows.len();
-    let at = |offset| StepIndex(start.checked_add(offset).unwrap());
+    let at = |offset| index_at(start, offset);
     let show = |phase, look, hold| visible(variant, phase, look, hold);
     let passable = |phase, look, facing| {
         let figure = Figure { look, facing };
@@ -77,56 +112,76 @@ fn ordinary(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> OrdinaryE
     let facing = variant.facing();
     let open_look = if facing == Side::Left { Closed } else { Open };
     let closed = at(CLOSED);
-    rows.extend([
-        passable(Phase::Starting, Closed, Side::Right),
-        choice(SamusNear, at(OPEN), closed),
-        show(Phase::Closed, Closed, POLL),
-        choice(SamusNear, at(OPENING_CUE), closed),
-        Step::Signal(OpeningSound),
-        show(Phase::Opening(Quarter::First), Ajar1, SLIDE),
-        show(Phase::Opening(Quarter::Second), Ajar2, SLIDE),
-        show(Phase::Opening(Quarter::Third), Ajar3, SLIDE),
-        show(Phase::Opening(Quarter::Fourth), Open, SLIDE),
-        passable(Phase::Open, open_look, facing),
-        choice(SamusNear, at(OPEN), at(CLOSING)),
-        show(Phase::Closing(Quarter::First), Open, SLIDE),
-        show(Phase::Closing(Quarter::Second), Ajar3, SLIDE),
-        show(Phase::Closing(Quarter::Third), Ajar2, SLIDE),
-        show(Phase::Closing(Quarter::Fourth), Ajar1, SLIDE),
-        Step::Goto(closed),
-    ]);
-    let starting = StepIndex(start);
-    OrdinaryEntries { starting, closed }
+    Block {
+        start,
+        steps: [
+            passable(Phase::Starting, Closed, Side::Right),
+            choice(SamusNear, at(OPEN), closed),
+            show(Phase::Closed, Closed, POLL),
+            choice(SamusNear, at(OPENING_CUE), closed),
+            Step::Signal(OpeningSound),
+            show(Phase::Opening(Quarter::First), Ajar1, SLIDE),
+            show(Phase::Opening(Quarter::Second), Ajar2, SLIDE),
+            show(Phase::Opening(Quarter::Third), Ajar3, SLIDE),
+            show(Phase::Opening(Quarter::Fourth), Open, SLIDE),
+            passable(Phase::Open, open_look, facing),
+            choice(SamusNear, at(OPEN), at(CLOSING)),
+            show(Phase::Closing(Quarter::First), Open, SLIDE),
+            show(Phase::Closing(Quarter::Second), Ajar3, SLIDE),
+            show(Phase::Closing(Quarter::Third), Ajar2, SLIDE),
+            show(Phase::Closing(Quarter::Fourth), Ajar1, SLIDE),
+            Step::Goto(closed),
+        ],
+        entries: OrdinaryEntries {
+            starting: StepIndex(start),
+            closed,
+        },
+    }
 }
 
-fn shaft(rows: &mut Vec<Step<DoorFamily>>, left: StepIndex) -> StepIndex {
+fn shaft(start: usize, left: StepIndex) -> Block<3, StepIndex> {
     let variant = DoorVariant::ShaftDoor;
-    let barrier = push(
-        rows,
-        show_row(
-            variant,
-            Phase::Wall,
-            Figure {
-                look: FigureLook::Closed,
-                facing: Side::Left,
-            },
-            Appearance {
-                visibility: Visibility::Hidden,
-                ..SHOWN_SOLID
-            }
-            .held_for(ONE),
-        ),
-    );
-    rows.push(Step::Goto(barrier));
-    push(rows, choice(DoorCondition::RidleyHasFled, barrier, left))
+    let barrier = StepIndex(start);
+    Block {
+        start,
+        steps: [
+            show_row(
+                variant,
+                Phase::Wall,
+                Figure {
+                    look: FigureLook::Closed,
+                    facing: Side::Left,
+                },
+                Appearance {
+                    visibility: Visibility::Hidden,
+                    ..SHOWN_SOLID
+                }
+                .held_for(ONE),
+            ),
+            Step::Goto(barrier),
+            choice(DoorCondition::RidleyHasFled, barrier, left),
+        ],
+        entries: index_at(start, 2),
+    }
 }
 
-fn ridley(rows: &mut Vec<Step<DoorFamily>>, closed: StepIndex) -> StepIndex {
-    let start = StepIndex(rows.len());
-    rows.extend(ridley_slam());
-    let locked = push(rows, ridley_locked());
-    rows.push(choice(DoorCondition::RidleyDefeated, closed, locked));
-    start
+fn ridley(start: usize, closed: StepIndex) -> Block<8, StepIndex> {
+    let [lingering, slam_1, slam_2, slam_3, slam_4, slammed] = ridley_slam();
+    let locked = index_at(start, 6);
+    Block {
+        start,
+        steps: [
+            lingering,
+            slam_1,
+            slam_2,
+            slam_3,
+            slam_4,
+            slammed,
+            ridley_locked(),
+            choice(DoorCondition::RidleyDefeated, closed, locked),
+        ],
+        entries: StepIndex(start),
+    }
 }
 
 fn ridley_slam() -> [Step<DoorFamily>; 6] {
@@ -175,40 +230,43 @@ fn ridley_locked() -> Step<DoorFamily> {
     )
 }
 
-fn wall(rows: &mut Vec<Step<DoorFamily>>, variant: DoorVariant) -> StepIndex {
+fn wall(start: usize, variant: DoorVariant) -> Block<6, StepIndex> {
     let facing = variant.facing();
-    let first = rows.len();
-    let standing = StepIndex(first);
-    let unseen = StepIndex(first.checked_add(2).unwrap());
-    let visibility = StepIndex(first.checked_add(4).unwrap());
-    rows.extend([
-        show_row(
-            variant,
-            Phase::Standing,
-            Figure {
-                look: FigureLook::Side,
-                facing,
-            },
-            Appearance {
-                visibility: Visibility::Shown,
-                ..HIDDEN_PASSABLE
-            }
-            .held_for(ONE),
-        ),
-        Step::Goto(visibility),
-        show_row(
-            variant,
-            Phase::Unseen,
-            Figure {
-                look: FigureLook::Side,
-                facing,
-            },
-            HIDDEN_PASSABLE.held_for(ONE),
-        ),
-        Step::Goto(visibility),
-        choice(DoorCondition::Getaway, standing, unseen),
-    ]);
-    push(rows, Step::Goto(visibility))
+    let standing = StepIndex(start);
+    let unseen = index_at(start, 2);
+    let visibility = index_at(start, 4);
+    Block {
+        start,
+        steps: [
+            show_row(
+                variant,
+                Phase::Standing,
+                Figure {
+                    look: FigureLook::Side,
+                    facing,
+                },
+                Appearance {
+                    visibility: Visibility::Shown,
+                    ..HIDDEN_PASSABLE
+                }
+                .held_for(ONE),
+            ),
+            Step::Goto(visibility),
+            show_row(
+                variant,
+                Phase::Unseen,
+                Figure {
+                    look: FigureLook::Side,
+                    facing,
+                },
+                HIDDEN_PASSABLE.held_for(ONE),
+            ),
+            Step::Goto(visibility),
+            choice(DoorCondition::Getaway, standing, unseen),
+            Step::Goto(visibility),
+        ],
+        entries: index_at(start, 5),
+    }
 }
 
 struct Appearance {
@@ -291,10 +349,4 @@ fn choice(when: DoorCondition, then: StepIndex, otherwise: StepIndex) -> Step<Do
         then,
         otherwise,
     })
-}
-
-fn push(rows: &mut Vec<Step<DoorFamily>>, step: Step<DoorFamily>) -> StepIndex {
-    let at = StepIndex(rows.len());
-    rows.push(step);
-    at
 }

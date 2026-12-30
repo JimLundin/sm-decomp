@@ -223,15 +223,18 @@ fn scripted_turn(occupant: OccupantName, script: Option<&Scripted>) -> Turned<Oc
 fn every_vector_runs_through_the_store() {
     let text = vector_file::read("actor-slots").expect("actor-slots vectors are readable");
     let suite: Suite = toml::from_str(&text).expect("actor-slots vectors parse");
-    let mut ids = BTreeSet::new();
-    for vector in &suite.vector {
-        assert_eq!(
-            ids.replace(vector.id.as_str()),
-            None,
-            "duplicate vector {}",
-            vector.id
-        );
-    }
+    let ids = suite
+        .vector
+        .iter()
+        .fold(BTreeSet::new(), |mut ids, vector| {
+            assert_eq!(
+                ids.replace(vector.id.as_str()),
+                None,
+                "duplicate vector {}",
+                vector.id
+            );
+            ids
+        });
     let required = SPEC
         .split('[')
         .skip(1)
