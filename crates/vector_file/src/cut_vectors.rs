@@ -19,8 +19,7 @@ enum Source {
 struct Envelope<Start, Cut> {
     id: String,
     source: Source,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
+    entries: Vec<String>,
     row: Option<String>,
     frame: Option<u32>,
     start: Start,
@@ -42,6 +41,9 @@ impl<Start, Cut> File<Start, Cut> {
 impl<Start, Cut> Envelope<Start, Cut> {
     fn admit(self) -> Result<CutVector<Start, Cut>, String> {
         let id = self.id;
+        if self.entries.is_empty() {
+            return Err(format!("{id}: a vector cites its spec entries"));
+        }
         match (self.source, self.row, self.frame) {
             (Source::Constructed, _, _) | (Source::Recorded, Some(_), Some(_)) => Ok(CutVector {
                 id,
