@@ -909,7 +909,7 @@ fn flight_content(
     Some(assets)
 }
 
-fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end::Cut<'_>) {
+fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end::Cut) {
     use game::production::played::intro_rooms::DemoPad;
     use hud::Selection;
     use player::appearance::CannonDelay;
@@ -1001,8 +1001,8 @@ fn check_discovery_proposal(
 fn discovery_frame(
     ending: CutEnd,
     controller: super::Controller,
-    intro: flow::modes::IntroCutTiming<'_>,
-) -> super::front_end::Cut<'_> {
+    intro: flow::modes::IntroCutTiming,
+) -> super::front_end::Cut {
     let pressed = super::screens::pressed(controller);
     super::front_end::Cut {
         end: super::FrameInput {
@@ -1284,7 +1284,7 @@ impl DiscoveryPlay<'_> {
     fn released(
         &self,
         exit: crate::replay::playback::DiscoveryExit,
-        frame: super::front_end::Cut<'_>,
+        frame: super::front_end::Cut,
         cut: u64,
     ) -> usize {
         if exit == crate::replay::playback::DiscoveryExit::Released {

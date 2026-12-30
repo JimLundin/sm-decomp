@@ -201,8 +201,8 @@ struct TakenOpening {
 const fn opening_cut(
     recipient: OpeningRecipient,
     end: FrameInput,
-    intro: flow::modes::IntroCutTiming<'_>,
-) -> OpeningCut<'_> {
+    intro: flow::modes::IntroCutTiming,
+) -> OpeningCut {
     OpeningCut {
         recipient,
         frames: end.work,

@@ -166,7 +166,7 @@ fn check_saved_report(report: &front_end::FrameReport, cut: u64) {
     ));
 }
 
-fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::Cut<'static> {
+fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::Cut {
     front_end::Cut {
         end: front_end::FrameInput {
             load: flow::modes::MusicLoadTiming::MayReturn,
@@ -184,7 +184,7 @@ fn front_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> front_end::C
     }
 }
 
-fn split_dispatch(production: &Production, first: FirstCut<'_>, end: front_end::Cut<'_>) {
+fn split_dispatch(production: &Production, first: FirstCut<'_>, end: front_end::Cut) {
     let mut whole = production.clone();
     let direct = whole
         .advance_front_end(end)
@@ -218,7 +218,7 @@ fn held_dispatch(production: &Production) -> Production {
     split
 }
 
-fn retired_dispatch(whole: &Production, mut split: Production, end: front_end::Cut<'_>) {
+fn retired_dispatch(whole: &Production, mut split: Production, end: front_end::Cut) {
     assert!(whole == &split, "split dispatch must commit the same world");
     assert_eq!(
         split.advance(SceneFrame::FrontEnd(end).into()).err(),

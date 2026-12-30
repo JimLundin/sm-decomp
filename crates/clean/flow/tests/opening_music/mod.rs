@@ -353,10 +353,10 @@ fn heard(track: Option<MusicTrackSelection>) -> MusicHeard {
     MusicHeard::Track(current)
 }
 
-fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
+fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming {
     match declaration {
         None => IntroCutTiming::Ordinary,
-        Some(permissions) => IntroCutTiming::Exceptional(core::slice::from_ref(permissions)),
+        Some(permissions) => IntroCutTiming::exceptional(core::slice::from_ref(permissions)),
     }
 }
 

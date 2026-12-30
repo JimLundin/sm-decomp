@@ -1,5 +1,5 @@
 use super::{
-    ClipSource, CueAlias, CueId, CueLibrary, Refused, Resources, SoundGroup, Upload, Why, clip,
+    ClipSource, CueAlias, CueId, Library, Refused, Resources, SoundGroup, Upload, Why, clip,
     cue_fault, cue_library, decode, effect_fault, library, native_alias,
 };
 use crate::audio::{
@@ -49,22 +49,35 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
         payload: source.to_vec(),
     }]);
     let upload = Upload::parse(&source_image).unwrap();
-    let source_region = CueLibrary {
-        region: upload.block(0x100).unwrap(),
-        directory_end: 0x104,
-    };
-    check_physical_durations(source_region, &mut resources, &mut used);
-    check_cue_refusals(source_region, &mut resources, &mut used);
-    check_unsupported_effect(&source, source_region, &mut resources);
+    let directory_end = 0x104;
+    check_physical_durations(&upload, directory_end, &mut resources, &mut used);
+    check_cue_refusals(&upload, directory_end, &mut resources, &mut used);
+    check_unsupported_effect(&source, directory_end, &mut resources);
+}
+
+fn whole_block(upload: &Upload<'_>, directory_end: usize) -> Library {
+    let region = upload.block(0x100).unwrap();
+    Library {
+        range: region.start..region.end(),
+        directory_end,
+    }
 }
 
 fn check_physical_durations(
-    source_region: CueLibrary<'_>,
+    upload: &Upload<'_>,
+    directory_end: usize,
     resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let first = definition(SoundGroup::Contact, 1, 2);
-    let content = clip(source_region, first, resources, used).unwrap();
+    let content = clip(
+        upload,
+        whole_block(upload, directory_end),
+        first,
+        resources,
+        used,
+    )
+    .unwrap();
     assert_eq!(content.parts.len(), 2);
     let first_part = content.parts.first().expect("first physical effect part");
     let second_part = content.parts.last().expect("second physical effect part");
@@ -84,28 +97,37 @@ fn check_physical_durations(
 }
 
 fn check_cue_refusals(
-    source_region: CueLibrary<'_>,
+    upload: &Upload<'_>,
+    directory_end: usize,
     resources: &mut Resources<'_>,
     used: &mut Vec<Range<usize>>,
 ) {
     let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
-        clip(source_region, duplicate, resources, used),
+        clip(
+            upload,
+            whole_block(upload, directory_end),
+            duplicate,
+            resources,
+            used
+        ),
         Err(cue_fault())
     );
 
     let wrong_arity = definition(SoundGroup::Contact, 1, 1);
     assert_eq!(
-        clip(source_region, wrong_arity, resources, &mut Vec::new()),
+        clip(
+            upload,
+            whole_block(upload, directory_end),
+            wrong_arity,
+            resources,
+            &mut Vec::new()
+        ),
         Err(cue_fault())
     );
 }
 
-fn check_unsupported_effect(
-    source: &[u8],
-    source_region: CueLibrary<'_>,
-    resources: &mut Resources<'_>,
-) {
+fn check_unsupported_effect(source: &[u8], directory_end: usize, resources: &mut Resources<'_>) {
     let first = definition(SoundGroup::Contact, 1, 2);
     let unsupported = patched_image(source, &[TestPatch::bytes(8, &[0xfc])]);
     let unsupported_image = blocks(&[UploadBlock {
@@ -113,13 +135,10 @@ fn check_unsupported_effect(
         payload: unsupported,
     }]);
     let parsed = Upload::parse(&unsupported_image).unwrap();
-    let broken = parsed.block(0x100).unwrap();
     assert_eq!(
         clip(
-            CueLibrary {
-                region: broken,
-                directory_end: source_region.directory_end,
-            },
+            &parsed,
+            whole_block(&parsed, directory_end),
             first,
             resources,
             &mut Vec::new()
@@ -157,14 +176,11 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let common = Upload::parse(&image).unwrap();
     let area = Upload::parse(&[0; 4]).unwrap();
     let mut resources = Resources::new(&common, &area);
-    let region = upload.block(0x100).unwrap();
     let cue = definition(SoundGroup::Action, 1, 1);
     assert_eq!(
         clip(
-            CueLibrary {
-                region,
-                directory_end: 0x10c
-            },
+            &upload,
+            whole_block(&upload, 0x10c),
             cue,
             &mut resources,
             &mut Vec::new()
@@ -187,8 +203,8 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
         parts: 1,
     };
     let mut used = Vec::new();
-    let library = cue_library(&common, &area, definition.alias.group).unwrap();
-    let clip = clip(library, definition, &mut resources, &mut used).unwrap();
+    let library = cue_library(&area, definition.alias.group).unwrap();
+    let clip = clip(&common, library, definition, &mut resources, &mut used).unwrap();
     assert_eq!(used.len(), 1);
     assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
     assert_eq!(clip.parts.len(), 1);

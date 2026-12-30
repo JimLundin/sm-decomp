@@ -136,7 +136,7 @@ impl Journey {
         }
     }
 
-    const fn flight_timing(cut: &Cut) -> OpeningCut<'_> {
+    const fn flight_timing(cut: &Cut) -> OpeningCut {
         OpeningCut {
             recipient: OpeningRecipient::FlightToCeres,
             frames: cut.end,

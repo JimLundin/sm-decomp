@@ -30,10 +30,10 @@ pub struct CheckpointScope<'a> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Cut<'a> {
+pub struct Cut {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
-    pub intro: flow::modes::IntroCutTiming<'a>,
+    pub intro: flow::modes::IntroCutTiming,
 }
 
 impl Continuation<SavedOpeningMusic> {
@@ -100,7 +100,7 @@ impl Continuation<OpeningMusicState> {
             clock,
         }: Machine<'_>,
         CheckpointScope { content, rules }: CheckpointScope<'_>,
-        cut: Cut<'_>,
+        cut: Cut,
     ) -> Result<FrameReport, Fault> {
         self.state.cartridge_step(
             cartridge,

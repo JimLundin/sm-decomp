@@ -46,12 +46,10 @@ const SIZE_PORT: u8 = 1;
 
 const RULES: Rules = Rules::REFERENCE;
 
-const fn intro_timing(
-    cuts: Option<&[scenes::intro::CutPermissions]>,
-) -> flow::modes::IntroCutTiming<'_> {
+fn intro_timing(cuts: Option<&[scenes::intro::CutPermissions]>) -> flow::modes::IntroCutTiming {
     use flow::modes::IntroCutTiming;
     match cuts {
-        Some(schedule) => IntroCutTiming::Exceptional(schedule),
+        Some(schedule) => IntroCutTiming::exceptional(schedule),
         None => IntroCutTiming::Ordinary,
     }
 }
@@ -729,7 +727,7 @@ impl Run<'_> {
 
     fn advance(
         &mut self,
-        input: front_end::Cut<'_>,
+        input: front_end::Cut,
         observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
     ) -> Result<front_end::FrameReport, Outcome> {
