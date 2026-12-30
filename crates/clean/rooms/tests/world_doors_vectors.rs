@@ -902,7 +902,7 @@ fn check_report_sounds(
         &format!("{:?}", (report.sound_offer, report.sound_permission)),
     );
     found.check(
-        "her_sounds",
+        "samus_sounds",
         &format!("{:?}", samus_sound(&after.samus_sounds)),
         &format!("{:?}", report.samus_sound),
     );

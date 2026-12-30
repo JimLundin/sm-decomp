@@ -944,7 +944,7 @@ fn pad_step(vector: &Vector, program: &PadProgram) -> PadCoverStep {
         assert_eq!(vector.samus_y, None, "a placing names no height");
         assert_eq!(
             vector.samus_fraction, None,
-            "vector.her_fraction must be None"
+            "vector.samus_fraction must be None"
         );
         let arrival = vector.arrival.expect("a placing names the arrival");
         PadAndCover::arrival(point(arrival), &rules)

@@ -321,10 +321,10 @@ of the room is in a column past the row's last (`ScreensRunOn`).
 - params: none.
 - switch: none.
 - Ordinary following, her pixel part is `before` the remembered pixel part after any placement
-  → replace the retained fraction with `(remembered_fraction − her_fraction) mod 65536`
+  → replace the retained fraction with `(remembered_fraction − samus_fraction) mod 65536`
   [D-up-borrow, D-half-turn, D-recorded-17, D-recorded-82]
 - Ordinary following, her pixel part is not `before` that remembered pixel part
-  → replace it with `(her_fraction − remembered_fraction) mod 65536`
+  → replace it with `(samus_fraction − remembered_fraction) mod 65536`
   [D-down-borrow, D-same-pixel, D-still-replaces, D-placement-keeps-fraction,
   D-placement-turns, D-recorded-19, D-recorded-22, D-recorded-54, D-recorded-121]
 - No ordinary following → retain the previous fraction [D-retain-nonzero, D-recorded-retain]
