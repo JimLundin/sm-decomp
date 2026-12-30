@@ -147,7 +147,7 @@ impl Moment {
         })
     }
 
-    pub(crate) fn choose(self, pose: Pose, situation: &'static Situation) -> Choice {
+    pub(crate) fn choose(self, pose: Pose, situation: &Situation) -> Choice {
         Reading {
             moment: self,
             pose,
@@ -157,13 +157,13 @@ impl Moment {
     }
 }
 
-struct Reading {
+struct Reading<'chart> {
     moment: Moment,
     pose: Pose,
-    situation: &'static Situation,
+    situation: &'chart Situation,
 }
 
-impl Reading {
+impl Reading<'_> {
     fn precedence(&self, a: &Row, b: &Row) -> Ordering {
         if a.beats.contains(&b.id) {
             Ordering::Greater
@@ -254,7 +254,7 @@ impl Reading {
         }
     }
 
-    fn first(&self, rows: &'static [Row]) -> Option<&'static Row> {
+    fn first<'rows>(&self, rows: &'rows [Row]) -> Option<&'rows Row> {
         rows.iter().find(|r| self.is_match_for(r.needs))
     }
 
