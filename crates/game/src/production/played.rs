@@ -630,6 +630,20 @@ impl State {
         self.elevator_lock().is_locked()
     }
 
+    const fn room_player_admission(&self) -> play::RoomPlayerAdmission {
+        play::RoomPlayerAdmission {
+            lock: self.elevator_lock().room_lock(),
+            pad: self.station.pad_cover.pad_hold(),
+        }
+    }
+
+    fn owner_inputs(&self, clock: frame::State, timing: passage::Timing) -> station::OwnerInputs {
+        station::OwnerInputs {
+            random: clock.drawn(timing),
+            palette: self.palette.clone(),
+        }
+    }
+
     fn run_room_turn(
         &self,
         work: &frame::RoomTurnFrame<'_>,
@@ -639,42 +653,30 @@ impl State {
             inputs, passing, ..
         } = work.turn;
         let clock = *work.clock;
-        let progress: &Progress = work.progress;
-        let content = work.content;
-        let rules = work.rules;
-        let admission = play::RoomPlayerAdmission {
-            lock: self.elevator_lock().room_lock(),
-            pad: self.station.pad_cover.pad_hold(),
-        };
+        let admission = self.room_player_admission();
         let turn = admission
             .running_cut(
                 play::ScheduledTurn::Admitted(station::Population {
                     state: self,
                     timing: passing.timing,
                     clock,
-                    progress,
-                    content,
-                    rules,
+                    progress: work.progress,
+                    content: work.content,
+                    rules: work.rules,
                 }),
                 || samus::MovingPlayer {
                     state: self,
                     inputs,
-                    content,
-                    rules,
+                    content: work.content,
+                    rules: work.rules,
                 },
                 self.samus.movement.position,
             )
-            .run(
-                station::OwnerInputs {
-                    random: clock.drawn(passing.timing),
-                    palette: self.palette.clone(),
-                },
-                sound,
-            )?;
+            .run(self.owner_inputs(clock, passing.timing), sound)?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
             samus::RoomTurn::from_admission(turn.player, self.samus, admission, passing.timing);
-        let health = self.health_frame(turn.encounter.hit, rules);
+        let health = self.health_frame(turn.encounter.hit, work.rules);
         Ok(OrdinaryCandidates {
             player,
             enemies,

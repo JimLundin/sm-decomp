@@ -1989,60 +1989,99 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut samus = start(&vector.before, lead_in.first().unwrap_or(checked).body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = ending(vector);
-    let known: Vec<SizedPose> = frames
-        .iter()
-        .map(|frame| frame.body)
-        .chain(last_next)
-        .chain(after_pose)
-        .collect();
+    let known = known_poses(&frames, last_next, after_pose);
     let initial_parity = first_parity(vector.frame.unwrap_or(Parity::Even), frames.len());
     let play = Play {
         vector,
+        name: &name,
         rules: &rules,
         room: &room,
         known: &known,
         initial_parity,
     };
-    let mut misses = Vec::new();
-    for (n, [step, next]) in frames.array_windows().enumerate() {
-        if let Err(failure) = play.frame(
-            &mut samus,
-            PlayedFrame {
-                step,
-                end: Some(next.body),
-                n,
-            },
-        ) {
-            misses.push(failure.show(&name, n));
-            return misses;
+    let lead_in_result =
+        frames
+            .array_windows()
+            .enumerate()
+            .try_fold(Vec::new(), |misses, (n, [step, next])| {
+                lead_in_frame(
+                    &play,
+                    &mut samus,
+                    misses,
+                    PlayedFrame::new(step, Some(next.body), n),
+                )
+            });
+    let frame = PlayedFrame::new(checked, last_next, lead_in.len());
+    match lead_in_result {
+        Ok(misses) => checked_frame(&play, &mut samus, misses, frame),
+        Err(misses) => misses,
+    }
+}
+
+fn known_poses(
+    frames: &[Step],
+    last_next: Option<SizedPose>,
+    after_pose: Option<SizedPose>,
+) -> Vec<SizedPose> {
+    frames
+        .iter()
+        .map(|frame| frame.body)
+        .chain(last_next)
+        .chain(after_pose)
+        .collect()
+}
+
+impl PlayedFrame<'_> {
+    const fn new(step: &Step, end: Option<SizedPose>, n: usize) -> PlayedFrame<'_> {
+        PlayedFrame { step, end, n }
+    }
+}
+
+fn lead_in_frame(
+    play: &Play<'_>,
+    samus: &mut Samus,
+    mut misses: Vec<String>,
+    frame: PlayedFrame<'_>,
+) -> Result<Vec<String>, Vec<String>> {
+    match play.frame(samus, frame) {
+        Ok(_) => {
+            if misses.is_empty() {
+                let expected = frame.end.map(|end| end.pose);
+                misses.extend(wrong_pose(play.name, frame.n, samus.pose, expected));
+            }
+            Ok(misses)
         }
-        if misses.is_empty() {
-            misses.extend(wrong_pose(&name, n, samus.pose, Some(next.body.pose)));
+        Err(failure) => {
+            misses.push(failure.show(play.name, frame.n));
+            Err(misses)
         }
     }
-    let n = lead_in.len();
-    match play.frame(
-        &mut samus,
-        PlayedFrame {
-            step: checked,
-            end: last_next,
-            n,
-        },
-    ) {
+}
+
+fn checked_frame(
+    play: &Play<'_>,
+    samus: &mut Samus,
+    mut misses: Vec<String>,
+    frame: PlayedFrame<'_>,
+) -> Vec<String> {
+    let after = &play.vector.after;
+    match play.frame(samus, frame) {
         Ok(outcome) => {
-            if misses.is_empty() && after_pose.is_none() {
-                misses.extend(wrong_pose(&name, n, samus.pose, last_next.map(|e| e.pose)));
+            if misses.is_empty() && ending(play.vector).is_none() {
+                let expected = frame.end.map(|end| end.pose);
+                misses.extend(wrong_pose(play.name, frame.n, samus.pose, expected));
             }
-            misses.extend(mismatches(&name, &vector.after, &samus, Ok(&outcome)));
+            misses.extend(mismatches(play.name, after, samus, Ok(&outcome)));
         }
         Err(FrameFailure::Unmoved(Unmoved::Refused(refused))) => {
-            misses.extend(mismatches(&name, &vector.after, &samus, Err(&refused)));
+            misses.extend(mismatches(play.name, after, samus, Err(&refused)));
         }
-        Err(failure) => misses.push(failure.show(&name, n)),
+        Err(failure) => misses.push(failure.show(play.name, frame.n)),
     }
     misses
 }
 
+#[derive(Clone, Copy)]
 struct PlayedFrame<'run> {
     step: &'run Step,
     end: Option<SizedPose>,
@@ -2051,6 +2090,7 @@ struct PlayedFrame<'run> {
 
 struct Play<'run> {
     vector: &'run Vector,
+    name: &'run str,
     rules: &'run MovementRules,
     room: &'run Room,
     known: &'run [SizedPose],
@@ -4535,9 +4575,7 @@ impl HistoryTurn {
                 "{name}: down travel"
             );
         }
-        if let Some(vertical_speed) = down
-            && self.turn == GetawayTurn::Ordinary
-        {
+        if let (Some(vertical_speed), GetawayTurn::Ordinary) = (down, self.turn) {
             let expected = down_only(vertical_speed);
             assert_eq!(out.travelled, expected, "{name}: ordinary accepted travel");
         }

@@ -146,10 +146,7 @@ impl Admission {
         }
     }
     fn can_admit_effect(self, content: &Content, cue: CueId, clip: &EffectClip) -> bool {
-        let Ok(group) = content.effect_bank.queue(cue) else {
-            return false;
-        };
-        self.can_admit_clip(group, clip)
+        matches!(content.effect_bank.queue(cue), Ok(group) if self.can_admit_clip(group, clip))
     }
     fn can_admit_clip(self, group: SoundGroup, clip: &EffectClip) -> bool {
         !clip.parts.is_empty()

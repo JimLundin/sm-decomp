@@ -38,7 +38,7 @@ impl<T> NonEmpty<T> {
 
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        false
+        self.len() == 0
     }
 
     pub fn iter_mut(&mut self) -> Chain<Once<&mut T>, slice::IterMut<'_, T>> {

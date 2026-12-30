@@ -86,61 +86,73 @@ pub(super) struct Fight<'a> {
     pub state: &'a mut State,
 }
 
+const UNFOUGHT: Output = Output {
+    turn: None,
+    impact: None,
+    point_contacts: 0,
+    sprites: None,
+};
+
 pub(super) fn advance(
     Fight { weapons, state }: Fight<'_>,
     input: Input<'_>,
     content: &intro_missiles::Content,
     rules: projectiles::Rules,
 ) -> Result<Output, ProductionFault> {
-    let output = if let Some(turn) = input.turn {
-        let mut terrain = Terrain {
-            grid: turn.world,
-            point_contacts: 0,
-        };
-        let prepared = intro_missiles::prepare(
-            projectiles::IntroFightTurn::new(
-                turn.update.clone(),
-                content.weapons(),
-                rules,
-                &mut terrain,
-            ),
-            weapons,
-            intro_missiles::missile_supply(state.stock, state.selection, turn.release),
-        )?;
-        let result = prepared
-            .commit(
-                weapons,
-                &mut intro_missiles::Owners {
-                    stock: &mut state.stock,
-                    selection: &mut state.selection,
-                    protection: &mut state.protection,
-                },
-            )
-            .map_err(ProductionFault::Weapons)?;
-        let impact = (turn.contact)(&result.candidates);
-        if let Some(slot) = impact {
-            intro_missiles::hit(weapons, slot, content)
-                .map_err(|_| ProductionFault::Weapons(Fault::Applicability))?;
-        }
-        Output {
-            turn: Some(result),
-            impact,
-            point_contacts: terrain.point_contacts,
-            sprites: None,
-        }
-    } else {
-        Output {
-            turn: None,
-            impact: None,
-            point_contacts: 0,
-            sprites: None,
-        }
-    };
+    let output = input
+        .turn
+        .map(|turn| fight_turn(turn, Fight { weapons, state }, content, rules))
+        .transpose()?
+        .unwrap_or(UNFOUGHT);
     let sprites = state.present(input.presentation, weapons, content)?;
     Ok(Output { sprites, ..output })
 }
 
+fn fight_turn(
+    turn: Turn<'_>,
+    Fight { weapons, state }: Fight<'_>,
+    content: &intro_missiles::Content,
+    rules: projectiles::Rules,
+) -> Result<Output, ProductionFault> {
+    let mut terrain = Terrain {
+        grid: turn.world,
+        point_contacts: 0,
+    };
+    let prepared = intro_missiles::prepare(
+        projectiles::IntroFightTurn::new(
+            turn.update.clone(),
+            content.weapons(),
+            rules,
+            &mut terrain,
+        ),
+        weapons,
+        intro_missiles::missile_supply(state.stock, state.selection, turn.release),
+    )?;
+    let result = prepared
+        .commit(weapons, &mut state.owners())
+        .map_err(ProductionFault::Weapons)?;
+    let impact = (turn.contact)(&result.candidates);
+    if let Some(slot) = impact {
+        intro_missiles::hit(weapons, slot, content)
+            .map_err(|_| ProductionFault::Weapons(Fault::Applicability))?;
+    }
+    Ok(Output {
+        turn: Some(result),
+        impact,
+        point_contacts: terrain.point_contacts,
+        sprites: None,
+    })
+}
+
 impl State {
+    const fn owners(&mut self) -> intro_missiles::Owners<'_> {
+        intro_missiles::Owners {
+            stock: &mut self.stock,
+            selection: &mut self.selection,
+            protection: &mut self.protection,
+        }
+    }
+
     fn present(
         &mut self,
         presentation: Presentation,

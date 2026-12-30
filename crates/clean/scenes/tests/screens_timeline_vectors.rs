@@ -420,20 +420,19 @@ impl Sample {
 impl Vector {
     fn boot_rules(&self) -> boot::Rules {
         assert_eq!(self.rules.fast_step, None, "{}", self.id);
+        let reference = boot::Rules::REFERENCE;
         boot::Rules {
-            hold: self.rules.hold.unwrap_or(boot::Rules::REFERENCE.hold),
-            ..boot::Rules::REFERENCE
+            hold: self.rules.hold.unwrap_or(reference.hold),
+            ..reference
         }
     }
 
     fn title_rules(&self) -> title::Rules {
         assert_eq!(self.rules.hold, None, "{}", self.id);
+        let reference = title::Rules::REFERENCE;
         title::Rules {
-            fast_step: self
-                .rules
-                .fast_step
-                .unwrap_or(title::Rules::REFERENCE.fast_step),
-            ..title::Rules::REFERENCE
+            fast_step: self.rules.fast_step.unwrap_or(reference.fast_step),
+            ..reference
         }
     }
 

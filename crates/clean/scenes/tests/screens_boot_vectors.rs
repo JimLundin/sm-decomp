@@ -146,9 +146,10 @@ struct TitleAfter {
 }
 
 fn rules(record: &RulesRecord) -> Rules {
+    let reference = Rules::REFERENCE;
     Rules {
-        fade_step: record.fade_step.unwrap_or(Rules::REFERENCE.fade_step),
-        hold: record.hold.unwrap_or(Rules::REFERENCE.hold),
+        fade_step: record.fade_step.unwrap_or(reference.fade_step),
+        hold: record.hold.unwrap_or(reference.hold),
     }
 }
 

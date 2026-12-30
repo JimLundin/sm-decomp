@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileStart, FrameInput, FrameReport, FrameStep, Rules, Screen, Session,
-    State, frame,
+    Answers, Content, Fault, FileSelect, FileStart, FrameInput, FrameReport, FrameStep, Rules,
+    Screen, Screens, Session, State, frame,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -12,8 +12,8 @@ use save_files::{
     file_begins,
 };
 use scenes::cut::CutEnd;
-use scenes::file_select::FileSelectStage;
 use scenes::file_select::MenuPhase;
+use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
@@ -147,9 +147,7 @@ impl Cartridge {
             CutEnd::Finished => SaveFrameEnd::Finished,
         };
         let work = owner.end_frame(frame, end).map_err(cartridge_fault)?;
-        if let SaveWork::PayloadWritten | SaveWork::Saved = &work
-            && let Some(run) = &owner.state.run
-        {
+        if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
         if let SaveWork::Inspected(report) = &work {
@@ -170,34 +168,58 @@ fn cartridge_fault(refusal: Refusal) -> Fault {
 }
 
 const fn ahead_of_screen(before: &State<OpeningMusicState>) -> Option<FrameOfWork> {
-    if let State::Screens(screens) = before
-        && let Screen::FileSelect(file) = &screens.screen
-        && let FileSelectStage::Loading(step) = file.menu.stage
-    {
-        Some(FrameOfWork::FileSelect(FileSelectFrame::Loading(step)))
-    } else {
-        None
+    match before {
+        State::Screens(Screens {
+            screen:
+                Screen::FileSelect(FileSelect {
+                    menu:
+                        FileSelectState {
+                            stage: FileSelectStage::Loading(step),
+                            ..
+                        },
+                    ..
+                }),
+            ..
+        }) => Some(FrameOfWork::FileSelect(FileSelectFrame::Loading(*step))),
+        State::PowerOn(_) | State::Screens(_) => None,
     }
 }
 
 const fn is_reporting_menu(state: &State<OpeningMusicState>) -> bool {
-    if let State::Screens(screens) = state
-        && let Screen::FileSelect(file) = &screens.screen
-    {
-        matches!(file.menu.stage, FileSelectStage::Menu(_))
-    } else {
-        false
-    }
+    matches!(
+        state,
+        State::Screens(Screens {
+            screen: Screen::FileSelect(FileSelect {
+                menu: FileSelectState {
+                    stage: FileSelectStage::Menu(_),
+                    ..
+                },
+                ..
+            }),
+            ..
+        })
+    )
 }
 
 const fn confirming(screen: &Screen) -> Option<Slot> {
-    if let Screen::FileSelect(file) = screen
-        && let FileSelectStage::Menu(menu) = file.menu.stage
-        && let MenuPhase::Confirming { chosen, .. } = menu.phase
-    {
-        Some(chosen)
-    } else {
-        None
+    match screen {
+        Screen::FileSelect(FileSelect {
+            menu:
+                FileSelectState {
+                    stage:
+                        FileSelectStage::Menu(MenuState {
+                            phase: MenuPhase::Confirming { chosen, .. },
+                            ..
+                        }),
+                    ..
+                },
+            ..
+        }) => Some(*chosen),
+        Screen::Title(_)
+        | Screen::FileSelect(_)
+        | Screen::Options(_)
+        | Screen::Intro(_)
+        | Screen::SavedArrival(_) => None,
     }
 }
 
@@ -306,9 +328,7 @@ impl State<OpeningMusicState> {
         cut: CutEnd,
     ) -> Result<Cartridge, Fault> {
         let mut save = cartridge.clone();
-        if cut == CutEnd::Finished
-            && let Some(work) = ahead_of_screen(self)
-        {
+        if let (CutEnd::Finished, Some(work)) = (cut, ahead_of_screen(self)) {
             save.frame_end(format, work, CutEnd::Finished)?;
         }
         Ok(save)

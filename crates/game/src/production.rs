@@ -204,10 +204,9 @@ impl Production {
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
         if let Some(escape_departure::State::Shaft(shaft)) = self.escape() {
-            Some(&shaft.blackout)
-        } else {
-            self.scoped_blackout()
+            return Some(&shaft.blackout);
         }
+        self.scoped_blackout()
     }
 
     #[must_use]
@@ -243,8 +242,9 @@ impl Production {
         let cartridge = self.world().cartridge.as_deref()?;
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
-            let _ = self.scoped_blackout()?;
-            return Some(cartridge.image(&content.format));
+            return self
+                .scoped_blackout()
+                .map(|_| cartridge.image(&content.format));
         }
         let SceneContent::Escape(content) = scene else {
             return None;
