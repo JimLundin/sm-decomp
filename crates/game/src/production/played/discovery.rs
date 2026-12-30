@@ -64,7 +64,7 @@ impl Discovery {
         let mut participation = Participation::Skipped;
         let report = self
             .encounter
-            .step(state, cut, || ran(&mut participation, turn))?;
+            .step(state, cut, || participation.run(turn))?;
         state.commit(report.state);
         let picture = match report.picture {
             scenes::discovery::Publication::Unpublished => None,
@@ -127,14 +127,6 @@ impl Discovery {
         let Ok(output) = result;
         output
     }
-}
-
-fn ran<E>(
-    participation: &mut Participation,
-    turn: impl FnOnce() -> Result<RoomView, E>,
-) -> Result<RoomView, E> {
-    *participation = Participation::Ran;
-    turn()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
