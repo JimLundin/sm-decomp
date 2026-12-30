@@ -1,5 +1,5 @@
 use super::{AdmissionError, NativeAudioArm, ProviderFault, ReplayContract, load};
-use crate::replay::index::{Case, Index, Start};
+use crate::replay::index::{Case, Index, SeedFile};
 use crate::replay::result::Counts;
 use crate::replay::{Sources, data_failure, run};
 
@@ -62,9 +62,7 @@ fn pinned_audio_tape_must_have_the_declared_extent() {
         ("native-expire", NativeAudioArm::Control),
     ] {
         let case = audio_case(&index, row);
-        let Start::NativeSeed { path, sha256 } = &case.start else {
-            panic!("native audio seed");
-        };
+        let SeedFile { path, sha256 } = case.start.native_seed().expect("native audio seed");
         let ReplayContract { packet, .. } = case.audio_declaration().unwrap();
         assert_eq!(
             load(

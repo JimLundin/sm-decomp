@@ -2,7 +2,7 @@
 
 use super::{AudioPacket, is_alias_match, load};
 use crate::lock::Sha256;
-use crate::replay::index::{Index, Start};
+use crate::replay::index::{Index, SeedFile};
 use data::assets::audio::{Instrument, ResidentAudio, SampleId};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM,
@@ -67,9 +67,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         .iter()
         .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
-    let Start::NativeSeed { path, sha256 } = &case.start else {
-        panic!("native control seed");
-    };
+    let SeedFile { path, sha256 } = case.start.native_seed().expect("native control seed");
     let native = PathBuf::from(std::env::var_os("SM_AUDIO_NATIVE").unwrap());
     let contract = case.audio_declaration().unwrap();
     let packet = contract.packet.clone();
