@@ -365,9 +365,11 @@ impl Fixture {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ControlPhase;
+enum ControlPhase {
+    Blackout,
+}
 
-fn no_control_exit(ControlPhase: ControlPhase) -> Exit {
+fn no_control_exit(ControlPhase::Blackout: ControlPhase) -> Exit {
     panic!("these controls have no declared exit");
 }
 
@@ -570,7 +572,7 @@ fn listed_control_rows(program: Program) -> Option<Vec<TimelineRow<ControlPhase>
         Program::PhaseControl => Some(Vec::from([
             TimelineRow::Phase {
                 when: TimelineWork::EveryCut,
-                phase: ControlPhase,
+                phase: ControlPhase::Blackout,
                 then: TimelineContinuation::NextOpportunity,
             },
             brighten,
@@ -597,7 +599,7 @@ fn run_control(
         &rows,
         state,
         opportunity(reply.as_ref(), work.cut(), work.buttons()),
-        |ControlPhase, display| {
+        |ControlPhase::Blackout, display| {
             display.show(ScreenLight::BLACK);
             match work.phase.expect("admitted work provides a phase reply") {
                 Phase::Going => TimelinePhaseProgress::Going,
