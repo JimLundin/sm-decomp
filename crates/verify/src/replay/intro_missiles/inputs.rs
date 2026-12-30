@@ -384,7 +384,7 @@ fn cannon(
 ) -> Result<CannonReading, Outcome> {
     let at = |address| word(prior, address);
     let mode = match at(0x0a42)? {
-        0xe6c9 => Ok(types::weapons::UpdateMode::CannonAndShots),
+        0xe6c9 => Ok(types::weapons::UpdateMode::WithCannon),
         0xe713 => Ok(types::weapons::UpdateMode::ShotsOnly),
         _ => Err(data_failure(Some(prior.index), "cinematic cannon mode")),
     }?;

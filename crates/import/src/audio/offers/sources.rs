@@ -2,7 +2,7 @@ use super::{CueSource, Load, Source};
 use data::assets::audio::{
     CueAlias,
     CueId::{
-        self, BackgroundSilence, Beam, BeamImpact, BlockBreaksOnContact, BlockCrumbles, Boosting,
+        self, BackgroundSilence, Beam, BeamImpact, BlockBreaks, BlockCrumbles, Boosting,
         CeresBabyCry, ContactSilence, DiscoveryCry, DiscoveryHatch, Door, FileChosen, Footstep,
         HardLand, Hurt, IntroClick, ItemSwitchClick, Land, LowEnergyWarning, MenuCursor,
         MenuSelected, PlainSpin, RidleyGetaway, RidleyRoar, SamusSilence, ScrewAttack,
@@ -45,7 +45,7 @@ pub(super) const fn cue_source(id: CueId) -> CueSource {
         RidleyGetaway => RIDLEY_GETAWAY,
         WarningStroke => WARNING_STROKE,
         BlockCrumbles => BLOCK_CRUMBLES,
-        BlockBreaksOnContact => CONTACT_BLOCK_BREAK,
+        BlockBreaks => CONTACT_BLOCK_BREAK,
     }
 }
 

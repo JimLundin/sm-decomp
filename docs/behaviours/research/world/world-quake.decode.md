@@ -90,7 +90,7 @@ directly: boss-ceres-ridley's drawing, named in the spec's Read by.
 | Quantity | Source | Decode |
 | --- | --- | --- |
 | remaining | `$7E:1840` | whole little-endian count |
-| kind | `$7E:183E`, read only while `$1840` is over 0 | `code = 9 × reach + 3 × (size − 1) + direction`, reach codes 0 `Front` (BG1 only), 1 `Scenery` (BG1 and BG2), 2 `Whole` (BG1, BG2 and enemies), 3 `Back` (BG2 and enemies); direction codes 0 `Sideways`, 1 `UpAndDown`, 2 `Diagonal`. Codes `24h` and up are no kind: the room update then neither shakes nor counts down and the query gives (0, 0) (`$86:8437` branches to the zeroing at `$86:8466`), so the decode refuses such a seed and the importer such content |
+| kind | `$7E:183E`, read only while `$1840` is over 0 | `code = 9 × reach + 3 × (size − 1) + direction`, reach codes 0 `Front` (BG1 only), 1 `Scenery` (BG1 and BG2), 2 `Whole` (BG1, BG2 and enemies), 3 `Back` (BG2 and enemies); direction codes 0 `Sideways`, 1 `Vertical`, 2 `Diagonal`. Codes `24h` and up are no kind: the room update then neither shakes nor counts down and the query gives (0, 0) (`$86:8437` branches to the zeroing at `$86:8466`), so the decode refuses such a seed and the importer such content |
 | phase | `$7E:1842` | whole little-endian count; never read by the game but its own increment |
 | time held | `$7E:0A78` non-zero | set by `$82:DB83` (reserve tanks, auto), `$82:DBA2` (death), `$91:CAFE`/`$91:E21A` (x-ray), `$90:E7C1` (debug); never set in the Ceres rows |
 | front offset | `$B1 − ($0911 + $091D)`, `$B3 − ($0915 + $091F)` | signed 16 bits |

@@ -24,7 +24,7 @@ impl IntroState {
 
 #[must_use]
 pub(crate) fn hide_asked_in(stage_step: &IntroReport) -> FightHide {
-    let hide = IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots);
+    let hide = IntroEvent::Flashback(FlashbackRequest::HideFightActors);
     if stage_step.events.contains(&hide) {
         FightHide::Asked
     } else {

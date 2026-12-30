@@ -236,7 +236,7 @@ const fn axes(direction: QuakeDirection) -> Pair<Axis> {
             x: Axis::Moved,
             y: Axis::Unmoved,
         },
-        QuakeDirection::UpAndDown => Pair {
+        QuakeDirection::Vertical => Pair {
             x: Axis::Unmoved,
             y: Axis::Moved,
         },

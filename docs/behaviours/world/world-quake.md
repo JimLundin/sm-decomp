@@ -67,7 +67,7 @@ further right.
 | --- | --- |
 | `QuakeReach` | `Whole`: both layers and the actors; `Back`: the back layer and the actors; `Front`: the front layer alone; `Scenery`: both layers, not the actors |
 | `QuakeSize` | 1, 2 or 3 px |
-| `QuakeDirection` | `Diagonal`: x and y; `Sideways`: x alone; `UpAndDown`: y alone |
+| `QuakeDirection` | `Diagonal`: x and y; `Sideways`: x alone; `Vertical`: y alone |
 
 The front layer is the room's blocks; the back layer is the room's
 background. The actors are the room's enemies and their projectiles.
@@ -168,7 +168,7 @@ Cells: shaken, still.
 | --- | --- | --- |
 | `Diagonal` | moved | moved |
 | `Sideways` | moved | 0 |
-| `UpAndDown` | 0 | moved |
+| `Vertical` | 0 | moved |
 
 Cells: moved, 0.
 

@@ -428,7 +428,7 @@ const fn script_stage(function: u16) -> Option<IntroStage> {
         0xa639 => Some(IntroStage::SecondTuneLoads),
         0xa64c => Some(IntroStage::SecondTune),
         0xa663 => Some(IntroStage::OpeningDarkens),
-        0xa66f => Some(IntroStage::PageOneMadeReady),
+        0xa66f => Some(IntroStage::PageOneReady),
         0xa82b => Some(IntroStage::PageOneLoads),
         0xa84a => Some(IntroStage::PageOneBrightens),
         0xaeb8 => Some(IntroStage::PageOneWaits),
@@ -1784,9 +1784,9 @@ fn flashback_events(
             IntroEvent::Layout(SplitBlend),
             IntroEvent::TextUpdates(TextTiles::Resumed),
         ]),
-        (OutOfFight, OutOfFight, 1) => Vec::from([IntroEvent::Flashback(
-            FlashbackRequest::HideFightSamusAndShots,
-        )]),
+        (OutOfFight, OutOfFight, 1) => {
+            Vec::from([IntroEvent::Flashback(FlashbackRequest::HideFightActors)])
+        }
         (OutOfFight, Text, _) => Vec::from([IntroEvent::Layout(PlainText)]),
         _ => Vec::new(),
     }

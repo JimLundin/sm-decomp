@@ -81,7 +81,7 @@ impl IntroState {
 
     pub(crate) fn opening_darkens(&mut self) {
         if self.light_fades(SLOW_DARKENS) == Progress::Done {
-            self.stage = IntroStage::PageOneMadeReady;
+            self.stage = IntroStage::PageOneReady;
         }
     }
 

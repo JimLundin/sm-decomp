@@ -1240,7 +1240,7 @@ fn release_refuses_when_the_selected_wall_jump_clip_is_missing() {
             crossing_sound(&[SHAFT], NO_SERVICE)
         ),
         Err(RoomSoundRefusal::SpinRestart(
-            PassageSpinRefusal::UnavailableWallJumpSections
+            PassageSpinRefusal::WallJumpsMissing
         ))
     );
 }

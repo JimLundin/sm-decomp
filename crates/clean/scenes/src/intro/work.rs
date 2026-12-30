@@ -565,7 +565,7 @@ impl RoomMove {
                 room: IntroRoom::Fight,
                 transition: RoomTransition::Install,
             }),
-            IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots) => Some(Self {
+            IntroEvent::Flashback(FlashbackRequest::HideFightActors) => Some(Self {
                 room: IntroRoom::Fight,
                 transition: RoomTransition::FinalTurn,
             }),
@@ -591,7 +591,7 @@ impl RoomMove {
 #[must_use]
 pub fn return_dissolve(requests: &[FlashbackRequest]) -> crate::flashback::ReturnDissolve {
     use crate::flashback::ReturnDissolve;
-    if requests.contains(&FlashbackRequest::HideFightSamusAndShots) {
+    if requests.contains(&FlashbackRequest::HideFightActors) {
         ReturnDissolve::ReachesZero
     } else {
         ReturnDissolve::Continuing

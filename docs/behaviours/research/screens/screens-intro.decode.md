@@ -320,11 +320,11 @@ Both faults first fail at D1.
 
 | Spec | RAM | Notes |
 | --- | --- | --- |
-| the stage | `1F51`: `$A395` Begins, `$A5A7` OpeningLoads, `$A5BD` OpeningBrightens, `$A5F8` OpeningPause, `$A613` FirstTune, `$A639` SecondTuneLoads, `$A64C` SecondTune, `$A663` OpeningDarkens, `$A66F` PageOneMadeReady, `$A82B` PageOneLoads, `$A84A` PageOneBrightens, `$A391` Text (page 1), `$AEB8` PageOneWaits; `$B2D2` ToScene, `$A391` Scene or Text, `$B392` ToPageFive, `$B458` ToText, `$B1DA` WaitingForPress, `$A390` Text (page 6), `$B72F` FadingOut, `$BCA0` Done (the flight's start) | game state 1Eh throughout |
+| the stage | `1F51`: `$A395` Begins, `$A5A7` OpeningLoads, `$A5BD` OpeningBrightens, `$A5F8` OpeningPause, `$A613` FirstTune, `$A639` SecondTuneLoads, `$A64C` SecondTune, `$A663` OpeningDarkens, `$A66F` PageOneReady, `$A82B` PageOneLoads, `$A84A` PageOneBrightens, `$A391` Text (page 1), `$AEB8` PageOneWaits; `$B2D2` ToScene, `$A391` Scene or Text, `$B392` ToPageFive, `$B458` ToText, `$B1DA` WaitingForPress, `$A390` Text (page 6), `$B72F` FadingOut, `$BCA0` Done (the flight's start) | game state 1Eh throughout |
 | the colours | levels `7E2400`/`2600`/`2800`, steps `7E2A00`/`2C00`/`2E00`, 256 words each; shown `7EC000` (and `7E2000`) | |
 | the stage's wait | `1A49` in `OpeningPause`, `FirstTune` and `SecondTune` | the same word as the dissolve's count |
 | a track waits (input) | music queue timers `0629..0637`, any non-zero | U1's reply, borrowed |
-| the dissolve's count | `1A49` in `ToScene` and from `PageOneMadeReady` on, `1A4B` in `ToText` | `$B3E6` sets `1A49` = 7Fh and the press `1A4B` = 7Fh, neither read in the row; not State in the spec |
+| the dissolve's count | `1A49` in `ToScene` and from `PageOneReady` on, `1A4B` in `ToText` | `$B3E6` sets `1A49` = 7Fh and the press `1A4B` = 7Fh, neither read in the row; not State in the spec |
 | the picture's height | `1997` | |
 | the baby | sprite object slot 14: Y `1AB9`, list `1B39`, timer `1B79`, loop count `1B99` | X 70h |
 | the page, the eyes | BG object slots 0 and 1: list `19D1`/`19D3`, timers `19E1`/`19E3` | |

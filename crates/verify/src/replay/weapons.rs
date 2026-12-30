@@ -175,7 +175,7 @@ fn update_input(
 ) -> Result<projectiles::UpdateInput, Outcome> {
     let pending = word(wram, 0x0b5e)?;
     Ok(projectiles::UpdateInput {
-        mode: types::weapons::UpdateMode::CannonAndShots,
+        mode: types::weapons::UpdateMode::WithCannon,
         clock: match word(wram, 0x0a78)? {
             0 => projectiles::CannonClock::Running,
             _ => projectiles::CannonClock::Stopped,

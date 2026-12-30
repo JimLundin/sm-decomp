@@ -252,7 +252,7 @@ body), so a script never loops:
 
 | Instruction | Step |
 | --- | --- |
-| `$8C7C`, `$8C10`, `$8C46` (queue sound, library 2, at most 1, 6, 3 queued), and the other libraries' | `Sound`: the sound by its library and number (`BlockCrumbles` 2:0Ah, "block crumbled"; `BlockBreaksOnContact` 2:06h, "block destroyed by contact damage"), the queue limit |
+| `$8C7C`, `$8C10`, `$8C46` (queue sound, library 2, at most 1, 6, 3 queued), and the other libraries' | `Sound`: the sound by its library and number (`BlockCrumbles` 2:0Ah, "block crumbled"; `BlockBreaks` 2:06h, "block destroyed by contact damage"), the queue limit |
 | a word below 8000h, then a draw instruction pointer | `Show`: the word is the frames; the draw instruction is the pattern |
 | `$8B17`, `$8B05` (draw PLM block: the respawn block written back and drawn) | `Regrow` |
 | `$86BC` (delete) | `End` |

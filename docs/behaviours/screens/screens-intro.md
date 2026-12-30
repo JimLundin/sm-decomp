@@ -96,7 +96,7 @@ its results to the next cut under the timing companion.
 
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
-| the intro's stage | `IntroStage`: the opening's `Begins`, `OpeningLoads`, `OpeningBrightens`, `OpeningPause`, `FirstTune`, `SecondTuneLoads`, `SecondTune` or `OpeningDarkens`; page 1's `PageOneMadeReady`, `PageOneLoads`, `PageOneBrightens` or `PageOneWaits`; `IntoFight`, `Fight`, `PageTwoPending`, `OutOfFight` or `PageTwoWaits`; `IntoDiscovery`, `Discovery`, `PageThreePending`, `OutOfDiscovery`, `PageThreeWaits`, `IntoDelivery`, `Delivery`, `PageFourPending`, `OutOfDelivery` or `PageFourWaits`; `ToScene`, `Scene`, `ToPageFive` (the baby has signalled page 5), `ToText`, `Text`, `WaitingForPress`, `FadingOut` or `Done` | what the screen shows | every entry |
+| the intro's stage | `IntroStage`: the opening's `Begins`, `OpeningLoads`, `OpeningBrightens`, `OpeningPause`, `FirstTune`, `SecondTuneLoads`, `SecondTune` or `OpeningDarkens`; page 1's `PageOneReady`, `PageOneLoads`, `PageOneBrightens` or `PageOneWaits`; `IntoFight`, `Fight`, `PageTwoPending`, `OutOfFight` or `PageTwoWaits`; `IntoDiscovery`, `Discovery`, `PageThreePending`, `OutOfDiscovery`, `PageThreeWaits`, `IntoDelivery`, `Delivery`, `PageFourPending`, `OutOfDelivery` or `PageFourWaits`; `ToScene`, `Scene`, `ToPageFive` (the baby has signalled page 5), `ToText`, `Text`, `WaitingForPress`, `FadingOut` or `Done` | what the screen shows | every entry |
 | the stage's wait | frames, 0 to 32,768; 65,535 only after a hold that ran out from 0, in a stage that does not read it | how long the opening holds each part | `OpeningUnfolds` |
 | the colours | 256 colours, each three channel levels in 256ths, 16-bit | the picture's colours | `PicturesDissolve`, `BattleDissolves`; output (the colours shown) |
 | the colours' steps | 256 colours, each three steps in 256ths: a colour's full level × 8, so 32 steps make it full | how fast each colour fades | `PicturesDissolve`, `BattleDissolves` |
@@ -145,7 +145,7 @@ and its `after` reads them back.
 | the music's requests | `sound::MusicRequest`s, in order: `Silence`; `Set(opening_first)`, `Set(opening_second)` or `Set(intro_pages)`; `Track(captivity)`, `Track(galaxy_at_peace)` or `Track(pages_theme)`; each with delay `Usual` unless it names `After(14)` | the music request |
 | the equipment lent | `player::intro_entry::state::EquipmentChange` as the intro begins, her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
 | the equipment returned | `player::intro_entry::state::EquipmentChange` as the intro ends, her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |
-| the flashback request | `StartZebesFight` or `HideFightSamusAndShots`, events. Production applies the start before room play and the hide after room play, before drawing | production and the fight owners |
+| the flashback request | `StartZebesFight` or `HideFightActors`, events. Production applies the start before room play and the hide after room play, before drawing | production and the fight owners |
 | the discovery request | `StartDiscovery` or `FinishDiscovery`, events. Discovery applies start before room play and finish after the final room turn | production and the discovery encounter |
 | the picture selected | `Discovery`, `Delivery` or `Examination`, event | production and the renderer |
 | the picture's scroll | x and y in px, every frame | E4 |
@@ -413,7 +413,7 @@ and its `after` reads them back.
 - `SecondTune`, the wait `w` 1 or 0 → the stage `OpeningDarkens`, the wait `w − 1` (0 from 1,
   65,535 from 0), the fade's count 2
   [R-darken-begins]
-- `OpeningDarkens`, the fade done → the stage `PageOneMadeReady` [R-darken-last,
+- `OpeningDarkens`, the fade done → the stage `PageOneReady` [R-darken-last,
   C-darken-at-zero]
 - While a track waits, the opening's loading stages change nothing (R-opening-loads,
   C-second-loading).
@@ -430,7 +430,7 @@ and its `after` reads them back.
 - params: the picture's height 8; the dissolve's count 127, which the next part's dissolve
   starts from.
 - switch: Fixed.
-- `PageOneMadeReady` → the stage `PageOneLoads`; the text cleared; no page; the dissolve's count 127; the
+- `PageOneReady` → the stage `PageOneLoads`; the text cleared; no page; the dissolve's count 127; the
   picture's height 8; the eyes on their blinking script from its start; the caret at its home on
   its steady script; `Silence` and `Set(intro_pages)` asked, each `Usual`, then
   `Track(pages_theme)`, `After(14)` [R-page1-ready]
@@ -481,7 +481,7 @@ and its `after` reads them back.
 - `IntoFight`, the dissolve steps from count 0 → `Fight`; clear the text, choose the plain
   fight picture and begin the fight's flashing lights [R-battle-full, C-battle-full-palette]
 - `OutOfFight`, the dissolve steps from count 1 → hide Samus and her shots and emit
-  `HideFightSamusAndShots`. Mother Brain disappears on this frame too [R-battle-hide]
+  `HideFightActors`. Mother Brain disappears on this frame too [R-battle-hide]
 - `OutOfFight`, the dissolve steps from count 0 → `Text`; choose the plain text picture.
   Page 2 keeps typing [R-battle-text, C-battle-text-palette]
 - At count 0, publish the last colour step before choosing either plain picture.

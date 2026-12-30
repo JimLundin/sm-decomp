@@ -44,7 +44,7 @@ pub enum PassageSpinOpportunity {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum PassageSpinRefusal {
-    UnavailableWallJumpSections,
+    WallJumpsMissing,
 }
 
 pub fn passage_spin_restart(
@@ -71,7 +71,7 @@ pub fn passage_spin_restart(
 }
 
 fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {
-    let refusal = PassageSpinRefusal::UnavailableWallJumpSections;
+    let refusal = PassageSpinRefusal::WallJumpsMissing;
     let selected = clip.ok_or(refusal)?;
     let branch = wall_jump_sections(selected).ok_or(refusal)?;
     let step = progress.step();

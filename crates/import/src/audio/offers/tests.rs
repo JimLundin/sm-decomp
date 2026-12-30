@@ -6,11 +6,11 @@ use crate::audio;
 use data::assets::audio::{
     CueAllowance::{Fifteen, Nine, One, Six, Three},
     CueId::{
-        BackgroundSilence, Beam, BeamImpact, BlockBreaksOnContact, BlockCrumbles, Boosting,
-        CeresBabyCry, ContactSilence, DiscoveryCry, DiscoveryHatch, Door, FileChosen, Footstep,
-        HardLand, Hurt, IntroClick, ItemSwitchClick, Land, LowEnergyWarning, MenuCursor,
-        MenuSelected, PlainSpin, RidleyGetaway, RidleyRoar, SamusSilence, ScrewAttack,
-        ScrewAttackEnded, ShaftExplosion, SpaceJump, SpinEnded, TailSwish, WarningStroke,
+        BackgroundSilence, Beam, BeamImpact, BlockBreaks, BlockCrumbles, Boosting, CeresBabyCry,
+        ContactSilence, DiscoveryCry, DiscoveryHatch, Door, FileChosen, Footstep, HardLand, Hurt,
+        IntroClick, ItemSwitchClick, Land, LowEnergyWarning, MenuCursor, MenuSelected, PlainSpin,
+        RidleyGetaway, RidleyRoar, SamusSilence, ScrewAttack, ScrewAttackEnded, ShaftExplosion,
+        SpaceJump, SpinEnded, TailSwish, WarningStroke,
     },
     EffectOccasion::{
         Blackout, BombBlock, HurtSpinRestart, PassageSpinRestart, ShutterOpening,
@@ -36,7 +36,7 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
             EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
             EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
             EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
-            EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
+            EffectBankRow::new(BlockBreaks, Ambient, BombBlock, Three),
             EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
             EffectBankRow::new(Door, Contact, ShutterOpening, One),
         ])
@@ -84,7 +84,7 @@ const USUAL_EXPECTATIONS: [UsualExpectation; 7] = [
     UsualExpectation {
         queue: Ambient,
         allowance: One,
-        cues: &[BlockCrumbles, BlockBreaksOnContact],
+        cues: &[BlockCrumbles, BlockBreaks],
     },
     UsualExpectation {
         queue: Ambient,
@@ -141,7 +141,7 @@ fn usual_rows() -> Vec<EffectBankRow> {
 #[test]
 fn native_cue_codes_are_scoped_to_their_queue() {
     assert_eq!(cue_for_native(Contact, 0x06), Some(Footstep));
-    assert_eq!(cue_for_native(Ambient, 0x06), Some(BlockBreaksOnContact));
+    assert_eq!(cue_for_native(Ambient, 0x06), Some(BlockBreaks));
     assert_eq!(cue_for_native(Action, 0x06), None);
     assert_eq!(cue_for_native(Action, 0x0b), Some(Beam));
     assert_eq!(cue_for_native(Ambient, 0x0b), Some(DiscoveryHatch));
@@ -264,9 +264,9 @@ fn scene_and_block_import_use_the_same_named_occasions() {
     let blocks = Reader::new(rom, "block script");
     for (at, opcode, cue, occasion) in [
         (0xc9f9, 0x8c7c, BlockCrumbles, Usual),
-        (0xc951, 0x8c7c, BlockBreaksOnContact, Usual),
+        (0xc951, 0x8c7c, BlockBreaks, Usual),
         (0xcc3c, 0x8c46, BlockCrumbles, BombBlock),
-        (0xcc35, 0x8c46, BlockBreaksOnContact, BombBlock),
+        (0xcc35, 0x8c46, BlockBreaks, BombBlock),
         (0xcb71, 0x8c10, BlockCrumbles, SuperMissileBlock),
     ] {
         let place = RomAddress::new(0x84, at);

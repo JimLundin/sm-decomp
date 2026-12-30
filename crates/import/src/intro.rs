@@ -633,7 +633,7 @@ impl ScriptControl {
             PAGE_THREE_ENDS => Ok(DecodedStep::signal(Signal::WaitForDelivery)),
             PAGE_FOUR_ENDS => Ok(DecodedStep::signal(Signal::WaitForExamination)),
             PAGE_TWO_ENDS => Ok(DecodedStep::signal(Signal::WaitForDiscovery)),
-            PAGE_ONE_ENDS => Ok(DecodedStep::signal(Signal::WaitForPressThenFight)),
+            PAGE_ONE_ENDS => Ok(DecodedStep::signal(Signal::PressThenFight)),
             CARET_TO_BLINK => Ok(DecodedStep::signal(Signal::CaretBlinks)),
             WAIT_FOR_PRESS => Ok(DecodedStep::signal(Signal::WaitForPress)),
             FINISH => Ok(DecodedStep::signal(Signal::Finish)),

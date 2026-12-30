@@ -83,7 +83,7 @@ impl IntroState {
                 self.return_cued(IntroStage::Delivery, IntroStage::PageFourPending, report);
             }
             (Signal::WaitForPress, _) => self.page_waits(IntroStage::WaitingForPress),
-            (Signal::WaitForPressThenFight, _) => self.page_waits(IntroStage::PageOneWaits),
+            (Signal::PressThenFight, _) => self.page_waits(IntroStage::PageOneWaits),
             (Signal::WaitForDiscovery, _) => self.page_waits(IntroStage::PageTwoWaits),
             (Signal::WaitForDelivery, _) => self.page_waits(IntroStage::PageThreeWaits),
             (Signal::WaitForExamination, _) => self.page_waits(IntroStage::PageFourWaits),

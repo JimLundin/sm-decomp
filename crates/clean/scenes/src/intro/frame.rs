@@ -278,7 +278,7 @@ impl FrameAwaitingReply<'_> {
             (IntroStage::SecondTuneLoads, _) => self.state.second_tune_loads(music),
             (IntroStage::SecondTune, _) => self.state.second_tune(),
             (IntroStage::OpeningDarkens, _) => self.state.opening_darkens(),
-            (IntroStage::PageOneMadeReady, _) => self
+            (IntroStage::PageOneReady, _) => self
                 .state
                 .prepare_first_page(self.script.content, &mut self.report),
             (IntroStage::PageOneLoads, _) => self.state.page_one_loads(music),

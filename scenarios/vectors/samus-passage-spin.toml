@@ -155,6 +155,6 @@ sprite = "ScrewAttack"
 step = 8
 hold = 2
 equipped = "ScrewAttack"
-refusal = "UnavailableWallJumpSections"
+refusal = "WallJumpsMissing"
 [vector.rules]
 branch = { plain = 3, space_jump = 11, screw_attack = 6 }

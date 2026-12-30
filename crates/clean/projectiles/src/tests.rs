@@ -809,7 +809,7 @@ fn offsets(
 const AIMED_RIGHT: MuzzleAim = MuzzleAim::Aimed(FiringDirection::Right);
 const AIMED_LEFT: MuzzleAim = MuzzleAim::Aimed(FiringDirection::Left);
 const LAUNCHED_MISSILE: ShotKind = ShotKind::Missile(MissileLaunch::Launched);
-const FULL_UPDATE: CinematicMode = CinematicMode::Update(UpdateMode::CannonAndShots);
+const FULL_UPDATE: CinematicMode = CinematicMode::Update(UpdateMode::WithCannon);
 fn cannon(r: &CannonRecord) -> CannonInput {
     let current = r.aim.unwrap_or(AIMED_RIGHT);
     let previous_muzzle = r.previous.unwrap_or(MuzzleAim::Forbidden);
@@ -2031,7 +2031,7 @@ fn new_press_input() -> UpdateInput {
             new_press: Some(ShootPress::New),
             ..IntroInputRecord::default()
         },
-        UpdateMode::CannonAndShots,
+        UpdateMode::WithCannon,
     )
 }
 fn spaced_by_one() -> State {
@@ -2107,7 +2107,7 @@ fn contact_value(visit: &ContactVisit) -> ContactRecord {
 }
 fn input(r: &InputRecord) -> UpdateInput {
     UpdateInput {
-        mode: r.mode.unwrap_or(UpdateMode::CannonAndShots),
+        mode: r.mode.unwrap_or(UpdateMode::WithCannon),
         clock: r.clock.unwrap_or(CannonClock::Running),
         cannon: cannon(&r.cannon),
         inheritance: inheritance(&r.inheritance),
@@ -2158,7 +2158,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     let mut state = seeded_state(r)?;
     update_spacing(
         &mut state.cooldown,
-        UpdateMode::CannonAndShots,
+        UpdateMode::WithCannon,
         CannonClock::Running,
     );
     let mut events = Vec::new();
@@ -2871,7 +2871,7 @@ fn lock_flight(fight: &mut LockFight) -> Result<(), String> {
     const LOCK_X: u16 = 20;
     const FLIGHT_X: [u16; 3] = [18, 17, 15];
     const PUFF_AT: [u16; 2] = [15, 28];
-    let released = fight.turn(UpdateMode::CannonAndShots);
+    let released = fight.turn(UpdateMode::WithCannon);
     assert_eq!(
         released.events,
         [Event::MissileDebit, Event::Protection(MISSILE_PROTECTION)]
@@ -2970,7 +2970,7 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
             new_press: Some(ShootPress::New),
             ..IntroInputRecord::default()
         },
-        UpdateMode::CannonAndShots,
+        UpdateMode::WithCannon,
     );
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     check_beam_offers(&input, &content);
@@ -3441,29 +3441,17 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
 #[test]
 fn cooldown_readiness_uses_the_low_byte_after_signed_run_down() {
     let mut cooldown = ShotCooldown(u16::from(u8::MAX) + 2);
-    update_spacing(
-        &mut cooldown,
-        UpdateMode::CannonAndShots,
-        CannonClock::Running,
-    );
+    update_spacing(&mut cooldown, UpdateMode::WithCannon, CannonClock::Running);
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX) + 1));
     assert_eq!(
         Some(cooldown).filter(|kept| kept.is_ready()),
         Some(cooldown)
     );
-    update_spacing(
-        &mut cooldown,
-        UpdateMode::CannonAndShots,
-        CannonClock::Running,
-    );
+    update_spacing(&mut cooldown, UpdateMode::WithCannon, CannonClock::Running);
     assert_eq!(cooldown, ShotCooldown(u16::from(u8::MAX)));
     assert_eq!(Some(cooldown).filter(|kept| kept.is_ready()), None);
     let mut wrapped = ShotCooldown(u16::MAX);
-    update_spacing(
-        &mut wrapped,
-        UpdateMode::CannonAndShots,
-        CannonClock::Running,
-    );
+    update_spacing(&mut wrapped, UpdateMode::WithCannon, CannonClock::Running);
     assert_eq!(wrapped, ShotCooldown(0));
     assert_eq!(Some(wrapped).filter(|kept| kept.is_ready()), Some(wrapped));
 }
@@ -3485,13 +3473,13 @@ struct CountdownCase {
 }
 const COUNTDOWN_CASES: [CountdownCase; 4] = [
     CountdownCase {
-        mode: UpdateMode::CannonAndShots,
+        mode: UpdateMode::WithCannon,
         clock: CannonClock::Running,
         expected_cooldown: ShotCooldown(0),
         expected_timer: WrappingTimer(u16::MAX),
     },
     CountdownCase {
-        mode: UpdateMode::CannonAndShots,
+        mode: UpdateMode::WithCannon,
         clock: CannonClock::Stopped,
         expected_cooldown: ShotCooldown(FROZEN_HOLD),
         expected_timer: WrappingTimer(0),
@@ -3811,7 +3799,7 @@ fn cinematic_turn(
 
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut state = intro_state(&r.state, &content.missile)?;
-    let input = intro_input(&r.input, UpdateMode::CannonAndShots);
+    let input = intro_input(&r.input, UpdateMode::WithCannon);
     let mut world = ScriptedWorld {
         point_response: r.point_response.unwrap_or(ContactResponse::Passes),
         ..ScriptedWorld::default()

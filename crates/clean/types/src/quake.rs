@@ -31,7 +31,7 @@ impl QuakeSize {
 pub enum QuakeDirection {
     Diagonal,
     Sideways,
-    UpAndDown,
+    Vertical,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

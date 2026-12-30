@@ -760,7 +760,7 @@ const fn opening_number(cue: CueId) -> Option<u8> {
         | CueId::RidleyGetaway
         | CueId::WarningStroke
         | CueId::BlockCrumbles
-        | CueId::BlockBreaksOnContact => None,
+        | CueId::BlockBreaks => None,
     }
 }
 
