@@ -345,29 +345,48 @@ fn stand_in_refusal(
 ) -> Option<ScrollUnsupported> {
     let mut count = origin;
     loop {
-        let visit = visited.get_mut(count)?;
-        if visit.as_ref() == Some(&origin) {
-            return Some(ScrollUnsupported::StandInCycle(cells.cell_at(count)?));
+        match stand_in_step(cells, origin, visited, count) {
+            Some(StandInStep::Continue(next)) => count = next,
+            Some(StandInStep::Refused(refusal)) => break Some(refusal),
+            None => break None,
         }
-        if visit.is_some() {
-            return None;
-        }
-        *visit = Some(origin);
-        let tile = cells.cells().get(count)?;
-        let CellKind::StandIn(way) = tile.kind else {
-            return None;
-        };
-        let target = match cells.stands_for(count, way, &tile.mark) {
-            Some(target) => target,
-            None if matches!(tile.mark, Mark::Reach(reach) if reach != 0) => {
-                return Some(ScrollUnsupported::StandInOutside(cells.cell_at(count)?));
+    }
+}
+
+enum StandInStep {
+    Continue(usize),
+    Refused(ScrollUnsupported),
+}
+
+fn stand_in_step(
+    cells: &RoomCells,
+    origin: usize,
+    visited: &mut [Option<usize>],
+    count: usize,
+) -> Option<StandInStep> {
+    let visit = visited.get_mut(count)?;
+    match *visit {
+        Some(seen) if seen == origin => Some(StandInStep::Refused(
+            ScrollUnsupported::StandInCycle(cells.cell_at(count)?),
+        )),
+        Some(_) => None,
+        None => {
+            *visit = Some(origin);
+            let tile = cells.cells().get(count)?;
+            let CellKind::StandIn(way) = tile.kind else {
+                return None;
+            };
+            match cells.stands_for(count, way, &tile.mark) {
+                Some(target) if target.y >= ROWS_COUNTED => {
+                    Some(StandInStep::Refused(ScrollUnsupported::StandIn(target)))
+                }
+                Some(target) => cells.count_of(target).map(StandInStep::Continue),
+                None if matches!(tile.mark, Mark::Reach(reach) if reach != 0) => Some(
+                    StandInStep::Refused(ScrollUnsupported::StandInOutside(cells.cell_at(count)?)),
+                ),
+                None => None,
             }
-            None => return None,
-        };
-        if target.y >= ROWS_COUNTED {
-            return Some(ScrollUnsupported::StandIn(target));
         }
-        count = cells.count_of(target)?;
     }
 }
 
