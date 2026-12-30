@@ -484,7 +484,7 @@ fn every_rooms_conditions_name_only_known_events() {
         events,
         BTreeSet::from([
             Event::PlanetAwake,
-            Event::MotherBrainTankBroken,
+            Event::BrainTankBroken,
             Event::GlassTunnelBroken,
             Event::ShaktoolPath,
             Event::TimeBombSet,

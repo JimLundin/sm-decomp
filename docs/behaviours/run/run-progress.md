@@ -108,7 +108,7 @@ including fractional and pending-loss effects, requires Health's pickup proof.
 - `LavaQuakeOutrun`: she outran the rising lava in Norfair's speed booster hall.
 - `MetroidRoom1Empty`, `MetroidRoom2Empty`, `MetroidRoom3Empty`, `MetroidRoom4Empty`: that one of
   Tourian's four metroid rooms, in the order she meets them, is cleared.
-- `MotherBrainTankBroken`: the glass of Mother Brain's tank is broken.
+- `BrainTankBroken`: the glass of Mother Brain's tank is broken.
 - `PlanetAwake`: the planet is awake: Crateria's creatures and its rain are out.
 - `ShaktoolPath`: Shaktool has dug its path through Maridia's sand.
 - `TimeBombSet`: the planet's self-destruct is running (the escape).

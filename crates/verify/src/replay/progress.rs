@@ -24,7 +24,7 @@ const EVENTS: &[EventBit] = &[
     },
     EventBit {
         index: 2,
-        event: Event::MotherBrainTankBroken,
+        event: Event::BrainTankBroken,
         label: "MotherBrainTankBroken",
     },
     EventBit {

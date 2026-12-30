@@ -163,7 +163,7 @@ pub const EVENTS: [EventFlag; 18] = [
     },
     EventFlag {
         bit: 0x02,
-        event: Event::MotherBrainTankBroken,
+        event: Event::BrainTankBroken,
     },
     EventFlag {
         bit: 0x06,
