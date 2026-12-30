@@ -716,12 +716,10 @@ struct ComparedTurn {
     handoff: Option<Blank>,
 }
 
-type ComparedCheck<'check> = dyn FnMut(&Run, u64, Vec<Observation>) -> Result<(), Outcome> + 'check;
-
 enum CutCheck<'check> {
     None,
     Battery(Box<seed::Battery>),
-    Compared(&'check mut ComparedCheck<'check>),
+    Compared(&'check mut dyn FnMut(&Run, u64, Vec<Observation>) -> Result<(), Outcome>),
 }
 
 impl CutCheck<'_> {
