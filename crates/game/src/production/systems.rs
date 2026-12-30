@@ -1172,46 +1172,12 @@ impl FrameWork<'_> {
         })
     }
     fn scene(&mut self, input: SceneFrame<'_>) -> Result<SceneOutputs, ProductionFault> {
-        let rules = self.rules;
         match (self.world.mode.as_mut(), self.content.scene.as_ref(), input) {
             (
-                Some(ModeState::Intro(IntroState::Rooms(state))),
+                Some(ModeState::Intro(IntroState::Rooms(_))),
                 Some(SceneContent::IntroRooms(rooms)),
                 SceneFrame::IntroRooms(intro_input),
-            ) => {
-                let missing = ProductionFault::WrongScope;
-                let movement = self.world.movement.ok_or(missing)?;
-                let movement_content = self.content.movement.as_deref().ok_or(missing)?;
-                let appearance = self.world.appearance.ok_or(missing)?;
-                let appearance_content = self.appearance.take().ok_or(missing)?;
-                let figure = self.world.figure.ok_or(missing)?;
-                let advanced = state
-                    .advance(
-                        intro_rooms::SamusParts {
-                            movement,
-                            appearance,
-                            figure,
-                        },
-                        intro_input,
-                        intro_rooms::RoomMotion {
-                            content: rooms,
-                            motion: intro_rooms::Motion {
-                                movement: movement_content,
-                                appearance: appearance_content,
-                                movement_rules: &rules.movement,
-                                appearance_rules: &rules.appearance,
-                                items: intro_input.items,
-                                sounds_waiting: intro_input.sounds_waiting,
-                                charge: intro_input.charge,
-                                hurt: intro_input.hurt,
-                            },
-                        },
-                    )
-                    .map_err(Unsupported::IntroRooms)
-                    .map_err(ProductionFault::Unsupported)?;
-                self.world.hold_samus(advanced.samus);
-                Ok(SceneOutputs::IntroRooms(advanced.turn.map(Box::new)))
-            }
+            ) => self.intro_rooms_scene(rooms, intro_input),
             (
                 Some(ModeState::Intro(IntroState::Playback(phase))),
                 Some(SceneContent::Playback(content)),
@@ -1226,7 +1192,7 @@ impl FrameWork<'_> {
             ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
                 state,
                 art,
-                rules.flashback,
+                self.rules.flashback,
                 cut,
             )))),
             (
@@ -1242,7 +1208,7 @@ impl FrameWork<'_> {
                 .advance(
                     intro::Script {
                         content,
-                        rules: rules.intro,
+                        rules: self.rules.intro,
                         bank,
                     },
                     cut,
@@ -1258,14 +1224,57 @@ impl FrameWork<'_> {
                     clock: self.world.frame_clock.as_mut(),
                     content,
                 },
-                rules,
+                self.rules,
                 frame,
             )
             .map(SceneOutputs::Escape),
             (_, content, scene_input) => {
-                advance_video_mode(self.world, content, rules, scene_input)
+                advance_video_mode(self.world, content, self.rules, scene_input)
             }
         }
+    }
+
+    fn intro_rooms_scene(
+        &mut self,
+        rooms: &intro_rooms::Content,
+        intro_input: intro_rooms::Opportunity,
+    ) -> Result<SceneOutputs, ProductionFault> {
+        let rules = self.rules;
+        let Some(ModeState::Intro(IntroState::Rooms(state))) = self.world.mode.as_mut() else {
+            return Err(ProductionFault::WrongScope);
+        };
+        let missing = ProductionFault::WrongScope;
+        let movement = self.world.movement.ok_or(missing)?;
+        let movement_content = self.content.movement.as_deref().ok_or(missing)?;
+        let appearance = self.world.appearance.ok_or(missing)?;
+        let appearance_content = self.appearance.take().ok_or(missing)?;
+        let figure = self.world.figure.ok_or(missing)?;
+        let advanced = state
+            .advance(
+                intro_rooms::SamusParts {
+                    movement,
+                    appearance,
+                    figure,
+                },
+                intro_input,
+                intro_rooms::RoomMotion {
+                    content: rooms,
+                    motion: intro_rooms::Motion {
+                        movement: movement_content,
+                        appearance: appearance_content,
+                        movement_rules: &rules.movement,
+                        appearance_rules: &rules.appearance,
+                        items: intro_input.items,
+                        sounds_waiting: intro_input.sounds_waiting,
+                        charge: intro_input.charge,
+                        hurt: intro_input.hurt,
+                    },
+                },
+            )
+            .map_err(Unsupported::IntroRooms)
+            .map_err(ProductionFault::Unsupported)?;
+        self.world.hold_samus(advanced.samus);
+        Ok(SceneOutputs::IntroRooms(advanced.turn.map(Box::new)))
     }
 
     fn shot_outputs(
