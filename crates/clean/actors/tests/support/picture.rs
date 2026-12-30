@@ -499,14 +499,16 @@ fn body_parts(vector: &PictureVector, names: &[&str], look: RidleyLook) -> Vec<B
         .find(|&(&name, _)| ridley_look(name) == look)
         .into_iter()
         .flat_map(|(_, parts)| parts)
-        .map(|row| {
-            let [x, y] = row.offset;
-            BodyPart {
-                offset: Pair { x, y },
-                figure: sprite_figure(&row.pieces, names),
-            }
-        })
+        .map(|row| body_part(row, names))
         .collect()
+}
+
+fn body_part(row: &PartRow, names: &[&str]) -> BodyPart {
+    let [x, y] = row.offset;
+    BodyPart {
+        offset: Pair { x, y },
+        figure: sprite_figure(&row.pieces, names),
+    }
 }
 
 impl PictureVector {
