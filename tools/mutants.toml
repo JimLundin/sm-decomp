@@ -1568,8 +1568,8 @@ file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let room_motion = owners
             .room
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -1579,8 +1579,8 @@ after = '''        let mut discarded_actor = owners.room.clone();
         let target = if owners.room.is_pending() { &mut *owners.room } else { &mut discarded_actor };
         let room_motion = target
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -1702,11 +1702,11 @@ before = '''        let control = owners
             owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
             }),
-            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
             _ => Err(Fault::IntroControls),
         }?;
         let mode = control.weapons;
@@ -1725,8 +1725,8 @@ before = '''        let control = owners
         let room_motion = owners
             .room
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -1749,11 +1749,11 @@ after = '''        let control = owners.room
             owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
             }),
-            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
             _ => Err(Fault::IntroControls),
         }?;
         let mode = control.weapons;
@@ -1770,8 +1770,8 @@ after = '''        let control = owners.room
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let room_motion = owners.room
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -1865,8 +1865,8 @@ file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let room_motion = owners
             .room
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -1880,8 +1880,8 @@ after = '''        let mut discarded_actor = owners.room.clone();
         };
         let room_motion = target
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },

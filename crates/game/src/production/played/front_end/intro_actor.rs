@@ -1,5 +1,5 @@
 use super::super::intro::Fault;
-use super::super::{flashback, intro_missiles, intro_rooms as rooms};
+use super::super::{flashback, intro_missiles, intro_rooms};
 use super::ActorsContent;
 use super::intro_cannon::{Cannon, RecordedFire, VIEW};
 use super::intro_discovery;
@@ -7,7 +7,7 @@ use crate::production::systems::intro_timing::motion;
 use core::num::Wrapping;
 
 pub(super) struct TurnOwners<'a> {
-    pub(super) room: &'a mut rooms::State<Box<projectiles::State>>,
+    pub(super) room: &'a mut intro_rooms::State<Box<projectiles::State>>,
     pub(super) entry: &'a mut IntroEntryState,
     pub(super) cannon: &'a mut Cannon,
     pub(super) entry_items: Set<types::Item>,
@@ -44,7 +44,7 @@ pub struct Actors {
     pub entry: IntroEntryState,
     pub owned: Gear,
     pub gear: Gear,
-    pub rooms: Option<rooms::State<Box<projectiles::State>>>,
+    pub rooms: Option<intro_rooms::State<Box<projectiles::State>>>,
     pub battle: Option<Battle>,
     pub discovery: Option<super::DiscoveryRoom>,
     cannon: Cannon,
@@ -124,11 +124,11 @@ impl Battle {
             owners.room.actor.turns.place_at_handoff(standing);
         }
         let pad = match (control.item_controls, turn.pad) {
-            (ItemControls::Ran, Some(pad)) => Ok(rooms::DemoPad {
+            (ItemControls::Ran, Some(pad)) => Ok(intro_rooms::DemoPad {
                 held: playback::buttons(pad.current.held),
                 pressed: playback::buttons(pad.current.pressed),
             }),
-            (ItemControls::Skipped, None) => Ok(rooms::DemoPad::default()),
+            (ItemControls::Skipped, None) => Ok(intro_rooms::DemoPad::default()),
             _ => Err(Fault::IntroControls),
         }?;
         let mode = control.weapons;
@@ -147,8 +147,8 @@ impl Battle {
         let room_motion = owners
             .room
             .actor_turn(
-                rooms::PadFrame { pad, parity },
-                rooms::RoomMotion {
+                intro_rooms::PadFrame { pad, parity },
+                intro_rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion,
                 },
@@ -292,8 +292,8 @@ impl Actors {
         );
         match (creation, &self.rooms) {
             (Some(created), None) => {
-                let actor = rooms::Actor::created(&created).map_err(Fault::IntroRoom)?;
-                self.rooms = Some(rooms::State::new(actor, None));
+                let actor = intro_rooms::Actor::created(&created).map_err(Fault::IntroRoom)?;
+                self.rooms = Some(intro_rooms::State::new(actor, None));
                 Ok(())
             }
             (None, Some(_)) => Ok(()),
@@ -310,7 +310,7 @@ impl Actors {
     ) -> Result<(), Fault> {
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
         room.start(
-            rooms::Start::Fight,
+            intro_rooms::Start::Fight,
             &content.room.rooms,
             &content.room.appearance,
         )
