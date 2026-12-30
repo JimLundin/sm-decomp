@@ -315,7 +315,7 @@ impl ContactStart {
 struct TurnOffer<'a, F> {
     start: ContactStart,
     doors: DoorRules<'a>,
-    address: F,
+    address: &'a mut F,
     status: TurnStatus,
     frame: ActorsFrame,
     free: FreeSlots,
