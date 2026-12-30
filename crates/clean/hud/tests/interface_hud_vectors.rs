@@ -472,8 +472,7 @@ mod shape {
         pub super_missiles: u16,
         #[serde(default)]
         pub power_bombs: u16,
-        #[serde(default)]
-        pub selection: ItemName,
+        pub selection: Option<ItemName>,
     }
 
     #[derive(Deserialize)]
@@ -572,9 +571,8 @@ mod shape {
         pub beyond: CellTable<PlaceIn<2, 32>, Look>,
     }
 
-    #[derive(Deserialize, Default, Clone, Copy)]
+    #[derive(Deserialize, Clone, Copy)]
     pub(crate) enum ItemName {
-        #[default]
         None,
         Missiles,
         SuperMissiles,
@@ -2219,7 +2217,7 @@ mod convert {
         Shown {
             energy: shown.energy,
             ammo: EnumMap::from_array([shown.missiles, shown.super_missiles, shown.power_bombs]),
-            highlighted: shown.selection.item(),
+            highlighted: shown.selection.unwrap_or(ItemName::None).item(),
         }
     }
 
