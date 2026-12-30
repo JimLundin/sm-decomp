@@ -186,7 +186,7 @@ impl PreparedInput {
         stock: Stock,
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
-        let mut world = NoTerrain;
+        let mut world = intro_missiles::NoTerrain;
         intro_missiles::prepare(
             projectiles::IntroFightTurn::new(
                 self.update.clone(),
@@ -205,7 +205,7 @@ impl PreparedInput {
         Launcher { actor, stock }: Launcher<'_>,
         content: &intro_missiles::Content,
     ) -> Result<intro_missiles::Prepared, Fault> {
-        let mut world = NoTerrain;
+        let mut world = intro_missiles::NoTerrain;
         let turn = projectiles::IntroFightTurn::new(
             self.update.clone(),
             content.weapons(),
@@ -221,27 +221,5 @@ impl PreparedInput {
         actor: &intro_rooms::Actor<Box<projectiles::State>>,
     ) -> projectiles::MissileSupply {
         intro_missiles::missile_supply(stock, actor.carry.selection, self.release)
-    }
-}
-
-#[derive(Clone, Copy)]
-struct NoTerrain;
-
-impl projectiles::World for NoTerrain {
-    type Refusal = Fault;
-
-    fn contact_cell(
-        &mut self,
-        _: &projectiles::Contact,
-        _: u16,
-    ) -> Result<projectiles::ContactResponse, Fault> {
-        Err(Fault::IntroShotContact)
-    }
-    fn contact_point(
-        &mut self,
-        _: projectiles::ShotSlot,
-        _: types::Pair<u16>,
-    ) -> Result<projectiles::ContactResponse, Fault> {
-        Err(Fault::IntroShotContact)
     }
 }
