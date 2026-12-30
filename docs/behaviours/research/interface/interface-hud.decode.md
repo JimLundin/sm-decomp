@@ -45,7 +45,7 @@ mm_bytes.py is the mini-map's update byte for byte (`$90:A91B`, `$90:AA43`, `$90
 4,000 random states at every column the window can start in (xcheck.py) it and the spec's cell
 rules (mm_cells.py) agree on every cell and every explored bit, and xcheck_vectors.py runs every
 vector with a mini-map (36 of them, the four `BossBlanksTheMap` ones aside) through it: 34 agree.
-The two that differ are spec §1.5's choices, C-mm-first-columns-row-1 and C-mm-her-cell-outside
+The two that differ are spec §1.5's choices, C-mm-first-columns-row-1 and C-mm-samus-cell-outside
 (§Findings, the map's outer edge); C-mm-last-row and C-mm-last-columns-row-30 agree only because
 mm_bytes.py pads the bitmap with zeroes. No record reaches the map's first or last two columns,
 so `FirstColumnsShift` and `LastColumnsShift` rest on that cross-check.

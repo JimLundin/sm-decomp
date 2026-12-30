@@ -7209,7 +7209,7 @@ explored = [[28, 30], [28, 31], [29, 30], [29, 31], [30, 30], [30, 31], [31, 30]
 [[vector]]
 # Her cell below the map (a room on row 31, her in its second
 # screen down): nothing is explored; the window's top row shows row 31, the rest blank
-id = "C-mm-her-cell-outside"
+id = "C-mm-samus-cell-outside"
 entries = ["Exploring", "MiniMapWindow"]
 step = "Frame"
 frame = 8
