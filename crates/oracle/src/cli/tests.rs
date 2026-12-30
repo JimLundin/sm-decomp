@@ -660,15 +660,15 @@ fn seed_report(style: SeedReport) -> Result<String, String> {
     use std::collections::VecDeque;
 
     let seed = room_seed(17, 0xadbe, 10);
-    let mut capture = Vec::from([0; 0x1000]);
+    let mut capture = [0; 0x1000];
     write(&mut capture, 0x40, &[0xb2, 0xa1]);
     write(&mut capture, 0x079b, &0xadbe_u16.to_le_bytes());
-    let mut earlier = capture.clone();
+    let mut earlier = capture;
     write(&mut earlier, 0x40, &[0xd4, 0xc3]);
     write(&mut earlier, 0x079b, &[0xfa, 0xce]);
-    let mut later = earlier.clone();
+    let mut later = earlier;
     write(&mut later, 0x12, &[1]);
-    let history = VecDeque::from([earlier, later]);
+    let history = VecDeque::from([Vec::from(earlier), Vec::from(later)]);
     let mut command = args(&["rom", "inputs", "--seeds", "rooms.toml", "captures"]);
     if style == SeedReport::Ranges {
         command.push("--ranges".to_owned());

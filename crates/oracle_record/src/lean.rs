@@ -97,28 +97,22 @@ pub fn encode(
     record: &FrameRecord,
     memories: &mut Memories,
     policy: MemoryRecord,
-    out: &mut Vec<u8>,
-) -> Result<(), CodecError> {
-    let start = out.len();
-    let result = encode_into(record, memories, policy, out);
-    if result.is_err() {
-        out.truncate(start);
-    }
-    result
+) -> Result<Vec<u8>, CodecError> {
+    encode_into(record, memories, policy, Vec::new())
 }
 
 fn encode_into(
     record: &FrameRecord,
     memories: &mut Memories,
     policy: MemoryRecord,
-    out: &mut Vec<u8>,
-) -> Result<(), CodecError> {
+    mut out: Vec<u8>,
+) -> Result<Vec<u8>, CodecError> {
     let lengths = MemoryLengths::of(record);
     let encoding = match policy {
         MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
     };
-    write_header(record, &encoding, lengths, out)?;
+    write_header(record, &encoding, lengths, &mut out)?;
     let image: Vec<u8> = record
         .wram
         .iter()
@@ -129,11 +123,11 @@ fn encode_into(
         .chain(record.sram.iter().copied())
         .collect();
     match encoding {
-        Encoding::Delta => write_delta(&memories.image, &image, out)?,
+        Encoding::Delta => write_delta(&memories.image, &image, &mut out)?,
         Encoding::Whole => out.extend_from_slice(&image),
     }
     memories.hold(image, lengths);
-    Ok(())
+    Ok(out)
 }
 
 fn write_header(
@@ -148,8 +142,7 @@ fn write_header(
         Encoding::Whole => b'W',
         Encoding::Delta => b'D',
     });
-    let mut rest_bytes = Vec::new();
-    codec::encode_payload(record, codec::Payload::LeanHeader, &mut rest_bytes)?;
+    let rest_bytes = codec::encode_payload(record, codec::Payload::LeanHeader)?;
     push_len(out, rest_bytes.len(), WireField::Rest)?;
     out.extend_from_slice(&rest_bytes);
     for length in lengths.wire_order() {

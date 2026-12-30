@@ -1911,8 +1911,8 @@ name = "discovery-shell-drawn-behind-samus"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "for group in &picture.groups {"
-after = "for group in picture.groups.iter().rev() {"
+before = ".map(|group| group.draw(room))"
+after = ".rev().map(|group| group.draw(room))"
 case = "discovery/egg-to-page-three"
 
 [[fault]]

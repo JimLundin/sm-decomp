@@ -137,7 +137,7 @@ impl DiscoveryRoom {
         turn: &TurnContent<'_>,
     ) -> Result<DiscoveryTurn, Fault> {
         let art = turn.actors.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
-        let mut sounds = Vec::new();
+        let mut room_sounds = None;
         let publication = art.turn(
             &mut self.encounter,
             discovery::Cut {
@@ -145,7 +145,7 @@ impl DiscoveryRoom {
                 request: frame.finish,
             },
             || {
-                sounds = advance_room(&mut self.playback, owners, frame, turn)?;
+                room_sounds = Some(advance_room(&mut self.playback, owners, frame, turn)?);
                 let position = owners.room.actor.samus.movement.position;
                 let Wrapping(x) = position.x.pixel();
                 let Wrapping(y) = position.y.pixel();
@@ -159,7 +159,11 @@ impl DiscoveryRoom {
             },
         )?;
         let reply = publication.reply;
-        sounds.extend_from_slice(&publication.sounds);
+        let sounds = room_sounds
+            .into_iter()
+            .flatten()
+            .chain(publication.sounds.iter().copied())
+            .collect();
         self.publication = Some(publication);
         Ok(DiscoveryTurn { reply, sounds })
     }

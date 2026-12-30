@@ -70,20 +70,38 @@ fn bind_rows(
     let root = sources.lock.ancestors().nth(3).unwrap();
     let mut rows = open_rows(sources, lock, BOOT).unwrap();
     let mut seeds = crate::replay::seeds::Seeds::new(root);
-    let mut bounds = BTreeMap::new();
-    let mut previous_end: Option<u64> = None;
-    for pinned in pinned_rows {
-        let RowBounds { first, last } = pinned_bounds(pinned, sources, lock, &mut seeds);
-        if let Some(last_end) = previous_end {
-            assert_eq!(first, last_end.checked_add(1).unwrap());
-        }
-        previous_end = Some(last);
-        assert_eq!(
-            bounds.insert(pinned.id.clone(), RowBounds { first, last }),
-            None
-        );
-    }
+    let mut contiguity = Contiguity { previous_end: None };
+    let bounds = pinned_rows.iter().fold(BTreeMap::new(), |bounds, pinned| {
+        with_row(
+            bounds,
+            pinned,
+            contiguity.follow(pinned_bounds(pinned, sources, lock, &mut seeds)),
+        )
+    });
     check_row_places(&mut rows, pinned_rows, &bounds);
+    bounds
+}
+
+struct Contiguity {
+    previous_end: Option<u64>,
+}
+
+impl Contiguity {
+    fn follow(&mut self, bounds: RowBounds) -> RowBounds {
+        if let Some(last_end) = self.previous_end {
+            assert_eq!(bounds.first, last_end.checked_add(1).unwrap());
+        }
+        self.previous_end = Some(bounds.last);
+        bounds
+    }
+}
+
+fn with_row(
+    mut bounds: BTreeMap<String, RowBounds>,
+    pinned: &PinnedRow,
+    row: RowBounds,
+) -> BTreeMap<String, RowBounds> {
+    assert_eq!(bounds.insert(pinned.id.clone(), row), None);
     bounds
 }
 

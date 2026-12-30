@@ -162,27 +162,26 @@ enum DrawGroup {
     Room,
 }
 
+struct GroupDraw {
+    layers: Vec<SpriteLayer>,
+    requests: Vec<SpriteDrawRequest>,
+}
+
 impl DrawGroup {
-    fn append(
-        &self,
-        layers: &mut Vec<SpriteLayer>,
-        requests: &mut Vec<SpriteDrawRequest>,
-        room: &[SpriteDrawRequest],
-    ) {
+    fn draw(&self, room: &[SpriteDrawRequest]) -> GroupDraw {
         match self {
-            Self::Encounter(figures) => {
-                layers.push(CinematicSpritePolicy::LAYER);
-                requests.extend(
-                    figures
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(rank, figure)| scene_request(rank, figure)),
-                );
-            }
-            Self::Room => {
-                layers.extend([SpriteLayer::Samus, SpriteLayer::SamusShots]);
-                requests.extend_from_slice(room);
-            }
+            Self::Encounter(figures) => GroupDraw {
+                layers: Vec::from([CinematicSpritePolicy::LAYER]),
+                requests: figures
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(rank, figure)| scene_request(rank, figure))
+                    .collect(),
+            },
+            Self::Room => GroupDraw {
+                layers: Vec::from([SpriteLayer::Samus, SpriteLayer::SamusShots]),
+                requests: room.to_vec(),
+            },
         }
     }
 }
@@ -226,19 +225,29 @@ impl Publication {
         caret_figure: Option<&SpriteFigure>,
     ) -> Option<SpriteFrame> {
         let picture = self.picture.as_ref()?;
-        let mut layers = Vec::new();
         let caret = self
             .caret
             .as_ref()
             .zip(caret_figure)
             .map(|(shown, figure)| caret_request(shown, figure, picture.scroll));
-        let mut requests = Vec::from_iter(caret);
-        for group in &picture.groups {
-            group.append(&mut layers, &mut requests, room);
-        }
-        if layers.is_empty() {
-            layers.push(CinematicSpritePolicy::LAYER);
-        }
+        let draws: Vec<GroupDraw> = picture
+            .groups
+            .iter()
+            .map(|group| group.draw(room))
+            .collect();
+        let drawn_layers: Vec<SpriteLayer> = draws
+            .iter()
+            .flat_map(|draw| draw.layers.iter().copied())
+            .collect();
+        let layers = if drawn_layers.is_empty() {
+            Vec::from([CinematicSpritePolicy::LAYER])
+        } else {
+            drawn_layers
+        };
+        let requests: Vec<SpriteDrawRequest> = caret
+            .into_iter()
+            .chain(draws.into_iter().flat_map(|draw| draw.requests))
+            .collect();
         let order = SpriteFrameOrder::new(layers)?;
         Some(sprite::frame(Rules::REFERENCE, &order, &requests))
     }

@@ -60,9 +60,7 @@ fn sample_ppu() -> PpuRegisters {
 }
 
 fn encoded(record: &FrameRecord) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    encode(record, &mut bytes).expect("sample record encodes");
-    bytes
+    encode(record).expect("sample record encodes")
 }
 
 #[test]

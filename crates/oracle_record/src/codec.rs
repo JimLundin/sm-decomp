@@ -166,46 +166,41 @@ impl WireField {
     }
 }
 
-pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError> {
-    encode_payload(record, Payload::Complete, out)
+pub fn encode(record: &FrameRecord) -> Result<Vec<u8>, CodecError> {
+    encode_payload(record, Payload::Complete)
 }
 
 pub(crate) fn encode_payload(
     record: &FrameRecord,
     payload: Payload,
-    out: &mut Vec<u8>,
-) -> Result<(), CodecError> {
-    let start = out.len();
-    let result = encode_into(record, payload, out);
-    if result.is_err() {
-        out.truncate(start);
-    }
-    result
+) -> Result<Vec<u8>, CodecError> {
+    encode_into(record, payload, Vec::new())
 }
 
 fn encode_into(
     record: &FrameRecord,
     payload: Payload,
-    out: &mut Vec<u8>,
-) -> Result<(), CodecError> {
+    mut out: Vec<u8>,
+) -> Result<Vec<u8>, CodecError> {
     out.extend_from_slice(MAGIC);
     out.push(VERSION);
-    write_u64(out, record.index);
-    write_u32(out, record.video_frame);
+    write_u64(&mut out, record.index);
+    write_u32(&mut out, record.video_frame);
     let Pad(pad) = record.pad;
-    write_u16(out, pad);
-    write_cut(out, record.cut);
-    write_u32(out, record.joypad_reads);
-    write_optional_beam(out, record.wait_entry);
+    write_u16(&mut out, pad);
+    write_cut(&mut out, record.cut);
+    write_u32(&mut out, record.joypad_reads);
+    write_optional_beam(&mut out, record.wait_entry);
     out.push(record.scan.tag().byte);
-    write_cpu(out, &record.cpu);
-    write_seq8(out, payload.stored(&record.wram), WireField::Wram)?;
-    write_seq16(out, payload.stored(&record.vram), WireField::Vram)?;
-    write_seq16(out, payload.stored(&record.cgram), WireField::Cgram)?;
-    write_seq8(out, payload.stored(&record.oam), WireField::Oam)?;
-    write_seq8(out, payload.stored(&record.sram), WireField::Sram)?;
-    write_ppu(out, &record.ppu);
-    write_observations(record, payload, out)
+    write_cpu(&mut out, &record.cpu);
+    write_seq8(&mut out, payload.stored(&record.wram), WireField::Wram)?;
+    write_seq16(&mut out, payload.stored(&record.vram), WireField::Vram)?;
+    write_seq16(&mut out, payload.stored(&record.cgram), WireField::Cgram)?;
+    write_seq8(&mut out, payload.stored(&record.oam), WireField::Oam)?;
+    write_seq8(&mut out, payload.stored(&record.sram), WireField::Sram)?;
+    write_ppu(&mut out, &record.ppu);
+    write_observations(record, payload, &mut out)?;
+    Ok(out)
 }
 
 fn write_cut(out: &mut Vec<u8>, cut: Cut) {

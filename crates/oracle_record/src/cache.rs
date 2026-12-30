@@ -139,6 +139,7 @@ struct Records {
     length: usize,
     memories: lean::Memories,
     at: Option<usize>,
+    bytes: Vec<u8>,
 }
 
 impl Records {
@@ -150,7 +151,7 @@ impl Records {
         self.at = Some(position);
     }
 
-    fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
+    fn read(&mut self, entry: &Entry) -> Result<FrameRecord, CacheError> {
         let range = CacheError::OutOfRange(entry.frame);
         let start = entry
             .offset
@@ -158,16 +159,16 @@ impl Records {
             .filter(|&end| end <= self.length)
             .and_then(|_| u64::try_from(entry.offset).ok())
             .ok_or(range)?;
-        bytes.resize(entry.length, 0);
+        self.bytes.resize(entry.length, 0);
         self.file
             .seek(SeekFrom::Start(start))
-            .and_then(|_| self.file.read_exact(bytes))
+            .and_then(|_| self.file.read_exact(&mut self.bytes))
             .map_err(|error| CacheError::Read {
                 frame: entry.frame,
                 error,
             })?;
         let record =
-            lean::decode(bytes, &mut self.memories).map_err(|error| CacheError::Record {
+            lean::decode(&self.bytes, &mut self.memories).map_err(|error| CacheError::Record {
                 frame: entry.frame,
                 error,
             })?;
@@ -509,6 +510,7 @@ impl Cache {
                 length,
                 memories: lean::Memories::default(),
                 at: None,
+                bytes: Vec::new(),
             },
             watched,
             hits,
@@ -541,15 +543,14 @@ impl Cache {
             .ok()
             .filter(|&position| position < self.entries.len())
             .ok_or(CacheError::OutOfRange(frame))?;
-        self.read(position, &mut Vec::new())
+        self.read(position)
     }
 
     pub fn records(&mut self) -> impl Iterator<Item = Result<FrameRecord, CacheError>> + '_ {
-        let mut bytes = Vec::new();
-        (0..self.entries.len()).map(move |position| self.read(position, &mut bytes))
+        (0..self.entries.len()).map(move |position| self.read(position))
     }
 
-    fn read(&mut self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
+    fn read(&mut self, position: usize) -> Result<FrameRecord, CacheError> {
         let entry = self
             .entries
             .get(position)
@@ -568,7 +569,7 @@ impl Cache {
             .iter()
             .take(position.saturating_add(1))
             .skip(first)
-            .try_fold(None, |_, part| records.read(part, bytes).map(Some))?;
+            .try_fold(None, |_, part| records.read(part).map(Some))?;
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.reached(position);
         let Frame(frame) = entry.frame;
