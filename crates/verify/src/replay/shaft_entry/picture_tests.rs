@@ -114,8 +114,14 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
     let before = native(hall, 221);
     let entry = native(hall, 222);
     let shaft = native("chain-any-0011-DF45", 96);
-    assert!(!BgMode(entry.ppu.bgmode).is_mode7());
-    assert!(!BgMode(shaft.ppu.bgmode).is_mode7());
+    assert_ne!(
+        crate::replay::BackgroundMode::read(BgMode(entry.ppu.bgmode)).code(),
+        BgMode::AFFINE.0
+    );
+    assert_ne!(
+        crate::replay::BackgroundMode::read(BgMode(shaft.ppu.bgmode)).code(),
+        BgMode::AFFINE.0
+    );
 
     for record in [&before, &entry, &shaft] {
         check_stale_matrix(record)?;

@@ -26,15 +26,17 @@ impl Run<'_> {
     }
 }
 
-fn reload_video(video: &mut game::state::video::Video, cut: u64) {
-    *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
+fn reloaded_video(video: &game::state::video::Video, cut: u64) -> Box<game::state::video::Video> {
+    let reloaded: Box<game::state::video::Video> =
+        canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
     if cut == 241 {
         assert_ne!(
-            video.batch.sprites.count(),
+            reloaded.batch.sprites.count(),
             0,
             "effect picture still waiting for publication"
         );
     }
+    reloaded
 }
 
 fn checkpoint_bytes(
@@ -122,5 +124,6 @@ fn restore_pool(
     check_rejected_restores(restored, bytes);
     restored.restore_effects(bytes, *art).unwrap();
     assert!(restored.effects == shaft.effects, "restored pool at {cut}");
-    reload_video(&mut room.video, *cut);
+    let reloaded = reloaded_video(&room.video, *cut);
+    room.restore_video(reloaded);
 }

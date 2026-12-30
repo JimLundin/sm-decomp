@@ -128,23 +128,45 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&previous, &content, &witnesses)?;
-    let mut restored = Vec::new();
-    let mut slot_checks = 0_usize;
+    let mut continuations = Continuations::default();
     let mut cursor = super::super::RoomTurnCursor::new(previous, controller);
     for cut in 1..=518 {
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = cursor.turn(current, cut, place);
         let fields = run.step(&turn)?;
-        slot_checks = slot_checks.saturating_add(effect_slot_fields(&fields));
-        check_continuations(&mut restored, &run, &turn, &fields)?;
+        continuations.check(&run, &turn, &fields)?;
         if matches!(cut, 241 | 285) {
-            restored.push(run.with_restored_effects(cut));
+            continuations.restore(&run, cut);
         }
         cursor.finish(turn.current);
     }
-    assert_eq!(slot_checks, 5292);
+    assert_eq!(continuations.slot_checks, 5292);
     Ok(())
+}
+
+#[cfg(test)]
+#[derive(Default)]
+struct Continuations<'a> {
+    restored: Vec<super::super::Run<'a>>,
+    slot_checks: usize,
+}
+
+#[cfg(test)]
+impl<'a> Continuations<'a> {
+    fn check(
+        &mut self,
+        run: &super::super::Run,
+        turn: &super::super::rows::Turn,
+        fields: &[Observation],
+    ) -> Result<(), Outcome> {
+        self.slot_checks = self.slot_checks.saturating_add(effect_slot_fields(fields));
+        check_continuations(&mut self.restored, run, turn, fields)
+    }
+
+    fn restore(&mut self, run: &super::super::Run<'a>, cut: u64) {
+        self.restored.push(run.with_restored_effects(cut));
+    }
 }
 
 #[cfg(test)]

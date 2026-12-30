@@ -406,9 +406,16 @@ fn check_reveal_receipt(cut: u64, video: &Video, native: &[Receipt]) -> Video {
         let mut omitted = video.clone();
         omitted.batch.vram.clear();
         assert_eq!(restored_rows(&omitted).rows, []);
-        let mut shifted = video.clone();
-        let VramWord(start) = &mut shifted.batch.vram.first_mut().expect("a queued strip").to;
-        *start = start.checked_add(1).unwrap();
+        let (first, rest) = video.batch.vram.split_first().expect("a queued strip");
+        let VramWord(start) = first.to;
+        let moved = game::state::video::VramTransfer {
+            to: VramWord(start.checked_add(1).unwrap()),
+            ..first.clone()
+        };
+        let shifted = queueing(
+            video,
+            Vec::from_iter(core::iter::once(moved).chain(rest.iter().cloned())),
+        );
         let rows = restored_rows(&shifted).rows;
         assert_ne!(rows, destinations);
         assert_eq!(rows.get(1), Some(&STRIP_STARTS[1]));
@@ -416,6 +423,16 @@ fn check_reveal_receipt(cut: u64, video: &Video, native: &[Receipt]) -> Video {
     let restored = restored_rows(video);
     assert_eq!(restored.rows, destinations, "ribs rows at cut {cut}");
     restored.video
+}
+
+fn queueing(video: &Video, vram: Vec<game::state::video::VramTransfer>) -> Video {
+    Video {
+        batch: game::state::video::NmiBatch {
+            vram,
+            ..video.batch.clone()
+        },
+        ..video.clone()
+    }
 }
 
 struct RestoredRows {

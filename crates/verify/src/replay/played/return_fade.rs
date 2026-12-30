@@ -269,8 +269,12 @@ fn compare_colours(
             Err(difference(cut, "doors.colours.screen"))
         })?;
     }
-    if visible::rgb(&shown, &physical.map(|CgramWord(word)| word))
-        == visible::rgb(&shown, &current.cgram)
+    let recorded: &[u16; render::PALETTE_SLOTS] = current
+        .cgram
+        .as_slice()
+        .try_into()
+        .map_err(|_| super::data_failure(Some(current.index), "return fade colours"))?;
+    if visible::rgb(&shown, &physical.map(|CgramWord(word)| word)) == visible::rgb(&shown, recorded)
     {
         Ok(())
     } else {
@@ -278,16 +282,19 @@ fn compare_colours(
     }
 }
 
-fn native_colours(record: &FrameRecord, first: usize) -> Result<Vec<u16>, Outcome> {
+fn native_colours(
+    record: &FrameRecord,
+    first: usize,
+) -> Result<[u16; render::PALETTE_SLOTS], Outcome> {
     let (bank, _) = record
         .wram
         .get(first..)
         .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?
         .as_chunks::<2>();
-    let words = bank
-        .get(..render::PALETTE_SLOTS)
+    let words: &[[u8; 2]; render::PALETTE_SLOTS] = bank
+        .first_chunk()
         .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?;
-    Ok(words.iter().copied().map(u16::from_le_bytes).collect())
+    Ok(words.map(u16::from_le_bytes))
 }
 
 fn colour_controls(turn: &Turn, colours: &ShownColours, timing: CutTiming) -> Result<(), Outcome> {

@@ -341,9 +341,9 @@ fn verify_checkpoints(
     stop: Option<&UnsupportedBoundary>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    let mut joined = BTreeMap::<usize, SaveWrite>::new();
+    let mut joined = JoinedWrites::default();
     for (index, saved) in checkpoints.iter().enumerate() {
-        let write = match joined.remove(&index) {
+        let write = match joined.take(index) {
             Some(write) => write,
             None => continue_checkpoint(
                 proof,
@@ -361,6 +361,21 @@ fn verify_checkpoints(
     Ok(())
 }
 
+#[derive(Default)]
+struct JoinedWrites {
+    by_checkpoint: BTreeMap<usize, SaveWrite>,
+}
+
+impl JoinedWrites {
+    fn take(&mut self, index: usize) -> Option<SaveWrite> {
+        self.by_checkpoint.remove(&index)
+    }
+
+    fn join(&mut self, ordinal: usize, write: SaveWrite) {
+        let _ = self.by_checkpoint.insert(ordinal, write);
+    }
+}
+
 #[derive(Clone, Copy)]
 struct CheckpointSuffix<'a> {
     index: usize,
@@ -374,14 +389,9 @@ struct Restored {
 }
 
 impl Restored {
-    fn join(
-        &mut self,
-        joined: &mut BTreeMap<usize, SaveWrite>,
-        ordinal: usize,
-        checkpoint: &CutCheckpoint,
-    ) {
+    fn join(&mut self, joined: &mut JoinedWrites, ordinal: usize, checkpoint: &CutCheckpoint) {
         if let Some(saved_write) = joined_checkpoint(self, checkpoint) {
-            let _ = joined.insert(ordinal, saved_write);
+            joined.join(ordinal, saved_write);
         }
     }
 
@@ -393,7 +403,7 @@ impl Restored {
 
 fn continue_checkpoint(
     proof: &mut ScheduledReplay,
-    joined: &mut BTreeMap<usize, SaveWrite>,
+    joined: &mut JoinedWrites,
     suffix: CheckpointSuffix<'_>,
     checkpoint: &CutCheckpoint,
 ) -> Result<SaveWrite, Outcome> {
