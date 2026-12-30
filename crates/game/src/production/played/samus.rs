@@ -210,7 +210,7 @@ pub fn step_getaway(
         geometry,
     } = turn;
     let world = super::ceres_doors::WithDoors::new(geometry.room(), blocking);
-    let her = state
+    let samus = state
         .frame(
             player::FrameTurn {
                 inputs: &PlayerFrame {
@@ -225,26 +225,26 @@ pub fn step_getaway(
             content,
         )
         .map_err(Fault::Player)?;
-    let mut moved = her.samus;
+    let mut moved = samus.samus;
     if getaway.pass.is_some() {
         moved.request_getaway();
     }
-    let outcome = her.outcome.clone().ok_or(Fault::Geometry)?;
-    state.played(moved, &her, JumpButton::of(inputs.held));
+    let outcome = samus.outcome.clone().ok_or(Fault::Geometry)?;
+    state.played(moved, &samus, JumpButton::of(inputs.held));
     Ok(outcome)
 }
 
 pub(super) fn tiles(
-    her: &PlayerReport,
+    samus: &PlayerReport,
     content: &super::Content,
 ) -> Result<Option<SamusTileUploads>, Fault> {
     let Some(_) = &content.samus_uploads else {
         return Ok(None);
     };
-    let Some(_) = &her.outcome else {
+    let Some(_) = &samus.outcome else {
         return Ok(None);
     };
-    let look = her.body_look();
+    let look = samus.body_look();
     let tiles = content
         .mounted_frame(look)
         .and_then(|frame| frame.tiles)

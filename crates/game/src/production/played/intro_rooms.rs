@@ -440,7 +440,7 @@ impl<Shots> State<Shots> {
             .ok_or(Fault::Order)?
             .room();
         demo_selection(&actor.carry)?;
-        let her = actor
+        let samus = actor
             .samus
             .frame(
                 player::FrameTurn {
@@ -455,12 +455,12 @@ impl<Shots> State<Shots> {
                 motion.player_content(),
             )
             .map_err(|unplayed| outside_room(super::Fault::Player(unplayed)))?;
-        actor.record_demo_turn(&her, pad);
+        actor.record_demo_turn(&samus, pad);
         self.room.played(active);
         Ok(FirstTurn {
-            movement: her.outcome,
-            colours: her.colours,
-            sounds: her.sound_offers.offers().collect(),
+            movement: samus.outcome,
+            colours: samus.colours,
+            sounds: samus.sound_offers.offers().collect(),
         })
     }
 }

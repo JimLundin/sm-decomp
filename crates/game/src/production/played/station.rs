@@ -140,7 +140,7 @@ pub struct State {
 
 #[derive(Clone, Copy)]
 struct Passage {
-    her: SamusPresence,
+    samus: SamusPresence,
     ridley: RidleyPassage,
 }
 
@@ -154,11 +154,11 @@ impl Running {
     const fn passage(self) -> Passage {
         match self.presence {
             PlayerPresence::Ordinary(_) => Passage {
-                her: SamusPresence::InTheRoom,
+                samus: SamusPresence::InTheRoom,
                 ridley: RidleyPassage::Clear,
             },
             PlayerPresence::Passage => Passage {
-                her: SamusPresence::InPassage,
+                samus: SamusPresence::InPassage,
                 ridley: RidleyPassage::UnderWay,
             },
         }
@@ -223,7 +223,7 @@ impl OwnerInputs {
 }
 
 struct ContactDraw {
-    contact: Option<Her>,
+    contact: Option<SamusTarget>,
     drawn: u16,
 }
 
@@ -510,7 +510,7 @@ impl Population<'_> {
                     ridley,
                     actors::bosses::ridley::RidleyFrame {
                         random: random.number.word(),
-                        her: contact,
+                        samus: contact,
                         fight: actors::bosses::ridley::flight::Fight {
                             samus_energy: self.state.health.energy.whole.get(),
                             hits_taken: 0,
@@ -548,10 +548,10 @@ impl Population<'_> {
             .transpose()
     }
 
-    fn frame_start(&self, position: Position, presence: HerPresence, random: u16) -> FrameStart {
+    fn frame_start(&self, position: Position, presence: SamusPresence, random: u16) -> FrameStart {
         let QuakeDuration(shake_frames_left) = self.state.quake.remaining();
         FrameStart {
-            her: Pair {
+            samus: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
@@ -574,7 +574,7 @@ impl Population<'_> {
         let room = self.state;
         let station = &room.station;
         let passage = running.passage();
-        let start = self.frame_start(position, passage.her, owners.random.number.word());
+        let start = self.frame_start(position, passage.samus, owners.random.number.word());
         let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
         let warning = self.turn_warning(running)?;
         let draw = ContactDraw {

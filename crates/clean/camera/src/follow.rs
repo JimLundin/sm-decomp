@@ -84,15 +84,15 @@ pub(crate) fn aim(rules: &Rules, frame: &Frame, lead: LeadSetting, reading: Read
     }
 }
 
-pub(crate) fn speed(rules: &Rules, her: Fixed, seen: Fixed) -> Fixed {
-    distance(her, seen) + rules.extra
+pub(crate) fn speed(rules: &Rules, samus: Fixed, seen: Fixed) -> Fixed {
+    distance(samus, seen) + rules.extra
 }
 
-pub(crate) fn distance(her: Fixed, seen: Fixed) -> Fixed {
-    if is_before(her.pixel(), seen.pixel()) {
-        seen - her
+pub(crate) fn distance(samus: Fixed, seen: Fixed) -> Fixed {
+    if is_before(samus.pixel(), seen.pixel()) {
+        seen - samus
     } else {
-        her - seen
+        samus - seen
     }
 }
 

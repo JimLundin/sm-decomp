@@ -105,7 +105,7 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
     assert_eq!(landing.doorway, None);
     assert_eq!(landing.view, types::Pair { x: 0x1200, y: 0 });
     assert_eq!(
-        landing.her,
+        landing.samus,
         types::Pair {
             x: 0x1200 + 0x80 + 0x10,
             y: 0x48
@@ -174,13 +174,13 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     assert_eq!(station.room, Some(CERES_ELEVATOR_ROOM));
     assert_eq!(station.doorway, Some(falling_tile::TO_ELEVATOR));
     assert_eq!(station.view, types::Pair { x: 0, y: 0 });
-    assert_eq!(station.her, types::Pair { x: 128, y: 72 });
+    assert_eq!(station.samus, types::Pair { x: 128, y: 72 });
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(landing.room, None);
     assert_eq!(landing.doorway, None);
     assert_eq!(landing.view, types::Pair { x: 0x0400, y: 0 });
     assert_eq!(
-        landing.her,
+        landing.samus,
         types::Pair {
             x: 0x0480,
             y: 0x0080

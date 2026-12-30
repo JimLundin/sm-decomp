@@ -184,9 +184,9 @@ name = "connected-wrap-omitted"
 rule = "samus-appearance/ClipPlays"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &her, jump);'''
-after = '''if her.appearance.animation.progress.step() < self.samus.appearance.animation.progress.step() { her.appearance.animation.progress = player::appearance::ClipProgress::new(self.samus.appearance.animation.progress.step(), her.appearance.animation.progress.time_left()); }
-        self.samus.played(selected.movement, &her, jump);'''
+before = '''self.samus.played(selected.movement, &samus, jump);'''
+after = '''if samus.appearance.animation.progress.step() < self.samus.appearance.animation.progress.step() { samus.appearance.animation.progress = player::appearance::ClipProgress::new(self.samus.appearance.animation.progress.step(), samus.appearance.animation.progress.time_left()); }
+        self.samus.played(selected.movement, &samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -203,19 +203,19 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &her, jump);'''
-after = '''let mut samus = selected.movement;
-        samus.position = self.samus.movement.position;
-        self.samus.played(samus, &her, jump);'''
+before = '''self.samus.played(selected.movement, &samus, jump);'''
+after = '''let mut movement = selected.movement;
+        movement.position = self.samus.movement.position;
+        self.samus.played(movement, &samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &her, jump);'''
-after = '''her.figure = self.samus.figure;
-        self.samus.played(selected.movement, &her, jump);'''
+before = '''self.samus.played(selected.movement, &samus, jump);'''
+after = '''samus.figure = self.samus.figure;
+        self.samus.played(selected.movement, &samus, jump);'''
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -292,9 +292,9 @@ case = "chain-any-0006-E0B5/992-994"
 name = "health-tail-stale-history-commit"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = '''self.samus.played(selected.movement, &her, jump);'''
-after = '''her.appearance.drawn_energy = self.samus.appearance.drawn_energy;
-        self.samus.played(selected.movement, &her, jump);'''
+before = '''self.samus.played(selected.movement, &samus, jump);'''
+after = '''samus.appearance.drawn_energy = self.samus.appearance.drawn_energy;
+        self.samus.played(selected.movement, &samus, jump);'''
 case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
@@ -1040,14 +1040,14 @@ before = '''        let PassageDraw {
             pad: pad_cover,
             hud: out_of_play,
         } = self.passage_samples(&work, visit, &exports);'''
-after = '''        let intended_position = exports.scene.her;
-        exports.scene.her = self.samus.movement.position;
+after = '''        let intended_position = exports.scene.samus;
+        exports.scene.samus = self.samus.movement.position;
         let PassageDraw {
             drawn,
             pad: pad_cover,
             hud: out_of_play,
         } = self.passage_samples(&work, visit, &exports);
-        exports.scene.her = intended_position;'''
+        exports.scene.samus = intended_position;'''
 case = "chain-any-0006-E0B5/1698-1781"
 
 [[fault]]
@@ -1382,9 +1382,9 @@ name = "played-active-jump-latch-omitted"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
 before = '''let jump = JumpButton::of(work.turn.inputs.held);
-        self.samus.played(selected.movement, &her, jump);'''
+        self.samus.played(selected.movement, &samus, jump);'''
 after = '''let jump = self.samus.last_draw_jump;
-        self.samus.played(selected.movement, &her, jump);'''
+        self.samus.played(selected.movement, &samus, jump);'''
 case = "chain-any-0010-DF8D/0-86"
 
 [[fault]]
@@ -2180,13 +2180,13 @@ rule = "samus-movement/GetawayStarts"
 name = "getaway-travel-replaced-with-ordinary-turn"
 responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
-before = '''    let her = state
+before = '''    let samus = state
         .frame('''
 after = '''    let mut ordinary = state.clone();
     if matches!(ordinary.movement.getaway, player::movement::Getaway::Travelling(_)) {
         ordinary.movement.getaway = player::movement::Getaway::Idle;
     }
-    let her = ordinary
+    let samus = ordinary
         .frame('''
 case = "movement/getaway-shove-floor-and-wall"
 rule = "samus-movement/GetawayTravels"
@@ -2373,10 +2373,10 @@ name = "played-new-samus-made-facing-left"
 rule = "samus-movement/NewlyCreated"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = '''player::State::appears(her, facing, energy)'''
+before = '''player::State::appears(samus, facing, energy)'''
 after = '''{
         let _ = facing;
-        player::State::appears(her, types::Facing::Left, energy)
+        player::State::appears(samus, types::Facing::Left, energy)
     }'''
 case = "any-ceres-arrival/0-222"
 

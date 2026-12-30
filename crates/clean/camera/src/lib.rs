@@ -129,7 +129,7 @@ impl Camera {
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
         let lead = frame.lead.applied(self.lead);
-        let her = frame.samus.position;
+        let samus = frame.samus.position;
         let motion = frame.samus.motion;
         let reading = motion.reading(self.last_read);
         let seen_y = match motion.placed() {
@@ -152,8 +152,8 @@ impl Camera {
         .follow(frame, rules, seen);
         Self {
             position: Pair { x, y },
-            vertical_fraction: VerticalFraction(distance(her.y, seen_y).sub()),
-            seen: her,
+            vertical_fraction: VerticalFraction(distance(samus.y, seen_y).sub()),
+            seen: samus,
             lead,
             last_read: reading,
         }

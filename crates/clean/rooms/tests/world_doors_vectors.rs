@@ -44,7 +44,7 @@ struct Vector {
     rules: Option<RulesRecord>,
     complete_load: Option<Vec<MusicRequest>>,
     before: PassageRecord,
-    her: Position,
+    samus: Position,
     seen: Pair<Px>,
     camera: Position,
     #[serde(default)]
@@ -264,7 +264,7 @@ enum LoadCompletion {
 struct AfterRecord {
     passage: PassageRecord,
     completed_load: Option<LoadCompletion>,
-    her: Position,
+    samus: Position,
     seen: Pair<Px>,
     camera: Position,
     runs: Vec<RunName>,
@@ -696,7 +696,7 @@ impl Vector {
         PassageStart {
             doors: doors(&self.before),
             scene: Scene {
-                her: self.her,
+                samus: self.samus,
                 seen: self.seen,
                 camera: self.camera,
                 palettes: palettes(&self.colours),
@@ -923,7 +923,7 @@ fn check_report_sounds(
 
 fn check_positions(after: &AfterRecord, scene: &Scene, found: &mut Differences) {
     for (name, expected, actual) in [
-        ("her", after.her, scene.her),
+        ("her", after.samus, scene.samus),
         ("camera", after.camera, scene.camera),
     ] {
         found.check(
@@ -1280,7 +1280,7 @@ fn checkpointed(doors: &Doors) -> Doors {
 
 fn contents_scene() -> Scene {
     Scene {
-        her: Pair {
+        samus: Pair {
             x: Wrapping(0x00F0_C800),
             y: Wrapping(0x0094_FFFF),
         },
@@ -1453,7 +1453,7 @@ after = { now = 0, goal = 0 }"#;
 
 const PLAY_AFTER: &str = r#"
 passage = { phase = "Play" }
-her = { x = 0, y = 0 }
+samus = { x = 0, y = 0 }
 seen = { x = 0, y = 0 }
 camera = { x = 0, y = 0 }
 runs = []

@@ -423,8 +423,8 @@ fn entrance_inputs(samus_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Input
 }
 
 fn stage_inputs(stage: Stage, [near, far]: [Pair<Px>; 2]) -> [Inputs; 4] {
-    let inputs = |ridley, her| Inputs {
-        her,
+    let inputs = |ridley, samus| Inputs {
+        samus,
         stage,
         ridley,
         random: 0,

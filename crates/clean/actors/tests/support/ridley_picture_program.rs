@@ -930,7 +930,7 @@ impl TurnRow {
             Some(ridley.run(
                 RidleyFrame {
                     random: self.random.unwrap_or(0),
-                    her: None,
+                    samus: None,
                     fight: self.fight.unwrap_or(UNHURT_FIGHT),
                     passage: RidleyPassage::Clear,
                     finished: GameFrames(step.try_into().unwrap()),

@@ -195,11 +195,11 @@ fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {
 }
 
 pub(super) fn fresh(
-    her: types::Position,
+    samus: types::Position,
     facing: types::Facing,
     energy: types::WholeEnergy,
 ) -> player::State {
-    player::State::appears(her, facing, energy)
+    player::State::appears(samus, facing, energy)
 }
 
 pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {

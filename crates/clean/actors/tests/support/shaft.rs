@@ -813,7 +813,7 @@ impl MountedVentVector {
 fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     let position = point([100, 90]);
     let mut vent = MountedVent::new(Vent::place(VentFacing::Left, position, 0));
-    let her = SamusTarget {
+    let samus = SamusTarget {
         position,
         body: point([1, 1]),
         protection: 0,
@@ -827,7 +827,7 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
             camera: position,
             view,
         },
-        Some(&her),
+        Some(&samus),
         VentSetup {
             content: &vent_content(),
             rules: Rules::default(),

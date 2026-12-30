@@ -42,7 +42,7 @@ pub(crate) struct StationEffectVector {
     pub entries: Vec<String>,
     restore: CheckpointUse,
     random: Option<u16>,
-    her: Option<[u16; 2]>,
+    samus: Option<[u16; 2]>,
     ridley: Option<RidleyRow>,
     baby: Option<SavedBaby>,
     tail: Option<TailRow>,
@@ -241,7 +241,7 @@ impl StationEffectVector {
                 owners: PALETTE_OWNERS,
                 warning: None,
                 lights: None,
-                camera: start.her,
+                camera: start.samus,
                 contact: None,
                 view: None,
                 drawn: 0,
@@ -255,7 +255,7 @@ impl StationEffectVector {
 
     fn start(&self) -> FrameStart {
         FrameStart {
-            her: point(self.her.unwrap_or_default()),
+            samus: point(self.samus.unwrap_or_default()),
             presence: SamusPresence::InTheRoom,
             progress: StationProgress {
                 stage: Stage::Calm,

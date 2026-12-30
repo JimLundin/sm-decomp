@@ -102,7 +102,7 @@ pub struct RidleyPlacing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RidleyFrame {
     pub random: u16,
-    pub her: Option<SamusTarget>,
+    pub samus: Option<SamusTarget>,
     pub fight: Fight,
     pub passage: RidleyPassage,
     pub finished: GameFrames,
@@ -495,7 +495,7 @@ impl CeresRidley {
             eye_colours: phase.eye,
             body_colours: phase.body,
             music: phase.music,
-            hit: run.ridley.tail_hit(frame.her.as_ref(), &setup.rules),
+            hit: run.ridley.tail_hit(frame.samus.as_ref(), &setup.rules),
             ..run
         }
     }
@@ -629,7 +629,7 @@ impl CeresRidley {
     }
 
     fn moved(self, steered: &Steered, frame: RidleyFrame, setup: RidleySetup<'_>) -> RidleyRun {
-        let RidleyFrame { random, her, .. } = frame;
+        let RidleyFrame { random, samus, .. } = frame;
         let moved = flown(self.position, self.fraction, steered);
         let curl = self.curl.curled(random);
         let mut tail = self.flight_tail();
@@ -640,11 +640,11 @@ impl CeresRidley {
                 phase: steered.phase,
                 random,
             },
-            her.as_ref(),
+            samus.as_ref(),
         );
         let tail_places = tail.places();
         let [.., tip] = tail_places;
-        let hit = tail_hit(steered.phase, her.as_ref(), tip, setup.rules.tail_reach);
+        let hit = tail_hit(steered.phase, samus.as_ref(), tip, setup.rules.tail_reach);
         let ridley = Self {
             curl,
             flight_tail: Some(tail),
@@ -713,8 +713,8 @@ impl CeresRidley {
         }
     }
 
-    fn tail_hit(&self, her: Option<&SamusTarget>, rules: &Rules) -> Option<Hit> {
-        tail_hit(self.phase, her, self.tail()?, rules.tail_reach)
+    fn tail_hit(&self, samus: Option<&SamusTarget>, rules: &Rules) -> Option<Hit> {
+        tail_hit(self.phase, samus, self.tail()?, rules.tail_reach)
     }
 
     #[must_use]

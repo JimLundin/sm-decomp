@@ -22,7 +22,7 @@ pub struct StartPlace {
     pub room: Option<RoomId>,
     pub doorway: Option<DoorwayId>,
     pub view: Pair<u16>,
-    pub her: Pair<u16>,
+    pub samus: Pair<u16>,
 }
 
 impl StartPlace {

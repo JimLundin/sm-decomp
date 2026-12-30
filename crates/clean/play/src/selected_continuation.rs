@@ -356,7 +356,7 @@ fn block_contacts(report: &PlayerReport) -> Vec<Request> {
 pub const fn passage_player(arriving: player::State, exports: &Exports) -> player::State {
     State {
         movement: Samus {
-            position: exports.scene.her,
+            position: exports.scene.samus,
             ..arriving.movement
         },
         ..arriving

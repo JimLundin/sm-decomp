@@ -65,7 +65,7 @@ impl State {
 
     pub(super) fn ordinary_fight_body(
         &self,
-        her: &PlayerReport,
+        samus: &PlayerReport,
         OrdinaryBodyFrame {
             protection,
             shaft_picture,
@@ -88,14 +88,14 @@ impl State {
         };
         let chance = OrdinaryBodyDraw {
             protection_while_drawn: protection,
-            push_time: her.push_at_draw,
+            push_time: samus.push_at_draw,
             timed_special_colour,
             finished_frame_parity: parity,
         };
         if !chance.is_body_drawn() {
             return Ok(Some(Vec::new()));
         }
-        let drawing = her.body_drawing(camera, self.rotating_view());
+        let drawing = samus.body_drawing(camera, self.rotating_view());
         let draws = drawing
             .picture(content.mounted_frame(drawing.look))
             .map_err(|MissingLook(look)| Fault::SamusBody(look.figure))?;
@@ -125,12 +125,12 @@ impl State {
         }: DrawFrame,
         content: &Content,
     ) -> Result<PassageBodies, Fault> {
-        let her = PlayerReport {
+        let report = PlayerReport {
             samus,
             ..self.samus.held()
         };
         let drawing = PassageDrawing {
-            body: her.body_drawing(camera, self.rotating_view()),
+            body: report.body_drawing(camera, self.rotating_view()),
             flicker: OrdinaryBodyDraw {
                 protection_while_drawn: self.health.protection,
                 push_time: samus.knockback.time_left,
@@ -145,11 +145,11 @@ impl State {
 }
 
 pub(super) fn publish_suit_colours(
-    her: &PlayerReport,
+    samus: &PlayerReport,
     sets: &render::OwnerSets,
     palette: &mut render::Palettes,
 ) -> Result<(), Fault> {
-    let Some(colours) = her.colours else {
+    let Some(colours) = samus.colours else {
         return Ok(());
     };
     let render::SeenColours(seen) = colours.seen();

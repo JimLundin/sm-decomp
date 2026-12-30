@@ -238,7 +238,7 @@ struct LivePassage {
 
 impl LivePassage {
     fn new(doors: Doors, number: RandomNumber) -> Self {
-        let her = Pair {
+        let samus = Pair {
             x: px(Wrapping(0xEC)),
             y: px(Wrapping(0x94)),
         };
@@ -248,7 +248,7 @@ impl LivePassage {
                 random: RandomSequence { number },
             },
             scene: Scene {
-                her,
+                samus,
                 seen: Pair {
                     x: Wrapping(0xEC),
                     y: Wrapping(0x94),

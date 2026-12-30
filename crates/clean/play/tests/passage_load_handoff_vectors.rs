@@ -179,7 +179,7 @@ fn door_step(turn_ready: PassageWork, pending_draws: u16) -> Exports {
         ContentsProgress::Population,
     );
     let scene = Scene {
-        her: at(0xEC, 0x194),
+        samus: at(0xEC, 0x194),
         seen: Pair {
             x: Wrapping(0xEC),
             y: Wrapping(0x194),

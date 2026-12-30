@@ -7,11 +7,11 @@ use super::super::{Content, Fault};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
 
 pub(super) fn advance(
-    her: Option<&mut player::PlayerReport>,
+    samus: Option<&mut player::PlayerReport>,
     view: Pair<Px>,
     content: &Content,
 ) -> Result<DustPlacement, Fault> {
-    let Some(player) = her else {
+    let Some(player) = samus else {
         return Ok(DustPlacement::None);
     };
     let art = content.jump_dust_art.as_ref().ok_or(Fault::DustArt)?;

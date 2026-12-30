@@ -546,7 +546,7 @@ fn turn(row: &OverlayRow, actors: &StationActors, trace: &OverlayTrace) -> Turne
     let anchor = trace.anchor;
     let program = &trace.program;
     let start = FrameStart {
-        her: anchor,
+        samus: anchor,
         presence: SamusPresence::InTheRoom,
         progress: progress(row),
         shake_frames_left: 0,

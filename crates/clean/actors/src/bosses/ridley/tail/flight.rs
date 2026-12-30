@@ -244,13 +244,13 @@ impl FlightTail {
         &mut self,
         curl: TailCurl,
         aim: TailAim,
-        her: Option<&SamusTarget>,
+        samus: Option<&SamusTarget>,
     ) -> Option<EffectOffer> {
         let swish = self.swish.tick(self.pace);
         let motion = if aim.phase == RidleyPhase::GETAWAY_START {
             TailMotion::Carry
         } else {
-            self.update_aim(aim, her);
+            self.update_aim(aim, samus);
             TailMotion::Swing
         };
         let mut walk = TailWalk {
@@ -268,8 +268,8 @@ impl FlightTail {
         swish
     }
 
-    fn update_aim(&mut self, aim: TailAim, her: Option<&SamusTarget>) {
-        let recovery_pace = if matches!(her, Some(target) if target.position.x >= RECOVERY_X) {
+    fn update_aim(&mut self, aim: TailAim, samus: Option<&SamusTarget>) {
+        let recovery_pace = if matches!(samus, Some(target) if target.position.x >= RECOVERY_X) {
             SwingPace::Quick
         } else {
             SwingPace::Slow
@@ -289,7 +289,7 @@ impl FlightTail {
                 .iter()
                 .all(|segment| segment.swing == TailSwing::Swinging)
         {
-            let mark = her
+            let mark = samus
                 .and_then(|target| aim.mark(root.place, target.position))
                 .filter(|&aimed| aimed < root_angle);
             self.whip_toward(mark);

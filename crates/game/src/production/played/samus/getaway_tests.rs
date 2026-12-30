@@ -43,7 +43,7 @@ impl GetawayFixture {
         }
     }
 
-    fn arm(&self, her: &mut player::State) {
+    fn arm(&self, samus: &mut player::State) {
         let at_arm = Inputs {
             held: types::Buttons::default(),
             pressed: types::Buttons::default(),
@@ -53,7 +53,7 @@ impl GetawayFixture {
             pass: Some(GetawayPass::Due),
             ..NO_PASS
         };
-        let _ = self.step(her, &at_arm, cue).unwrap();
+        let _ = self.step(samus, &at_arm, cue).unwrap();
     }
 
     fn advance_right(&self, current: &mut player::State) -> Outcome {
@@ -84,33 +84,33 @@ impl GetawayFixture {
 
 #[test]
 fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position() {
-    let mut her = running_start();
+    let mut samus = running_start();
     let inputs = tests::inputs(button::RIGHT);
     let fixture = GetawayFixture::new();
-    let mut ordinary = her;
+    let mut ordinary = samus;
     let expected = fixture.step(&mut ordinary, &inputs, NO_PASS).unwrap();
     let arm = GetawayInputs {
         pass: Some(GetawayPass::Due),
         ..NO_PASS
     };
-    let armed = fixture.step(&mut her, &inputs, arm).unwrap();
+    let armed = fixture.step(&mut samus, &inputs, arm).unwrap();
     assert_eq!(armed, expected);
-    assert_eq!(her.travelled.travels, armed.travelled);
+    assert_eq!(samus.travelled.travels, armed.travelled);
     assert_eq!(armed.travelled[Heading::Right].0, types::px(Wrapping(1)));
-    assert_eq!(her.movement.position.x, fixed(Wrapping(128), 0x8000));
-    assert_eq!(her.movement.getaway, Getaway::Pending);
-    let state = her.movement;
+    assert_eq!(samus.movement.position.x, fixed(Wrapping(128), 0x8000));
+    assert_eq!(samus.movement.getaway, Getaway::Pending);
+    let state = samus.movement;
     let start = fixture
-        .step(&mut her, &tests::inputs(button::LEFT), NO_PASS)
+        .step(&mut samus, &tests::inputs(button::LEFT), NO_PASS)
         .unwrap();
-    assert_eq!(her.movement.position.x, state.position.x);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Right));
+    assert_eq!(samus.movement.position.x, state.position.x);
+    assert_eq!(samus.movement.getaway, Getaway::Travelling(Side::Right));
     assert_eq!(
         start.travelled,
         player::movement::DirectionalTravels::default()
     );
-    assert_eq!(her.travelled.travels, start.travelled);
-    assert_eq!(her.figure.pose.action, Action::Recoiling);
+    assert_eq!(samus.travelled.travels, start.travelled);
+    assert_eq!(samus.figure.pose.action, Action::Recoiling);
 
     let adjusted_view = GetawayInputs {
         view_left: Wrapping(8),
@@ -154,38 +154,38 @@ fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementCon
 
 #[test]
 fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
-    let mut her = tests::state(Vec::new()).samus;
-    her.movement.place_at_height(fixed(Wrapping(74), 0x8000));
-    let previous = her.movement.pose;
+    let mut samus = tests::state(Vec::new()).samus;
+    samus.movement.place_at_height(fixed(Wrapping(74), 0x8000));
+    let previous = samus.movement.pose;
     let fixture = corner_fixture(previous);
-    fixture.arm(&mut her);
-    assert_eq!(her.movement.getaway, Getaway::Pending);
+    fixture.arm(&mut samus);
+    assert_eq!(samus.movement.getaway, Getaway::Pending);
 
-    let start = fixture.advance_right(&mut her);
-    assert_eq!(her.movement.position.y, fixed(Wrapping(72), 0x8000));
+    let start = fixture.advance_right(&mut samus);
+    assert_eq!(samus.movement.position.y, fixed(Wrapping(72), 0x8000));
     assert_start_discards(&start, previous);
 
-    let first = fixture.advance_right(&mut her);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
+    let first = fixture.advance_right(&mut samus);
+    assert_eq!(samus.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(samus.movement.position.y.pixel(), Wrapping(75));
     assert_eq!(first.travelled[Heading::Down].0, types::px(Wrapping(3)));
     assert_eq!(first.floor_response, None);
     assert_others_kept(&first, previous);
-    let floor_y = her.movement.position.y;
-    let saved = canonical::try_to_bytes(&her).unwrap();
+    let floor_y = samus.movement.position.y;
+    let saved = canonical::try_to_bytes(&samus).unwrap();
     let mut resumed = canonical::from_bytes(&saved).unwrap();
-    let adjusted = adjusted_push(&fixture, her);
+    let adjusted = adjusted_push(&fixture, samus);
 
-    let next = fixture.advance_right(&mut her);
+    let next = fixture.advance_right(&mut samus);
     assert_eq!(fixture.advance_right(&mut resumed), next);
-    assert_eq!(resumed, her);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
-    assert_eq!(her.movement.position.y, floor_y);
+    assert_eq!(resumed, samus);
+    assert_eq!(samus.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(samus.movement.position.y, floor_y);
     assert_eq!(next.travelled[Heading::Left].0, leftward(3));
     assert_eq!(next.travelled[Heading::Down].0, ZERO);
     assert_eq!(adjusted.movement.position.x, types::px(Wrapping(94)));
-    assert_eq!(her.movement.position.x, fixed(Wrapping(95), 0x8000));
-    assert_released(&fixture, &mut her, &mut resumed, floor_y);
+    assert_eq!(samus.movement.position.x, fixed(Wrapping(95), 0x8000));
+    assert_released(&fixture, &mut samus, &mut resumed, floor_y);
 }
 
 fn corner_fixture(previous: player::pose::Pose) -> GetawayFixture {
@@ -226,9 +226,9 @@ fn assert_others_kept(first: &Outcome, previous: player::pose::Pose) {
     assert_eq!(other, Some(previous));
 }
 
-fn adjusted_push(fixture: &GetawayFixture, her: player::State) -> player::State {
+fn adjusted_push(fixture: &GetawayFixture, samus: player::State) -> player::State {
     let inputs = tests::inputs(button::RIGHT);
-    let mut adjusted = her;
+    let mut adjusted = samus;
     let rules = fixture.rules.clone();
     let movement = rules.movement;
     let push = movement.push;
@@ -262,35 +262,35 @@ fn adjusted_push(fixture: &GetawayFixture, her: player::State) -> player::State 
 
 fn assert_released(
     fixture: &GetawayFixture,
-    her: &mut player::State,
+    samus: &mut player::State,
     resumed: &mut player::State,
     floor_y: types::Fixed,
 ) {
     let direct = (0..5)
-        .find_map(|_| released_step(fixture, her, resumed))
+        .find_map(|_| released_step(fixture, samus, resumed))
         .expect("the solid wall must release the shove");
-    assert_eq!(her.movement.position.x.pixel(), Wrapping(85));
-    assert_eq!(her.movement.position.y, floor_y);
-    assert_eq!(her.movement.run.speed, ZERO);
-    assert_eq!(her.movement.vertical.speed, ZERO);
+    assert_eq!(samus.movement.position.x.pixel(), Wrapping(85));
+    assert_eq!(samus.movement.position.y, floor_y);
+    assert_eq!(samus.movement.run.speed, ZERO);
+    assert_eq!(samus.movement.vertical.speed, ZERO);
     assert_eq!(direct.travelled[Heading::Down].0, ZERO);
     assert_eq!(direct.travelled[Heading::Left].0, leftward(1));
-    assert_eq!(her.travelled.travels, direct.travelled);
+    assert_eq!(samus.travelled.travels, direct.travelled);
     assert_ne!(
-        fixture.advance_right(her).deferred_motion,
+        fixture.advance_right(samus).deferred_motion,
         direct.deferred_motion
     );
 }
 
 fn released_step(
     fixture: &GetawayFixture,
-    her: &mut player::State,
+    samus: &mut player::State,
     resumed: &mut player::State,
 ) -> Option<Outcome> {
-    let direct = fixture.advance_right(her);
+    let direct = fixture.advance_right(samus);
     assert_eq!(fixture.advance_right(resumed), direct);
-    assert_eq!(resumed, her);
-    match her.movement.getaway {
+    assert_eq!(resumed, samus);
+    match samus.movement.getaway {
         Getaway::Idle => Some(direct),
         Getaway::Pending | Getaway::Travelling(_) => None,
     }
@@ -298,14 +298,14 @@ fn released_step(
 
 #[test]
 fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
-    let mut her = tests::state(Vec::new()).samus;
-    her.movement.request_getaway();
-    let saved = her;
+    let mut samus = tests::state(Vec::new()).samus;
+    samus.movement.request_getaway();
+    let saved = samus;
     let inputs = tests::inputs(button::LEFT);
     let fixture = GetawayFixture::new();
-    let appearance = only_appearance(&fixture, her.figure);
+    let appearance = only_appearance(&fixture, samus.figure);
     let fault = step_getaway(
-        &mut her,
+        &mut samus,
         GetawayTurn {
             inputs: &inputs,
             getaway: NO_PASS,
@@ -321,13 +321,13 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         fault,
         Err(Fault::Player(player::Unplayed::Clip(recoiling_figure())))
     );
-    assert_eq!(her, saved);
+    assert_eq!(samus, saved);
     assert_eq!(
-        fixture.step(&mut her, &inputs, NO_PASS).err(),
+        fixture.step(&mut samus, &inputs, NO_PASS).err(),
         None,
         "the step must be accepted"
     );
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(samus.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
 fn only_appearance(
@@ -379,18 +379,18 @@ fn dashing_start() -> player::State {
 }
 
 fn moved(
-    her: player::State,
+    samus: player::State,
     position: types::Position,
     run: player::movement::Run,
 ) -> player::State {
-    let movement = her.movement;
+    let movement = samus.movement;
     player::State {
         movement: player::movement::Samus {
             position,
             run,
             ..movement
         },
-        ..her
+        ..samus
     }
 }
 
@@ -429,28 +429,28 @@ fn seventh_column_wall() -> MovementWorld {
 
 #[test]
 fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
-    let mut her = dashing_start();
-    her.movement.request_getaway();
+    let mut samus = dashing_start();
+    samus.movement.request_getaway();
     let inputs = tests::inputs(types::Buttons::default());
     let fixture = GetawayFixture::new();
-    let _ = fixture.step(&mut her, &inputs, NO_PASS).unwrap();
-    let x_before = her.movement.position.x;
-    let shifted = her.movement.position;
+    let _ = fixture.step(&mut samus, &inputs, NO_PASS).unwrap();
+    let x_before = samus.movement.position.x;
+    let shifted = samus.movement.position;
     let block_position = types::Pair {
         x: fixed(Wrapping(107), 0x8000),
         ..shifted
     };
-    let mut at_block = moved(her, block_position, her.movement.run);
+    let mut at_block = moved(samus, block_position, samus.movement.run);
     let with_room_carry = GetawayInputs {
         slowdown: player::movement::GetawaySlowdown::new(1).unwrap(),
         carry: fixed(Wrapping(2), 0x4000),
         ..NO_PASS
     };
-    let outcome = fixture.step(&mut her, &inputs, with_room_carry).unwrap();
+    let outcome = fixture.step(&mut samus, &inputs, with_room_carry).unwrap();
 
     let right = fixed(Wrapping(1), 0x4000);
-    assert_eq!(her.movement.position.x, x_before + right);
-    assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
+    assert_eq!(samus.movement.position.x, x_before + right);
+    assert_eq!(samus.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(outcome.travelled[Heading::Right].0, right);
     assert_eq!(outcome.travelled[Heading::Left].0, ZERO);
 

@@ -211,7 +211,7 @@ struct Vector {
     ridley_outcome: Option<RidleyOutcome>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
-    her: Option<SamusField>,
+    samus: Option<SamusField>,
     stage: Option<Stage>,
     shaking: Option<u16>,
     after: Option<After>,
@@ -341,14 +341,14 @@ impl Vector {
     const fn has_door_expectations(&self) -> bool {
         self.door.is_some()
             || self.before.is_some()
-            || matches!(self.her, Some(SamusField::Door(_)))
+            || matches!(self.samus, Some(SamusField::Door(_)))
             || self.stage.is_some()
             || self.shaking.is_some()
             || self.after.is_some()
     }
 
     const fn has_ridley_expectations(&self) -> bool {
-        self.has_actor_expectations() || matches!(self.her, Some(SamusField::Hitter(_)))
+        self.has_actor_expectations() || matches!(self.samus, Some(SamusField::Hitter(_)))
     }
 
     const fn has_actor_expectations(&self) -> bool {
@@ -399,14 +399,14 @@ impl Vector {
     }
 
     fn door_samus(&self) -> Option<&[Px; 2]> {
-        match &self.her {
-            Some(SamusField::Door(her)) => Some(her),
+        match &self.samus {
+            Some(SamusField::Door(samus)) => Some(samus),
             Some(SamusField::Hitter(_)) | None => None,
         }
     }
 
     fn hitter_samus(&self) -> Option<SamusTarget> {
-        match &self.her {
+        match &self.samus {
             Some(SamusField::Hitter(row)) => Some(SamusTarget {
                 position: point(row.position),
                 body: point(row.body),
@@ -813,7 +813,7 @@ fn door_stage(vector: &Vector) -> Stage {
 
 fn placed(vector: &Vector) -> After {
     assert_eq!(vector.before, None, "a door vector names no phase");
-    assert_eq!(vector.her, None, "a door vector names no Samus");
+    assert_eq!(vector.samus, None, "a door vector names no Samus");
     assert_eq!(vector.random, None, "a door vector names no random number");
     assert_eq!(
         vector.ridley_outcome, None,
@@ -836,9 +836,9 @@ fn placed(vector: &Vector) -> After {
 
 fn run(vector: &Vector) -> After {
     let before = vector.before.as_ref().expect("a run starts from a before");
-    let &her = vector.door_samus().expect("a run reads where she was");
+    let &samus = vector.door_samus().expect("a run reads where she was");
     let inputs = Inputs {
-        her: position(her),
+        samus: position(samus),
         stage: door_stage(vector),
         random: vector.random(),
         shake_frames_left: vector.shaking.unwrap_or(0),
@@ -1768,7 +1768,7 @@ fn run_ridley_vector(vector: &Vector, content: &RidleyContent) -> RidleyRun {
     ridley(vector, content).run(
         actors::bosses::ridley::RidleyFrame {
             random: vector.random(),
-            her: vector.hitter_samus(),
+            samus: vector.hitter_samus(),
             fight: vector.fight(),
             passage: vector.passing.unwrap_or(RidleyPassage::Clear),
             finished: GameFrames(0),
@@ -2135,7 +2135,7 @@ fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
 
 fn placed_steam(vector: &Vector) -> SteamStep {
     assert_eq!(
-        (&vector.vents, vector.camera, &vector.her),
+        (&vector.vents, vector.camera, &vector.samus),
         (&None, None, &None),
         "a placed vent's facing, position and wait come from its vent row and the value \
              its wait is drawn from alone"
@@ -2295,12 +2295,12 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
 const fn frame(
     finished: u16,
     random: u16,
-    her: Option<actors::population::contact::SamusTarget>,
+    samus: Option<actors::population::contact::SamusTarget>,
     fight: Fight,
 ) -> actors::bosses::ridley::RidleyFrame {
     actors::bosses::ridley::RidleyFrame {
         random,
-        her,
+        samus,
         fight,
         passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
         finished: GameFrames(finished),
@@ -2740,7 +2740,7 @@ fn settled_roar() -> CeresRidley {
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
     let ridley = settled_roar();
-    let her = SamusTarget {
+    let samus = SamusTarget {
         position: point([246, 174]),
         body: point([5, 12]),
         protection: 0,
@@ -2752,7 +2752,7 @@ fn takeoff_hit_reads_the_new_tip() {
         hits_taken: 11,
     };
     let run = ridley.run(
-        frame(0, 0xFF00, Some(her), fight),
+        frame(0, 0xFF00, Some(samus), fight),
         RidleySetup {
             content: &content,
             rules,
@@ -2887,7 +2887,7 @@ fn check_getaway_walls(
 ) {
     let inputs = Inputs {
         stage,
-        her: point([0, 0]),
+        samus: point([0, 0]),
         random: 0,
         shake_frames_left: 0,
         ridley: RidleyOutcome::Undefeated,
@@ -3275,11 +3275,11 @@ impl FightPictureVector {
             curl: curl(seed, seed.ridley.as_ref().unwrap()),
             ..body
         };
-        let her = seed.hitter_samus();
+        let samus = seed.hitter_samus();
         with_tail.run(
             actors::bosses::ridley::RidleyFrame {
                 picture: self.inputs(),
-                ..frame(0, seed.random(), her, seed.fight())
+                ..frame(0, seed.random(), samus, seed.fight())
             },
             RidleySetup {
                 content: &ridley_content(&stand_in_content()),
@@ -3877,7 +3877,7 @@ struct StationVector {
     ridley_outcome: Option<RidleyOutcome>,
     shaking: Option<u16>,
     random: Option<u16>,
-    her: Option<[Px; 2]>,
+    samus: Option<[Px; 2]>,
     runs: Option<StationWork>,
     actors: Vec<ActorRow>,
     after: StationAfter,
@@ -4473,8 +4473,8 @@ struct StationAdvance {
 impl StationVector {
     fn start(&self) -> FrameStart {
         FrameStart {
-            her: self.her.map(position).unwrap_or(ROOM_ORIGIN),
-            presence: match self.her {
+            samus: self.samus.map(position).unwrap_or(ROOM_ORIGIN),
+            presence: match self.samus {
                 Some(_) => SamusPresence::InTheRoom,
                 None => SamusPresence::InPassage,
             },

@@ -51,7 +51,7 @@ fn ridley(phase: RidleyPhase) -> CeresRidley {
     CeresRidley { phase, ..placed }
 }
 
-fn her(position: Pair<Px>) -> SamusTarget {
+fn samus(position: Pair<Px>) -> SamusTarget {
     SamusTarget {
         position,
         body: Pair {
@@ -63,7 +63,7 @@ fn her(position: Pair<Px>) -> SamusTarget {
 }
 
 fn far() -> SamusTarget {
-    her(Pair {
+    samus(Pair {
         x: Wrapping(0),
         y: Wrapping(0),
     })
@@ -76,7 +76,7 @@ struct RidleyObservation {
 
 fn ran_by(
     phase: RidleyPhase,
-    her: SamusTarget,
+    samus: SamusTarget,
     palette: &mut Palettes,
 ) -> Result<RidleyObservation, Fault> {
     let base = content();
@@ -88,7 +88,7 @@ fn ran_by(
         ridley(phase),
         actors::bosses::ridley::RidleyFrame {
             random: 1,
-            her: Some(her),
+            samus: Some(samus),
             fight: actors::bosses::ridley::flight::Fight {
                 samus_energy: 99,
                 hits_taken: 0,
@@ -186,7 +186,8 @@ fn the_run_he_turns_tangible_hits_samus_at_his_tails_tip() {
         x: tip.x - Wrapping(1),
         ..tip
     };
-    let RidleyObservation { phase, hit } = ran_by(turning, her(left_of_it), &mut unlit()).unwrap();
+    let RidleyObservation { phase, hit } =
+        ran_by(turning, samus(left_of_it), &mut unlit()).unwrap();
     assert_eq!(
         phase,
         RidleyPhase::ReadyToRoar {

@@ -193,14 +193,14 @@ impl Vent {
         }
     }
 
-    fn hit(self, her: &SamusTarget, content: &VentContent) -> Option<Hit> {
-        let body = her.hitbox();
-        let side = if is_pixel_below(her.position.x, self.position.x) {
+    fn hit(self, samus: &SamusTarget, content: &VentContent) -> Option<Hit> {
+        let body = samus.hitbox();
+        let side = if is_pixel_below(samus.position.x, self.position.x) {
             Side::Left
         } else {
             Side::Right
         };
-        if her.is_unprotected()
+        if samus.is_unprotected()
             && self
                 .contact_figure(content)?
                 .contact_boxes()
@@ -216,11 +216,11 @@ impl Vent {
     pub fn run(
         &mut self,
         camera: Pair<Px>,
-        her: Option<&SamusTarget>,
+        samus: Option<&SamusTarget>,
         VentSetup { content, rules }: VentSetup,
     ) -> Option<Hit> {
         if self.is_in_view(camera) {
-            self.run_in_view(her, content, &rules)
+            self.run_in_view(samus, content, &rules)
         } else {
             None
         }
@@ -228,11 +228,11 @@ impl Vent {
 
     fn run_in_view(
         &mut self,
-        her: Option<&SamusTarget>,
+        samus: Option<&SamusTarget>,
         content: &VentContent,
         rules: &Rules,
     ) -> Option<Hit> {
-        let hit = her.and_then(|target| self.hit(target, content));
+        let hit = samus.and_then(|target| self.hit(target, content));
         let program = content.programs.for_facing(self.facing);
         if let Some(phase) = self.phase.after_turn(program, rules) {
             self.phase = phase;
@@ -344,14 +344,14 @@ impl MountedVent {
     pub fn run(
         &mut self,
         VentSight { camera, view }: VentSight,
-        her: Option<&SamusTarget>,
+        samus: Option<&SamusTarget>,
         VentSetup { content, rules }: VentSetup,
     ) -> MountedVentParticipation {
         if self.vent.is_in_view(camera) {
             self.clock.advance(Participation::Ran);
             self.offset = projected_vent_offset(self.vent.position, view);
             MountedVentParticipation::Ran {
-                touch: self.vent.run_in_view(her, content, &rules),
+                touch: self.vent.run_in_view(samus, content, &rules),
             }
         } else {
             MountedVentParticipation::Skipped
@@ -387,11 +387,11 @@ pub struct RanVents {
 pub fn run_vents(
     mut vents: Vec<Vent>,
     camera: Pair<Px>,
-    her: Option<&SamusTarget>,
+    samus: Option<&SamusTarget>,
     setup: VentSetup,
 ) -> RanVents {
     let mut remaining = vents.iter_mut();
-    let hit = remaining.find_map(|vent| vent.run(camera, her, setup));
+    let hit = remaining.find_map(|vent| vent.run(camera, samus, setup));
     for vent in remaining {
         let _ = vent.run(camera, None, setup);
     }

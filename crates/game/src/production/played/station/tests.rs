@@ -49,14 +49,14 @@ fn approaching_left_wall() -> CeresRidley {
 }
 
 fn far_door() -> CeresDoor {
-    let her = fixtures::samus().position;
+    let samus = fixtures::samus().position;
     crate::production::played::tests::held_door(
         DoorVariant::DoorLeft,
         Phase::Open,
         2,
         Pair {
-            x: her.x.pixel() + Wrapping(200),
-            y: her.y.pixel(),
+            x: samus.x.pixel() + Wrapping(200),
+            y: samus.y.pixel(),
         },
     )
 }

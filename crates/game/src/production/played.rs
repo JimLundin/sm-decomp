@@ -480,7 +480,7 @@ impl State {
         } = receivers.doors(samples)?;
         let mut enemies = selected.enemies;
         let shaft_update = enemies.shaft_update(work.content)?;
-        let mut her = selected.player.report;
+        let mut samus = selected.player.report;
         let health = selected.health;
 
         let picture = shaft::composition::PictureFrame {
@@ -489,7 +489,7 @@ impl State {
             refresh: shaken.actor_shake,
             timer: hud_outputs.countdown.picture,
             body,
-            samus_turn: Some(&mut her),
+            samus_turn: Some(&mut samus),
         };
         let sprite_work = ridley_picture::SpriteWork::new(&mut work, &mut enemies);
         let sprites = self.assemble_play_picture(sprite_work, &hud_state, picture)?;
@@ -498,7 +498,7 @@ impl State {
             sound,
             frame::OrdinaryEffects {
                 admitted,
-                her: &her,
+                samus: &samus,
                 warning: health.warning_sound,
                 hud: &hud_outputs,
             },
@@ -512,7 +512,7 @@ impl State {
         self.prepare_play_picture(&mut work, view, shaken.front);
 
         let jump = JumpButton::of(work.turn.inputs.held);
-        self.samus.played(selected.movement, &her, jump);
+        self.samus.played(selected.movement, &samus, jump);
         self.station.cover(selected.pad_cover);
         self.camera = camera;
         self.passage.carry_doors(parts.doors);
@@ -534,12 +534,12 @@ impl State {
         let arrival_mode = self.after_play(&mut work)?;
         let blackout_handoff = super::scene_mode::rooms_handoff(reach);
         Ok(Outputs {
-            movement: her.outcome,
+            movement: samus.outcome,
             samus_body: sprites.samus,
-            sound_offers: her.sound_offers,
+            sound_offers: samus.sound_offers,
             effects: effects.offers,
             effect_writes: effects.writes,
-            contact: her.contact,
+            contact: samus.contact,
             health: Some(health),
             hud: Some(hud_outputs),
             early_map_position: Some(selected.player.early_map_position),
@@ -727,13 +727,14 @@ impl State {
             side: lock.standing,
             clip,
         };
-        let her = &mut candidate.player.report;
-        her.reach_elevator(
-            &mut candidate.movement,
-            reach,
-            &content.appearance.content(),
-        )
-        .map_err(missing_clip)?;
+        let samus = &mut candidate.player.report;
+        samus
+            .reach_elevator(
+                &mut candidate.movement,
+                reach,
+                &content.appearance.content(),
+            )
+            .map_err(missing_clip)?;
         Ok(Some(lock))
     }
 

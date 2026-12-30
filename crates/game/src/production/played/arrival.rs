@@ -265,7 +265,7 @@ impl super::State {
         let suit = types::suit::Suit::of(&progress.inventory.items_switched_on);
         ArrivalScene {
             start: content.start.clone(),
-            suit: content.loader.her.suits[suit],
+            suit: content.loader.samus.suits[suit],
             goal: goal.clone(),
             rules: rules.arrival,
         }
@@ -354,7 +354,7 @@ pub fn start(
         y: core::num::Wrapping(y),
     };
     Start {
-        place: pair(place.her),
+        place: pair(place.samus),
         view: pair(place.view),
         station: types::StationId(place.key.number),
         own: start.samus_row,

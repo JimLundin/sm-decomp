@@ -58,7 +58,7 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
         let second = first_row.get_mut(1).expect("a second tileset colour");
         *second = loaded;
     }
-    for SeenColours(colours) in plans.her.beams.colours_mut() {
+    for SeenColours(colours) in plans.samus.beams.colours_mut() {
         let first = colours.first_mut().expect("a seen beam colour");
         *first = colour(21);
     }

@@ -223,18 +223,18 @@ fn actual(
     content: &appearance::Content,
     radius: types::Radius,
 ) -> Result<Vec<Observation>, Outcome> {
-    let her = &state.movement;
-    let falling = her.vertical.speed.size();
-    let speed = her.getaway.downward_speed().unwrap_or(falling);
+    let samus = &state.movement;
+    let falling = samus.vertical.speed.size();
+    let speed = samus.getaway.downward_speed().unwrap_or(falling);
     let moved = [
-        phase(her.getaway)?,
-        movement::movement_pose(her.pose)?,
-        fixed_quantity("movement.position.x", her.position.x),
-        fixed_quantity("movement.position.y", her.position.y),
-        fixed_quantity("movement.base-speed", her.run.speed),
+        phase(samus.getaway)?,
+        movement::movement_pose(samus.pose)?,
+        fixed_quantity("movement.position.x", samus.position.x),
+        fixed_quantity("movement.position.y", samus.position.y),
+        fixed_quantity("movement.base-speed", samus.run.speed),
         fixed_quantity("movement.vertical_speed", speed),
-        movement::pose_observation(LATEST, her.choices.latest)?,
-        older_pose(her.choices.before)?,
+        movement::pose_observation(LATEST, samus.choices.latest)?,
+        older_pose(samus.choices.before)?,
     ];
     let body = body_fields(radius);
     let look = appearance_fields(appearance::actual(&state.appearance, content)?);

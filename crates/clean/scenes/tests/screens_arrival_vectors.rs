@@ -214,12 +214,12 @@ struct IndexedNow {
 const SAMUS_SPRITE_SET: u8 = 4;
 
 fn owner_sets() -> OwnerSets {
-    let her = SpriteSet::new(SAMUS_SPRITE_SET).unwrap();
+    let samus = SpriteSet::new(SAMUS_SPRITE_SET).unwrap();
     OwnerSets {
-        beam: her,
-        suit: her,
-        flashing: her,
-        common: her,
+        beam: samus,
+        suit: samus,
+        flashing: samus,
+        common: samus,
         actors_by_number: Vec::new(),
     }
 }

@@ -374,7 +374,7 @@ impl DoorCase {
         check_spawn(&cut.scene, expected);
         let next = step.next(&cut);
         assert_eq!(
-            ahead(expected.travel.unwrap(), cut.scene.her, next.scene.her),
+            ahead(expected.travel.unwrap(), cut.scene.samus, next.scene.samus),
             core::cmp::Ordering::Less
         );
         walked.into_iter().chain([cut, next]).collect()
@@ -417,7 +417,7 @@ impl Walk {
 
 fn check_spawn(scene: &rooms::doors::Scene, expected: &Transition) {
     let spawn = position(expected.position.unwrap());
-    assert_eq!(scene.her, spawn);
+    assert_eq!(scene.samus, spawn);
     assert_eq!(
         scene.seen,
         Pair {
@@ -484,12 +484,12 @@ impl PassageStep<'_> {
     }
 }
 
-fn start_scene(her: Position) -> rooms::doors::Scene {
+fn start_scene(samus: Position) -> rooms::doors::Scene {
     rooms::doors::Scene {
-        her,
+        samus,
         seen: Pair {
-            x: her.x.pixel(),
-            y: her.y.pixel(),
+            x: samus.x.pixel(),
+            y: samus.y.pixel(),
         },
         camera: position([0, 0]),
         palettes: render::Palettes {

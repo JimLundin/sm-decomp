@@ -136,11 +136,11 @@ impl LoadTurn<'_> {
         palettes: &Palettes,
         chosen: &Chosen,
     ) -> Result<Palettes, RoomLoadRefusal> {
-        let her = &self.content.her;
+        let samus = &self.content.samus;
         let tiles = chosen.tiles.set_after_set();
         let SeenColours(beam) = &chosen.colours.beam;
-        let SeenColours(flashing) = &her.flashing;
-        let SeenColours(common) = &her.common;
+        let SeenColours(flashing) = &samus.flashing;
+        let SeenColours(common) = &samus.common;
         let mut current = palettes.current.clone();
         self.lay_colours(&mut current, ColourOwner::Beam, beam)?;
         let mut target = palettes.target.clone();
@@ -161,7 +161,7 @@ impl LoadTurn<'_> {
         reply: &PopulationReply,
     ) -> Result<Palette, RoomLoadRefusal> {
         let suit = Suit::of(&self.run.inventory.items_switched_on);
-        let SeenColours(suit_colours) = &self.content.her.suits[suit];
+        let SeenColours(suit_colours) = &self.content.samus.suits[suit];
         for run in &reply.colours {
             self.lay_colours(&mut target, run.over, &run.colours)?;
         }

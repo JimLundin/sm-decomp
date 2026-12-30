@@ -191,10 +191,10 @@ pub fn elevator_reached(
     mode: ShaftRotationMode,
     ordinary_play: Option<ShaftPlacement>,
 ) -> Option<ElevatorLock> {
-    let her =
-        ordinary_play.filter(|her| mode == ShaftRotationMode::Turning && her.is_at_elevator())?;
-    let standing = Side::of(her.facing);
-    let animation = if her.earlier_pose == EarlierShaftPose::Standing(standing) {
+    let samus = ordinary_play
+        .filter(|samus| mode == ShaftRotationMode::Turning && samus.is_at_elevator())?;
+    let standing = Side::of(samus.facing);
+    let animation = if samus.earlier_pose == EarlierShaftPose::Standing(standing) {
         ElevatorAnimation::Preserve
     } else {
         ElevatorAnimation::StartStanding

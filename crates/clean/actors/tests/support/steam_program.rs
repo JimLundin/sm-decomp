@@ -173,7 +173,7 @@ struct TurnRow {
     camera: Option<[u16; 2]>,
     advance: Option<ProgramAdvance>,
     steam_rest: Option<NonZeroU8>,
-    her: Option<SamusRow>,
+    samus: Option<SamusRow>,
     view: Option<ViewRow>,
     replacement: Option<Replacement>,
     after: Observed,
@@ -500,7 +500,7 @@ impl Room {
         assert_eq!(row.camera, None);
         assert_eq!(row.advance, None);
         assert_eq!(row.steam_rest, None);
-        assert_eq!(row.her.as_ref().map(|her| her.position), None);
+        assert_eq!(row.samus.as_ref().map(|samus| samus.position), None);
         assert_eq!(row.view, None);
         self.replace(replacement);
         let placed = Observed::new(self.vent(), &content.programs, Opportunity::Placed);
@@ -548,9 +548,9 @@ impl Room {
     }
 
     fn take_turn(&mut self, row: &TurnRow, camera: Pair<Px>, content: &VentContent) -> StationDraw {
-        let her = turn_samus(row);
+        let samus = turn_samus(row);
         let RandomNumber(drawn) = self.random;
-        let start = self.frame_start(her.map(|player| player.position).unwrap_or(camera));
+        let start = self.frame_start(samus.map(|player| player.position).unwrap_or(camera));
         let rules = turn_rules(row);
         let inputs = TurnInputs {
             ridley: None,
@@ -562,7 +562,7 @@ impl Room {
             warning: None,
             lights: self.lights(),
             camera,
-            contact: her,
+            contact: samus,
             view: self.rotation.as_ref().map(|rotation| rotation.view),
             drawn,
             rules,
@@ -588,10 +588,10 @@ impl Room {
         }
     }
 
-    fn frame_start(&self, her: Pair<Px>) -> FrameStart {
+    fn frame_start(&self, samus: Pair<Px>) -> FrameStart {
         let RandomNumber(drawn) = self.random;
         FrameStart {
-            her,
+            samus,
             presence: SamusPresence::InTheRoom,
             progress: self.station,
             shake_frames_left: 0,
@@ -698,10 +698,10 @@ const fn floor_vent(actor: RoomActor) -> Option<Vent> {
 }
 
 fn turn_samus(row: &TurnRow) -> Option<SamusTarget> {
-    row.her.as_ref().map(|her| SamusTarget {
-        position: point(her.position),
-        body: point(her.body),
-        protection: her.protection,
+    row.samus.as_ref().map(|samus| SamusTarget {
+        position: point(samus.position),
+        body: point(samus.body),
+        protection: samus.protection,
     })
 }
 

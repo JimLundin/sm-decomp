@@ -54,25 +54,25 @@ fn a_hit_throws_samus_back_in_the_hurt_colours() {
     let energy = types::WholeEnergy::new(84).unwrap();
     let mut sounds = state.effect_sender(&content).unwrap().batch();
     let hit = Some(left_shove());
-    let her = samus_turn(&state, &content, &mut sounds, SamusContact { hit, energy });
+    let samus = samus_turn(&state, &content, &mut sounds, SamusContact { hit, energy });
     assert_eq!(
-        her.outcome.as_ref().unwrap().push_started,
+        samus.outcome.as_ref().unwrap().push_started,
         player::movement::PushStart::Started
     );
-    assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
-    assert_eq!(her.samus.knockback.side, Side::Left);
+    assert_eq!(samus.samus.knockback.time_left, PushFrames::new(4).unwrap());
+    assert_eq!(samus.samus.knockback.side, Side::Left);
     assert_ne!(
-        her.samus.knockback.push, None,
+        samus.samus.knockback.push, None,
         "her.samus.knockback.push must not be None"
     );
-    assert_eq!(her.samus.pose.action, Action::Recoiling);
-    assert_eq!(her.figure.pose, her.samus.pose);
-    assert_eq!(her.appearance.hurt_count.frames(), 2);
-    assert_eq!(her.colours, Some(hurt));
+    assert_eq!(samus.samus.pose.action, Action::Recoiling);
+    assert_eq!(samus.figure.pose, samus.samus.pose);
+    assert_eq!(samus.appearance.hurt_count.frames(), 2);
+    assert_eq!(samus.colours, Some(hurt));
 
     state
         .samus
-        .played(her.samus, &her, player::movement::JumpButton::Up);
+        .played(samus.samus, &samus, player::movement::JumpButton::Up);
     let initial_energy = types::WholeEnergy::new(99).unwrap();
     let calm = SamusContact {
         hit: None,

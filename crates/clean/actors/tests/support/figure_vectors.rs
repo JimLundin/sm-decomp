@@ -131,7 +131,7 @@ struct SteamVector {
     at: [u16; 2],
     camera: [u16; 2],
     drawing_offset: [i32; 2],
-    her: SamusRow,
+    samus: SamusRow,
     cases: NonEmpty<SteamCase>,
     look_replacement: PuffReplacement,
 }
@@ -306,11 +306,11 @@ impl SteamVector {
         );
     }
 
-    fn her(&self) -> SamusTarget {
+    fn samus(&self) -> SamusTarget {
         SamusTarget {
-            position: crate::point(self.her.position),
-            body: crate::point(self.her.body),
-            protection: self.her.protection,
+            position: crate::point(self.samus.position),
+            body: crate::point(self.samus.body),
+            protection: self.samus.protection,
         }
     }
 
@@ -329,7 +329,7 @@ impl SteamVector {
     fn check_case(&self, content: &VentContent, case: &SteamCase) {
         let position = crate::point(self.at);
         let camera = crate::point(self.camera);
-        let her = self.her();
+        let samus = self.samus();
         let [dx, dy] = self.drawing_offset;
         let pivot = self.pivot();
         let cursor = |saved: &PuffCursorRow| {
@@ -350,7 +350,7 @@ impl SteamVector {
         };
         let turn = vent.run(
             VentSight { camera, view },
-            Some(&her),
+            Some(&samus),
             VentSetup {
                 content,
                 rules: Rules::default(),

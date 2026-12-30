@@ -39,11 +39,11 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
             }]),
             ..SamusPalettes::default()
         };
-        let her = samus_colours(&palettes, &Actors::default()).unwrap();
+        let samus = samus_colours(&palettes, &Actors::default()).unwrap();
         for equipped in [wave, beam_loadout] {
-            assert_eq!(her.beam(&equipped), Some(&expected));
+            assert_eq!(samus.beam(&equipped), Some(&expected));
         }
-        assert_eq!(her.beam(&types::Set::default()), None);
+        assert_eq!(samus.beam(&types::Set::default()), None);
     }
 }
 
