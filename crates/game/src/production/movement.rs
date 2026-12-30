@@ -4,7 +4,7 @@ use player::movement::{ElevatorMotion, MovementCinematic};
 use player::pose::{ClipEnd, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
-use types::{Buttons, Item, Parity, Set};
+use types::{Buttons, Item, Parity, Radius, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {
@@ -84,7 +84,9 @@ pub(super) fn advance_scoped<W: types::World>(
     check_elevator(current_pose, inputs.elevator)?;
     let value = step(
         samus,
-        player::movement::MovementTurn::new(&inputs.frame(&heading), &mut body, world, rules),
+        &inputs.frame(&heading),
+        &mut body,
+        Surroundings { world, rules },
     );
     if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
@@ -92,10 +94,19 @@ pub(super) fn advance_scoped<W: types::World>(
     Ok(value)
 }
 
+struct Surroundings<'a, W> {
+    world: &'a W,
+    rules: &'a player::movement::MovementRules,
+}
+
 fn step<W: types::World>(
     samus: &mut player::movement::Samus,
-    turn: player::movement::MovementTurn<'_, W>,
+    admitted: &player::movement::MovementFrame<'_>,
+    body: &mut dyn FnMut(Pose) -> Radius,
+    Surroundings { world, rules }: Surroundings<'_, W>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
-    let moves = samus.moves(turn)?;
+    let moves = samus.moves(player::movement::MovementTurn::new(
+        admitted, body, world, rules,
+    ))?;
     Ok(samus.react(moves, None)?)
 }

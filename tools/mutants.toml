@@ -857,8 +857,8 @@ name = "played-flight-music-reversed"
 rule = "screens-flight/FlightIsMadeReady"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, music);"
-after = "let mut finished = scene.step(&mut state, music); finished.music.reverse();"
+before = "let finished = scene.step(&mut state, flight_music(work)?);"
+after = "let mut finished = scene.step(&mut state, flight_music(work)?); finished.music.reverse();"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -875,14 +875,14 @@ name = "played-flight-vortex-first-show-held"
 rule = "screens-flight/VortexAlternates"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, music);"
+before = "let finished = scene.step(&mut state, flight_music(work)?);"
 after = '''let mut delayed = scene.clone();
             if let Some(types::program::Step::Show { hold, .. }) = delayed.scene.vortex.0.first_mut() {
                 if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
                     *hold = longer;
                 }
             }
-            let finished = delayed.step(&mut state, music);'''
+            let finished = delayed.step(&mut state, flight_music(work)?);'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -1417,9 +1417,9 @@ responsibility = "intro"
 file = "crates/game/src/production/played/intro/playback.rs"
 before = "        let opening = cut.timing(&self.work)?;"
 after = '''        let opening = cut.timing(&self.work)?;
-        let mut longer = content.clone();
-        for script in longer.caret.values_mut() {
-            for step in &mut script.0 {
+        let mut longer = script.content.clone();
+        for caret in longer.caret.values_mut() {
+            for step in &mut caret.0 {
                 if let types::program::Step::Show { hold, .. } = step
                     && let Some(next) = types::program::Frames::new(hold.get().saturating_add(1))
                 {
@@ -1427,7 +1427,10 @@ after = '''        let opening = cut.timing(&self.work)?;
                 }
             }
         }
-        let content = &longer;'''
+        let script = Script {
+            content: &longer,
+            ..script
+        };'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
