@@ -310,19 +310,10 @@ fn room_outputs(
     case: &Case,
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
-    let first = case
-        .first_cut()
-        .ok_or_else(|| data_failure(None, "room output first comparison"))?;
-    let outputs = &case.expectations.outputs;
-    check_output_declaration(case, first)?;
-    let readers = outputs
-        .iter()
-        .map(room_output)
-        .collect::<Result<Vec<&RoomOutput>, Outcome>>()?;
-    let quiet = readers
-        .iter()
-        .map(|reader| reader.quiet(&room.seed))
-        .collect::<Result<Vec<Observation>, Outcome>>()?;
+    let first = output_first_cut(case)?;
+    let readers = output_readers(case)?;
+    let quiet = quiet_outputs(&readers, &room.seed)?;
+    let mut continuation = None;
     let RoomPlayback {
         run: mut live,
         mut rows,
@@ -330,60 +321,35 @@ fn room_outputs(
     } = RoomPlayback::new(room, case.end.cut_inclusive);
     let mut replay = Replay::new(playback);
     replay.advance_before(&mut rows, &mut live, first)?;
-    let mut walk = OutputWalk {
-        case,
-        first,
-        readers: &readers,
-        quiet: &quiet,
-        result,
-        continuation: None,
-    };
     for cut in replay.cuts() {
-        walk.cut(replay.turn_at(&mut rows, cut)?, &mut live)?;
+        let turn = replay.turn_at(&mut rows, cut)?;
+        let checkpoint = live.checkpoint_if(case.checkpoints, cut)?;
+        let step = turn.advance(&mut live)?;
+        if let Some(mut restored) = checkpoint {
+            turn.check_continuation(&mut restored, &live, &step)?;
+            result.restored(1)?;
+        }
+        if let Some(restored) = &mut continuation {
+            turn.check_continuation(restored, &live, &step)?;
+        }
+        let recorded = compared_outputs(&readers, turn, &live, &step.outputs)?;
+        let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
+        result.record(&expected, &quiet, cut)?;
+        if case.checkpoints == Checkpoints::Required && cut == first {
+            continuation = Some(live.restore_passage(cut)?);
+            result.pending()?;
+        }
+        if cut == case.end.cut_inclusive && cut > first && continuation.is_some() {
+            result.resumed()?;
+        }
     }
     Ok(())
 }
 
-struct OutputWalk<'w, 'r> {
-    case: &'w Case,
-    first: u64,
-    readers: &'w [&'w RoomOutput],
-    quiet: &'w [Observation],
-    result: &'w mut runner::Receipt,
-    continuation: Option<Run<'r>>,
-}
-
-impl<'r> OutputWalk<'_, 'r> {
-    fn cut(&mut self, turn: &super::rows::Turn, live: &mut Run<'r>) -> Result<(), Outcome> {
-        let cut = turn.cut;
-        let checkpoint = if self.case.checkpoints == Checkpoints::Required {
-            Some(live.restore_room(cut)?)
-        } else {
-            None
-        };
-        let step = turn.advance(live)?;
-        if let Some(mut restored) = checkpoint {
-            turn.check_continuation(&mut restored, live, &step)?;
-            self.result.restored(1)?;
-        }
-        if let Some(restored) = &mut self.continuation {
-            turn.check_continuation(restored, live, &step)?;
-        }
-        let recorded = compared_outputs(self.readers, turn, live, &step.outputs)?;
-        let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
-        self.result.record(&expected, self.quiet, cut)?;
-        if self.case.checkpoints == Checkpoints::Required && cut == self.first {
-            self.continuation = Some(live.restore_passage(cut)?);
-            self.result.pending()?;
-        }
-        if cut == self.case.end.cut_inclusive && cut > self.first && self.continuation.is_some() {
-            self.result.resumed()?;
-        }
-        Ok(())
-    }
-}
-
-fn check_output_declaration(case: &Case, first: u64) -> Result<(), Outcome> {
+fn output_first_cut(case: &Case) -> Result<u64, Outcome> {
+    let first = case
+        .first_cut()
+        .ok_or_else(|| data_failure(None, "room output first comparison"))?;
     if case.expectations.provider != ExpectedProvider::PinnedRecordCache
         || !case.expectations.fields.is_empty()
         || case.expectations.output_cut.is_some()
@@ -392,8 +358,26 @@ fn check_output_declaration(case: &Case, first: u64) -> Result<(), Outcome> {
     {
         Err(data_failure(None, "played-room output declaration"))
     } else {
-        Ok(())
+        Ok(first)
     }
+}
+
+fn output_readers(case: &Case) -> Result<Vec<&RoomOutput>, Outcome> {
+    case.expectations
+        .outputs
+        .iter()
+        .map(room_output)
+        .collect::<Result<Vec<&RoomOutput>, Outcome>>()
+}
+
+fn quiet_outputs(
+    readers: &[&RoomOutput],
+    seed: &oracle_record::FrameRecord,
+) -> Result<Vec<Observation>, Outcome> {
+    readers
+        .iter()
+        .map(|reader| reader.quiet(seed))
+        .collect::<Result<Vec<Observation>, Outcome>>()
 }
 
 fn compared_outputs(
@@ -415,6 +399,14 @@ fn compared_outputs(
 }
 
 impl Run<'_> {
+    fn checkpoint_if(&self, checkpoints: Checkpoints, cut: u64) -> Result<Option<Self>, Outcome> {
+        if checkpoints == Checkpoints::Required {
+            self.restore_room(cut).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     fn restore_passage(&self, cut: u64) -> Result<Self, Outcome> {
         match self.view()?.state.passage.held() {
             None => Err(Outcome::CheckpointFailure { cut }),
