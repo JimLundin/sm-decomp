@@ -22,23 +22,16 @@ pub enum Cut {
     Finished { music: MusicReply, frames: u8 },
 }
 
-impl Cut {
-    fn advance(&self) -> Result<FrameAdvance<'_>, Fault> {
-        match self {
-            Self::Unfinished => Ok(FrameAdvance::Unfinished),
-            Self::Finished { music, .. } => Ok(FrameAdvance::Finished {
-                completed: CompletedFrames::new(u16::from(self.frames())).ok_or(Fault::State)?,
-                music,
-            }),
-        }
-    }
+struct CutWork<'a> {
+    advance: FrameAdvance<'a>,
+    frames: u8,
+}
 
-    const fn frames(&self) -> u8 {
-        match self {
-            Self::Unfinished => 0,
-            &Self::Finished { frames, .. } => frames,
-        }
-    }
+impl CutWork<'_> {
+    const UNFINISHED: Self = Self {
+        advance: FrameAdvance::Unfinished,
+        frames: 0,
+    };
 }
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,7 +149,16 @@ impl State {
         if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
-        let advance = cut.advance()?;
+        let CutWork { advance, frames } = match cut {
+            Cut::Unfinished => CutWork::UNFINISHED,
+            &Cut::Finished { ref music, frames } => CutWork {
+                advance: FrameAdvance::Finished {
+                    completed: CompletedFrames::new(u16::from(frames)).ok_or(Fault::State)?,
+                    music,
+                },
+                frames,
+            },
+        };
         let mut next = self.clone();
         let mut finished = FinishedPasses(clock.finished_frames);
         let explosion = Explosion {
@@ -178,7 +180,7 @@ impl State {
                 content: &content.art.effects,
                 rules: rules.effects,
                 requests: effects.requests,
-                finished_frames: cut.frames(),
+                finished_frames: frames,
             },
         )
         .map_err(Fault::ColourEffect)?;
