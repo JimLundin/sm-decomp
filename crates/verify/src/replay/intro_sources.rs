@@ -120,14 +120,23 @@ impl Join {
     }
 }
 
-pub(crate) fn origin(case: &Case, sources: &Sources, lock: &Lock) -> Result<RecordedRun, Outcome> {
+pub(crate) fn origin<'a>(
+    case: &Case,
+    sources: &'a Sources,
+    lock: &'a Lock,
+) -> Result<RecordedRun<'a>, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "intro cache origin"));
     };
     source(&case.row, frame, sources, lock)
 }
 
-fn source(id: &str, frame: u64, sources: &Sources, lock: &Lock) -> Result<RecordedRun, Outcome> {
+fn source<'a>(
+    id: &str,
+    frame: u64,
+    sources: &'a Sources,
+    lock: &'a Lock,
+) -> Result<RecordedRun<'a>, Outcome> {
     let mut rows = super::played::open_rows(sources, lock, id)?;
     let RowLocation {
         row,
@@ -149,12 +158,12 @@ pub(crate) struct RecordCut {
 }
 
 impl RecordCut {
-    pub(crate) fn before(
+    pub(crate) fn before<'a>(
         &self,
         first: &SegmentStart,
-        sources: &Sources,
-        lock: &Lock,
-    ) -> Result<RecordedRun, Outcome> {
+        sources: &'a Sources,
+        lock: &'a Lock,
+    ) -> Result<RecordedRun<'a>, Outcome> {
         let mut records = source(&self.row, self.cut, sources, lock)?;
         let successor = self
             .cut
@@ -177,8 +186,8 @@ pub(crate) struct SegmentStart {
     pub cut: u64,
 }
 
-pub(crate) struct RecordedRun {
-    pub rows: Rows<'static>,
+pub(crate) struct RecordedRun<'a> {
+    pub rows: Rows<'a>,
     pub seed: FrameRecord,
 }
 

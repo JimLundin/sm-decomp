@@ -36,15 +36,15 @@ struct RowPosition {
     local: u64,
 }
 
-struct Chain {
-    lock: Lock,
-    root: PathBuf,
-    seeds: seeds::Seeds,
+struct Chain<'a> {
+    lock: &'a Lock,
+    root: &'a Path,
+    seeds: seeds::Seeds<'a>,
     reached: Vec<ReachedRow>,
 }
 
-impl Chain {
-    fn new(lock: &Lock, root: &Path, row: &str) -> Result<Self, Outcome> {
+impl<'a> Chain<'a> {
+    fn new(lock: &'a Lock, root: &'a Path, row: &str) -> Result<Self, Outcome> {
         let id = RowId(row.to_owned());
         let index = lock
             .rows
@@ -52,15 +52,15 @@ impl Chain {
             .position(|candidate| candidate.id == id)
             .ok_or_else(|| data_failure(None, "played lock row"))?;
         Ok(Self {
-            lock: lock.clone(),
-            root: root.to_path_buf(),
+            lock,
+            root,
             seeds: seeds::Seeds::new(root),
             reached: Vec::from([ReachedRow { first: 0, index }]),
         })
     }
 
     fn locked(&self, reached: &ReachedRow) -> Option<&Row> {
-        reached.locked(&self.lock)
+        reached.locked(self.lock)
     }
 
     fn reach(&mut self, cut: u64) -> Result<ReachedRow, Outcome> {
@@ -70,13 +70,13 @@ impl Chain {
             .copied()
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
         let row = current
-            .locked(&self.lock)
+            .locked(self.lock)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
         let end = current.end(row);
         if cut >= end {
             let following = self
                 .seeds
-                .following(&self.lock, row)
+                .following(self.lock, row)
                 .map_err(|_| data_failure(Some(cut), "played seed frames"))?
                 .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
             self.reached.push(ReachedRow {
@@ -101,15 +101,15 @@ impl Chain {
     }
 }
 
-pub(crate) struct Rows<'schedule> {
-    chain: Chain,
+pub(crate) struct Rows<'a> {
+    chain: Chain<'a>,
     cache: PathBuf,
     opened: Vec<Cache>,
     required_watch: Option<u32>,
     borrowed: Vec<&'static str>,
     masked: Vec<&'static str>,
     checkpoint_next: Option<u64>,
-    lag_schedule: Option<&'schedule Schedule>,
+    lag_schedule: Option<&'a Schedule>,
     lag_work: Option<BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
@@ -321,7 +321,7 @@ fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
     }
 }
 
-impl<'schedule> Rows<'schedule> {
+impl<'a> Rows<'a> {
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
         admit_once(&mut self.borrowed, borrowed);
         admit_once(&mut self.masked, masked);
@@ -348,7 +348,12 @@ impl<'schedule> Rows<'schedule> {
         }
     }
 
-    pub(crate) fn open(lock: &Lock, root: &Path, cache: &Path, row: &str) -> Result<Self, Outcome> {
+    pub(crate) fn open(
+        lock: &'a Lock,
+        root: &'a Path,
+        cache: &Path,
+        row: &str,
+    ) -> Result<Self, Outcome> {
         Ok(Self {
             chain: Chain::new(lock, root, row)?,
             cache: cache.to_path_buf(),
@@ -396,7 +401,7 @@ impl<'schedule> Rows<'schedule> {
         self.checkpoint_next
     }
 
-    pub(super) const fn use_lag_schedule(&mut self, schedule: &'schedule Schedule) {
+    pub(super) const fn use_lag_schedule(&mut self, schedule: &'a Schedule) {
         self.lag_schedule = Some(schedule);
     }
 
@@ -441,7 +446,7 @@ impl<'schedule> Rows<'schedule> {
     }
 
     pub(crate) fn witnesses(&self) -> Result<super::witnesses::Witnesses, Outcome> {
-        super::witnesses::read(&self.chain.root)
+        super::witnesses::read(self.chain.root)
     }
 
     pub(crate) const fn require_watch(&mut self, pc: u32) {
