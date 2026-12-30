@@ -189,6 +189,14 @@ fn images(root: &Path, pins: &str) -> Result<Images, Outcome> {
 }
 
 impl Inputs {
+    #[cfg(test)]
+    fn in_world(self, world: game::production::world::MovementWorld) -> Self {
+        Self {
+            input: self.input.in_world(world),
+            ..self
+        }
+    }
+
     pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         if cut == self.video_frame {
             self.advance_scheduled(production, cut)

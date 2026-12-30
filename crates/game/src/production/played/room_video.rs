@@ -132,8 +132,9 @@ impl RoomVideo {
         view: GetawayView,
         art: Option<&ridley_flyby::Art>,
     ) -> Result<(), Fault> {
-        ridley::prepare_flyby(&mut self.video, &mut self.flyby, view, art)
-            .map_err(|_| flyby_fault())
+        let staged = ridley::stage_flyby(&self.video, view, art).map_err(|_| flyby_fault())?;
+        self.flyby = Some(staged.after(self.flyby.take(), &mut self.video));
+        Ok(())
     }
 
     pub(super) fn publish_flyby(&mut self) -> Result<(), Fault> {

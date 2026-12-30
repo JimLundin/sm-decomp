@@ -81,14 +81,19 @@ fn flyby_plane(view: GetawayView, select: Mode7Select) -> Option<plane::PlaneReg
     ))
 }
 
-pub(crate) fn prepare_flyby(
-    video: &mut Video,
-    pending: &mut Option<FlybyBatch>,
+pub(crate) struct StagedFlyby {
+    patches: Vec<MapPatch>,
+    mode: BgMode,
+    plane: plane::PlaneRegisters,
+}
+
+pub(crate) fn stage_flyby(
+    video: &Video,
     view: GetawayView,
     art: Option<&ridley_flyby::Art>,
-) -> Result<(), VideoFault> {
+) -> Result<StagedFlyby, VideoFault> {
     let FlybyPicture {
-        mut patches,
+        patches,
         mode,
         select,
     } = flyby_picture(view, art).ok_or(VideoFault::ArtMissing)?;
@@ -96,20 +101,31 @@ pub(crate) fn prepare_flyby(
         let _ = patch_span(video.memory.vram.as_slice(), patch)?;
     }
     let plane = flyby_plane(view, select).ok_or(VideoFault::DisplayUnsupported)?;
-    let mut staged = pending
-        .take()
-        .map(|batch| batch.patches)
-        .unwrap_or_default();
-    staged.append(&mut patches);
-    let batch = FlybyBatch {
-        patches: staged,
+    Ok(StagedFlyby {
+        patches,
         mode,
-        mode7: plane.mode7,
-        scroll: plane.scroll,
-    };
-    batch.prepare_registers(&mut video.batch.registers);
-    *pending = Some(batch);
-    Ok(())
+        plane,
+    })
+}
+
+impl StagedFlyby {
+    pub(crate) fn after(self, pending: Option<FlybyBatch>, video: &mut Video) -> FlybyBatch {
+        let Self {
+            mut patches,
+            mode,
+            plane,
+        } = self;
+        let mut staged = pending.map(|batch| batch.patches).unwrap_or_default();
+        staged.append(&mut patches);
+        let batch = FlybyBatch {
+            patches: staged,
+            mode,
+            mode7: plane.mode7,
+            scroll: plane.scroll,
+        };
+        batch.prepare_registers(&mut video.batch.registers);
+        batch
+    }
 }
 
 fn patch_span(vram: &[u16], patch: &MapPatch) -> Result<Range<usize>, VideoFault> {

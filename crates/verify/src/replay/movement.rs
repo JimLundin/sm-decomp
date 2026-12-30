@@ -251,6 +251,11 @@ pub(crate) struct Input {
 }
 
 impl Input {
+    #[cfg(test)]
+    pub(crate) fn in_world(self, world: MovementWorld) -> Self {
+        Self { world, ..self }
+    }
+
     pub(crate) const fn stimuli(&self) -> game::production::MovementInputs {
         game::production::MovementInputs {
             sprite_before_movement: self.sprite,
