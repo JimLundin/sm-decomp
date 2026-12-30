@@ -76,19 +76,18 @@ pub(super) fn advance_scoped(
             current_pose,
         )))?;
     let mut missing = None;
-    let mut body = |pose| match content.radius(pose) {
-        Some(radius) => radius,
-        None => {
-            missing = Some(pose);
-            initial.radius
-        }
-    };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
     check_elevator(current_pose, inputs.elevator)?;
     let value = step(
         samus,
         &inputs.frame(&heading),
-        &mut body,
+        |pose| match content.radius(pose) {
+            Some(radius) => radius,
+            None => {
+                missing = Some(pose);
+                initial.radius
+            }
+        },
         Surroundings { world, rules },
     );
     if let Some(pose) = missing {
@@ -105,11 +104,11 @@ struct Surroundings<'a> {
 fn step(
     samus: &mut player::movement::Samus,
     admitted: &player::movement::MovementFrame<'_>,
-    body: &mut impl FnMut(Pose) -> Radius,
+    mut body: impl FnMut(Pose) -> Radius,
     Surroundings { world, rules }: Surroundings<'_>,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<MotionRefusal>> {
     let moves = samus.moves(player::movement::MovementTurn::new(
-        admitted, body, world, rules,
+        admitted, &mut body, world, rules,
     ))?;
     Ok(samus.react(moves, None)?)
 }

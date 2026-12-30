@@ -14,9 +14,9 @@ name = "movement-double-update"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
 before = '''Ok(samus.react(moves, None)?)'''
-after = '''let again = samus.moves(player::movement::MovementTurn::new(admitted, body, world, rules))?;
+after = '''let again = samus.moves(player::movement::MovementTurn::new(admitted, &mut body, world, rules))?;
     samus.react(again, None)?;
-    let moves = samus.moves(player::movement::MovementTurn::new(admitted, body, world, rules))?;
+    let moves = samus.moves(player::movement::MovementTurn::new(admitted, &mut body, world, rules))?;
     Ok(samus.react(moves, None)?)'''
 case = "movement/D-inherited-cut"
 
