@@ -272,6 +272,11 @@ pub struct State {
     pub resident_music_reply: ResidentMusicReply,
     pub reservations: BTreeSet<EffectVoiceId>,
 }
+impl State {
+    pub fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
     pub effect_bank: EffectBank,

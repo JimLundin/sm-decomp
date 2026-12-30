@@ -77,7 +77,7 @@ pub(super) fn play(
         .map_err(|reason| unsupported(Fault::Refused(reason)))?
         .play_once(work, cadence)
         .map_err(|reason| unsupported(Fault::Frame(reason)))?;
-    *state = played;
+    state.commit(played);
     Ok(report)
 }
 

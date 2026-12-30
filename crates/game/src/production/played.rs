@@ -338,6 +338,10 @@ struct PassageCandidates {
 }
 
 impl State {
+    pub fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     pub fn place_station(&mut self, station: station::State) {
         self.station = station;
     }

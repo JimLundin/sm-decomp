@@ -479,7 +479,7 @@ impl State {
             exhaust: std::array::repeat(ExhaustSlot::Free),
         }
     }
-    pub(crate) const fn commit(&mut self, next: Self) {
+    pub const fn commit(&mut self, next: Self) {
         *self = next;
     }
     pub fn consume(&mut self, slot: ShotSlot) {

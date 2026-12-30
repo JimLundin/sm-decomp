@@ -147,7 +147,7 @@ pub struct Production {
 }
 
 impl Production {
-    fn commit(&mut self, next: Self) {
+    pub fn commit(&mut self, next: Self) {
         let Self {
             journey,
             state,

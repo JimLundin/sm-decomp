@@ -76,6 +76,10 @@ pub struct Machine {
 }
 
 impl Machine {
+    fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     pub const fn view(&self) -> MachineView<'_> {
         MachineView {
             video: Some(&self.video),
@@ -243,7 +247,7 @@ impl State {
             Supplied { content, supplies },
         )?;
         *self = next;
-        *machine = next_machine;
+        machine.commit(next_machine);
         Ok(output)
     }
 
@@ -264,7 +268,7 @@ impl State {
             clock: *clock,
         };
         let output = step.advance(cut, content, supplies);
-        *clock = step.clock;
+        clock.commit(step.clock);
         output
     }
 }

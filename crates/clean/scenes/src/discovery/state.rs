@@ -194,6 +194,10 @@ pub struct DiscoveryState {
 }
 
 impl DiscoveryState {
+    pub fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     #[must_use]
     pub const fn dormant() -> Self {
         Self {

@@ -263,6 +263,10 @@ pub struct SaveFilesState {
 }
 
 impl SaveFilesState {
+    pub fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     #[must_use]
     pub const fn power_on(cartridge: Cartridge, working: WorkingRun) -> Self {
         Self {

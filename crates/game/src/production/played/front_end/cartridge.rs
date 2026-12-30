@@ -31,6 +31,10 @@ pub struct Cartridge {
 }
 
 impl Cartridge {
+    pub(in crate::production) fn commit(&mut self, next: Self) {
+        *self = next;
+    }
+
     #[must_use]
     pub fn power_on(format: &Format, battery: &BatteryImage) -> Self {
         Self::from_saved_state(power_on(format, battery))
@@ -315,7 +319,7 @@ impl State<OpeningMusicState> {
         let cartridge_boot = self.finish_boot(&next, &mut save, frame.format)?;
         *self = next;
         *clock = step.clock;
-        *cartridge = save;
+        cartridge.commit(save);
         Ok(FrameReport {
             cartridge_boot,
             cartridge_work: receipt.or(report.cartridge_work),

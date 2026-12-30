@@ -19,9 +19,42 @@ struct BurstIdentity {
 }
 
 #[derive(Default)]
+struct BurstSlot(Option<BurstIdentity>);
+
+impl BurstSlot {
+    const fn clear(&mut self) {
+        self.0 = None;
+    }
+
+    fn identify(&mut self, launches: &mut Launches, group: BurstGroup) -> u16 {
+        match &self.0 {
+            Some(previous) if group == previous.group => previous.occurrence,
+            _ => self.launch(launches, group),
+        }
+    }
+
+    fn launch(&mut self, launches: &mut Launches, group: BurstGroup) -> u16 {
+        let occurrence = launches.launch(group);
+        self.0 = Some(BurstIdentity { group, occurrence });
+        occurrence
+    }
+}
+
+#[derive(Default)]
+struct Launches(EnumMap<BurstGroup, u16>);
+
+impl Launches {
+    fn launch(&mut self, group: BurstGroup) -> u16 {
+        let count = &mut self.0[group];
+        *count = count.saturating_add(1);
+        *count
+    }
+}
+
+#[derive(Default)]
 pub(crate) struct Observed {
-    slots: [Option<BurstIdentity>; 13],
-    launched: EnumMap<BurstGroup, u16>,
+    slots: [BurstSlot; 13],
+    launched: Launches,
     requested: Option<u16>,
 }
 
@@ -291,13 +324,13 @@ impl Observed {
 fn observed_burst(
     record: &FrameRecord,
     rank: usize,
-    slot: &mut Option<BurstIdentity>,
-    launched: &mut EnumMap<BurstGroup, u16>,
+    slot: &mut BurstSlot,
+    launched: &mut Launches,
 ) -> Result<Option<ObservedBurst>, Outcome> {
     let offset = 14usize.saturating_sub(rank).saturating_mul(2);
     let pointer = word(record, 0x1b1dusize.saturating_add(offset))?;
     if matches!(pointer, 0 | 0xce39 | 0xce3f | 0xce47) {
-        *slot = None;
+        slot.clear();
         Ok(None)
     } else {
         let NativeBurstTrack { group, age } = track(
@@ -306,7 +339,7 @@ fn observed_burst(
             word(record, 0x1b7dusize.saturating_add(offset))?,
         )
         .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-        let occurrence = burst_identity(slot, launched, group);
+        let occurrence = slot.identify(launched, group);
         let picture = match word(record, 0x1a5dusize.saturating_add(offset))? {
             0 => None,
             value => Some(
@@ -323,29 +356,6 @@ fn observed_burst(
             position: native_point(record, offset)?.words(),
         }))
     }
-}
-
-fn burst_identity(
-    slot: &mut Option<BurstIdentity>,
-    launched: &mut EnumMap<BurstGroup, u16>,
-    group: BurstGroup,
-) -> u16 {
-    match slot {
-        Some(previous) if group == previous.group => previous.occurrence,
-        _ => launch(slot, launched, group),
-    }
-}
-
-fn launch(
-    slot: &mut Option<BurstIdentity>,
-    launched: &mut EnumMap<BurstGroup, u16>,
-    group: BurstGroup,
-) -> u16 {
-    let count = &mut launched[group];
-    let occurrence = count.saturating_add(1);
-    *count = occurrence;
-    *slot = Some(BurstIdentity { group, occurrence });
-    occurrence
 }
 
 fn recorded_fade(record: &FrameRecord, stage: Stage) -> Result<FadeSchedule, Outcome> {
