@@ -53,16 +53,10 @@ fn first_controls(
         picture, expected, ..
     } = native;
     let check = |video: &Video| compare(first, picture, expected, video);
-    let (spare_slot, _) = FLYBY_COLOURS
-        .zip(picture.colours)
-        .find(|&(_, shown)| shown == Sample::Unused)
-        .unwrap();
+    let spare_slot = flyby_slot(&picture.colours, Sample::Unused);
     check(&spare_video(live, spare_slot))?;
 
-    let (shown_slot, _) = FLYBY_COLOURS
-        .zip(picture.colours)
-        .find(|&(_, shown)| shown == Sample::Fetched)
-        .unwrap();
+    let shown_slot = flyby_slot(&picture.colours, Sample::Fetched);
     assert_eq!(
         check(&with_colour_flipped(live, shown_slot)),
         Err(change(1158, "ridley.flyby.body.cgram"))
@@ -83,6 +77,14 @@ fn first_controls(
     };
     assert_eq!(check(&altered), Err(change(1158, "ridley.flyby.tiles.0")));
     Ok(Disturbance { at, shown_slot })
+}
+
+fn flyby_slot(colours: &[Sample], wanted: Sample) -> usize {
+    colours
+        .iter()
+        .position(|&shown| shown == wanted)
+        .map(|offset| FLYBY_COLOURS.start.strict_add(offset))
+        .unwrap()
 }
 
 fn spare_video(live: &Video, spare_slot: usize) -> Video {
