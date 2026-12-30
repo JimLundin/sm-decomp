@@ -440,9 +440,8 @@ fn refuse_publication(
         },
         departure: assets.departure.clone(),
     });
-    let fail = |_| super::Outcome::CheckpointFailure { cut };
     let mut refused = admit_escape(live.world().clone(), missing, cut)?;
-    let before = refused.save().map_err(fail)?;
+    let before = saved_at(&refused, cut)?;
     let frame = SceneFrame::Departure(input);
     assert_eq!(
         refused.advance(frame.into()).err(),
@@ -452,7 +451,7 @@ fn refuse_publication(
         "late publication at cut {cut}",
     );
     assert!(
-        refused.save().map_err(fail)? == before,
+        saved_at(&refused, cut)? == before,
         "refused cut {cut} changed checkpoint"
     );
     assert_eq!(
@@ -461,6 +460,15 @@ fn refuse_publication(
         "refused cut {cut} changed world"
     );
     admit_escape(refused.world().clone(), Box::new(assets.clone()), cut)
+}
+
+fn saved_at(
+    production: &game::production::Production,
+    cut: u64,
+) -> Result<game::production::SavedProduction, super::Outcome> {
+    production
+        .save()
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })
 }
 
 fn admit_escape(
