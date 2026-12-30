@@ -144,7 +144,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
 struct StationEntry {
     restored: game::production::Production,
     input: game::production::played::departure::Input,
-    output: game::production::ProductionOutputs,
+    output: game::production::Bus,
     cut: u64,
 }
 

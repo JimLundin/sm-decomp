@@ -11,7 +11,7 @@ use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
 impl FrameStep {
-    const fn advance_clock(&mut self, clock: FrameClock) {
+    const fn advance_clock(&mut self, clock: frame::State) {
         self.clock = Some(clock);
     }
 }
