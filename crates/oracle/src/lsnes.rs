@@ -335,7 +335,7 @@ impl Trace {
 
     fn read_line(
         &self,
-        reader: &mut impl BufRead,
+        reader: &mut BufReader<std::fs::File>,
         text: &mut String,
         number: usize,
     ) -> Result<TraceLine, Cause> {
