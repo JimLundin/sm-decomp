@@ -260,42 +260,73 @@ impl Block {
 }
 
 fn blocks(spec: &str) -> Vec<Block> {
-    let mut blocks: Vec<Block> = Vec::new();
-    let advance = |place, (index, text)| {
+    spec.lines()
+        .enumerate()
+        .fold(Outline::START, Outline::advance)
+        .blocks
+}
+
+struct Outline {
+    place: Place,
+    blocks: Vec<Block>,
+}
+
+impl Outline {
+    const START: Self = Self {
+        place: Place::Outside,
+        blocks: Vec::new(),
+    };
+
+    fn advance(mut self, (index, text): (usize, &str)) -> Self {
         let line = usize::strict_add(index, 1);
-        let transition = Place::code_transition(place, text);
-        let None = transition else {
-            return transition.unwrap_or(place);
+        self.place = match Place::code_transition(self.place, text) {
+            Some(place) => place,
+            None => self.read_line(line, text),
         };
-        let mut block = blocks.last_mut().filter(|_| place != Place::Outside);
+        self
+    }
+
+    fn read_line(&mut self, line: usize, text: &str) -> Place {
         if let Some(id) = text.strip_prefix("### ") {
-            blocks.push(Block {
+            self.blocks.push(Block {
                 id: id.trim().to_owned(),
                 line,
                 bullets: Vec::new(),
             });
-            Place::Block
-        } else if text.starts_with('#') {
-            Place::Outside
-        } else if let Some(current) = block.as_deref_mut()
-            && let Some(parsed) = bullet(line, text)
-        {
-            current.bullets.push(parsed);
-            Place::Bullet
-        } else if let Some(open) = block.and_then(|current| current.bullets.last_mut())
-            && place == Place::Bullet
-            && text.starts_with("  ")
-            && !text.trim().is_empty()
-        {
-            open.value.push(' ');
-            open.value.push_str(text.trim());
-            place
-        } else {
-            place.closed()
+            return Place::Block;
         }
-    };
-    let _ = spec.lines().enumerate().fold(Place::Outside, advance);
-    blocks
+        if text.starts_with('#') {
+            return Place::Outside;
+        }
+        let place = self.place;
+        match self.blocks.last_mut().filter(|_| place != Place::Outside) {
+            Some(current) => current.read_line(place, line, text),
+            None => place.closed(),
+        }
+    }
+}
+
+impl Block {
+    fn read_line(&mut self, place: Place, line: usize, text: &str) -> Place {
+        match bullet(line, text) {
+            Some(parsed) => {
+                self.bullets.push(parsed);
+                Place::Bullet
+            }
+            None => match self.bullets.last_mut() {
+                Some(open)
+                    if place == Place::Bullet
+                        && text.starts_with("  ")
+                        && !text.trim().is_empty() =>
+                {
+                    open.value.push(' ');
+                    open.value.push_str(text.trim());
+                    place
+                }
+                Some(_) | None => place.closed(),
+            },
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
