@@ -177,7 +177,7 @@ fn residue_fields(
 fn with_changed_beam(run: super::Run) -> super::Run {
     use game::production::RoomAdmission;
     let mut changed = run.played.content().clone();
-    let graphics = std::sync::Arc::make_mut(changed.graphics.as_mut().unwrap());
+    let graphics = changed.graphics.as_mut().unwrap();
     graphics.beam.0.first_mut().expect("a beam tile").0[0][0] ^= 1;
     let played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
     let snapshot = RoomAdmission::into_room(run.production).unwrap();

@@ -418,7 +418,7 @@ fn check_flight_entry(
     refuse_retired_intro(&opening);
     let assets = flight_content(&run.production).expect("missing admitted flight");
     let mut flight = opening.clone();
-    flight.enter_flight(handoff, assets.clone()).unwrap();
+    flight.enter_flight(handoff, assets).unwrap();
     let controls = flight
         .state()
         .cartridge
@@ -485,7 +485,6 @@ fn refuse_retired_intro(opening: &Production) {
 
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
     use game::production::System;
-    use std::sync::Arc;
     let assets = flight_content(flight).expect("missing flight assets");
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
@@ -497,7 +496,7 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
         Production::admit_world(world, types::set_of([System::Scene]), content, rules).unwrap();
     check_transfer_refusals(&mut trial, handoff, assets);
     let queue = trial.transport().cloned().unwrap();
-    trial.enter_flight(handoff, Arc::clone(assets)).unwrap();
+    trial.enter_flight(handoff, assets).unwrap();
     assert_eq!(trial.transport(), Some(&queue));
     assert_ne!(
         trial.content().audio,
@@ -511,17 +510,16 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
 fn check_transfer_refusals(
     trial: &mut Production,
     handoff: &flow::modes::HandOn<()>,
-    assets: &std::sync::Arc<game::production::flight_admission::CheckpointContent>,
+    assets: &game::production::flight_admission::CheckpointContent,
 ) {
     use game::production::{AdmissionFault, flight_admission::CheckpointContent};
-    use std::sync::Arc;
     let before = trial.save().unwrap();
     let early = flow::modes::HandOn {
         owner: flow::modes::Mode::Intro,
         ..handoff.clone()
     };
     assert_eq!(
-        trial.enter_flight(&early, Arc::clone(assets)),
+        trial.enter_flight(&early, assets),
         Err(AdmissionFault::WrongScope)
     );
     assert_eq!(trial.save().unwrap(), before);
@@ -535,10 +533,10 @@ fn check_transfer_refusals(
         assets.scene().clone(),
         format,
         assets.rules(),
-        data::assets::music::bank().unwrap().into(),
+        data::assets::music::bank().unwrap(),
     );
     assert_eq!(
-        trial.enter_flight(handoff, Arc::new(changed)),
+        trial.enter_flight(handoff, &changed),
         Err(AdmissionFault::WrongScope)
     );
     assert_eq!(trial.save().unwrap(), before);
@@ -879,7 +877,7 @@ fn flight_mode(
 
 fn flight_content(
     production: &Production,
-) -> Option<&std::sync::Arc<game::production::flight_admission::CheckpointContent>> {
+) -> Option<&game::production::flight_admission::CheckpointContent> {
     let Some(SceneContent::CeresFlight(assets)) = &production.content().scene else {
         return None;
     };

@@ -9,7 +9,6 @@ use sound::{
     MusicBank, MusicBankRow, MusicHeard, MusicPlace, MusicRequestState, MusicSet, MusicTrack,
     MusicTrackSelection,
 };
-use std::sync::Arc;
 use types::program::Program;
 
 fn empty_script<Key>(_: Key) -> Script {
@@ -66,7 +65,7 @@ fn local_bank(elevator: MusicTrack) -> MusicBank {
     .unwrap()
 }
 
-fn intro_production(opening: OpeningMusicState, bank: Arc<MusicBank>) -> Production {
+fn intro_production(opening: OpeningMusicState, bank: Box<MusicBank>) -> Production {
     let content = SceneContent::Intro(Box::new(intro_content()), bank);
     Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(played::intro::Playback::new(
@@ -87,7 +86,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         rules: systems_rules,
     } = movement();
     let saved = systems.save().unwrap();
-    let bank = Arc::new(data::assets::music::bank().unwrap());
+    let bank = Box::new(data::assets::music::bank().unwrap());
     let elevator = MusicTrack::new("elevator".into());
     let opening = elevator_opening(&bank, elevator.clone());
     let intro = intro_production(opening, bank);
@@ -95,7 +94,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     let intro_saved = intro.save().unwrap();
     assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
     let bytes = crate::exact::checkpoint::save_world(intro.world()).unwrap();
-    let elevator_bank = Arc::new(local_bank(elevator));
+    let elevator_bank = Box::new(local_bank(elevator));
     let receiving = super::ProductionContent {
         scene: Some(SceneContent::Intro(
             Box::new(intro_content()),

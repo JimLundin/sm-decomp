@@ -3,7 +3,6 @@ use super::super::{
     tests::{empty_world, movement, movement_frame, stimuli},
 };
 use super::{Context, Identity};
-use std::sync::Arc;
 
 fn aiming_up(world: &crate::production::world::MovementWorld) -> super::super::AdvanceInput<'_> {
     movement_frame(
@@ -67,7 +66,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let candidate = drop_selected_pose(complete, initial, selected);
     let identity = Identity::new(&candidate, &rules).unwrap();
     let mut production = super::super::Production {
-        context: Arc::new(Context {
+        context: Box::new(Context {
             content: candidate,
             rules,
             identity,

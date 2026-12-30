@@ -1232,12 +1232,12 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
 }
 
 fn played_scene() -> crate::production::SceneContent {
-    crate::production::SceneContent::Played(std::sync::Arc::new(content()))
+    crate::production::SceneContent::Played(Box::new(content()))
 }
 
 fn played_rules() -> crate::production::Rules {
     crate::production::Rules {
-        played: Some(std::sync::Arc::new(rules())),
+        played: Some(rules()),
         ..crate::production::Rules::default()
     }
 }

@@ -10,7 +10,6 @@ use flow::modes::OpeningMusicState;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
 use session::progress::Progress;
-use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomSnapshot {
@@ -59,31 +58,30 @@ pub struct RoomOutput {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomAdmission {
-    content: Arc<played::Content>,
-    rules: Arc<played::Rules>,
+    content: Box<played::Content>,
+    rules: Box<played::Rules>,
     identity: Identity,
 }
 
 impl Production {
     pub fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
-        match &mut self.journey {
-            Some(journey) => {
-                self.context = journey.switch_look(pack, &self.context)?;
-                Ok(())
-            }
-            None => switch_context_look(&mut self.context, pack),
+        let Some(journey) = &mut self.journey else {
+            return switch_content_look(&mut self.context.content, pack);
+        };
+        if let Some(station) = journey.switch_look(pack)? {
+            self.context = station;
         }
+        Ok(())
     }
 }
 
-fn switch_context_look(
-    shared: &mut Arc<Context>,
+fn switch_content_look(
+    content: &mut ProductionContent,
     pack: Option<&looks::Pack>,
 ) -> Result<(), looks::Fault> {
-    let content = &mut Arc::make_mut(shared).content;
     let appearance = match (&mut content.appearance, &mut content.scene) {
         (Some(clips), None) => Ok(clips.as_mut()),
-        (None, Some(SceneContent::Played(room))) => Ok(&mut Arc::make_mut(room).appearance),
+        (None, Some(SceneContent::Played(room))) => Ok(&mut room.appearance),
         _ => Err(looks::Fault::NoAppearance),
     }?;
     appearance.switch_look(pack)
@@ -93,31 +91,29 @@ impl RoomAdmission {
     pub(super) fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
         let mut appearance = self.content.appearance.clone();
         appearance.switch_look(pack)?;
-        Arc::make_mut(&mut self.content).appearance = appearance;
+        self.content.appearance = appearance;
         Ok(())
     }
 
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
-        let shared_content = Arc::new(content);
-        let shared_rules = Arc::new(rules);
         let identity = Identity::new(
-            &context_content(Arc::clone(&shared_content)),
-            &context_rules(Arc::clone(&shared_rules)),
+            &context_content(Box::new(content.clone())),
+            &context_rules(rules.clone()),
         )?;
         Ok(Self {
-            content: shared_content,
-            rules: shared_rules,
+            content: Box::new(content),
+            rules: Box::new(rules),
             identity,
         })
     }
 
     #[must_use]
-    pub fn content(&self) -> &played::Content {
+    pub const fn content(&self) -> &played::Content {
         &self.content
     }
 
     #[must_use]
-    pub fn rules(&self) -> &played::Rules {
+    pub const fn rules(&self) -> &played::Rules {
         &self.rules
     }
 
@@ -196,12 +192,12 @@ impl RoomAdmission {
         flight: &Production,
     ) -> Result<Production, AdmissionFault> {
         let scene_content = Content {
-            scene: Some(SceneContent::Played(Arc::clone(&self.content))),
+            scene: Some(SceneContent::Played(self.content.clone())),
             ..flight.context.content.clone()
         };
         let rules = Rules {
             ceres_flight: None,
-            played: Some(Arc::clone(&self.rules)),
+            played: Some(self.rules.as_ref().clone()),
             ..flight.context.rules.clone()
         };
         Production::admit(world, flight.selection, scene_content, rules)
@@ -213,8 +209,8 @@ impl RoomAdmission {
 
     pub(super) fn context(&self) -> Context {
         Context {
-            content: context_content(Arc::clone(&self.content)),
-            rules: context_rules(Arc::clone(&self.rules)),
+            content: context_content(self.content.clone()),
+            rules: context_rules(self.rules.as_ref().clone()),
             identity: self.identity,
         }
     }
@@ -565,14 +561,14 @@ const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
     }
 }
 
-fn context_content(content: Arc<played::Content>) -> ProductionContent {
+fn context_content(content: Box<played::Content>) -> ProductionContent {
     Content {
         scene: Some(SceneContent::Played(content)),
         ..Content::default()
     }
 }
 
-fn context_rules(rules: Arc<played::Rules>) -> ProductionRules {
+fn context_rules(rules: played::Rules) -> ProductionRules {
     Rules {
         played: Some(rules),
         ..Rules::default()

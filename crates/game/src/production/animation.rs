@@ -6,11 +6,10 @@ use player::appearance::{
 
 pub use data::assets::samus::body::FigureClip;
 use data::assets::samus::{body::Clips, looks};
-use std::sync::Arc;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
-    clips: Arc<Clips>,
+    clips: Clips,
     pulse: PulseColours,
     #[serde(skip)]
     pictures: looks::Pictures,
@@ -20,7 +19,7 @@ impl AppearanceContent {
     #[must_use]
     pub fn from_cartridge(assets: &data::assets::Content) -> Self {
         Self {
-            clips: Arc::clone(&assets.samus_body.clips),
+            clips: Clips::clone(&assets.samus_body.clips),
             pulse: pulse_colours(&assets.rooms.samus),
             pictures: looks::Pictures::default(),
         }
@@ -33,7 +32,7 @@ impl AppearanceContent {
     ) -> Result<Self, Figure> {
         let clips = Clips::new(figures, paces)?;
         Ok(Self {
-            clips: clips.into(),
+            clips,
             pulse,
             pictures: looks::Pictures::default(),
         })

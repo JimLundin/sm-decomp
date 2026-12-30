@@ -112,7 +112,7 @@ pub struct Content {
     pub standing: Option<data::assets::samus::body::Standing>,
     #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
-    pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
+    pub graphics: Option<Box<data::assets::RoomGraphics>>,
     pub jump_dust_art: Option<data::assets::samus::JumpDustArt>,
     pub depths: data::assets::actors::DrawingDepths,
     pub door_program: actors::door::DoorProgram,
@@ -122,7 +122,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
+    pub samus_uploads: Option<Vec<data::assets::samus::TileUpload>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     pub rooms: Rooms,

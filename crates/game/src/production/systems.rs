@@ -8,7 +8,6 @@ use super::{blackout, flight_admission, played};
 use crate::VideoState;
 use crate::state::video::Video;
 use session::progress::Progress;
-use std::sync::Arc;
 pub(crate) mod zebes;
 
 use super::played::{discovery, flashback, intro, intro_rooms};
@@ -63,7 +62,7 @@ pub struct Rules {
     pub intro: scenes::intro::Rules,
     pub departure: departure::Rules,
     pub zebes: played::zebes::Rules,
-    pub played: Option<Arc<played::Rules>>,
+    pub played: Option<played::Rules>,
     pub front_end: Option<front_end::Rules>,
     pub ceres_flight: Option<flight_admission::Rules>,
 }
@@ -136,15 +135,15 @@ pub enum SceneContent {
     Playback(super::playback::Content),
     Flashback(Box<data::assets::flashback::Scene>),
     Discovery(Box<discovery::Discovery>),
-    Intro(Box<scenes::intro::IntroContent>, Arc<sound::MusicBank>),
+    Intro(Box<scenes::intro::IntroContent>, Box<sound::MusicBank>),
     Escape(Box<escape_departure::Content>),
     Departure(Box<departure::Content>),
     Zebes(Box<data::assets::zebes::Zebes>),
     LandingSite(Box<data::assets::landing_site::Graphics>),
-    Played(Arc<played::Content>),
-    FrontEnd(Arc<front_end::CheckpointContent>),
+    Played(Box<played::Content>),
+    FrontEnd(Box<front_end::CheckpointContent>),
     Blackout(Box<blackout::Content>),
-    CeresFlight(Arc<flight_admission::CheckpointContent>),
+    CeresFlight(Box<flight_admission::CheckpointContent>),
 }
 
 impl SceneContent {
@@ -729,7 +728,7 @@ fn advance_video_mode(
             }
         }
         (_, Some(SceneContent::Played(content)), SceneFrame::Played(cut)) => {
-            super::room_admission::advance_room(world, cut, content, rules.played.as_deref())
+            super::room_admission::advance_room(world, cut, content, rules.played.as_ref())
                 .map(|out| SceneOutputs::Played(Box::new(out)))
         }
         (
@@ -748,7 +747,7 @@ fn advance_video_mode(
                     world.progress.as_mut().ok_or(MISSING)?,
                 ),
                 passing,
-                (content, rules.played.as_deref().ok_or(MISSING)?),
+                (content, rules.played.as_ref().ok_or(MISSING)?),
             )
             .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
@@ -1300,7 +1299,7 @@ impl super::Production {
         Ok(Self {
             state: Box::new(world),
             selection,
-            context: Arc::new(context),
+            context: Box::new(context),
             journey: None,
         })
     }

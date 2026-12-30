@@ -7,12 +7,11 @@ use super::{
 use crate::content::{ImportFault, LoadFault, NewGameContent, PowerOnContent};
 use data::assets::samus::looks;
 use std::path::Path;
-use std::sync::Arc;
 use types::save_files::ControlBindings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Journey {
-    opening: Arc<Context>,
+    opening: Box<Context>,
     cartridge: NewGameContent,
     file: File,
 }
@@ -22,7 +21,7 @@ enum File {
     Opening,
     Flight,
     Station,
-    Escape(Arc<Context>),
+    Escape(Box<Context>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,31 +38,25 @@ impl Journey {
         }
     }
 
-    fn with_file(self, file: File) -> Self {
-        Self { file, ..self }
-    }
-
-    fn context(&self) -> Result<Arc<Context>, AdmissionFault> {
+    fn context(&self) -> Result<Box<Context>, AdmissionFault> {
         Ok(match &self.file {
-            File::Opening => Arc::clone(&self.opening),
+            File::Opening => self.opening.clone(),
             File::Flight => self
                 .opening
-                .restore_flight_context(Arc::clone(&self.cartridge.flight))?,
-            File::Station => Arc::new(self.cartridge.rooms.context()),
-            File::Escape(escape) => Arc::clone(escape),
+                .restore_flight_context(&self.cartridge.flight)?,
+            File::Station => Box::new(self.cartridge.rooms.context()),
+            File::Escape(escape) => escape.clone(),
         })
     }
 
     pub(super) fn switch_look(
         &mut self,
         pack: Option<&looks::Pack>,
-        context: &Arc<Context>,
-    ) -> Result<Arc<Context>, looks::Fault> {
+    ) -> Result<Option<Box<Context>>, looks::Fault> {
         self.cartridge.rooms.switch_look(pack)?;
-        Ok(if matches!(self.file, File::Station) {
-            Arc::new(self.cartridge.rooms.context())
-        } else {
-            Arc::clone(context)
+        Ok(match self.file {
+            File::Station => Some(Box::new(self.cartridge.rooms.context())),
+            File::Opening | File::Flight | File::Escape(_) => None,
         })
     }
 }
@@ -104,7 +97,7 @@ impl Production {
             .filter(|_| self.context.identity != saved.identity)
         {
             Some(run) => run.context()?,
-            None => Arc::clone(&self.context),
+            None => self.context.clone(),
         };
         Ok(Self {
             state: Self::restore_admitted(saved, &context, self.selection)?,
@@ -144,7 +137,7 @@ impl Production {
             .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
         Ok(Self {
             journey: Some(Journey {
-                opening: Arc::clone(&run.context),
+                opening: run.context.clone(),
                 cartridge: continuation,
                 file: File::Opening,
             }),
@@ -196,13 +189,33 @@ impl Production {
     }
 
     fn advance_active(&mut self, active_input: super::Borrowed) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.clone();
+        let mut state = self.state.clone();
         let Context { content, rules, .. } = self.context.as_ref();
-        let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
+        let mut bus = systems::FrameWork::systems(&mut state, content, rules)
             .advance(self.selection, active_input)?;
-        candidate.finish_scene(&mut bus)?;
-        self.commit(candidate);
-        Ok(bus)
+        let previous = std::mem::replace(&mut self.state, state);
+        let journey = self.journey.take();
+        let next = match &journey {
+            Some(run) => self.finish_scene(run, &mut bus),
+            None => Ok(None),
+        };
+        self.journey = journey;
+        match next {
+            Ok(file) => {
+                self.move_to(file);
+                Ok(bus)
+            }
+            Err(fault) => {
+                self.state = previous;
+                Err(fault)
+            }
+        }
+    }
+
+    fn move_to(&mut self, next: Option<File>) {
+        if let Some((run, file)) = self.journey.as_mut().zip(next) {
+            run.file = file;
+        }
     }
 
     fn check_new_file(&self) -> Result<(), ProductionFault> {
@@ -215,20 +228,21 @@ impl Production {
         Ok(())
     }
 
-    fn finish_scene(&mut self, bus: &mut Bus) -> Result<(), ProductionFault> {
-        let Some(journey) = self.journey.take() else {
-            return Ok(());
-        };
-        let next = match bus.scene.as_ref() {
+    fn finish_scene(
+        &mut self,
+        journey: &Journey,
+        bus: &mut Bus,
+    ) -> Result<Option<File>, ProductionFault> {
+        Ok(match bus.scene.as_ref() {
             Some(SceneOutputs::FrontEnd(report)) => match &report.ceres_flight {
                 Some(hand_on) => {
                     self.check_new_file()?;
                     bus.outgoing = Some(self.clone());
-                    self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
+                    self.enter_flight(hand_on, &journey.cartridge.flight)
                         .map_err(|_| ProductionFault::WrongScope)?;
-                    journey.with_file(File::Flight)
+                    Some(File::Flight)
                 }
-                None => journey,
+                None => None,
             },
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>
@@ -239,21 +253,19 @@ impl Production {
                     .rooms
                     .after_flight(self)
                     .map_err(|_| ProductionFault::WrongScope)?;
-                journey.with_file(File::Station)
+                Some(File::Station)
             }
             Some(SceneOutputs::Played(report)) => match &report.blackout {
                 Some(_) => {
                     bus.outgoing = Some(self.clone());
                     self.enter_shaft(&journey.cartridge.departure)
                         .map_err(|_| ProductionFault::WrongScope)?;
-                    journey.with_file(File::Escape(Arc::clone(&self.context)))
+                    Some(File::Escape(self.context.clone()))
                 }
-                None => journey,
+                None => None,
             },
-            _ => journey,
-        };
-        self.journey = Some(next);
-        Ok(())
+            _ => None,
+        })
     }
 }
 

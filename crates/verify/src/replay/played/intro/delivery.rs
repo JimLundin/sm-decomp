@@ -409,7 +409,7 @@ pub(crate) fn run(
         ModeState::Intro(IntroState::Script(Box::new(super::playback(
             state, &previous,
         )?))),
-        SceneContent::Intro(Box::new(content), super::music_request::bank()?),
+        SceneContent::Intro(Box::new(content), Box::new(super::music_request::bank()?)),
         Rules {
             intro: super::RULES,
             ..Rules::default()

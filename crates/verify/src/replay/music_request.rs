@@ -6,7 +6,7 @@ use sound::{
     MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint, MusicRequestState,
     MusicSelection, WaitingMusicChange,
 };
-use std::{ops::Range, sync::Arc};
+use std::ops::Range;
 
 pub(crate) const READY_IN_SILENCE: MusicReply = MusicReply {
     waiting: sound::MusicWaiting::Ready,
@@ -366,10 +366,8 @@ pub(crate) fn compare(
     }
 }
 
-pub(crate) fn bank() -> Result<Arc<sound::MusicBank>, Outcome> {
-    data::assets::music::bank()
-        .map(Arc::new)
-        .ok_or_else(|| data_failure(None, "music bank"))
+pub(crate) fn bank() -> Result<sound::MusicBank, Outcome> {
+    data::assets::music::bank().ok_or_else(|| data_failure(None, "music bank"))
 }
 
 pub(crate) fn seed(
@@ -388,7 +386,7 @@ pub(crate) fn seed(
         dispatched_file: None,
         music: recorded(record)?,
     };
-    OpeningMusicState::admit(checkpoint, mode, bank()?.as_ref())
+    OpeningMusicState::admit(checkpoint, mode, &bank()?)
         .map_err(|_| data_failure(None, "music at seed"))
 }
 

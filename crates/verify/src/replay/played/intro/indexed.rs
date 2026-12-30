@@ -128,7 +128,7 @@ fn admit_production(
 ) -> Result<Production, Outcome> {
     Production::admit_scene(
         ModeState::Intro(IntroState::Script(Box::new(playback_state))),
-        SceneContent::Intro(Box::new(content), super::music_request::bank()?),
+        SceneContent::Intro(Box::new(content), Box::new(super::music_request::bank()?)),
         Rules {
             intro: super::RULES,
             ..Rules::default()
