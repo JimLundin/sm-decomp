@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use player::intro_turns::EntryLock;
 use scenes::playback::{
     CrossfadeCount, DemoPad, Handoff, PadAction, PadHold, PadSample, ScenePad, ScenePhase,
-    SceneStart, TimelinePlace, TimelineProgress, TurnReadings, WholeX, play_turn,
+    SceneStart, TimelinePlace, TimelineProgress, TurnReadings, WholeX,
 };
 use serde::Deserialize;
 use types::Set;
@@ -360,7 +360,7 @@ fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<Strin
     });
     let actor_turn = readings(vector, start);
     let before = state;
-    let report = play_turn(&mut state, &scene_pad, start, actor_turn);
+    let report = state.play_turn(&scene_pad, start, actor_turn);
     if let Some(readings) = actor_turn {
         let alternate = TurnReadings {
             samus_x: WholeX(vector.input.x.unwrap_or(u16::MAX)),
@@ -368,7 +368,7 @@ fn run(vector: &Vector, invented: &BTreeMap<String, ContentRecord>) -> Vec<Strin
         };
         if alternate != readings {
             let mut from_same_place = before;
-            let again = play_turn(&mut from_same_place, &scene_pad, start, Some(alternate));
+            let again = from_same_place.play_turn(&scene_pad, start, Some(alternate));
             assert_eq!(again, report, "{id}: output depends on an absent reading");
             assert_eq!(
                 from_same_place, state,
