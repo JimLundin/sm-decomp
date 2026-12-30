@@ -137,35 +137,59 @@ impl DiscoveryRoom {
         turn: &TurnContent<'_>,
     ) -> Result<DiscoveryTurn, Fault> {
         let art = turn.actors.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
-        let mut room_sounds = None;
+        let mut room = RoomAdvance {
+            playback: &mut self.playback,
+            owners,
+            frame,
+            turn,
+            sounds: None,
+        };
         let publication = art.turn(
             &mut self.encounter,
             discovery::Cut {
                 end: discovery::CutEnd::Finished,
                 request: frame.finish,
             },
-            || {
-                room_sounds = Some(advance_room(&mut self.playback, owners, frame, turn)?);
-                let position = owners.room.actor.samus.movement.position;
-                let Wrapping(x) = position.x.pixel();
-                let Wrapping(y) = position.y.pixel();
-                Ok(discovery::RoomView {
-                    centre: Pair {
-                        x: i32::from(x),
-                        y: i32::from(y),
-                    },
-                    scroll: Pair { x: 0, y: 0 },
-                })
-            },
+            || room.view(),
         )?;
         let reply = publication.reply;
-        let sounds = room_sounds
+        let sounds = room
+            .sounds
             .into_iter()
             .flatten()
             .chain(publication.sounds.iter().copied())
             .collect();
         self.publication = Some(publication);
         Ok(DiscoveryTurn { reply, sounds })
+    }
+}
+
+struct RoomAdvance<'a, 'o> {
+    playback: &'a mut Playback,
+    owners: &'a mut TurnOwners<'o>,
+    frame: Frame,
+    turn: &'a TurnContent<'a>,
+    sounds: Option<Vec<sound::EffectOffer>>,
+}
+
+impl RoomAdvance<'_, '_> {
+    fn view(&mut self) -> Result<discovery::RoomView, Fault> {
+        self.sounds = Some(advance_room(
+            self.playback,
+            self.owners,
+            self.frame,
+            self.turn,
+        )?);
+        let position = self.owners.room.actor.samus.movement.position;
+        let Wrapping(x) = position.x.pixel();
+        let Wrapping(y) = position.y.pixel();
+        Ok(discovery::RoomView {
+            centre: Pair {
+                x: i32::from(x),
+                y: i32::from(y),
+            },
+            scroll: Pair { x: 0, y: 0 },
+        })
     }
 }
 
