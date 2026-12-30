@@ -212,8 +212,9 @@ pub(super) struct QueuedSound {
 
 impl QueuedSound {
     pub(super) fn queue_order(self, other: Self) -> std::cmp::Ordering {
-        self.group
-            .cmp(&other.group)
+        NativeQueue::at(self.group)
+            .end
+            .cmp(&NativeQueue::at(other.group).end)
             .then(self.number.cmp(&other.number))
     }
 }

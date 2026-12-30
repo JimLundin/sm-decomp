@@ -103,16 +103,18 @@ fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
     }
 }
 
+struct NoActorData;
+
 struct ActorOffers {
     sounds: PopulationSoundOffers,
     drawing: super::ActorPicture,
 }
 
 impl ActorOffers {
-    fn turn(self) -> PopulationReceipt<(), super::ActorPicture> {
+    fn turn(self) -> PopulationReceipt<NoActorData, super::ActorPicture> {
         PopulationReceipt {
             owner: OwnerCandidate {
-                candidate: (),
+                candidate: NoActorData,
                 deferred: self.drawing,
             },
             encounter: PopulationEncounter::QUIET,
@@ -484,9 +486,9 @@ fn boost_rules(row: &RoomOrderVector) -> AppearanceRules {
     }
 }
 
-type ActorsTurned = Result<PopulationReceipt<(), super::ActorPicture>, Infallible>;
+type ActorsTurned = Result<PopulationReceipt<NoActorData, super::ActorPicture>, Infallible>;
 
-fn admitted_actors<T: FnOnce(PopulationOffer, &mut ()) -> ActorsTurned>(
+fn admitted_actors<T: FnOnce(PopulationOffer, &mut NoActorData) -> ActorsTurned>(
     actors: T,
 ) -> ScheduledTurn<T> {
     ScheduledTurn::Admitted(actors)
@@ -535,7 +537,7 @@ fn run_cut(
     let position = fixture.state.movement.position;
     let player = row_motion(row, fixture);
     let cut = RunningCut {
-        population: admitted_actors(|_, ()| {
+        population: admitted_actors(|_, NoActorData| {
             Ok(ActorOffers {
                 sounds: actors,
                 drawing: row.discard_picture,
@@ -548,7 +550,7 @@ fn run_cut(
         start: position,
         contact_geometry: ContactGeometry::Available,
     }
-    .run((), sound);
+    .run(NoActorData, sound);
     let result = cut.expect(&row.id);
     RanCut {
         report: result.player.map(Running::into_candidate),
