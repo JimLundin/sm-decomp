@@ -1,7 +1,7 @@
 #[cfg(test)]
 use crate::replay::Outcome;
-use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::Playback;
+use crate::replay::played::{Collected, ReplayStop, Witness, WitnessedCut};
 
 use super::{Run, open_rows, ordinary, read_lock, seed_controller};
 use crate::replay::landing_site;
@@ -85,12 +85,17 @@ fn ridley_body_and_door_take_the_native_slots() {
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let mut pictures = Vec::new();
-    let ReplayStop { held, stop } = run
+    let Collected {
+        replay: ReplayStop { held, stop },
+        value: pictures,
+    } = run
         .witness_through(
             &mut rows,
-            Playback::new(seed, controller, 1..=LAST),
-            |current, cut, _| capture_drawn(&mut pictures, current, cut),
+            Witness {
+                playback: Playback::new(seed, controller, 1..=LAST),
+                value: Vec::new(),
+            },
+            capture_drawn,
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
@@ -103,10 +108,10 @@ fn ridley_body_and_door_take_the_native_slots() {
 }
 
 fn capture_drawn(
-    pictures: &mut Vec<CapturedPicture>,
+    mut pictures: Vec<CapturedPicture>,
     current: &Run<'_>,
-    cut: u64,
-) -> Result<(), Outcome> {
+    WitnessedCut { cut, .. }: WitnessedCut,
+) -> Result<Vec<CapturedPicture>, Outcome> {
     if is_drawn_cut(cut) {
         let video = &current.view()?.video.video;
         pictures.push(CapturedPicture {
@@ -115,7 +120,7 @@ fn capture_drawn(
             physical: video.memory.oam,
         });
     }
-    Ok(())
+    Ok(pictures)
 }
 
 fn span_differences(

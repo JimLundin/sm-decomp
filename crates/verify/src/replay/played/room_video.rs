@@ -1170,18 +1170,22 @@ fn publish_passage_prefix(run: &mut super::Run, rows: &mut super::rows::Rows) {
     let passage = rows.record(278).unwrap();
     let reached = run.witness_through(
         rows,
-        Playback::new(completed, completed_controller, 241..=440),
-        |current, cut, _| compare_passage_prefix(current.view().unwrap().video, &passage, cut),
+        super::Witness {
+            playback: Playback::new(completed, completed_controller, 241..=440),
+            value: passage,
+        },
+        compare_passage_prefix,
     );
-    assert_eq!(reached.unwrap(), ReplayStop::expected_end(200));
+    assert_eq!(reached.unwrap().replay, ReplayStop::expected_end(200));
 }
 
 #[cfg(test)]
 fn compare_passage_prefix(
-    room: &RoomVideo,
-    record: &oracle_record::FrameRecord,
-    cut: u64,
-) -> Result<(), super::Outcome> {
+    record: oracle_record::FrameRecord,
+    current: &super::Run<'_>,
+    super::WitnessedCut { cut, .. }: super::WitnessedCut,
+) -> Result<oracle_record::FrameRecord, super::Outcome> {
+    let room: &RoomVideo = current.view().unwrap().video;
     if cut == 278
         && packed_oam(&oam_bytes(&room.video.memory.oam), 0..22) != packed_oam(&record.oam, 0..22)
     {
@@ -1190,7 +1194,7 @@ fn compare_passage_prefix(
             field: "room-video.shaft-passage-prefix".into(),
         })
     } else {
-        Ok(())
+        Ok(record)
     }
 }
 

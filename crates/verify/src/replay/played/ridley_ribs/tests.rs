@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-use crate::replay::played::ReplayStop;
 use crate::replay::played::rows::{Playback, Replay};
+use crate::replay::played::{Collected, ReplayStop, Witness, WitnessedCut};
 
 const LAST_FIGHT_CUT: u64 = 1614;
 const FIGHT: &str = "chain-any-0006-E0B5";
@@ -34,33 +34,45 @@ fn production_ribs_advance_all_thirty_reveals() {
     let content = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
-    let mut beats = Vec::from([Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap()]);
-    let ReplayStop { held, stop } = run
+    let closed = Vec::from([Observation::encoded(BEAT_FIELD, &RibBeat::Closed).unwrap()]);
+    let Collected {
+        replay: ReplayStop { held, stop },
+        value: beats,
+    } = run
         .witness_through(
             &mut rows,
-            Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
-            |_, _, fields| record_beat(&mut beats, fields),
+            Witness {
+                playback: Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
+                value: closed,
+            },
+            record_beat,
         )
         .unwrap();
     assert_eq!(
         ReplayStop { held, stop },
         ReplayStop::expected_end(LAST_FIGHT_CUT)
     );
-    beats.dedup();
-    let reveals = beats.len().saturating_sub(1);
+    let reveals = beats
+        .chunk_by(|beat, next| beat == next)
+        .count()
+        .saturating_sub(1);
     assert_eq!(reveals, 30);
     tests::diagnostic(&format!(
         "{held} fight cuts with {reveals} production ribs reveals"
     ));
 }
 
-fn record_beat(beats: &mut Vec<Observation>, fields: Vec<Observation>) -> Result<(), Outcome> {
+fn record_beat(
+    mut beats: Vec<Observation>,
+    _: &Run<'_>,
+    WitnessedCut { fields, .. }: WitnessedCut,
+) -> Result<Vec<Observation>, Outcome> {
     let beat = fields
         .into_iter()
         .find(|field| field.field == BEAT_FIELD)
         .ok_or_else(|| data_failure(None, BEAT_FIELD))?;
     beats.push(beat);
-    Ok(())
+    Ok(beats)
 }
 
 const HELD_CLOCK: FightRibs = FightRibs {

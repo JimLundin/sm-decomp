@@ -1006,8 +1006,7 @@ impl FrameWork<'_> {
         selection: Selection,
         borrowed: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let selected = Self::selected(selection);
-        let mut turns = selected.systems.in_order().chain(selected.scene);
+        let mut turns = Self::selected(selection).turns();
         let empty = Bus::default();
         turns.try_fold(empty, |bus, turn| self.step(turn, borrowed, bus))
     }
