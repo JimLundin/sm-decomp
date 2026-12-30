@@ -131,6 +131,10 @@ struct HitResult {
 }
 
 impl State {
+    pub const fn hold_energy(&mut self, energy: EnergyAmount) {
+        self.energy = energy;
+    }
+
     #[must_use]
     pub const fn start_of_play(energy: WholeEnergy) -> Self {
         Self {

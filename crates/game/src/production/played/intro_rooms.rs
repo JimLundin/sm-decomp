@@ -220,6 +220,10 @@ pub struct ActorCarry {
 }
 
 impl ActorCarry {
+    pub const fn select(&mut self, selection: Selection) {
+        self.selection = selection;
+    }
+
     pub(in crate::production) const fn hold_demo(&mut self, demo: DemoPad) {
         self.demo = demo;
     }

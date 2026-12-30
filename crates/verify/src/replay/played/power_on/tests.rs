@@ -208,8 +208,11 @@ fn with_live_shot(
 ) -> super::front_end::State<OpeningMusicState> {
     let mut constructed = run.state().unwrap().clone();
     let room = intro_actors(&mut constructed).rooms.as_mut().unwrap();
-    room.actor.shots.slots[projectiles::ShotSlot::Slot0] = shot;
-    room.actor.shots.count = projectiles::ShotCount(1);
+    room.actor.shots.hold_shot(
+        projectiles::ShotSlot::Slot0,
+        shot,
+        projectiles::ShotCount(1),
+    );
     room.actor
         .health
         .ring_protect(player::health::ProtectionFrames::new(2).unwrap());
@@ -374,7 +377,7 @@ fn check_battle_restore(run: &super::Run) {
     let entry = front_end_mode(&mut world).expect("expected the opening");
     let battle = intro_actors(&mut entry.state).battle.as_mut().unwrap();
     let brain = battle.encounter.brain.as_mut().unwrap();
-    brain.breath = types::program::clip::START;
+    brain.hold_breath(types::program::clip::START);
     let invalid = Production::admit_scene_state(
         world,
         SceneContent::FrontEnd(run.admitted.clone()),
@@ -423,13 +426,13 @@ fn check_flight_entry(
     use types::save_files::{Binding, Control};
     let mut state = run.state().unwrap().clone();
     let actors = intro_actors(&mut state);
-    actors.entry.controls[Control::ItemSelect] = Binding::Button(L);
-    actors.entry.controls[Control::ItemCancel] = Binding::Button(R);
+    actors.entry.rebind(Control::ItemSelect, Binding::Button(L));
+    actors.entry.rebind(Control::ItemCancel, Binding::Button(R));
     let health = &mut actors.rooms.as_mut().unwrap().actor.health;
-    health.energy = player::health::EnergyAmount {
+    health.hold_energy(player::health::EnergyAmount {
         whole: types::WholeEnergy::new(37).unwrap(),
         fraction: 17,
-    };
+    });
     let expected = *health;
     let exited = run.outgoing.as_ref().unwrap();
     check_flying_run(&run.production);
@@ -917,8 +920,9 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     let actors = intro_actors(&mut state);
     let actor = &mut actors.rooms.as_mut().unwrap().actor;
     let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
-    actor.carry.selection = selected;
-    actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
+    actor.carry.select(selected);
+    let delay = CannonDelay::new(2).unwrap();
+    actor.samus.appearance.hold_cannon(delay);
     actor.shots.restore_cooldown(ShotCooldown(2));
     let base = actor.samus;
     let appearance = base.appearance;
