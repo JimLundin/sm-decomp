@@ -405,13 +405,16 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     assert_eq!(arriving.station.pad_cover.pad_hold(), PadHold::Holding);
     let created = arriving.samus.movement.pose;
     let not_yet = with_readiness(Readiness::NotYet);
-    let mut held = 1;
-    while arriving.station.pad_cover.is_holding_her() {
-        assert_ne!(held, 600, "the pad lets her go");
+    for _ in 1..133 {
+        assert_eq!(arriving.station.pad_cover.pad_hold(), PadHold::Holding);
         let _ = cut.idle(&mut arriving, &not_yet, &content).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
-        held += 1;
     }
+    assert_eq!(
+        arriving.station.pad_cover.pad_hold(),
+        PadHold::Released,
+        "the pad lets her go"
+    );
     let before = arriving.clone();
     assert_eq!(
         cut.idle(&mut arriving, &not_yet, &content),
