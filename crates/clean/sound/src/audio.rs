@@ -43,6 +43,19 @@ pub enum EffectVoiceId {
     V3,
     V2,
 }
+impl EffectVoiceId {
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::V7 => 7,
+            Self::V6 => 6,
+            Self::V5 => 5,
+            Self::V4 => 4,
+            Self::V3 => 3,
+            Self::V2 => 2,
+        }
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum VoiceId {
     FirstMusic,

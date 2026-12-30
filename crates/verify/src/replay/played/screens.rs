@@ -160,7 +160,7 @@ impl Queues {
             .filter(|&group| group != SoundGroup::Ambient || queues == SoundQueues::All)
             .flat_map(|group| queue_entries(record, group, self.end(group), now.end(group)));
         let mut added = effects.collect::<Result<Vec<QueuedSound>, Outcome>>()?;
-        added.sort_unstable();
+        added.sort_unstable_by(|left, right| left.queue_order(*right));
         Ok(added)
     }
 
@@ -204,10 +204,18 @@ fn queue_failure() -> Outcome {
     data_failure(None, "played sound queues")
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub(super) struct QueuedSound {
     pub(super) group: SoundGroup,
     pub(super) number: u8,
+}
+
+impl QueuedSound {
+    pub(super) fn queue_order(self, other: Self) -> std::cmp::Ordering {
+        self.group
+            .cmp(&other.group)
+            .then(self.number.cmp(&other.number))
+    }
 }
 
 pub(super) fn opening_sounds(

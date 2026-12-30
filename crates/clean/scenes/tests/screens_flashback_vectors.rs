@@ -2,7 +2,7 @@
 
 use core::num;
 use enum_map::EnumMap;
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use render::{Colour, RowColours};
 use scenes::flashback::{
@@ -115,8 +115,8 @@ struct StateDoc {
     brain: Option<Maybe<BrainDoc>>,
     offset: Option<i16>,
     pair: Option<Maybe<PairDoc>>,
-    rings: Option<BTreeMap<RingPath, RingDoc>>,
-    bursts: Option<BTreeMap<BurstPlace, BurstDoc>>,
+    rings: Option<HashMap<RingPath, RingDoc>>,
+    bursts: Option<HashMap<BurstPlace, BurstDoc>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]

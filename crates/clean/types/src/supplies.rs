@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::WholeEnergy;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Enum, Serialize, Deserialize)]
 pub enum Ammo {
     Missiles,
     SuperMissiles,

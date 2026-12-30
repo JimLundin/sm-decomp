@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU8;
 use std::ops::Range;
 
@@ -87,7 +87,7 @@ struct Decoding {
     clips: BTreeMap<CueId, EffectClip>,
     aliases: CueAliases,
     used: Vec<Range<usize>>,
-    ports: BTreeSet<CueAlias>,
+    ports: HashSet<CueAlias>,
 }
 
 impl Decoding {
