@@ -1226,20 +1226,34 @@ struct Names {
     shapes: BTreeMap<String, SlopeShape>,
 }
 
+#[derive(Debug, PartialEq)]
+struct UnknownMark;
+
 fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
+    let read = read_meaning(names, row);
+    assert_eq!(
+        read.as_ref().err(),
+        None,
+        "a reacting mark the format doesn't give at {:?}",
+        row.at
+    );
+    read.ok().flatten()
+}
+
+fn read_meaning(names: &Names, row: &CellRow) -> Result<Option<MarkMeaning>, UnknownMark> {
     match (
         row.reaction.as_deref(),
         row.mark.as_deref(),
         row.met_as.as_deref(),
     ) {
-        (Some(name), None, None) => Some(MarkMeaning::Reaction(named(&names.reactions, name))),
-        (None, Some("Scroll"), None) => Some(MarkMeaning::Scroll),
-        (None, Some("Nothing"), Some(family)) => Some(MarkMeaning::Nothing(met_as(family))),
-        (None, Some("Inert"), None) => Some(MarkMeaning::Inert),
-        (None, Some("Other"), None) => Some(MarkMeaning::Other(OtherMetAs::NoFamily)),
-        (None, Some("Other"), Some("Crumble")) => Some(MarkMeaning::Other(OtherMetAs::Crumble)),
-        (None, None, None) => None,
-        _ => panic!("a reacting mark the format doesn't give at {:?}", row.at),
+        (Some(name), None, None) => Ok(Some(MarkMeaning::Reaction(named(&names.reactions, name)))),
+        (None, Some("Scroll"), None) => Ok(Some(MarkMeaning::Scroll)),
+        (None, Some("Nothing"), Some(family)) => Ok(Some(MarkMeaning::Nothing(met_as(family)))),
+        (None, Some("Inert"), None) => Ok(Some(MarkMeaning::Inert)),
+        (None, Some("Other"), None) => Ok(Some(MarkMeaning::Other(OtherMetAs::NoFamily))),
+        (None, Some("Other"), Some("Crumble")) => Ok(Some(MarkMeaning::Other(OtherMetAs::Crumble))),
+        (None, None, None) => Ok(None),
+        _ => Err(UnknownMark),
     }
 }
 
