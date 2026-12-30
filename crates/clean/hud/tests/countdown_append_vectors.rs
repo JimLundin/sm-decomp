@@ -307,15 +307,13 @@ struct Run {
 
 fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
     let mut art = ArtRead::Unread;
-    let answer = picture.sprite_contribution(
-        || {
-            art = ArtRead::Read;
-            content.resolve()
-        },
-        RULES,
-        from,
-    );
+    let answer = picture.sprite_contribution(|| read_art(&mut art, content), RULES, from);
     Run { answer, art }
+}
+
+fn read_art(art: &mut ArtRead, content: &Content) -> Result<CountdownArt, ContentOverflow> {
+    *art = ArtRead::Read;
+    content.resolve()
 }
 
 fn prepared_after(

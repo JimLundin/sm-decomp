@@ -1,6 +1,7 @@
 use actors::bosses::ridley::RidleySetup;
 use actors::bosses::ridley::waking::RemainingTurns;
 use core::num::Wrapping;
+use vector_file::NonEmpty;
 
 use actors::bosses::ridley::baby::{Baby, BabyFamily, BabyFigure};
 use actors::bosses::ridley::fight::picture::FightPictureInputs;
@@ -182,7 +183,7 @@ enum PictureCase {
 #[serde(deny_unknown_fields)]
 struct PictureTrace {
     before: Snapshot,
-    restore_after: vector_file::NonEmpty<usize>,
+    restore_after: NonEmpty<usize>,
     steps: vector_file::NonEmpty<TurnRow>,
 }
 
@@ -782,7 +783,18 @@ impl<T> RidleyTrace<T> {
         }
     }
 
-    pub(super) fn check_replay(
+    pub(super) fn check_replays(
+        &self,
+        restore_after: &NonEmpty<usize>,
+        content: &RidleyContent,
+        mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
+    ) {
+        for &start in restore_after {
+            self.check_replay(start, content, &mut turn);
+        }
+    }
+
+    fn check_replay(
         &self,
         start: usize,
         content: &RidleyContent,
@@ -1004,10 +1016,9 @@ impl PictureTrace {
             check_pause(&record, prior, &site);
             trace.turns.push(record);
         }
-        let replay_turn = |row: &TurnRow, ridley, step| row.run(ridley, step, turn_content);
-        for &start in restore_after {
-            trace.check_replay(start, content, replay_turn);
-        }
+        trace.check_replays(restore_after, content, |row, prior, step| {
+            row.run(prior, step, turn_content)
+        });
     }
 }
 

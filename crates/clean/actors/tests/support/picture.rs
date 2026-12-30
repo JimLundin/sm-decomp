@@ -408,26 +408,44 @@ impl<'frame> RequestWrites<'frame> {
     fn rows(self, requests: &[SpriteDrawRequest], art: &RidleyArt, names: &[&str]) -> Vec<DrawRow> {
         let Self { first, writes } = self;
         let figures = figure_names();
+        let rows = DrawRows {
+            figures: &figures,
+            art,
+            writes,
+            names,
+        };
         requests
             .iter()
             .enumerate()
-            .map(|(index, request)| {
-                let figure = figures
-                    .iter()
-                    .find(|entry| art.figure(entry.figure) == &request.figure)
-                    .unwrap();
-                let at = SpriteRequestIndex(first.strict_add(index));
-                DrawRow {
-                    figure: figure.name.clone(),
-                    placing: request.placing,
-                    pieces: writes
-                        .iter()
-                        .filter(|piece| piece.request == at)
-                        .map(|piece| drawn_piece(piece, names))
-                        .collect(),
-                }
-            })
+            .map(|(index, request)| rows.row(request, SpriteRequestIndex(first.strict_add(index))))
             .collect()
+    }
+}
+
+struct DrawRows<'frame> {
+    figures: &'frame [NamedFigure],
+    art: &'frame RidleyArt,
+    writes: &'frame [SpritePlacedPiece],
+    names: &'frame [&'frame str],
+}
+
+impl DrawRows<'_> {
+    fn row(&self, request: &SpriteDrawRequest, at: SpriteRequestIndex) -> DrawRow {
+        let figure = self
+            .figures
+            .iter()
+            .find(|entry| self.art.figure(entry.figure) == &request.figure)
+            .unwrap();
+        DrawRow {
+            figure: figure.name.clone(),
+            placing: request.placing,
+            pieces: self
+                .writes
+                .iter()
+                .filter(|piece| piece.request == at)
+                .map(|piece| drawn_piece(piece, self.names))
+                .collect(),
+        }
     }
 }
 
@@ -473,15 +491,7 @@ fn wing_figures(
 }
 
 fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
-    let figure = |wanted| {
-        let name = figure_name(wanted);
-        let rows = vector
-            .figures
-            .get(&name)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        sprite_figure(rows, names)
-    };
+    let figure = |wanted| picture_figure(vector, names, wanted);
     RidleyArt {
         tips: core::array::from_fn(|look| {
             figure(PictureFigure::Tip(
@@ -490,14 +500,24 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
         }),
         links: EnumMap::from_fn(|link| figure(PictureFigure::Link(link))),
         wings: WingFigures {
-            left: wing_figures(Side::Left, figure),
-            right: wing_figures(Side::Right, figure),
+            left: wing_figures(Side::Left, |wanted| picture_figure(vector, names, wanted)),
+            right: wing_figures(Side::Right, |wanted| picture_figure(vector, names, wanted)),
         },
         babies: EnumMap::from_fn(|look| figure(PictureFigure::Baby(look))),
         door: figure(PictureFigure::Door),
         bodies: EnumMap::from_fn(|look| body_parts(vector, names, look)),
         body_reactions: None,
     }
+}
+
+fn picture_figure(vector: &PictureVector, names: &[&str], wanted: PictureFigure) -> SpriteFigure {
+    let name = figure_name(wanted);
+    let rows = vector
+        .figures
+        .get(&name)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    sprite_figure(rows, names)
 }
 
 fn body_parts(vector: &PictureVector, names: &[&str], look: RidleyLook) -> Vec<BodyPart> {

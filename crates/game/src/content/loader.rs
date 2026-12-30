@@ -301,7 +301,6 @@ fn room_plan(
         reactions: &rooms.reactions,
         shapes,
     };
-    let version = |place| version_plan(room, place, &blocks, cell_rules);
     let versions = room
         .conditional
         .iter()
@@ -309,7 +308,7 @@ fn room_plan(
         .map(|(place, conditional)| {
             Ok(ConditionalVersion {
                 condition: conditional.condition,
-                plan: version(place)?,
+                plan: version_plan(room, place, &blocks, cell_rules)?,
             })
         })
         .collect::<Result<Vec<ConditionalVersion>, ContentFault>>()?;
@@ -322,7 +321,7 @@ fn room_plan(
             while_rising: core::num::Wrapping(u16::from(room.scrollers.down)),
         },
         versions,
-        usual: version(room.conditional.len())?,
+        usual: version_plan(room, room.conditional.len(), &blocks, cell_rules)?,
         start_places: Vec::new(),
     })
 }
@@ -562,25 +561,34 @@ pub fn exits(doors: Vec<DoorExit>) -> Result<RoomContent, ContentFault> {
 }
 
 pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
-    let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
-        let count = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
-        let resolved = match shape {
-            Shape::Square(square) => SlopeShape::Square(square.quarters()),
-            Shape::Surface(surface) => SlopeShape::Surface {
-                depths: surface
-                    .tops
-                    .map(SurfaceDepth::new)
-                    .map(|depth| depth.ok_or(ContentFault::Slope))
-                    .into_iter()
-                    .collect::<Result<Vec<SurfaceDepth>, ContentFault>>()?
-                    .try_into()
-                    .map_err(|_| ContentFault::Slope)?,
-                factor: types::SlopeFactor(surface.factor),
-            },
-        };
-        Ok((ShapeNumber(count), resolved))
-    });
+    let shapes = slopes
+        .shapes()
+        .enumerate()
+        .map(|(number, shape)| Ok((shape_number(number)?, slope_shape(shape)?)));
     Result::map(shapes.collect(), SlopeShapes)
+}
+
+fn shape_number(number: usize) -> Result<ShapeNumber, ContentFault> {
+    u16::try_from(number)
+        .map(ShapeNumber)
+        .map_err(|_| ContentFault::Slope)
+}
+
+fn slope_shape(shape: Shape) -> Result<SlopeShape, ContentFault> {
+    Ok(match shape {
+        Shape::Square(square) => SlopeShape::Square(square.quarters()),
+        Shape::Surface(surface) => SlopeShape::Surface {
+            depths: surface
+                .tops
+                .map(SurfaceDepth::new)
+                .map(|depth| depth.ok_or(ContentFault::Slope))
+                .into_iter()
+                .collect::<Result<Vec<SurfaceDepth>, ContentFault>>()?
+                .try_into()
+                .map_err(|_| ContentFault::Slope)?,
+            factor: types::SlopeFactor(surface.factor),
+        },
+    })
 }
 
 pub fn resolved_slope(

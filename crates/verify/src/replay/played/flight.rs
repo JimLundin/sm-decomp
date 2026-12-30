@@ -1093,8 +1093,6 @@ enum SpritePlacement {
 }
 
 fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observation>, Outcome> {
-    let quantity =
-        |field, value| Observation::quantity(&format!("flight.sprite.{kind}.{field}"), value);
     let placement = Observation::encoded(
         &format!("flight.sprite.{kind}.placed"),
         &match sprite {
@@ -1105,14 +1103,18 @@ fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observa
     Ok(match sprite {
         Some(visible) => [
             placement,
-            quantity("x", visible.x),
-            quantity("y", visible.y),
+            sprite_quantity(kind, "x", visible.x),
+            sprite_quantity(kind, "y", visible.y),
         ]
         .into_iter()
-        .chain(visible.speed.map(|speed| quantity("speed", speed)))
+        .chain(visible.speed.map(|speed| sprite_quantity(kind, "speed", speed)))
         .collect(),
         None => Vec::from([placement]),
     })
+}
+
+fn sprite_quantity(kind: &str, field: &str, value: i64) -> Observation {
+    Observation::quantity(&format!("flight.sprite.{kind}.{field}"), value)
 }
 
 fn fixed(Wrapping(place): Fixed) -> i64 {

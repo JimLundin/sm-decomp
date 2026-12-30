@@ -4045,6 +4045,12 @@ struct RoomsAfter {
     ridley_outcome: Option<RidleyOutcome>,
 }
 
+struct TurnOffer<'actor> {
+    at: Slot,
+    actor: &'actor StationActor,
+    random: u16,
+}
+
 struct SeenDoor {
     slot: Slot,
     door: CeresDoor,
@@ -4491,24 +4497,31 @@ impl StationVector {
         }
     }
 
-    fn advance(&self, actors: &StationActors, start: &FrameStart) -> StationAdvance {
+    fn own_turn(
+        &self,
+        start: &FrameStart,
+        TurnOffer { at, actor, random }: TurnOffer,
+    ) -> ActorTurn {
         let after_draw = self.after.random;
+        let row = self
+            .actors
+            .get(at.index())
+            .expect("a vector row for the occupied slot");
         let quiet = OwnTurnRow::default();
+        let turn = row.turn.as_ref().unwrap_or(&quiet);
+        vector_turn(at, actor, turn, || {
+            drawn_random(&self.id, start.random, random, after_draw)
+        })
+    }
+
+    fn advance(&self, actors: &StationActors, start: &FrameStart) -> StationAdvance {
         let taken = actors.take_turns_with(
             start,
             DoorRules {
                 rules: Rules::default(),
                 program: &door_fixture::reference(),
             },
-            |at, actor, random| {
-                let row = self
-                    .actors
-                    .get(at.index())
-                    .expect("a vector row for the occupied slot");
-                let turn = row.turn.as_ref().unwrap_or(&quiet);
-                let drew = || drawn_random(&self.id, start.random, random, after_draw);
-                Some(vector_turn(at, actor, turn, drew))
-            },
+            |at, actor, random| Some(self.own_turn(start, TurnOffer { at, actor, random })),
         );
         let StationTurn {
             actors: candidate,

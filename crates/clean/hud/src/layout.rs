@@ -141,14 +141,27 @@ pub(crate) fn laid<const ACROSS: usize, const DOWN: usize>(
     top_left: Place,
     rows: &[[Look; ACROSS]; DOWN],
 ) -> impl Iterator<Item = PictureCell> {
-    let mut y = top_left.y;
-    rows.iter().flat_map(move |row| {
-        let mut place = at(top_left.x, y);
-        y = y.saturating_add(1);
-        row.iter().map(move |&look| {
-            let cell = PictureCell { place, look };
-            place.x = place.x.saturating_add(1);
-            cell
+    rows.iter()
+        .scan(top_left.y, move |y, row| {
+            Some(row_cells(next_row(top_left.x, y), row))
         })
-    })
+        .flatten()
+}
+
+const fn next_row(x: i32, y: &mut i32) -> Place {
+    let next = y.saturating_add(1);
+    at(x, core::mem::replace(y, next))
+}
+
+fn row_cells(start: Place, row: &[Look]) -> impl Iterator<Item = PictureCell> {
+    row.iter()
+        .scan(start, |place, &look| Some(next_cell(place, look)))
+}
+
+const fn next_cell(place: &mut Place, look: Look) -> PictureCell {
+    let next = at(place.x.saturating_add(1), place.y);
+    PictureCell {
+        place: core::mem::replace(place, next),
+        look,
+    }
 }

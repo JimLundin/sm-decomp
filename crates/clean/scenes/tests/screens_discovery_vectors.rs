@@ -885,15 +885,17 @@ fn room_replay(id: &str) -> &str {
 
 fn picture_at_age(rows: &[PictureRow], age: u16) -> Option<&str> {
     rows.iter()
-        .try_fold(0_u16, |before, row| {
-            let after = before.checked_add(row.hold_frames).unwrap();
-            if age < after {
-                Err(row.name.as_str())
-            } else {
-                Ok(after)
-            }
-        })
+        .try_fold(0_u16, |before, row| shown_through(age, before, row))
         .err()
+}
+
+fn shown_through(age: u16, before: u16, row: &PictureRow) -> Result<u16, &str> {
+    let after = before.checked_add(row.hold_frames).unwrap();
+    if age < after {
+        Err(row.name.as_str())
+    } else {
+        Ok(after)
+    }
 }
 
 fn check_recorded_shape(vector: &Vector) {

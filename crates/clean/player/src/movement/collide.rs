@@ -433,8 +433,8 @@ const fn across(heading: Heading, cell: GridCell) -> u16 {
     }
 }
 
-fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
-    move |reason| Refused {
+const fn refused<R>(span: Span, cell: GridCell, reason: R) -> Refused<R> {
+    Refused {
         question: Question::Span { span, cell },
         reason,
     }
@@ -458,7 +458,7 @@ struct ResolvedCell {
 impl<W: World> MovementTurn<'_, W> {
     fn ask_one(&self, cell: GridCell) -> Asked<SpanCell, W> {
         let span = Span::one(cell);
-        (self.world.span(span))().map_err(refusing(span, cell))
+        (self.world.span(span))().map_err(|reason| refused(span, cell, reason))
     }
 
     fn follow(&self, answer: SpanCell, coordinate: GridCell) -> Asked<ResolvedCell, W> {
@@ -540,7 +540,7 @@ impl<W: World> MovementTurn<'_, W> {
         let answer = self
             .world
             .inside_sample(cell)
-            .map_err(refusing(Span::one(cell), cell))?;
+            .map_err(|reason| refused(Span::one(cell), cell, reason))?;
         let resolved = self.follow(answer, cell)?;
         Ok(InsideTouch {
             cell: resolved.coordinate.into(),
@@ -614,7 +614,7 @@ impl<W: World> MovementTurn<'_, W> {
         span.geometric_cells()
             .find_map(|cell| {
                 answers()
-                    .map_err(refusing(span, cell))
+                    .map_err(|reason| refused(span, cell, reason))
                     .and_then(|answer| self.block_stop(a, cell, answer))
                     .transpose()
             })
