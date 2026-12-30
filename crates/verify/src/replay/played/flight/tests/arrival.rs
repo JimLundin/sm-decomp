@@ -301,8 +301,11 @@ struct ArrivalReplay {
 
 impl ArrivalReplay {
     fn check(&self, case: ArrivalCase) -> Result<(), Outcome> {
-        let (mut run, mut rows, previous) = self.fixture.start("any-ceres-arrival", 0)?;
-        run.played = prepare(&run.played, colour(case.loaded));
+        let (started, mut rows, previous) = self.fixture.start("any-ceres-arrival", 0)?;
+        let mut run = played::Run {
+            played: prepare(&started.played, colour(case.loaded)),
+            ..started
+        };
         self.check_seeded_flight(&run.played, case.goal.clone())?;
 
         let ArrivalPictures { held, ready } = case.pictures();

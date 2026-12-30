@@ -458,8 +458,8 @@ pub struct State {
     pub exhaust: [ExhaustSlot; EXHAUST_POSITIONS],
 }
 impl State {
-    pub fn hold_shot(&mut self, slot: ShotSlot, shot: ShotState, count: ShotCount) {
-        self.slots[slot] = shot;
+    pub fn hold_shot(&mut self, slot: ShotSlot, state: ShotState, count: ShotCount) {
+        self.slots[slot] = state;
         self.count = count;
     }
 
