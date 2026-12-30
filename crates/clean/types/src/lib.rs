@@ -6,7 +6,6 @@ use enum_map::{Enum, EnumMap};
 
 pub use serde;
 
-#[macro_use]
 pub mod bounded;
 pub mod ceres_shaft;
 mod contact_box_offsets;

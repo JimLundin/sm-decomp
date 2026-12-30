@@ -1,4 +1,5 @@
 use crate::bounded::Bounded;
+use crate::bounded_quantity;
 
 const MOST_WHOLE_ENERGY: u16 = 32767;
 
