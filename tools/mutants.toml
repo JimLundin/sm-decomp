@@ -2851,8 +2851,8 @@ name = "encode-landing-reveals-picture-early"
 rule = "world-landing-load/LoadingStaysBlank"
 responsibility = "landing-site"
 file = "crates/game/src/exact/encode/display.rs"
-before = "    write(live, &settings)?;"
-after = "    write(live, &settings)?;\n    live.forced_blank = crate::state::video::ForcedBlank::Inactive;\n    live.brightness.0 = 15;"
+before = "    live.apply_display(&settings)?;"
+after = "    live.apply_display(&settings)?;\n    live.forced_blank = crate::state::video::ForcedBlank::Inactive;\n    live.brightness.0 = 15;"
 case = "landing-site/receiving-prefix"
 
 [[fault]]

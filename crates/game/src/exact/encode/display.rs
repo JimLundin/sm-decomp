@@ -111,12 +111,6 @@ fn layers(set: Set<landing_load::Layer>) -> Layers {
     set.members().map(register_layer).collect()
 }
 
-pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Result<(), VideoFault> {
-    let prepared = prepared_registers(registers, settings).ok_or(VideoFault::DisplayUnsupported)?;
-    *registers = prepared;
-    Ok(())
-}
-
 fn prepared_registers(registers: &Registers, settings: &DisplaySettings) -> Option<Registers> {
     let size = OBJECT_SIZES
         .iter()
@@ -185,8 +179,8 @@ pub(crate) fn write_landing(
     view: LandingView,
 ) -> Result<Display, VideoFault> {
     let settings = landing(view);
-    write(live, &settings)?;
-    write(next, &settings)?;
+    live.apply_display(&settings)?;
+    next.apply_display(&settings)?;
     Ok(Display {
         live: settings,
         next: settings,
@@ -352,6 +346,11 @@ impl NmiBatch {
 }
 
 impl Registers {
+    pub fn apply_display(&mut self, settings: &DisplaySettings) -> Result<(), VideoFault> {
+        *self = prepared_registers(self, settings).ok_or(VideoFault::DisplayUnsupported)?;
+        Ok(())
+    }
+
     fn show_flight_background(&mut self, background: &BackgroundRegisters) {
         let [_, second, third, fourth] = self.tilemaps;
         let [_, back_bases] = self.tile_bases;

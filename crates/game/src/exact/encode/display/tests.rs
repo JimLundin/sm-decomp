@@ -2,7 +2,7 @@ use super::{
     BG3_FRONT, BackgroundMode, Bg3Placement, BgMode, ColourBlending, ColourMath, DisplaySettings,
     INTERLACE, LandingView, Layer, Layers, MODE_BITS, MOSAIC_SIZE_AT, Mode7Select, Mosaic,
     MosaicSize, OBJECT_SIZES, Registers, Scanning, ScreenLight, Set, TILE_SIZES, TileBases,
-    TileSize, TilemapBase, WindowMask, Windows, register_layer, write, write_landing,
+    TileSize, TilemapBase, WindowMask, Windows, register_layer, write_landing,
 };
 use crate::state::video::{self, Brightness, ForcedBlank, Mode7, ObjectSelect};
 use render::light::Level;
@@ -165,6 +165,6 @@ fn the_flight_display_round_trips() {
     };
     let settings = read(&registers).unwrap();
     let mut encoded = registers;
-    write(&mut encoded, &settings).unwrap();
+    encoded.apply_display(&settings).unwrap();
     assert_eq!(read(&encoded), Some(settings));
 }
