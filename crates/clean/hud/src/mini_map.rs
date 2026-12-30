@@ -5,7 +5,7 @@ use crate::grid::{Place, at, plus};
 use crate::inputs::{
     AreaMap, FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall,
 };
-use crate::layout::HER_CELL;
+use crate::layout::SAMUS_CELL;
 use crate::pictures::HudPictures;
 use crate::rules::{Boss, Rules};
 use crate::state::{HudState, MiniMapPower};
@@ -135,7 +135,7 @@ fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = PlacedPreview
             .into_iter()
             .zip(cells)
             .map(move |(x, &cell)| PlacedPreviewCell {
-                place: plus(HER_CELL, at(x, y)),
+                place: plus(SAMUS_CELL, at(x, y)),
                 cell,
             })
     })
@@ -177,7 +177,7 @@ impl HudState {
         self.explored.insert(her);
         let reading = reading(her.x);
         for offset in window_offsets() {
-            let place = plus(HER_CELL, offset);
+            let place = plus(SAMUS_CELL, offset);
             let cell =
                 self.window_cell(content, inputs.map_collected, reading.at(plus(her, offset)));
             self.grid.set(place, cell.tile(content.look.pictures));
@@ -206,17 +206,17 @@ impl HudState {
     fn her_blink(&mut self, rules: &Rules, frame: FrameCount) {
         if let Some(drawn) = self
             .grid
-            .get(HER_CELL)
+            .get(SAMUS_CELL)
             .filter(|_| rules.her_blink.is_first_half(frame))
         {
-            self.grid.set(HER_CELL, drawn.in_colours(BLINK));
+            self.grid.set(SAMUS_CELL, drawn.in_colours(BLINK));
         }
     }
 
     pub fn blank_boss_map(&mut self, look: HudLook<'_>, boss: Boss, room: Place) {
         for offset in window_offsets() {
             self.grid.set(
-                plus(HER_CELL, offset),
+                plus(SAMUS_CELL, offset),
                 WindowCell::Blank.tile(look.pictures),
             );
         }

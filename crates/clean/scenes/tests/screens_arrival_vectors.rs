@@ -211,10 +211,10 @@ struct IndexedNow {
     now: Colour,
 }
 
-const HER_SPRITE_SET: u8 = 4;
+const SAMUS_SPRITE_SET: u8 = 4;
 
 fn owner_sets() -> OwnerSets {
-    let her = SpriteSet::new(HER_SPRITE_SET).unwrap();
+    let her = SpriteSet::new(SAMUS_SPRITE_SET).unwrap();
     OwnerSets {
         beam: her,
         suit: her,

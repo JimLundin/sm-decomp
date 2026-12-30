@@ -25,7 +25,7 @@ pub const HIS_POINT: Pair<Px> = Pair {
     y: Wrapping(100),
 };
 const NEAR_HIS_POINT: u16 = 16;
-const HER_ENERGY_LIMIT: u16 = 30;
+const SAMUS_ENERGY_LIMIT: u16 = 30;
 const HIS_HITS_LIMIT: u16 = 100;
 const PATIENCE: u16 = 124;
 const ATTACK_ROLLS: u16 = 16;
@@ -110,7 +110,7 @@ impl Fight {
         match self.hits_taken {
             HIS_HITS_LIMIT.. => Ruled::FakeHandoff,
             _ => match self.her_energy {
-                ..HER_ENERGY_LIMIT => Ruled::PullAway,
+                ..SAMUS_ENERGY_LIMIT => Ruled::PullAway,
                 _ => Ruled::FliesOn(inputs.steered()),
             },
         }

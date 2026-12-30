@@ -69,7 +69,7 @@ impl StationLists {
 }
 
 const ENTRY: u16 = 14;
-const HER_ROW: RomAddress = RomAddress::new(0x9a, 0x8180);
+const SAMUS_ROW: RomAddress = RomAddress::new(0x9a, 0x8180);
 const MIDDLE: u16 = 0x80;
 const NO_DOOR: u16 = 0;
 const STATION_START: StartKey = StartKey {
@@ -93,7 +93,7 @@ const NAMED: [NamedStartRow; 2] = [
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
     Ok(NewGame {
-        her_row: Reader::new(rom, "new game Samus palette").palette(HER_ROW)?,
+        her_row: Reader::new(rom, "new game Samus palette").palette(SAMUS_ROW)?,
     })
 }
 
