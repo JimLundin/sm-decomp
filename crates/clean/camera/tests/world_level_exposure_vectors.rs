@@ -85,19 +85,10 @@ fn carried_over(current: ExposureState, cut: &Cut) -> ExposureState {
 }
 
 fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
-    let mut carried_state = state.map(|current| carried_over(current, cut));
-    let mut carried = || required(carried_state.take(), at, "an old pair");
-    let mut serviced = |turn: ExposureTurn| {
-        let mut initial_state = carried();
-        let lines = initial_state.passage(turn);
-        ExposureCut {
-            after: initial_state,
-            lines,
-        }
-    };
+    let carried = state.map(|current| carried_over(current, cut));
     match cut.turn {
         TurnShape::Serve => {
-            let mut next_state = carried();
+            let mut next_state = required(carried, at, "an old pair");
             let lines = next_state.play(service(cut, at));
             ExposureCut {
                 after: next_state,
@@ -108,12 +99,25 @@ fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
             after: ExposureState::filled(service(cut, at)),
             lines: None,
         },
-        TurnShape::Depart => serviced(ExposureTurn::Depart {
-            service: service(cut, at),
-            travel: required(cut.direction, at, "a direction"),
-        }),
-        TurnShape::Move => serviced(ExposureTurn::Slide(service(cut, at))),
-        TurnShape::Hold => serviced(ExposureTurn::Hold),
+        TurnShape::Depart => serviced(
+            ExposureTurn::Depart {
+                service: service(cut, at),
+                travel: required(cut.direction, at, "a direction"),
+            },
+            carried,
+            at,
+        ),
+        TurnShape::Move => serviced(ExposureTurn::Slide(service(cut, at)), carried, at),
+        TurnShape::Hold => serviced(ExposureTurn::Hold, carried, at),
+    }
+}
+
+fn serviced(turn: ExposureTurn, carried: Option<ExposureState>, at: &str) -> ExposureCut {
+    let mut initial_state = required(carried, at, "an old pair");
+    let lines = initial_state.passage(turn);
+    ExposureCut {
+        after: initial_state,
+        lines,
     }
 }
 
