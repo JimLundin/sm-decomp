@@ -5,16 +5,14 @@ pub(crate) mod scope;
 use core::num::Wrapping;
 use enum_map::EnumMap;
 use hud::HudState;
-use play::{
-    EarlyMiniMap, HudSample, OrdinaryRoom, Player, RunningFrame, ordinary_doors, ordinary_samples,
-};
+use play::{HudSample, OrdinaryRoom, ordinary_doors, ordinary_samples};
 use player::appearance::{
     AppearanceProgram, AppearanceRules, BoostSound, Charge, Clip, ClipMarks, Control, Figure, Hold,
     Liquid, Pace, Paces, PulseObservations, Reading, Step,
 };
 use player::movement::{Choices, Dashing, GetawaySlowdown, JumpButton, MovementRules, Phase};
 use player::pose::{Action, Pose};
-use player::{HerPoses, PlayerContent, PlayerFrame, PlayerReport, Unplayed};
+use player::{FrameTurn, HerPoses, PlayerContent, PlayerFrame, PlayerReport, Unplayed};
 use rooms::doors::Exports;
 use serde::{Deserialize, Serialize};
 use sound::SoundsWaiting;
@@ -477,21 +475,19 @@ fn movement_report(
     inputs: &PlayerFrame,
     world: &impl World<Reason = MotionRefusal>,
 ) -> Result<PlayerReport, Unplayed<MotionRefusal>> {
-    let cut = RunningFrame {
-        player: Player {
-            state,
-            world,
-            content: PlayerContent {
-                movement: body,
-                appearance: &still_clip(),
-                movement_rules: &MovementRules::default(),
-                appearance_rules: &AppearanceRules::VANILLA,
-            },
+    state.frame(
+        FrameTurn {
+            inputs,
+            sound: BoostSound::Observed(SoundsWaiting::NONE),
         },
-        map: EarlyMiniMap::Absent,
-    };
-    cut.run(inputs, BoostSound::Observed(SoundsWaiting::NONE))
-        .map(play::Running::into_candidate)
+        world,
+        PlayerContent {
+            movement: body,
+            appearance: &still_clip(),
+            movement_rules: &MovementRules::default(),
+            appearance_rules: &AppearanceRules::VANILLA,
+        },
+    )
 }
 
 struct Receivers {
