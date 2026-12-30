@@ -578,7 +578,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
             history_checks = history_checks.saturating_add(check_jump(&turn, &run)?);
         }
         if cut == 291 {
-            restore_front_pair(&mut run, cut)?;
+            run.restore_front_pair(cut)?;
         }
         cursor.finish(turn.current);
     }
@@ -615,30 +615,32 @@ const fn checkpoint_failure(cut: u64) -> Outcome {
     Outcome::CheckpointFailure { cut }
 }
 
-fn restore_front_pair(run: &mut Run, cut: u64) -> Result<(), Outcome> {
-    let pair = run
-        .paired_gameplay
-        .take()
-        .ok_or_else(|| checkpoint_failure(cut))?;
-    let saved = pair.right.save().map_err(|_| checkpoint_failure(cut))?;
-    let restored = pair
-        .right
-        .restore_from(&saved)
-        .map_err(|_| checkpoint_failure(cut))?;
-    (if restored == pair.right {
+impl Run<'_> {
+    fn restore_front_pair(&mut self, cut: u64) -> Result<(), Outcome> {
+        let pair = self
+            .paired_gameplay
+            .take()
+            .ok_or_else(|| checkpoint_failure(cut))?;
+        let saved = pair.right.save().map_err(|_| checkpoint_failure(cut))?;
+        let restored = pair
+            .right
+            .restore_from(&saved)
+            .map_err(|_| checkpoint_failure(cut))?;
+        (if restored == pair.right {
+            Ok(())
+        } else {
+            Err(checkpoint_failure(cut))
+        })?;
+        let resumed = self.restore_room(cut)?;
+        *self = Run {
+            paired_gameplay: Some(Witness {
+                right: restored,
+                ..pair
+            }),
+            ..resumed
+        };
         Ok(())
-    } else {
-        Err(checkpoint_failure(cut))
-    })?;
-    let resumed = run.restore_room(cut)?;
-    *run = Run {
-        paired_gameplay: Some(Witness {
-            right: restored,
-            ..pair
-        }),
-        ..resumed
-    };
-    Ok(())
+    }
 }
 
 fn check_jump(turn: &Turn, run: &Run) -> Result<usize, Outcome> {
@@ -739,7 +741,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     for cut in 443..=518 {
         let local = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;
         if matches!(local, 200 | 239) {
-            restore_front_pair(&mut run, cut)?;
+            run.restore_front_pair(cut)?;
         }
         let pair = run.paired_gameplay.as_ref().expect("live Blackout pair");
         let right = room(&pair.right)?;
