@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use play::{LateReachReceiver, LateRoomReach, late_room_reach};
+use play::{LateRoomReach, late_room_reach};
 use player::appearance::{ElevatorReach, StandingClip};
 use player::movement::{Choices, Samus};
 use player::pose::{Aim, Pose};
@@ -69,14 +69,8 @@ struct ReachOwner {
     visits: Vec<LateRoomReach>,
 }
 
-impl LateReachReceiver for ReachOwner {
-    type Receipt = ElevatorReach;
-    type Refusal = ReachRefused;
-
-    fn late_reach(
-        &mut self,
-        player: LateRoomReach,
-    ) -> Result<Option<Self::Receipt>, Self::Refusal> {
+impl ReachOwner {
+    fn late_reach(&mut self, player: LateRoomReach) -> Result<Option<ElevatorReach>, ReachRefused> {
         self.visits.push(player);
         match self.answer {
             OwnerAnswer::Standing => Ok(Some(STANDING)),
@@ -142,7 +136,7 @@ fn exchange(carried: Samus, completed: Samus, answer: OwnerAnswer) -> Exchange {
         answer,
         visits: Vec::new(),
     };
-    let result = late_room_reach(&carried, completed, &mut owner);
+    let result = owner.late_reach(late_room_reach(&carried, completed));
     Exchange {
         carried,
         completed,
