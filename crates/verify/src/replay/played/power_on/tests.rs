@@ -22,6 +22,15 @@ fn start_opening<'a>(
 }
 
 impl OpeningReplay<'_> {
+    fn played_through(
+        mut self,
+        rows: &mut super::Rows,
+        cuts: core::ops::RangeInclusive<u64>,
+    ) -> Self {
+        self.play_cuts(rows, cuts);
+        self
+    }
+
     fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
@@ -1392,9 +1401,8 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
     let opened = super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
-    let mut opening = start_opening(&opened.content, opened.intro, &mut rows);
-    opening.play_cuts(&mut rows, 1..=568);
-    let OpeningReplay { mut run, previous } = opening;
+    let OpeningReplay { mut run, previous } =
+        start_opening(&opened.content, opened.intro, &mut rows).played_through(&mut rows, 1..=568);
     let current = rows.record(569).unwrap();
     for (declarations, expected) in [
         (Vec::new(), UnsupportedCutCoverage::DeclarationMissing),
