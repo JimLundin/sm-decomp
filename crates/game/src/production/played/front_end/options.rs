@@ -4,11 +4,11 @@ use flow::modes::OptionsWork;
 use scenes::options::{MenuBegins, NextPiece};
 
 impl Screen {
-    pub(super) fn admit_options(&mut self, answers: &impl Answers) -> Result<(), Fault> {
+    pub(super) fn admit_options(&mut self, answers: &Answers) -> Result<(), Fault> {
         let Self::FileSelect(file) = self else {
             return Ok(());
         };
-        let selected = answers.file().ok_or(Fault::FileUnstarted)?;
+        let selected = answers.file.clone().ok_or(Fault::FileUnstarted)?;
         let MenuBegins::Begun(menu) = scenes::options::begin(
             file.menu.stage,
             selected.entry.file,

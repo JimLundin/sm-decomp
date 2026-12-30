@@ -1,7 +1,7 @@
 use crate::production::played::front_end::intro::actors_content;
 use crate::production::played::front_end::{
-    Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicture, PlayingIntro, Producing,
-    ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
+    Actors, Content, DiscoveryRoom, Fault, IntroPicture, PlayingIntro, Producing, ScreenOutput,
+    Session, Sound, intro_actor::FightWork, intro_discovery,
 };
 use crate::production::played::intro::{self, EncounterReplies};
 use flow::modes::IntroOpeningReport;
@@ -51,7 +51,7 @@ impl PlayingIntro {
         &mut self,
         permissions: CutPermissions,
         music: &MusicReply,
-        turn: &mut Producing<'_, impl Answers>,
+        turn: &mut Producing<'_>,
     ) -> Result<IntroOpeningReport, Fault> {
         let published_stage = self.scene.intro.stage;
         let count = turn
@@ -60,8 +60,7 @@ impl PlayingIntro {
             .ok_or(Fault::CheckpointContent)?
             .finished_frames;
         let parity = crate::production::played::frame::parity(count);
-        let mut work =
-            self.pressed_work(turn.end.work, permissions, turn.answers.pending_buttons());
+        let mut work = self.pressed_work(turn.end.work, permissions, turn.answers.pending_buttons);
         let cut = IntroCut {
             permissions,
             pressed: super::intro_press(&work.pressed),

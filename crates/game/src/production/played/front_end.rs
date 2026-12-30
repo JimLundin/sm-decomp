@@ -23,6 +23,7 @@ use scenes::file_select::{FrameOfWork, SaveMemory};
 use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::title::TitleState;
+use types::file_select::Slot;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
@@ -116,10 +117,21 @@ pub struct ActorsContent {
     pub pad: crate::production::playback::Content,
 }
 
-pub trait Answers: SaveMemory {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
-    fn pending_buttons(&self) -> Set<ControllerButton>;
-    fn file(&self) -> Option<FileStart>;
+pub struct Answers {
+    pub files: Set<Slot>,
+    pub last_chosen: Option<Slot>,
+    pub pending_buttons: Set<ControllerButton>,
+    pub file: Option<FileStart>,
+}
+
+impl SaveMemory for Answers {
+    fn files(&self) -> Set<Slot> {
+        self.files
+    }
+
+    fn last_chosen(&self) -> Option<Slot> {
+        self.last_chosen
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -174,7 +186,7 @@ impl State<OpeningMusicState> {
         &mut self,
         frame: &mut FrameStep,
         context: &Session<'_>,
-        answers: &impl Answers,
+        answers: &Answers,
     ) -> Result<Vec<Sound>, Fault> {
         let mut next = self.clone();
         let report = next.step_report(frame, context, answers)?;
@@ -187,11 +199,12 @@ impl State<OpeningMusicState> {
 pub struct Session<'a> {
     pub rules: &'a Rules,
     pub content: &'a Content,
+    pub intro_timing: flow::modes::IntroCutTiming<'a>,
 }
 
-pub(in crate::production) struct Producing<'a, A> {
+pub(in crate::production) struct Producing<'a> {
     pub(in crate::production) context: Session<'a>,
-    pub(in crate::production) answers: &'a A,
+    pub(in crate::production) answers: &'a Answers,
     pub(in crate::production) end: FrameInput,
     pub(in crate::production) output: &'a mut ScreenOutput,
 }
