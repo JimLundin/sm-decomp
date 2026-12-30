@@ -106,7 +106,13 @@ fn check_stream_choices(packets: &[StreamPacket], sample: &StreamPacket) {
         .map(|choice| choice.selection)
         .filter(|&expected| expected != actual);
     for expected in mismatches {
-        record.ppu.inidisp = 0x55;
+        record = FrameRecord {
+            ppu: PpuRegisters {
+                inidisp: 0x55,
+                ..record.ppu
+            },
+            ..record
+        };
         let result = decode_selected(packet, &mut record, Capture::Registers, expected);
         assert_eq!(result, Err(RawError::StreamsMismatch { expected, actual }));
         assert_eq!(record.ppu.inidisp, 0x55);

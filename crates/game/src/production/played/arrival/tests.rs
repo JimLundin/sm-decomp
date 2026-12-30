@@ -272,9 +272,17 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 
 fn power_suit_content() -> Content {
     let base_content = content();
-    let mut plans = base_content.loader.into_plans();
-    plans.her.suits[types::suit::Suit::Power] =
+    let base_plans = base_content.loader.into_plans();
+    let mut suits = base_plans.her.suits;
+    suits[types::suit::Suit::Power] =
         render::SeenColours(repeat(render::Colour::new(0x0123).unwrap()));
+    let plans = rooms::loader::LoaderPlans {
+        her: rooms::loader::HerColours {
+            suits,
+            ..base_plans.her
+        },
+        ..base_plans
+    };
     Content {
         loader: plans.prepare(),
         ..base_content

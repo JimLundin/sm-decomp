@@ -313,10 +313,11 @@ pub(crate) fn silent_transport(group: SoundGroup, sender: SenderState) -> State 
         identity: "silent".to_owned(),
         original_byte: 0,
     };
-    let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);
-    checkpoint.senders[group] = sender;
+    let fresh = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    let mut senders = fresh.senders;
+    senders[group] = sender;
     State {
-        sender: checkpoint,
+        sender: SenderCheckpoint { senders, ..fresh },
         groups: enum_map::EnumMap::from_fn(|line| GroupState {
             history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts(line))),
             handled: Request::Absent,

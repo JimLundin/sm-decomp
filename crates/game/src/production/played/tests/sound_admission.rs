@@ -24,6 +24,25 @@ struct SenderCase {
     fault: EffectRefusal,
 }
 
+fn ambient_sender(cue: CueId, phase: SenderProgress) -> State {
+    let base = state(Vec::new());
+    let mut request_lines = base.sender.request_lines;
+    request_lines[SoundGroup::Ambient] = Request::Cue(cue);
+    let mut senders = base.sender.senders;
+    senders[SoundGroup::Ambient] = sound::SenderState {
+        progress: phase,
+        ..senders[SoundGroup::Ambient].clone()
+    };
+    State {
+        sender: SenderCheckpoint {
+            senders,
+            request_lines,
+            ..base.sender
+        },
+        ..base
+    }
+}
+
 #[test]
 fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
     let admission = RoomAdmission::new(content(), rules()).unwrap();
@@ -41,9 +60,7 @@ fn room_sender_rejects_wrong_queue_and_interrupted_lines_before_play() {
             fault: EffectRefusal::InterruptedLine,
         },
     ] {
-        let mut room = state(Vec::new());
-        room.sender.request_lines[SoundGroup::Ambient] = Request::Cue(cue);
-        room.sender.senders[SoundGroup::Ambient].progress = phase;
+        let room = ambient_sender(cue, phase);
         let saved = admission
             .save(&super::quiet_snapshot(&room, &video, &progress))
             .unwrap();
@@ -202,12 +219,17 @@ fn low_energy_precedes_held_drawing_even_with_display_discarded() {
         let out = advance(&mut game, &passing(), display).unwrap();
         assert_eq!(out.movement, None, "out.movement must be None");
         assert_eq!(out.effects, [warning, spin_end()]);
-        let mut expected = sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+        let fresh = sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED);
+        let mut senders = fresh.senders;
         for offer in [warning, spin_end()] {
-            expected.senders[offer.queue].queue = std::collections::VecDeque::from([offer.cue])
-                .try_into()
-                .unwrap();
+            senders[offer.queue] = sound::SenderState {
+                queue: std::collections::VecDeque::from([offer.cue])
+                    .try_into()
+                    .unwrap(),
+                ..senders[offer.queue].clone()
+            };
         }
+        let expected = sound::SenderCheckpoint { senders, ..fresh };
         assert_eq!(sender(&game), &expected);
         assert_eq!(out.effect_writes, EnumMap::default());
     }
@@ -291,20 +313,25 @@ fn delivered_sender(
     queued: &[sound::EffectOfferResult],
     writes: sound::EffectServiceResult,
 ) -> sound::SenderCheckpoint {
-    let mut expected = withheld.clone();
+    let mut senders = withheld.senders.clone();
+    let mut request_lines = withheld.request_lines;
     for offer in queued
         .iter()
         .filter(|offer| offer.result == EffectDisposition::Joined)
     {
         let group = offer.queue;
         assert_eq!(writes[group], Some(Request::Cue(offer.cue)));
-        expected.senders[group] = sound::SenderState {
+        senders[group] = sound::SenderState {
             queue: sound::CueQueue::default(),
             progress: SenderProgress::AwaitCue(offer.cue),
         };
-        expected.request_lines[group] = Request::Cue(offer.cue);
+        request_lines[group] = Request::Cue(offer.cue);
     }
-    expected
+    sound::SenderCheckpoint {
+        senders,
+        request_lines,
+        current: withheld.current,
+    }
 }
 
 #[test]
