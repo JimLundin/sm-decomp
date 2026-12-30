@@ -17,13 +17,13 @@ pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     native::seed_tiles(video.memory.vram.as_mut_slice(), seed)?;
     let physical = crate::ppu::registers(&seed.ppu);
-    video.replace_committed(with_physical(video.committed, &physical));
+    video.committed = with_physical(video.committed, &physical);
     video.replace_published(with_physical(video.published, &physical));
     if native::state(seed)?.is_some() {
-        video.replace_committed(Registers {
+        video.committed = Registers {
             mode: native::display(seed)?.mode,
             ..video.committed
-        });
+        };
     }
     Ok(())
 }

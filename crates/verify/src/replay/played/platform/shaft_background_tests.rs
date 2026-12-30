@@ -281,10 +281,10 @@ fn other_tile_bank(registers: game::state::video::Registers) -> game::state::vid
 }
 
 fn disturb_unread(room: &mut RoomVideo, sample: &mut FrameRecord) {
-    room.video.replace_committed(other_tile_bank(mapped_back(
+    room.video.committed = other_tile_bank(mapped_back(
         room.video.committed,
         game::state::video::TilemapBase(0),
-    )));
+    ));
     flip_word(&mut room.video.memory.vram, 0x5fff, u16::MAX);
     flip_word(&mut room.video.memory.vram, 0x4bff, u16::MAX);
     let buffer = usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap();
@@ -314,14 +314,12 @@ fn difference(cut: u64, field: &str) -> Result<(), Outcome> {
 
 fn check_wrong_layers(room: &RoomVideo, sample: &FrameRecord) {
     let mut wrong_map = room.clone();
-    wrong_map.video.replace_committed(mapped_back(
+    wrong_map.video.committed = mapped_back(
         wrong_map.video.committed,
         game::state::video::TilemapBase(0),
-    ));
+    );
     let mut wrong_bank = room.clone();
-    wrong_bank
-        .video
-        .replace_committed(other_tile_bank(wrong_bank.video.committed));
+    wrong_bank.video.committed = other_tile_bank(wrong_bank.video.committed);
     for wrong in [&wrong_map, &wrong_bank] {
         assert_eq!(
             compare_hud_backdrop(wrong, sample, 228),
@@ -393,10 +391,10 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         .vram
         .as_mut_slice()
         .copy_within(backdrop.map(), 0x6800);
-    equivalent.video.replace_committed(mapped_back(
+    equivalent.video.committed = mapped_back(
         equivalent.video.committed,
         game::state::video::TilemapBase(0x69),
-    ));
+    );
     compare_hud_backdrop(&equivalent, &sample, 228)?;
     Ok(())
 }

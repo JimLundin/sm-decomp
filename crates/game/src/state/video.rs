@@ -663,10 +663,6 @@ impl Video {
         self.batch.is_cursor_admitted()
     }
 
-    pub const fn replace_committed(&mut self, committed: Registers) {
-        self.committed = committed;
-    }
-
     pub const fn replace_published(&mut self, published: Registers) {
         self.published = published;
     }
