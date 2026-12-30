@@ -69,14 +69,11 @@ impl MovementWorld {
             .cells
             .iter_cells()
             .filter_map(|placed| GridCell::try_from(placed.at).ok());
-        let next = |at, _| match room.span(Span::one(at))() {
-            Ok(types::SpanCell {
-                block: Block::StandsFor(Some(next)),
-                ..
-            }) => Some(next),
-            Ok(_) | Err(_) => None,
-        };
-        if let Some(start) = cells.find(|&at| (0..=count).try_fold(at, next).is_some()) {
+        if let Some(start) = cells.find(|&at| {
+            (0..=count)
+                .try_fold(at, |reached, _| stands_for(&room, reached))
+                .is_some()
+        }) {
             return Err(WorldFault::StandInLoop(start.into()));
         }
         Ok(())
@@ -124,6 +121,16 @@ impl MovementWorld {
     pub(crate) fn one(&self, at: Cell) -> Result<Block, MotionRefusal> {
         let cell = GridCell::new(at.x, at.y).ok_or(MotionRefusal::Outside)?;
         self.room().span(Span::one(cell))().map(|answer| answer.block)
+    }
+}
+
+fn stands_for(room: &RoomWorld<'_>, at: GridCell) -> Option<GridCell> {
+    match room.span(Span::one(at))() {
+        Ok(types::SpanCell {
+            block: Block::StandsFor(Some(next)),
+            ..
+        }) => Some(next),
+        Ok(_) | Err(_) => None,
     }
 }
 
