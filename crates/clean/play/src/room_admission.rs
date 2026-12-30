@@ -1,9 +1,9 @@
 use player::State;
 use rooms::doors::{Activity, Report};
-use sound::EffectOffer;
+use sound::{EffectBatch, EffectOffer};
 use types::Position;
 
-use crate::population::ContactGeometry;
+use crate::population::{ContactGeometry, PopulationEncounter};
 use crate::running_population::{RunningCut, ScheduledTurn};
 
 pub use types::{PadHold, RoomLock};
@@ -15,10 +15,15 @@ pub struct RoomPlayerAdmission {
 }
 
 impl RoomPlayerAdmission {
-    pub fn running_cut<A, P>(
+    pub fn running_cut<
+        A,
+        R,
+        PR,
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+    >(
         self,
         population: ScheduledTurn<A>,
-        ordinary: impl FnOnce() -> P,
+        ordinary: P,
         start: Position,
     ) -> RunningCut<A, P> {
         RunningCut {
@@ -29,11 +34,11 @@ impl RoomPlayerAdmission {
         }
     }
 
-    fn player<P>(self, ordinary: impl FnOnce() -> P) -> ScheduledTurn<P> {
+    fn player<P>(self, ordinary: P) -> ScheduledTurn<P> {
         if self.is_player_held() {
             ScheduledTurn::Held
         } else {
-            ScheduledTurn::Admitted(ordinary())
+            ScheduledTurn::Admitted(ordinary)
         }
     }
 
