@@ -4,9 +4,13 @@ use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
 use game::production::{AdmissionFault, Content, MovementContent, Production, System};
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+pub(crate) fn admit(
+    case: &Case,
+    operations: &super::index::Operations,
+    sources: &Sources,
+) -> Result<AdmittedCase, Outcome> {
     match case.inputs {
-        InputProvider::Blackout => super::blackout::admit(case, sources),
+        InputProvider::Blackout => super::blackout::admit(case, operations, sources),
         InputProvider::ScopedIntroInputs => super::played::intro::indexed::admit(case, sources),
         InputProvider::IntroRoomJoin => super::intro_rooms::admit(case, sources),
         InputProvider::FlashbackSegments => super::flashback::admit(case, sources),

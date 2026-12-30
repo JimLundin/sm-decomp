@@ -124,9 +124,9 @@ fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Ca
 }
 
 #[must_use]
-pub fn run(case: &Case, sources: &Sources) -> CaseResult {
+pub fn run(case: &Case, operations: &index::Operations, sources: &Sources) -> CaseResult {
     let mut receipt = runner::Receipt::default();
-    let outcome = execute(case, sources, &mut receipt);
+    let outcome = execute(case, operations, sources, &mut receipt);
     let result = match (outcome, receipt.counts.cuts) {
         (Err(failure), _) => failure,
         (Ok(()), 0) => data_failure(None, "empty comparison schedule"),
@@ -146,16 +146,26 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
     }
 }
 
-fn execute(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Result<(), Outcome> {
-    case.validate()
+fn execute(
+    case: &Case,
+    operations: &index::Operations,
+    sources: &Sources,
+    receipt: &mut runner::Receipt,
+) -> Result<(), Outcome> {
+    case.validate(operations)
         .map_err(|_| data_failure(None, "case execution recipe"))?;
     match played::indexed::run_selected(case, sources, receipt) {
         Some(outcome) => outcome,
-        None => unindexed(case, sources, receipt),
+        None => unindexed(case, operations, sources, receipt),
     }
 }
 
-fn unindexed(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> Result<(), Outcome> {
+fn unindexed(
+    case: &Case,
+    operations: &index::Operations,
+    sources: &Sources,
+    receipt: &mut runner::Receipt,
+) -> Result<(), Outcome> {
     match case.inputs {
         index::InputProvider::ScopedGetawayInputs => played::getaway::run(case, sources, receipt),
         index::InputProvider::ScopedIntroDelivery => {
@@ -191,7 +201,7 @@ fn unindexed(case: &Case, sources: &Sources, receipt: &mut runner::Receipt) -> R
         | index::InputProvider::Unavailable
         | index::InputProvider::SenderOffers
         | index::InputProvider::NativeFrameInputs => {
-            runner::run(case, admission::admit(case, sources)?, receipt)
+            runner::run(case, admission::admit(case, operations, sources)?, receipt)
         }
     }
 }

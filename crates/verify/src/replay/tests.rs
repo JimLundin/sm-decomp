@@ -41,7 +41,7 @@ fn missing_native_data_fails_before_any_cut_is_credited() {
         .iter()
         .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
-    let result = run(case, &Sources::default());
+    let result = run(case, &index.operations, &Sources::default());
     assert_eq!(
         result.outcome,
         Outcome::DataFailure {
@@ -58,7 +58,7 @@ fn directly_constructed_invalid_recipe_cannot_reach_admission() {
     let mut case = index.cases.first().unwrap().clone();
     case.expectations.fields.clear();
     case.expectations.outputs.clear();
-    let result = run(&case, &Sources::default());
+    let result = run(&case, &index.operations, &Sources::default());
     assert_eq!(
         result.outcome,
         Outcome::DataFailure {
@@ -82,6 +82,7 @@ fn native_control_production_receipt() {
         .unwrap();
     let result = run(
         case,
+        &index.operations,
         &Sources {
             native,
             rom: std::env::var_os("SM_ROM").unwrap().into(),
@@ -122,7 +123,7 @@ fn indexed_recorded_case_receipt() {
         native: path("SM_AUDIO_NATIVE"),
         lock: replay_lock(),
     };
-    let result = run(case, &sources);
+    let result = run(case, &index.operations, &sources);
     std::io::stdout()
         .lock()
         .write_all(toml::to_string(&result).unwrap().as_bytes())

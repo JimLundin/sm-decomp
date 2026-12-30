@@ -14,7 +14,7 @@ fn blank_or_multiline_descriptions_cannot_be_listed_as_segments() {
             }
         };
         assert_eq!(
-            unlistable.validate(),
+            unlistable.validate(&valid.operations),
             Err(IndexFault::InvalidCase(case.id.clone()))
         );
     }
@@ -70,7 +70,10 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         },
         ..case.clone()
     };
-    assert_eq!(silent.validate(), Err(IndexFault::InvalidCase(silent.id)));
+    assert_eq!(
+        silent.validate(&index.operations),
+        Err(IndexFault::InvalidCase(silent.id))
+    );
     let alternate = super::Case {
         start: super::Start::ConstructedSenderOffer {
             control: super::SenderOfferControl {
@@ -80,9 +83,10 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
         },
         ..case.clone()
     };
-    assert_eq!(alternate.validate(), Ok(()));
+    assert_eq!(alternate.validate(&index.operations), Ok(()));
+    let sources = crate::replay::Sources::default();
     assert_eq!(
-        crate::replay::run(&alternate, &crate::replay::Sources::default()).outcome,
+        crate::replay::run(&alternate, &index.operations, &sources).outcome,
         crate::replay::result::Outcome::Pass
     );
 }
@@ -95,12 +99,9 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         .iter()
         .find(|case| matches!(case.start, super::Start::NativeSenderOffer { .. }))
         .unwrap();
-    let standalone = super::Case {
-        operations: sender.operations.clone(),
-        ..toml::from_str(&toml::to_string(sender).unwrap()).unwrap()
-    };
+    let standalone: super::Case = toml::from_str(&toml::to_string(sender).unwrap()).unwrap();
     assert_eq!(standalone.native_packet.iter().len(), 1);
-    assert_eq!(standalone.validate(), Ok(()));
+    assert_eq!(standalone.validate(&index.operations), Ok(()));
     let constructed = index
         .cases
         .iter()
@@ -113,7 +114,7 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         ..constructed
     };
     assert_eq!(
-        with_packet.validate(),
+        with_packet.validate(&index.operations),
         Err(IndexFault::InvalidCase(with_packet.id))
     );
 
@@ -163,19 +164,19 @@ fn witnessed_records_require_an_explicit_source_after_renaming() {
             id: super::CaseId(format!("{}-reissued", case.id.as_str())),
             ..case
         };
-        assert_eq!(reissued.validate(), Ok(()));
+        assert_eq!(reissued.validate(&index.operations), Ok(()));
         let unwitnessed = super::Case {
             ordinary_witness: None,
             ..reissued
         };
         assert_eq!(
-            unwitnessed.validate(),
+            unwitnessed.validate(&index.operations),
             Err(IndexFault::InvalidCase(unwitnessed.id))
         );
     }
 }
 
-fn refuse_expected_paths(case: &super::Case) {
+fn refuse_expected_paths(case: &super::Case, operations: &super::Operations) {
     let pair = case.fixture.clone().unwrap();
     for path in [
         "",
@@ -196,7 +197,7 @@ fn refuse_expected_paths(case: &super::Case) {
             ..case.clone()
         };
         assert_eq!(
-            moved.validate(),
+            moved.validate(operations),
             Err(IndexFault::InvalidCase(moved.id)),
             "{path}"
         );
@@ -230,18 +231,18 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
             ..original
         }
     };
-    assert_eq!(wrong.validate(), Err(IndexFault::InvalidCase(wrong.id)));
+    assert_eq!(
+        wrong.validate(&index.operations),
+        Err(IndexFault::InvalidCase(wrong.id))
+    );
 
-    let standalone = super::Case {
-        operations: first.operations.clone(),
-        ..toml::from_str(&toml::to_string(&first).unwrap()).unwrap()
-    };
-    assert_eq!(standalone.validate(), Ok(()));
+    let standalone: super::Case = toml::from_str(&toml::to_string(&first).unwrap()).unwrap();
+    assert_eq!(standalone.validate(&index.operations), Ok(()));
     assert_eq!(
         standalone.fixture.unwrap().expected.sha256,
         pair.expected.sha256
     );
-    refuse_expected_paths(&first);
+    refuse_expected_paths(&first, &index.operations);
 }
 
 #[test]
@@ -298,7 +299,7 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
         claim: Some("observed".into()),
     });
     assert_eq!(
-        boundary.validate(),
+        boundary.validate(&index.operations),
         Err(IndexFault::InvalidCase(boundary.id.clone()))
     );
     let case = {
@@ -310,7 +311,10 @@ fn public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end() {
             ..original
         }
     };
-    assert_eq!(case.validate(), Err(IndexFault::InvalidCase(case.id)));
+    assert_eq!(
+        case.validate(&index.operations),
+        Err(IndexFault::InvalidCase(case.id))
+    );
 }
 
 fn misspelled(name: &str, flag: &str) -> String {
