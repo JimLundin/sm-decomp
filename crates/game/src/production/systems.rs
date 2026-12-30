@@ -922,14 +922,14 @@ pub(super) struct FrameWork<'a> {
     appearance: Option<&'a AppearanceContent>,
 }
 
-impl<'a> FrameWork<'a> {
-    pub(super) fn systems(
+impl FrameWork<'_> {
+    pub(super) fn systems<'a>(
         world: &'a mut State<OpeningMusicState>,
         content: &'a Content,
         rules: &'a Rules,
-    ) -> Self {
+    ) -> FrameWork<'a> {
         let appearance = content.appearance.as_deref();
-        Self {
+        FrameWork {
             world,
             content,
             rules,
