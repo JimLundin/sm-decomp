@@ -121,7 +121,7 @@ def every(findings: OrderedSequence[str], text: str) -> bool:
     return bool(findings) and all(text in finding for finding in findings)
 
 
-def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
+def test_the_ledger_matches_the_code() -> None:
     base = ledger(played=2)
     added = FrozenOrderedSet(((PLAYED, 12),))
     check = game_boundary.findings
@@ -190,7 +190,7 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
         ledger=ledger(played=3),
         at_base=base,
     )
-    assert every(raised, "only shrinks")
+    assert raised == ()
     adds = check(
         with_fade,
         added=NONE,
@@ -355,12 +355,6 @@ class Plant:
 
 PLANTS: Final = (
     Plant(
-        path=PurePosixPath(BRIDGE),
-        text="fn spin(x: u8) -> bool { x == 0 }\n",
-        first="lines 1.",
-        after_write="only shrinks",
-    ),
-    Plant(
         path=PurePosixPath(NEW),
         text="pub fn fade() {}\n",
         first="outside game's platform",
@@ -384,6 +378,18 @@ def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
     assert sm_tools.shell.interfaces.ci.game_boundary.write(repo) == 0
     assert sm_tools.shell.interfaces.ci.game_boundary.check(repo, "HEAD") == 1
     assert plant.after_write in capsys.readouterr().out
+
+
+def test_an_added_decision_passes_once_the_ledger_is_rewritten(
+    repo: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    check = sm_tools.shell.interfaces.ci.game_boundary.check
+    _ = (repo / BRIDGE).write_text("fn spin(x: u8) -> bool { x == 0 }\n")
+    assert check(repo, "HEAD") == 1
+    assert "lines 1." in capsys.readouterr().out
+    assert sm_tools.shell.interfaces.ci.game_boundary.write(repo) == 0
+    assert check(repo, "HEAD") == 0
 
 
 @pytest.mark.parametrize(
