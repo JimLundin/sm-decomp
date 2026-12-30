@@ -1,7 +1,6 @@
 use data::assets::samus::palettes::SamusPalettes;
 use player::appearance::{
-    Appearance, AppearanceRefusal, AppearanceRules, BoostSound, Clip, Figure, FrameOutputs, Paces,
-    PulseColours,
+    Appearance, AppearanceRefusal, BoostSound, Clip, Figure, FrameOutputs, Paces, PulseColours,
 };
 
 pub use data::assets::samus::body::FigureClip;
@@ -82,12 +81,10 @@ pub const fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
 
 pub(super) fn play(
     state: &mut Appearance,
-    content: &AppearanceContent,
-    rules: &AppearanceRules,
+    model: &player::appearance::AppearanceModel<'_, AppearanceContent>,
     super::ObservedAppearance { frame, waiting }: super::ObservedAppearance<'_>,
 ) -> Result<FrameOutputs, AppearanceRefusal> {
-    let model = player::appearance::AppearanceModel { content, rules };
-    let updated = player::appearance::update(*state, frame, BoostSound::Observed(waiting), &model)?;
+    let updated = player::appearance::update(*state, frame, BoostSound::Observed(waiting), model)?;
     *state = updated.after;
     Ok(updated.outputs)
 }

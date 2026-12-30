@@ -1084,8 +1084,11 @@ impl FrameWork<'_> {
         let state = self.world.appearance.as_mut().ok_or(wrong)?;
         let content = self.appearance.take().ok_or(wrong)?;
         let frame = borrowed.appearance.ok_or(missing)?;
-        animation::play(state, content, &self.rules.appearance, frame)
-            .map_err(ProductionFault::Appearance)
+        let model = player::appearance::AppearanceModel {
+            content,
+            rules: &self.rules.appearance,
+        };
+        animation::play(state, &model, frame).map_err(ProductionFault::Appearance)
     }
 
     fn step_camera(
