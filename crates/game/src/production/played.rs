@@ -139,6 +139,15 @@ pub struct Content {
     pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
 }
 
+const fn admitted_population<
+    Turn,
+    A: FnOnce(play::PopulationOffer, &mut station::OwnerInputs) -> Turn,
+>(
+    population: A,
+) -> play::ScheduledTurn<A> {
+    play::ScheduledTurn::Admitted(population)
+}
+
 fn serialize_track<S: serde::Serializer>(
     track: impl core::borrow::Borrow<Option<shaft::Track>>,
     serializer: S,
@@ -673,9 +682,7 @@ impl State {
         };
         let turn = admission
             .running_cut(
-                play::ScheduledTurn::Admitted(|offer, owners: &mut station::OwnerInputs| {
-                    population.turn(offer, owners)
-                }),
+                admitted_population(|offer, owners| population.turn(offer, owners)),
                 || player_turn,
                 self.samus.movement.position,
             )
@@ -885,39 +892,52 @@ impl State {
         PassageDraw { drawn, pad, hud }
     }
 
+    const fn population_cut<
+        PopulationTurn,
+        ExportTurn,
+        A: FnOnce(play::PopulationOffer, &mut station::OwnerInputs) -> PopulationTurn,
+        E: FnOnce(
+            &rooms::doors::Doors,
+            rooms::doors::PassageWork,
+            &mut station::OwnerInputs,
+        ) -> ExportTurn,
+    >(
+        &self,
+        timing: passage::Timing,
+        population: A,
+        export: E,
+    ) -> play::PassageCut<'_, A, E> {
+        play::PassageCut {
+            doors: &self.passage.doors,
+            work: timing.work_begun,
+            fade: timing.work_done,
+            start: self.samus.movement.position,
+            population,
+            export,
+        }
+    }
+
     fn passage_population(
         &self,
         work: &frame::RoomTurnFrame<'_>,
     ) -> Result<PassageCandidates, Fault> {
         let passing = work.turn.passing;
-        let turn = play::PassageCut {
-            doors: &self.passage.doors,
-            work: passing.timing.work_begun,
-            fade: passing.timing.work_done,
-            start: self.samus.movement.position,
-            population: |offer, owners: &mut station::OwnerInputs| {
-                station::Population {
-                    state: self,
-                    timing: passing.timing,
-                    clock: *work.clock,
-                    progress: work.progress,
-                    content: work.content,
-                    rules: work.rules,
-                }
-                .turn(offer, owners)
-            },
-            export: |doors: &rooms::doors::Doors, fade, owners: &mut station::OwnerInputs| {
-                passage::ExportTurn {
-                    state: self,
-                    passing,
-                    content: work.content,
-                    rules: work.rules,
-                }
-                .export(doors, fade, owners)
-            },
-        }
-        .run(self.owner_inputs(*work.clock, passing.timing))
-        .map_err(passage_fault)?;
+        let turn = self
+            .population_cut(
+                passing.timing,
+                |offer, owners| station::Population::of_room(self, work).turn(offer, owners),
+                |doors, fade, owners| {
+                    passage::ExportTurn {
+                        state: self,
+                        passing,
+                        content: work.content,
+                        rules: work.rules,
+                    }
+                    .export(doors, fade, owners)
+                },
+            )
+            .run(self.owner_inputs(*work.clock, passing.timing))
+            .map_err(passage_fault)?;
         Ok(PassageCandidates {
             sounds: turn.sounds,
             exports: turn.export,
