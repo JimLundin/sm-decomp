@@ -654,13 +654,13 @@ impl ServiceRun {
         } else {
             before
         };
-        assert_eq!(
-            step.held_replies
-                .first_key_value()
-                .filter(|_| step.opportunity != EffectService::Held),
-            None,
-            "{id} cut {cut}: replies ignored by a hold"
-        );
+        if step.opportunity != EffectService::Held {
+            assert_eq!(
+                step.held_replies,
+                BTreeMap::new(),
+                "{id} cut {cut}: replies ignored by a hold"
+            );
+        }
         let writes = sender.service(step.opportunity).unwrap();
         assert_eq!(
             writes,
