@@ -1,5 +1,5 @@
 use crate::bounded::Bounded;
-use crate::bounded_quantity;
+use crate::bounded::bounded_quantity;
 
 const LAST_HOUR: u16 = 99;
 const LAST_SUBDIVISION: u16 = 59;

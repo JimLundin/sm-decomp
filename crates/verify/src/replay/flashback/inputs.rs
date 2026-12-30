@@ -27,8 +27,8 @@ const SHOT_HEADING: usize = 0x0c04;
 const SHOT_DAMAGE: usize = 0x0c2c;
 const MISSILE: u16 = 0x0100;
 
-#[derive(Clone, Copy)]
-enum Permission {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Permission {
     Start,
     Actor,
     Held,
@@ -41,8 +41,12 @@ pub(crate) struct Timing {
 }
 
 impl Timing {
+    pub(crate) const fn permission(self) -> Permission {
+        self.permission
+    }
+
     pub(crate) const fn is_actor_turn(self) -> bool {
-        matches!(self.permission, Permission::Actor)
+        matches!(self.permission(), Permission::Actor)
     }
 }
 
