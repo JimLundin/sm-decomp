@@ -23,7 +23,9 @@ pub mod played;
 pub mod ridley;
 mod room_admission;
 pub mod room_loading;
-pub use room_admission::{RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault};
+pub use room_admission::{
+    RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, SeededArrival, ShaftAdmissionFault,
+};
 pub mod save_files;
 pub mod saved_arrival;
 mod scene_mode;

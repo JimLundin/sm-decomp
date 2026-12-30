@@ -41,6 +41,14 @@ pub struct RoomCut<'a> {
     pub language: Option<types::options::Language>,
 }
 
+pub struct SeededArrival<'seed> {
+    pub arrival: super::flight_admission::ArrivalCarry,
+    pub light: render::light::ScreenLight,
+    pub colours: render::Palettes,
+    pub displayed: &'seed render::Palette,
+    pub clock: played::frame::State,
+}
+
 impl<'a> From<played::Frame<'a>> for RoomCut<'a> {
     fn from(frame: played::Frame<'a>) -> Self {
         Self {
@@ -127,14 +135,14 @@ impl RoomAdmission {
 
     pub fn seed_arrival(
         &self,
-        initial: (
-            super::flight_admission::ArrivalCarry,
-            render::light::ScreenLight,
-        ),
-        (colours, displayed): (render::Palettes, &render::Palette),
-        mut clock: played::frame::State,
+        SeededArrival {
+            arrival,
+            light,
+            colours,
+            displayed,
+            mut clock,
+        }: SeededArrival<'_>,
     ) -> Result<Production, AdmissionFault> {
-        let (arrival, light) = initial;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             &self.content,
             played::start::NewGame {
