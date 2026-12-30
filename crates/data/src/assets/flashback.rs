@@ -18,15 +18,15 @@ pub fn picture(art: &[Spritemap], image: ClipImage) -> Option<&Spritemap> {
         .filter(|picture| !picture.entries.is_empty())
 }
 
-fn require_pictures<'clip>(
-    images: impl IntoIterator<Item = &'clip ClipImage>,
+fn require_pictures(
+    images: impl IntoIterator<Item = ClipImage>,
     sheet: &[Spritemap],
 ) -> Result<(), ClipImage> {
     let first_missing = images
         .into_iter()
-        .find(|&&index| picture(sheet, index).is_none());
+        .find(|&index| picture(sheet, index).is_none());
     match first_missing {
-        Some(&index) => Err(index),
+        Some(index) => Err(index),
         None => Ok(()),
     }
 }
@@ -35,17 +35,17 @@ impl Scene {
     pub(super) fn validate(&self) -> Result<(), InvalidContent> {
         let clips = &self.scene;
         let art = &self.art;
-        require_pictures(clips.brain.shown(), &art.brain)
+        require_pictures(clips.brain.shown().copied(), &art.brain)
             .map_err(InvalidContent::FlashbackBrain)?;
-        require_pictures(clips.ring.shown().map(|ring| &ring.image), &art.ring)
+        require_pictures(clips.ring.shown().map(|ring| ring.image), &art.ring)
             .map_err(InvalidContent::FlashbackRing)?;
         require_pictures(
-            clips.small_burst.shown().filter_map(Option::as_ref),
+            clips.small_burst.shown().filter_map(|&image| image),
             &art.small_burst,
         )
         .map_err(InvalidContent::SmallBurst)?;
         require_pictures(
-            clips.large_burst.shown().filter_map(Option::as_ref),
+            clips.large_burst.shown().filter_map(|&image| image),
             &art.large_burst,
         )
         .map_err(InvalidContent::LargeBurst)
