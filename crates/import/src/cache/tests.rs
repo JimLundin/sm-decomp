@@ -10,7 +10,10 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     let assets = crate::content(&rom).unwrap().content;
     install(&rom, &file).unwrap();
     let loaded = cache::load(&file).unwrap();
-    assert!(assets.eq(&loaded));
+    assert!(
+        assets == loaded,
+        "the installed cache reads back the imported content"
+    );
 
     let bytes = std::fs::read(&file).unwrap();
     let (&last, body) = bytes.split_last().unwrap();
@@ -23,5 +26,8 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
         Some(Fault::Decode(canonical::DecodeError::UnexpectedEnd))
     );
     install(&rom, &file).unwrap();
-    assert!(cache::load(&file).unwrap().eq(&loaded));
+    assert!(
+        cache::load(&file).unwrap() == loaded,
+        "reinstalling replaces the damaged cache"
+    );
 }
