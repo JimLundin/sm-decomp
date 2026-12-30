@@ -921,6 +921,24 @@ pub(super) struct FrameWork<'a> {
     appearance: Option<&'a AppearanceContent>,
 }
 
+const fn intro_motion<'a>(
+    intro_input: &intro_rooms::Opportunity,
+    movement: &'a super::MovementContent,
+    appearance: &'a AppearanceContent,
+    rules: &'a Rules,
+) -> intro_rooms::Motion<'a> {
+    intro_rooms::Motion {
+        movement,
+        appearance,
+        movement_rules: &rules.movement,
+        appearance_rules: &rules.appearance,
+        items: intro_input.items,
+        sounds_waiting: intro_input.sounds_waiting,
+        charge: intro_input.charge,
+        hurt: intro_input.hurt,
+    }
+}
+
 impl FrameWork<'_> {
     pub(super) fn systems<'a>(
         world: &'a mut State<OpeningMusicState>,
@@ -1259,16 +1277,7 @@ impl FrameWork<'_> {
                 intro_input,
                 intro_rooms::RoomMotion {
                     content: rooms,
-                    motion: intro_rooms::Motion {
-                        movement: movement_content,
-                        appearance: appearance_content,
-                        movement_rules: &rules.movement,
-                        appearance_rules: &rules.appearance,
-                        items: intro_input.items,
-                        sounds_waiting: intro_input.sounds_waiting,
-                        charge: intro_input.charge,
-                        hurt: intro_input.hurt,
-                    },
+                    motion: intro_motion(&intro_input, movement_content, appearance_content, rules),
                 },
             )
             .map_err(Unsupported::IntroRooms)
