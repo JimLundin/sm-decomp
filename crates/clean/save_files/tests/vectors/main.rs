@@ -748,13 +748,23 @@ impl Vector {
 }
 
 fn cut_for(run: &RunSnapshot) -> SaveCut {
+    let cut = known_cut(run);
+    assert_ne!(
+        cut, None,
+        "no cut saves {:?} in {:?}",
+        run.restart.destination, run.restart.area
+    );
+    cut.expect("a cut saves the restart")
+}
+
+const fn known_cut(run: &RunSnapshot) -> Option<SaveCut> {
     match (run.restart.destination, run.restart.area) {
-        (Destination::CeresArrival, _) => SaveCut::CeresArrival,
-        (Destination::ZebesFlight, StoredArea::Known(area)) => SaveCut::CeresEscape {
+        (Destination::CeresArrival, _) => Some(SaveCut::CeresArrival),
+        (Destination::ZebesFlight, StoredArea::Known(area)) => Some(SaveCut::CeresEscape {
             area,
             station: run.restart.station,
-        },
-        (other, area) => panic!("no cut saves {other:?} in {area:?}"),
+        }),
+        (_, _) => None,
     }
 }
 
