@@ -11,7 +11,8 @@ pub struct Drawn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PastTheReach;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("sprite cursor beyond the physical table's reach")]
 pub struct InvalidCursor {
     pub raw: u16,
 }
@@ -50,6 +51,14 @@ impl SlotsUsed {
         } else {
             Err(InvalidCursor { raw })
         }
+    }
+}
+
+impl TryFrom<u16> for SlotsUsed {
+    type Error = InvalidCursor;
+
+    fn try_from(raw: u16) -> Result<Self, InvalidCursor> {
+        Self::restore(Rules::REFERENCE, raw)
     }
 }
 
