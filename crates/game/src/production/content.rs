@@ -85,5 +85,4 @@ pub(super) struct Context {
 }
 
 #[cfg(test)]
-#[path = "tests/missing_selected_pose.rs"]
 mod tests;
