@@ -64,27 +64,28 @@ impl State {
     pub(super) fn ordinary_fight_body(
         &self,
         her: &PlayerReport,
-        frame: OrdinaryBodyFrame,
+        OrdinaryBodyFrame {
+            protection,
+            shaft_picture,
+            draw,
+        }: OrdinaryBodyFrame,
         content: &Content,
     ) -> Result<Option<Vec<BodyDraw>>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
-        let shaft = has_ordinary_body(frame.shaft_picture);
-        if !fight && !shaft {
+        let shaft = has_ordinary_body(shaft_picture);
+        if (!fight && !shaft) || content.samus_uploads.is_none() {
             return Ok(None);
         }
-        let (
-            Some(_),
-            Some(DrawFrame {
-                camera,
-                parity,
-                timed_special_colour,
-            }),
-        ) = (content.samus_uploads.as_ref(), frame.draw)
+        let Some(DrawFrame {
+            camera,
+            parity,
+            timed_special_colour,
+        }) = draw
         else {
             return Ok(None);
         };
         let chance = OrdinaryBodyDraw {
-            protection_while_drawn: frame.protection,
+            protection_while_drawn: protection,
             push_time: her.push_at_draw,
             timed_special_colour,
             finished_frame_parity: parity,

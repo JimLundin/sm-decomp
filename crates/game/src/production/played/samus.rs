@@ -241,7 +241,10 @@ pub(super) fn tiles(
     her: &PlayerReport,
     content: &super::Content,
 ) -> Result<Option<SamusTileUploads>, Fault> {
-    let (Some(_), Some(_)) = (&content.samus_uploads, &her.outcome) else {
+    let Some(_) = &content.samus_uploads else {
+        return Ok(None);
+    };
+    let Some(_) = &her.outcome else {
         return Ok(None);
     };
     let look = her.body_look();
