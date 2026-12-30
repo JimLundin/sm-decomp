@@ -184,7 +184,7 @@ impl ActorTurns<'_> {
             rules: inputs.rules,
         };
         match actor {
-            StationActor::Head(head) => head_turn(at, head, inputs),
+            StationActor::Head(head) => head.turn(at, inputs),
             StationActor::Room(RoomActor::Door(_)) => None,
             StationActor::Room(RoomActor::Vent(vent)) => {
                 let touch = vent.run(inputs.camera, contact, setup);
@@ -202,42 +202,50 @@ impl ActorTurns<'_> {
     }
 }
 
-fn head_turn(at: Slot, head: &mut HeadActor, inputs: &TurnInputs<'_>) -> Option<ActorTurn> {
-    let turn = match head {
-        HeadActor::Lights => overlay_turn(
-            at,
-            OverlayTurn {
-                figure: None,
-                lights: Some(Lights::step(inputs.lights?, &inputs.rules)),
-                burst: None,
-                start_rotation: None,
-            },
-            inputs.drawn,
-        ),
-        HeadActor::Overlay(overlay) => {
-            let out = turn_shaft_overlay(
-                overlay,
-                inputs.lights?,
-                || inputs.drawn,
-                OverlayModel {
-                    program: inputs.overlay_program,
-                    rules: inputs.rules,
+impl HeadActor {
+    fn turn(&mut self, at: Slot, inputs: &TurnInputs<'_>) -> Option<ActorTurn> {
+        let turn = match self {
+            Self::Lights => overlay_turn(
+                at,
+                OverlayTurn {
+                    figure: None,
+                    lights: Some(Lights::step(inputs.lights?, &inputs.rules)),
+                    burst: None,
+                    start_rotation: None,
                 },
-            );
-            overlay_turn(at, out, inputs.drawn)
-        }
-        HeadActor::Ridley(ridley) => {
-            let run = inputs.ridley?;
-            *ridley = run.ridley;
-            ridley_turn(at, run, inputs)
-        }
-        HeadActor::Warning { state, .. } => warning_turn(at, state, inputs.warning?),
-    };
-    Some(turn)
+                inputs.drawn,
+            ),
+            Self::Overlay(overlay) => {
+                let out = turn_shaft_overlay(
+                    overlay,
+                    inputs.lights?,
+                    || inputs.drawn,
+                    OverlayModel {
+                        program: inputs.overlay_program,
+                        rules: inputs.rules,
+                    },
+                );
+                overlay_turn(at, out, inputs.drawn)
+            }
+            Self::Ridley(_) => {
+                let run = inputs.ridley?;
+                *self = Self::Ridley(run.ridley);
+                ridley_turn(at, run, inputs)
+            }
+            &mut Self::Warning { last, .. } => {
+                let warning = inputs.warning?;
+                *self = Self::Warning {
+                    state: warning.state,
+                    last,
+                };
+                warning_turn(at, warning)
+            }
+        };
+        Some(turn)
+    }
 }
 
-fn warning_turn(at: Slot, state: &mut WarningState, warning: WarningTurn) -> ActorTurn {
-    *state = warning.state;
+fn warning_turn(at: Slot, warning: WarningTurn) -> ActorTurn {
     ActorTurn {
         at,
         action: ActorAction::Warning {
