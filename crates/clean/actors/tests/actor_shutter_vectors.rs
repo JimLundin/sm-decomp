@@ -6,7 +6,7 @@ use core::num::Wrapping;
 
 use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
-use actors::population::roster::{HerPresence, StationActors, StationProgress};
+use actors::population::roster::{SamusPresence, StationActors, StationProgress};
 use actors::population::stage::{ColourSet, Stage};
 use actors::shutter::ShutterState;
 use actors::vent::VentMount;
@@ -295,14 +295,14 @@ impl Room {
             Take::Hold => self.standing(),
             Take::Turn | Take::TurnWithoutContact => {
                 self.before_turn = self.actors;
-                let observed = self.commit(self.actors.turn(HerPresence::InTheRoom));
+                let observed = self.commit(self.actors.turn(SamusPresence::InTheRoom));
                 self.after_turn = self.actors;
                 observed
             }
-            Take::Passage => self.commit(self.actors.turn(HerPresence::InPassage)),
+            Take::Passage => self.commit(self.actors.turn(SamusPresence::InPassage)),
             Take::RefuseWouldOpen => {
                 self.before_turn = self.actors;
-                self.refuse(&self.actors.turn(HerPresence::InTheRoom))
+                self.refuse(&self.actors.turn(SamusPresence::InTheRoom))
             }
             Take::RestoreBeforeTurn => self.restore(self.before_turn),
             Take::RestoreAfterTurn => self.restore(self.after_turn),
@@ -530,11 +530,11 @@ fn an_unknown_entry_stays_inert_beside_the_supplementary_roster() {
 #[test]
 fn a_refused_turn_leaves_the_held_roster_untouched() {
     let held = admit_shutters(1).expect("one Shutter is admitted");
-    let refused = held.turn(HerPresence::InTheRoom);
+    let refused = held.turn(SamusPresence::InTheRoom);
     assert_eq!(refused.deferred.len(), 1);
     drop(refused);
     assert_eq!(seen(held), Seen::Shutter(ShutterState::Closed));
-    let retried = held.turn(HerPresence::InTheRoom);
+    let retried = held.turn(SamusPresence::InTheRoom);
     assert_eq!(retried.deferred.len(), 1);
     assert_eq!(seen(retried.candidate), Seen::Shutter(ShutterState::Open));
 }
@@ -615,7 +615,7 @@ fn restores_the_saved_roster_before_and_after_a_shutter_turn() {
 #[test]
 fn a_passage_turn_contributes_no_box_and_no_sound() {
     let held = admit_shutters(1).expect("one Shutter is admitted");
-    let passage = held.turn(HerPresence::InPassage);
+    let passage = held.turn(SamusPresence::InPassage);
     assert_eq!(passage.blocking, Vec::new());
     assert_eq!(passage.deferred, Vec::new());
     assert_eq!(passage.candidate, held);
@@ -643,7 +643,7 @@ fn an_empty_roster_saves_and_loads_as_empty() {
 #[test]
 fn an_occupied_roster_saves_and_loads_with_its_state() {
     let closed = admit_shutters(1).expect("one Shutter is admitted");
-    let open = closed.turn(HerPresence::InTheRoom).candidate;
+    let open = closed.turn(SamusPresence::InTheRoom).candidate;
     for (held, state) in [(closed, ShutterState::Closed), (open, ShutterState::Open)] {
         let loaded = toml::from_str::<Checkpoint>(&checkpoint_text(held))
             .expect("an occupied checkpoint loads")
@@ -652,8 +652,8 @@ fn an_occupied_roster_saves_and_loads_with_its_state() {
         assert_eq!(seen(loaded), Seen::Shutter(state));
         assert_eq!(loaded.blocking(), held.blocking());
         assert_eq!(
-            loaded.turn(HerPresence::InTheRoom),
-            held.turn(HerPresence::InTheRoom)
+            loaded.turn(SamusPresence::InTheRoom),
+            held.turn(SamusPresence::InTheRoom)
         );
     }
 }

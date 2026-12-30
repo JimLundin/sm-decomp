@@ -5,9 +5,9 @@ use actors::clock::{ActorClock, Participation};
 use actors::door::DoorProgram;
 use actors::passage_fade::FadeSteps;
 use actors::population::TurnInputs;
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::roster::{
-    ActorTurn, ActorsFrame, FrameStart, HeadActor, HerPresence, RoomActor, StationActor,
+    ActorTurn, ActorsFrame, FrameStart, HeadActor, RoomActor, SamusPresence, StationActor,
     StationActors, StationProgress,
 };
 use actors::population::rules::Rules;
@@ -46,7 +46,7 @@ use super::source::Source;
 use crate::ProgramAdvance;
 use crate::support::population::VentPlacement;
 use crate::vent_fixture::visible_vent_shows;
-use crate::{HerRow, HitRow, hit_row, point, ridley_content, stand_in_content};
+use crate::{HitRow, SamusRow, hit_row, point, ridley_content, stand_in_content};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -173,7 +173,7 @@ struct TurnRow {
     camera: Option<[u16; 2]>,
     advance: Option<ProgramAdvance>,
     steam_rest: Option<NonZeroU8>,
-    her: Option<HerRow>,
+    her: Option<SamusRow>,
     view: Option<ViewRow>,
     replacement: Option<Replacement>,
     after: Observed,
@@ -592,7 +592,7 @@ impl Room {
         let RandomNumber(drawn) = self.random;
         FrameStart {
             her,
-            presence: HerPresence::InTheRoom,
+            presence: SamusPresence::InTheRoom,
             progress: self.station,
             shake_frames_left: 0,
             random: drawn,
@@ -697,8 +697,8 @@ const fn floor_vent(actor: RoomActor) -> Option<Vent> {
     }
 }
 
-fn turn_her(row: &TurnRow) -> Option<Her> {
-    row.her.as_ref().map(|her| Her {
+fn turn_her(row: &TurnRow) -> Option<SamusTarget> {
+    row.her.as_ref().map(|her| SamusTarget {
         position: point(her.position),
         body: point(her.body),
         protection: her.protection,

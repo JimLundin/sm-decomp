@@ -294,7 +294,7 @@ fn power_suit_content() -> Content {
     suits[types::suit::Suit::Power] =
         render::SeenColours(repeat(render::Colour::new(0x0123).unwrap()));
     let plans = rooms::loader::LoaderPlans {
-        her: rooms::loader::HerColours {
+        her: rooms::loader::SamusColours {
             suits,
             ..base_plans.her
         },

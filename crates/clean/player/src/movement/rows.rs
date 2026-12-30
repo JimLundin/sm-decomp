@@ -87,7 +87,7 @@ pub(crate) enum Moves {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Footing {
-    OnHerFeet,
+    OnSamusFeet,
     ChangingShape,
     Turning,
     Ball,
@@ -181,7 +181,7 @@ pub enum Effect {
     #[serde(rename = "ComesToTheGround")]
     SettleOnGround,
     EndsTheBounce,
-    AlongHerFacing,
+    AlongSamusFacing,
     LeapLetGo,
 }
 

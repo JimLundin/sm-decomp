@@ -9,7 +9,7 @@ use types::bounded_quantity;
 use types::{Hit, Hitbox, Pair, PushFrames, Px, Side};
 
 use crate::bosses::ridley::phase::RidleyPhase;
-use crate::population::contact::Her;
+use crate::population::contact::SamusTarget;
 
 const TIP_RIGHT: Px = Wrapping(32);
 const TIP_DOWN: Px = Wrapping(16);
@@ -47,7 +47,7 @@ impl TailCurl {
 
 pub(super) fn tail_hit(
     phase: RidleyPhase,
-    her: Option<&Her>,
+    her: Option<&SamusTarget>,
     tip: Pair<Px>,
     reach: u8,
 ) -> Option<Hit> {

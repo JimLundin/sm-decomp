@@ -10,7 +10,7 @@ use actors::door::{
 };
 use actors::population::inputs::Inputs;
 use actors::population::roster::{
-    DoorRules, FrameStart, HerPresence, StationProgress, StationTurn,
+    DoorRules, FrameStart, SamusPresence, StationProgress, StationTurn,
 };
 use collision::DoorContact;
 use core::num::NonZeroU16;
@@ -886,7 +886,7 @@ impl Opportunity {
     fn start(&self, default_her: [Px; 2]) -> FrameStart {
         FrameStart {
             her: position(self.her.unwrap_or(default_her)),
-            presence: HerPresence::InTheRoom,
+            presence: SamusPresence::InTheRoom,
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
                 ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),

@@ -402,7 +402,7 @@ impl Samus {
             Effect::Launch => self.run.launch(pose.facing),
             Effect::SettleOnGround => self.vertical.settle_on_ground(),
             Effect::EndsTheBounce => self.vertical.end_bounce(),
-            Effect::AlongHerFacing => self.run.head(Side::of(pose.facing)),
+            Effect::AlongSamusFacing => self.run.head(Side::of(pose.facing)),
             Effect::LeapLetGo => self.run.follow_the_pad(),
         }
     }

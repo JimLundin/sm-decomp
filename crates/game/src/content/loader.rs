@@ -19,7 +19,7 @@ use render::{
 };
 use rooms::loader::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, DuplicateBeamPalette,
-    FlashbackRooms, HazePlacement, HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomPlan,
+    FlashbackRooms, HazePlacement, LoaderContent, LoaderPlans, NamedPlace, RoomPlan, SamusColours,
     SpeciesRow, StartPlace, StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan,
     VersionSetup,
 };
@@ -259,12 +259,12 @@ fn tileset_colours(tileset: &data::assets::tilesets::Tileset) -> Option<Tileset>
     })
 }
 
-fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<HerColours, ContentFault> {
+fn her_colours(samus: &SamusPalettes, actors: &Actors) -> Result<SamusColours, ContentFault> {
     let beams = samus.beams.iter().map(|beam| BeamColours {
         switched_on: beam.beams,
         colours: beam.palette.seen(),
     });
-    Ok(HerColours {
+    Ok(SamusColours {
         beams: BeamPalettes::new(&beams.collect::<Vec<BeamColours>>())
             .map_err(ContentFault::BeamPalette)?,
         suits: samus.suits.map(|_, row| row.seen()),

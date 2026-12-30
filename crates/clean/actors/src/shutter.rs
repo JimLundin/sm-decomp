@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Hitbox, Pair, Px, Radius};
 
-use crate::population::roster::HerPresence;
+use crate::population::roster::SamusPresence;
 use crate::refusal::ActorContentError;
 use crate::slots::{self, Placement, Slots, TurnOrder, Turned};
 
@@ -53,14 +53,14 @@ impl Shutter {
         }
     }
 
-    const fn opening(self, presence: HerPresence) -> Option<EffectOffer> {
+    const fn opening(self, presence: SamusPresence) -> Option<EffectOffer> {
         match (presence, self.state) {
-            (HerPresence::InTheRoom, ShutterState::Closed) => Some(DOOR_CLICK),
-            (HerPresence::InTheRoom, ShutterState::Open) | (HerPresence::InPassage, _) => None,
+            (SamusPresence::InTheRoom, ShutterState::Closed) => Some(DOOR_CLICK),
+            (SamusPresence::InTheRoom, ShutterState::Open) | (SamusPresence::InPassage, _) => None,
         }
     }
 
-    const fn turn(self, presence: HerPresence) -> Self {
+    const fn turn(self, presence: SamusPresence) -> Self {
         match self.opening(presence) {
             Some(_) => Self {
                 state: ShutterState::Open,
@@ -106,13 +106,13 @@ impl ShutterSlots {
         self.occupants().filter_map(Shutter::hitbox).collect()
     }
 
-    pub(crate) fn clicks(self, presence: HerPresence) -> Vec<EffectOffer> {
+    pub(crate) fn clicks(self, presence: SamusPresence) -> Vec<EffectOffer> {
         self.occupants()
             .filter_map(|shutter| shutter.opening(presence))
             .collect()
     }
 
-    pub(crate) fn turn(self, presence: HerPresence) -> Self {
+    pub(crate) fn turn(self, presence: SamusPresence) -> Self {
         let mut slots = self.slots();
         slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence))));
         Self::from(&slots)

@@ -8,7 +8,7 @@ use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, RidleySetup};
 use actors::door::{CeresDoor, DoorKind, DoorProgram};
 use actors::population::TurnInputs;
-use actors::population::roster::{FrameStart, HerPresence, StationProgress};
+use actors::population::roster::{FrameStart, SamusPresence, StationProgress};
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::picture::FigureId;
 use actors::slots::Slot;
@@ -256,7 +256,7 @@ impl StationEffectVector {
     fn start(&self) -> FrameStart {
         FrameStart {
             her: point(self.her.unwrap_or_default()),
-            presence: HerPresence::InTheRoom,
+            presence: SamusPresence::InTheRoom,
             progress: StationProgress {
                 stage: Stage::Calm,
                 ridley: RidleyOutcome::Undefeated,

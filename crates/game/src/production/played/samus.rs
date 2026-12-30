@@ -24,7 +24,7 @@ pub struct GetawayInputs {
     pub carry: types::Fixed,
 }
 
-impl player::HerPoses for super::MovementContent {
+impl player::SamusPoses for super::MovementContent {
     fn radius(&self, pose: Pose) -> Option<types::Radius> {
         Self::radius(self, pose)
     }
@@ -105,7 +105,7 @@ impl MovingPlayer<'_> {
         self.her_frame(
             blocking,
             sound,
-            HerContact {
+            SamusContact {
                 hit: encounter.hit,
                 energy,
             },
@@ -150,7 +150,7 @@ impl RoomTurn {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct HerContact {
+struct SamusContact {
     hit: Option<play::PopulationHit>,
     energy: types::WholeEnergy,
 }
@@ -160,7 +160,7 @@ impl MovingPlayer<'_> {
         &self,
         blocking: &[types::Hitbox],
         sound: &mut sound::EffectBatch,
-        HerContact { hit, energy }: HerContact,
+        SamusContact { hit, energy }: SamusContact,
     ) -> Result<RoomTurn, Fault> {
         play::admit_scroll_player(&self.state.samus, &self.inputs.items)
             .map_err(Fault::ScrollPlayer)?;

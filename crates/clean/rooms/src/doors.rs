@@ -12,9 +12,9 @@ mod view;
 pub use colours::{ColourGroup, FadeTime};
 pub use contents::{ContentsOpportunity, ContentsProgress, ContentsTransition};
 pub use io::{
-    Activity, DoorActivity, Exports, Finishing, HerSound, Inputs, PassageLineEffects,
-    PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer,
-    PassageWork, PendingRoomLoad, Report, Scene, SlideScreen, StepParts, UnansweredRoomLoad,
+    Activity, DoorActivity, Exports, Finishing, Inputs, PassageLineEffects, PassageMiniMap,
+    PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer, PassageWork,
+    PendingRoomLoad, Report, SamusSound, Scene, SlideScreen, StepParts, UnansweredRoomLoad,
 };
 pub use load::{CompletionRefusal, RoomLoadCompletion};
 pub use music::RoomMusic;

@@ -347,7 +347,7 @@ struct Floor {
     solid_from_row: Option<u16>,
 }
 
-impl player::HerPoses for Floor {
+impl player::SamusPoses for Floor {
     fn radius(&self, _: Pose) -> Option<types::Radius> {
         Some(types::Pair {
             x: core::num::Wrapping(5),

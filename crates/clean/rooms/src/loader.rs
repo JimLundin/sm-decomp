@@ -7,7 +7,7 @@ mod turn;
 
 pub use content::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, DuplicateBeamPalette,
-    FlashbackRooms, HazePlacement, HerColours, LoaderPlans, NamedPlace, RoomPlan, SpeciesRow,
+    FlashbackRooms, HazePlacement, LoaderPlans, NamedPlace, RoomPlan, SamusColours, SpeciesRow,
     StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 pub use flashback::{FlashbackLoad, FlashbackLoadProgress};

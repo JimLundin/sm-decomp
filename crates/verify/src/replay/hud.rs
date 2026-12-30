@@ -3,8 +3,8 @@ use enum_map::EnumMap;
 use game::production::hud::TilemapFault;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
-    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudState, ItemButtons, Look, MapCellSet,
-    MiniMapPower, Pair, Picture, Place, Room, SelectButton, Selectable, Selection, Shown,
+    CountdownRuns, Flip, FrameCount, HudGrid, HudState, ItemButtons, Look, MapCellSet,
+    MiniMapPower, Pair, Picture, Place, Room, SamusMap, SelectButton, Selectable, Selection, Shown,
     StockAtStart, Tile,
 };
 use types::Facing;
@@ -13,7 +13,7 @@ use types::WholeEnergy;
 #[cfg(test)]
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
-pub(crate) fn map(screens: &data::assets::Screens, wram: &[u8]) -> Result<HerMap, Outcome> {
+pub(crate) fn map(screens: &data::assets::Screens, wram: &[u8]) -> Result<SamusMap, Outcome> {
     let number =
         u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
     let area = data::room::Area::try_from(number).map_err(|_| data_failure(None, "HUD area"))?;

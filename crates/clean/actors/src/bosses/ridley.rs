@@ -53,7 +53,7 @@ use crate::bosses::ridley::tail::flight::{FlightTail, TAIL_SEGMENTS};
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest, tail_hit};
 use crate::bosses::ridley::waking::{BodyColours, EyeColours, RidleyContent};
 use crate::door::DoorProgram;
-use crate::population::contact::Her;
+use crate::population::contact::SamusTarget;
 use crate::population::rules::Rules;
 use crate::population::stage::{ShakeStart, Stage};
 
@@ -102,7 +102,7 @@ pub struct RidleyPlacing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RidleyFrame {
     pub random: u16,
-    pub her: Option<Her>,
+    pub her: Option<SamusTarget>,
     pub fight: Fight,
     pub passage: RidleyPassage,
     pub finished: GameFrames,
@@ -713,7 +713,7 @@ impl CeresRidley {
         }
     }
 
-    fn tail_hit(&self, her: Option<&Her>, rules: &Rules) -> Option<Hit> {
+    fn tail_hit(&self, her: Option<&SamusTarget>, rules: &Rules) -> Option<Hit> {
         tail_hit(self.phase, her, self.tail()?, rules.tail_reach)
     }
 

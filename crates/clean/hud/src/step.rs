@@ -3,7 +3,7 @@ use types::item_controls::{ItemControlOutcome, ItemControls};
 use crate::countdown::{CountdownAnswer, CountdownPicture, UnsupportedFrame};
 use crate::events::HudEvent;
 use crate::inputs::{FrameInputs, NewArea, PassageInputs};
-use crate::map::HerMap;
+use crate::map::SamusMap;
 use crate::pictures::HudPictures;
 use crate::rules::Rules;
 use crate::selection::ItemControlInputs;
@@ -18,7 +18,7 @@ pub struct HudLook<'a> {
 #[derive(Clone, Copy)]
 pub struct HudContent<'a> {
     pub look: HudLook<'a>,
-    pub map: &'a HerMap,
+    pub map: &'a SamusMap,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -11,7 +11,7 @@ use types::program::Cursor;
 use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below, shifted_pixel};
 
 use crate::clock::{ActorClock, Participation};
-use crate::population::contact::{Her, placed_edges};
+use crate::population::contact::{SamusTarget, placed_edges};
 use crate::population::rules::Rules;
 use crate::shaft::picture::{Displacement, DrawView, RoomPoint};
 use crate::vent::figures::{VentDrawStyle, VentFigures};
@@ -193,7 +193,7 @@ impl Vent {
         }
     }
 
-    fn hit(self, her: &Her, content: &VentContent) -> Option<Hit> {
+    fn hit(self, her: &SamusTarget, content: &VentContent) -> Option<Hit> {
         let body = her.hitbox();
         let side = if is_pixel_below(her.position.x, self.position.x) {
             Side::Left
@@ -216,7 +216,7 @@ impl Vent {
     pub fn run(
         &mut self,
         camera: Pair<Px>,
-        her: Option<&Her>,
+        her: Option<&SamusTarget>,
         VentSetup { content, rules }: VentSetup,
     ) -> Option<Hit> {
         if self.is_in_view(camera) {
@@ -228,7 +228,7 @@ impl Vent {
 
     fn run_in_view(
         &mut self,
-        her: Option<&Her>,
+        her: Option<&SamusTarget>,
         content: &VentContent,
         rules: &Rules,
     ) -> Option<Hit> {
@@ -344,7 +344,7 @@ impl MountedVent {
     pub fn run(
         &mut self,
         VentSight { camera, view }: VentSight,
-        her: Option<&Her>,
+        her: Option<&SamusTarget>,
         VentSetup { content, rules }: VentSetup,
     ) -> MountedVentParticipation {
         if self.vent.is_in_view(camera) {
@@ -387,7 +387,7 @@ pub struct RanVents {
 pub fn run_vents(
     mut vents: Vec<Vent>,
     camera: Pair<Px>,
-    her: Option<&Her>,
+    her: Option<&SamusTarget>,
     setup: VentSetup,
 ) -> RanVents {
     let mut remaining = vents.iter_mut();

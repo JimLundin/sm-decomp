@@ -349,7 +349,7 @@ const NAMED: Buttons = FORWARD.union(BACK).union(SHOOT).union(UDA);
 const FACING_THE_SCREEN: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::RightHeld,
@@ -383,7 +383,7 @@ const FACING_THE_SCREEN: Situation = Situation {
 const STANDING: Situation = Situation {
     doing: Doing::Standing,
     moves: Moves::HaltsAfterDash,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -517,7 +517,7 @@ const RUNNING: Situation = Situation {
         gait: Gait::Running,
         drift: Drift::Ground,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -619,7 +619,7 @@ const RUNNING: Situation = Situation {
 const TAKING_OFF: Situation = Situation {
     doing: Doing::TakingOff,
     moves: Moves::TakeOff,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::JumpForwardHeld,
@@ -671,7 +671,7 @@ const STRAIGHT_JUMP: Situation = Situation {
         gait: Gait::StraightJump,
         drift: Drift::Air,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownwardDownPressed,
@@ -796,7 +796,7 @@ const SPINNING: Situation = Situation {
         gait: Gait::SpinJump,
         drift: Drift::Spin,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::ShootPressed,
@@ -861,7 +861,7 @@ const FALLING: Situation = Situation {
         gait: Gait::Falling,
         drift: Drift::Air,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownwardDownPressed,
@@ -941,7 +941,7 @@ const FALLING_LET_GO: Row = Row {
 const CROUCHED: Situation = Situation {
     doing: Doing::Crouched,
     moves: Moves::HaltsAfterDash,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -1312,7 +1312,7 @@ const MOONWALKING: Situation = Situation {
         gait: Gait::Moonwalking,
         drift: Drift::Ground,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -1384,7 +1384,7 @@ const WALL_JUMPING: Situation = Situation {
         gait: Gait::SpinJump,
         drift: Drift::WallJump,
     }),
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -1447,7 +1447,7 @@ const WALL_JUMPING: Situation = Situation {
 const AGAINST_WALL: Situation = Situation {
     doing: Doing::AgainstWall,
     moves: Moves::HaltsAfterDash,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::DownPressed,
@@ -1539,7 +1539,7 @@ const BACK_JUMP_HELD: &[Test] = &[Test::Held(BACK), Test::Held(JUMP)];
 const RECOILING: Situation = Situation {
     doing: Doing::Recoiling,
     moves: Moves::DropsInPlace,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[Row {
         id: RowId::BackJumpHeld,
         needs: BACK_JUMP_HELD,
@@ -1556,7 +1556,7 @@ const RECOILING: Situation = Situation {
 const LEAPING: Situation = Situation {
     doing: Doing::StraightJump,
     moves: Moves::Leap,
-    footing: Footing::OnHerFeet,
+    footing: Footing::OnSamusFeet,
     rows: &[
         Row {
             id: RowId::BackJumpHeld,
@@ -1574,21 +1574,21 @@ const LEAPING: Situation = Situation {
                 legs: Some(Legs::Striding),
                 ..TO_JUMPING
             },
-            effects: &[Effect::AlongHerFacing],
+            effects: &[Effect::AlongSamusFacing],
             ..NO_CHANGE
         },
         Row {
             id: RowId::JumpHeld,
             needs: &[Test::Held(JUMP)],
             next: TO_JUMPING,
-            effects: &[Effect::AlongHerFacing],
+            effects: &[Effect::AlongSamusFacing],
             ..NO_CHANGE
         },
     ],
     last: Row {
         id: RowId::AnythingElse,
         next: TO_JUMPING,
-        effects: &[Effect::AlongHerFacing, Effect::LeapLetGo],
+        effects: &[Effect::AlongSamusFacing, Effect::LeapLetGo],
         ..NO_CHANGE
     },
 };

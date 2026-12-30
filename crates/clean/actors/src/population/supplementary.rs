@@ -3,7 +3,7 @@ use sound::EffectOffer;
 use types::Hitbox;
 
 use crate::population::exchange::{ActorFamily, Population};
-use crate::population::roster::HerPresence;
+use crate::population::roster::SamusPresence;
 use crate::shutter::{Shutter, ShutterSlots};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,10 +59,10 @@ impl SupplementaryActors {
     }
 
     #[must_use]
-    pub fn turn(&self, presence: HerPresence) -> SupplementaryTurn {
+    pub fn turn(&self, presence: SamusPresence) -> SupplementaryTurn {
         let blocking = match presence {
-            HerPresence::InTheRoom => self.blocking(),
-            HerPresence::InPassage => Vec::new(),
+            SamusPresence::InTheRoom => self.blocking(),
+            SamusPresence::InPassage => Vec::new(),
         };
         let deferred = self.shutters.clicks(presence);
         let candidate = Self {

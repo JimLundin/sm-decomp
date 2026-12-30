@@ -23,7 +23,7 @@ pub struct Knockback {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Recoil {
     Recoils,
-    KeepsHerPose,
+    KeepsSamusPose,
     Waits,
 }
 
@@ -88,7 +88,7 @@ impl Recoil {
             | Action::TakingOff
             | Action::WallJumping => match pose.body {
                 Body::Upright | Body::Crouched => Self::Recoils,
-                Body::Ball | Body::SpringBall => Self::KeepsHerPose,
+                Body::Ball | Body::SpringBall => Self::KeepsSamusPose,
             },
         }
     }

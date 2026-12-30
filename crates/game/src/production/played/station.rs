@@ -6,9 +6,9 @@ use actors::bosses::ridley::{RidleyPlacing, RidleyRun};
 use actors::clock::Participation;
 use actors::door::CeresDoor;
 use actors::population::TurnInputs;
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::roster::{
-    ActorsFrame, FlybyRequests, FrameStart, HerPresence, ShownColours, StationActors,
+    ActorsFrame, FlybyRequests, FrameStart, SamusPresence, ShownColours, StationActors,
     StationProgress, WarningGlowUpdate,
 };
 use actors::population::stage::Stage;
@@ -140,25 +140,25 @@ pub struct State {
 
 #[derive(Clone, Copy)]
 struct Passage {
-    her: HerPresence,
+    her: SamusPresence,
     ridley: RidleyPassage,
 }
 
 #[derive(Clone, Copy)]
 struct Running {
     presence: PlayerPresence,
-    contact: Option<Her>,
+    contact: Option<SamusTarget>,
 }
 
 impl Running {
     const fn passage(self) -> Passage {
         match self.presence {
             PlayerPresence::Ordinary(_) => Passage {
-                her: HerPresence::InTheRoom,
+                her: SamusPresence::InTheRoom,
                 ridley: RidleyPassage::Clear,
             },
             PlayerPresence::Passage => Passage {
-                her: HerPresence::InPassage,
+                her: SamusPresence::InPassage,
                 ridley: RidleyPassage::UnderWay,
             },
         }
@@ -438,7 +438,7 @@ impl super::State {
         position: Position,
         geometry: ContactGeometry,
         content: &Content,
-    ) -> Result<Option<Her>, Fault> {
+    ) -> Result<Option<SamusTarget>, Fault> {
         if matches!(geometry, ContactGeometry::Withheld) || !self.station.actors.is_contact_needed()
         {
             Ok(None)
@@ -447,13 +447,13 @@ impl super::State {
         }
     }
 
-    fn her_contact(&self, position: Position, content: &Content) -> Result<Her, Fault> {
+    fn her_contact(&self, position: Position, content: &Content) -> Result<SamusTarget, Fault> {
         let samus = &self.samus.movement;
         let body = content
             .movement
             .radius(samus.pose)
             .ok_or(Fault::Player(player::Unplayed::Body(samus.pose)))?;
-        Ok(Her {
+        Ok(SamusTarget {
             position: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
@@ -498,7 +498,7 @@ impl Population<'_> {
     fn ridley_turn(
         &self,
         passage: RidleyPassage,
-        contact: Option<Her>,
+        contact: Option<SamusTarget>,
         random: shared_random::RandomSequence,
     ) -> Result<Option<RidleyRun>, Fault> {
         self.state

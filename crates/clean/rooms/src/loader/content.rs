@@ -31,7 +31,7 @@ pub struct LoaderPlans {
     pub named_starts: EnumMap<NamedStart, Option<NamedPlace>>,
     pub tilesets: BTreeMap<TilesetId, Tileset>,
     pub species: BTreeMap<Species, SeenColours>,
-    pub her: HerColours,
+    pub her: SamusColours,
     pub slope_shapes: SlopeShapes,
     pub flashbacks: FlashbackRooms,
 }
@@ -116,7 +116,7 @@ pub struct Tileset {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct HerColours {
+pub struct SamusColours {
     pub beams: BeamPalettes,
     pub suits: EnumMap<Suit, SeenColours>,
     pub flashing: SeenColours,
@@ -210,7 +210,7 @@ impl RoomPlan {
     }
 }
 
-impl HerColours {
+impl SamusColours {
     #[must_use]
     pub fn beam(&self, &switched_on: &Set<Beam>) -> Option<&SeenColours> {
         self.beams.get(BeamPaletteKey::of(switched_on))

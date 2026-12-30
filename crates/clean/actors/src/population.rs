@@ -18,10 +18,10 @@ use crate::bosses::ridley::waking::RidleyContent;
 use crate::bosses::ridley::{CeresRidley, PictureCry, RidleyRun};
 use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
-use crate::population::contact::Her;
+use crate::population::contact::SamusTarget;
 use crate::population::roster::{
     ActorAction, ActorTurn, ActorsFrame, DoorRules, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    HerPresence, PlacedWalls, RoomActor, ShownColours, StationActor, StationActors, StationTurn,
+    PlacedWalls, RoomActor, SamusPresence, ShownColours, StationActor, StationActors, StationTurn,
     WarningGlowUpdate,
 };
 use crate::population::rules::Rules;
@@ -67,7 +67,7 @@ pub struct TurnInputs<'a> {
     pub warning: Option<WarningTurn>,
     pub lights: Option<LightsInputs>,
     pub camera: Pair<Px>,
-    pub contact: Option<Her>,
+    pub contact: Option<SamusTarget>,
     pub view: Option<ShaftView>,
     pub drawn: u16,
     pub rules: Rules,
@@ -164,7 +164,7 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
 
 struct ActorTurns<'a> {
     inputs: &'a TurnInputs<'a>,
-    presence: HerPresence,
+    presence: SamusPresence,
 }
 
 impl ActorTurns<'_> {
@@ -176,8 +176,8 @@ impl ActorTurns<'_> {
     ) -> Option<ActorTurn> {
         let inputs = self.inputs;
         let contact = match (self.presence, hit) {
-            (HerPresence::InTheRoom, None) => inputs.contact.as_ref(),
-            (HerPresence::InPassage, _) | (HerPresence::InTheRoom, Some(_)) => None,
+            (SamusPresence::InTheRoom, None) => inputs.contact.as_ref(),
+            (SamusPresence::InPassage, _) | (SamusPresence::InTheRoom, Some(_)) => None,
         };
         let setup = VentSetup {
             content: inputs.vent_content,

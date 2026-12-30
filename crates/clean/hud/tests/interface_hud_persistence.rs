@@ -4,9 +4,10 @@ use enum_map::EnumMap;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
-    FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
-    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton, Selectable,
-    Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, TimeLeftError, UnsupportedFrame,
+    FrameInputs, Grid, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
+    MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SamusMap, SelectButton,
+    Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, TimeLeftError,
+    UnsupportedFrame,
 };
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
@@ -156,8 +157,8 @@ fn pictures() -> HudPictures {
     }
 }
 
-fn fixture_map() -> HerMap {
-    let mut map = HerMap::default();
+fn fixture_map() -> SamusMap {
+    let mut map = SamusMap::default();
     for y in 0_i32..32 {
         for x in 0_i32..66 {
             map.pictures.set(
@@ -455,7 +456,7 @@ fn shown_only_inputs() -> FrameInputs {
 
 #[test]
 fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect() {
-    let map = HerMap::default();
+    let map = SamusMap::default();
     let mut hud = state(begun());
     let before = hud.clone();
     let inputs = shown_only_inputs();

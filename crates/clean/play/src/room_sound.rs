@@ -4,7 +4,7 @@ use player::appearance::{
     PassageSpinRefusal, at_the_door, passage_spin_restart,
 };
 use player::{PlayerReport, PlayerSoundOffers};
-use rooms::doors::{HerSound, PassageSoundPermission, Report};
+use rooms::doors::{PassageSoundPermission, Report, SamusSound};
 use serde::Deserialize;
 use sound::{
     EffectBatch, EffectOffer, EffectOfferResult, EffectRefusal, EffectSender, EffectService,
@@ -21,7 +21,7 @@ pub struct PassageSoundAppearance<'a> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomSoundRefusal {
-    MissingAppearance(HerSound),
+    MissingAppearance(SamusSound),
     SpinRestart(PassageSpinRefusal),
     Sender(EffectRefusal),
 }
@@ -178,10 +178,10 @@ impl PassageRoomSound {
         appearance: Option<PassageSoundAppearance<'_>>,
     ) -> Result<RoomSoundReport, RoomSoundRefusal> {
         let mut batch = sender.batch();
-        if room.her_sound == Some(HerSound::AtTheDoor) {
+        if room.her_sound == Some(SamusSound::AtTheDoor) {
             let at_entry = appearance
                 .as_ref()
-                .ok_or(RoomSoundRefusal::MissingAppearance(HerSound::AtTheDoor))?;
+                .ok_or(RoomSoundRefusal::MissingAppearance(SamusSound::AtTheDoor))?;
             offer_all(
                 &mut batch,
                 at_the_door(at_entry.figure, at_entry.shoot_held, at_entry.charge).as_slice(),
@@ -193,9 +193,9 @@ impl PassageRoomSound {
             service,
         } = self;
         offer_passage_room(&mut batch, room, actors, drawing)?;
-        if room.her_sound == Some(HerSound::SpinAgain) {
+        if room.her_sound == Some(SamusSound::SpinAgain) {
             let at_release =
-                appearance.ok_or(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))?;
+                appearance.ok_or(RoomSoundRefusal::MissingAppearance(SamusSound::SpinAgain))?;
             let restart = passage_spin_restart(
                 PassageSpinOpportunity::Restart,
                 at_release.figure,

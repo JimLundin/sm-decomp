@@ -18,9 +18,8 @@ use projectiles::{Event, ShotSlot};
 use render::{PALETTE_SLOTS, Palettes, RowColours};
 use rooms::doors::{
     ColourGroup, ContentsProgress, Door, Doors, EscapeContext, Exports, FadeTime, Finishing,
-    FrameOfPlay, HerSound, Inputs, ItemVisibility, Passage, PassagePublication,
-    PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Phase, Report, RoomMusic,
-    Rules, Scene,
+    FrameOfPlay, Inputs, ItemVisibility, Passage, PassagePublication, PassageSoundPermission,
+    PassageSounds, PassageTimer, PassageWork, Phase, Report, RoomMusic, Rules, SamusSound, Scene,
 };
 use serde::Deserialize;
 use session::modes::WorkStart;
@@ -1250,7 +1249,7 @@ fn required_passage_appearance_refuses_when_the_held_player_is_missing() {
             None,
             crossing_sound(&[SHAFT], NO_SERVICE)
         ),
-        Err(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))
+        Err(RoomSoundRefusal::MissingAppearance(SamusSound::SpinAgain))
     );
 }
 

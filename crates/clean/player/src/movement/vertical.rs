@@ -254,7 +254,7 @@ impl Vertical {
             (
                 VerticalTravel::AtCeiling,
                 _,
-                Footing::OnHerFeet | Footing::Turning | Footing::Ball,
+                Footing::OnSamusFeet | Footing::Turning | Footing::Ball,
             ) => Some(Met::Ceiling),
             (VerticalTravel::AtFloor, Course::InTheAir, Footing::ChangingShape) => {
                 self.stand();
@@ -263,7 +263,7 @@ impl Vertical {
             (
                 VerticalTravel::AtFloor,
                 Course::InTheAir,
-                Footing::OnHerFeet | Footing::Turning | Footing::Ball,
+                Footing::OnSamusFeet | Footing::Turning | Footing::Ball,
             ) => Some(Met::Floor),
             (VerticalTravel::AtCeiling, _, Footing::ChangingShape)
             | (VerticalTravel::AtFloor, Course::Pulled | Course::BallMoves, _)
@@ -272,7 +272,7 @@ impl Vertical {
             (
                 VerticalTravel::Clear,
                 Course::Pulled,
-                Footing::OnHerFeet | Footing::ChangingShape | Footing::Ball,
+                Footing::OnSamusFeet | Footing::ChangingShape | Footing::Ball,
             )
             | (VerticalTravel::Clear, Course::BallMoves, _) => Some(Met::NoFloor),
         }
@@ -294,7 +294,7 @@ impl Vertical {
     ) -> Option<Contact> {
         match (met, footing) {
             (Met::WallKick, _) => Some(Contact::WallKick),
-            (Met::Floor, Footing::OnHerFeet) => Some(Contact::Land),
+            (Met::Floor, Footing::OnSamusFeet) => Some(Contact::Land),
 
             (Met::Floor, Footing::Ball) => self
                 .bounce(rules)

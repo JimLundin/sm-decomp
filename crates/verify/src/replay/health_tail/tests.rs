@@ -105,7 +105,7 @@ fn carried_protection_blocks_the_repeated_tail_offer() {
 struct Gauge {
     owner: ::hud::HudState,
     pictures: ::hud::HudPictures,
-    map: ::hud::HerMap,
+    map: ::hud::SamusMap,
     steps: [GaugeStep; 2],
 }
 

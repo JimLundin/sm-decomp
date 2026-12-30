@@ -88,13 +88,13 @@ use actors::door::{
     CeresDoor, DoorKind, DoorProgram, DoorVariant, RidleyDraw, Solidity, Visibility,
 };
 use actors::passage_fade::FadeSteps;
-use actors::population::contact::Her;
+use actors::population::contact::SamusTarget;
 use actors::population::inputs::GameFrames;
 use actors::population::inputs::Inputs;
 use actors::population::roster::{
     ActorAction, ActorTurn, ActorsFrame, DoorRules, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    HerPresence, PlacedWalls, RoomActor, ShakeUnderWay, ShownColours, StationActor, StationActors,
-    StationProgress, StationTurn,
+    PlacedWalls, RoomActor, SamusPresence, ShakeUnderWay, ShownColours, StationActor,
+    StationActors, StationProgress, StationTurn,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{
@@ -211,7 +211,7 @@ struct Vector {
     ridley_outcome: Option<RidleyOutcome>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
-    her: Option<HerField>,
+    her: Option<SamusField>,
     stage: Option<Stage>,
     shaking: Option<u16>,
     after: Option<After>,
@@ -259,14 +259,14 @@ struct Vector {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
-enum HerField {
+enum SamusField {
     Door([Px; 2]),
-    Hitter(HerRow),
+    Hitter(SamusRow),
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct HerRow {
+struct SamusRow {
     position: [u16; 2],
     body: [u16; 2],
     protection: u16,
@@ -341,14 +341,14 @@ impl Vector {
     const fn has_door_expectations(&self) -> bool {
         self.door.is_some()
             || self.before.is_some()
-            || matches!(self.her, Some(HerField::Door(_)))
+            || matches!(self.her, Some(SamusField::Door(_)))
             || self.stage.is_some()
             || self.shaking.is_some()
             || self.after.is_some()
     }
 
     const fn has_ridley_expectations(&self) -> bool {
-        self.has_actor_expectations() || matches!(self.her, Some(HerField::Hitter(_)))
+        self.has_actor_expectations() || matches!(self.her, Some(SamusField::Hitter(_)))
     }
 
     const fn has_actor_expectations(&self) -> bool {
@@ -400,19 +400,19 @@ impl Vector {
 
     fn door_her(&self) -> Option<&[Px; 2]> {
         match &self.her {
-            Some(HerField::Door(her)) => Some(her),
-            Some(HerField::Hitter(_)) | None => None,
+            Some(SamusField::Door(her)) => Some(her),
+            Some(SamusField::Hitter(_)) | None => None,
         }
     }
 
-    fn hitter_her(&self) -> Option<Her> {
+    fn hitter_her(&self) -> Option<SamusTarget> {
         match &self.her {
-            Some(HerField::Hitter(row)) => Some(Her {
+            Some(SamusField::Hitter(row)) => Some(SamusTarget {
                 position: point(row.position),
                 body: point(row.body),
                 protection: row.protection,
             }),
-            Some(HerField::Door(_)) | None => None,
+            Some(SamusField::Door(_)) | None => None,
         }
     }
 
@@ -2295,7 +2295,7 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
 const fn frame(
     finished: u16,
     random: u16,
-    her: Option<actors::population::contact::Her>,
+    her: Option<actors::population::contact::SamusTarget>,
     fight: Fight,
 ) -> actors::bosses::ridley::RidleyFrame {
     actors::bosses::ridley::RidleyFrame {
@@ -2740,7 +2740,7 @@ fn settled_roar() -> CeresRidley {
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
     let ridley = settled_roar();
-    let her = Her {
+    let her = SamusTarget {
         position: point([246, 174]),
         body: point([5, 12]),
         protection: 0,
@@ -4475,8 +4475,8 @@ impl StationVector {
         FrameStart {
             her: self.her.map(position).unwrap_or(ROOM_ORIGIN),
             presence: match self.her {
-                Some(_) => HerPresence::InTheRoom,
-                None => HerPresence::InPassage,
+                Some(_) => SamusPresence::InTheRoom,
+                None => SamusPresence::InPassage,
             },
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),

@@ -23,13 +23,13 @@ pub(crate) const fn placed_edges(offsets: ContactBoxOffsets, origin: Pair<Px>) -
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Her {
+pub struct SamusTarget {
     pub position: Pair<Px>,
     pub body: Radius,
     pub protection: u16,
 }
 
-impl Her {
+impl SamusTarget {
     pub(crate) const fn hitbox(&self) -> Hitbox {
         Hitbox {
             centre: self.position,

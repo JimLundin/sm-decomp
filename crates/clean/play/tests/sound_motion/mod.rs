@@ -123,7 +123,7 @@ const fn floor_kind(row: u16, solid_from_row: Option<u16>) -> CellKind {
     }
 }
 
-impl player::HerPoses for Floor {
+impl player::SamusPoses for Floor {
     fn radius(&self, pose: Pose) -> Option<Radius> {
         let height = match pose.action {
             Action::Spinning => 12,

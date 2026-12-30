@@ -10,7 +10,7 @@ use crate::bosses::ridley::angle::QUARTER_TURN;
 use crate::bosses::ridley::phase::RidleyPhase;
 use crate::bosses::ridley::tail::aim::TailAim;
 use crate::bosses::ridley::tail::{TailCurl, place_at_rest};
-use crate::population::contact::Her;
+use crate::population::contact::SamusTarget;
 use crate::refusal::ActorContentError;
 use render::plane::PlaneAngle;
 
@@ -244,7 +244,7 @@ impl FlightTail {
         &mut self,
         curl: TailCurl,
         aim: TailAim,
-        her: Option<&Her>,
+        her: Option<&SamusTarget>,
     ) -> Option<EffectOffer> {
         let swish = self.swish.tick(self.pace);
         let motion = if aim.phase == RidleyPhase::GETAWAY_START {
@@ -268,7 +268,7 @@ impl FlightTail {
         swish
     }
 
-    fn update_aim(&mut self, aim: TailAim, her: Option<&Her>) {
+    fn update_aim(&mut self, aim: TailAim, her: Option<&SamusTarget>) {
         let recovery_pace = if matches!(her, Some(target) if target.position.x >= RECOVERY_X) {
             SwingPace::Quick
         } else {

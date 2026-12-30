@@ -53,7 +53,7 @@ pub enum Bodies {
 
 pub(crate) enum Response<A> {
     Act(A),
-    LetsHerThrough,
+    LetsSamusThrough,
     Ignored,
 }
 
@@ -72,7 +72,7 @@ impl<A> Response<A> {
     pub(crate) fn answer(self, body: ReactingBody, act: impl FnOnce(A) -> Answer) -> Answer {
         match self {
             Self::Act(done) => act(done),
-            Self::LetsHerThrough => Answer::Air,
+            Self::LetsSamusThrough => Answer::Air,
             Self::Ignored => Answer::by_body(body),
         }
     }
@@ -347,7 +347,7 @@ impl<K, A: Copy> Row<K, A> {
 impl<A: Copy> TouchRule<A> {
     fn respond(&self, way: Way, moving: Set<Motion>, capacity: ReactionCapacity) -> Response<A> {
         match (self, capacity) {
-            (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsHerThrough,
+            (Self::Reacts { .. }, ReactionCapacity::Full) => Response::LetsSamusThrough,
             (Self::Reacts { when, act }, ReactionCapacity::Available) => {
                 Self::started(when, act, way, moving)
             }

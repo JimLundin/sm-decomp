@@ -13,7 +13,7 @@ The passage asks [Appearance](samus-appearance.md) for Samus's sound when
 the cue for that request. The [vectors](../../../scenarios/vectors/samus-passage-spin.toml)
 use invented figures and clip progress.
 
-**Reads.** The passage's `rooms::doors::HerSound::SpinAgain` requests an Appearance
+**Reads.** The passage's `rooms::doors::SamusSound::SpinAgain` requests an Appearance
 opportunity. The frame passes the current `player::appearance::Figure` and
 `player::appearance::ClipProgress` from [her figure and clip](samus-appearance.md#12-her-pose).
 Use the figure retained for her pose and the current clip position even when passage

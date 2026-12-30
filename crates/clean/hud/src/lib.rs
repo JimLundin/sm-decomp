@@ -37,7 +37,7 @@ pub use inputs::{
     MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, PassageInputs, Room,
     SelectButton, StockAtStart, bound_item_controls,
 };
-pub use map::{HerMap, MapCellSet, MapPictures};
+pub use map::{MapCellSet, MapPictures, SamusMap};
 pub use mini_map::{OpeningPreview, PreviewCell};
 pub use new_file::{NewFileHud, OpeningFrame, OpeningHud, UpperRow};
 pub use pictures::{HudPictures, Icons};
