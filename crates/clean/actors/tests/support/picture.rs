@@ -400,9 +400,9 @@ struct RequestWrites<'frame> {
     writes: &'frame [SpritePlacedPiece],
 }
 
-impl<'frame> RequestWrites<'frame> {
-    const fn from(first: usize, writes: &'frame [SpritePlacedPiece]) -> Self {
-        Self { first, writes }
+impl RequestWrites<'_> {
+    const fn from(first: usize, writes: &[SpritePlacedPiece]) -> RequestWrites<'_> {
+        RequestWrites { first, writes }
     }
 
     fn rows(self, requests: &[SpriteDrawRequest], art: &RidleyArt, names: &[&str]) -> Vec<DrawRow> {

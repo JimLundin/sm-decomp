@@ -55,9 +55,9 @@ pub struct Occupied<'slots, T> {
     pub occupant: &'slots T,
 }
 
-impl<'slots, T> Occupied<'slots, T> {
-    fn at(index: usize, occupant: &'slots T) -> Option<Self> {
-        Some(Self {
+impl<T> Occupied<'_, T> {
+    fn at(index: usize, occupant: &T) -> Option<Occupied<'_, T>> {
+        Some(Occupied {
             slot: Slot(u8::try_from(index).ok()?),
             occupant,
         })
