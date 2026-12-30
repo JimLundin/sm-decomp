@@ -10,7 +10,7 @@ fn put(at: usize, words: &[u16]) -> TestPatch {
 }
 
 #[test]
-fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
+fn the_new_games_colour_row_is_samus_row_of_sixteen_words() {
     let row: Vec<u16> = (0x0100..0x0110).collect();
     let image = blank_image(0x0d_0200, &[put(0x0d_0180, &row)]);
     let start = super::import(Lorom::new(&image)).unwrap();

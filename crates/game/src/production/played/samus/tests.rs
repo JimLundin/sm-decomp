@@ -46,7 +46,7 @@ fn samus_turn(
 }
 
 #[test]
-fn a_hit_throws_her_back_in_her_hurt_colours() {
+fn a_hit_throws_samus_back_in_the_hurt_colours() {
     let palettes = rising_hurt();
     let content = content_with(&palettes);
     let hurt = crate::production::pulse_colours(&palettes).hurt;

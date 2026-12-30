@@ -62,7 +62,7 @@ fn art() -> RidleyArt {
 }
 
 #[test]
-fn without_ridley_only_her_picture_is_written() {
+fn without_ridley_only_samus_picture_is_written() {
     let room = state(Vec::new());
     let samus = [player::appearance::BodyDraw {
         placing: render::budget::Placing::Lone,

@@ -100,7 +100,7 @@ fn every_lead_setting_and_reading_can_be_restored() {
 }
 
 #[test]
-fn a_passage_places_the_view_and_her_pixel_and_keeps_the_subpixel_it_saw() {
+fn a_passage_places_the_view_and_samus_pixel_and_keeps_the_subpixel_it_saw() {
     let camera = Camera::restore(
         ViewPosition(Pair {
             x: fixed(num::Wrapping(123), 111),

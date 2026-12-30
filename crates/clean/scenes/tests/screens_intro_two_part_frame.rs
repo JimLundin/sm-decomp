@@ -322,7 +322,7 @@ fn the_press_hands_the_encounters_start_before_room_play() {
 }
 
 #[test]
-fn samus_takes_her_last_room_step_before_the_hide_lands() {
+fn samus_takes_a_last_room_step_before_the_hide_lands() {
     let scene = scene();
     let mut state = at(IntroStage::OutOfFight, 1);
     let frame = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene));

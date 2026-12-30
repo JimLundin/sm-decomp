@@ -500,7 +500,7 @@ pub(super) fn screens() -> tilemap::Screens {
 }
 
 #[test]
-fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
+fn the_rooms_refusal_reaches_the_caller_and_leaves_samus_state() {
     let MovementFixture { mut production, .. } = movement();
     let before = production.clone();
     let world = terrain(

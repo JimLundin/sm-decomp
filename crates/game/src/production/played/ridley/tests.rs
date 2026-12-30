@@ -175,7 +175,7 @@ fn the_bodys_set_shows_on_both_his_palettes_with_his_last_eye() {
 }
 
 #[test]
-fn the_run_he_turns_tangible_hits_her_at_his_tails_tip() {
+fn the_run_he_turns_tangible_hits_samus_at_his_tails_tip() {
     let turning = RidleyPhase::BodyFading { sets: 1, runs: 1 };
     let placed = ridley(turning).position;
     let tip = Pair {

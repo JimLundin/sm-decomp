@@ -318,7 +318,7 @@ const fn lent_binding(control: types::save_files::Control) -> types::save_files:
 }
 
 #[test]
-fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
+fn the_lend_creates_samus_owners_and_the_return_reaches_the_weapons_count() {
     use scenes::intro::{LENT_EQUIPMENT, RETURNED_EQUIPMENT};
     use types::supplies::{Ammo, Stock};
     let base = selected_run(Destination::Intro).profile;

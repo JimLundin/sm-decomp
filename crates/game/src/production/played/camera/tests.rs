@@ -15,7 +15,7 @@ fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
 }
 
 #[test]
-fn a_held_frame_reads_her_as_her_motion_last_left_her() {
+fn a_held_frame_reads_samus_as_the_last_motion_left_samus() {
     let initial = state(Vec::new());
     let last_read = Reading {
         travel: Travel::Backwards,

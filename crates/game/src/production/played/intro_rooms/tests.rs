@@ -1,5 +1,5 @@
 #[test]
-fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_her_turns() {
+fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_samus_turns() {
     use tilemap::MotionRefusal;
     let refused = |reason| {
         super::super::Fault::Player(player::Unplayed::Refused(player::movement::Refused {

@@ -152,7 +152,7 @@ fn grounded_leap_keeps_its_footing_until_the_first_leap_move() {
 }
 
 #[test]
-fn her_way_is_compared_only_while_she_carries_on() {
+fn samus_way_is_compared_only_while_she_carries_on() {
     use player::movement::{Carry, Dashing, Run};
     use types::{Side, ZERO};
     let run = |way, carry| {

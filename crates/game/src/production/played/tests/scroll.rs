@@ -331,7 +331,7 @@ fn held_on_pad(snapshot: RoomSnapshot, entry: &RoomAdmission) -> RoomSnapshot {
 }
 
 #[test]
-fn a_restored_scroll_can_open_while_the_pad_holds_her() {
+fn a_restored_scroll_can_open_while_the_pad_holds_samus() {
     struct ScrollAfterRestore {
         opportunity: Run,
         kind: ScreenKind,
