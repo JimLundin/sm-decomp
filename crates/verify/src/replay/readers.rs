@@ -163,23 +163,40 @@ impl InputReader {
         cut: u64,
     ) -> Result<Bus, Outcome> {
         use game::production::SceneFrame;
-        let mut scene = |frame: SceneFrame<'_>| {
-            production
-                .advance(frame.into())
-                .map_err(|fault| super::production_failure(cut, fault))
-        };
         match self {
-            Self::Blackout(inputs) => scene(SceneFrame::Blackout(inputs.at(cut).copied()?)),
-            Self::IntroRooms(inputs) => scene(SceneFrame::IntroRooms(inputs.at(cut).copied()?)),
-            Self::Playback(inputs) => scene(SceneFrame::Playback(inputs.at(cut).copied()?)),
-            Self::Discovery(inputs) => scene(SceneFrame::Discovery(inputs.at(cut).copied()?)),
-            Self::LandingSite(inputs) => scene(SceneFrame::LandingSite(inputs.at(cut).copied()?)),
-            Self::Intro(inputs) => scene(SceneFrame::Intro(
-                game::production::played::intro::ScriptCut {
+            Self::Blackout(inputs) => scene(
+                production,
+                SceneFrame::Blackout(inputs.at(cut).copied()?),
+                cut,
+            ),
+            Self::IntroRooms(inputs) => scene(
+                production,
+                SceneFrame::IntroRooms(inputs.at(cut).copied()?),
+                cut,
+            ),
+            Self::Playback(inputs) => scene(
+                production,
+                SceneFrame::Playback(inputs.at(cut).copied()?),
+                cut,
+            ),
+            Self::Discovery(inputs) => scene(
+                production,
+                SceneFrame::Discovery(inputs.at(cut).copied()?),
+                cut,
+            ),
+            Self::LandingSite(inputs) => scene(
+                production,
+                SceneFrame::LandingSite(inputs.at(cut).copied()?),
+                cut,
+            ),
+            Self::Intro(inputs) => scene(
+                production,
+                SceneFrame::Intro(game::production::played::intro::ScriptCut {
                     turn: inputs.at(cut).copied()?,
                     load: flow::modes::MusicLoadTiming::NoReturn,
-                },
-            )),
+                }),
+                cut,
+            ),
             Self::Flashback(inputs) => inputs.advance(production, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
             Self::MovementTouchdown(inputs) => inputs.advance(production, cut),
@@ -190,6 +207,16 @@ impl InputReader {
             Self::Movement { cache, content } => advance_movement(production, cache, content, cut),
         }
     }
+}
+
+fn scene(
+    production: &mut Production,
+    frame: game::production::SceneFrame<'_>,
+    cut: u64,
+) -> Result<Bus, Outcome> {
+    production
+        .advance(frame.into())
+        .map_err(|fault| super::production_failure(cut, fault))
 }
 
 fn advance_movement(

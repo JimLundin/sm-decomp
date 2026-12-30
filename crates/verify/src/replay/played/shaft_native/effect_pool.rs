@@ -193,26 +193,45 @@ impl super::super::Run<'_> {
             .escape_shaft
             .as_ref()
             .unwrap();
-        let bytes = checkpoint_bytes(self, shaft, cut);
+        let restore = PoolRestore {
+            bytes: checkpoint_bytes(self, shaft, cut),
+            shaft,
+            cut,
+        };
         let mut continuation = self.restore_room(cut).unwrap();
-        continuation.edit_room(
-            |game::production::RoomSnapshot {
-                 room: state,
-                 video: room,
-                 ..
-             }| {
-                let restored = state.station.escape_shaft.as_mut().unwrap();
-                check_rejected_restores(restored, &bytes);
-                restored
-                    .restore_effects(&bytes, self.played.content().shaft_burst_art.as_ref())
-                    .unwrap();
-                assert!(restored.effects == shaft.effects, "restored pool at {cut}");
-                reload_video(&mut room.video, cut);
-            },
-        );
+        continuation.edit_room(|snapshot| self.restore_pool(snapshot, &restore));
         continuation
     }
+
+    fn restore_pool(
+        &self,
+        game::production::RoomSnapshot {
+            room: state,
+            video: room,
+            ..
+        }: &mut game::production::RoomSnapshot,
+        PoolRestore { bytes, shaft, cut }: &PoolRestore<'_>,
+    ) {
+        let restored = state.station.escape_shaft.as_mut().unwrap();
+        check_rejected_restores(restored, bytes);
+        restored
+            .restore_effects(bytes, self.played.content().shaft_burst_art.as_ref())
+            .unwrap();
+        assert!(restored.effects == shaft.effects, "restored pool at {cut}");
+        reload_video(&mut room.video, *cut);
+    }
 }
+
+#[cfg(test)]
+mod restore {
+    pub(super) struct PoolRestore<'shaft> {
+        pub(super) bytes: canonical::CheckpointBytes,
+        pub(super) shaft: &'shaft game::production::played::shaft::EscapeShaft,
+        pub(super) cut: u64,
+    }
+}
+#[cfg(test)]
+use restore::PoolRestore;
 
 #[cfg(test)]
 fn reload_video(video: &mut game::state::video::Video, cut: u64) {
