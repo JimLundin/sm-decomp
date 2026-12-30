@@ -206,9 +206,7 @@ pub const fn cue_name(cue: CueId) -> &'static str {
     }
 }
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct CueAlias {
     pub group: SoundGroup,
     pub byte: u8,

@@ -907,7 +907,7 @@ impl Run<'_> {
         match (observed.ending, &self.queues) {
             (CutEnd::Finished, Some(queues)) => {
                 let mut played = std::mem::take(&mut self.sounds);
-                played.sort_unstable();
+                played.sort_unstable_by(|left, right| left.queue_order(*right));
                 let expected = queues
                     .added(record, sound_queues)
                     .map_err(|outcome| super::at(cut, outcome))?;

@@ -14,7 +14,7 @@ pub const EXHAUST_POSITIONS: usize = 18;
 const BURST_COOLDOWN_CAP: u16 = 20;
 const BURST_COOLDOWN_LIMIT: u16 = BURST_COOLDOWN_CAP + 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Enum, Serialize, Deserialize)]
 pub enum ShotSlot {
     Slot0,
     Slot1,

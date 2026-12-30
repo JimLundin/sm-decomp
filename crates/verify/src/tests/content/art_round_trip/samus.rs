@@ -1,5 +1,5 @@
 use super::{Check, span, words};
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use data::assets::{
     Content,
@@ -11,7 +11,7 @@ use game::state::video::Video;
 use import::rom::Lorom;
 use render::ROW_COLOURS;
 
-#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
 struct Span {
     address: GraphicsRef,
     bytes: usize,
@@ -200,7 +200,7 @@ fn ordinary(
     rom: Lorom<'_>,
     content: &Content,
     places: &import::Places,
-) -> BTreeSet<Span> {
+) -> HashSet<Span> {
     let uploads = &content.samus_body.uploads;
     let pointers = &places.samus_tile_pointers;
     let mut video = Video::default();

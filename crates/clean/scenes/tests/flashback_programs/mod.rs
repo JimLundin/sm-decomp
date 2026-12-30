@@ -5,7 +5,8 @@ use scenes::flashback::{
     EncounterState, FightCue, FightDrawing, FlashBeats, FlashbackBurst, PairSchedule, PendingStart,
     PriorHits, Ring, RingLook, RingMotion, RingPath, RoomBackgroundY, Rules, can_admit, pictures,
 };
-use std::collections::BTreeMap;
+use std::collections::HashMap;
+use std::hash::Hash;
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Deserializer};
@@ -434,10 +435,10 @@ struct EncounterCheckpoint {
 fn toml_places<'de, D, K, T>(deserializer: D) -> Result<EnumMap<K, Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
-    K: Enum + Ord + Deserialize<'de>,
+    K: Enum + Eq + Hash + Deserialize<'de>,
     T: Deserialize<'de>,
 {
-    let occupied = BTreeMap::<K, T>::deserialize(deserializer)?;
+    let occupied = HashMap::<K, T>::deserialize(deserializer)?;
     Ok(occupied
         .into_iter()
         .map(|(place, picture)| (place, Some(picture)))

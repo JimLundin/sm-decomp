@@ -276,7 +276,7 @@ fn span(frames: &[Frame], run: FrameRun) -> Option<Span> {
     })
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(PartialEq, Eq)]
 struct InterruptedAddress {
     count: usize,
     pc: u32,
@@ -296,15 +296,15 @@ fn busy_report(found: &Span) -> String {
         during,
         after,
     } = found;
-    let ranked = during
+    let mut ranked = during
         .iter()
         .filter_map(|frame| frame.overrun)
         .collect::<BinaryHeap<u32>>()
         .into_sorted_vec()
         .chunk_by(u32::eq)
         .filter_map(interrupted_address)
-        .collect::<BinaryHeap<InterruptedAddress>>()
-        .into_sorted_vec();
+        .collect::<Vec<InterruptedAddress>>();
+    ranked.sort_by(|left, right| left.count.cmp(&right.count).then(left.pc.cmp(&right.pc)));
     let histogram: Vec<String> = ranked
         .iter()
         .rev()

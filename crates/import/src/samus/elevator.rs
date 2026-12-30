@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::body::body_piece;
 use data::assets::samus::body::{Standing, StandingStripId};
@@ -20,7 +20,7 @@ use crate::reader::{Refused, Why};
 #[derive(Default)]
 struct Strips {
     art: BTreeMap<StandingStripId, TileStrip>,
-    ids: BTreeMap<RomWords, StandingStripId>,
+    ids: HashMap<RomWords, StandingStripId>,
 }
 
 impl Strips {

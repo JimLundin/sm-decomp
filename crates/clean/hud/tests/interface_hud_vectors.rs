@@ -51,7 +51,7 @@ where
 mod shape {
     use super::CellTable;
 
-    use std::collections::BTreeMap;
+    use std::collections::HashMap;
 
     use hud::{
         AreaMap, CancelButton, ColourSet, HudEvent, ItemSwitchEligibility, Look, MiniMapPower,
@@ -128,7 +128,7 @@ mod shape {
         pub facing: Facing,
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
-        pub stock: BTreeMap<hud::Ammo, u16>,
+        pub stock: HashMap<hud::Ammo, u16>,
         pub before: Selection,
         pub after: Selection,
         pub later_drop: Option<LaterDrop>,

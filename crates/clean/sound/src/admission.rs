@@ -374,7 +374,7 @@ fn admit_live_part(
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<EffectVoiceId, Inadmissible> {
     match previous {
-        Some(voice) if voice >= live.voice => Err(Inadmissible::VoiceOrder),
+        Some(voice) if voice.number() <= live.voice.number() => Err(Inadmissible::VoiceOrder),
         _ => admit_live_voice(part, live, voices),
     }
 }

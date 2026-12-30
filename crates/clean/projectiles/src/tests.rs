@@ -19,7 +19,7 @@ use collision::ProtectionFrames;
 use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 const TEST_RADIUS: [u8; 2] = [3, 2];
 const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
@@ -684,7 +684,7 @@ struct DrawBefore {
 #[derive(Deserialize)]
 enum Drawing {
     Normal([u16; 2]),
-    Rotating(BTreeMap<ShotSlot, [u16; 2]>),
+    Rotating(HashMap<ShotSlot, [u16; 2]>),
 }
 #[derive(Deserialize, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]

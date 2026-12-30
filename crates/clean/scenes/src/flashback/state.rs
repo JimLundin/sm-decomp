@@ -88,7 +88,7 @@ pub struct PairSchedule {
     pub hold: Frames,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Enum, Serialize, Deserialize)]
 pub enum RingPath {
     FirstToward,
     FirstAcross,
@@ -116,7 +116,7 @@ pub struct Ring {
     pub rank: DrawRank,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Enum, Serialize, Deserialize)]
 pub enum BurstPlace {
     Near,
     Low,

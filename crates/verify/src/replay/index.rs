@@ -755,7 +755,7 @@ impl Case {
     }
 
     fn has_consistent_scope(&self) -> bool {
-        let owners: BTreeSet<&Responsibility> = self.responsibilities.iter().collect();
+        let owners: BTreeSet<Responsibility> = self.responsibilities.iter().copied().collect();
         owners.len() == self.responsibilities.len()
             && self.is_cut_admitted()
             && super::recorded::Witness::is_valid_for(self)
