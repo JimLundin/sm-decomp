@@ -145,10 +145,10 @@ impl Checkpoint {
         };
         let matching = self
             .foreground
-            .iter_mut()
-            .find(|item| item.cell == tile.cell);
+            .iter()
+            .position(|item| item.cell == tile.cell);
         match matching {
-            Some(existing) => *existing = tile,
+            Some(existing) => self.foreground[existing] = tile,
             None => self.foreground.push(tile),
         }
     }
