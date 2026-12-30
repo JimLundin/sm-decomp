@@ -1,8 +1,8 @@
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
-    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
-    OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
+    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorSignal,
+    DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
 };
 use enum_map::EnumMap;
 use types::Side;
@@ -125,7 +125,7 @@ fn ordinary(start: usize, variant: DoorVariant) -> Block<16, OrdinaryEntries> {
             choice(SamusNear, at(OPEN), closed),
             show(Phase::Closed, Closed, POLL),
             choice(SamusNear, at(OPENING_CUE), closed),
-            Step::Signal(OpeningSound),
+            Step::Signal(DoorSignal::OpeningSound),
             show(Phase::Opening(Quarter::First), Ajar1, SLIDE),
             show(Phase::Opening(Quarter::Second), Ajar2, SLIDE),
             show(Phase::Opening(Quarter::Third), Ajar3, SLIDE),
