@@ -1492,7 +1492,7 @@ rule = "screens-intro/IntroBegins"
 responsibility = "played"
 file = "crates/game/src/production/systems/intro_timing.rs"
 before = "self.actors.equip(equipment).map_err(Fault::Intro)"
-after = "{ let _ = equipment; Ok(()) }"
+after = "{ let _ = equipment; Ok::<(), Fault>(()) }"
 case = "any-power-on/0-569"
 
 [[fault]]
@@ -1838,7 +1838,7 @@ name = "played-intro-room-sounds-dropped"
 responsibility = "played"
 file = "crates/game/src/production/systems/intro_timing.rs"
 before = "IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {"
-after = '''IntroCutEvent::RoomSound(_) => Ok(()),
+after = '''IntroCutEvent::RoomSound(_) => Ok(None),
             IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {'''
 case = "any-power-on/0-2614"
 
@@ -1849,7 +1849,7 @@ file = "crates/game/src/production/systems/intro_timing.rs"
 before = "IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {"
 after = '''IntroCutEvent::RoomSound(_) => {
                 sounds.push(Sound::Effect(sound::EffectOffer::usual(sound::CueId::Footstep)));
-                Ok(())
+                Ok(None)
             }
             IntroCutEvent::Scene(IntroEvent::Effect(offer)) => {'''
 case = "any-power-on/0-2614"
