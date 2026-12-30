@@ -1,6 +1,6 @@
 use super::{
-    ClipSource, CueAlias, CueId, Library, Refused, Resources, SoundGroup, Upload, Why, clip,
-    cue_fault, cue_library, decode, effect_fault, library, native_alias,
+    ClipSource, CueAlias, CueId, Library, Refused, Resources, ShelvedClip, SoundGroup, Upload, Why,
+    clip, cue_fault, cue_library, decode, effect_fault, library, native_alias,
 };
 use crate::audio::{
     MUSIC_UPLOADS,
@@ -55,11 +55,14 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     check_unsupported_effect(&source, directory_end, &mut resources);
 }
 
-fn whole_block(upload: &Upload<'_>, directory_end: usize) -> Library {
+fn shelved_block(upload: &Upload<'_>, directory_end: usize, definition: ClipSource) -> ShelvedClip {
     let region = upload.block(0x100).unwrap();
-    Library {
-        range: region.start..region.end(),
-        directory_end,
+    ShelvedClip {
+        library: Library {
+            range: region.start..region.end(),
+            directory_end,
+        },
+        definition,
     }
 }
 
@@ -72,8 +75,7 @@ fn check_physical_durations(
     let first = definition(SoundGroup::Contact, 1, 2);
     let content = clip(
         upload,
-        whole_block(upload, directory_end),
-        first,
+        shelved_block(upload, directory_end, first),
         resources,
         used,
     )
@@ -106,8 +108,7 @@ fn check_cue_refusals(
     assert_eq!(
         clip(
             upload,
-            whole_block(upload, directory_end),
-            duplicate,
+            shelved_block(upload, directory_end, duplicate),
             resources,
             used
         ),
@@ -118,8 +119,7 @@ fn check_cue_refusals(
     assert_eq!(
         clip(
             upload,
-            whole_block(upload, directory_end),
-            wrong_arity,
+            shelved_block(upload, directory_end, wrong_arity),
             resources,
             &mut Vec::new()
         ),
@@ -138,8 +138,7 @@ fn check_unsupported_effect(source: &[u8], directory_end: usize, resources: &mut
     assert_eq!(
         clip(
             &parsed,
-            whole_block(&parsed, directory_end),
-            first,
+            shelved_block(&parsed, directory_end, first),
             resources,
             &mut Vec::new()
         ),
@@ -180,8 +179,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     assert_eq!(
         clip(
             &upload,
-            whole_block(&upload, 0x10c),
-            cue,
+            shelved_block(&upload, 0x10c, cue),
             &mut resources,
             &mut Vec::new()
         ),
@@ -204,7 +202,11 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
     };
     let mut used = Vec::new();
     let library = cue_library(&area, definition.alias.group).unwrap();
-    let clip = clip(&common, library, definition, &mut resources, &mut used).unwrap();
+    let shelved = ShelvedClip {
+        library,
+        definition,
+    };
+    let clip = clip(&common, shelved, &mut resources, &mut used).unwrap();
     assert_eq!(used.len(), 1);
     assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
     assert_eq!(clip.parts.len(), 1);
