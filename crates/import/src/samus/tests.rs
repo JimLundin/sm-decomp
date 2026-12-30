@@ -209,7 +209,7 @@ fn frame_shift(
             let clip = imported.body.clips.get(pose.figure).unwrap();
             let actual = clip.frame(step).unwrap();
             let expected = body::step_picture(&raw.sheet, raw.chest, original);
-            assert!(actual.picture.eq(&expected), "{:?} {step:?}", pose.id);
+            assert!(actual.picture == expected, "{:?} {step:?}", pose.id);
             assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
             let player::appearance::Step(step_number) = step;
             usize::from(usize::from(step_number) != index)
@@ -373,7 +373,7 @@ fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefin
             let shift = 7_usize.wrapping_sub(x);
             let bit = |offset| packed_bit(packed, row_offset.wrapping_add(offset), shift);
             let expected = bit(0) | (bit(1) << 1) | (bit(16) << 2) | (bit(17) << 3);
-            assert!(pixel.eq(&expected), "Samus upload {id:?} pixel differs");
+            assert!(pixel == expected, "Samus upload {id:?} pixel differs");
         }
     }
 }
