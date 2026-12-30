@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use sound::{EffectOffer, MusicReply, MusicRequest};
 use types::Parity;
 
+use crate::fade_rhythm::Rules;
+use crate::intro::content::IntroContent;
 use crate::intro::frame::{AdvancePress, EncounterReplies, HeldFrame, ScriptContext, begin_frame};
 use crate::intro::permissions::CutPermissions;
 use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport};
@@ -274,7 +276,8 @@ pub fn take_cut<Room: IntroRoomPlay>(
     room: &mut Room,
 ) -> Vec<IntroCutEvent<Room::Picture>> {
     let mut run = CutRun {
-        script,
+        content: script.content,
+        rules: script.rules,
         events: Vec::new(),
     };
     if cut.permissions.new_work.is_offered() && matches!(state.work, IntroWork::AtRest) {
@@ -293,11 +296,19 @@ pub fn take_cut<Room: IntroRoomPlay>(
 }
 
 struct CutRun<'cut, Picture> {
-    script: ScriptContext<'cut>,
+    content: &'cut IntroContent,
+    rules: Rules,
     events: Vec<IntroCutEvent<Picture>>,
 }
 
 impl<Picture> CutRun<'_, Picture> {
+    const fn script(&self) -> ScriptContext<'_> {
+        ScriptContext {
+            content: self.content,
+            rules: self.rules,
+        }
+    }
+
     fn begin_work<Room: IntroRoomPlay<Picture = Picture>>(
         &mut self,
         state: &mut IntroTiming<Picture>,
@@ -314,8 +325,13 @@ impl<Picture> CutRun<'_, Picture> {
         } else {
             SceneWorkKind::SceneOnly
         };
-        let frame =
-            begin_frame(&mut state.scene, sample.pressed, &sample.music, self.script).hold();
+        let frame = begin_frame(
+            &mut state.scene,
+            sample.pressed,
+            &sample.music,
+            self.script(),
+        )
+        .hold();
         self.deliver(
             &frame.stage_step,
             Delivered::NOTHING,
@@ -350,7 +366,7 @@ impl<Picture> CutRun<'_, Picture> {
         } = core::mem::replace(&mut state.work, IntroWork::AtRest)
         {
             let delivered = Delivered::before_scene_end(&frame.stage_step, kind);
-            let report = frame.finish(&mut state.scene, self.script, EncounterReplies::QUIET);
+            let report = frame.finish(&mut state.scene, self.script(), EncounterReplies::QUIET);
             self.deliver_completed(&report, delivered);
             state.await_work(prepared(&state.scene, sample, report, None));
         }
@@ -419,7 +435,7 @@ impl<Picture> CutRun<'_, Picture> {
             self.events
                 .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
             let delivered = Delivered::of(&waiting_frame.stage_step);
-            let report = waiting_frame.finish(&mut state.scene, self.script, turned.replies);
+            let report = waiting_frame.finish(&mut state.scene, self.script(), turned.replies);
             let picture = shown_room(needed, state.scene.fight, turned.picture);
             self.deliver_completed(&report, delivered);
             state.await_work(prepared(&state.scene, sample, report, Some(picture)));
