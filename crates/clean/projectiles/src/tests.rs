@@ -452,7 +452,7 @@ observation!(IntroPresentationAfter {
     batches: [Vec<PictureRow>; 2],
     puffs: Vec<PuffRecord>,
 });
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpacingBefore {
     cooldown: u16,
@@ -2108,7 +2108,7 @@ fn contact_value(visit: &ContactVisit) -> ContactRecord {
 fn input(r: &InputRecord) -> UpdateInput {
     UpdateInput {
         mode: r.mode.unwrap_or(UpdateMode::CannonAndShots),
-        clock: r.clock.unwrap_or_default(),
+        clock: r.clock.unwrap_or(CannonClock::Running),
         cannon: cannon(&r.cannon),
         inheritance: inheritance(&r.inheritance),
         camera: screen_origin(r.camera),
