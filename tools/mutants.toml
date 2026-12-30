@@ -1829,12 +1829,12 @@ case = "any-power-on/0-2474"
 name = "played-intro-pose-history-shifts-without-choice"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = '''        actor.turns.resolve_choice(
+before = '''        self.turns.resolve_choice(
             her.outcome
                 .as_ref()
                 .and_then(|outcome| outcome.recorded_choice),
         );'''
-after = '''        actor.turns.resolve_choice(Some(her.samus.pose));'''
+after = '''        self.turns.resolve_choice(Some(her.samus.pose));'''
 case = "any-power-on/0-2475"
 
 [[fault]]
