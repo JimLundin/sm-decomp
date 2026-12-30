@@ -166,10 +166,7 @@ fn the_games_reactions_import_with_their_marks() {
         let id = ReactionId(u16::try_from(index).unwrap());
         assert_eq!(reactions.named(&reaction.name), Some(id));
         assert!(
-            reaction.rows.scripts[Script::Broken]
-                .steps()
-                .last()
-                .eq(&Some(&Step::End)),
+            reaction.rows.scripts[Script::Broken].steps().last() == Some(&Step::End),
             "{} does not end its broken script",
             reaction.name
         );
@@ -194,9 +191,7 @@ fn check_crumbling_marks(reactions: &super::Reactions) {
         reactions.get(crumble).unwrap().rows.scripts[Script::Broken]
             .steps()
             .first()
-            .eq(&Some(&Step::Signal(EffectOffer::usual(
-                CueId::BlockCrumbles
-            )))),
+            == Some(&Step::Signal(EffectOffer::usual(CueId::BlockCrumbles))),
         "the crumbling block does not start with its sound"
     );
     assert_eq!(
