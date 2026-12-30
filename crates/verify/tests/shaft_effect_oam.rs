@@ -67,8 +67,9 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         actor.wram.get(0x0370..0x0374),
         "prepared OAM"
     );
-    assert!(
-        actor.oam.first_chunk().ne(&Some(&prefix)),
+    assert_ne!(
+        actor.oam.first_chunk(),
+        Some(&prefix),
         "publication is still waiting"
     );
     assert_eq!(Some(&prefix), published.oam.first_chunk(), "published OAM");
