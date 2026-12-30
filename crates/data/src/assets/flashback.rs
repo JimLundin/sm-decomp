@@ -1,7 +1,6 @@
 use super::InvalidContent;
 use crate::spritemap::Spritemap;
 use scenes::flashback::{ClipImage, EncounterContent};
-use types::program::{Program, Row, Step, clip::Clip};
 
 pub type Scene = super::Scene<EncounterContent, Art>;
 
@@ -19,26 +18,15 @@ pub fn picture(art: &[Spritemap], image: ClipImage) -> Option<&Spritemap> {
         .filter(|picture| !picture.entries.is_empty())
 }
 
-fn require_pictures<T: Row>(
-    clip: &Program<Clip<T>>,
+fn require_pictures<'clip>(
+    images: impl IntoIterator<Item = &'clip ClipImage>,
     sheet: &[Spritemap],
-    image: impl Fn(&T) -> Option<&ClipImage>,
 ) -> Result<(), ClipImage> {
-    let first_missing = clip
-        .steps()
-        .iter()
-        .filter_map(|step| match step {
-            Step::Show { shows, .. } => image(shows).copied(),
-            Step::Goto(_)
-            | Step::Repeat { .. }
-            | Step::Signal(_)
-            | Step::Spawn(_)
-            | Step::Family(_)
-            | Step::End => None,
-        })
-        .find(|&index| picture(sheet, index).is_none());
+    let first_missing = images
+        .into_iter()
+        .find(|&&index| picture(sheet, index).is_none());
     match first_missing {
-        Some(index) => Err(index),
+        Some(&index) => Err(index),
         None => Ok(()),
     }
 }
@@ -47,13 +35,19 @@ impl Scene {
     pub(super) fn validate(&self) -> Result<(), InvalidContent> {
         let clips = &self.scene;
         let art = &self.art;
-        require_pictures(&clips.brain, &art.brain, |image| Some(image))
+        require_pictures(clips.brain.shown(), &art.brain)
             .map_err(InvalidContent::FlashbackBrain)?;
-        require_pictures(&clips.ring, &art.ring, |ring| Some(&ring.image))
+        require_pictures(clips.ring.shown().map(|ring| &ring.image), &art.ring)
             .map_err(InvalidContent::FlashbackRing)?;
-        require_pictures(&clips.small_burst, &art.small_burst, Option::as_ref)
-            .map_err(InvalidContent::SmallBurst)?;
-        require_pictures(&clips.large_burst, &art.large_burst, Option::as_ref)
-            .map_err(InvalidContent::LargeBurst)
+        require_pictures(
+            clips.small_burst.shown().filter_map(Option::as_ref),
+            &art.small_burst,
+        )
+        .map_err(InvalidContent::SmallBurst)?;
+        require_pictures(
+            clips.large_burst.shown().filter_map(Option::as_ref),
+            &art.large_burst,
+        )
+        .map_err(InvalidContent::LargeBurst)
     }
 }

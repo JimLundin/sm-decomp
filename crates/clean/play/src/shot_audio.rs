@@ -1,22 +1,21 @@
 use projectiles::Event;
 
-pub trait ShotOwner {
-    type Contact;
-    type ContactReceipt;
-    type Draw;
-    type DrawOutput;
-    type Refusal;
-
-    fn update(&mut self) -> Result<Vec<Event>, Self::Refusal>;
-
-    fn contact(&mut self, contact: Self::Contact) -> Self::ContactReceipt;
-
-    fn draw(&mut self, draw: Self::Draw) -> Result<Self::DrawOutput, Self::Refusal>;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShotWork<Contacts, Draw> {
     pub contacts: Contacts,
+    pub draw: Option<Draw>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdatedShot<Contacts, Draw> {
+    pub events: Vec<Event>,
+    pub work: ShotWork<Contacts, Draw>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContactedShot<ContactReceipt, Draw> {
+    pub events: Vec<Event>,
+    pub contacts: Vec<ContactReceipt>,
     pub draw: Option<Draw>,
 }
 
@@ -27,26 +26,49 @@ pub struct ShotWorkReport<ContactReceipt, DrawOutput> {
     pub drawing: Option<DrawOutput>,
 }
 
-impl<Contacts: IntoIterator, Draw> ShotWork<Contacts, Draw> {
-    pub fn run<O: ShotOwner<Contact = Contacts::Item, Draw = Draw>>(
+impl<Contacts, Draw> ShotWork<Contacts, Draw> {
+    pub fn update<Refusal>(
         self,
-        owner: &mut O,
-    ) -> Result<ShotWorkReport<O::ContactReceipt, O::DrawOutput>, O::Refusal> {
-        let events = owner.update()?;
-        let contacts = self
-            .contacts
-            .into_iter()
-            .map(|contact| owner.contact(contact))
-            .collect();
+        update: impl FnOnce() -> Result<Vec<Event>, Refusal>,
+    ) -> Result<UpdatedShot<Contacts, Draw>, Refusal> {
+        Ok(UpdatedShot {
+            events: update()?,
+            work: self,
+        })
+    }
+}
 
-        let drawing = match self.draw {
-            Some(draw) => Some(owner.draw(draw)?),
-            None => None,
-        };
+impl<Contacts: IntoIterator, Draw> UpdatedShot<Contacts, Draw> {
+    pub fn contact<ContactReceipt>(
+        self,
+        contact: impl FnMut(Contacts::Item) -> ContactReceipt,
+    ) -> ContactedShot<ContactReceipt, Draw> {
+        let Self {
+            events,
+            work: ShotWork { contacts, draw },
+        } = self;
+        ContactedShot {
+            events,
+            contacts: contacts.into_iter().map(contact).collect(),
+            draw,
+        }
+    }
+}
+
+impl<ContactReceipt, Draw> ContactedShot<ContactReceipt, Draw> {
+    pub fn draw<DrawOutput, Refusal>(
+        self,
+        draw: impl FnOnce(Draw) -> Result<DrawOutput, Refusal>,
+    ) -> Result<ShotWorkReport<ContactReceipt, DrawOutput>, Refusal> {
+        let Self {
+            events,
+            contacts,
+            draw: requested,
+        } = self;
         Ok(ShotWorkReport {
             events,
             contacts,
-            drawing,
+            drawing: requested.map(draw).transpose()?,
         })
     }
 }

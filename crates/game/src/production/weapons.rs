@@ -279,15 +279,22 @@ impl projectiles::World for &QuietBeamWorld {
 
 impl ShotOwner<'_> {
     pub(super) fn advance(
-        mut self,
-        drawing: Option<<Self as play::ShotOwner>::Draw>,
+        self,
+        drawing: Option<FlyingDraw<'_>>,
     ) -> Result<ShotTurn, ProductionFault> {
-        let contacts = self.shot.contacts;
+        let Self {
+            state,
+            shot,
+            content,
+            rules,
+        } = self;
         let report = play::ShotWork {
-            contacts: contacts.iter().copied(),
+            contacts: shot.contacts.iter().copied(),
             draw: drawing,
         }
-        .run(&mut self)?;
+        .update(|| update(state, shot, content, rules))?
+        .contact(|opportunity| contact(state, opportunity))
+        .draw(|flying| draw_flying(state, content, flying))?;
         Ok(ShotTurn {
             weapons: WeaponsOutputs {
                 events: report.events,
@@ -314,26 +321,6 @@ pub(super) struct ShotOwner<'a> {
     pub shot: Opportunity<'a>,
     pub content: &'a PowerContent,
     pub rules: projectiles::Rules,
-}
-
-impl<'a> play::ShotOwner for ShotOwner<'a> {
-    type Contact = DoorOpportunity;
-    type Draw = FlyingDraw<'a>;
-    type ContactReceipt = DoorReceipt;
-    type DrawOutput = FlyingPicture;
-    type Refusal = ProductionFault;
-
-    fn update(&mut self) -> Result<Vec<projectiles::Event>, Self::Refusal> {
-        update(self.state, self.shot, self.content, self.rules)
-    }
-
-    fn contact(&mut self, opportunity: DoorOpportunity) -> DoorReceipt {
-        contact(self.state, opportunity)
-    }
-
-    fn draw(&mut self, drawing: FlyingDraw<'a>) -> Result<FlyingPicture, Self::Refusal> {
-        draw_flying(self.state, self.content, drawing)
-    }
 }
 
 fn update(

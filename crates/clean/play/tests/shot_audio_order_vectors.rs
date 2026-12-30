@@ -4,8 +4,8 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{
     OrdinarySoundOffers, PadHold, PassageRoomSound, PassageSoundAppearance, RoomLock,
-    RoomPlayerAdmission, RoomSound, RoomSoundRefusal, RoomSoundReport, RoomSoundService, ShotOwner,
-    ShotWork, ShotWorkReport, passage_jump_history,
+    RoomPlayerAdmission, RoomSound, RoomSoundRefusal, RoomSoundReport, RoomSoundService, ShotWork,
+    ShotWorkReport, passage_jump_history,
 };
 use player::State;
 use player::appearance::{
@@ -328,13 +328,7 @@ struct Owner {
     consumed: Vec<ShotSlot>,
 }
 
-impl ShotOwner for Owner {
-    type Contact = AdmittedContact;
-    type ContactReceipt = ContactReceipt;
-    type Draw = ShotDraw;
-    type DrawOutput = Drawing;
-    type Refusal = Refused;
-
+impl Owner {
     fn update(&mut self) -> Result<Vec<Event>, Refused> {
         self.visits.push("Update".to_owned());
         match self.refusal {
@@ -389,7 +383,10 @@ fn run_shot(contacts: &[u8], draw: Option<ShotDraw>, refusal: Option<Refused>) -
         }),
         draw,
     };
-    let result = work.run(&mut owner);
+    let result = work
+        .update(|| owner.update())
+        .map(|updated| updated.contact(|contact| owner.contact(contact)))
+        .and_then(|contacted| contacted.draw(|drawing| owner.draw(drawing)));
     ShotRun { owner, result }
 }
 

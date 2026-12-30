@@ -47,5 +47,5 @@ pub use selected_continuation::{
     ReachedRoom, SampledQuake, ScrollPlayerUnsupported, ScrolledBlocks, admit_scroll_player,
     passage_player,
 };
-pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
+pub use shot_audio::{ContactedShot, ShotWork, ShotWorkReport, UpdatedShot};
 pub use touchdown::{TouchdownLanding, TouchdownPublication};
