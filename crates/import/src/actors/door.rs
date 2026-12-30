@@ -4,8 +4,8 @@ use crate::rom::Lorom;
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
-    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
-    OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
+    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorSignal,
+    DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
 };
 use enum_map::EnumMap;
 use std::collections::BTreeMap;
@@ -231,7 +231,8 @@ impl DoorList<'_> {
 
     fn opening_slides(&mut self, variant: DoorVariant) -> Result<(), Refused> {
         self.source.expect_words(self.read, [SOUND])?;
-        self.rows.push(Row::Typed(Step::Signal(OpeningSound)));
+        self.rows
+            .push(Row::Typed(Step::Signal(DoorSignal::OpeningSound)));
         for quarter in QUARTERS {
             self.show(
                 variant,

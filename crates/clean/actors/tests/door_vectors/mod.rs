@@ -6,7 +6,7 @@ use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
     CeresDoor, DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorKind, DoorProgram, DoorShow,
-    DoorVariant, OpeningSound, Presentation, RidleyDraw, Run,
+    DoorSignal, DoorVariant, Presentation, RidleyDraw, Run,
 };
 use actors::population::inputs::Inputs;
 use actors::population::roster::{
@@ -447,7 +447,7 @@ impl FixtureRows {
             .rows
             .step(choice.then)
             .expect("expected the opening cue");
-        assert_eq!(first_cue, &Step::Signal(OpeningSound));
+        assert_eq!(first_cue, &Step::Signal(DoorSignal::OpeningSound));
         let opening = choice.then.next();
         let opening_show = self.rows.step(opening).expect("expected the opening show");
         assert_eq!(
@@ -456,7 +456,10 @@ impl FixtureRows {
         );
         let entrance = StepIndex(self.rows.steps().len());
         let Program(rows) = &mut self.rows;
-        rows.extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
+        rows.extend(std::iter::repeat_n(
+            Step::Signal(DoorSignal::OpeningSound),
+            count,
+        ));
         rows.push(Step::Goto(opening));
         self.replace(
             choice_at,
@@ -1002,7 +1005,7 @@ impl InvalidRestore {
                     .rows()
                     .step(signal)
                     .expect("expected the preceding cue");
-                assert_eq!(signal_row, &Step::Signal(OpeningSound));
+                assert_eq!(signal_row, &Step::Signal(DoorSignal::OpeningSound));
                 signal
             }
             RowName::Show | RowName::Choice | RowName::Jump => self.restore_index(program, variant),

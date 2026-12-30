@@ -1,7 +1,7 @@
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
-    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorVariant,
-    OpeningSound, Presentation, RidleyDraw, Solidity, Visibility,
+    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorSignal,
+    DoorVariant, Presentation, RidleyDraw, Solidity, Visibility,
 };
 use types::program::{Frames, Program, Step, StepIndex};
 
@@ -73,7 +73,7 @@ fn ordinary(start: usize, variant: DoorVariant) -> Block<16, OrdinaryDoorEntries
         choice(DoorCondition::SamusNear, open, closed),
         show(Phase::Closed),
         choice(DoorCondition::SamusNear, cue, closed),
-        Step::Signal(OpeningSound),
+        Step::Signal(DoorSignal::OpeningSound),
         opening_1,
         opening_2,
         opening_3,

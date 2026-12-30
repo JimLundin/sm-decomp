@@ -132,6 +132,8 @@ const BUILDING_FRAME: u16 = 1;
 const CONTENTS_WORK_FRAME: u16 = 1;
 pub const LAST_ARRIVING: u16 = 2;
 pub const LAST_LANDING: u16 = 1;
+const WORK_BEFORE_SLIDE: u16 = LAST_BEFORE_SLIDE.strict_sub(BUILDING_FRAME);
+const WORK_THROUGH_CONTENTS: u16 = CONTENTS_WORK_FRAME.strict_add(1);
 
 impl Phase {
     pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
@@ -139,12 +141,9 @@ impl Phase {
         placed: ArrivalPlacement::Placed,
         n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
     };
-    pub const POPULATION_WORK_STARTS: PopulationWorkStarts = {
-        let before_slide = LAST_BEFORE_SLIDE.strict_sub(BUILDING_FRAME);
-        let through_contents = CONTENTS_WORK_FRAME.strict_add(1);
-        PopulationWorkStarts::new(before_slide.strict_add(through_contents))
-            .expect("the contents work follows the load's work")
-    };
+    pub const POPULATION_WORK_STARTS: PopulationWorkStarts =
+        PopulationWorkStarts::new(WORK_BEFORE_SLIDE.strict_add(WORK_THROUGH_CONTENTS))
+            .expect("the contents work follows the load's work");
 
     pub(crate) const fn picture(self) -> PassagePicture {
         match self {

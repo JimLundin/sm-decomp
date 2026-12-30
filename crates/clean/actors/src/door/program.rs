@@ -241,7 +241,9 @@ pub struct DoorChoice {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OpeningSound;
+pub enum DoorSignal {
+    OpeningSound,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorFamily;
@@ -249,7 +251,7 @@ pub struct DoorFamily;
 impl program::Family for DoorFamily {
     type Shows = DoorShow;
     type Hold = DoorHold;
-    type Signal = OpeningSound;
+    type Signal = DoorSignal;
     type Spawn = NoRow;
     type Own = DoorChoice;
 }
@@ -460,7 +462,7 @@ struct EntranceCase {
 
 struct DoorEntrance {
     phase: Phase,
-    cue: Option<OpeningSound>,
+    cue: Option<DoorSignal>,
 }
 
 impl DoorEntrance {
@@ -529,7 +531,7 @@ impl DoorTurn {
         if self.is_met(DoorCondition::SamusNear) {
             DoorEntrance {
                 phase: Phase::Opening(Quarter::First),
-                cue: Some(OpeningSound),
+                cue: Some(DoorSignal::OpeningSound),
             }
         } else {
             DoorEntrance::quiet(Phase::Closed)

@@ -19,7 +19,7 @@ use crate::population::stage::{
 
 pub use kind::{DoorKind, DoorVariant, REFERENCE_DOOR_RADIUS};
 pub use program::{
-    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, OpeningSound,
+    DoorChoice, DoorCondition, DoorFamily, DoorHold, DoorProgram, DoorShow, DoorSignal,
     Presentation, RidleyDraw, Solidity, Visibility,
 };
 
@@ -158,7 +158,7 @@ impl CeresDoor {
             .handed
             .iter()
             .filter_map(|event| match event {
-                types::program::Event::Signal(OpeningSound) => {
+                types::program::Event::Signal(DoorSignal::OpeningSound) => {
                     Some(EffectOffer::usual(CueId::Door))
                 }
                 types::program::Event::Show { .. } | types::program::Event::Spawn(_) => None,
