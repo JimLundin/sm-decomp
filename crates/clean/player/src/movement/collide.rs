@@ -1,6 +1,7 @@
 use crate::movement::refused::{Question, Refused};
 use crate::movement::tick::MovementTurn;
 use crate::movement::travel::TravelDistance;
+use crate::pose::Pose;
 use collision::is_wrapped_overlap;
 use core::num::Wrapping;
 use types::{
@@ -455,7 +456,7 @@ struct ResolvedCell {
     coordinate: GridCell,
 }
 
-impl<W: World> MovementTurn<'_, W> {
+impl<W: World, B: FnMut(Pose) -> Radius> MovementTurn<'_, W, B> {
     fn ask_one(&self, cell: GridCell) -> Result<SpanCell, Refused<W::Reason>> {
         let span = Span::one(cell);
         (self.world.span(span))().map_err(|reason| refused(span, cell, reason))

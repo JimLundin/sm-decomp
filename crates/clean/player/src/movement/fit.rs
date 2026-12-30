@@ -3,7 +3,7 @@ use crate::movement::refused::Refused;
 use crate::movement::samus::Samus;
 use crate::movement::tick::MovementTurn;
 use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
-use types::{Facing, Px, World, px};
+use types::{Facing, Px, Radius, World, px};
 
 pub(crate) const fn crouched(facing: Facing) -> Pose {
     Pose {
@@ -63,10 +63,10 @@ enum Clearance {
 }
 
 impl Samus {
-    pub(crate) fn fit<W: World>(
+    pub(crate) fn fit<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         chosen: Pose,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Fitted, Refused<W::Reason>> {
         let old = t.radius(self.pose);
         let new = t.radius(chosen);
@@ -101,21 +101,21 @@ impl Samus {
         }
     }
 
-    fn rooms<W: World>(
+    fn rooms<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         growth: Px,
         probe: Probe,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Rooms, Refused<W::Reason>> {
         let above = self.look(self.bounds(t).vertical(px(-growth), probe), t)?;
         let below = self.look(self.bounds(t).vertical(px(growth), probe), t)?;
         Ok(Rooms { above, below })
     }
 
-    fn look<W: World>(
+    fn look<W: World, B: FnMut(Pose) -> Radius>(
         &mut self,
         axis: Axis,
-        t: &mut MovementTurn<W>,
+        t: &mut MovementTurn<W, B>,
     ) -> Result<Option<Px>, Refused<W::Reason>> {
         let looked = t.probe_vertical(axis)?;
         self.take_result(&looked);
@@ -126,7 +126,7 @@ impl Samus {
         &mut self,
         clearance: Clearance,
         old_height: Px,
-        t: &mut MovementTurn<impl World>,
+        t: &mut MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
     ) -> Fitted {
         match clearance {
             Clearance::Clear => Fitted::Taken,
@@ -138,7 +138,11 @@ impl Samus {
         }
     }
 
-    fn crouch_fit(&mut self, old_height: Px, t: &mut MovementTurn<impl World>) -> Fitted {
+    fn crouch_fit(
+        &mut self,
+        old_height: Px,
+        t: &mut MovementTurn<impl World, impl FnMut(Pose) -> Radius>,
+    ) -> Fitted {
         if old_height < t.rules.small_body {
             Fitted::Refused
         } else {

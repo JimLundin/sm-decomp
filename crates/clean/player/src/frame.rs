@@ -246,26 +246,17 @@ impl State {
         let ahead = crate::appearance::Ahead::of(&self.appearance, start, &content.appearance)?;
         let mut samus = self.movement;
         let mut missing_body = None;
-        let mut body = |pose: Pose| measure_body(content.movement, pose, &mut missing_body);
-        let heading = |pose| content.movement.cannon_heading(pose);
-        let frame = MovementFrame {
-            sprite_before_movement: start.sprite,
-            cinematic: cinematic(inputs),
-            pad: inputs.held,
-            pressed: inputs.pressed,
-            items: inputs.items,
-            spin_turn: ahead.spin_turn,
-            elevator: crate::movement::ElevatorMotion::Held,
-            parity: inputs.parity,
-            animation_ends: ahead.end,
-            view_left: inputs.view_left,
-            getaway_slowdown: inputs.getaway_slowdown,
-            getaway_carry: inputs.getaway_carry,
-            cannon_heading: &heading,
-        };
-        let turn = MovementTurn::new(&frame, &mut body, world, content.movement_rules);
+        let frame = movement_frame(inputs, start.sprite, ahead);
+        let turn = MovementTurn::new(
+            &frame,
+            |pose| measure_body(content.movement, pose, &mut missing_body),
+            world,
+            content.movement_rules,
+        );
         let moves = samus.moves(turn).map_err(unplayed)?;
-        let outcome = samus.react_after_draw(moves, inputs.hit, self.last_draw_jump)?;
+        let outcome = samus.react(moves.after_draw(self.last_draw_jump), inputs.hit, |pose| {
+            content.movement.cannon_heading(pose)
+        })?;
         let unsized_getaway = outcome
             .pose_change
             .filter(|_| samus.getaway != Getaway::Idle)
@@ -274,6 +265,27 @@ impl State {
             Some(pose) => Err(Unplayed::Body(pose)),
             None => Ok(Moved { samus, outcome }),
         }
+    }
+}
+
+fn movement_frame(
+    inputs: &PlayerFrame,
+    sprite: Sprite,
+    ahead: crate::appearance::Ahead,
+) -> MovementFrame {
+    MovementFrame {
+        sprite_before_movement: sprite,
+        cinematic: cinematic(inputs),
+        pad: inputs.held,
+        pressed: inputs.pressed,
+        items: inputs.items,
+        spin_turn: ahead.spin_turn,
+        elevator: crate::movement::ElevatorMotion::Held,
+        parity: inputs.parity,
+        animation_ends: ahead.end,
+        view_left: inputs.view_left,
+        getaway_slowdown: inputs.getaway_slowdown,
+        getaway_carry: inputs.getaway_carry,
     }
 }
 

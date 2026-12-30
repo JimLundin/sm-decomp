@@ -152,17 +152,11 @@ enum ShotPermission {
     Held,
 }
 
-#[derive(Clone, Copy)]
-enum Target {
-    Enduring,
-    Inactive,
-}
-
 #[derive(Clone)]
 struct Work {
     update: projectiles::UpdateInput,
     eligible: ShotPermission,
-    target: Target,
+    target: projectiles::EncounterContact,
 }
 
 struct Cut {
@@ -235,14 +229,6 @@ impl Inputs {
 
     pub(crate) fn advance(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
         let input = self.tape.at(cut)?;
-        let contact = |candidates: &[projectiles::MissileCandidate]| {
-            let work = input.work.as_ref()?;
-            let &shot = candidates.first()?;
-            match work.target {
-                Target::Enduring => enduring_contact(shot),
-                Target::Inactive => None,
-            }
-        };
         let turn = input.work.as_ref().map(|work| Turn {
             update: &work.update,
             release: match work.eligible {
@@ -250,7 +236,7 @@ impl Inputs {
                 ShotPermission::Held => projectiles::MissileRelease::Held,
             },
             world: &self.grid,
-            contact: &contact,
+            contact: work.target,
         });
         production
             .advance(
@@ -267,9 +253,9 @@ impl Inputs {
 fn work(prior: &FrameRecord, buttons: Buttons, content: &Content) -> Result<Work, Outcome> {
     let CannonReading { update, eligible } = cannon(prior, buttons, content)?;
     let target = if word(prior, 0x1b3d)? == 0xb786 {
-        Target::Enduring
+        projectiles::EncounterContact::Enduring { left_of: 84 }
     } else {
-        Target::Inactive
+        projectiles::EncounterContact::Inactive
     };
     Ok(Work {
         update,
@@ -412,12 +398,4 @@ fn cannon(
         ShotPermission::Held
     };
     Ok(CannonReading { update, eligible })
-}
-
-const fn enduring_contact(shot: projectiles::MissileCandidate) -> Option<projectiles::ShotSlot> {
-    if shot.whole_x.cast_signed() < 84 {
-        Some(shot.slot)
-    } else {
-        None
-    }
 }

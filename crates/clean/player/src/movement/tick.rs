@@ -25,7 +25,8 @@ impl ElevatorMotion {
     }
 }
 
-pub struct MovementFrame<'a> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MovementFrame {
     pub view_left: types::Px,
     pub getaway_slowdown: GetawaySlowdown,
     pub getaway_carry: Fixed,
@@ -38,25 +39,24 @@ pub struct MovementFrame<'a> {
     pub elevator: ElevatorMotion,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
-    pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::weapons::FiringDirection>,
 }
 
-pub struct MovementTurn<'a, W> {
-    pub(crate) frame: &'a MovementFrame<'a>,
-    pub(crate) body: &'a mut dyn FnMut(Pose) -> Radius,
+pub struct MovementTurn<'a, W, B> {
+    pub(crate) frame: &'a MovementFrame,
+    pub(crate) body: B,
     pub(crate) world: &'a W,
     pub(crate) rules: &'a MovementRules,
     pub(crate) reached: Vec<ReachedTouch>,
 }
 
-impl<W: World> MovementTurn<'_, W> {
+impl<'a, W: World, B: FnMut(Pose) -> Radius> MovementTurn<'a, W, B> {
     #[must_use]
-    pub const fn new<'a>(
-        frame: &'a MovementFrame<'a>,
-        body: &'a mut dyn FnMut(Pose) -> Radius,
+    pub const fn new(
+        frame: &'a MovementFrame,
+        body: B,
         world: &'a W,
         rules: &'a MovementRules,
-    ) -> MovementTurn<'a, W> {
+    ) -> Self {
         MovementTurn {
             frame,
             body,
@@ -67,7 +67,7 @@ impl<W: World> MovementTurn<'_, W> {
     }
 }
 
-impl<W> MovementTurn<'_, W> {
+impl<W, B: FnMut(Pose) -> Radius> MovementTurn<'_, W, B> {
     pub(crate) fn radius(&mut self, pose: Pose) -> Radius {
         (self.body)(pose)
     }

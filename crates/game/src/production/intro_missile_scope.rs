@@ -21,22 +21,12 @@ pub enum Presentation {
     Hidden,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Turn<'a> {
     pub update: &'a projectiles::UpdateInput,
     pub release: projectiles::MissileRelease,
     pub world: &'a QuietBeamWorld,
-    pub contact: &'a dyn Fn(&[projectiles::MissileCandidate]) -> Option<projectiles::ShotSlot>,
-}
-
-impl std::fmt::Debug for Turn<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Turn")
-            .field("update", self.update)
-            .field("release", &self.release)
-            .field("world", self.world)
-            .finish_non_exhaustive()
-    }
+    pub contact: projectiles::EncounterContact,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -131,7 +121,7 @@ fn fight_turn(
     let result = prepared
         .commit(weapons, &mut state.owners())
         .map_err(ProductionFault::Weapons)?;
-    let impact = (turn.contact)(&result.candidates);
+    let impact = turn.contact.slot(&result.candidates);
     if let Some(slot) = impact {
         intro_missiles::hit(weapons, slot, content)
             .map_err(|_| ProductionFault::Weapons(Fault::Applicability))?;
