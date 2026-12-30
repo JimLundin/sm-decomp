@@ -20,8 +20,9 @@ use oracle_record::FrameRecord;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, Palette};
 use scenes::intro::state::{
-    Baby, BabyScript, Caret, ClickTurn, ColourSet, FadingColour, FadingColours, FightVisibility,
-    Glow, Glows, IntroStage, IntroState, Pan, ScriptPlace, Shows, StageWait, TextPlace,
+    Baby, BabyScript, Caret, ClickTurn, ColourSet, EyesScript, FadingColour, FadingColours,
+    FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows,
+    StageWait, TextPlace,
 };
 use scenes::intro::{
     FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport, Language, PictureLayout,
@@ -1358,29 +1359,8 @@ impl Reading {
     }
 
     fn state_at(&mut self, wram: &[u8], stage: IntroStage) -> Result<IntroState, Outcome> {
-        if matches!(stage, IntroStage::ToPageFive | IntroStage::ToText) {
-            self.page_five = PageFive::Begun;
-        }
-        if matches!(
-            stage,
-            IntroStage::PageTwoPending | IntroStage::OutOfFight | IntroStage::PageTwoWaits
-        ) {
-            self.fight = Flashback::Returned;
-        }
-        let dissolve = word(
-            wram,
-            if (self.part == Part::Delivery && delivery::has_return_count(stage))
-                || matches!(
-                    stage,
-                    IntroStage::ToText | IntroStage::OutOfFight | IntroStage::PageTwoWaits
-                )
-                || stage == IntroStage::Text && self.fight == Flashback::Returned
-            {
-                TO_TEXT_COUNT
-            } else {
-                TO_SCENE_COUNT
-            },
-        )?;
+        self.enter_stage(stage);
+        let dissolve = word(wram, self.dissolve_register(stage))?;
         if matches!(self.part, Part::Flashback | Part::Delivery) {
             self.previous_flashback = Some(FlashbackCut {
                 stage,
@@ -1392,66 +1372,100 @@ impl Reading {
         } else {
             StageWait::ZERO
         };
-        let fade = if is_slow_fading(stage) {
-            u16::from(
-                SLOW_FADE_COUNT
-                    .read(wram)
-                    .map_err(|_| data_failure(None, SLOW_FADE_COUNT.name))?,
-            )
-        } else {
-            word(wram, FADE_COUNT)?
-        };
+        let fade = fade_count(wram, stage)?;
         Ok(IntroState {
             stage,
             wait,
             colours: colours(wram)?,
             dissolve,
-            pan: if self.part == Part::Delivery {
-                delivery::pan(wram)?
-            } else {
-                Pan::AT_REST
-            },
-            height: if self.part == Part::Flashback {
-                0
-            } else {
-                word(wram, HEIGHT)?.cast_signed()
-            },
-            fight: if self.part == Part::Flashback && word(wram, FIGHT_VISIBILITY)? != 0 {
-                FightVisibility::InFront
-            } else {
-                FightVisibility::Hidden
-            },
+            pan: self.pan(wram)?,
+            height: self.height(wram)?,
+            fight: self.fight_visibility(wram)?,
             baby: match self.part {
                 Part::Flashback => None,
                 Part::Delivery => delivery::baby(self, wram, stage)?,
                 Part::Opening | Part::LastPages => self.baby(wram)?,
             },
-            page: script(
-                wram,
-                ScriptRegisters {
-                    list: PAGE_LIST,
-                    timer: PAGE_TIMER,
-                },
-                &self.places.pages,
-            )?,
-            eyes: script(
-                wram,
-                ScriptRegisters {
-                    list: EYES_LIST,
-                    timer: EYES_TIMER,
-                },
-                &self.places.eyes,
-            )?,
+            page: self.page(wram)?,
+            eyes: self.eyes(wram)?,
             caret: self.caret(wram)?,
             glows: glows(wram)?,
-            click: if word(wram, CLICK_TURN)? == 0 {
-                ClickTurn::Off
-            } else {
-                ClickTurn::On
-            },
+            click: click_turn(wram)?,
             brightness: brightness_of(wram)?,
             fade: FadeCount::new(fade).ok_or_else(|| data_failure(None, "played intro fade"))?,
         })
+    }
+
+    const fn enter_stage(&mut self, stage: IntroStage) {
+        if matches!(stage, IntroStage::ToPageFive | IntroStage::ToText) {
+            self.page_five = PageFive::Begun;
+        }
+        if matches!(
+            stage,
+            IntroStage::PageTwoPending | IntroStage::OutOfFight | IntroStage::PageTwoWaits
+        ) {
+            self.fight = Flashback::Returned;
+        }
+    }
+
+    fn dissolve_register(&self, stage: IntroStage) -> WramWord {
+        if (self.part == Part::Delivery && delivery::has_return_count(stage))
+            || matches!(
+                stage,
+                IntroStage::ToText | IntroStage::OutOfFight | IntroStage::PageTwoWaits
+            )
+            || stage == IntroStage::Text && self.fight == Flashback::Returned
+        {
+            TO_TEXT_COUNT
+        } else {
+            TO_SCENE_COUNT
+        }
+    }
+
+    fn pan(&self, wram: &[u8]) -> Result<Pan, Outcome> {
+        if self.part == Part::Delivery {
+            delivery::pan(wram)
+        } else {
+            Ok(Pan::AT_REST)
+        }
+    }
+
+    fn height(&self, wram: &[u8]) -> Result<i16, Outcome> {
+        if self.part == Part::Flashback {
+            Ok(0)
+        } else {
+            Ok(word(wram, HEIGHT)?.cast_signed())
+        }
+    }
+
+    fn fight_visibility(&self, wram: &[u8]) -> Result<FightVisibility, Outcome> {
+        if self.part == Part::Flashback && word(wram, FIGHT_VISIBILITY)? != 0 {
+            Ok(FightVisibility::InFront)
+        } else {
+            Ok(FightVisibility::Hidden)
+        }
+    }
+
+    fn page(&self, wram: &[u8]) -> Result<Option<ScriptPlace<PageScript>>, Outcome> {
+        script(
+            wram,
+            ScriptRegisters {
+                list: PAGE_LIST,
+                timer: PAGE_TIMER,
+            },
+            &self.places.pages,
+        )
+    }
+
+    fn eyes(&self, wram: &[u8]) -> Result<Option<ScriptPlace<EyesScript>>, Outcome> {
+        script(
+            wram,
+            ScriptRegisters {
+                list: EYES_LIST,
+                timer: EYES_TIMER,
+            },
+            &self.places.eyes,
+        )
     }
 
     fn baby(&self, wram: &[u8]) -> Result<Option<Baby>, Outcome> {
@@ -1514,6 +1528,26 @@ fn hold(wram: &[u8], timer: WramWord) -> Result<Frames, Outcome> {
 struct ScriptRegisters {
     list: WramWord,
     timer: WramWord,
+}
+
+fn fade_count(wram: &[u8], stage: IntroStage) -> Result<u16, Outcome> {
+    if is_slow_fading(stage) {
+        Ok(u16::from(
+            SLOW_FADE_COUNT
+                .read(wram)
+                .map_err(|_| data_failure(None, SLOW_FADE_COUNT.name))?,
+        ))
+    } else {
+        word(wram, FADE_COUNT)
+    }
+}
+
+fn click_turn(wram: &[u8]) -> Result<ClickTurn, Outcome> {
+    if word(wram, CLICK_TURN)? == 0 {
+        Ok(ClickTurn::Off)
+    } else {
+        Ok(ClickTurn::On)
+    }
 }
 
 fn script<S: Copy>(
