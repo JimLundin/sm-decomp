@@ -187,12 +187,11 @@ impl State {
     #[must_use]
     pub const fn entrance(&self) -> Entrance {
         match self {
-            Self::Begun(begun)
-                if matches!(begun.load.selection.entrance, RoomEntrance::LandingSite) =>
-            {
-                Entrance::LandingSite
-            }
-            Self::Pending(_) | Self::Begun(_) => Entrance::Carried,
+            Self::Begun(begun) => match begun.load.selection.entrance {
+                RoomEntrance::LandingSite => Entrance::LandingSite,
+                RoomEntrance::CeresShaft => Entrance::Carried,
+            },
+            Self::Pending(_) => Entrance::Carried,
         }
     }
 
