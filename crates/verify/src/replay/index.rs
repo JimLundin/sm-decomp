@@ -389,10 +389,9 @@ pub struct Case<Input = Borrowed> {
     pub checkpoints: Checkpoints,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Checkpoints {
-    #[default]
     Omitted,
     Required,
 }

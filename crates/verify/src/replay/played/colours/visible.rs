@@ -3,9 +3,8 @@ use crate::replay::{data_failure, result::Outcome, sprites};
 use game::state::video::{Layer, OAM_SPRITES, Registers};
 use oracle_record::FrameRecord;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(in crate::replay::played) enum Sample {
-    #[default]
     Unused,
     Fetched,
 }
