@@ -213,15 +213,15 @@ pub fn step_getaway(
     let world = super::ceres_doors::WithDoors::new(geometry.room(), blocking);
     let her = state
         .frame(
-            (
-                &PlayerFrame {
+            player::PlayerFrameTurn {
+                inputs: &PlayerFrame {
                     view_left: getaway.view_left,
                     getaway_slowdown: getaway.slowdown,
                     getaway_carry: getaway.carry,
                     ..frame_inputs(inputs, None, getaway.energy)
                 },
-                player::appearance::BoostSound::Observed(getaway.waiting),
-            ),
+                sound: player::appearance::BoostSound::Observed(getaway.waiting),
+            },
             &world.movement(),
             content,
         )

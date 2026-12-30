@@ -330,9 +330,9 @@ pub(crate) fn actual(
         rotation_of(shaft)?,
         actors
             .mounted_vents()
-            .map(|(slot, vent)| MountedOffset {
-                slot: u16::from(slot.ordinal()),
-                offset: vent.offset.0,
+            .map(|vent| MountedOffset {
+                slot: u16::from(vent.slot.ordinal()),
+                offset: vent.occupant.offset.into(),
             })
             .collect(),
         events(shaft, outputs),
@@ -411,9 +411,9 @@ pub(super) fn clocks(actors: &StationActors) -> Vec<SlotClock> {
             clock: head.clock,
         })
         .into_iter()
-        .chain(actors.mounted_vents().map(|(slot, vent)| SlotClock {
-            slot: slot.index(),
-            clock: vent.clock,
+        .chain(actors.mounted_vents().map(|vent| SlotClock {
+            slot: vent.slot.index(),
+            clock: vent.occupant.clock,
         }))
         .collect()
 }
@@ -532,20 +532,24 @@ fn check_mounted(
     let mounted: Vec<actors::vent::Vent> = placing
         .actors
         .mounted_vents()
-        .map(|(_, vent)| vent.vent)
+        .map(|mounted| mounted.occupant.vent)
         .collect();
     let anchor = placing.actors.overlay().map(|head| head.anchor);
     assert_eq!(
         placing
             .actors
             .mounted_vents()
-            .map(|(slot, _)| u16::from(slot.ordinal()))
+            .map(|vent| u16::from(vent.slot.ordinal()))
             .collect::<Vec<u16>>(),
         native_slots
     );
     assert_eq!(mounted, vents);
-    for (&slot, vent) in native_slots.iter().zip(&mounted) {
-        check_mount_tag(installed, slot, vent)?;
+    for placed in placing.actors.mounted_vents() {
+        check_mount_tag(
+            installed,
+            u16::from(placed.slot.ordinal()),
+            &placed.occupant.vent,
+        )?;
     }
     assert_eq!(
         anchor,

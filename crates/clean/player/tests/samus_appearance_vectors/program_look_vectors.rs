@@ -204,8 +204,9 @@ impl ProgramLookVector {
             .cut
             .iter()
             .flat_map(Cut::selected_clips)
+            .map(|clip| (clip.name, clip.figure))
             .collect::<BTreeMap<&str, Figure>>();
-        for (name, figure) in self.cut.iter().flat_map(Cut::selected_clips) {
+        for SelectedClip { name, figure } in self.cut.iter().flat_map(Cut::selected_clips) {
             assert_eq!(
                 figures.get(name),
                 Some(&figure),
@@ -394,8 +395,13 @@ fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels, name: &str)
     }
 }
 
+struct SelectedClip<'cut> {
+    name: &'cut str,
+    figure: Figure,
+}
+
 impl Cut {
-    fn selected_clips(&self) -> [(&str, Figure); 2] {
+    fn selected_clips(&self) -> [SelectedClip<'_>; 2] {
         let given = inputs(&self.inputs);
         let first = self
             .inputs
@@ -403,7 +409,16 @@ impl Cut {
             .as_deref()
             .expect("expected the starting figure's clip");
         let next = self.inputs.clip_after.as_deref().unwrap_or(first);
-        [(first, given.figure), (next, given.figure_after)]
+        [
+            SelectedClip {
+                name: first,
+                figure: given.figure,
+            },
+            SelectedClip {
+                name: next,
+                figure: given.figure_after,
+            },
+        ]
     }
 
     fn art(&self) -> [&Art; 2] {
@@ -457,8 +472,7 @@ impl MountedLooks {
             layer_origin: at,
             rotating: None,
         };
-        let [base, alternate] = expected;
-        for (content, expected_art) in [(&self.base, base), (&self.alternate, alternate)] {
+        for (content, expected_art) in [&self.base, &self.alternate].into_iter().zip(expected) {
             let body = self.body_name(&drawing, content);
             let tiles = self.tiles_name(look, content);
             assert_eq!(

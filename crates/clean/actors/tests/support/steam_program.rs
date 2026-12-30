@@ -450,7 +450,7 @@ impl Room {
         assert_ne!(
             self.actors
                 .mounted_vents()
-                .find(|&(slot, _)| slot == self.at),
+                .find(|vent| vent.slot == self.at),
             None
         );
         let place = point(replacement.anchor);
@@ -660,8 +660,8 @@ impl Room {
         pictures
             .vents
             .into_iter()
-            .find(|&(at, _)| at == self.at)
-            .map(|(_, request)| request)
+            .find(|picture| picture.slot == self.at)
+            .map(|picture| picture.request)
     }
 }
 

@@ -33,7 +33,11 @@ impl<W: World, P: HerPoses, A: AppearanceContent> PlayerTurn for Player<'_, W, P
         inputs: &PlayerFrame,
         sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
-        self.state.frame((inputs, sound), self.world, self.content)
+        self.state.frame(
+            player::PlayerFrameTurn { inputs, sound },
+            self.world,
+            self.content,
+        )
     }
 }
 

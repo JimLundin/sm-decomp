@@ -17,7 +17,7 @@ mod state;
 pub use crate::block_program::{
     Becomes, Blocks, Direction, Family, OwnStep, PatternCell, PatternLine, Reaction, Script,
 };
-pub use cells::RoomCells;
+pub use cells::{PlacedCell, RoomCells};
 pub use content::{
     DoorExit, DoorExits, DoorLeads, DuplicateDoor, MissingShape, PackedSlope, PackedSlopes,
     RoomContent, SlopeRefusal, SlopeShape, SlopeShapes, SurfaceDepth,

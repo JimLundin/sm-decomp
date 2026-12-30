@@ -140,7 +140,7 @@ impl EffectSlots {
     pub fn admitted_by(&self, clips: &EffectClips) -> bool {
         self.0
             .occupied()
-            .all(|(_, effect)| clips[effect.burst.kind].can_admit(effect.cursor))
+            .all(|occupied| clips[occupied.occupant.burst.kind].can_admit(occupied.occupant.cursor))
     }
 
     pub fn accept(&mut self, bursts: &[Burst]) {
@@ -171,7 +171,7 @@ impl EffectSlots {
         self.0
             .occupied()
             .rev()
-            .filter_map(|(at, effect)| effect.picture(at, seen, clips))
+            .filter_map(|occupied| occupied.occupant.picture(occupied.slot, seen, clips))
             .filter(|request| request.origin.is_in_picture())
             .collect()
     }

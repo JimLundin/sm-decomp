@@ -402,7 +402,10 @@ impl LookRun {
         let frame = input(&prior.wram, content).unwrap();
         let turn = FrameInput {
             borrowed: Borrowed {
-                appearance: Some((&frame, sounds_waiting(&prior.wram).unwrap())),
+                appearance: Some(game::production::ObservedAppearance {
+                    frame: &frame,
+                    waiting: sounds_waiting(&prior.wram).unwrap(),
+                }),
                 ..Borrowed::default()
             },
         };

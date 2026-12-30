@@ -57,7 +57,10 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
         &bank,
         before,
         &outputs.offers().collect::<Vec<EffectOffer>>(),
-        (&expected_after, &reports),
+        StagedAfter {
+            after: &expected_after,
+            reports: &reports,
+        },
     );
 }
 
@@ -268,7 +271,15 @@ fn boost(
         laps_per_stage: EnumMap::from_fn(|stage| stage_laps(stage_timing(stage).laps)),
         ..AppearanceRules::VANILLA
     };
-    update(before, (&frame, sound), &content, &rules)
+    update(
+        before,
+        player::appearance::AppearanceTurn {
+            frame: &frame,
+            sound,
+        },
+        &content,
+        &rules,
+    )
 }
 
 fn boosting_frame() -> player::appearance::AppearanceFrame {
@@ -427,11 +438,16 @@ fn sound_state(
     }
 }
 
+struct StagedAfter<'staged> {
+    after: &'staged SenderCheckpoint,
+    reports: &'staged [EffectOfferResult],
+}
+
 fn check_staged(
     bank: &EffectBank,
     before: SenderCheckpoint,
     offers: &[EffectOffer],
-    (after, reports): (&SenderCheckpoint, &[EffectOfferResult]),
+    StagedAfter { after, reports }: StagedAfter<'_>,
 ) {
     let groups = EnumMap::from_fn(group_state);
     let content = Content {

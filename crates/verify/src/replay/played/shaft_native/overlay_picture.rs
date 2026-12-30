@@ -250,14 +250,21 @@ impl Occupant {
     }
 }
 
+pub(in crate::replay::played) struct PlayedOverlay<'played> {
+    pub(in crate::replay::played) station: &'played station::State,
+    pub(in crate::replay::played) program: &'played OverlayProgram,
+    pub(in crate::replay::played) report: &'played station::Report,
+    pub(in crate::replay::played) stage: scenes::arrival::state::ArrivalStage,
+}
+
 pub(in crate::replay::played) fn compare(
     frame: &super::Frame<'_>,
-    (station, program, report, stage): (
-        &station::State,
-        &OverlayProgram,
-        &station::Report,
-        scenes::arrival::state::ArrivalStage,
-    ),
+    PlayedOverlay {
+        station,
+        program,
+        report,
+        stage,
+    }: PlayedOverlay<'_>,
     lanes: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let current = &frame.current.wram;

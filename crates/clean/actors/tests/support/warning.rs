@@ -499,9 +499,14 @@ fn record_colours(
     }
 }
 
+struct WarningWords<'content> {
+    heading: &'content [PositionedGlyph],
+    subtitle: &'content [PositionedGlyph],
+}
+
 fn record_words(
     effects: &WarningEffects<'_, Art>,
-    words: (&[PositionedGlyph], &[PositionedGlyph]),
+    words: &WarningWords<'_>,
     glyph_names: &[String],
     row: &mut WarningEffectsRow,
 ) {
@@ -510,7 +515,7 @@ fn record_words(
         match write.palette {
             WarningPalette::HeadingText => {
                 assert_eq!(write.palette.number(), 6);
-                assert_eq!(write.cells, words.0);
+                assert_eq!(write.cells, words.heading);
                 assert_eq!(
                     row.heading.replace(TextWrite::Written),
                     None,
@@ -519,7 +524,7 @@ fn record_words(
             }
             WarningPalette::Japanese => {
                 assert_eq!(write.palette.number(), 7);
-                assert_eq!(write.cells, words.1);
+                assert_eq!(write.cells, words.subtitle);
                 assert_eq!(
                     row.subtitle.replace(TextWrite::Written),
                     None,
@@ -609,7 +614,10 @@ fn effects_row(
     let mut labels = colour_labels(effects, content);
     record_words(
         effects,
-        (content.heading, subtitle),
+        &WarningWords {
+            heading: content.heading,
+            subtitle,
+        },
         glyph_names,
         &mut labels,
     );

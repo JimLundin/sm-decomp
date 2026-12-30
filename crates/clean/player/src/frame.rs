@@ -50,6 +50,11 @@ impl<P, A> Clone for PlayerContent<'_, P, A> {
 
 impl<P, A> Copy for PlayerContent<'_, P, A> {}
 
+pub struct PlayerFrameTurn<'turn> {
+    pub inputs: &'turn PlayerFrame,
+    pub sound: BoostSound<'turn>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerFrame {
     pub held: Buttons,
@@ -187,7 +192,7 @@ impl State {
 
     pub fn frame<W: World, P: HerPoses, A: AppearanceContent>(
         &self,
-        (inputs, sound): (&PlayerFrame, BoostSound<'_>),
+        PlayerFrameTurn { inputs, sound }: PlayerFrameTurn<'_>,
         world: &W,
         content: PlayerContent<'_, P, A>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
@@ -201,16 +206,14 @@ impl State {
             pose: samus.pose,
             sprite: outcome.sprite,
         };
-        let frame = AppearanceFrame {
-            item_controls: inputs.item_controls,
-            ..AppearanceFrame::of_play(
-                appearance_inputs(start, after, &outcome, inputs),
-                Some(inputs.hurt),
-            )
-        };
+        let frame =
+            played_appearance_frame(appearance_inputs(start, after, &outcome, inputs), inputs);
         let shown = crate::appearance::update(
             self.appearance,
-            (&frame, sound),
+            crate::appearance::AppearanceTurn {
+                frame: &frame,
+                sound,
+            },
             content.appearance,
             content.appearance_rules,
         )?;
@@ -377,5 +380,12 @@ impl PlayerReport {
             return self.samus.position;
         };
         outcome.position_after_moves
+    }
+}
+
+fn played_appearance_frame(observed: Inputs, inputs: &PlayerFrame) -> AppearanceFrame {
+    AppearanceFrame {
+        item_controls: inputs.item_controls,
+        ..AppearanceFrame::of_play(observed, Some(inputs.hurt))
     }
 }

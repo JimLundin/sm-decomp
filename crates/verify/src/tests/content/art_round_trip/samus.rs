@@ -182,7 +182,10 @@ pub(super) fn compare(
         check,
         rom,
         content,
-        (&places.samus_standing_sources, &observed_spans),
+        StandingSpans {
+            sources: &places.samus_standing_sources,
+            observed_spans: &observed_spans,
+        },
     );
     palettes(check, rom, content);
 }
@@ -269,11 +272,19 @@ fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
     )
 }
 
+struct StandingSpans<'spans> {
+    sources: &'spans StandingStripSources,
+    observed_spans: &'spans BTreeSet<Span>,
+}
+
 fn standing(
     check: &mut Check,
     rom: Lorom<'_>,
     content: &Content,
-    (sources, observed_spans): (&StandingStripSources, &BTreeSet<Span>),
+    StandingSpans {
+        sources,
+        observed_spans,
+    }: StandingSpans<'_>,
 ) {
     let uploads = &content.standing_samus.uploads;
     assert_eq!(uploads.len(), sources.len());

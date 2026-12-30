@@ -295,10 +295,12 @@ impl DoorCase {
 
     fn observe(
         &self,
-        (rooms, program): (&Rooms, &actors::door::DoorProgram),
+        passage_case: PassageCase<'_>,
         live: &passage::Room,
-        expected: &Transition,
     ) -> Vec<rooms::doors::Exports> {
+        let PassageCase {
+            rooms, expected, ..
+        } = passage_case;
         let approach = self
             .approaches
             .iter()
@@ -350,7 +352,7 @@ impl DoorCase {
             doorway: Some(arrival),
             ..inputs
         };
-        self.follow((rooms, program, expected), start, |cut| {
+        self.follow(passage_case, start, |cut| {
             cut.doors()
                 .clone()
                 .step(cut.scene.clone(), &passage, &rules)
@@ -375,7 +377,11 @@ impl DoorCase {
 
     fn follow(
         &self,
-        (rooms, program, expected): (&Rooms, &actors::door::DoorProgram, &Transition),
+        PassageCase {
+            rooms,
+            program,
+            expected,
+        }: PassageCase<'_>,
         start: rooms::doors::Exports,
         step: impl Fn(&rooms::doors::Exports) -> rooms::doors::Exports,
     ) -> Vec<rooms::doors::Exports> {
@@ -408,6 +414,13 @@ impl DoorCase {
         );
         walked.into_iter().chain([cut, next]).collect()
     }
+}
+
+#[derive(Clone, Copy)]
+struct PassageCase<'case> {
+    rooms: &'case Rooms,
+    program: &'case actors::door::DoorProgram,
+    expected: &'case Transition,
 }
 
 fn check_spawn(scene: &rooms::doors::Scene, expected: &Transition) {
@@ -611,6 +624,18 @@ impl Progress {
         Self { checkpoint, ..self }
     }
 
+    const fn passage<'case>(
+        &'case self,
+        program: &'case actors::door::DoorProgram,
+        expected: &'case Transition,
+    ) -> PassageCase<'case> {
+        PassageCase {
+            rooms: &self.rooms,
+            program,
+            expected,
+        }
+    }
+
     fn restored(self, program: &actors::door::DoorProgram, stage: &Stage) -> Self {
         match stage.restore {
             Some(_) => {
@@ -642,7 +667,7 @@ impl Progress {
         let cuts: Vec<Vec<rooms::doors::Exports>> = stage
             .transition
             .iter()
-            .map(|expected| case.observe((&self.rooms, program), &self.live, expected))
+            .map(|expected| case.observe(self.passage(program, expected), &self.live))
             .collect();
         if stage.restore.is_some() {
             assert_eq!(self.saved_cuts.as_ref(), Some(&cuts));

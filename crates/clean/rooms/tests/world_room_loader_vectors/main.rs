@@ -2076,8 +2076,8 @@ fn placements_now(outcome: &Outcome) -> Vec<PlacedAt> {
     let stand_ins = blocks
         .cells
         .iter_cells()
-        .filter(|(_, placed)| matches!(placed.mark, Mark::Reach(_)))
-        .map(|(at, _)| PlacedAt::StandIn(at));
+        .filter(|placed| matches!(placed.cell.mark, Mark::Reach(_)))
+        .map(|placed| PlacedAt::StandIn(placed.at));
     scrolls.chain(stand_ins).collect()
 }
 
@@ -2085,8 +2085,8 @@ fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
     let blocks = &outcome.owners.blocks.cells;
     blocks
         .iter_cells()
-        .filter(|(_, placed)| placed.kind == CellKind::Solid)
-        .map(|(at, _)| [at.x, at.y])
+        .filter(|placed| placed.cell.kind == CellKind::Solid)
+        .map(|placed| [placed.at.x, placed.at.y])
         .collect()
 }
 

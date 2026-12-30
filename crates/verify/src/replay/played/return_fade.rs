@@ -254,8 +254,7 @@ fn compare_colours(
     timing: CutTiming,
 ) -> Result<(), Outcome> {
     let shown = visible::shown(current)?;
-    let visible =
-        |colours: &render::Palette| visible::rgb(&shown, &colours.0.map(render::Colour::bits));
+    let visible = |colours: &render::Palette| visible::rgb(&shown, &colours.bits());
     if super::shaft_native::word(current, 0x099c)? == 0xe2db {
         (if visible(&palette.target) == visible::rgb(&shown, &native_colours(current, 0xc200)?) {
             Ok(())

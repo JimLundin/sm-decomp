@@ -15,7 +15,7 @@ use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
 use crate::shaft::overlay::{OverlayProgram, OverlayTurn, ShaftOverlay};
 use crate::shaft::rotation::ShaftRotation;
-use crate::slots::{self, Placement, Slot, Slots, TurnOrder, Turned};
+use crate::slots::{self, Occupied, Placement, Slot, Slots, TurnOrder, Turned};
 use crate::vent::program::VentPrograms;
 use crate::vent::{MountedVent, Vent, VentTurn};
 use crate::warning::state::WarningState;
@@ -598,7 +598,7 @@ impl StationActors {
         Slots::<StationActor, STATION_SLOTS>::slot(ordinal)
     }
 
-    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &StationActor)> {
+    pub fn occupied(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, StationActor>> {
         self.slots.occupied()
     }
 
@@ -714,10 +714,11 @@ impl StationActors {
     }
 
     pub fn room_actors(&self) -> impl DoubleEndedIterator<Item = &RoomActor> {
-        self.occupied().filter_map(|(_, actor)| match actor {
-            StationActor::Room(room) => Some(room),
-            StationActor::Head(_) => None,
-        })
+        self.occupied()
+            .filter_map(|occupied| match occupied.occupant {
+                StationActor::Room(room) => Some(room),
+                StationActor::Head(_) => None,
+            })
     }
 
     pub fn doors(&self) -> impl DoubleEndedIterator<Item = &CeresDoor> {
@@ -734,13 +735,16 @@ impl StationActors {
         })
     }
 
-    pub fn mounted_vents(&self) -> impl DoubleEndedIterator<Item = (Slot, &MountedVent)> {
-        self.occupied().filter_map(|(at, actor)| match actor {
-            StationActor::Room(RoomActor::MountedVent(vent)) => Some((at, vent)),
-            StationActor::Head(_) | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => {
-                None
-            }
-        })
+    pub fn mounted_vents(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, MountedVent>> {
+        self.occupied()
+            .filter_map(|Occupied { slot, occupant }| match occupant {
+                StationActor::Room(RoomActor::MountedVent(vent)) => Some(Occupied {
+                    slot,
+                    occupant: vent,
+                }),
+                StationActor::Head(_)
+                | StationActor::Room(RoomActor::Door(_) | RoomActor::Vent(_)) => None,
+            })
     }
 
     #[must_use]

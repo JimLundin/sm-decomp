@@ -63,7 +63,7 @@ responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
 before = "let updated = player::appearance::update(*state, observed, content, rules)"
 after = '''let first = player::appearance::update(*state, observed, content, rules)?;
-    let updated = player::appearance::update(first.after, (frame, BoostSound::Observed(waiting)), content, rules)'''
+    let updated = player::appearance::update(first.after, player::appearance::AppearanceTurn { frame, sound: BoostSound::Observed(waiting) }, content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
@@ -1628,7 +1628,7 @@ before = "        let frame = &population.station;"
 after = '''        let mut population = population;
         if population.station.goal.is_some() {
             let keep = population.actors.occupied().count() - 2;
-            let prior = population.actors.occupied().take(keep).map(|(_, actor)| actor.clone()).collect();
+            let prior = population.actors.occupied().take(keep).map(|occupied| occupied.occupant.clone()).collect();
             population.actors.replace(prior).unwrap();
         }
         let frame = &population.station;'''
@@ -2593,10 +2593,10 @@ responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
 before = "        let frame = &population.station;"
 after = '''        let mut population = population;
-        for (slot, before) in station.actors.mounted_vents() {
-            if let Some(vent) = population.actors.mounted_vent_mut(slot)
-                && vent.clock != before.clock {
-                vent.clock = before.clock;
+        for before in station.actors.mounted_vents() {
+            if let Some(vent) = population.actors.mounted_vent_mut(before.slot)
+                && vent.clock != before.occupant.clock {
+                vent.clock = before.occupant.clock;
                 break;
             }
         }
@@ -2628,9 +2628,9 @@ responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
 before = "            self.actors = placed.actors;"
 after = """            self.actors = placed.actors;
-            let first = self.actors.mounted_vents().next().map(|(at, _)| at);
+            let first = self.actors.mounted_vents().next().map(|vent| vent.slot);
             if let Some(slot) = first {
-                let mut shifted: Vec<_> = self.actors.occupied().map(|(_, actor)| actor.clone()).collect();
+                let mut shifted: Vec<_> = self.actors.occupied().map(|occupied| occupied.occupant.clone()).collect();
                 shifted[slot.index()..].rotate_right(1);
                 self.actors.replace(shifted).unwrap();
             }"""
@@ -2675,13 +2675,8 @@ name = "shaft-mounted-first-draw-omitted"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/shaft/composition.rs"
-before = '''                    .vents
-                    .into_iter()
-                    .map(|(slot, request)| vent_draw(slot, request)),'''
-after = '''                    .vents
-                    .into_iter()
-                    .skip(1)
-                    .map(|(slot, request)| vent_draw(slot, request)),'''
+before = ".chain(actors.vents.into_iter().map(vent_draw));"
+after = ".chain(actors.vents.into_iter().skip(1).map(vent_draw));"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

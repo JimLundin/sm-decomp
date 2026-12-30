@@ -290,6 +290,12 @@ impl VentDrawOffset {
     pub const ZERO: Self = Self(Pair { x: 0, y: 0 });
 }
 
+impl From<VentDrawOffset> for Pair<i32> {
+    fn from(VentDrawOffset(offset): VentDrawOffset) -> Self {
+        offset
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MountedVent {
     pub clock: ActorClock,

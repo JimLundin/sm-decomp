@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use super::{PictureScope, Selection, check_hall_publication, picture};
-use crate::replay::played::room;
 use crate::replay::played::rows::RowLocation;
+use crate::replay::played::{Room, room};
 use crate::replay::{
     data_failure,
     played::{Run, rows::Turn, seed_controller, tests},
@@ -11,7 +11,17 @@ use crate::replay::{
 use game::production::{Production, RoomCut, RoomOutput, SceneFrame, SceneOutputs, played};
 use game::state::video::Scroll;
 use rooms::doors::Doors;
-use session::progress::Progress;
+
+pub(in crate::replay::played) struct PairedFrame<'frame> {
+    pub(in crate::replay::played) frame: played::Frame<'frame>,
+    pub(in crate::replay::played) language: types::options::Language,
+}
+
+pub(in crate::replay::played) struct LeftTurn<'room> {
+    pub(in crate::replay::played) room: Room<'room>,
+    pub(in crate::replay::played) output: &'room played::Outputs,
+    pub(in crate::replay::played) blackout: Option<game::production::blackout::ReadyForBlank>,
+}
 
 #[derive(Clone)]
 pub(in crate::replay::played) struct Witness {
@@ -195,15 +205,18 @@ impl Witness {
     pub(in crate::replay::played) fn advance(
         &mut self,
         cut: u64,
-        (frame, language): (played::Frame<'_>, types::options::Language),
-        (left, left_video, left_clock, progress, output, expected_blackout): (
-            &played::State,
-            &played::room_video::RoomVideo,
-            played::frame::State,
-            &Progress,
-            &played::Outputs,
-            Option<game::production::blackout::ReadyForBlank>,
-        ),
+        PairedFrame { frame, language }: PairedFrame<'_>,
+        LeftTurn {
+            room:
+                Room {
+                    state: left,
+                    video: left_video,
+                    clock: left_clock,
+                    progress,
+                },
+            output,
+            blackout: expected_blackout,
+        }: LeftTurn<'_>,
     ) -> Result<(), Outcome> {
         let prior = room(&self.right)?;
         let route =

@@ -664,10 +664,10 @@ fn try_update(
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {
     update(
         state,
-        (
+        player::appearance::AppearanceTurn {
             frame,
-            player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
-        ),
+            sound: player::appearance::BoostSound::Observed(SoundsWaiting::NONE),
+        },
         content,
         &AppearanceRules::VANILLA,
     )
@@ -687,10 +687,10 @@ fn play_observing(
 ) -> AppearanceUpdate {
     let AppearanceUpdate { after, outputs } = update(
         kept(start.state),
-        (
+        player::appearance::AppearanceTurn {
             frame,
-            player::appearance::BoostSound::Observed(start.waiting),
-        ),
+            sound: player::appearance::BoostSound::Observed(start.waiting),
+        },
         content,
         rules,
     )

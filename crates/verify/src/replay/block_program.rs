@@ -132,7 +132,7 @@ fn native_block_import_runs_to_retirement() {
             &stock,
             turn,
         );
-        let place = state.places.0.last().expect("the last place");
+        let place = state.places.iter().next_back().expect("the last place");
         assert_place(place, turn, &shows);
         assert_sounds(&report, turn);
     }

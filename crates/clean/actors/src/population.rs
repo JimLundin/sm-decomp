@@ -27,7 +27,7 @@ use crate::population::roster::{
 use crate::population::rules::Rules;
 use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
 use crate::shaft::lights::{Lights, LightsInputs};
-use crate::shaft::overlay::{OverlayProgram, OverlayTurn, turn_shaft_overlay};
+use crate::shaft::overlay::{OverlayModel, OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
 use crate::vent::{VentContent, VentSetup, VentSight, VentTurn};
 use crate::warning::state::WarningState;
@@ -219,7 +219,10 @@ fn head_turn(at: Slot, head: &mut HeadActor, inputs: &TurnInputs<'_>) -> Option<
                 overlay,
                 inputs.lights?,
                 || inputs.drawn,
-                (inputs.overlay_program, &inputs.rules),
+                OverlayModel {
+                    program: inputs.overlay_program,
+                    rules: &inputs.rules,
+                },
             );
             overlay_turn(at, out, inputs.drawn)
         }

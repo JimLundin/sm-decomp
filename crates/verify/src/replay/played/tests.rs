@@ -1472,10 +1472,10 @@ fn spin_cues(
     let turn_frame = player::appearance::AppearanceFrame::of_play(observed, Some(sample.hurt));
     let updated = player::appearance::update(
         change.before.appearance,
-        (
-            &turn_frame,
-            player::appearance::BoostSound::Observed(change.waiting),
-        ),
+        player::appearance::AppearanceTurn {
+            frame: &turn_frame,
+            sound: player::appearance::BoostSound::Observed(change.waiting),
+        },
         &run.played.content().appearance,
         &run.played.rules().appearance,
     )

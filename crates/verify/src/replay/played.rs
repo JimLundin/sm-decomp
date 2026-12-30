@@ -1601,15 +1601,15 @@ impl Run {
         if let Some(pair) = &mut self.paired_gameplay {
             pair.advance(
                 turn.cut,
-                (frame, self.language),
-                (
-                    live.state,
-                    live.video,
-                    live.clock,
-                    live.progress,
-                    &result.room,
-                    result.blackout,
-                ),
+                shaft_native::indexed::paired::PairedFrame {
+                    frame,
+                    language: self.language,
+                },
+                shaft_native::indexed::paired::LeftTurn {
+                    room: live,
+                    output: &result.room,
+                    blackout: result.blackout,
+                },
             )?;
         }
         Ok(())
@@ -1853,20 +1853,23 @@ impl Run {
         self.opening_fields(outputs, frame, fields)?;
         shaft_native::overlay_picture::compare(
             frame,
-            (
-                &live.state.station,
-                &self.played.content().overlay_program,
-                &outputs.station,
-                live.state.arrival.arrival.stage,
-            ),
+            shaft_native::overlay_picture::PlayedOverlay {
+                station: &live.state.station,
+                program: &self.played.content().overlay_program,
+                report: &outputs.station,
+                stage: live.state.arrival.arrival.stage,
+            },
             fields,
         )?;
         room_video::compare(live.video, &live.state.station, frame, fields)?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
                 frame.current,
-                (scene.scene(), live.clock),
-                &live.video.video,
+                super::blackout::observe::LiveBlackout {
+                    scene: scene.scene(),
+                    clock: live.clock,
+                    video: &live.video.video,
+                },
                 fields,
             )?;
         }

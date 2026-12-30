@@ -395,32 +395,40 @@ pub(crate) fn drawn_piece(piece: &SpritePlacedPiece, names: &[&str]) -> DrawnPie
     }
 }
 
-fn drawn_rows(
-    requests: &[SpriteDrawRequest],
-    (start, writes): (usize, &[SpritePlacedPiece]),
-    art: &RidleyArt,
-    names: &[&str],
-) -> Vec<DrawRow> {
-    let figures = figure_names();
-    requests
-        .iter()
-        .enumerate()
-        .map(|(index, request)| {
-            let figure = figures
-                .iter()
-                .find(|entry| art.figure(entry.figure) == &request.figure)
-                .unwrap();
-            DrawRow {
-                figure: figure.name.clone(),
-                placing: request.placing,
-                pieces: writes
+struct RequestWrites<'frame> {
+    first: usize,
+    writes: &'frame [SpritePlacedPiece],
+}
+
+impl<'frame> RequestWrites<'frame> {
+    const fn from(first: usize, writes: &'frame [SpritePlacedPiece]) -> Self {
+        Self { first, writes }
+    }
+
+    fn rows(self, requests: &[SpriteDrawRequest], art: &RidleyArt, names: &[&str]) -> Vec<DrawRow> {
+        let Self { first, writes } = self;
+        let figures = figure_names();
+        requests
+            .iter()
+            .enumerate()
+            .map(|(index, request)| {
+                let figure = figures
                     .iter()
-                    .filter(|piece| piece.request == SpriteRequestIndex(start.strict_add(index)))
-                    .map(|piece| drawn_piece(piece, names))
-                    .collect(),
-            }
-        })
-        .collect()
+                    .find(|entry| art.figure(entry.figure) == &request.figure)
+                    .unwrap();
+                let at = SpriteRequestIndex(first.strict_add(index));
+                DrawRow {
+                    figure: figure.name.clone(),
+                    placing: request.placing,
+                    pieces: writes
+                        .iter()
+                        .filter(|piece| piece.request == at)
+                        .map(|piece| drawn_piece(piece, names))
+                        .collect(),
+                }
+            })
+            .collect()
+    }
 }
 
 impl PictureAfter {
@@ -683,11 +691,11 @@ impl PictureVector {
         let late_start = body_start.strict_add(body.requests.len());
         let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
         PictureAfter {
-            early: drawn_rows(early.requests(), (0, &frame.writes), art, names),
+            early: RequestWrites::from(0, &frame.writes).rows(early.requests(), art, names),
             body: picture
                 .body
                 .map(|shown| body_row(shown, &frame.writes, &body_requests, names)),
-            late: drawn_rows(late.requests(), (late_start, &frame.writes), art, names),
+            late: RequestWrites::from(late_start, &frame.writes).rows(late.requests(), art, names),
             body_shake,
             colours: None,
         }

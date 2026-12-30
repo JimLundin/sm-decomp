@@ -164,13 +164,19 @@ struct SceneField {
     actual: Vec<u8>,
 }
 
+pub(crate) struct LiveBlackout<'live> {
+    pub(crate) scene: &'live scenes::blackout::BlackoutState,
+    pub(crate) clock: game::production::played::frame::State,
+    pub(crate) video: &'live game::state::video::Video,
+}
+
 pub(crate) fn live_scene(
     r: &FrameRecord,
-    (scene, clock): (
-        &scenes::blackout::BlackoutState,
-        game::production::played::frame::State,
-    ),
-    video: &game::state::video::Video,
+    LiveBlackout {
+        scene,
+        clock,
+        video,
+    }: LiveBlackout<'_>,
     ObservationLanes { expected, actual }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let display_mirror = super::byte(&r.wram, 0x51)?;

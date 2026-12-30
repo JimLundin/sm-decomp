@@ -305,9 +305,9 @@ fn check_room_population(run: &Run, turn: &rows::Turn) -> Result<(), Outcome> {
         .collect();
     let actual: Vec<SlotActor> = actors
         .occupied()
-        .map(|(slot, actor)| SlotActor {
-            slot: slot.index(),
-            actor: actor.clone(),
+        .map(|occupied| SlotActor {
+            slot: occupied.slot.index(),
+            actor: occupied.occupant.clone(),
         })
         .collect();
     if actual == expected_actor {
@@ -472,14 +472,14 @@ fn check_roster(
     assert_eq!(
         restored
             .occupied()
-            .map(|(slot, _)| slot.index())
+            .map(|occupied| occupied.slot.index())
             .collect::<Vec<usize>>(),
         (0..expected.len()).collect::<Vec<usize>>()
     );
     assert_eq!(
         restored
             .occupied()
-            .map(|(_, actor)| actor.clone())
+            .map(|occupied| occupied.occupant.clone())
             .collect::<Vec<StationActor>>(),
         expected
     );
@@ -587,7 +587,10 @@ fn set_warning_typing(
     actors: &mut StationActors,
     progress: actors::warning::state::WarningTypingProgress,
 ) {
-    let occupied: Vec<StationActor> = actors.occupied().map(|(_, actor)| actor.clone()).collect();
+    let occupied: Vec<StationActor> = actors
+        .occupied()
+        .map(|occupied| occupied.occupant.clone())
+        .collect();
     let (first, rest) = occupied.split_first().expect("missing warning head");
     let head = match first {
         StationActor::Head(head) => Some(head.as_ref()),

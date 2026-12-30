@@ -282,11 +282,17 @@ const fn bursting_turn(remaining: RumbleTurns, point: BurstPoint, burst: RumbleB
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct OverlayModel<'model> {
+    pub program: &'model OverlayProgram,
+    pub rules: &'model Rules,
+}
+
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,
     draw_random: impl FnOnce() -> u16,
-    (program, rules): (&OverlayProgram, &Rules),
+    OverlayModel { program, rules }: OverlayModel<'_>,
 ) -> OverlayTurn {
     overlay.clock.advance(Participation::Ran);
     let PhaseTurn { phase, effect } = match overlay.phase {

@@ -73,6 +73,6 @@ pub use touchdown::{
     UnsupportedAir,
 };
 pub use update::{
-    AppearanceFrame, AppearanceRefusal, AppearanceUpdate, FrameOutputs, FramePart,
+    AppearanceFrame, AppearanceRefusal, AppearanceTurn, AppearanceUpdate, FrameOutputs, FramePart,
     PlayerSoundOffers, update,
 };

@@ -146,9 +146,14 @@ impl From<MissingClip> for AppearanceRefusal {
     }
 }
 
+pub struct AppearanceTurn<'turn> {
+    pub frame: &'turn AppearanceFrame,
+    pub sound: BoostSound<'turn>,
+}
+
 pub fn update(
     state: Appearance,
-    (frame, mut sound): (&AppearanceFrame, BoostSound<'_>),
+    AppearanceTurn { frame, mut sound }: AppearanceTurn<'_>,
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> Result<AppearanceUpdate, AppearanceRefusal> {

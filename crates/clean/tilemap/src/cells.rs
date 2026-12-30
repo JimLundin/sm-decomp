@@ -14,6 +14,12 @@ struct SavedRoomCells {
     cells: Vec<RoomCell>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlacedCell<'cells> {
+    pub at: Cell,
+    pub cell: &'cells RoomCell,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "SavedRoomCells")]
 pub struct RoomCells {
@@ -73,11 +79,11 @@ impl RoomCells {
         }
     }
 
-    pub fn iter_cells(&self) -> impl Iterator<Item = (Cell, &RoomCell)> {
+    pub fn iter_cells(&self) -> impl Iterator<Item = PlacedCell<'_>> {
         self.cells
             .iter()
             .enumerate()
-            .filter_map(|(count, cell)| self.cell_at(count).map(|at| (at, cell)))
+            .filter_map(|(count, cell)| self.cell_at(count).map(|at| PlacedCell { at, cell }))
     }
 
     pub(crate) fn count_of(&self, at: Cell) -> Option<usize> {

@@ -220,6 +220,16 @@ fn sprite_row(set: SpriteSet) -> usize {
 impl Palette {
     pub const BLACK: Self = Self([Colour::BLACK; PALETTE_SLOTS]);
 
+    #[must_use]
+    pub fn get(&self, slot: usize) -> Option<Colour> {
+        self.0.get(slot).copied()
+    }
+
+    #[must_use]
+    pub fn bits(&self) -> [u16; PALETTE_SLOTS] {
+        self.0.map(Colour::bits)
+    }
+
     pub fn replace_sprite_row(&mut self, set: SpriteSet, colours: RowColours) {
         if let Some(row) = self
             .0

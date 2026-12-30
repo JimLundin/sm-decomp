@@ -681,19 +681,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     let program = OverlayProgram::new(FigureId(7), Frames::ONE);
     let placed = actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
     check_shaken_refused(&program, placed);
-    let continued = ShaftOverlay {
-        clock: ActorClock {
-            count: u16::MAX,
-            shake: 0,
-        },
-        picture: Some(Cursor {
-            at: At::On(StepIndex(0)),
-            hold: Frames::ONE,
-            counter: None,
-        }),
-        ..placed
-    };
-    let mut actors = round_trip(&roster(continued));
+    let mut actors = round_trip(&roster(continued(placed)));
     assert_eq!(
         Some(&actors).filter(|saved| saved.is_overlay_admitted(&program)),
         Some(&actors)
@@ -706,7 +694,10 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
             fade_steps_taken: FadeSteps::NONE,
         },
         opening_random,
-        (&program, &Rules::default()),
+        actors::shaft::overlay::OverlayModel {
+            program: &program,
+            rules: &Rules::default(),
+        },
     );
     assert_ne!(offer.figure, None, "offer.figure must not be None");
     let restored = round_trip(&actors);
@@ -715,6 +706,21 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
         Some(&restored).filter(|kept| kept.is_overlay_admitted(&program)),
         Some(&restored)
     );
+}
+
+const fn continued(placed: ShaftOverlay) -> ShaftOverlay {
+    ShaftOverlay {
+        clock: ActorClock {
+            count: u16::MAX,
+            shake: 0,
+        },
+        picture: Some(Cursor {
+            at: At::On(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
+        }),
+        ..placed
+    }
 }
 
 fn opening_random() -> u16 {

@@ -10,19 +10,16 @@ use crate::production::played::{
 use crate::production::systems::shaft_picture::{
     ShaftDraw, ShaftSprite, countdown_draw, dust_draw,
 };
-use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing};
+use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing, VentPicture};
 use actors::vent::figures::VentDrawStyle;
 use data::assets::actors::SpriteRow;
-use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest, SpriteRank,
-};
+use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
 
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
     BodyChoice, DrawView, OverlayVisit, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };
-use actors::slots::Slot;
 use effects::quake::ActorShake;
 use hud::CountdownPicture;
 use types::{Pair, Parts, Position};
@@ -240,12 +237,7 @@ impl State {
                     .map(|figure| sprite(figure.order, ShaftSprite::Overlay(figure))),
             )
             .chain(dust_draw(dust))
-            .chain(
-                actors
-                    .vents
-                    .into_iter()
-                    .map(|(slot, request)| vent_draw(slot, request)),
-            );
+            .chain(actors.vents.into_iter().map(vent_draw));
         let sampled = SampledPicture {
             platform: turn.lights.and_then(|lights| lights.platform),
             draws: preparation.compose(draws.collect()),
@@ -276,7 +268,7 @@ impl State {
     }
 }
 
-const fn vent_draw(slot: Slot, request: SpriteDrawRequest) -> ShaftDraw {
+fn vent_draw(VentPicture { slot, request }: VentPicture) -> ShaftDraw {
     sprite(ShaftPictureOrder::Vent(slot), ShaftSprite::Vent(request))
 }
 
