@@ -1109,7 +1109,11 @@ fn sprite_observations(kind: &str, sprite: Option<Sprite>) -> Result<Vec<Observa
             sprite_quantity(kind, "y", visible.y),
         ]
         .into_iter()
-        .chain(visible.speed.map(|speed| sprite_quantity(kind, "speed", speed)))
+        .chain(
+            visible
+                .speed
+                .map(|speed| sprite_quantity(kind, "speed", speed)),
+        )
         .collect(),
         None => Vec::from([placement]),
     })
