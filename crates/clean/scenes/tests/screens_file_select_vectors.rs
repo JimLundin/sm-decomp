@@ -91,13 +91,12 @@ struct SaveAnswer {
     files: Vec<String>,
 }
 
-impl SaveMemory for SaveAnswer {
-    fn files(&self) -> Set<Slot> {
-        self.files.iter().map(|name| slot(name)).collect()
-    }
-
-    fn last_chosen(&self) -> Option<Slot> {
-        self.last_slot.as_deref().map(slot)
+impl SaveAnswer {
+    fn memory(&self) -> SaveMemory {
+        SaveMemory {
+            files: self.files.iter().map(|name| slot(name)).collect(),
+            last_chosen: self.last_slot.as_deref().map(slot),
+        }
     }
 }
 
@@ -536,7 +535,7 @@ fn played_failures(
 
 fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> {
     let mut state = state(before);
-    let result = state.frame_end(frame_end_of(vector), save, &rules(vector));
+    let result = state.frame_end(frame_end_of(vector), save.memory(), &rules(vector));
     match (result, vector.after.support) {
         (Err(UnsupportedWayOut(_)), Support::Unsupported) => Vec::new(),
         (Err(UnsupportedWayOut(way)), Support::Supported) => {
@@ -556,7 +555,12 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
             .expect("the title's screen")
             .screen(),
     };
-    let beginning = begin_after_title(&title_state, frame_end_of(vector), save, &rules(vector));
+    let beginning = begin_after_title(
+        &title_state,
+        frame_end_of(vector),
+        save.memory(),
+        &rules(vector),
+    );
     match (
         beginning,
         vector.after.beginning.unwrap_or(FileSelectBeginning::Begun),

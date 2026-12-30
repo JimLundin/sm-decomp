@@ -13,7 +13,7 @@ impl FileSelectState {
     pub fn frame_end(
         &mut self,
         end: FrameEnd,
-        save: &impl SaveMemory,
+        save: SaveMemory,
         &rules: &Rules,
     ) -> Result<Vec<FileSelectReport>, UnsupportedWayOut> {
         let mut playing = *self;
@@ -40,7 +40,7 @@ impl FileSelectState {
     pub(crate) fn finished_frame(
         &mut self,
         pressed: Set<ControllerButton>,
-        save: &impl SaveMemory,
+        save: SaveMemory,
         rules: Rules,
     ) -> FileSelectReport {
         match self.stage {

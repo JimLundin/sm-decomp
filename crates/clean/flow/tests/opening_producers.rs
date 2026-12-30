@@ -265,7 +265,7 @@ fn file_select_entry(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkR
     let start = file_select::begin_after_title(
         &title,
         FrameEnd::OneFinished(pressed),
-        &EmptySave,
+        SaveMemory::default(),
         &file_select::Rules::REFERENCE,
     );
     file_select_begun(start).expect("File Select begins after the title")
@@ -296,17 +296,6 @@ fn file_select_report(
     OpeningWorkReport::FileSelect {
         report,
         way_out: None,
-    }
-}
-
-struct EmptySave;
-
-impl SaveMemory for EmptySave {
-    fn files(&self) -> Set<Slot> {
-        Set::default()
-    }
-    fn last_chosen(&self) -> Option<Slot> {
-        None
     }
 }
 

@@ -23,7 +23,6 @@ use scenes::file_select::{FrameOfWork, SaveMemory};
 use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::title::TitleState;
-use types::file_select::Slot;
 use types::options::FileBegins;
 use types::{ControllerButton, Set};
 
@@ -118,20 +117,9 @@ pub struct ActorsContent {
 }
 
 pub struct Answers {
-    pub files: Set<Slot>,
-    pub last_chosen: Option<Slot>,
+    pub save: SaveMemory,
     pub pending_buttons: Set<ControllerButton>,
     pub file: Option<FileStart>,
-}
-
-impl SaveMemory for Answers {
-    fn files(&self) -> Set<Slot> {
-        self.files
-    }
-
-    fn last_chosen(&self) -> Option<Slot> {
-        self.last_chosen
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

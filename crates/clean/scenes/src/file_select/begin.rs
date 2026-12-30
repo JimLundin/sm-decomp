@@ -31,7 +31,7 @@ impl FileSelectState {
 pub fn begin_after_title(
     &title: &TitleState,
     end: FrameEnd,
-    save: &impl SaveMemory,
+    save: SaveMemory,
     &rules: &Rules,
 ) -> Beginning {
     let Some(mut state) = FileSelectState::after_title(title) else {

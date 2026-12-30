@@ -15,8 +15,7 @@ use types::{ControllerButton, Set, set_of};
 
 fn begins(file: Option<FileBegins>) -> Answers {
     Answers {
-        files: Set::default(),
-        last_chosen: None,
+        save: scenes::file_select::SaveMemory::default(),
         pending_buttons: Set::default(),
         file: file.map(|begins| file_start(begins, selected_run(Destination::Intro))),
     }
