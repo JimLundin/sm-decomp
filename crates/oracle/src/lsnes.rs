@@ -365,9 +365,10 @@ impl Trace {
         let file = std::fs::File::open(&self.log).map_err(io)?;
         let mut reader = BufReader::new(file);
         let _ = reader.seek(SeekFrom::Start(self.read)).map_err(io)?;
-        let mut text = String::new();
         let read = (1_usize..)
-            .map(|number| self.read_line(&mut reader, &mut text, number))
+            .scan(String::new(), |text, number| {
+                Some(self.read_line(&mut reader, text, number))
+            })
             .map_while(traced_hit_line)
             .collect::<Result<Vec<Hit>, Cause>>()?;
         self.read = reader.stream_position().map_err(io)?;

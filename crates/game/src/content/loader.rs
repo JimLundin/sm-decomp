@@ -563,11 +563,14 @@ pub fn exits(doors: Vec<DoorExit>) -> Result<RoomContent, ContentFault> {
 }
 
 pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
-    let shapes = slopes
-        .shapes()
-        .enumerate()
-        .map(|(number, shape)| Ok((shape_number(number)?, slope_shape(shape)?)));
-    Result::map(shapes.collect(), SlopeShapes)
+    Result::map(
+        slopes
+            .shapes()
+            .enumerate()
+            .map(|(number, shape)| Ok((shape_number(number)?, slope_shape(shape)?)))
+            .collect(),
+        SlopeShapes,
+    )
 }
 
 fn shape_number(number: usize) -> Result<ShapeNumber, ContentFault> {
