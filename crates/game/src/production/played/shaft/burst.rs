@@ -1,6 +1,5 @@
 use super::EscapeShaft;
-use crate::exact::sprites::HIDDEN_Y;
-use crate::intent::{PiecePlacement, ScreenPoint, SpriteDraw};
+use crate::intent::{PiecePlacement, PieceRows, ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
@@ -90,7 +89,7 @@ pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
             origin,
             palette_bits: 0,
         },
-        hidden_burst_row,
+        PieceRows::HiddenBurst,
     );
     draw
 }
@@ -204,7 +203,3 @@ impl EscapeShaft {
 
 #[cfg(test)]
 mod tests;
-
-fn hidden_burst_row(row: i32) -> i32 {
-    FigureRequest::burst_piece_row(row, HIDDEN_Y)
-}

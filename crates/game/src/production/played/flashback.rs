@@ -1,4 +1,4 @@
-use crate::intent::{PiecePlacement, SpriteDraw, on_screen};
+use crate::intent::{PiecePlacement, PieceRows, SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use render::Palette;
 use scenes::flashback::{Art, BurstSize};
@@ -41,7 +41,7 @@ pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Sprite
                 },
                 palette_bits: palette,
             },
-            core::convert::identity,
+            PieceRows::Mapped,
         );
     }
     draw
