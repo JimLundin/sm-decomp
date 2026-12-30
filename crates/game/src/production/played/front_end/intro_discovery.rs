@@ -242,7 +242,8 @@ fn release(
         actor.recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
     actor.samus.apply_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
-    let prepared = input.continue_release(spaced, (&actor, *stock), &content.missiles)?;
+    let loaded = super::intro_cannon::LoadedCannon::new(&actor, *stock);
+    let prepared = input.continue_release(spaced, loaded, &content.missiles)?;
     let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
