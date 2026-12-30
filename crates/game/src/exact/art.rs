@@ -116,11 +116,8 @@ pub(crate) fn affine_map_patch(
         .checked_add(tiles.len())
         .and_then(|end| vram.get_mut(start..end))
         .ok_or(VideoFault::OutsideVram)?;
-    let patched: Vec<u16> = words
-        .iter()
-        .zip(tiles)
-        .map(|(&word, &AffineTileIndex(tile))| (word & 0xff00) | u16::from(tile))
-        .collect();
-    super::copy_prefix(words, &patched);
+    for (word, &AffineTileIndex(tile)) in words.iter_mut().zip(tiles) {
+        *word = (*word & 0xff00) | u16::from(tile);
+    }
     Ok(())
 }

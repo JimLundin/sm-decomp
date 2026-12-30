@@ -224,6 +224,7 @@ impl State {
         match event {
             SceneEvent::InstallArt(id) if id == &content.scene.art => {
                 effects.station_pages(&content.art);
+                Ok(())
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
                 self.model
@@ -231,23 +232,32 @@ impl State {
                     .palette
                     .as_mut()
                     .clone_from(&content.art.palette);
+                Ok(())
             }
-            SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
-            &SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(effect)),
+            SceneEvent::StopColourEffects => {
+                effects.requests.push(Request::StopAll);
+                Ok(())
+            }
+            &SceneEvent::StartColourEffect(effect) => {
+                effects.requests.push(Request::Start(effect));
+                Ok(())
+            }
             SceneEvent::InstallMapDrawing { drawing, region } => {
-                effects.install_map(content, drawing, *region)?;
+                effects.install_map(content, drawing, *region)
             }
             SceneEvent::StartStationFlash { style, center: _ }
-                if style == &content.scene.flash_style => {}
-            SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => {}
+                if style == &content.scene.flash_style =>
+            {
+                Ok(())
+            }
+            SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => Ok(()),
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
             | SceneEvent::StartStationFlash {
                 style: _,
                 center: _,
-            } => return Err(Fault::Artwork),
+            } => Err(Fault::Artwork),
         }
-        Ok(())
     }
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
@@ -266,12 +276,12 @@ impl State {
 fn cut_work(cut: &Cut) -> Result<CutWork<'_>, Fault> {
     match cut {
         Cut::Unfinished => Ok(CutWork::UNFINISHED),
-        &Cut::Finished { ref music, frames } => Ok(CutWork {
+        Cut::Finished { music, frames } => Ok(CutWork {
             advance: FrameAdvance::Finished {
-                completed: CompletedFrames::new(u16::from(frames)).ok_or(Fault::State)?,
+                completed: CompletedFrames::new(u16::from(*frames)).ok_or(Fault::State)?,
                 music,
             },
-            frames,
+            frames: *frames,
         }),
     }
 }

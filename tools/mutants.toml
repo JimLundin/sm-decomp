@@ -1998,8 +1998,8 @@ case = "blackout/elevator-through-dispatch"
 name = "blackout-loses-final-platform"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/room.rs"
-before = '''crate::exact::copy_prefix(words, &patched);'''
-after = '''let _ = (words, patched);'''
+before = '''        *word = (*word & 0xff00) | u16::from(tile);'''
+after = '''        let _ = (word, tile);'''
 case = "blackout/pending-room-publication"
 
 [[fault]]

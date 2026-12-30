@@ -322,7 +322,7 @@ fn discovery_fires_saturated_hatch_marker_once() {
     let saturated = ShellPictures {
         closed: SPRITE,
         hatch: Program(Vec::from([
-            show(SPRITE, Frames::of::<{ u16::MAX }>()),
+            show(SPRITE, Frames::new(u16::MAX).unwrap()),
             show(SPRITE, Frames::of::<4>()),
             Step::End,
         ])),
@@ -446,7 +446,7 @@ fn discovery_cohort_encoding_accepts_non_clone_elements() {
     let elements = ::std::vec::Vec::from([Element(2), Element(1)]);
     let checkpoint = canonical::try_to_bytes(&elements).unwrap();
     let identity = canonical::try_identity_bytes(&elements).unwrap();
-    let cohort = Cohort::<_, 2>::new(elements).unwrap();
+    let cohort = Cohort::<Element, 2>::new(elements).unwrap();
     assert_eq!(canonical::try_to_bytes(&cohort).unwrap(), checkpoint);
     assert_eq!(canonical::try_identity_bytes(&cohort).unwrap(), identity);
     assert_eq!(canonical::from_bytes(&checkpoint), Ok(cohort));

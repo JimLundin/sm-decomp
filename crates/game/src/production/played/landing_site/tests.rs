@@ -78,7 +78,13 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         number: shared_random::RandomNumber(0),
     };
     let last_tile = graphics.background.0.last_mut().unwrap();
-    last_tile.0.last_mut().expect("a tile row")[0] = 2;
+    let first_pixel = last_tile
+        .0
+        .last_mut()
+        .expect("a tile row")
+        .first_mut()
+        .expect("a tile pixel");
+    *first_pixel = 2;
     video.memory.vram.write_word(0x5000, 0xbeef);
     loader
         .advance(
