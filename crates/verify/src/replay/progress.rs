@@ -1,5 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
+use enum_map::EnumMap;
 use oracle_record::FrameRecord;
 use session::progress::{
     DoorId, Inventory, LocationId, MapStatus, Progress, Remembered, Report, ZebetiteCount,
@@ -260,10 +261,12 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
             .collect(),
         emptied: Remembered(places.iter().filter_map(|place| place.emptied).collect()),
         opened: Remembered(places.iter().filter_map(|place| place.opened).collect()),
-        maps: areas
-            .iter()
-            .map(|record| (record.area, record.map))
-            .collect(),
+        maps: EnumMap::from_fn(|area| {
+            match areas.iter().rev().find(|record| record.area == area) {
+                Some(record) => record.map,
+                None => MapStatus::Unmapped,
+            }
+        }),
         stations: areas
             .iter()
             .map(|record| (record.area, record.stations.clone()))

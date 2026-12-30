@@ -358,7 +358,13 @@ impl State {
             defeated: per_member(&self.defeated, UniqueMembers::enum_set),
             emptied: self.emptied.remembered(),
             opened: self.opened.remembered(),
-            maps: per_member(&self.maps.by_area, Clone::clone),
+            maps: EnumMap::from_fn(|area| {
+                self.maps
+                    .by_area
+                    .get(&area)
+                    .copied()
+                    .unwrap_or(MapStatus::Unmapped)
+            }),
             stations: per_member(&self.stations, UniqueMembers::members),
             items_placed: num::Wrapping(self.items_placed),
         }
