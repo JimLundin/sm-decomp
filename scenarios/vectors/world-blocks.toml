@@ -4357,7 +4357,7 @@ approaches = [
   { name = "Both", position = [282, 153], body = "Upright", action = "Running", radius = [5, 21] },
   { name = "NoPassage", position = [298, 120], body = "SpringBall", action = "Rolling", radius = [5, 7] },
 ]
-move = { speed_x = 0x00020000, facing = "Right", pad = ["right"], jump_pressed = "Absent" }
+movement = { speed_x = 0x00020000, facing = "Right", pad = ["right"], jump_pressed = "Absent" }
 
 [[vector.stage]]
 transition = [
@@ -4438,7 +4438,6 @@ source = "constructed"
 kind = "AuthoredTerrain"
 entries = ["SlopeCells"]
 size = [22, 69]
-version = "HallOpen"
 terrain = [
   { key = 32, depths = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
   { key = 5, square = ["Solid", "Open", "Solid", "Solid"] },
@@ -4516,7 +4515,6 @@ source = "constructed"
 kind = "AuthoredTerrain"
 entries = ["SlopeCells"]
 size = [1, 1]
-version = "HallOpen"
 terrain = [{ key = 32, square = ["Solid", "Open", "Solid", "Solid"] }]
 cells = [{ at = [0, 0], shape = 33, flip = "None" }]
 outcome = { missing_shape = 33 }
