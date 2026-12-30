@@ -27,9 +27,8 @@ const BEFORE_SETUP: RoomView = RoomView {
     },
 };
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Haze {
-    #[default]
     Absent,
     Ordinary,
     Red,
@@ -180,7 +179,10 @@ impl State {
         Ok(Self {
             packed_slopes,
             placement,
-            haze: haze.map(Haze::of_colour).transpose()?.unwrap_or_default(),
+            haze: haze
+                .map(Haze::of_colour)
+                .transpose()?
+                .unwrap_or(Haze::Absent),
             displayed: Mode7::default(),
             view,
         })
