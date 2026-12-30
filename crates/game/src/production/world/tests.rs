@@ -59,9 +59,8 @@ fn span(x: u16, y: u16, way: types::SpanWay, cells: u16) -> Span {
 
 fn answers(world: &MovementWorld, span: Span) -> Vec<Result<Block, MotionRefusal>> {
     let room = world.room();
-    let mut cells = room.span(span);
-    (0..span.length.get())
-        .map(|_| cells().map(|answer| answer.block))
+    (0..usize::from(span.length.get()))
+        .map(|number| room.span_cell(span, number).map(|answer| answer.block))
         .collect()
 }
 
@@ -85,7 +84,7 @@ fn a_span_past_a_rows_end_reads_the_next_rows_and_past_the_cells_is_refused() {
         [Ok(Block::Solid), Err(MotionRefusal::Outside)]
     );
     assert_eq!(
-        world.room().span(down)().unwrap(),
+        world.room().span_cell(down, 0).unwrap(),
         types::SpanCell {
             cell: Pair { x: 0, y: 1 },
             block: Block::Solid

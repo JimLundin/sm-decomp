@@ -205,8 +205,8 @@ struct SelectedWorld<'a>(&'a RoomWorld<'a>);
 impl World for SelectedWorld<'_> {
     type Reason = MotionRefusal;
 
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, MotionRefusal> {
-        self.0.span(span)
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, MotionRefusal> {
+        self.0.span_cell(span, number)
     }
 
     fn inside_sample(&self, cell: GridCell) -> Result<SpanCell, MotionRefusal> {
@@ -595,7 +595,7 @@ fn check_redirect_target(label: &str, carried: &Carried, from: [u16; 2], target:
         let content = no_reactions();
         let room = room_world(carried, &content);
         let first = GridCell::try_from(xy(from)).unwrap();
-        let answer = (room.span(Span::one(first)))().unwrap();
+        let answer = room.span_cell(Span::one(first), 0).unwrap();
         assert_eq!(
             answer.block,
             types::Block::StandsFor(Some(GridCell::try_from(xy(target)).unwrap())),
@@ -827,7 +827,7 @@ fn followed_stand_ins(
         Ok(SpanCell {
             block: types::Block::StandsFor(Some(next)),
             ..
-        }) => followed_stand_ins(world, (world.span(Span::one(next)))()),
+        }) => followed_stand_ins(world, world.span_cell(Span::one(next), 0)),
         settled => settled,
     }
 }

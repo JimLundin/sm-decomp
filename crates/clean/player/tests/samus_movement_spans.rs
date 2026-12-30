@@ -22,17 +22,17 @@ enum Overread {
 
 impl World for SolidRoom {
     type Reason = Overread;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Overread> {
+    fn span_cell(&self, span: Span, number: usize) -> Result<SpanCell, Overread> {
         let whole_row_limit = if span.length == SpanLength::new(WHOLE_ROW).unwrap() {
             Some(u16::from(self.one_cell_row == Some(span)))
         } else {
             None
         };
-        let mut cells = span.geometric_cells().enumerate();
-        move || {
-            let (number, cell) = cells.next().ok_or(Overread::Span(span))?;
-            answer(span, number, cell, whole_row_limit)
-        }
+        let cell = span
+            .geometric_cells()
+            .nth(number)
+            .ok_or(Overread::Span(span))?;
+        answer(span, number, cell, whole_row_limit)
     }
     fn lets_through(&self, _: Cell, _: Way) -> Result<types::TouchPassage, Overread> {
         Ok(types::TouchPassage::Blocked)
