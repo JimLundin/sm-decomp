@@ -12,7 +12,7 @@ use save_files::{
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{ArrivalScene, LoadingNews, Rules, SavedArrival, SavedArrivalBegun, Start};
 use scenes::menu::FrameEnd;
-use scenes::options::{self, OptionsItem, OptionsStage, OptionsState, WayOut};
+use scenes::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
 use serde::Deserialize;
 use serde::de;
 use types::NamedStart;
@@ -247,6 +247,13 @@ struct HandOnRow {
     #[serde(rename = "first_work")]
     _first_work: de::IgnoredAny,
     room: NamedStart,
+}
+
+impl CompletionRow {
+    const fn light_after(&mut self, light: Light) {
+        let [first, second, after] = self.lights;
+        self.lights = [first, second, CompletionInput { light, ..after }];
+    }
 }
 
 #[derive(Deserialize)]
@@ -524,12 +531,9 @@ fn roundtrip_arrival(entry: &SavedArrival) -> SavedArrival {
 fn report_cut(vector: &SavedVector, before: OptionsState) -> Result<SavedArrival, SavedStart> {
     let mut candidate = before;
     let begins = vector.report.file_begins().unwrap();
-    let _ = options::step(
-        &mut candidate,
-        FrameEnd::OneFinished(Set::default()),
-        begins,
-    )
-    .expect("a frame of the leave");
+    let _ = candidate
+        .step(FrameEnd::OneFinished(Set::default()), begins)
+        .expect("a frame of the leave");
     assert_eq!(
         candidate.stage,
         OptionsStage::HandedOn(vector.report),
@@ -862,7 +866,10 @@ fn the_light_after_the_hand_on_is_compared() {
         .iter_mut()
         .find(|row| row.completion.is_some())
         .unwrap();
-    let [_, _, after] = &mut vector.completion.as_mut().unwrap().lights;
-    after.light = Light::BelowFull;
+    vector
+        .completion
+        .as_mut()
+        .unwrap()
+        .light_after(Light::BelowFull);
     check(vector);
 }

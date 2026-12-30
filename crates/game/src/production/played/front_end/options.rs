@@ -29,7 +29,7 @@ impl Screen {
             return Err(Fault::ModeEnd);
         };
         let begins = options.selected.begins;
-        match scenes::options::step(&mut options.menu, work, begins) {
+        match options.menu.step(work, begins) {
             Ok(sounds) => {
                 output.sounds.extend(sounds.into_iter().map(Sound::Effect));
                 Ok(OptionsWork::Stepped(options.menu.stage.way_out()))

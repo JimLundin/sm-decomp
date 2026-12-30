@@ -14,7 +14,7 @@ use scenes::options::OptionsState;
 use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
-use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin, step};
+use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin};
 use serde::Deserialize;
 use sound::EffectOffer;
 use support::Support;
@@ -510,7 +510,7 @@ fn outcome(vector: &Vector) -> Outcome {
     let found = match (&vector.before, &vector.file_select) {
         (Some(before), None) => Some({
             let mut state = before_state(before);
-            let Ok(sounds) = step(&mut state, frame_end, reported_begins(&vector.input)) else {
+            let Ok(sounds) = state.step(frame_end, reported_begins(&vector.input)) else {
                 return Outcome::Unsupported;
             };
             Outcome::Played(PlayedOptions { state, sounds })

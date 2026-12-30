@@ -575,7 +575,7 @@ fn options_cut(
         ordinary(OpeningRecipient::Options(staged.stage), frames),
         |work| {
             let option_frames = options_frames(work).expect("expected Options work");
-            let outcome = match options::step(&mut staged, option_frames, FileBegins::Intro) {
+            let outcome = match staged.step(option_frames, FileBegins::Intro) {
                 Ok(_) => OptionsWork::Stepped(staged.stage.way_out()),
                 Err(piece) => OptionsWork::Dispatched(piece),
             };

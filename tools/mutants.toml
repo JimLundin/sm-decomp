@@ -760,8 +760,8 @@ name = "played-options-up-moves-down"
 rule = "screens-options/OptionsCursor"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "scenes::options::step(&mut options.menu, work, begins)"
-after = "scenes::options::step(&mut options.menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { if pressed.contains(types::ControllerButton::Up) { pressed.insert(types::ControllerButton::Down); } else { pressed.remove(types::ControllerButton::Down); } pressed.remove(types::ControllerButton::Up); scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
+before = "options.menu.step(work, begins)"
+after = "options.menu.step(match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { if pressed.contains(types::ControllerButton::Up) { pressed.insert(types::ControllerButton::Down); } else { pressed.remove(types::ControllerButton::Down); } pressed.remove(types::ControllerButton::Up); scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -769,10 +769,10 @@ name = "played-options-moonwalk-left-off"
 rule = "screens-options/SpecialSettings"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "scenes::options::step(&mut options.menu, work, begins)"
+before = "options.menu.step(work, begins)"
 after = '''{
             let settings = options.menu.settings;
-            let result = scenes::options::step(&mut options.menu, work, begins);
+            let result = options.menu.step(work, begins);
             options.menu.settings = settings;
             result
         }'''
