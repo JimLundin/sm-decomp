@@ -78,6 +78,20 @@ pub(super) struct SpriteWork<'a> {
     pub(super) content: &'a Content,
 }
 
+impl SpriteWork<'_> {
+    pub(super) const fn new<'work>(
+        frame: &'work mut super::frame::RoomTurnFrame<'_>,
+        enemies: &'work mut Enemies,
+    ) -> SpriteWork<'work> {
+        SpriteWork {
+            room_video: frame.room_video,
+            sinks: frame.sinks,
+            enemies,
+            content: frame.content,
+        }
+    }
+}
+
 impl State {
     fn early_room(&self, content: &Content) -> RoomAsDrawn {
         let QuakeDuration(early_shaking) = self.quake.remaining();
