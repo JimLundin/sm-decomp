@@ -199,31 +199,30 @@ impl PlayingIntro {
         &mut self,
         event: IntroCutEvent<Picture>,
         output: &mut ScreenOutput,
-        published: &mut Option<IntroReport>,
-    ) -> Result<(), Fault> {
+    ) -> Result<Option<IntroReport>, Fault> {
         let sounds = &mut output.sounds;
         match event {
             IntroCutEvent::DrawAsked => {
                 output.intro_draw();
-                Ok(())
+                Ok(None)
             }
             IntroCutEvent::Music(music) => {
                 sounds.push(Sound::Music(music));
-                Ok(())
+                Ok(None)
             }
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
-                self.actors.equip(equipment).map_err(Fault::Intro)
+                self.actors.equip(equipment).map_err(Fault::Intro)?;
+                Ok(None)
             }
             IntroCutEvent::Scene(IntroEvent::Effect(offer)) | IntroCutEvent::RoomSound(offer) => {
                 sounds.push(Sound::Effect(offer));
-                Ok(())
+                Ok(None)
             }
             IntroCutEvent::Published(frame) => {
                 self.scene.show(frame.scene);
                 frame.report.publish_colours(&mut self.scene.colours, None);
                 self.publish_room(frame.room);
-                *published = Some(frame.report);
-                Ok(())
+                Ok(Some(frame.report))
             }
             IntroCutEvent::InstallationRefused(_) | IntroCutEvent::RoomRefused(_) => {
                 Err(Fault::Intro(intro::Fault::IntroRoomTurn))
@@ -232,7 +231,7 @@ impl PlayingIntro {
             | IntroCutEvent::Sampled { .. }
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::Scene(_)
-            | IntroCutEvent::RoomTurned(_) => Ok(()),
+            | IntroCutEvent::RoomTurned(_) => Ok(None),
         }
     }
 
@@ -279,10 +278,11 @@ impl ScreenOutput {
         previous: scenes::intro::state::IntroStage,
     ) -> Result<IntroPublication, Fault> {
         self.draws = 0;
-        let mut published = None;
-        for event in events {
-            intro.receive_event(event, self, &mut published)?;
-        }
+        let published = events.into_iter().try_fold(None, |published, event| {
+            intro
+                .receive_event(event, self)
+                .map(|report| report.or(published))
+        })?;
         Ok(IntroPublication {
             previous,
             report: published,
