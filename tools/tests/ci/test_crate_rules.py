@@ -122,7 +122,7 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         "fn f(other: u8, cipher: u8) {}",
         Sample(name="her_inside_words"),
         Sample(name="her_inside_names"),
-        '// her\nconst SAYS: &str = "her";',
+        Sample(name="her_in_text"),
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
