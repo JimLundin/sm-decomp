@@ -453,8 +453,7 @@ fn long_then_beacon(
         },
     )
     .unwrap();
-    let Palette(destinations) = &mut palette;
-    destinations[LONG_DESTINATION] = supplied;
+    palette.lay_from(LONG_DESTINATION, &[supplied]);
     CutOutput { state, palette }
 }
 
