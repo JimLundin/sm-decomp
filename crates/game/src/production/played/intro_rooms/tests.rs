@@ -124,8 +124,12 @@ fn seed_restores(live: super::State<Box<projectiles::State>>, content: super::Co
         _ => None,
     }
     .expect("intro room state");
-    scoped.room.phase = Some(super::Phase::Pending(super::RoomStart::Fight));
-    scoped.room.movement_world_cache = live.room.movement_world_cache;
+    scoped.room.opened(
+        live.room
+            .movement_world_cache
+            .expect("the live room keeps its movement world"),
+        super::RoomStart::Fight,
+    );
     let selection = types::set_of([System::Scene]);
     let saved_world = canonical::try_to_bytes(&world).unwrap();
     let actual = crate::exact::checkpoint::restore_seed(

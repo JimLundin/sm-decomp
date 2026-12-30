@@ -1135,13 +1135,14 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
 }
 fn refuse_unrecognized(
     entry: &crate::production::RoomAdmission,
-    mut controls: types::save_files::ControlBindings,
+    unrecognized: types::save_files::ControlBindings,
     pad: player::controls::ControllerSample,
     work: &Passing,
 ) -> types::save_files::ControlBindings {
     use crate::production::{ProductionFault, SceneFrame};
     use types::ControllerButton::R;
     use types::save_files::{Binding, Control};
+    let mut controls = unrecognized;
     for refused in [Control::Jump, Control::ItemCancel] {
         let mut run = station_run(entry, controls);
         let before = run.save().unwrap();
