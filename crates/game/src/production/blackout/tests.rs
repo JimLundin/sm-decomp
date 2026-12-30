@@ -415,14 +415,16 @@ fn strip(count: usize) -> data::assets::samus::TileStrip {
 }
 
 const fn standing_piece() -> player::appearance::BodyPiece {
-    use player::appearance::{BodyPiece, ObjectSize, ObjectStyle};
+    use player::appearance::BodyPiece;
+    use render::SpriteSet;
+    use render::sprite::{SpriteLook, SpritePicture, SpritePriority, SpriteSize};
     BodyPiece {
         position: types::Pair { x: -3, y: -4 },
-        style: ObjectStyle {
-            tile: 7,
-            palette: 3,
-            size: ObjectSize::Large,
-            priority: 2,
+        style: SpriteLook {
+            picture: SpritePicture::from_wrapped(7),
+            colour_row: SpriteSet::of::<3>(),
+            size: SpriteSize::Large,
+            priority: SpritePriority::from_wrapped(2),
             flip: types::Flip::Across,
         },
     }

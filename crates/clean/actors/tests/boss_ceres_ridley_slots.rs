@@ -63,7 +63,7 @@ use actors::{
 };
 use enum_map::EnumMap;
 use render::budget::Placing;
-use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
+use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteRank};
 use render::{ActorOwner, Colour, SeenColours};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
@@ -1279,7 +1279,7 @@ fn check_vent_clocks(placed_actors: &mut StationActors, refresh: ActorShake) {
 const MOUNTED_VENT_STYLE: VentDrawStyle = VentDrawStyle {
     depth: SpriteActorDepth::new(1).unwrap(),
     rank: SpriteRank::of::<0>(),
-    colour_row: SpriteColourRow::FIRST,
+    owner: render::ColourOwner::Common,
     art_base: SpriteArtBase::ZERO,
     placing: Placing::Wrapping,
     clip: SpriteClip::Wraps,

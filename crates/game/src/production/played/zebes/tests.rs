@@ -177,13 +177,6 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let valid = binding(reached, one_entry_map());
     let empty = binding(reached, data::spritemap::Spritemap::default());
     let unused = binding(unused_key, data::spritemap::Spritemap::default());
-    let with_pictures = |pictures| Zebes {
-        art: data::assets::zebes::Art {
-            pictures,
-            ..content.art.clone()
-        },
-        ..content.clone()
-    };
     for pictures in [
         Vec::new(),
         Vec::from_iter([empty.clone()]),
@@ -192,21 +185,35 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         Vec::from_iter([valid.clone(), valid.clone()]),
     ] {
         assert_eq!(
-            flight.draw(&with_pictures(pictures), &report),
+            flight.draw(&with_pictures(&content, pictures), &report),
             Err(super::Fault::Sprite)
         );
         assert_eq!(flight.oam, Oam::default());
     }
     let untouched = flight.clone();
-    let first_valid = with_pictures(Vec::from([valid.clone(), unused.clone(), unused.clone()]));
+    let first_valid = with_pictures(
+        &content,
+        Vec::from([valid.clone(), unused.clone(), unused.clone()]),
+    );
     assert_eq!(flight.draw(&first_valid, &report), Ok(()));
     let [first, second, ..] = &flight.oam.low;
     assert_eq!([first.x, second.x], [23, 61]);
     assert_eq!([first.y, second.y], [37, 79]);
+    assert_eq!([first.attributes, second.attributes], [2, 10]);
     let mut reordered = untouched;
-    let last_valid = with_pictures(Vec::from_iter([unused.clone(), unused, valid]));
+    let last_valid = with_pictures(&content, Vec::from_iter([unused.clone(), unused, valid]));
     assert_eq!(reordered.draw(&last_valid, &report), Ok(()));
     assert_eq!(reordered.oam, flight.oam);
+}
+
+fn with_pictures(content: &Zebes, pictures: Vec<data::assets::zebes::PictureBinding>) -> Zebes {
+    Zebes {
+        art: data::assets::zebes::Art {
+            pictures,
+            ..content.art.clone()
+        },
+        ..content.clone()
+    }
 }
 
 fn depleted_flight() -> State {
@@ -227,11 +234,14 @@ fn two_sprite_report(
     reached: SpritePictureRef,
 ) -> scenes::zebes::ZebesReport {
     let intent = scenes::zebes::report::SpriteDraw {
+        which: scenes::zebes::ZebesPicture::Planet,
         picture: reached,
         palette: PaletteRef(1),
         anchor: PixelPoint { x: 23, y: 37 },
     };
     let later = scenes::zebes::report::SpriteDraw {
+        which: scenes::zebes::ZebesPicture::English,
+        palette: PaletteRef(5),
         anchor: PixelPoint { x: 61, y: 79 },
         ..intent
     };

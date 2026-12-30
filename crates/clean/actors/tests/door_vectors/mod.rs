@@ -1,5 +1,7 @@
+use crate::support::population::{PALETTE_OWNERS, sprite_sets};
 use actors::bosses::ridley::fight::picture::FightPictureStage;
 use actors::bosses::ridley::outcome::RidleyOutcome;
+use actors::bosses::ridley::picture::RidleyPictureContent;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
 use actors::clock::Participation;
 use actors::door::figure::{Figure, FigureLook};
@@ -616,25 +618,41 @@ impl BorrowedArt {
         if door.figure(program).unwrap().look == FigureLook::Ajar2 {
             assert_ne!(stand_in(&self.ajar), art.door);
         }
-        let draws = before_animation().early_draws(&art, door_room(door, program));
+        let draws = before_animation().early_draws(
+            RidleyPictureContent {
+                art: &art,
+                owners: PALETTE_OWNERS,
+            },
+            door_room(door, program),
+        );
         let [draw] = draws
             .requests()
             .as_array()
             .expect("the eligible door supplies a single borrowed figure");
         assert_eq!(draw.figure, art.door);
-        let rendered = frame(
-            budget::Rules::REFERENCE,
-            &SpriteFrameOrder::only(draw.layer),
-            draws.requests(),
-        );
-        let actual = Vec::from_iter(
-            rendered
-                .writes
-                .iter()
-                .map(|piece| crate::support::picture::drawn_piece(piece, &names)),
-        );
+        let actual = rendered_door(draw.layer, draws.requests(), &names);
         assert_eq!(actual, self.expected_pieces);
     }
+}
+
+fn rendered_door(
+    layer: render::sprite::SpriteLayer,
+    requests: &[render::sprite::SpriteDrawRequest],
+    names: &[&str],
+) -> Vec<DrawnPiece> {
+    let rendered = frame(
+        budget::Rules::REFERENCE,
+        &sprite_sets(),
+        &SpriteFrameOrder::only(layer),
+        requests,
+    )
+    .unwrap();
+    Vec::from_iter(
+        rendered
+            .writes
+            .iter()
+            .map(|piece| crate::support::picture::drawn_piece(piece, names)),
+    )
 }
 
 #[derive(Deserialize)]

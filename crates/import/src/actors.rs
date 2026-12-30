@@ -1,3 +1,4 @@
+use data::assets::actors::SpriteSet;
 mod door;
 pub(crate) use door::LEFT_CLOSED_FIGURE;
 pub use door::door_program;
@@ -10,7 +11,7 @@ use actors::bosses::ridley::baby::BabyColours;
 use data::assets::actors::{
     Actors, BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
     DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource, GEEGA,
-    Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
+    Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, ZOOMER,
 };
 use data::assets::art::{Colour, ROW_COLOURS, TileRef};
 use data::assets::world::{self, ActorFamily, Pair, PopulationEntry, Side, VentFacing, VentMount};
@@ -317,7 +318,7 @@ fn graphics(read: Reader<'_>, entry: Result<SetEntry, Refused>) -> Result<EnemyG
     let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
     Ok(EnemyGraphics {
         species: id,
-        row: SpriteRow::new(row).ok_or_else(|| read.refused(Why::Range))?,
+        row: SpriteSet::new(row).ok_or_else(|| read.refused(Why::Range))?,
     })
 }
 

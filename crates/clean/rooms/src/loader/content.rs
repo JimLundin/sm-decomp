@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
-use render::{ColourOwner, SeenColours, TileColours};
+use render::{ColourOwner, OwnerSets, SeenColours, TileColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
@@ -82,6 +82,7 @@ pub struct VersionPlan {
     pub placements: Vec<Placement>,
     pub tileset: TilesetId,
     pub patches: Vec<TilePatchId>,
+    pub owner_sets: OwnerSets,
     pub species: Vec<SpeciesRow>,
     pub population: Vec<PopulationEntry>,
     pub setup: VersionSetup,

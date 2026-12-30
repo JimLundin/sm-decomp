@@ -8,14 +8,14 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use light_vectors::{RulesRow, ScreenRow};
 use render::Colour;
+use render::SpriteSet;
 use render::budget::{self, Draw, Pieces, Placement, Placing, SlotIndex};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::{
-    SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteFrame, SpriteLook, SpritePicture,
-    SpritePiece, SpritePieceIndex, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome,
-    SpriteSize,
+    SpriteDecodedPlace, SpriteFigure, SpriteFrame, SpriteLook, SpritePicture, SpritePiece,
+    SpritePieceIndex, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
 };
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightSprite, FlightSprites, FlightStage, Keystroke,
@@ -529,7 +529,7 @@ const fn stand_in_piece(offset: PieceOffset) -> SpritePiece {
         look: SpriteLook {
             size: SpriteSize::Small,
             picture: SpritePicture::FIRST,
-            colour_row: SpriteColourRow::FIRST,
+            colour_row: SpriteSet::FIRST,
             priority: SpritePriority::BEHIND_ALL,
             flip: types::Flip::None,
         },
@@ -548,9 +548,9 @@ fn look(row: Option<&Vec<PieceOffset>>) -> SpriteFigure {
 }
 
 const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
-    rushing_stars: SpriteColourRow::FIRST,
-    drifting: EnumMap::from_array([SpriteColourRow::FIRST; 4]),
-    vortex: SpriteColourRow::FIRST,
+    rushing_stars: SpriteSet::FIRST,
+    drifting: EnumMap::from_array([SpriteSet::FIRST; 4]),
+    vortex: SpriteSet::FIRST,
 };
 
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
@@ -746,7 +746,8 @@ fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
         rules,
         sprite_budget: sprite_budget(inputs),
     }
-    .step(&mut actual, &music);
+    .step(&mut actual, &music)
+    .unwrap();
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
     let state_difference = if &actual == expected {
         None
@@ -1203,7 +1204,7 @@ fn flight_display_selects_picture() {
     let waiting = queue_status(MusicWaiting::Pending);
     let ready = queue_status(MusicWaiting::Ready);
     for _ in 0..2 {
-        let report = reference.step(&mut state, &waiting);
+        let report = reference.step(&mut state, &waiting).unwrap();
         check_picture(
             &report,
             FlightView::GunshipPlane,
@@ -1211,19 +1212,19 @@ fn flight_display_selects_picture() {
             ScreenRow::Blanked,
         );
     }
-    let first_visible = reference.step(&mut state, &ready);
+    let first_visible = reference.step(&mut state, &ready).unwrap();
     check_picture(
         &first_visible,
         FlightView::GunshipPlane,
         origin,
         ScreenRow::Shown,
     );
-    let turned = reference.step(&mut state, &ready);
+    let turned = reference.step(&mut state, &ready).unwrap();
     check_picture(&turned, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
 
     for _ in 0..351 {
-        let flying = reference.step(&mut state, &ready);
+        let flying = reference.step(&mut state, &ready).unwrap();
         check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     }
     check_station_arrival(&reference, &mut state, &ready, origin);
@@ -1235,14 +1236,14 @@ fn check_station_arrival(
     ready: &MusicReply,
     origin: Pair<i16>,
 ) {
-    let station = reference.step(state, ready);
+    let station = reference.step(state, ready).unwrap();
     check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.sprites.len(), 1);
     for _ in 0..30 {
-        let fading = reference.step(state, ready);
+        let fading = reference.step(state, ready).unwrap();
         check_picture(&fading, FlightView::StationTiles, origin, ScreenRow::Shown);
     }
-    let last = reference.step(state, ready);
+    let last = reference.step(state, ready).unwrap();
     check_picture(&last, FlightView::StationTiles, origin, ScreenRow::Blanked);
     assert_eq!(last.completion, Completion::Arrived);
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
@@ -1310,7 +1311,9 @@ fn vortex_spends_its_hold_outside_the_view() {
     let reference = reference_flight(scene);
 
     for VortexCut { show, remaining, x } in VORTEX_HIDDEN_CUTS {
-        let picture = reference.step(&mut state, &queue_status(MusicWaiting::Ready));
+        let picture = reference
+            .step(&mut state, &queue_status(MusicWaiting::Ready))
+            .unwrap();
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, 0));
@@ -1339,9 +1342,9 @@ fn station_keeps_the_imported_origin() {
     };
     let ready = queue_status(MusicWaiting::Ready);
     let reference = reference_flight(prepared);
-    let flying = reference.step(&mut state, &ready);
+    let flying = reference.step(&mut state, &ready).unwrap();
     check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
-    let station = reference.step(&mut state, &ready);
+    let station = reference.step(&mut state, &ready).unwrap();
     check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.plane.scroll, whole([0, 0]));
 }

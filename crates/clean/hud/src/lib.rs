@@ -26,10 +26,7 @@ pub use countdown::{
 };
 pub use countdown_sprites::{CountdownArt, CountdownContribution, CountdownRefusal};
 pub use events::HudEvent;
-pub use figures::{
-    COUNTDOWN_COLOURS, CountdownFigures, Digit, FIGURES, Figure, FigurePieces, PlacedFigure,
-    SpriteColourSet,
-};
+pub use figures::{CountdownFigures, Digit, FIGURES, Figure, FigurePieces, PlacedFigure};
 pub use grid::{Grid, Place};
 pub use inputs::{
     AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, ItemButtons,

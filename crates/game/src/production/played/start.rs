@@ -142,7 +142,6 @@ fn load_start(
             preface: rooms::landing_load::LoadPhase::Ready,
         },
         content: &content.loader,
-        owner_sets: &content.owner_sets,
         run: progress,
     };
     super::passage::load(

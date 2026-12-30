@@ -1,6 +1,6 @@
 use enum_map::{Enum, EnumMap};
+use render::ColourOwner;
 use render::budget::{Draw, Pieces};
-use render::sprite::SpriteColourRow;
 use types::{Pair, bounded::Bounded, bounded_quantity};
 
 use crate::countdown::{CountdownPicture, PicturePlace, TimeLeft};
@@ -69,25 +69,7 @@ pub struct PlacedFigure {
     pub at: Pair<u16>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SpriteColourSet(SpriteColourRow);
-
-impl SpriteColourSet {
-    #[must_use]
-    pub const fn number(self) -> u8 {
-        self.0.get()
-    }
-
-    #[must_use]
-    pub const fn row(self) -> SpriteColourRow {
-        self.0
-    }
-}
-
-const COUNTDOWN_ROW: u16 = 5;
-
-pub const COUNTDOWN_COLOURS: SpriteColourSet =
-    SpriteColourSet(SpriteColourRow::of::<COUNTDOWN_ROW>());
+pub(crate) const COUNTDOWN_OWNER: ColourOwner = ColourOwner::Common;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TimePart {
@@ -166,7 +148,7 @@ const ROW: [GlyphPlacement; FIGURES] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CountdownFigures {
     pub figures: [PlacedFigure; FIGURES],
-    pub colours: SpriteColourSet,
+    pub colours: ColourOwner,
     pub draw: Draw,
 }
 
@@ -185,7 +167,7 @@ fn laid_out(place: PicturePlace, time: TimeLeft, pieces: &FigurePieces) -> Count
     let count = total_pieces(&figures, pieces).unwrap_or(MOST_PIECES);
     CountdownFigures {
         figures,
-        colours: COUNTDOWN_COLOURS,
+        colours: COUNTDOWN_OWNER,
         draw: Draw::Capped(count),
     }
 }

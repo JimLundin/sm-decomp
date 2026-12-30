@@ -1322,3 +1322,16 @@ plan = "C-visible-overwrite-and-cleanup"
 final_rows = { "0" = 1, "12" = 240, "13" = 240, "14" = 240, "15" = 240, "16" = 200 }
 # Hidden slots retain the other low fields written by the plan.
 final_low = { "12" = [128, 240, 2, 0], "13" = [3, 240, 3, 0], "14" = [128, 240, 4, 0], "15" = [135, 240, 5, 0] }
+
+[[owner_assignment]]
+id = "C-vent-owner-assignment"
+entries = ["SpriteColoursOfAPiece"]
+art_base = 1
+pieces = [
+  { x = 0, y = 0, picture = 0 },
+  { x = 8, y = 0, picture = 511, row = 1 },
+]
+assignments = [
+  { common = 5, placed = [5, 7], first_visible = 209 },
+  { common = 3, placed = [3, 3], first_visible = 177 },
+]

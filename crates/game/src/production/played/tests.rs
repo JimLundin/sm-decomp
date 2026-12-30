@@ -124,6 +124,7 @@ pub(super) fn figure() -> Figure {
 
 fn room() -> passage::Room {
     passage::Room {
+        version: session::progress::Version::Default,
         id: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
         area: types::Area::Ceres,
         entered_through: None,
@@ -488,8 +489,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     Content {
         effect_bank: room_bank(),
         loader: loader(&rooms),
-        owner_sets: crate::content::loader::owner_sets().unwrap(),
-        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
+        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
         samus_uploads: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),
@@ -1826,4 +1826,228 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
         Some(types::DoorwayId(0))
     );
     assert_eq!(state.passage.room.enemies, []);
+}
+
+pub(super) fn ridley_versions() -> rooms::loader::LoaderContent {
+    use data::assets::actors::{CERES_RIDLEY, EnemyGraphics, ZOOMER};
+    use data::assets::world::{Conditional, World};
+    use render::SpriteSet;
+    use session::progress::Condition;
+
+    let assets = rooms();
+    let mut authored = assets.world.rooms().next().unwrap().clone();
+    authored.default.enemies.push(EnemyGraphics {
+        species: CERES_RIDLEY,
+        row: SpriteSet::of::<1>(),
+    });
+    let alternate = data::assets::world::Version {
+        enemies: Vec::from([
+            EnemyGraphics {
+                species: ZOOMER,
+                row: SpriteSet::of::<3>(),
+            },
+            EnemyGraphics {
+                species: CERES_RIDLEY,
+                row: SpriteSet::of::<3>(),
+            },
+        ]),
+        ..authored.default.clone()
+    };
+    authored.conditional.push(Conditional {
+        condition: Condition::EnteredBy(types::DoorwayId(0)),
+        version: alternate,
+    });
+    let world = World::new(
+        Vec::from([authored]),
+        assets.world.doorways().copied().collect(),
+    )
+    .unwrap();
+    loader(&Rooms { world, ..assets })
+}
+
+fn check_species_owners(content: &Content, owner: render::ColourOwner) {
+    use session::progress::Version;
+    let selected = |version| {
+        content
+            .loader
+            .version_plan(rooms::loader::RoomVersion {
+                room: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
+                version,
+            })
+            .unwrap()
+    };
+    let usual = selected(Version::Default);
+    let other = selected(Version::Conditional(0));
+    let ridley = usual.species.first().unwrap();
+    let zoomer = other.species.first().unwrap().owner;
+    assert_eq!(Some(ridley), other.species.get(1));
+    assert_eq!(ridley.owner, owner);
+    assert_ne!(zoomer, owner);
+    assert_eq!(
+        usual.owner_sets.sprite(zoomer),
+        Err(render::NoOwnerSet(zoomer))
+    );
+}
+
+impl passage::Room {
+    fn select_version(&mut self, version: session::progress::Version) {
+        self.version = version;
+    }
+}
+
+#[test]
+fn passage_checkpoint_keeps_the_species_assignment_of_the_selected_version() {
+    use render::{ColourOwner, SpriteSet};
+    use session::progress::Version;
+    let content = Content {
+        loader: ridley_versions(),
+        ..content()
+    };
+    let owner = ColourOwner::Actor(content.ceres_colours.owners.ridley_species);
+    check_species_owners(&content, owner);
+    let mut played = state(Vec::new());
+    let set = |room: &passage::Room| room.owner_sets(&content).unwrap().sprite(owner);
+    played.passage.room.select_version(Version::Conditional(0));
+    let saved = played.passage_checkpoint().unwrap();
+    played.passage.room.select_version(Version::Default);
+    assert_eq!(set(&played.passage.room), Ok(SpriteSet::of::<1>()));
+    played.restore_passage(&saved).unwrap();
+    assert_eq!(set(&played.passage.room), Ok(SpriteSet::of::<3>()));
+    played.passage.room.select_version(Version::Conditional(1));
+    assert_eq!(
+        played.passage.room.owner_sets(&content).err(),
+        Some(Fault::RoomLoad(
+            rooms::loader::RoomLoadRefusal::UnknownVersion
+        ))
+    );
+}
+
+fn clock_world(
+    source: &data::assets::world::World,
+    id: rooms::loader::RoomId,
+    condition: session::progress::Condition,
+) -> data::assets::world::World {
+    use data::assets::world::{Conditional, World};
+    let mut destination = source.room(id).unwrap().clone();
+    destination.conditional.push(Conditional {
+        condition,
+        version: destination.default.clone(),
+    });
+    World::new(
+        Vec::from([destination]),
+        source.doorways().copied().collect(),
+    )
+    .unwrap()
+}
+
+fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
+    use rooms::loader::{ConditionalVersion, VersionPlan};
+    let condition = session::progress::Condition::EnteredBy(types::DoorwayId(0));
+    let world = clock_world(&content.rooms.world, id, condition);
+    let mut plans = content.loader.into_plans();
+    let plan = plans.rooms.get_mut(&id).unwrap();
+    let usual = plan.usual.clone();
+    let owner_sets = render::OwnerSets {
+        common: render::SpriteSet::of::<3>(),
+        ..usual.owner_sets
+    };
+    plan.versions.push(ConditionalVersion {
+        condition,
+        plan: VersionPlan {
+            owner_sets,
+            ..usual
+        },
+    });
+    let mut rooms = Rooms {
+        world,
+        ..content.rooms
+    };
+    rooms
+        .tilesets
+        .sets
+        .push(data::assets::tilesets::Tileset::default());
+    Content {
+        rooms,
+        loader: plans.prepare(),
+        ..content
+    }
+}
+
+fn loading_with_clock(base: State) -> State {
+    let countdown = hud::Countdown::Begun(hud::BegunCountdown {
+        time_left: hud::TimeLeft::new(0, 32, 0).unwrap(),
+        age: hud::CountdownAge::BEGUN,
+        place: hud::CountdownPlace::new(Pair {
+            x: 128 * 256,
+            y: 128 * 256,
+        })
+        .unwrap(),
+    });
+    let hud = hud::HudState {
+        countdown,
+        ..base.hud
+    };
+    with_doors(
+        State { hud, ..base },
+        doors_at(rooms::doors::Phase::BUILDING),
+    )
+}
+
+fn load_held(room: &mut State, video: &mut RoomVideo, content: &Content) {
+    let normal = passing();
+    let loading = Passing {
+        timing: Timing {
+            publishes: rooms::doors::PassagePublication::Held,
+            ..normal.timing
+        },
+        ..normal
+    };
+    let _ = room
+        .step(RoomTurnFrame {
+            room_video: video,
+            clock: &mut clock(),
+            progress: &mut Progress::default(),
+            turn: Frame {
+                inputs: &inputs(types::Buttons::default()),
+                passing: &loading,
+                hud: hud_frame(),
+            },
+            content,
+            rules: &rules(),
+            sinks: PictureSinks::ENCODE,
+        })
+        .unwrap();
+}
+
+#[test]
+fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() {
+    use rooms::doors::PassagePublication;
+    use session::progress::Version;
+    let SupplementaryFixture {
+        room: base,
+        mut video,
+        content: original,
+    } = supplementary_fixture(None);
+    let content = clock_destination(original, base.passage.room.id);
+    let mut room = loading_with_clock(base);
+    let picture = room
+        .hud
+        .countdown
+        .passage_picture(hud::PassageDraws::Countdown);
+    let old_sets = room.passage.room.owner_sets(&content).unwrap();
+    let old = RoomVideo::draw_clock(&content, picture, old_sets)
+        .unwrap()
+        .unwrap();
+    video.install_clock(Some(old.clone()), PassagePublication::Publishes);
+    load_held(&mut room, &mut video, &content);
+    assert_eq!(room.passage.room.version, Version::Conditional(0));
+    let sets = room.passage.room.owner_sets(&content).unwrap();
+    let destination_clock = RoomVideo::draw_clock(&content, picture, sets)
+        .unwrap()
+        .unwrap();
+    assert_ne!(old, destination_clock);
+    assert_eq!(video.clock_picture.published, old);
+    assert_eq!(video.clock_picture.prepared, destination_clock);
+    video.install_clock(None, PassagePublication::Publishes);
+    assert_eq!(video.clock_picture.published, destination_clock);
 }

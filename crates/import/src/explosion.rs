@@ -7,7 +7,7 @@ use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{
     ArtSet, AsteroidContent, BackdropContent, BurstGroup, BurstShow, BurstTrack, DrawingReference,
     ExplosionScene, MapDrawing, Pair, Palette, PictureColours, SkyContent, SpacePalette,
-    SpriteColourRow, SpriteDrawing, Station, StationFlashStyle, StationMap,
+    SpriteDrawing, SpriteSet, Station, StationFlashStyle, StationMap,
 };
 use data::assets::zebes::ColourEffectRef;
 use enum_map::EnumMap;
@@ -30,7 +30,7 @@ fn colour_group(read: Reader<'_>, name: &str, value: u16) -> Result<PictureColou
     } else {
         let row = u8::try_from(value >> 9)
             .ok()
-            .and_then(SpriteColourRow::new)
+            .and_then(SpriteSet::new)
             .ok_or_else(|| read.refused(Why::Layout))?;
         Ok(PictureColours {
             name: name.into(),

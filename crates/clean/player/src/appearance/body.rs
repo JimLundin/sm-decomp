@@ -3,9 +3,7 @@ use core::num;
 use render::budget::Placing;
 use types::{Pair, Px};
 
-use crate::appearance::art::{
-    ArtDisplacement, BodyObject, BodyPiece, ChestPiece, MountedFrame, ObjectSize, ObjectStyle,
-};
+use crate::appearance::art::{ArtDisplacement, BodyObject, BodyPiece, ChestPiece, MountedFrame};
 use crate::appearance::clip::Step;
 use crate::appearance::dust::RoomPoint;
 use crate::appearance::elevator::ShaftView;
@@ -150,12 +148,6 @@ fn place_chest(chest: &ChestPiece, centre: RoomPoint) -> ScreenPiece {
     };
     ScreenPiece {
         position: on_screen(less(centre, offset)),
-        style: ObjectStyle {
-            tile: chest.tile,
-            palette: chest.palette,
-            size: ObjectSize::Small,
-            priority: chest.priority,
-            flip: chest.flip,
-        },
+        style: chest.look(),
     }
 }

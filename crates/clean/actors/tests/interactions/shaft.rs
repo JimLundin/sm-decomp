@@ -1,4 +1,5 @@
 use core::num::Wrapping;
+use render::SpriteSet;
 
 use actors::clock::{ActorClock, Participation};
 use actors::effect::{
@@ -27,8 +28,8 @@ use enum_map::EnumMap;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteFigure, SpriteLook,
-    SpritePicture, SpritePiece, SpritePriority, SpriteRank, SpriteSize,
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteFigure, SpriteLook, SpritePicture,
+    SpritePiece, SpritePriority, SpriteRank, SpriteSize,
 };
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
@@ -559,7 +560,7 @@ fn test_puff(id: u16) -> SpriteFigure {
             look: SpriteLook {
                 picture: SpritePicture::new(id).unwrap(),
                 size: SpriteSize::Small,
-                colour_row: SpriteColourRow::FIRST,
+                colour_row: SpriteSet::FIRST,
                 priority: SpritePriority::BEHIND_ALL,
                 flip: Flip::None,
             },
@@ -584,7 +585,7 @@ fn resolve_vents(
     let style = VentDrawStyle {
         depth: SpriteActorDepth::new(3).unwrap(),
         rank: SpriteRank::of::<0>(),
-        colour_row: SpriteColourRow::FIRST,
+        owner: render::ColourOwner::Common,
         art_base: SpriteArtBase::ZERO,
         placing: Placing::Wrapping,
         clip: SpriteClip::Wraps,

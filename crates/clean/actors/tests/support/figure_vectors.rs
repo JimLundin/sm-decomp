@@ -1,3 +1,4 @@
+use super::population::{PALETTE_OWNERS, sprite_sets};
 use actors::bosses::ridley::Drawn;
 use actors::bosses::ridley::art::{BodyPart, PictureFigure, RidleyArt, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
@@ -5,6 +6,7 @@ use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
     FightColours, FightParts, FightPictureStage, TailIntent, TailTipLook, WingIntent,
 };
+use actors::bosses::ridley::picture::RidleyPictureContent;
 use actors::bosses::ridley::picture::{BodyDraw, BodyView};
 use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
@@ -21,11 +23,12 @@ use actors::vent::{
 };
 use collision::{DoorContact, has_door_overlap, is_wrapped_overlap};
 use core::num::Wrapping;
+use render::SpriteSet;
 use render::budget::{self, Placement, Placing, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    PlanePosition, SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteDrawRequest,
-    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    PlanePosition, SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
     SpritePlacedPiece, SpritePriority, SpriteRank, SpriteSize, contribution, frame,
 };
 use serde::Deserialize;
@@ -201,7 +204,7 @@ const ACTOR_LAYER: SpriteLayer = SpriteLayer::Actors(ACTOR_DEPTH);
 pub(super) const VENT_STYLE: VentDrawStyle = VentDrawStyle {
     depth: ACTOR_DEPTH,
     rank: SpriteRank::of::<0>(),
-    colour_row: SpriteColourRow::FIRST,
+    owner: render::ColourOwner::Common,
     art_base: SpriteArtBase::ZERO,
     placing: Placing::Wrapping,
     clip: SpriteClip::Wraps,
@@ -234,19 +237,19 @@ struct PuffPieceRow {
 
 fn puff_pieces(rows: &[PuffPieceRow]) -> Vec<SpritePiece> {
     rows.iter()
-        .map(|row| sprite_piece(row.x, row.y, row.picture, SpriteColourRow::FIRST))
+        .map(|row| sprite_piece(row.x, row.y, row.picture, SpriteSet::FIRST))
         .collect()
 }
 
 const SMALL_SPRITE: SpriteLook = SpriteLook {
     size: SpriteSize::Small,
     picture: SpritePicture::FIRST,
-    colour_row: SpriteColourRow::FIRST,
+    colour_row: SpriteSet::FIRST,
     priority: SpritePriority::BEHIND_ALL,
     flip: Flip::None,
 };
 
-fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteColourRow) -> SpritePiece {
+fn sprite_piece(x: i16, y: i8, picture: u16, colour_row: SpriteSet) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::new(x, y).unwrap(),
         look: SpriteLook {
@@ -388,9 +391,11 @@ fn check_steam_draw(
     );
     let frame = frame(
         budget::Rules::REFERENCE,
+        &sprite_sets(),
         &SpriteFrameOrder::only(ACTOR_LAYER),
         &[request],
-    );
+    )
+    .unwrap();
     assert_eq!(
         frame.writes.iter().map(drawn_point).collect::<Vec<_>>(),
         [case.draw]
@@ -662,7 +667,10 @@ impl WindowVector {
                 figure: SpriteFigure::EMPTY,
             }]);
             let draws = picture_at(case.body.map(i16::cast_unsigned)).body_draw(
-                &art,
+                RidleyPictureContent {
+                    art: &art,
+                    owners: PALETTE_OWNERS,
+                },
                 BodyView {
                     view: crate::point([0, 0]),
                     depth: ACTOR_DEPTH,
@@ -682,7 +690,10 @@ impl WindowVector {
 
 fn origin_draw(picture: HisPicture, art: &RidleyArt) -> BodyDraw {
     picture.body_draw(
-        art,
+        RidleyPictureContent {
+            art,
+            owners: PALETTE_OWNERS,
+        },
         BodyView {
             view: crate::point([0, 0]),
             depth: ACTOR_DEPTH,
@@ -717,7 +728,16 @@ impl PartDrawVector {
         order: &SpriteFrameOrder,
     ) {
         for run in &self.runs {
-            let result = contribution(budget, order, run.start, requests).unwrap();
+            let result = contribution(
+                SpriteFrameInputs {
+                    rules: budget,
+                    sets: &sprite_sets(),
+                },
+                order,
+                run.start,
+                requests,
+            )
+            .unwrap();
             assert_eq!(
                 result.writes.iter().map(drawn_point).collect::<Vec<_>>(),
                 self.points
@@ -761,7 +781,7 @@ impl PartDrawVector {
                 .contact_boxes(),
             self.parts.first().boxes
         );
-        let rendered = frame(budget, &order, &body_draw.requests);
+        let rendered = frame(budget, &sprite_sets(), &order, &body_draw.requests).unwrap();
         assert_eq!(
             rendered
                 .writes
@@ -802,8 +822,8 @@ enum ColourCue {
 struct ColourCase {
     subject: ColourSubject,
     cue: ColourCue,
-    authored_row: SpriteColourRow,
-    placed_row: SpriteColourRow,
+    authored_row: SpriteSet,
+    placed_row: SpriteSet,
 }
 
 impl FigureColourVector {
@@ -915,7 +935,7 @@ impl ColourCase {
             ACTOR_LAYER,
         ]))
         .unwrap();
-        let drawn = frame(budget::Rules::REFERENCE, &order, &requests);
+        let drawn = frame(budget::Rules::REFERENCE, &sprite_sets(), &order, &requests).unwrap();
         let [piece] = drawn.writes.as_array().expect("one painted piece");
 
         assert_eq!(piece.look.colour_row, self.placed_row);
@@ -936,15 +956,30 @@ fn colour_requests(
 ) -> Vec<SpriteDrawRequest> {
     match subject {
         ColourSubject::Tail => with_tail(picture, origin)
-            .early_draws(art, COLOUR_ROOM)
+            .early_draws(
+                RidleyPictureContent {
+                    art,
+                    owners: PALETTE_OWNERS,
+                },
+                COLOUR_ROOM,
+            )
             .into_requests(),
         ColourSubject::Wings => with_wing(picture, origin)
-            .early_draws(art, COLOUR_ROOM)
+            .early_draws(
+                RidleyPictureContent {
+                    art,
+                    owners: PALETTE_OWNERS,
+                },
+                COLOUR_ROOM,
+            )
             .into_requests(),
         ColourSubject::Body => {
             picture
                 .body_draw(
-                    art,
+                    RidleyPictureContent {
+                        art,
+                        owners: PALETTE_OWNERS,
+                    },
                     BodyView {
                         view: COLOUR_ROOM.view,
                         depth: ACTOR_DEPTH,
@@ -960,11 +995,20 @@ fn colour_requests(
             }),
             ..picture
         }
-        .early_draws(art, COLOUR_ROOM)
+        .early_draws(
+            RidleyPictureContent {
+                art,
+                owners: PALETTE_OWNERS,
+            },
+            COLOUR_ROOM,
+        )
         .into_requests(),
         ColourSubject::Door => picture
             .early_draws(
-                art,
+                RidleyPictureContent {
+                    art,
+                    owners: PALETTE_OWNERS,
+                },
                 RoomAsDrawn {
                     door: Some(origin),
                     ..COLOUR_ROOM

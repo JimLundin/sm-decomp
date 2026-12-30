@@ -1,7 +1,8 @@
 use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
+use data::assets::actors::BASE_COLOURS;
 use render::budget::{self, Pieces, Placing};
-use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteLayer};
+use render::sprite::{self, SpriteDrawRequest, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer};
 use serde::{Deserialize, Serialize};
 
 const BLOCK_PIXELS: u16 = 16;
@@ -454,7 +455,10 @@ fn place_shots(
     let layer = SpriteLayer::SamusShots;
     let requests = Vec::from_iter(figures.iter().map(|shot| shot.request(layer)));
     let placed = sprite::contribution(
-        budget::Rules::REFERENCE,
+        SpriteFrameInputs {
+            rules: budget::Rules::REFERENCE,
+            sets: &BASE_COLOURS,
+        },
         &SpriteFrameOrder::only(layer),
         used,
         &requests,

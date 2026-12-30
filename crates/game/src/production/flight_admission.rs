@@ -5,12 +5,19 @@ use super::{
 };
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
-use flow::modes::OpeningMusicState;
+use flow::modes::{OpeningCutFailure, OpeningMusicState};
 use scenes::flight::{
     Flight,
     state::{FlightStage, Scene},
 };
 use serde::{Deserialize, Serialize};
+
+pub(super) const fn flight_fault(error: OpeningCutFailure<flight::Fault>) -> flight::Fault {
+    match error {
+        OpeningCutFailure::Opening(refusal) => flight::Fault::Opening(refusal),
+        OpeningCutFailure::Scene(refusal) => refusal,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalCarry {

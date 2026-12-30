@@ -2,9 +2,10 @@ use serde::{Deserialize, Serialize};
 use types::bounded::{Bounded, Carry};
 use types::{Flip, bounded_quantity};
 
+use crate::palette::{ColourOwner, NoOwnerSet, OwnerSets, SpriteSet};
+
 const LAST_PICTURE: u16 = 511;
 const PICTURE_COUNT: u16 = LAST_PICTURE.strict_add(1);
-const LAST_COLOUR_ROW: u16 = 7;
 const LAST_PRIORITY: u16 = 3;
 
 bounded_quantity! {
@@ -25,24 +26,6 @@ impl SpritePicture {
     #[must_use]
     pub const fn from_wrapped(value: u16) -> Self {
         Self(Bounded::clamped(value % PICTURE_COUNT))
-    }
-}
-
-bounded_quantity! {
-    pub struct SpriteColourRow(Bounded<u8, 0, LAST_COLOUR_ROW>) as u8;
-}
-
-impl SpriteColourRow {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-
-    #[must_use]
-    pub const fn of<const ROW: u16>() -> Self {
-        Self(Bounded::constant::<ROW>())
-    }
-
-    #[must_use]
-    pub const fn from_wrapped(value: u16) -> Self {
-        Self(Bounded::from_wrapped(value))
     }
 }
 
@@ -70,21 +53,38 @@ pub enum SpriteSize {
 #[serde(rename_all = "snake_case")]
 pub enum SpriteColours {
     Own,
-    Replaced(SpriteColourRow),
-    Joined(SpriteColourRow),
+    Owner(ColourOwner),
+    JoinedOwner(ColourOwner),
+}
+
+impl SpriteColours {
+    pub(super) fn resolve(self, sets: &OwnerSets) -> Result<ResolvedColours, NoOwnerSet> {
+        match self {
+            Self::Own => Ok(ResolvedColours::Own),
+            Self::Owner(owner) => sets.sprite(owner).map(ResolvedColours::Replaced),
+            Self::JoinedOwner(owner) => sets.sprite(owner).map(ResolvedColours::Joined),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum ResolvedColours {
+    Own,
+    Replaced(SpriteSet),
+    Joined(SpriteSet),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteLook {
     pub size: SpriteSize,
     pub picture: SpritePicture,
-    pub colour_row: SpriteColourRow,
+    pub colour_row: SpriteSet,
     pub priority: SpritePriority,
     pub flip: Flip,
 }
 
 impl SpriteLook {
-    pub(super) const fn resolved(self, art_base: SpriteArtBase, colours: SpriteColours) -> Self {
+    pub(super) const fn resolved(self, art_base: SpriteArtBase, colours: ResolvedColours) -> Self {
         let moved = self.on_art_base(art_base);
         Self {
             colour_row: coloured(moved.colour_row, colours),
@@ -107,21 +107,20 @@ impl SpriteLook {
     }
 
     const fn carried(self) -> Self {
-        let SpriteColourRow(row) = self.colour_row;
         let SpritePriority(layer) = self.priority;
-        match row.successor() {
+        match self.colour_row.successor() {
             Some(colour) => Self {
-                colour_row: SpriteColourRow(colour),
+                colour_row: colour,
                 ..self
             },
             None => match layer.successor() {
                 Some(priority) => Self {
-                    colour_row: SpriteColourRow::FIRST,
+                    colour_row: SpriteSet::FIRST,
                     priority: SpritePriority(priority),
                     ..self
                 },
                 None => Self {
-                    colour_row: SpriteColourRow::FIRST,
+                    colour_row: SpriteSet::FIRST,
                     priority: SpritePriority::BEHIND_ALL,
                     flip: next_flip(self.flip),
                     ..self
@@ -140,16 +139,10 @@ const fn next_flip(flip: Flip) -> Flip {
     }
 }
 
-const fn coloured(own: SpriteColourRow, colours: SpriteColours) -> SpriteColourRow {
+const fn coloured(own: SpriteSet, colours: ResolvedColours) -> SpriteSet {
     match colours {
-        SpriteColours::Own => own,
-        SpriteColours::Replaced(row) => row,
-        SpriteColours::Joined(SpriteColourRow(joined)) => {
-            let SpriteColourRow(row) = own;
-            SpriteColourRow(row.joined(joined))
-        }
+        ResolvedColours::Own => own,
+        ResolvedColours::Replaced(set) => set,
+        ResolvedColours::Joined(set) => own.joined(set),
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -2,8 +2,8 @@ use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
     Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpriteColourRow, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteWrap,
-    TypedLetter, VortexLook, WholePlace,
+    SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet, SpriteWrap, TypedLetter,
+    VortexLook, WholePlace,
 };
 use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
@@ -141,7 +141,7 @@ fn placement(read: Reader<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlace
 
 struct SpriteArt {
     map: Spritemap,
-    colours: SpriteColourRow,
+    colours: SpriteSet,
 }
 
 struct SpritePictures {
@@ -218,8 +218,7 @@ fn art(
     } else {
         Ok(SpriteArt {
             map: load_map(record_reader, list, 2)?,
-            colours: SpriteColourRow::new(high >> 1)
-                .ok_or_else(|| record_reader.refused(Why::Layout))?,
+            colours: SpriteSet::new(high >> 1).ok_or_else(|| record_reader.refused(Why::Layout))?,
         })
     }
 }

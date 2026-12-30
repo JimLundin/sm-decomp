@@ -25,9 +25,10 @@ pub mod zebes;
 
 use render::budget::Placing;
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
-    SpriteLayer, SpriteRank, SpriteSpan, SpriteWindow,
+    SpriteArtBase, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
+    SpriteRank, SpriteSpan, SpriteWindow,
 };
+use render::{ActorSet, ColourOwner, OwnerSets, SpriteSet};
 use types::Pair;
 
 const FIRST_CINEMATIC_ROW: i16 = -128;
@@ -65,18 +66,28 @@ impl CinematicSpritePolicy {
         self,
         figure: SpriteFigure,
         place: Pair<i16>,
-        row: SpriteColourRow,
+        owner: ColourOwner,
     ) -> SpriteDrawRequest {
         SpriteDrawRequest {
             layer: Self::LAYER,
             rank: self.rank,
             figure,
             place,
-            colours: SpriteColours::Replaced(row),
+            colours: SpriteColours::Owner(owner),
             art_base: SpriteArtBase::ZERO,
             placing: Placing::Capped,
             clip: SpriteClip::Parks,
             window: self.window,
         }
+    }
+}
+
+fn cinematic_owner_sets(sets: impl IntoIterator<Item = SpriteSet>) -> OwnerSets {
+    OwnerSets {
+        beam: SpriteSet::FIRST,
+        suit: SpriteSet::FIRST,
+        flashing: SpriteSet::FIRST,
+        common: SpriteSet::FIRST,
+        actors_by_number: sets.into_iter().map(ActorSet::Sprite).map(Some).collect(),
     }
 }

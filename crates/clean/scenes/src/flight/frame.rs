@@ -1,9 +1,9 @@
 use crate::flight::state::{FlightStage, Scene, State, TypedLetter, WholePlace};
-use render::Colour;
 use render::budget;
 use render::light::ScreenLight;
 use render::plane::{PlaneTransform, transform};
 use render::sprite::SpriteFrame;
+use render::{Colour, NoOwnerSet};
 use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
@@ -87,23 +87,24 @@ pub struct Flight {
 }
 
 impl Flight {
-    pub fn step(&self, state: &mut State, music: &MusicReply) -> FlightReport {
+    pub fn step(
+        &self,
+        current: &mut State,
+        music: &MusicReply,
+    ) -> Result<FlightReport, NoOwnerSet> {
+        let mut state = *current;
         let random_draws = random_draws(state.stage);
-        state.sprites.advance_vortex(&self.scene.vortex);
         let StageEvents {
             typed,
             music: requests,
             music_sample,
-        } = state.advance_stage(&self.scene, music, self.rules);
-        if state.stage == FlightStage::RushingIn {
-            state.rush();
-        }
-        state.sprites.drift();
+        } = self.advance(&mut state, music);
         let FlightPicture {
             sprites,
             sprite_frame,
-        } = drawn(&state.sprites, &self.scene, self.sprite_budget);
-        FlightReport {
+        } = drawn(&state.sprites, &self.scene, self.sprite_budget)?;
+        current.commit(state);
+        Ok(FlightReport {
             plane: transform(state.pose),
             view: FlightView::for_stage(state.stage),
             origin: self.scene.origin,
@@ -120,7 +121,23 @@ impl Flight {
             } else {
                 Completion::Flying
             },
+        })
+    }
+
+    fn advance(&self, state: &mut State, music: &MusicReply) -> StageEvents {
+        state.sprites.advance_vortex(&self.scene.vortex);
+        let events = state.advance_stage(&self.scene, music, self.rules);
+        if state.stage == FlightStage::RushingIn {
+            state.rush();
         }
+        state.sprites.drift();
+        events
+    }
+}
+
+impl State {
+    const fn commit(&mut self, state: Self) {
+        *self = state;
     }
 }
 

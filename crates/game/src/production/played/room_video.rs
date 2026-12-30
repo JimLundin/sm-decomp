@@ -1,3 +1,4 @@
+use super::shaft::composition::SampledPicture;
 use super::{Content, Fault};
 use crate::exact::art::VideoFault;
 use crate::exact::encode::{display, ridley, room, tiles};
@@ -6,16 +7,16 @@ use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::production::blackout::Platform;
 use crate::production::hud;
-use crate::production::systems::shaft_picture::{self, ShaftDraw};
+use crate::production::systems::shaft_picture;
 use crate::state::video::Sprites;
-use crate::state::video::{Video, VramTransfer};
+use crate::state::video::{NmiBatch, Video, VramTransfer};
 use ::hud::HudState;
 use actors::bosses::ridley::flyby::GetawayView;
-use actors::shaft::look::AlternatingLook;
 use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::ridley_flyby;
 use data::assets::shaft::Shaft;
+use render::OwnerSets;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
@@ -102,8 +103,9 @@ impl RoomVideo {
     pub(super) fn draw_clock(
         content: &super::Content,
         countdown: ::hud::CountdownPicture,
+        sets: &render::OwnerSets,
     ) -> Result<Option<Vec<crate::exact::encode::sprites::ClockSprite>>, Fault> {
-        super::clock_picture::ClockPicture::draw(&content.clock_figures, countdown)
+        super::clock_picture::ClockPicture::draw(&content.clock_figures, countdown, sets)
     }
 
     pub(super) fn install_clock(
@@ -146,13 +148,13 @@ impl RoomVideo {
 
     pub(super) fn prepare_shaft_picture(
         &mut self,
-        platform: Option<AlternatingLook>,
-        draws: Vec<ShaftDraw>,
+        SampledPicture { platform, draws }: SampledPicture,
         content: &Content,
+        sets: &OwnerSets,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
         let mut batch = self.video.batch.shaft_sprite_scratch();
-        shaft_picture::encode(&mut batch, draws, content)?;
+        shaft_picture::encode(&mut batch, draws, content, sets)?;
         self.pending_platform =
             platform
                 .map(|look| art.platform_tiles(look))
@@ -276,19 +278,22 @@ impl RoomVideo {
         Ok(())
     }
 
-    pub(super) fn begin_ordinary_sprites(&mut self) {
+    #[cfg(test)]
+    fn begin_ordinary_sprites(&mut self) {
         self.video.batch.restart_sprites();
         self.video.batch.clear_high_oam();
         self.sprite_pending = Sprites::Pending;
     }
 
-    pub(super) fn append_ordinary_body(
+    pub(super) fn prepare_ordinary_sprites(
         &mut self,
-        body: &[player::appearance::BodyDraw],
-    ) -> Result<core::ops::Range<usize>, Fault> {
-        let start = self.video.batch.sprites;
-        self.video.batch.append_body(body).map_err(Fault::Sprites)?;
-        Ok(self.video.batch.sprite_slots_from(start))
+        draw: impl FnOnce(&mut NmiBatch) -> Result<super::ridley_picture::Spans, Fault>,
+    ) -> Result<super::ridley_picture::Spans, Fault> {
+        let mut batch = self.video.batch.shaft_sprite_scratch();
+        let drawn = draw(&mut batch)?;
+        self.video.batch.install_shaft_sprites(&batch);
+        self.sprite_pending = Sprites::Pending;
+        Ok(drawn)
     }
 
     pub(super) fn publish_sprites(&mut self) -> Result<(), Fault> {

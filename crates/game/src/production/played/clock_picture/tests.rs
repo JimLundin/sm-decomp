@@ -1,4 +1,5 @@
 use super::{ClockPicture, CountdownPicture, Figures};
+use data::assets::actors::BASE_COLOURS;
 
 fn digit(tile: u16) -> data::spritemap::Spritemap {
     use data::spritemap::{Spritemap, SpritemapEntry};
@@ -60,7 +61,7 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
 }
 
 #[test]
-fn the_clock_encodes_signed_offsets_and_replaces_the_colour_row() {
+fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
     use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
     let figures = Figures {
         frame: Spritemap {
@@ -78,10 +79,18 @@ fn the_clock_encodes_signed_offsets_and_replaces_the_colour_row() {
         },
         digits: Default::default(),
     };
-    let mut clock = ClockPicture::default();
-    clock.prepare(&figures, zero()).unwrap();
-    assert_eq!(clock.prepared, [[127, 47, 1, 0xfa, 2]]);
-    assert_eq!(clock.published, Vec::<[u8; 5]>::new());
+    assert_eq!(
+        ClockPicture::draw(&figures, zero(), &BASE_COLOURS).unwrap(),
+        Some(Vec::from([[127, 47, 1, 0xfa, 2]])),
+    );
+    let room_colours = render::OwnerSets {
+        common: render::SpriteSet::of::<3>(),
+        ..BASE_COLOURS
+    };
+    assert_eq!(
+        ClockPicture::draw(&figures, zero(), &room_colours).unwrap(),
+        Some(Vec::from([[127, 47, 1, 0xf6, 2]])),
+    );
 }
 
 fn zero() -> CountdownPicture {

@@ -1,6 +1,7 @@
+use render::SpriteSet;
 use render::piece::PieceOffset;
 pub use render::sprite::SpriteFigure;
-use render::sprite::{self, SpriteColourRow, SpritePicture, SpritePriority};
+use render::sprite::{self, SpritePicture, SpritePriority};
 use types::Flip;
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
@@ -46,6 +47,20 @@ impl SpriteAttributes {
     }
 
     #[must_use]
+    pub fn look(self, size: SpriteSize) -> Option<sprite::SpriteLook> {
+        Some(sprite::SpriteLook {
+            size: match size {
+                SpriteSize::Small => sprite::SpriteSize::Small,
+                SpriteSize::Large => sprite::SpriteSize::Large,
+            },
+            picture: SpritePicture::new(self.tile)?,
+            colour_row: SpriteSet::new(self.palette)?,
+            priority: SpritePriority::new(self.priority)?,
+            flip: self.flip,
+        })
+    }
+
+    #[must_use]
     pub fn word(self) -> u16 {
         let flip_bits = match self.flip {
             Flip::None => 0,
@@ -85,24 +100,9 @@ pub struct Spritemap {
 impl SpritemapEntry {
     #[must_use]
     pub fn piece(self) -> Option<sprite::SpritePiece> {
-        let SpriteAttributes {
-            tile,
-            palette,
-            priority,
-            flip,
-        } = self.attributes;
         Some(sprite::SpritePiece {
             offset: PieceOffset::new(self.x, self.y.cast_signed())?,
-            look: sprite::SpriteLook {
-                size: match self.size {
-                    SpriteSize::Small => sprite::SpriteSize::Small,
-                    SpriteSize::Large => sprite::SpriteSize::Large,
-                },
-                picture: SpritePicture::new(tile)?,
-                colour_row: SpriteColourRow::new(palette)?,
-                priority: SpritePriority::new(priority)?,
-                flip,
-            },
+            look: self.attributes.look(self.size)?,
         })
     }
     #[must_use]

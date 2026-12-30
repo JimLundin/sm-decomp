@@ -123,7 +123,10 @@ fn project_pose(
             .get(frame.index())
             .ok_or_else(|| missing_clip(id))?;
         let mounted = MountedFrame {
-            picture: body::step_picture(&raw.sheet, raw.chest, picture),
+            picture: Some(
+                body::step_picture(&raw.sheet, raw.chest, picture)
+                    .ok_or_else(|| pose_fault(id, "body art", Why::Range))?,
+            ),
             tiles: picture.tiles,
         };
         clip.mount_frame(Step(step), mounted)

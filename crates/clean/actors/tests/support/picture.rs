@@ -1,5 +1,7 @@
 use actors::bosses::ridley::picture::BodyView;
+use actors::bosses::ridley::picture::RidleyPictureContent;
 use core::num::Wrapping;
+use render::SpriteSet;
 use std::collections::{BTreeMap, BTreeSet};
 
 use actors::ColourRun;
@@ -28,15 +30,15 @@ use enum_map::EnumMap;
 use render::budget::{self, Placing};
 use render::piece::PieceOffset;
 use render::sprite::{
-    PlanePosition, SpriteActorDepth, SpriteColourRow, SpriteDrawRequest, SpriteFigure,
-    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
-    SpritePriority, SpriteRequestIndex, SpriteSize, frame,
+    PlanePosition, SpriteActorDepth, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder,
+    SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece, SpritePriority,
+    SpriteRequestIndex, SpriteSize, frame,
 };
 use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::{Flip, Pair, Px, Side};
 
-use super::population::{OwnerName, PALETTE_OWNERS};
+use super::population::{OwnerName, PALETTE_OWNERS, sprite_sets};
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -89,7 +91,7 @@ fn sprite_piece(placement: PiecePlacement, look: &str, names: &[&str]) -> Sprite
         look: SpriteLook {
             picture: SpritePicture::new(u16::try_from(picture).unwrap()).unwrap(),
             size: SpriteSize::Small,
-            colour_row: SpriteColourRow::new(palette).unwrap(),
+            colour_row: SpriteSet::new(palette).unwrap(),
             priority: SpritePriority::BEHIND_ALL,
             flip: Flip::None,
         },
@@ -691,24 +693,28 @@ impl PictureVector {
     fn draws(&self, art: &RidleyArt, names: &[&str]) -> PictureAfter {
         let picture = self.his_picture();
         let view = point(self.view);
-        let early = picture.early_draws(art, self.room_before(view));
+        let early = picture.early_draws(
+            RidleyPictureContent {
+                art,
+                owners: PALETTE_OWNERS,
+            },
+            self.room_before(view),
+        );
         let shake = self.shake();
         let body = body_with_clock(picture, art, view, shake);
-        let late = picture.late_draws(art, self.room_after(view));
+        let late = picture.late_draws(
+            RidleyPictureContent {
+                art,
+                owners: PALETTE_OWNERS,
+            },
+            self.room_after(view),
+        );
         let body_shake = if shake.frames_left.get() > 0 {
             Some(body.frames_left.get())
         } else {
             None
         };
-        let requests = Vec::from_iter(
-            early
-                .requests()
-                .iter()
-                .chain(&body.requests)
-                .chain(late.requests())
-                .cloned(),
-        );
-        let frame = frame(budget::Rules::REFERENCE, &draw_order(), &requests);
+        let frame = render_draws(early.requests(), &body.requests, late.requests());
         let body_start = early.requests().len();
         let late_start = body_start.strict_add(body.requests.len());
         let body_requests = SpriteRequestIndex(body_start)..SpriteRequestIndex(late_start);
@@ -722,6 +728,21 @@ impl PictureVector {
             colours: None,
         }
     }
+}
+
+fn render_draws(
+    early: &[SpriteDrawRequest],
+    body: &[SpriteDrawRequest],
+    late: &[SpriteDrawRequest],
+) -> render::sprite::SpriteFrame {
+    let requests = Vec::from_iter(early.iter().chain(body).chain(late).cloned());
+    frame(
+        budget::Rules::REFERENCE,
+        &sprite_sets(),
+        &draw_order(),
+        &requests,
+    )
+    .unwrap()
 }
 
 fn body_row(
@@ -767,9 +788,26 @@ fn body_with_clock(
         shake: u16::from(shake.frames_left.get()),
     };
     let body = picture
-        .clocked_body_draw(art, view, &mut clock)
+        .clocked_body_draw(
+            RidleyPictureContent {
+                art,
+                owners: PALETTE_OWNERS,
+            },
+            view,
+            &mut clock,
+        )
         .expect("the clock holds a bounded shake");
-    assert_eq!(body, picture.body_draw(art, view, shake));
+    assert_eq!(
+        body,
+        picture.body_draw(
+            RidleyPictureContent {
+                art,
+                owners: PALETTE_OWNERS
+            },
+            view,
+            shake
+        )
+    );
     assert_eq!(clock.shake, u16::from(body.frames_left.get()));
     assert_eq!(clock.count, shake.runs);
     body
@@ -789,7 +827,10 @@ fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
         let before = ActorClock { count: 3, shake };
         let mut clock = before;
         let result = picture.clocked_body_draw(
-            &art,
+            RidleyPictureContent {
+                art: &art,
+                owners: PALETTE_OWNERS,
+            },
             BodyView {
                 view,
                 depth: BODY_DEPTH,

@@ -728,7 +728,7 @@ fn advance_video_mode(
             SceneFrame::RidleyFlyby(passing),
         ) => played
             .step_flyby(
-                played::station::FlybyWork {
+                &mut played::station::FlybyWork {
                     room_video: world
                         .video
                         .as_mut()

@@ -3,9 +3,10 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use render::Colour;
+use render::SpriteSet;
 use render::light::{FadeCount, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, whole_pixel};
-use render::sprite::{SpriteColourRow, SpriteFigure};
+use render::sprite::SpriteFigure;
 use types::program::clip::Clip;
 use types::program::{Cursor, Program};
 use types::{Fixed, Pair, px};
@@ -98,9 +99,9 @@ pub struct SpriteLooks {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteColourRows {
-    pub rushing_stars: SpriteColourRow,
-    pub drifting: EnumMap<Drifter, SpriteColourRow>,
-    pub vortex: SpriteColourRow,
+    pub rushing_stars: SpriteSet,
+    pub drifting: EnumMap<Drifter, SpriteSet>,
+    pub vortex: SpriteSet,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

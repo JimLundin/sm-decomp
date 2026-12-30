@@ -1,5 +1,6 @@
 use crate::spritemap::Spritemap;
-use render::sprite::{SpriteColourRow, SpriteFigure};
+use render::SpriteSet;
+use render::sprite::SpriteFigure;
 use scenes::discovery::scene::{DiscoveryScene, DrawingRef, PaletteRef, SpriteRef};
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
@@ -46,7 +47,7 @@ impl Scene {
     ) -> Result<BTreeMap<u16, SpriteFigure>, PictureError> {
         let _ = u8::try_from(palette)
             .ok()
-            .and_then(SpriteColourRow::new)
+            .and_then(SpriteSet::new)
             .ok_or(PictureError::Palette)?;
         if let Entry::Vacant(slot) = figures.entry(drawing) {
             let figure = self

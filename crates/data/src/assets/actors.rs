@@ -1,9 +1,12 @@
 use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
 use crate::assets::registry::{Names, Registered, Registry};
 use crate::id::SpeciesId;
+use actors::colour::PaletteOwners;
 use actors::shaft::lights::BeaconStep;
+pub use render::SpriteSet;
+use render::{ActorOwner, ActorSet, ColourOwner, OwnerSets, TileSet};
+use rooms::loader::SpeciesRow;
 use std::collections::BTreeMap;
-use types::bounded::Bounded;
 
 pub const MORPH_BALL_EYE: SpeciesId = SpeciesId(0);
 pub const ELEVATOR: SpeciesId = SpeciesId(1);
@@ -66,47 +69,6 @@ pub const SPECIES: Registry<SpeciesId> = {
     registry
 };
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
-#[serde(try_from = "u8")]
-pub struct SpriteRow(Bounded<u8, 0, LAST_SPRITE_ROW>);
-
-const LAST_SPRITE_ROW: u16 = 7;
-
-impl SpriteRow {
-    pub const ROWS: u8 = Self(Bounded::HIGHEST).get().saturating_add(1);
-    pub const FLASH: Self = Self(Bounded::constant::<0>());
-    pub const SUIT: Self = Self(Bounded::constant::<4>());
-    pub const COMMON: Self = Self(Bounded::constant::<5>());
-    pub const BEAM: Self = Self(Bounded::constant::<6>());
-    pub const CERES_DOORS: Self = Self(Bounded::constant::<7>());
-    pub const RIDLEY_DOOR: Self = Self(Bounded::constant::<2>());
-    pub const BABY: Self = Self(Bounded::constant::<3>());
-    pub const RIDLEY_SECOND: Self = Self(Bounded::constant::<1>());
-
-    #[must_use]
-    pub const fn new(row: u8) -> Option<Self> {
-        match Bounded::<u8, 0, LAST_SPRITE_ROW>::new(row) {
-            Some(value) => Some(Self(value)),
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0.get()
-    }
-}
-
-impl TryFrom<u8> for SpriteRow {
-    type Error = super::ContentRowError;
-
-    fn try_from(row: u8) -> Result<Self, Self::Error> {
-        Self::new(row).ok_or(super::ContentRowError::RowOutsidePalette)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DrawingDepths {
     pub overlay: render::sprite::SpriteActorDepth,
@@ -114,13 +76,94 @@ pub struct DrawingDepths {
     pub ridley: render::sprite::SpriteActorDepth,
 }
 
-pub const FLYBY_TILE_ROW: u8 = 5;
-pub const GETAWAY_TILE_ROW: u8 = 2;
+pub const BASE_COLOURS: OwnerSets = OwnerSets {
+    beam: SpriteSet::of::<6>(),
+    suit: SpriteSet::of::<4>(),
+    flashing: SpriteSet::FIRST,
+    common: SpriteSet::of::<5>(),
+    actors_by_number: Vec::new(),
+};
+
+pub const CERES_OWNERS: PaletteOwners = PaletteOwners {
+    doors: ActorOwner(0),
+    his_door: ActorOwner(1),
+    baby: ActorOwner(2),
+    ridley: ActorOwner(3),
+    flyby: ActorOwner(4),
+    wall_tiles: ActorOwner(5),
+    ridley_species: species_owner(CERES_RIDLEY),
+};
+const SPECIES_START: u16 = 6;
+
+const fn species_owner(SpeciesId(number): SpeciesId) -> ActorOwner {
+    ActorOwner(SPECIES_START.strict_add(number))
+}
+
+pub struct RoomColours {
+    pub owner_sets: OwnerSets,
+    pub species: Vec<SpeciesRow>,
+}
+
+fn assign(
+    sets: &mut OwnerSets,
+    ActorOwner(number): ActorOwner,
+    set: ActorSet,
+) -> Option<ColourOwner> {
+    let entry = sets.actors_by_number.get_mut(usize::from(number))?;
+    match entry.replace(set) {
+        Some(old) if old != set => None,
+        _ => Some(ColourOwner::Actor(ActorOwner(number))),
+    }
+}
+
+fn species_row(
+    sets: &mut OwnerSets,
+    EnemyGraphics { species, row }: EnemyGraphics,
+) -> Option<SpeciesRow> {
+    let _ = SPECIES.name(species)?;
+    let SpeciesId(number) = species;
+    let owner = assign(sets, species_owner(species), ActorSet::Sprite(row))?;
+    Some(SpeciesRow {
+        species: actors::Species(number),
+        owner,
+    })
+}
+
+#[must_use]
+pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
+    let mut owner_sets = BASE_COLOURS;
+    let count = usize::from(SPECIES_START).strict_add(SPECIES.count());
+    owner_sets.actors_by_number.resize(count, None);
+    let tile = |row| TileSet::new(row).map(ActorSet::Tile);
+    let owners = CERES_OWNERS;
+    let sprite = ActorSet::Sprite;
+    let _ = assign(&mut owner_sets, owners.doors, sprite(SpriteSet::of::<7>()))?;
+    let _ = assign(
+        &mut owner_sets,
+        owners.his_door,
+        sprite(SpriteSet::of::<2>()),
+    )?;
+    let _ = assign(&mut owner_sets, owners.baby, sprite(SpriteSet::of::<3>()))?;
+    let _ = assign(&mut owner_sets, owners.ridley, sprite(SpriteSet::of::<7>()))?;
+    let _ = assign(&mut owner_sets, owners.flyby, tile(FLYBY_TILE_ROW)?)?;
+    let _ = assign(&mut owner_sets, owners.wall_tiles, tile(GETAWAY_TILE_ROW)?)?;
+    let species = enemies
+        .iter()
+        .map(|&enemy| species_row(&mut owner_sets, enemy))
+        .collect::<Option<_>>()?;
+    Some(RoomColours {
+        owner_sets,
+        species,
+    })
+}
+
+const FLYBY_TILE_ROW: u8 = 5;
+const GETAWAY_TILE_ROW: u8 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyGraphics {
     pub species: SpeciesId,
-    pub row: SpriteRow,
+    pub row: SpriteSet,
 }
 
 #[derive(

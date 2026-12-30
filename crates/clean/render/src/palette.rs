@@ -130,6 +130,28 @@ bounded_quantity! {
     pub struct SpriteSet(Bounded<u8, 0, MAX_SET_INDEX>) as u8;
 }
 
+impl SpriteSet {
+    pub const FIRST: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn of<const SET: u16>() -> Self {
+        Self(Bounded::constant::<SET>())
+    }
+
+    pub(crate) const fn successor(self) -> Option<Self> {
+        match self.0.successor() {
+            Some(next) => Some(Self(next)),
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn joined(self, other: Self) -> Self {
+        let Self(bits) = other;
+        Self(self.0.joined(bits))
+    }
+}
+
 bounded_quantity! {
     pub struct TileSet(Bounded<u8, 0, MAX_SET_INDEX>) as u8;
 }
@@ -159,7 +181,7 @@ pub struct OwnerSets {
     pub suit: SpriteSet,
     pub flashing: SpriteSet,
     pub common: SpriteSet,
-    pub actors_by_number: Vec<ActorSet>,
+    pub actors_by_number: Vec<Option<ActorSet>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,19 +222,37 @@ impl OwnerSets {
         Ok(())
     }
 
+    pub fn sprite(&self, owner: ColourOwner) -> Result<SpriteSet, NoOwnerSet> {
+        match self.assigned_set(owner)? {
+            ActorSet::Sprite(set) => Ok(set),
+            ActorSet::Tile(_) => Err(NoOwnerSet(owner)),
+        }
+    }
+
     fn shown(&self, owner: ColourOwner) -> Result<ShownColours, NoOwnerSet> {
         match owner {
             ColourOwner::Tiles => Ok(ShownColours::BACKGROUND_SETS_WHOLE),
-            ColourOwner::Beam => Ok(ShownColours::of_set(ActorSet::Sprite(self.beam))),
-            ColourOwner::Suit => Ok(ShownColours::of_set(ActorSet::Sprite(self.suit))),
-            ColourOwner::Flashing => Ok(ShownColours::of_set(ActorSet::Sprite(self.flashing))),
-            ColourOwner::Common => Ok(ShownColours::of_set(ActorSet::Sprite(self.common))),
+            ColourOwner::Beam
+            | ColourOwner::Suit
+            | ColourOwner::Flashing
+            | ColourOwner::Common
+            | ColourOwner::Actor(_) => self.assigned_set(owner).map(ShownColours::of_set),
+        }
+    }
+
+    fn assigned_set(&self, owner: ColourOwner) -> Result<ActorSet, NoOwnerSet> {
+        match owner {
+            ColourOwner::Tiles => Err(NoOwnerSet(owner)),
+            ColourOwner::Beam => Ok(ActorSet::Sprite(self.beam)),
+            ColourOwner::Suit => Ok(ActorSet::Sprite(self.suit)),
+            ColourOwner::Flashing => Ok(ActorSet::Sprite(self.flashing)),
+            ColourOwner::Common => Ok(ActorSet::Sprite(self.common)),
             ColourOwner::Actor(ActorOwner(number)) => self
                 .actors_by_number
                 .get(usize::from(number))
-                .ok_or(NoOwnerSet(owner))
                 .copied()
-                .map(ShownColours::of_set),
+                .flatten()
+                .ok_or(NoOwnerSet(owner)),
         }
     }
 }

@@ -38,3 +38,13 @@ fn the_three_channels_fill_exactly_the_admitted_colours() {
 fn indexed_colour(index: usize) -> Colour {
     Colour::new(u16::try_from(index).unwrap()).unwrap()
 }
+
+#[test]
+fn sprite_sets_check_the_three_bit_range() {
+    for value in u8::MIN..=u8::MAX {
+        assert_eq!(
+            SpriteSet::new(value).map(SpriteSet::get),
+            if value < 8 { Some(value) } else { None }
+        );
+    }
+}

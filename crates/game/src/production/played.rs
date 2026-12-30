@@ -124,7 +124,6 @@ pub struct Content {
     pub colour_groups: data::assets::hud::PassageColourGroups,
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
-    pub owner_sets: render::OwnerSets,
     pub ceres_colours: actors::population::placing::PopulationColourSets,
     pub hud: HudPictures,
     pub opening_hud: Option<OpeningHudArt>,
@@ -552,10 +551,11 @@ impl State {
         work: &frame::RoomTurnFrame<'_>,
         candidate: frame::OrdinaryCandidate,
     ) -> Result<ChosenDoors, Fault> {
+        let sets = self.passage.room.owner_sets(work.content)?;
         let mut receivers = frame::OrdinaryReceivers::of(self, work);
         let samples = receivers.samples(candidate)?;
         let clock_picture =
-            RoomVideo::draw_clock(work.content, samples.hud_outputs().countdown.picture)?;
+            RoomVideo::draw_clock(work.content, samples.hud_outputs().countdown.picture, sets)?;
         let doors = receivers.doors(samples)?;
         Ok(ChosenDoors {
             doors,
@@ -695,7 +695,11 @@ impl State {
                 },
         } = candidates;
         let uploads = samus::tiles(&player.report, content)?;
-        samus_picture::publish_suit_colours(&player.report, &content.owner_sets, &mut palette)?;
+        samus_picture::publish_suit_colours(
+            &player.report,
+            self.passage.room.owner_sets(content)?,
+            &mut palette,
+        )?;
         let candidate = frame::OrdinaryCandidate {
             movement: player.report.samus,
             player,
@@ -865,12 +869,13 @@ impl State {
         let candidates = self.passage_population(&work)?;
         let drawn = self.draw_passage(&work, candidates);
         let ShownPassage {
+            ready,
             mut turn,
             effects,
             clock_picture,
             out_of_play,
         } = self.show_passage(&mut work, drawn)?;
-        let placed = self.place_passage(&mut work, &mut turn)?;
+        let placed = self.place_passage(&mut work, &mut turn, ready)?;
         let end = PassageEnd {
             exports: turn.exports,
             owners: turn.owners,
@@ -925,34 +930,37 @@ impl State {
         PassageDrawn {
             mut turn,
             heard,
-            draw:
-                PassageDraw {
-                    drawn,
-                    pad: pad_cover,
-                    hud: out_of_play,
-                },
+            draw,
         }: PassageDrawn,
     ) -> Result<ShownPassage, Fault> {
-        let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = RoomVideo::draw_clock(work.content, countdown)?;
+        let countdown = self.hud.countdown.passage_picture(draw.hud.doors_draw);
+        let ready = self.load_passage(&mut turn, work)?;
+        let destination = ready
+            .as_ref()
+            .map(passage::PassageArrival::room)
+            .unwrap_or(&self.passage.room);
+        let sets = destination.owner_sets(work.content)?;
+        let clock_picture = RoomVideo::draw_clock(work.content, countdown, sets)?;
         self.prepare_passage_shaft(
             shaft::composition::ShaftWork {
+                sets,
                 room_video: work.room_video,
                 sink: work.sinks.shaft,
                 enemies: &mut turn.enemies,
                 content: work.content,
             },
-            drawn.movement,
+            draw.drawn.movement,
             samus_picture::DrawFrame::new(turn.exports.scene.camera, work.turn.inputs),
         )?;
         let effects = self.hear_passage(work, &turn, heard)?;
-        self.station.cover(pad_cover);
-        self.samus.drawn_in_passage(&drawn);
+        self.station.cover(draw.pad);
+        self.samus.drawn_in_passage(&draw.drawn);
         Ok(ShownPassage {
+            ready,
             turn,
             effects,
             clock_picture,
-            out_of_play,
+            out_of_play: draw.hud,
         })
     }
 
@@ -981,10 +989,11 @@ impl State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
         turn: &mut PassageTurn,
+        ready: Option<passage::PassageArrival>,
     ) -> Result<PlacedPassage, Fault> {
         let taken = self.present_passage(PassagePresentation {
             room_video: work.room_video,
-            progress: work.progress,
+            ready,
             content: work.content,
             owners: &mut turn.owners,
             exports: &mut turn.exports,
@@ -1047,7 +1056,7 @@ impl State {
         &mut self,
         PassagePresentation {
             room_video,
-            progress,
+            ready,
             content,
             owners,
             exports,
@@ -1067,7 +1076,6 @@ impl State {
         self.publish_passage(
             passage::PassageHandoff {
                 room_video,
-                progress,
                 video: PassageVideo {
                     shaft_background: passing.admitted.shaft_background,
                     enemy_tiles: passing.admitted.enemy_tiles,
@@ -1076,7 +1084,7 @@ impl State {
                 content,
                 owners,
             },
-            exports.room_load(),
+            ready,
         )
     }
 
@@ -1193,6 +1201,7 @@ struct PassageDrawn {
 }
 
 struct ShownPassage {
+    ready: Option<passage::PassageArrival>,
     turn: PassageTurn,
     effects: RoomEffects,
     clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
@@ -1213,7 +1222,7 @@ struct PassageEnd {
 
 struct PassagePresentation<'a> {
     room_video: &'a mut RoomVideo,
-    progress: &'a Progress,
+    ready: Option<passage::PassageArrival>,
     content: &'a Content,
     owners: &'a mut station::OwnerInputs,
     exports: &'a mut Exports,

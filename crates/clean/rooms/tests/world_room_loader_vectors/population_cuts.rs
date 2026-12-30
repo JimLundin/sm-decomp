@@ -23,7 +23,7 @@ use types::{Heading, px};
 use super::{
     ActorOwner, Before, ColourOwner, DoorwayId, FIRST_RANDOM, KindName, LoadTurn, LoaderContent,
     Pair, RoomEntry, RoomLoad, SeenColours, Vector, Wrapping, actor_place, content, doorway,
-    load_cases, old_palette, owner, owner_sets, owners, placement_doors, room_music, run_of,
+    load_cases, old_palette, owner, owners, placement_doors, room_music, run_of,
 };
 
 const FIRST_NUMBER: RandomNumber = RandomNumber(FIRST_RANDOM);
@@ -712,7 +712,6 @@ fn load_room(
                 work_starts: Phase::POPULATION_WORK_STARTS,
             },
             content,
-            owner_sets: &owner_sets(),
             run: &run,
         };
         let resolved = turn.resolve(

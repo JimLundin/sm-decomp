@@ -35,8 +35,6 @@ pub use content::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ContentRowError {
-    #[error("sprite row outside palette")]
-    RowOutsidePalette,
     #[error("invalid start place or name")]
     InvalidStart,
     #[error("Samus strip tile count")]

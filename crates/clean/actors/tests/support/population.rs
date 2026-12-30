@@ -10,7 +10,9 @@ use actors::{
     answer_population,
 };
 use core::num::Wrapping;
-use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
+use render::{
+    ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, SEEN_COLOURS, SeenColours, SpriteSet,
+};
 use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
@@ -24,6 +26,26 @@ pub(crate) const PALETTE_OWNERS: PaletteOwners = PaletteOwners {
     flyby: ActorOwner(5),
     wall_tiles: ActorOwner(6),
 };
+pub(crate) fn sprite_sets() -> OwnerSets {
+    let ActorOwner(last) = PALETTE_OWNERS.wall_tiles;
+    let actors_by_number = (0..=last).map(sprite_assignment).collect();
+    OwnerSets {
+        beam: SpriteSet::FIRST,
+        suit: SpriteSet::FIRST,
+        flashing: SpriteSet::FIRST,
+        common: SpriteSet::FIRST,
+        actors_by_number,
+    }
+}
+
+fn sprite_assignment(number: u16) -> Option<ActorSet> {
+    match ActorOwner(number) {
+        owner if owner == PALETTE_OWNERS.his_door => Some(ActorSet::Sprite(SpriteSet::of::<2>())),
+        owner if owner == PALETTE_OWNERS.ridley => Some(ActorSet::Sprite(SpriteSet::of::<7>())),
+        _ => None,
+    }
+}
+
 const CALM_BASE: u16 = 0x100;
 const ESCAPE_BASE: u16 = 0x200;
 const BABY_BASE: u16 = 0x300;

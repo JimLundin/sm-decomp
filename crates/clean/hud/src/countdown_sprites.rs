@@ -1,16 +1,16 @@
 use std::borrow::Borrow;
 
 use enum_map::EnumMap;
-use render::budget::{Placing, Rules, SlotsUsed};
+use render::budget::{Placing, SlotsUsed};
 use render::sprite::{
     SpriteColours, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
-    SpriteFrameOrder, SpriteLayer, contribution,
+    SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, contribution,
 };
 use types::Pair;
 
 use crate::countdown::CountdownPicture;
 use crate::figures::{
-    COUNTDOWN_COLOURS, Digit, FIGURES, Figure, FigurePieces, PlacedFigure, placed_figures,
+    COUNTDOWN_OWNER, Digit, FIGURES, Figure, FigurePieces, PlacedFigure, placed_figures,
     total_pieces,
 };
 
@@ -52,11 +52,21 @@ pub enum CountdownRefusal<ArtRefusal> {
     Budget(SpriteContributionRefused),
 }
 
+impl<E> CountdownRefusal<E> {
+    #[must_use]
+    pub const fn missing_owner(&self) -> Option<render::NoOwnerSet> {
+        match self {
+            Self::Budget(SpriteContributionRefused::NoOwnerSet(owner)) => Some(*owner),
+            Self::Art(_) | Self::TooManyPieces | Self::Budget(_) => None,
+        }
+    }
+}
+
 impl CountdownPicture {
     pub fn sprite_contribution<Art: Borrow<CountdownArt>, ArtRefusal>(
         self,
         art: impl FnOnce() -> Result<Art, ArtRefusal>,
-        rules: Rules,
+        inputs: SpriteFrameInputs<'_>,
         from: SlotsUsed,
     ) -> Result<CountdownContribution, CountdownRefusal<ArtRefusal>> {
         match self {
@@ -66,7 +76,7 @@ impl CountdownPicture {
                 .map_err(CountdownRefusal::Art),
             Self::Shown { place, time } => {
                 let artwork = art().map_err(CountdownRefusal::Art)?;
-                placed(artwork.borrow(), &placed_figures(place, time), rules, from)
+                placed(artwork.borrow(), &placed_figures(place, time), inputs, from)
             }
         }
     }
@@ -75,19 +85,19 @@ impl CountdownPicture {
 fn placed<ArtRefusal>(
     art: &CountdownArt,
     figures: &[PlacedFigure; FIGURES],
-    rules: Rules,
+    inputs: SpriteFrameInputs<'_>,
     from: SlotsUsed,
 ) -> Result<CountdownContribution, CountdownRefusal<ArtRefusal>> {
     let _ = total_pieces(figures, &art.pieces()).ok_or(CountdownRefusal::TooManyPieces)?;
     let requests = figures.map(|placed| request(art, placed));
-    contribution(rules, &countdown_order(), from, &requests)
+    contribution(inputs, &countdown_order(), from, &requests)
         .map(CountdownContribution::Placed)
         .map_err(CountdownRefusal::Budget)
 }
 
 fn request(art: &CountdownArt, placed: PlacedFigure) -> SpriteDrawRequest {
     SpriteDrawRequest {
-        colours: SpriteColours::Replaced(COUNTDOWN_COLOURS.row()),
+        colours: SpriteColours::Owner(COUNTDOWN_OWNER),
         ..SpriteDrawRequest::unclipped(
             SpriteLayer::Countdown,
             art.of(placed.figure).clone(),

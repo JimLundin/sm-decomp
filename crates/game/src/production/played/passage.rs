@@ -22,6 +22,7 @@ pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: RoomId,
+    pub version: session::progress::Version,
     pub area: types::Area,
     pub entered_through: Option<types::DoorwayId>,
     pub tileset: Option<TilesetId>,
@@ -47,29 +48,23 @@ impl Room {
     }
 
     pub fn restore(&mut self, checkpoint: &RoomCheckpoint) -> Result<(), canonical::DecodeError> {
-        let Self {
-            id,
-            area,
-            entered_through,
-            tileset,
-            entry,
-            blocks,
-            content,
-            enemies,
-            camera,
-            music,
-        } = canonical::from_bytes(&checkpoint.bytes)?;
-        self.id = id;
-        self.area = area;
-        self.entered_through = entered_through;
-        self.tileset = tileset;
-        self.entry = entry;
-        self.blocks = blocks;
-        self.content = content;
-        self.enemies = enemies;
-        self.camera = camera;
-        self.music = music;
+        *self = canonical::from_bytes(&checkpoint.bytes)?;
         Ok(())
+    }
+
+    pub(in crate::production) fn owner_sets<'a>(
+        &self,
+        content: &'a Content,
+    ) -> Result<&'a render::OwnerSets, Fault> {
+        let selected = rooms::loader::RoomVersion {
+            room: self.id,
+            version: self.version,
+        };
+        let plan = content
+            .loader
+            .version_plan(selected)
+            .map_err(Fault::RoomLoad)?;
+        Ok(&plan.owner_sets)
     }
 }
 
@@ -81,7 +76,6 @@ pub struct Passing {
 
 pub(super) struct PassageHandoff<'a> {
     pub(super) room_video: &'a mut RoomVideo,
-    pub(super) progress: &'a Progress,
     pub(super) video: super::PassageVideo,
     pub(super) content: &'a Content,
     pub(super) owners: &'a mut super::station::OwnerInputs,
@@ -432,9 +426,8 @@ impl super::State {
     pub(super) fn publish_passage(
         &mut self,
         handoff: PassageHandoff<'_>,
-        load: Option<rooms::doors::PendingRoomLoad<'_>>,
+        ready: Option<PassageArrival>,
     ) -> Result<Option<Taken>, Fault> {
-        let ready = self.load_passage(load, &handoff)?;
         let PassageHandoff {
             room_video,
             video,
@@ -459,20 +452,20 @@ impl super::State {
         Ok(taken)
     }
 
-    fn load_passage(
+    pub(super) fn load_passage(
         &self,
-        load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        handoff: &PassageHandoff<'_>,
+        turn: &mut super::PassageTurn,
+        work: &super::frame::RoomTurnFrame<'_>,
     ) -> Result<Option<PassageArrival>, Fault> {
-        play::passage_load_handoff(load, |doorway| {
+        play::passage_load_handoff(turn.exports.room_load(), |doorway| {
             let mut ready = self.next_room(
                 doorway,
-                handoff.content,
+                work.content,
                 Visit {
-                    progress: handoff.progress,
+                    progress: work.progress,
                     carry: Carry {
-                        palettes: handoff.owners.palette.clone(),
-                        random: handoff.owners.random,
+                        palettes: turn.owners.palette.clone(),
+                        random: turn.owners.random,
                     },
                 },
             )?;
@@ -514,7 +507,6 @@ impl super::State {
                 work_starts: rooms::doors::Phase::POPULATION_WORK_STARTS,
             },
             content: &content.loader,
-            owner_sets: &content.owner_sets,
             run: progress,
         };
         let here = &self.passage.room;
@@ -553,12 +545,16 @@ struct InstalledPassage {
     random: shared_random::RandomSequence,
 }
 
-struct PassageArrival {
+pub(super) struct PassageArrival {
     loaded: LoadedRoom,
     enemy_tiles: Vec<data::assets::actors::DoorEnemyTiles>,
 }
 
 impl PassageArrival {
+    pub(super) const fn room(&self) -> &Room {
+        &self.loaded.room
+    }
+
     const fn drawn_at_seed(&self) -> Result<(), Fault> {
         if matches!(self.loaded.arrival.completion.as_ref(), Some(reply) if reply.pending_draws != 0)
         {
@@ -694,6 +690,7 @@ fn loaded_room(
     Ok(LoadedRoom {
         room: Room {
             id: arrival.destination.room,
+            version: arrival.destination.version,
             area: built.area,
             entered_through: arrival.completion.as_ref().map(|load| load.doorway),
             tileset: Some(arrival.tileset),

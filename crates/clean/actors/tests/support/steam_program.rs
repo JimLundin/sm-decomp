@@ -40,7 +40,7 @@ use types::quake::ActorShake;
 use types::{Pair, Px, Side};
 
 use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures};
-use super::population::{PALETTE_OWNERS, colour_sets};
+use super::population::{PALETTE_OWNERS, colour_sets, sprite_sets};
 use super::shaft::reference_overlay_program;
 use crate::ProgramAdvance;
 use crate::support::population::VentPlacement;
@@ -337,9 +337,11 @@ impl Observed {
         self.draw_origin = Some([request.place.x, request.place.y]);
         let picture = frame(
             budget::Rules::REFERENCE,
+            &sprite_sets(),
             &SpriteFrameOrder::only(request.layer),
             &[request],
-        );
+        )
+        .unwrap();
         assert_eq!(
             picture.writes.get(1),
             None,

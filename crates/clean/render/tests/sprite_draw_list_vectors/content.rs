@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
+use render::SpriteSet;
 use render::budget::{Placing, Rules};
 use render::sprite::{
-    PlanePosition, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
-    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
-    SpritePlacedPiece, SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan,
-    SpriteWindow, frame,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRank, SpriteRequestOutcome, SpriteSize, SpriteSpan, SpriteWindow, frame,
 };
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, SeqDeserializer};
@@ -148,7 +148,13 @@ impl WindowRow {
             window: Some(window),
             ..SpriteDrawRequest::unclipped(layer, SpriteFigure::EMPTY, self.origin, Placing::Capped)
         };
-        let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        let plan = frame(
+            Rules::REFERENCE,
+            &super::vector_sets(),
+            &SpriteFrameOrder::only(layer),
+            &[request],
+        )
+        .unwrap();
         let expected = if self.admitted.unwrap() == FixtureCheck::Yes {
             counts(0, 0, 0, 0)
         } else {
@@ -195,7 +201,7 @@ struct DefaultWrite {
     column: u16,
     row: u8,
     picture: SpritePicture,
-    colours: SpriteColourRow,
+    colours: SpriteSet,
     priority: SpritePriority,
     flip: String,
 }
@@ -227,7 +233,13 @@ impl DefaultVector {
         );
         assert_eq!(self.expected.window, "none", "{}", self.id);
         assert_eq!(request.window, None, "{}", self.id);
-        let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        let plan = frame(
+            Rules::REFERENCE,
+            &super::vector_sets(),
+            &SpriteFrameOrder::only(layer),
+            &[request],
+        )
+        .unwrap();
         assert_eq!(plan.writes.len(), 1, "{}: expected one write", self.id);
         let [write] = plan.writes.as_array::<1>().expect("expected one write");
         self.check_write(write);
@@ -433,7 +445,13 @@ impl FigureContent {
                 Placing::Capped,
             )
         };
-        let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
+        let planned = frame(
+            Rules::REFERENCE,
+            &super::vector_sets(),
+            &SpriteFrameOrder::only(layer),
+            &[request],
+        )
+        .unwrap();
         assert_eq!(planned.writes.len(), 0, "{}", self.id);
         assert_eq!(
             planned.outcomes,
@@ -514,7 +532,13 @@ impl MultipartContent {
                 .iter()
                 .map(|placed| placed.request(self.origin, layer)),
         );
-        let planned = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
+        let planned = frame(
+            Rules::REFERENCE,
+            &super::vector_sets(),
+            &SpriteFrameOrder::only(layer),
+            &requests,
+        )
+        .unwrap();
         let points = Vec::from_iter(planned.ordinary_points().map(projected_point));
         let boxes = Vec::from_iter(requests.iter().flat_map(translated_boxes));
         assert_eq!(points, self.expected_points, "{}", self.id);
@@ -587,7 +611,7 @@ fn plain_piece() -> SpritePiece {
             size: SpriteSize::Small,
             flip: types::Flip::None,
             priority: SpritePriority::BEHIND_ALL,
-            colour_row: SpriteColourRow::FIRST,
+            colour_row: SpriteSet::FIRST,
         },
     }
 }
@@ -627,7 +651,17 @@ fn a_sunk_or_parked_write_has_no_point_at_an_identical_encoded_position() {
         clip,
         ..SpriteDrawRequest::unclipped(layer, figure.clone(), origin, Placing::Capped)
     });
-    let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &requests);
+    let plan = frame(
+        Rules::REFERENCE,
+        &super::vector_sets(),
+        &SpriteFrameOrder::only(layer),
+        &requests,
+    )
+    .unwrap();
+    check_colliding_positions(&plan);
+}
+
+fn check_colliding_positions(plan: &render::sprite::SpriteFrame) {
     let positions = Vec::from_iter(
         plan.writes
             .iter()
@@ -746,7 +780,13 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
             clip,
             ..request.clone()
         };
-        let plan = frame(rules, &order, core::slice::from_ref(&requested));
+        let plan = frame(
+            rules,
+            &super::vector_sets(),
+            &order,
+            core::slice::from_ref(&requested),
+        )
+        .unwrap();
         assert_eq!(plan.outcomes, [outcome], "{:?}", requested.placing);
         assert_eq!(plan.writes.len(), writes, "{:?}", requested.placing);
         assert_eq!(

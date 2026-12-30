@@ -5,8 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use player::appearance::{
     Ahead, Appearance, ArtDisplacement, BodyDrawing, BodyLook, BodyObject, Clip, Figure,
-    FrameTiles, MissingLook, MountedFrame, ObjectSize, ObjectStyle, Step, StepPicture, TilesId,
+    FrameTiles, MissingLook, MountedFrame, Step, StepPicture, TilesId,
 };
+use render::SpriteSet;
+use render::sprite::{SpriteLook, SpritePicture, SpritePriority, SpriteSize};
 use serde::Deserialize;
 use types::Pair;
 
@@ -129,11 +131,11 @@ impl Labels {
                 displacement: ArtDisplacement(0),
                 upper: Some(Vec::from([BodyObject {
                     position: Pair { x: 0, y: 0 },
-                    style: ObjectStyle {
-                        tile: self.index(&art.body),
-                        palette: 0,
-                        size: ObjectSize::Small,
-                        priority: 0,
+                    style: SpriteLook {
+                        picture: SpritePicture::new(self.index(&art.body)).unwrap(),
+                        colour_row: SpriteSet::FIRST,
+                        size: SpriteSize::Small,
+                        priority: SpritePriority::BEHIND_ALL,
                         flip: types::Flip::None,
                     },
                 }])),
@@ -509,7 +511,7 @@ impl MountedLooks {
             Ok(draws) => {
                 let [draw] = draws.as_array::<1>().expect("expected one draw");
                 let [piece] = draw.pieces.as_array::<1>().expect("expected one piece");
-                self.labels.name(piece.style.tile)
+                self.labels.name(piece.style.picture.get())
             }
             Err(MissingLook(missing)) => {
                 assert_eq!(missing, drawing.look);

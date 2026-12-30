@@ -12,7 +12,7 @@ pub mod state;
 
 pub use crate::cut::CutEnd;
 pub use crate::intro::{DiscoveryReply, DiscoveryRequest};
-pub use drawing::{DiscoveryDrawing, Figure, PictureGroup, Publication};
+pub use drawing::{DiscoveryColours, DiscoveryDrawing, Figure, PictureGroup, Publication};
 pub use encounter::{Cut, DiscoveryReport, Encounter};
 pub use room::RoomView;
 

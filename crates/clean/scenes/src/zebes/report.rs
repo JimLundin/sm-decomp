@@ -3,17 +3,44 @@ use render::colour_effects::ColourEffectRef;
 use render::plane::{PlaneTransform, transform};
 
 use crate::zebes::state::{MosaicWidth, PictureMotion, ZebesPicture, ZebesState};
-use render::CinematicView;
+use enum_map::{Enum, EnumMap};
 use render::light::ScreenLight;
+use render::{ActorOwner, ActorSet, CinematicView, ColourOwner, OwnerSets, SpriteSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteDraw {
+    pub which: ZebesPicture,
     pub picture: SpritePictureRef,
     pub palette: PaletteRef,
     pub anchor: PixelPoint,
 }
 
+impl ZebesPublication {
+    #[must_use]
+    pub fn sprite_owners(&self) -> Option<OwnerSets> {
+        let mut sets: EnumMap<ZebesPicture, Option<ActorSet>> = EnumMap::default();
+        for draw in &self.sprites {
+            let PaletteRef(row) = draw.palette;
+            let set = SpriteSet::new(u8::try_from(row).ok()?)?;
+            sets[draw.which] = Some(ActorSet::Sprite(set));
+        }
+        Some(OwnerSets {
+            beam: SpriteSet::FIRST,
+            suit: SpriteSet::FIRST,
+            flashing: SpriteSet::FIRST,
+            common: SpriteSet::FIRST,
+            actors_by_number: Vec::from(sets.into_array()),
+        })
+    }
+}
+
 impl SpriteDraw {
+    #[must_use]
+    pub fn colour_owner(self) -> Option<ColourOwner> {
+        let number = u16::try_from(self.which.into_usize()).ok()?;
+        Some(ColourOwner::Actor(ActorOwner(number)))
+    }
+
     #[must_use]
     pub fn piece_position(self, offset: render::piece::PieceOffset) -> types::Pair<i16> {
         const ROWS: core::ops::Range<i32> = -32..224;
@@ -116,6 +143,7 @@ fn sprite_draw(
     let placed = motion?;
     let content = which.content(scene)?;
     Some(SpriteDraw {
+        which,
         picture: content.picture,
         palette: content.palette,
         anchor: placed.whole_pixels(),

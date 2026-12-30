@@ -12,6 +12,7 @@ pub const NO_SLOTS: SlotsUsed = SlotsUsed::NONE;
 pub enum Refusal {
     PastTheReach,
     InvalidCursor,
+    NoOwnerSet(render::NoOwnerSet),
     Unencodable(Unencodable),
     Pieces,
     PastTheEnd,

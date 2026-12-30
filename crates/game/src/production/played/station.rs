@@ -587,9 +587,8 @@ impl Population<'_> {
         owners.resume_random(shared_random::RandomNumber(frame.random));
         let quake = followed_quake(room, frame)?;
         let overlay = population.overlay;
-        let content = self.content;
-        let shaft = advanced_shaft(room, overlay, content)?;
-        show_colours(&population, warning.as_ref(), content, &mut owners.palette)?;
+        let shaft = advanced_shaft(room, overlay, self.content)?;
+        self.show_population_colours(&population, warning.as_ref(), owners)?;
         Enemies {
             ridley,
             warning,
@@ -598,6 +597,22 @@ impl Population<'_> {
             ..Enemies::none(quake)
         }
         .receipt(population)
+    }
+
+    fn show_population_colours(
+        &self,
+        population: &PopulationFrame,
+        warning: Option<&warning::Output>,
+        owners: &mut OwnerInputs,
+    ) -> Result<(), Fault> {
+        let content = self.content;
+        let sets = self.state.passage.room.owner_sets(content)?;
+        show_colours(
+            population,
+            warning,
+            ridley::RoomColours { content, sets },
+            &mut owners.palette,
+        )
     }
 }
 
@@ -673,14 +688,14 @@ fn advanced_shaft(
 fn show_colours(
     receipt: &PopulationFrame,
     warning: Option<&warning::Output>,
-    content: &Content,
+    ridley::RoomColours { content, sets }: ridley::RoomColours<'_>,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
     let frame = &receipt.station;
     let lights = receipt.overlay.and_then(|turn| turn.lights);
     for shown in frame.colours() {
         match shown {
-            ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
+            ShownColours::Ridley(_, run) => ridley::show(run, sets, palette)?,
             ShownColours::Beacon => {
                 let station_lights = lights.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
                 crate::production::shaft::show(
@@ -701,11 +716,7 @@ fn show_colours(
         let render::SeenColours(door_colours) = &ceres.doors[colours.colours];
         palette
             .target
-            .lay(
-                &content.owner_sets,
-                ceres.owners.of(colours.over),
-                door_colours,
-            )
+            .lay(sets, ceres.owners.of(colours.over), door_colours)
             .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))?;
     }
     Ok(())
@@ -740,34 +751,32 @@ pub struct FlybyOutput {
 impl super::State {
     pub(in crate::production) fn step_flyby(
         &mut self,
-        work: FlybyWork<'_>,
+        work: &mut FlybyWork<'_>,
         content: &Content,
         rules: &Rules,
     ) -> Result<FlybyOutput, Fault> {
         let passing = work.passing;
         flyby_ready(passing, &self.passage.doors)?;
-        let FlybyPopulation { population, owners } =
-            self.flyby_population(&work, content, rules)?;
-        let room_video = work.room_video;
+        let FlybyPopulation { population, owners } = self.flyby_population(work, content, rules)?;
         let mut palette = owners.palette;
         let mut enemies = population.owner.candidate;
         let mut quake = enemies.quake;
-        let flyby = ridley::FlybyOwners {
-            quake: &mut quake,
-            palette: &mut palette,
-        };
-        let picture = flyby_moves(&enemies, content, flyby)?;
+        let picture = self.sample_flyby(
+            content,
+            &enemies,
+            ridley::FlybyOwners {
+                quake: &mut quake,
+                palette: &mut palette,
+            },
+        )?;
         let offsets = super::quake::update(&mut quake)?;
-        room_video.prepare_flyby(picture.view, content.ridley_flyby_art.as_ref())?;
-        if passing.timing.is_publishing() {
-            room_video.publish_flyby()?;
-        }
+        prepare_flyby_picture(work.room_video, content, picture.view, passing.timing)?;
         enemies.shake_ridley(offsets.actor_shake);
         let effects = self.flyby_effects(content, passing, population.sounds)?;
         self.sender = effects.sender.into_state();
         self.station.ran(&mut enemies);
         self.palette = palette;
-        self.prepare_room_palette(room_video, passing.timing, super::RoomDisplay::Encode);
+        self.prepare_room_palette(work.room_video, passing.timing, super::RoomDisplay::Encode);
         self.quake = quake;
         work.clock.finish_flyby(owners.random);
         Ok(FlybyOutput {
@@ -776,6 +785,16 @@ impl super::State {
             picture,
             quake: offsets,
         })
+    }
+
+    fn sample_flyby(
+        &self,
+        content: &Content,
+        enemies: &Enemies,
+        owners: ridley::FlybyOwners<'_>,
+    ) -> Result<actors::bosses::ridley::flyby::GetawayEffects, Fault> {
+        let sets = self.passage.room.owner_sets(content)?;
+        flyby_moves(enemies, ridley::RoomColours { content, sets }, owners)
     }
 
     fn flyby_population(
@@ -839,7 +858,7 @@ struct FlybyPopulation {
 
 fn flyby_moves(
     enemies: &Enemies,
-    content: &Content,
+    colours: ridley::RoomColours<'_>,
     owners: ridley::FlybyOwners<'_>,
 ) -> Result<actors::bosses::ridley::flyby::GetawayEffects, Fault> {
     let run = enemies
@@ -850,10 +869,23 @@ fn flyby_moves(
         .getaway
         .ok_or(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH))?;
     if let Some(requests) = enemies.flyby() {
-        ridley::flyby_after_moves(requests, run, content, owners)?;
+        ridley::flyby_after_moves(requests, run, colours, owners)?;
     }
     Ok(picture)
 }
 
 #[cfg(test)]
 mod tests;
+
+fn prepare_flyby_picture(
+    room_video: &mut super::RoomVideo,
+    content: &Content,
+    view: actors::bosses::ridley::flyby::GetawayView,
+    timing: super::passage::Timing,
+) -> Result<(), Fault> {
+    room_video.prepare_flyby(view, content.ridley_flyby_art.as_ref())?;
+    if timing.is_publishing() {
+        room_video.publish_flyby()?;
+    }
+    Ok(())
+}

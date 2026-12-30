@@ -18,7 +18,6 @@ use crate::loader::resolve::{Chosen, Entering};
 pub struct LoadTurn<'c> {
     pub load: RoomLoad,
     pub content: &'c LoaderContent,
-    pub owner_sets: &'c OwnerSets,
     pub run: &'c Progress,
 }
 
@@ -66,15 +65,12 @@ impl LoadTurn<'_> {
         let Some(entering) = entering(self.load, self.content)? else {
             return Ok(None);
         };
-        let chosen = entering.choose(self.content, self.owner_sets, self.run)?;
+        let chosen = entering.choose(self.content, self.run)?;
         let prepared = self.colours_before_families(&carry.palettes, &chosen)?;
         let mut random = carry.random;
         let population = self.population(&chosen.plan, random);
         let answer = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
-        let laid = Palettes {
-            current: prepared.current,
-            target: self.colours_after_families(prepared.target, &answer.reply)?,
-        };
+        let palettes = self.colours_after_families(prepared, &chosen.plan, &answer.reply)?;
         let arrival = RoomArrival {
             destination: chosen.destination,
             place: entering.place,
@@ -83,7 +79,7 @@ impl LoadTurn<'_> {
             haze: haze(chosen.plan.haze, haze_colour),
             population,
             completion: self.completion(&mut random, answer.reply),
-            palettes: laid,
+            palettes,
             random,
         };
         Ok(Some(ResolvedRoom {
@@ -136,49 +132,56 @@ impl LoadTurn<'_> {
         palettes: &Palettes,
         chosen: &Chosen,
     ) -> Result<Palettes, RoomLoadRefusal> {
+        let sets = &chosen.plan.owner_sets;
         let samus = &self.content.samus;
         let tiles = chosen.tiles.set_after_set();
         let SeenColours(beam) = &chosen.colours.beam;
         let SeenColours(flashing) = &samus.flashing;
         let SeenColours(common) = &samus.common;
         let mut current = palettes.current.clone();
-        self.lay_colours(&mut current, ColourOwner::Beam, beam)?;
+        lay_colours(sets, &mut current, ColourOwner::Beam, beam)?;
         let mut target = palettes.target.clone();
-        self.lay_colours(&mut target, ColourOwner::Tiles, &tiles)?;
-        self.lay_colours(&mut target, ColourOwner::Beam, beam)?;
-        self.lay_colours(&mut target, ColourOwner::Flashing, flashing)?;
-        self.lay_colours(&mut target, ColourOwner::Common, common)?;
+        lay_colours(sets, &mut target, ColourOwner::Tiles, &tiles)?;
+        lay_colours(sets, &mut target, ColourOwner::Beam, beam)?;
+        lay_colours(sets, &mut target, ColourOwner::Flashing, flashing)?;
+        lay_colours(sets, &mut target, ColourOwner::Common, common)?;
         for row in &chosen.colours.species {
             let SeenColours(colours) = &row.colours;
-            self.lay_colours(&mut target, row.owner, colours)?;
+            lay_colours(sets, &mut target, row.owner, colours)?;
         }
         Ok(Palettes { current, target })
     }
 
     fn colours_after_families(
         &self,
-        mut target: Palette,
+        prepared: Palettes,
+        plan: &VersionPlan,
         reply: &PopulationReply,
-    ) -> Result<Palette, RoomLoadRefusal> {
+    ) -> Result<Palettes, RoomLoadRefusal> {
+        let Palettes {
+            current,
+            mut target,
+        } = prepared;
+        let sets = &plan.owner_sets;
         let suit = Suit::of(&self.run.inventory.items_switched_on);
         let SeenColours(suit_colours) = &self.content.samus.suits[suit];
         for run in &reply.colours {
-            self.lay_colours(&mut target, run.over, &run.colours)?;
+            lay_colours(sets, &mut target, run.over, &run.colours)?;
         }
-        self.lay_colours(&mut target, ColourOwner::Suit, suit_colours)?;
-        Ok(target)
+        lay_colours(sets, &mut target, ColourOwner::Suit, suit_colours)?;
+        Ok(Palettes { current, target })
     }
+}
 
-    fn lay_colours(
-        &self,
-        palette: &mut Palette,
-        owner: ColourOwner,
-        colours: &[Colour],
-    ) -> Result<(), RoomLoadRefusal> {
-        palette
-            .lay(self.owner_sets, owner, colours)
-            .map_err(RoomLoadRefusal::UnknownColourOwner)
-    }
+fn lay_colours(
+    sets: &OwnerSets,
+    palette: &mut Palette,
+    owner: ColourOwner,
+    colours: &[Colour],
+) -> Result<(), RoomLoadRefusal> {
+    palette
+        .lay(sets, owner, colours)
+        .map_err(RoomLoadRefusal::UnknownColourOwner)
 }
 
 fn entering(load: RoomLoad, content: &LoaderContent) -> Result<Option<Entering>, RoomLoadRefusal> {

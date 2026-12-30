@@ -2,6 +2,7 @@
 
 mod append;
 mod content;
+mod owner;
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -9,11 +10,12 @@ use std::collections::BTreeMap;
 use render::budget::{Pieces, Placement, Placing, Rules, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    PlanePosition, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDecodedPlace,
-    SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteLook,
-    SpritePicture, SpritePiece, SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRank,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColours, SpriteDecodedPlace, SpriteDrawRequest,
+    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture,
+    SpritePiece, SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRank,
     SpriteRequestIndex, SpriteRequestOutcome, SpriteSize, SpriteWindow, frame,
 };
+use render::{ActorSet, OwnerSets, SpriteSet};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde::de::value::{Error, StrDeserializer};
@@ -28,6 +30,7 @@ struct DrawListFile {
     contribution: vector_file::NonEmpty<append::ContributionVector>,
     admission: vector_file::NonEmpty<content::AdmissionVector>,
     cleanup_fixture: vector_file::NonEmpty<content::CleanupVector>,
+    owner_assignment: vector_file::NonEmpty<owner::OwnerVector>,
     figure_content: vector_file::NonEmpty<content::FigureVector>,
 }
 
@@ -70,7 +73,7 @@ struct PieceRow {
     y: i8,
     picture: SpritePicture,
     size: Option<SpriteSize>,
-    row: Option<SpriteColourRow>,
+    row: Option<SpriteSet>,
     priority: Option<SpritePriority>,
     flip: Option<String>,
 }
@@ -82,11 +85,43 @@ struct RequestRow {
     rank: Option<SpriteRank>,
     figure: String,
     place: Pair<i16>,
-    colours: Option<SpriteColours>,
+    colours: Option<VectorColours>,
     base: Option<SpriteArtBase>,
     placing: String,
     clip: SpriteClip,
     window: Option<SpriteWindow>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum VectorColours {
+    Own,
+    Replaced(render::ActorOwner),
+    Joined(render::ActorOwner),
+}
+
+impl VectorColours {
+    const fn request(self) -> SpriteColours {
+        match self {
+            Self::Own => SpriteColours::Own,
+            Self::Replaced(actor) => SpriteColours::Owner(render::ColourOwner::Actor(actor)),
+            Self::Joined(actor) => SpriteColours::JoinedOwner(render::ColourOwner::Actor(actor)),
+        }
+    }
+}
+
+fn vector_sets() -> OwnerSets {
+    OwnerSets {
+        beam: SpriteSet::FIRST,
+        suit: SpriteSet::FIRST,
+        flashing: SpriteSet::FIRST,
+        common: SpriteSet::FIRST,
+        actors_by_number: (0..8)
+            .filter_map(SpriteSet::new)
+            .map(ActorSet::Sprite)
+            .map(Some)
+            .collect(),
+    }
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -120,7 +155,7 @@ struct WriteRow {
     column: u16,
     row: u8,
     picture: SpritePicture,
-    colours: Option<SpriteColourRow>,
+    colours: Option<SpriteSet>,
     size: Option<SpriteSize>,
     priority: Option<SpritePriority>,
     flip: Option<String>,
@@ -345,7 +380,7 @@ fn repeated_piece(row: &PieceRow) -> std::iter::RepeatN<SpritePiece> {
         look: SpriteLook {
             size: row.size.unwrap_or(SpriteSize::Small),
             picture: row.picture,
-            colour_row: row.row.unwrap_or(SpriteColourRow::FIRST),
+            colour_row: row.row.unwrap_or(SpriteSet::FIRST),
             priority: row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
             flip: flip(row.flip.as_ref()),
         },
@@ -369,7 +404,7 @@ fn request(row: &RequestRow, figures: &BTreeMap<String, SpriteFigure>) -> Sprite
         rank: row.rank.unwrap_or(FIRST_RANK),
         figure: figures.get(&row.figure).expect("a listed figure").clone(),
         place: row.place,
-        colours: row.colours.unwrap_or(SpriteColours::Own),
+        colours: row.colours.unwrap_or(VectorColours::Own).request(),
         art_base: row.base.unwrap_or(SpriteArtBase::ZERO),
         placing: named(&row.placing),
         clip: row.clip,
@@ -382,7 +417,7 @@ impl WriteRow {
         SpriteLook {
             size: self.size.unwrap_or(SpriteSize::Small),
             picture: self.picture,
-            colour_row: self.colours.unwrap_or(SpriteColourRow::FIRST),
+            colour_row: self.colours.unwrap_or(SpriteSet::FIRST),
             priority: self.priority.unwrap_or(SpritePriority::BEHIND_ALL),
             flip: flip(self.flip.as_ref()),
         }
@@ -745,7 +780,7 @@ fn check_frame(vector: &FrameVector) {
     let figures = figures(&vector.figures);
     let requests = Vec::from_iter(vector.requests.iter().map(|row| request(row, &figures)));
     let expected = expected_outcomes(vector, &requests).expect(&vector.id);
-    let frame = frame(rules, &vector.order, &requests);
+    let frame = frame(rules, &vector_sets(), &vector.order, &requests).unwrap();
     check_write_outcomes(requests.len(), &frame.writes, &frame.outcomes, &vector.id);
     check_writes(&vector.sprites, &frame.writes, rules.slots, &requests);
     assert_eq!(frame.outcomes, expected, "{}: request outcomes", vector.id);

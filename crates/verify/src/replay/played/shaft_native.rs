@@ -511,8 +511,7 @@ fn escape_population(
         entries: version.population.clone(),
         random,
     };
-    let colours = game::content::loader::ceres_colours(&rooms.actors)
-        .map_err(|_| population_failure(installed.index))?;
+    let colours = game::content::loader::ceres_colours(&rooms.actors);
     let answer = actors::answer_population(
         &population,
         actors::population::roster::StationProgress {

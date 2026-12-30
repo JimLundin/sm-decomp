@@ -3,15 +3,17 @@ use core::ops::{Range, RangeInclusive};
 use crate::intent::{SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
+use data::assets::actors::BASE_COLOURS;
 use data::spritemap::SpriteAttributes;
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
+use render::OwnerSets;
 use render::budget::{
     self, Draw, PictureRun, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed,
 };
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+    SpriteFigure, SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
 };
 use types::Pair;
 
@@ -27,20 +29,14 @@ impl RidleyBodySink {
     pub(crate) fn write(
         self,
         batch: &mut NmiBatch,
+        sets: &OwnerSets,
         body: &[SpriteDrawRequest],
     ) -> Result<(), Refusal> {
         match self {
             Self::Discard => Ok(()),
-            Self::Encode => append_requests(batch, body),
+            Self::Encode => batch.append_requests(sets, body),
         }
     }
-}
-
-fn append_requests(batch: &mut NmiBatch, body: &[SpriteDrawRequest]) -> Result<(), Refusal> {
-    for draw in body {
-        batch.append_sprite_request(draw)?;
-    }
-    Ok(())
 }
 
 const HIGH_BYTE_LANES: usize = OAM_SPRITES / OAM_HIGH_BYTES;
@@ -94,9 +90,31 @@ impl NmiBatch {
         Ok(())
     }
 
-    pub fn append_sprite_request(&mut self, request: &SpriteDrawRequest) -> Result<(), Refusal> {
-        let placed = self.plan_sprite_layer(request.layer, core::slice::from_ref(request))?;
+    pub fn append_sprite_request(
+        &mut self,
+        sets: &OwnerSets,
+        request: &SpriteDrawRequest,
+    ) -> Result<(), Refusal> {
+        let placed = self.plan_sprite_layer(sets, request.layer, core::slice::from_ref(request))?;
         self.append_sprite_writes(&placed)
+    }
+
+    fn append_requests(
+        &mut self,
+        sets: &OwnerSets,
+        requests: &[SpriteDrawRequest],
+    ) -> Result<(), Refusal> {
+        let mut prepared = Self {
+            oam: self.oam,
+            sprites: self.sprites,
+            ..Self::default()
+        };
+        for request in requests {
+            prepared.append_sprite_request(sets, request)?;
+        }
+        self.oam = prepared.oam;
+        self.sprites = prepared.sprites;
+        Ok(())
     }
 
     pub(crate) fn append_sprite_writes(
@@ -154,23 +172,32 @@ impl NmiBatch {
             .into_iter()
             .map(|group| SpriteDrawRequest::unclipped(layer, group.figure, origin, group.placing))
             .collect::<Vec<SpriteDrawRequest>>();
-        self.plan_sprite_layer(layer, &requests)
+        self.plan_sprite_layer(&BASE_COLOURS, layer, &requests)
     }
 
     fn plan_sprite_layer(
         &self,
+        sets: &OwnerSets,
         layer: SpriteLayer,
         requests: &[SpriteDrawRequest],
     ) -> Result<SpriteContribution, Refusal> {
         let order = SpriteFrameOrder::only(layer);
-        sprite::contribution(Rules::REFERENCE, &order, self.sprites, requests)
-            .map_err(|error| plan_refusal(&error))
+        sprite::contribution(
+            SpriteFrameInputs {
+                rules: Rules::REFERENCE,
+                sets,
+            },
+            &order,
+            self.sprites,
+            requests,
+        )
+        .map_err(|error| plan_refusal(&error))
     }
 
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
         for draw in groups {
             let group = draw.sprite_group().ok_or(Refusal::Pieces)?;
-            self.append_sprite_request(&group.request())?;
+            self.append_sprite_request(&BASE_COLOURS, &group.request())?;
         }
         Ok(())
     }
@@ -190,6 +217,7 @@ impl NmiBatch {
 const fn plan_refusal(reason: &SpriteContributionRefused) -> Refusal {
     match reason {
         SpriteContributionRefused::InvalidCursor(_) => Refusal::InvalidCursor,
+        SpriteContributionRefused::NoOwnerSet(error) => Refusal::NoOwnerSet(*error),
         SpriteContributionRefused::PastTheReach { .. } => Refusal::PastTheReach,
     }
 }

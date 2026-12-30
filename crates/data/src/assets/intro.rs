@@ -1,5 +1,6 @@
 pub use render::Palette;
-use render::sprite::{SpriteColourRow, SpriteFigure};
+use render::SpriteSet;
+use render::sprite::SpriteFigure;
 pub use rooms::intro_rooms::state::GridSize;
 use rooms::intro_rooms::state::{CollisionGrid, RoomStart};
 use types::room_cell::{Mark, RoomCell};
@@ -8,7 +9,7 @@ use crate::level::cell;
 
 pub type Scene = super::Scene<scenes::intro::IntroContent, SpriteFigure>;
 
-pub const CARET_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<6>();
+pub const CARET_COLOUR_ROW: SpriteSet = SpriteSet::of::<6>();
 
 pub const BACKED_CELLS: usize = 512;
 

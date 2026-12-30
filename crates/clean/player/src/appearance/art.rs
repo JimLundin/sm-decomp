@@ -1,27 +1,86 @@
+use render::SpriteSet;
+use render::sprite::{SpriteLook, SpritePicture, SpritePriority, SpriteSize};
 use types::{Flip, Pair};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArtDisplacement(pub i32);
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ObjectSize {
+#[derive(serde::Serialize, serde::Deserialize)]
+enum AssetSize {
     Small,
     Large,
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ObjectStyle {
-    pub tile: u16,
-    pub palette: u8,
-    pub size: ObjectSize,
-    pub priority: u8,
-    pub flip: Flip,
+#[derive(serde::Serialize, serde::Deserialize)]
+struct AssetLook {
+    tile: SpritePicture,
+    palette: SpriteSet,
+    size: AssetSize,
+    priority: SpritePriority,
+    flip: Flip,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct AssetBodyObject<P> {
+    position: P,
+    style: AssetLook,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BodyObject<P> {
+#[serde(from = "AssetBodyObject<P>", into = "AssetBodyObject<P>")]
+pub struct BodyObject<P: Clone> {
     pub position: P,
-    pub style: ObjectStyle,
+    pub style: SpriteLook,
+}
+
+impl<P: Clone> From<AssetBodyObject<P>> for BodyObject<P> {
+    fn from(asset: AssetBodyObject<P>) -> Self {
+        let AssetLook {
+            tile,
+            palette,
+            size,
+            priority,
+            flip,
+        } = asset.style;
+        Self {
+            position: asset.position,
+            style: SpriteLook {
+                picture: tile,
+                colour_row: palette,
+                size: match size {
+                    AssetSize::Small => SpriteSize::Small,
+                    AssetSize::Large => SpriteSize::Large,
+                },
+                priority,
+                flip,
+            },
+        }
+    }
+}
+
+impl<P: Clone> From<BodyObject<P>> for AssetBodyObject<P> {
+    fn from(object: BodyObject<P>) -> Self {
+        let SpriteLook {
+            picture,
+            colour_row,
+            size,
+            priority,
+            flip,
+        } = object.style;
+        Self {
+            position: object.position,
+            style: AssetLook {
+                tile: picture,
+                palette: colour_row,
+                size: match size {
+                    SpriteSize::Small => AssetSize::Small,
+                    SpriteSize::Large => AssetSize::Large,
+                },
+                priority,
+                flip,
+            },
+        }
+    }
 }
 
 pub type BodyPiece = BodyObject<Pair<i32>>;
@@ -30,10 +89,23 @@ pub type BodyPiece = BodyObject<Pair<i32>>;
 pub struct ChestPiece {
     pub left: i32,
     pub up: i32,
-    pub tile: u16,
-    pub palette: u8,
-    pub priority: u8,
+    pub tile: SpritePicture,
+    pub palette: SpriteSet,
+    pub priority: SpritePriority,
     pub flip: Flip,
+}
+
+impl ChestPiece {
+    #[must_use]
+    pub const fn look(self) -> SpriteLook {
+        SpriteLook {
+            size: SpriteSize::Small,
+            picture: self.tile,
+            colour_row: self.palette,
+            priority: self.priority,
+            flip: self.flip,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

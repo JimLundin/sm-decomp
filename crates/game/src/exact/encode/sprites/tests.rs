@@ -4,15 +4,17 @@ use types::{Flip, Pair};
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, Oam, OamEntry};
+use data::assets::actors::BASE_COLOURS;
 use render::budget::Rules;
 use render::budget::SlotsUsed;
 use render::piece::PieceOffset;
 use render::sprite;
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteArtBase, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrameInputs,
     SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePriority, SpriteRank,
     contribution, frame,
 };
+use render::{ActorOwner, ColourOwner, NoOwnerSet, SpriteSet};
 
 fn batch(sprites: u16) -> NmiBatch {
     NmiBatch {
@@ -205,7 +207,7 @@ fn capped_down_figure() -> SpriteFigure {
         SpriteLook {
             size: sprite::SpriteSize::Large,
             picture: SpritePicture::new(0x121).unwrap(),
-            colour_row: SpriteColourRow::FIRST,
+            colour_row: SpriteSet::FIRST,
             priority: SpritePriority::new(2).unwrap(),
             flip: types::Flip::Down,
         },
@@ -219,7 +221,7 @@ fn capped_request(figure: SpriteFigure) -> SpriteDrawRequest {
         rank: SpriteRank::of::<0>(),
         figure,
         place: Pair { x: 296, y: 12 },
-        colours: SpriteColours::Replaced(SpriteColourRow::new(5).unwrap()),
+        colours: SpriteColours::Owner(ColourOwner::Common),
         art_base: SpriteArtBase::ZERO,
         placing: render::budget::Placing::Capped,
         clip: SpriteClip::Parks,
@@ -270,9 +272,11 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     let request = capped_request(figure.clone());
     let sprites = frame(
         Rules::REFERENCE,
+        &BASE_COLOURS,
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         core::slice::from_ref(&request),
-    );
+    )
+    .unwrap();
     let mut batch = batch(3);
     batch.write_sprite_frame(&sprites).unwrap();
     check_capped_write(&batch);
@@ -287,9 +291,11 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     };
     let wrapped = frame(
         Rules::REFERENCE,
+        &BASE_COLOURS,
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         &[request, after],
-    );
+    )
+    .unwrap();
     batch.write_sprite_frame(&wrapped).unwrap();
     check_wrapped_write(&batch);
 }
@@ -300,7 +306,7 @@ fn lone_large_piece() -> sprite::SpritePiece {
         look: SpriteLook {
             size: sprite::SpriteSize::Large,
             picture: SpritePicture::new(0x121).unwrap(),
-            colour_row: SpriteColourRow::new(5).unwrap(),
+            colour_row: SpriteSet::new(5).unwrap(),
             priority: SpritePriority::new(2).unwrap(),
             flip: Flip::Down,
         },
@@ -327,7 +333,13 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     let lone_figure = SpriteFigure::new(Vec::from([large]), Vec::new()).unwrap();
     let lone = lone_request(lone_figure);
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
-    let lone_frame = frame(Rules::REFERENCE, order, core::slice::from_ref(&lone));
+    let lone_frame = frame(
+        Rules::REFERENCE,
+        &BASE_COLOURS,
+        order,
+        core::slice::from_ref(&lone),
+    )
+    .unwrap();
     let mut normal = batch(0);
     normal.write_sprite_frame(&lone_frame).unwrap();
     let [tile, attributes] = down_attributes();
@@ -342,6 +354,15 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     );
     assert_eq!(normal.oam.high, [0; _]);
 
+    check_beyond_table(order, lone, large);
+}
+
+fn check_beyond_table(
+    order: &SpriteFrameOrder,
+    lone: SpriteDrawRequest,
+    large: sprite::SpritePiece,
+) {
+    let [tile, attributes] = down_attributes();
     let filler = small_copies(large, large.look.picture);
     let first = SpriteDrawRequest {
         rank: SpriteRank::of::<0>(),
@@ -351,8 +372,10 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
         ..lone
     };
     let mut full = batch(0);
-    full.write_sprite_frame(&frame(Rules::REFERENCE, order, &[first, lone]))
-        .unwrap();
+    full.write_sprite_frame(
+        &frame(Rules::REFERENCE, &BASE_COLOURS, order, &[first, lone]).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         full.oam.high.first_chunk::<4>(),
         Some(&[255, 12, tile, attributes])
@@ -367,7 +390,16 @@ fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest]) {
 
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let before = seeded.oam;
-    let refused = contribution(Rules::REFERENCE, order, seeded.sprites, requests).unwrap();
+    let refused = contribution(
+        SpriteFrameInputs {
+            rules: Rules::REFERENCE,
+            sets: &BASE_COLOURS,
+        },
+        order,
+        seeded.sprites,
+        requests,
+    )
+    .unwrap();
     assert_eq!(
         seeded.write_sprite_group(&refused, 0..4),
         Err(Refusal::Unencodable(Unencodable::StrayWrite))
@@ -379,7 +411,16 @@ fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest]) {
 fn check_end_append(seeded: &mut NmiBatch, ordinary: SpriteDrawRequest) {
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let before = seeded.oam;
-    let accepted = contribution(Rules::REFERENCE, order, seeded.sprites, &[ordinary]).unwrap();
+    let accepted = contribution(
+        SpriteFrameInputs {
+            rules: Rules::REFERENCE,
+            sets: &BASE_COLOURS,
+        },
+        order,
+        seeded.sprites,
+        &[ordinary],
+    )
+    .unwrap();
     seeded.append_sprite_writes(&accepted).unwrap();
     assert_eq!(seeded.sprites, SlotsUsed(128));
     assert_eq!(seeded.oam.high, before.high);
@@ -420,7 +461,16 @@ fn carried_figure(first_piece: sprite::SpritePiece) -> SpriteFigure {
 fn check_wrapped_carry(seeded: &mut NmiBatch, wrapping: SpriteDrawRequest) -> OamEntry {
     let order = &SpriteFrameOrder::only(SpriteLayer::SceneObjects);
     let before_high = seeded.oam.high;
-    let wrapped = contribution(Rules::REFERENCE, order, seeded.sprites, &[wrapping]).unwrap();
+    let wrapped = contribution(
+        SpriteFrameInputs {
+            rules: Rules::REFERENCE,
+            sets: &BASE_COLOURS,
+        },
+        order,
+        seeded.sprites,
+        &[wrapping],
+    )
+    .unwrap();
     let previous_hidden = seeded.oam.low[2];
     seeded.append_sprite_writes(&wrapped).unwrap();
     assert_eq!(seeded.sprites, SlotsUsed(2));
@@ -452,7 +502,7 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
         SpriteLook {
             size: sprite::SpriteSize::Large,
             picture: SpritePicture::new(13).unwrap(),
-            colour_row: SpriteColourRow::FIRST,
+            colour_row: SpriteSet::FIRST,
             priority: SpritePriority::BEHIND_ALL,
             flip: Flip::None,
         },
@@ -500,7 +550,7 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
         render::budget::Placing::Wrapping,
     );
     assert_eq!(
-        batch.append_sprite_request(&request),
+        batch.append_sprite_request(&BASE_COLOURS, &request),
         Err(Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
@@ -540,8 +590,11 @@ fn a_group_from_a_larger_table_refuses_before_preclear() {
     use render::sprite::{SpriteFrameOrder, SpriteLayer, contribution};
 
     let group = contribution(
-        Rules {
-            slots: TableSize::new(256).unwrap(),
+        SpriteFrameInputs {
+            rules: Rules {
+                slots: TableSize::new(256).unwrap(),
+            },
+            sets: &BASE_COLOURS,
         },
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         SlotsUsed(137),
@@ -569,9 +622,11 @@ fn cleanup_outside_the_physical_table_refuses_before_preclear() {
     };
     let empty = frame(
         rules,
+        &BASE_COLOURS,
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         &[],
-    );
+    )
+    .unwrap();
     let mut prepared = batch(17);
     let before = prepared.oam;
     assert_eq!(
@@ -585,17 +640,17 @@ fn cleanup_outside_the_physical_table_refuses_before_preclear() {
 #[test]
 fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
     use crate::production::sprite_budget::Refusal;
-    use player::appearance::{BodyDraw, ObjectSize, ObjectStyle, ScreenPiece};
+    use player::appearance::{BodyDraw, ScreenPiece};
 
     let draw = |placing| BodyDraw {
         placing,
         pieces: Vec::from([ScreenPiece {
             position: Pair { x: 300, y: 26 },
-            style: ObjectStyle {
-                tile: 11,
-                palette: 0,
-                size: ObjectSize::Large,
-                priority: 0,
+            style: SpriteLook {
+                picture: SpritePicture::new(11).unwrap(),
+                colour_row: SpriteSet::FIRST,
+                size: sprite::SpriteSize::Large,
+                priority: SpritePriority::BEHIND_ALL,
                 flip: types::Flip::None,
             },
         }]),
@@ -616,4 +671,30 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
     );
     assert_eq!(state.sprites, SlotsUsed(136));
     assert_eq!(state.oam, expected);
+}
+
+#[test]
+fn an_unassigned_sprite_owner_keeps_the_batch_intact() {
+    use super::RidleyBodySink;
+    use crate::production::sprite_budget::Refusal;
+
+    let accepted = capped_request(capped_down_figure());
+    let owner = ColourOwner::Actor(ActorOwner(u16::MAX));
+    let refused = SpriteDrawRequest {
+        colours: SpriteColours::Owner(owner),
+        ..accepted.clone()
+    };
+    let mut prepared = batch(17);
+    let before = prepared.clone();
+    let refusal = Err(Refusal::NoOwnerSet(NoOwnerSet(owner)));
+    assert_eq!(
+        prepared.append_sprite_request(&BASE_COLOURS, &refused),
+        refusal
+    );
+    assert_eq!(prepared, before);
+    assert_eq!(
+        RidleyBodySink::Encode.write(&mut prepared, &BASE_COLOURS, &[accepted, refused]),
+        refusal
+    );
+    assert_eq!(prepared, before);
 }

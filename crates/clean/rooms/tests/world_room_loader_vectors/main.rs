@@ -803,6 +803,7 @@ fn fixture_owner_sets(reply: Option<FamilyReplySet>) -> OwnerSets {
             .iter()
             .map(|row| ActorSet::Sprite(sprite_set(row.number)))
             .chain(reply.map(FamilyReplySet::actor_set))
+            .map(Some)
             .collect(),
     }
 }
@@ -853,7 +854,6 @@ fn held_palettes() -> Palettes {
 
 struct RoomLoadFixture {
     owners: Owners,
-    sets: OwnerSets,
     family_reply: Option<ColourRun>,
 }
 
@@ -865,7 +865,6 @@ impl RoomLoadFixture {
         };
         Self {
             owners: owners_with_palettes(palettes),
-            sets: fixture_owner_sets(reply),
             family_reply: reply.map(|_| ColourRun {
                 over: ColourOwner::Actor(ActorOwner(u16::try_from(ACTOR_OWNERS.len()).unwrap())),
                 colours: fixture_colours::<3>(16_001).to_vec(),
@@ -1006,6 +1005,7 @@ fn calm(cells_name: CellPictures) -> VersionPlan {
         placements: Vec::new(),
         tileset: STEEL,
         patches: Vec::new(),
+        owner_sets: owner_sets(),
         species: Vec::from([species_row("Drone", "DroneOwner")]),
         population: population(&[FamilyName::Drone]),
         setup: VersionSetup::Nothing,
@@ -1801,11 +1801,7 @@ fn destination(outcome: &Outcome) -> Option<RoomVersion> {
 }
 
 fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
-    content
-        .rooms
-        .get(&destination.room)
-        .and_then(|room| room.version(destination.version))
-        .unwrap()
+    content.version_plan(destination).unwrap()
 }
 
 fn family_run(family: FamilyName) -> Option<ColourRun> {
@@ -1909,14 +1905,12 @@ fn run_load(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
     let RoomLoadFixture {
         owners,
-        sets,
         family_reply,
     } = RoomLoadFixture::new(before.family_reply_set);
     let run = run_of(before);
     let turn = LoadTurn {
         load: load_of(before).expect("a flashback is a load of its own"),
         content,
-        owner_sets: &sets,
         run: &run,
     };
     let music = before.family_placement_requests.clone().unwrap_or_default();
@@ -2472,20 +2466,29 @@ fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
 }
 
 fn changed_content(vector: &Vector, content: &LoaderContent) -> Option<LoaderContent> {
-    match (&vector.before.family_reply_set, &vector.before.haze_setup) {
-        (Some(_), _) => Some(with_family_reply(content)),
+    match (vector.before.family_reply_set, &vector.before.haze_setup) {
+        (Some(reply), _) => Some(with_family_reply(content, reply)),
         (None, Some(setup)) => Some(with_hazy(content, setup)),
         (None, None) => None,
     }
 }
 
-fn with_family_reply(content: &LoaderContent) -> LoaderContent {
+fn with_family_reply(content: &LoaderContent, reply: FamilyReplySet) -> LoaderContent {
     let mut plans = LoaderPlans::clone(content);
+    let hall = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    hall.clone_from(&RoomPlan {
+        usual: VersionPlan {
+            owner_sets: fixture_owner_sets(Some(reply)),
+            ..hall.usual.clone()
+        },
+        ..hall.clone()
+    });
     let Tileset {
         colours: TileColours(authored),
     } = plans.tilesets.get(&STEEL).copied().unwrap();
     let mut rows = authored;
-    rows[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
+    let tile_row = rows.get_mut(FAMILY_TILE_ROW).unwrap();
+    *tile_row = RowColours(fixture_colours(14_000));
     let _ = plans.tilesets.insert(
         STEEL,
         Tileset {
@@ -2535,6 +2538,136 @@ fn vector_result(vector: &Vector, content: &LoaderContent) -> Result<(), String>
     let case_content = changed.as_ref().unwrap_or(content);
     let outcome = run(vector, case_content);
     vector_file::case_result(&vector.id, &differences(vector, &outcome, case_content))
+}
+
+const MOVED_DRONE_SET: u8 = 7;
+const MOVED_SUIT_SET: u8 = 2;
+
+#[test]
+fn a_passage_lays_both_phases_with_the_destination_version_owner_sets() {
+    let drone = owner("DroneOwner");
+    let content = with_reassigned_drone(drone);
+    let loaded = load_with_reply(
+        &content,
+        RoomLoad::Start {
+            request: RoomLoadRequest::Into {
+                room: room_id("Hall"),
+                entrance: Entrance::Place(StartPlace(1)),
+            },
+            preface: LoadPhase::Ready,
+        },
+        &owners().carry(),
+        Vec::new(),
+    );
+    assert_eq!(loaded.destination.version, Version::Default);
+    let prior = LoadCarry {
+        palettes: loaded.palettes,
+        random: loaded.random,
+    };
+    let reply_colour = Colour::new(16_001).unwrap();
+    let arrived = load_with_reply(
+        &content,
+        RoomLoad::Passage {
+            doorway: doorway("FromVault"),
+            work_starts: work_starts(None),
+        },
+        &prior,
+        Vec::from([ColourRun {
+            over: drone,
+            colours: Vec::from([reply_colour]),
+        }]),
+    );
+    assert_eq!(arrived.destination.version, Version::Conditional(1));
+    assert_passage_colours(&prior.palettes, &arrived.palettes, reply_colour);
+}
+
+fn with_reassigned_drone(drone: ColourOwner) -> LoaderContent {
+    let mut plans = plans();
+    let hall = plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    let usual_species = &hall.usual.species;
+    let arrived_by = hall.versions.get_mut(1).unwrap();
+    assert_eq!(usual_species, &arrived_by.plan.species);
+    assert_eq!(usual_species.first().unwrap().owner, drone);
+    let mut sets = OwnerSets {
+        suit: sprite_set(MOVED_SUIT_SET),
+        ..arrived_by.plan.owner_sets.clone()
+    };
+    let number = match drone {
+        ColourOwner::Actor(ActorOwner(number)) => Some(number),
+        ColourOwner::Tiles
+        | ColourOwner::Beam
+        | ColourOwner::Suit
+        | ColourOwner::Flashing
+        | ColourOwner::Common => None,
+    };
+    let slot = sets
+        .actors_by_number
+        .get_mut(usize::from(number.unwrap()))
+        .unwrap();
+    *slot = Some(ActorSet::Sprite(sprite_set(MOVED_DRONE_SET)));
+    arrived_by.clone_from(&ConditionalVersion {
+        plan: VersionPlan {
+            owner_sets: sets,
+            ..arrived_by.plan.clone()
+        },
+        ..arrived_by.clone()
+    });
+    plans.prepare()
+}
+
+fn load_with_reply(
+    content: &LoaderContent,
+    load: RoomLoad,
+    carry: &LoadCarry,
+    colours: Vec<ColourRun>,
+) -> rooms::loader::RoomArrival {
+    let run = Progress {
+        inventory: Inventory {
+            beams_switched_on: set_of([Beam::Wave]),
+            ..Inventory::default()
+        },
+        ..Progress::default()
+    };
+    let turn = LoadTurn {
+        load,
+        content,
+        run: &run,
+    };
+    let haze_colour = rooms::ceres_setup::haze_colour(CeresDefeat::MainBoss.outcome(&run.defeated));
+    turn.resolve(carry, haze_colour, |_| {
+        Some(unplaced(PopulationReply {
+            colours,
+            draws: 0,
+            music: Vec::new(),
+        }))
+    })
+    .unwrap()
+    .unwrap()
+    .parts
+    .arrival
+}
+
+fn assert_passage_colours(prior: &Palettes, actual: &Palettes, reply_colour: Colour) {
+    let old_drone_row = palette_row(&prior.target, 8 + usize::from(D_SET));
+    let drone_colours = named_colours::<SEEN_COLOURS>("DroneColours");
+    assert_eq!(old_drone_row.get(1..).unwrap(), drone_colours);
+
+    let moved_row = 8 + usize::from(MOVED_DRONE_SET);
+    let prior_row = palette_row(&prior.target, moved_row);
+    let drone_row = palette_row(&actual.target, moved_row);
+    assert_eq!(drone_row.first(), prior_row.first());
+    assert_eq!(drone_row.get(1), Some(&reply_colour));
+    assert_eq!(drone_row.get(2..), drone_colours.get(1..));
+    let suit_row = palette_row(&actual.target, 8 + usize::from(MOVED_SUIT_SET));
+    assert_eq!(
+        suit_row.get(1..).unwrap(),
+        named_colours::<SEEN_COLOURS>("PowerSuit")
+    );
+    assert_eq!(actual.current, prior.current);
+    assert_eq!(
+        palette_row(&actual.target, 8 + usize::from(D_SET)),
+        old_drone_row
+    );
 }
 
 #[test]

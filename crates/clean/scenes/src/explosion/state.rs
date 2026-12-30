@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 use crate::refusal::SceneDataError;
 use types::program::Frames;
 
+use render::SpriteSet;
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
-use render::sprite::{SpriteColourRow, SpriteFigure};
+use render::sprite::SpriteFigure;
 use types::bounded::Bounded;
 use types::program;
 use types::program::clip::{self, Clip};
@@ -137,7 +138,7 @@ pub struct SpriteDrawing {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PictureColours {
     pub name: String,
-    pub row: SpriteColourRow,
+    pub row: SpriteSet,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

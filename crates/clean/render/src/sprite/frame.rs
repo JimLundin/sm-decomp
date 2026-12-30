@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use super::look::SpriteLook;
+use super::look::{ResolvedColours, SpriteLook};
 use super::order::{SpriteFrameOrder, SpriteRank};
 use super::plane::{SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
@@ -10,6 +10,7 @@ use crate::budget::{
     self, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules, SlotIndex,
     SlotsUsed,
 };
+use crate::palette::{NoOwnerSet, OwnerSets};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SpriteRequestIndex(pub usize);
@@ -82,40 +83,48 @@ pub struct SpriteContribution {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SpriteContributionRefused {
     InvalidCursor(InvalidCursor),
+    NoOwnerSet(NoOwnerSet),
     PastTheReach { outcomes: Vec<SpriteRequestOutcome> },
 }
 
-#[must_use]
+#[derive(Clone, Copy)]
+pub struct SpriteFrameInputs<'a> {
+    pub rules: Rules,
+    pub sets: &'a OwnerSets,
+}
+
 pub fn frame(
     rules: Rules,
+    sets: &OwnerSets,
     order: &SpriteFrameOrder,
     requests: &[SpriteDrawRequest],
-) -> SpriteFrame {
+) -> Result<SpriteFrame, NoOwnerSet> {
     let mut used = SlotsUsed::NONE;
     used.begin_frame();
     let SpriteContribution {
         writes,
         outcomes,
         mut next,
-    } = plan(rules, order, used, requests);
+    } = plan(SpriteFrameInputs { rules, sets }, order, used, requests)?;
     let hidden = budget::finish_frame(rules, &mut next);
-    SpriteFrame {
+    Ok(SpriteFrame {
         writes,
         outcomes,
         hidden,
-    }
+    })
 }
 
 pub fn contribution(
-    rules: Rules,
+    inputs: SpriteFrameInputs<'_>,
     order: &SpriteFrameOrder,
     from: SlotsUsed,
     requests: &[SpriteDrawRequest],
 ) -> Result<SpriteContribution, SpriteContributionRefused> {
     let used = from
-        .checked(rules)
+        .checked(inputs.rules)
         .map_err(SpriteContributionRefused::InvalidCursor)?;
-    let planned = plan(rules, order, used, requests);
+    let planned =
+        plan(inputs, order, used, requests).map_err(SpriteContributionRefused::NoOwnerSet)?;
     match refusal(&planned.outcomes) {
         Some(PastTheReach) => Err(SpriteContributionRefused::PastTheReach {
             outcomes: planned.outcomes,
@@ -136,49 +145,44 @@ fn refusal(outcomes: &[SpriteRequestOutcome]) -> Option<PastTheReach> {
 }
 
 fn plan(
-    rules: Rules,
+    inputs: SpriteFrameInputs<'_>,
     order: &SpriteFrameOrder,
     used: SlotsUsed,
     requests: &[SpriteDrawRequest],
-) -> SpriteContribution {
-    let listed = BTreeSet::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
+) -> Result<SpriteContribution, NoOwnerSet> {
+    let mut drawing = Drawing {
+        rules: inputs.rules,
+        used,
+        writes: Vec::new(),
+    };
+    let drawn = scheduled(order, requests)
+        .into_iter()
+        .filter_map(|draw| drawing.draw(&draw, inputs.sets, requests))
+        .collect::<Result<Vec<_>, _>>()?;
+    let outcomes = (0..requests.len())
+        .map(|index| {
+            drawn
+                .iter()
+                .find(|draw| draw.index == SpriteRequestIndex(index))
+                .map(|draw| draw.outcome)
+                .unwrap_or(SpriteRequestOutcome::MissingLayer)
+        })
+        .collect();
+    Ok(SpriteContribution {
+        writes: drawing.writes,
+        outcomes,
+        next: drawing.used,
+    })
+}
+
+fn scheduled(order: &SpriteFrameOrder, requests: &[SpriteDrawRequest]) -> BTreeSet<ScheduledDraw> {
+    BTreeSet::from_iter(requests.iter().enumerate().filter_map(|(index, request)| {
         order.place_of(request.layer).map(|layer| ScheduledDraw {
             layer,
             rank: request.rank,
             index: SpriteRequestIndex(index),
         })
-    }));
-
-    let mut drawing = Drawing {
-        rules,
-        used,
-        writes: Vec::new(),
-    };
-    let drawn = Vec::from_iter(
-        listed
-            .iter()
-            .filter_map(|draw| drawing.drawn(draw, requests)),
-    );
-    let outcomes = (0..requests.len())
-        .map(|index| outcome_at(&drawn, SpriteRequestIndex(index)))
-        .collect();
-    SpriteContribution {
-        writes: drawing.writes,
-        outcomes,
-        next: drawing.used,
-    }
-}
-
-fn outcome_at(drawn: &[DrawnRequest], index: SpriteRequestIndex) -> SpriteRequestOutcome {
-    match drawn.iter().find(|entry| entry.index == index) {
-        Some(entry) => entry.outcome,
-        None => SpriteRequestOutcome::MissingLayer,
-    }
-}
-
-struct DrawnRequest {
-    index: SpriteRequestIndex,
-    outcome: SpriteRequestOutcome,
+    }))
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -194,30 +198,40 @@ struct Drawing {
     writes: Vec<SpritePlacedPiece>,
 }
 
+struct DrawnRequest {
+    index: SpriteRequestIndex,
+    outcome: SpriteRequestOutcome,
+}
+
 impl Drawing {
-    fn drawn(
+    fn draw(
         &mut self,
         draw: &ScheduledDraw,
+        sets: &OwnerSets,
         requests: &[SpriteDrawRequest],
-    ) -> Option<DrawnRequest> {
+    ) -> Option<Result<DrawnRequest, NoOwnerSet>> {
         let SpriteRequestIndex(at) = draw.index;
         let request = requests.get(at)?;
-        Some(DrawnRequest {
-            index: draw.index,
-            outcome: draw_request(self, draw.index, request),
-        })
+        Some(
+            draw_request(self, sets, draw.index, request).map(|outcome| DrawnRequest {
+                index: draw.index,
+                outcome,
+            }),
+        )
     }
 }
 
 fn draw_request(
     drawing: &mut Drawing,
+    sets: &OwnerSets,
     index: SpriteRequestIndex,
     request: &SpriteDrawRequest,
-) -> SpriteRequestOutcome {
+) -> Result<SpriteRequestOutcome, NoOwnerSet> {
     if matches!(request.window, Some(window) if !window.has_point(request.place)) {
-        SpriteRequestOutcome::OutsideWindow
+        Ok(SpriteRequestOutcome::OutsideWindow)
     } else {
-        draw_pieces(drawing, index, request)
+        let colours = request.colours.resolve(sets)?;
+        Ok(draw_pieces(drawing, index, request, colours))
     }
 }
 
@@ -225,6 +239,7 @@ fn draw_pieces(
     drawing: &mut Drawing,
     index: SpriteRequestIndex,
     request: &SpriteDrawRequest,
+    colours: ResolvedColours,
 ) -> SpriteRequestOutcome {
     let mut tally = PieceTally::default();
     for (number, piece) in request.figure.pieces().iter().enumerate() {
@@ -239,7 +254,7 @@ fn draw_pieces(
                         placement,
                         decoded,
                         mode: request.placing,
-                        look: piece.look.resolved(request.art_base, request.colours),
+                        look: piece.look.resolved(request.art_base, colours),
                     });
                 }
                 Ok(None) => tally.cap_one(),

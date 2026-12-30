@@ -85,7 +85,7 @@ slots used, which the budget's spec lists as State. Vectors spell the two sinkin
 | a piece's offset | `PieceOffset`: x −256 to 255 px, y −128 to 127 px, from the figure's place | `SpritePiecesWrap`, `SpritePiecesLeftOut`, `SpritePiecesPark`, `SpritePiecesSink` |
 | a piece's size | `SpriteSize`: `Small` or `Large`, passed through | `SpritePiecesSink`, output |
 | a piece's picture | `SpritePicture`: 0 to 511, the picture in the frame's sprite art | `SpriteColoursOfAPiece`, output |
-| a piece's colour row | `SpriteColourRow`: 0 to 7, one of the screen's eight sprite colour rows | `SpriteColoursOfAPiece`, output |
+| a piece's colour row | `SpriteSet`: 0 to 7, one of the screen's eight sprite colour rows | `SpriteColoursOfAPiece`, output |
 | a piece's priority | `SpritePriority`: 0 to 3, how far forward of the background layers it shows | `SpriteColoursOfAPiece`, output |
 | a piece's flips | `types::Flip`: none, across, down or both | `SpriteColoursOfAPiece`, output |
 | a figure | `SpriteFigure`: 0 to 65,535 pieces in order and ordered local contact boxes, content | drawing reads the pieces; `SpriteFigureContent` |
@@ -95,7 +95,7 @@ slots used, which the budget's spec lists as State. Vectors spell the two sinkin
 | a request's place | `Pair<i16>`: x and y, −32,768 to 32,767 px on the sprite plane | every placing entry |
 | a request's layer | `SpriteLayer`: one member of the list below | `SpriteLayersInFrameOrder` |
 | a request's rank | `SpriteRank`: 0 to 255 | `SpriteLayersInFrameOrder` |
-| a request's colours | `SpriteColours`: `Own`, `Replaced(r)` or `Joined(r)`, `r` a colour row | `SpriteColoursOfAPiece` |
+| a request's colours | `SpriteColours`: `Own`, `Owner(owner)` or `JoinedOwner(owner)` | `SpriteColoursOfAPiece` |
 | a request's art base | `SpriteArtBase`, 0 to 511, the picture adjustment; 0 leaves the look unchanged | `SpriteArtBaseCarries` |
 | a request's placing | the budget's `Placing`: `Wrapping`, `Capped` or `Lone` | `SpriteRequestsCountAgainstTheBudget` |
 | a span | `render::sprite::SpriteSpan`: two inclusive signed `i16` endpoints, first at most last | `SpriteWindow`, `SpriteClip::LeavesOut` |
@@ -232,20 +232,27 @@ are read after cleanup.
 ### SpriteColoursOfAPiece
 
 - kind: mechanic.
-- summary: a piece takes its own colour row, the request's row in its place, or the two joined.
-- params: the request's colours.
+- summary: a piece uses its own row, its owner's assigned row, or the two joined.
+- params: the request's colours and the room version or scene's owner assignments.
 - switch: none.
 - `Own` → the piece's row (after `SpriteArtBaseCarries`) [C-colours-own].
-- `Replaced(r)` → row `r` after the art-base carry [C-colours-replaced,
+- `Owner(owner)` → the owner's assigned sprite set after the art-base carry [C-colours-replaced,
   C-art-base-before-replaced-colour].
-- `Joined(r)` → row `q | r`, `q` the piece's row after `SpriteArtBaseCarries`; where `q` and `r`
+- `JoinedOwner(owner)` → row `q | r`, `q` the piece's row after `SpriteArtBaseCarries` and
+  `r` the owner's assigned sprite set. Where `q` and `r`
   share a bit it counts once, so row 3 joined with 2 is 3 [C-colours-joined,
   C-colours-joined-overlaps, C-art-base-carries].
+- Palette writes and draws use the same assignment. A vent with neutral colour bits follows
+  its owner from set 5 to set 3, and a palette write leaves the transparent entry intact
+  [C-vent-owner-assignment].
+- An append checks the cursor first. Requests in unlisted layers or outside their window keep
+  those outcomes. For a retained request, a missing or tile-only sprite owner refuses the plan
+  without returning placements or an updated cursor [C-vent-owner-assignment].
 - Its size, priority and flips are the piece's own (after `SpriteArtBaseCarries`) whatever the
   colours [C-piece-passes-through].
 - checked: constructed (C-colours-own, C-colours-replaced, C-colours-joined,
   C-colours-joined-overlaps, C-piece-passes-through, C-art-base-carries,
-  C-art-base-before-replaced-colour).
+  C-art-base-before-replaced-colour, C-vent-owner-assignment).
 
 ### SpriteArtBaseCarries
 
@@ -456,7 +463,7 @@ overflow is recorded
 | window | rows −128 to 382, any column | none |
 | clip | `Parks` | `Parks`; its rows stay 0 to 255, because the explosion refuses a step that would place a drawing outside them, so only the near arms apply |
 | placing | `Capped` | `Capped` |
-| colours and art base | `Replaced(r)`, `r` the kind's colour row from the flight's `SpriteColourRows`; art base 0 | `Replaced(r)`, `r` the drawing's colour row from content: the asteroids', the burst track's or the background's picture colours; art base 0 |
+| colours and art base | `Owner(owner)`, with the flight's assignment for the kind; art base 0 | `Owner(owner)`, with the scene's assignment from content: the asteroids', the burst track's or the background's picture colours; art base 0 |
 
 Flight's admitted figure list follows the listed origin rule, keeping each
 request's original ordinal for the join to its outcome and writes. Each domain
@@ -478,7 +485,7 @@ descriptions for observation and offers no new frame. See
 | --- | --- |
 | [screens-discovery](../screens/screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its real art and one invented room contribution already reach the scoped production compositor. The consumer round makes the scene the owner of its ordered publication and checks the live room contribution |
 | [screens-zebes](../screens/screens-zebes.md), [screens-flashback](../screens/screens-flashback.md), [screens-intro](../screens/screens-intro.md) | `SceneObjects`; the flashback's ranks are its draw ranks, the intro's caret ranks ahead of the discovery |
-| [interface-hud](../interface/interface-hud.md) | `Countdown`, `Wraps`, `Capped`, `Replaced(5)` |
+| [interface-hud](../interface/interface-hud.md) | `Countdown`, `Wraps`, `Capped`, `Owner(Common)` |
 | [samus-appearance](../samus/samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping` at their projected art origin, the chest piece `Lone` at its unrotated origin. Use the authored figures at those origins when this consumer moves. |
 | [weapons-projectiles](../weapons/weapons-projectiles.md) | `SamusShots` and `Bursts`, `Wraps`, own colours |
 | [boss-ceres-ridley](../boss/boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `SinksCarryingColumn`, as each part origin is admitted by [BodyParts](../boss/boss-ceres-ridley.md#bodyparts)), `ActorsLast` (the late draws; the door `Parks` and `Capped` at a row 0 through 255); witnessed by its RP-order vectors |

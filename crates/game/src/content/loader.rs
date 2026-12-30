@@ -2,26 +2,22 @@ use core::num::NonZeroU16;
 use std::collections::BTreeMap;
 
 use actors::Species;
-use actors::colour::PaletteOwners;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::stage::ColourSet;
 use data::assets::Rooms;
-use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_TILE_ROW, SpriteRow};
+use data::assets::actors::{Actors, CERES_OWNERS, room_colours};
 use data::assets::samus::palettes::SamusPalettes;
 use data::assets::start::Starts;
 use data::assets::world::{self, Door, PlacedDoor};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmEntry, PlmKind, PlmPopulation};
-use enum_map::{Enum, EnumMap};
-use render::{
-    ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
-};
+use enum_map::EnumMap;
+use render::{SeenColours, TileColours};
 use rooms::loader::{
     BeamColours, BeamPalettes, ConditionalVersion, DoorwayPlan, DuplicateBeamPalette,
     FlashbackRooms, HazePlacement, LoaderContent, LoaderPlans, NamedPlace, RoomPlan, SamusColours,
-    SpeciesRow, StartPlace, StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan,
-    VersionSetup,
+    StartPlace, StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
@@ -37,7 +33,7 @@ pub enum ContentFault {
     Cell(data::blocks::Refused),
     Geometry,
     Slope,
-    SpriteRow,
+    ColourAssignment,
     StartPlace,
     FlashbackRoom,
     BeamPalette(DuplicateBeamPalette),
@@ -126,53 +122,9 @@ impl AdmittedStarts {
     }
 }
 
-#[derive(Clone, Copy, Enum)]
-enum CeresExtraOwner {
-    Ridley,
-    Flyby,
-    WallTiles,
-}
-
-impl CeresExtraOwner {
-    fn number(self) -> Result<ActorOwner, ContentFault> {
-        let offset = u16::try_from(self.into_usize()).map_err(|_| ContentFault::SpriteRow)?;
-        u16::from(SpriteRow::ROWS)
-            .checked_add(offset)
-            .map(ActorOwner)
-            .ok_or(ContentFault::SpriteRow)
-    }
-}
-
-pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
-    let set = |row: SpriteRow| SpriteSet::new(row.get()).ok_or(ContentFault::SpriteRow);
-    let extra: EnumMap<CeresExtraOwner, Option<ActorSet>> = EnumMap::from_array([
-        Some(ActorSet::Sprite(set(SpriteRow::CERES_DOORS)?)),
-        TileSet::new(FLYBY_TILE_ROW).map(ActorSet::Tile),
-        TileSet::new(GETAWAY_TILE_ROW).map(ActorSet::Tile),
-    ]);
-    Ok(OwnerSets {
-        beam: set(SpriteRow::BEAM)?,
-        suit: set(SpriteRow::SUIT)?,
-        flashing: set(SpriteRow::FLASH)?,
-        common: set(SpriteRow::COMMON)?,
-        actors_by_number: (0..SpriteRow::ROWS)
-            .map(|row| SpriteSet::new(row).map(ActorSet::Sprite))
-            .chain(extra.into_array())
-            .collect::<Option<Vec<ActorSet>>>()
-            .ok_or(ContentFault::SpriteRow)?,
-    })
-}
-
-fn actor_owner(row: SpriteRow) -> ColourOwner {
-    ColourOwner::Actor(actor_number(row))
-}
-
-fn actor_number(row: SpriteRow) -> ActorOwner {
-    ActorOwner(u16::from(row.get()))
-}
-
-pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
-    Ok(PopulationColourSets {
+#[must_use]
+pub fn ceres_colours(actors: &Actors) -> PopulationColourSets {
+    PopulationColourSets {
         doors: EnumMap::from_fn(|set| match set {
             ColourSet::Calm => SeenColours(actors.ceres_doors.calm),
             ColourSet::Escape => SeenColours(actors.ceres_doors.escape),
@@ -181,16 +133,8 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
             baby: actors.ceres_ridley.baby.seen(),
             his_door: actors.ceres_ridley.door.seen(),
         },
-        owners: PaletteOwners {
-            doors: actor_number(SpriteRow::CERES_DOORS),
-            his_door: actor_number(SpriteRow::RIDLEY_DOOR),
-            baby: actor_number(SpriteRow::BABY),
-            ridley: CeresExtraOwner::Ridley.number()?,
-            ridley_species: actor_number(SpriteRow::RIDLEY_SECOND),
-            flyby: CeresExtraOwner::Flyby.number()?,
-            wall_tiles: CeresExtraOwner::WallTiles.number()?,
-        },
-    })
+        owners: CERES_OWNERS,
+    }
 }
 
 pub fn flashback_rooms(
@@ -338,6 +282,7 @@ fn version_plan(
     let version = room.version(place).ok_or(ContentFault::Geometry)?;
     let width = room.size.blocks_across();
     let across = room.size.width;
+    let colours = room_colours(&version.enemies).ok_or(ContentFault::ColourAssignment)?;
     Ok(VersionPlan {
         cells: cells(&level, width, room.place.area, rules)?,
         slopes: packed_slopes(&level, width)?,
@@ -346,7 +291,8 @@ fn version_plan(
         placements: placements(&version.plms, across)?,
         tileset: version.tileset,
         patches: patches(version)?,
-        species: species(version),
+        owner_sets: colours.owner_sets,
+        species: colours.species,
         population: version.population.clone(),
         haze: haze(version),
         setup: version_setup(version),
@@ -359,22 +305,6 @@ fn patches(version: &world::Version) -> Result<Vec<TilePatchId>, ContentFault> {
         .map(|patch| u16::try_from(patch).map(TilePatchId))
         .collect::<Result<Vec<TilePatchId>, std::num::TryFromIntError>>()
         .map_err(|_| ContentFault::Geometry)
-}
-
-fn species(version: &world::Version) -> Vec<SpeciesRow> {
-    version
-        .enemies
-        .iter()
-        .map(
-            |&data::assets::actors::EnemyGraphics {
-                 species: data::id::SpeciesId(species),
-                 row,
-             }| SpeciesRow {
-                species: Species(species),
-                owner: actor_owner(row),
-            },
-        )
-        .collect()
 }
 
 const fn haze(version: &world::Version) -> HazePlacement {

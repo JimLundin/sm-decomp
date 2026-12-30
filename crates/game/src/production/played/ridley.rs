@@ -51,19 +51,25 @@ const fn runs_in(phase: &RidleyPhase) -> Result<(), Fault> {
 
 pub(super) fn show(
     run: &ColourRun,
-    content: &Content,
+    sets: &render::OwnerSets,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
     palette
         .current
-        .lay(&content.owner_sets, run.over, &run.colours)
+        .lay(sets, run.over, &run.colours)
         .map_err(|_| Fault::Actor(ActorFault::STATION_STATE))
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct RoomColours<'a> {
+    pub content: &'a Content,
+    pub sets: &'a render::OwnerSets,
 }
 
 pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut player::movement::Samus,
-    content: &Content,
+    colours: RoomColours<'_>,
     palette: &mut Palettes,
 ) -> Result<effects::quake::State, Fault> {
     let mut quake = enemies.quake;
@@ -74,7 +80,7 @@ pub(super) fn flyby_effects(
         flyby_after_moves(
             requests,
             run,
-            content,
+            colours,
             FlybyOwners {
                 quake: &mut quake,
                 palette,
@@ -92,7 +98,7 @@ pub(super) struct FlybyOwners<'a> {
 pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     run: &RidleyRun,
-    content: &Content,
+    RoomColours { content, sets }: RoomColours<'_>,
     FlybyOwners { quake, palette }: FlybyOwners<'_>,
 ) -> Result<(), Fault> {
     if let Some(request) = requests.shake {
@@ -105,7 +111,7 @@ pub(super) fn flyby_after_moves(
         );
     }
     if let Some(colours) = run.flyby_colours(content.ceres_colours.owners) {
-        show(&colours, content, palette)?;
+        show(&colours, sets, palette)?;
     }
     Ok(())
 }

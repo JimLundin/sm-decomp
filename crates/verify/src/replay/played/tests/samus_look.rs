@@ -663,7 +663,10 @@ fn standing_batch(base: &Run, live: &played::Room<'_>, start: usize) -> NmiBatch
     let frame = base.played.content().mounted_frame(drawing.look);
     for group in drawing.picture(frame).unwrap() {
         expected
-            .append_sprite_request(&group.sprite_group().unwrap().request())
+            .append_sprite_request(
+                &data::assets::actors::BASE_COLOURS,
+                &group.sprite_group().unwrap().request(),
+            )
             .unwrap();
     }
     expected

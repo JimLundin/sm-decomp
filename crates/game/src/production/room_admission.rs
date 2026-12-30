@@ -800,6 +800,7 @@ pub(super) fn validate(
     let room = &state.passage.room;
     played::passage::admit_blocks(&room.blocks, &room.content).map_err(AdmissionFault::Played)?;
     room_geometry(room, content)?;
+    let _ = room.owner_sets(content).map_err(AdmissionFault::Played)?;
     state
         .sender
         .check(&content.effect_bank)

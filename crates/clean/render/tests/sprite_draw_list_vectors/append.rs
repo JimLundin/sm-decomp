@@ -1,10 +1,11 @@
+use render::SpriteSet;
 use render::budget::{
     HiddenSlots, InvalidCursor, PastTheReach, Placing, Rules, SlotsUsed, finish_checked,
 };
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteColourRow, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFigure, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
+    SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
     SpritePieceIndex, SpritePlacedPiece, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome,
     SpriteSize, contribution,
 };
@@ -99,7 +100,7 @@ impl InputPiece {
             look: SpriteLook {
                 size: extent,
                 picture,
-                colour_row: SpriteColourRow::FIRST,
+                colour_row: SpriteSet::FIRST,
                 priority: SpritePriority::BEHIND_ALL,
                 flip: Flip::None,
             },
@@ -161,7 +162,15 @@ impl GroupRow {
     fn check(&self, order: &SpriteFrameOrder, previous: SlotsUsed, id: &str) -> SlotsUsed {
         let figures = self.figures(id);
         let requests = Vec::from_iter(figures.iter().map(FigureRun::request));
-        let result = contribution(Rules::REFERENCE, order, previous, &requests);
+        let result = contribution(
+            SpriteFrameInputs {
+                rules: Rules::REFERENCE,
+                sets: &super::vector_sets(),
+            },
+            order,
+            previous,
+            &requests,
+        );
         let next = match self.refusal {
             None => {
                 let accepted = result.unwrap();
@@ -284,7 +293,15 @@ impl OrderedVector {
                 .iter()
                 .map(|&index| offerings.get(index).cloned().expect("an offered request")),
         );
-        let result = contribution(rules, &self.order, cursor, &requests);
+        let result = contribution(
+            SpriteFrameInputs {
+                rules,
+                sets: &super::vector_sets(),
+            },
+            &self.order,
+            cursor,
+            &requests,
+        );
         let next = call.check_result(result, cursor, &self.id);
         assert_eq!(next, SlotsUsed(call.next), "{}", self.id);
         next
@@ -437,12 +454,14 @@ impl CursorRow {
     fn check_append(&self, rules: Rules, start: SlotsUsed, id: &str) {
         let layer = SpriteLayer::SceneObjects;
         let order = SpriteFrameOrder::only(layer);
-        let empty = contribution(rules, &order, start, &[]);
+        let sets = super::vector_sets();
+        let inputs = SpriteFrameInputs { rules, sets: &sets };
+        let empty = contribution(inputs, &order, start, &[]);
         self.check_empty(empty, start, id);
         let figure = SpriteFigure::new(Vec::from([PLAIN.piece()]), Vec::new()).unwrap();
         let request =
             SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, Placing::Lone);
-        let lone = contribution(rules, &order, start, &[request]);
+        let lone = contribution(inputs, &order, start, &[request]);
         match self.lone_refusal {
             None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),
             Some(LoneRefusal::InvalidCursor) => assert_eq!(

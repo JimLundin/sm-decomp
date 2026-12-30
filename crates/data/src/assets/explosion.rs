@@ -1,6 +1,7 @@
 use crate::assets::art::{AffineTileIndex, SheetLayout, TILE_SIDE, TileFormat, TileSheet};
+pub use render::SpriteSet;
 use render::colour_effects::EffectContent;
-pub use render::sprite::{SpriteColourRow, SpriteFigure};
+pub use render::sprite::SpriteFigure;
 pub use render::{Colour, Palette};
 pub use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,

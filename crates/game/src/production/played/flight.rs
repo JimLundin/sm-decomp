@@ -3,9 +3,8 @@ use crate::production::flight_admission::Cut;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use flow::modes::{
-    IntroCutTiming, Mode, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningMusicContext,
-    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming,
-    take_opening_cut,
+    IntroCutTiming, Mode, OpeningCut, OpeningCutRefusal, OpeningMusicContext, OpeningMusicState,
+    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
 };
 use render::light::ScreenLight;
 use scenes::flight::state::State;
@@ -48,6 +47,7 @@ pub enum Fault {
     RoomBegun,
     HandedOn,
     Opening(OpeningCutRefusal),
+    NoOwnerSet(render::NoOwnerSet),
 }
 
 impl Journey {
@@ -104,11 +104,11 @@ impl Journey {
         let context = Self::flight_context(bank);
         let mut report = None;
         let flow = take_opening_cut(opening, Self::flight_timing(&cut), context, |work| {
-            let finished = scene.step(&mut state, flight_music(work)?);
+            let music = flight_music(work).map_err(Fault::Opening)?;
+            let finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?;
             Ok(OpeningWorkReport::from_flight(report.insert(finished)))
         })
-        .map_err(OpeningCutFailure::refusal)
-        .map_err(Fault::Opening)?;
+        .map_err(crate::production::flight_admission::flight_fault)?;
         let draws = if flow.active == Mode::Arrival {
             let light = self.pending_arrival().ok_or(Fault::HandedOn)?;
             self.stage = Stage::Arrival(light);

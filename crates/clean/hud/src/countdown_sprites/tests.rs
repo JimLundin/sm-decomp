@@ -1,12 +1,12 @@
+use render::ColourOwner;
 use render::sprite::SpriteLayer;
 
 use super::countdown_order;
-use crate::figures::COUNTDOWN_COLOURS;
+use crate::figures::COUNTDOWN_OWNER;
 
 #[test]
-fn the_countdown_replaces_each_colour_row_with_row_5() {
-    assert_eq!(COUNTDOWN_COLOURS.number(), 5);
-    assert_eq!(COUNTDOWN_COLOURS.row().get(), 5);
+fn the_countdown_uses_the_common_colour_owner() {
+    assert_eq!(COUNTDOWN_OWNER, ColourOwner::Common);
 }
 
 #[test]

@@ -2,17 +2,19 @@ use core::num::Wrapping;
 
 use player::appearance::{
     ArtDisplacement, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece, ChestPiece, Figure,
-    MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw, RotatingView, ShaftView,
-    Step, StepPicture, TimedSpecialColour,
+    MissingLook, MountedFrame, OrdinaryBodyDraw, RotatingView, ShaftView, Step, StepPicture,
+    TimedSpecialColour,
 };
 use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
-    PlanePosition, SpriteArtBase, SpriteClip, SpriteColours, SpriteContribution, SpriteFrameOrder,
-    SpriteLayer, SpriteLook, SpriteSize, contribution,
+    PlanePosition, SpriteArtBase, SpriteClip, SpriteColours, SpriteContribution, SpriteFrameInputs,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
+    contribution,
 };
-use serde::Deserialize;
+use render::{OwnerSets, SpriteSet};
+use serde::{Deserialize, Serialize};
 use types::{Facing, Flip, Pair, Parity, PushFrames};
 use vector_file::NonEmpty;
 
@@ -74,6 +76,28 @@ enum Missing {
     SelectedStep,
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+enum AssetSize {
+    Small,
+    Large,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct RawLook {
+    tile: u16,
+    palette: u8,
+    size: AssetSize,
+    priority: u8,
+    flip: Flip,
+}
+
+#[derive(Serialize)]
+struct RawPiece {
+    position: Pair<i32>,
+    style: RawLook,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AppendVector {
@@ -90,7 +114,7 @@ pub(crate) struct AppendVector {
     art_origin: Option<[i16; 2]>,
     writes: Option<Vec<WrittenPiece>>,
     groups: Option<Vec<Group>>,
-    raw_look: Option<ObjectStyle>,
+    raw_look: Option<RawLook>,
     normalized_look: Option<SpriteLook>,
     first_lower_settings: Option<u8>,
     cases: Option<NonEmpty<Case>>,
@@ -167,33 +191,33 @@ const fn point([x, y]: [u16; 2]) -> Pair<Wrapping<u16>> {
     }
 }
 
-const PLAIN_STYLE: ObjectStyle = ObjectStyle {
-    tile: 1,
-    palette: 0,
-    priority: 0,
-    size: ObjectSize::Small,
+const PLAIN_STYLE: SpriteLook = SpriteLook {
+    picture: SpritePicture::from_wrapped(1),
+    colour_row: SpriteSet::FIRST,
+    priority: SpritePriority::BEHIND_ALL,
+    size: SpriteSize::Small,
     flip: Flip::None,
 };
 
 const CHEST: ChestPiece = ChestPiece {
     left: 0,
     up: 0,
-    tile: 1,
-    palette: 0,
-    priority: 0,
+    tile: PLAIN_STYLE.picture,
+    palette: PLAIN_STYLE.colour_row,
+    priority: PLAIN_STYLE.priority,
     flip: Flip::None,
 };
 
-const fn plain_piece(style: ObjectStyle) -> BodyPiece {
+const fn plain_piece(style: SpriteLook) -> BodyPiece {
     BodyObject {
         position: Pair { x: 0, y: 0 },
         style,
     }
 }
 
-fn plain_map(count: usize, size: ObjectSize) -> Vec<BodyPiece> {
+fn plain_map(count: usize, size: SpriteSize) -> Vec<BodyPiece> {
     std::iter::repeat_n(
-        plain_piece(ObjectStyle {
+        plain_piece(SpriteLook {
             size,
             ..PLAIN_STYLE
         }),
@@ -264,8 +288,23 @@ fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
             .map(player::appearance::BodySpriteGroup::request),
     );
     let order = SpriteFrameOrder::only(SpriteLayer::Samus);
-    contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
-        .expect("expected the contribution to be placed")
+    let sets = OwnerSets {
+        beam: SpriteSet::FIRST,
+        suit: SpriteSet::FIRST,
+        flashing: SpriteSet::FIRST,
+        common: SpriteSet::FIRST,
+        actors_by_number: Vec::new(),
+    };
+    contribution(
+        SpriteFrameInputs {
+            rules: Rules::REFERENCE,
+            sets: &sets,
+        },
+        &order,
+        SlotsUsed(start),
+        &requests,
+    )
+    .expect("expected the contribution to be placed")
 }
 
 impl AppendVector {
@@ -488,10 +527,19 @@ fn check_empty_case(vector: &AppendVector, opportunity: Opportunity, art: GivenA
 
 fn check_malformed(vector: &AppendVector) {
     let id = &vector.id;
-    let raw = vector.raw_look.unwrap();
+    let encoded = toml::to_string(&RawPiece {
+        position: Pair { x: 0, y: 0 },
+        style: vector.raw_look.unwrap(),
+    })
+    .unwrap();
+    assert!(
+        toml::from_str::<BodyPiece>(&encoded).is_err(),
+        "{id}: malformed art is rejected at decode"
+    );
+    let normalized = vector.normalized_look.unwrap();
     let draws = resolved(
         &flat_drawing(),
-        picture(Some(Vec::from([plain_piece(raw)])), None, None),
+        picture(Some(Vec::from([plain_piece(normalized)])), None, None),
     );
     let group = draws.first().and_then(BodyDraw::sprite_group).unwrap();
     assert_eq!(
@@ -502,8 +550,13 @@ fn check_malformed(vector: &AppendVector) {
             .first()
             .map(|piece| piece.look),
         vector.normalized_look,
-        "{id}: the content look taken modulo its ranges"
+        "{id}: admitted art preserves the observed look"
     );
+    check_oversized_upper(vector);
+}
+
+fn check_oversized_upper(vector: &AppendVector) {
+    let id = &vector.id;
     for case in vector.cases.as_ref().unwrap() {
         assert_eq!(case.art, Some(GivenArt::OversizedUpper));
         assert_eq!(case.refusal, Some(Refusal::Pieces));
@@ -512,7 +565,7 @@ fn check_malformed(vector: &AppendVector) {
         let &[count] = counts.as_array().expect("one group");
         let resolved_draws = resolved(
             &flat_drawing(),
-            picture(Some(plain_map(count, ObjectSize::Small)), None, None),
+            picture(Some(plain_map(count, SpriteSize::Small)), None, None),
         );
         assert_eq!(
             resolved_draws
@@ -547,9 +600,9 @@ fn check_late_refusal(vector: &AppendVector) {
     let draws = check_shape(
         vector,
         picture(
-            Some(plain_map(upper_shape.pieces, ObjectSize::Small)),
+            Some(plain_map(upper_shape.pieces, SpriteSize::Small)),
             Some(CHEST),
-            Some(plain_map(lower_shape.pieces, ObjectSize::Small)),
+            Some(plain_map(lower_shape.pieces, SpriteSize::Small)),
         ),
     );
     assert_eq!(draws.len(), 3, "{id}: expected three groups");
@@ -573,7 +626,7 @@ fn check_stray(vector: &AppendVector) {
         picture(
             None,
             Some(CHEST),
-            Some(plain_map(lower_shape.pieces, ObjectSize::Large)),
+            Some(plain_map(lower_shape.pieces, SpriteSize::Large)),
         ),
     );
     let placed = appended(&draws, vector.start.unwrap()).writes;
@@ -589,7 +642,7 @@ fn check_stray(vector: &AppendVector) {
 
 fn check_missing_step(vector: &AppendVector) {
     let id = &vector.id;
-    let step = picture(Some(plain_map(1, ObjectSize::Small)), None, None);
+    let step = picture(Some(plain_map(1, SpriteSize::Small)), None, None);
     for case in vector.cases.as_ref().unwrap() {
         assert_eq!(case.refusal, Some(Refusal::SamusBody));
         let other = match case.missing.unwrap() {
@@ -621,7 +674,7 @@ fn check_reach(vector: &AppendVector) {
         picture(
             None,
             Some(CHEST),
-            Some(plain_map(lower_shape.pieces, ObjectSize::Small)),
+            Some(plain_map(lower_shape.pieces, SpriteSize::Small)),
         ),
     );
 }

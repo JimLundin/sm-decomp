@@ -114,8 +114,7 @@ impl Content {
             ridley_picture: Some(assets.looks.ridley.ordinary.clone()),
             colour_groups: data::assets::hud::passage_colour_groups(),
             loader: room_loader(assets)?,
-            owner_sets: loader::owner_sets().map_err(ImportFault::Loader)?,
-            ceres_colours: ceres_colours(assets)?,
+            ceres_colours: loader::ceres_colours(&assets.rooms.actors),
             rooms: assets.rooms.clone(),
             hud: hud_pictures(assets.screens.hud),
             opening_hud: match intake.opening_hud {
@@ -157,12 +156,6 @@ fn warning_content(
         ),
         Language::Japanese => None,
     })
-}
-
-fn ceres_colours(
-    assets: &assets::Content,
-) -> Result<actors::population::placing::PopulationColourSets, ImportFault> {
-    loader::ceres_colours(&assets.rooms.actors).map_err(ImportFault::Loader)
 }
 
 fn burst_art(ceres: &assets::Ceres) -> Result<shaft::BurstArt, ImportFault> {

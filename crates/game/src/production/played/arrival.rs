@@ -171,7 +171,7 @@ impl super::State {
         let report = if passing.timing.work_done.is_ready() {
             Some(
                 Self::arrival_scene(frame.progress, content, &self.palette.target, frame.rules)
-                    .step(arrival, news, &content.owner_sets),
+                    .step(arrival, news, self.passage.room.owner_sets(content)?),
             )
         } else {
             None
@@ -238,7 +238,7 @@ impl super::State {
         let report = Self::arrival_scene(progress, content, &self.palette.target, rules).step(
             &mut arrival,
             types::Set::default(),
-            &content.owner_sets,
+            self.passage.room.owner_sets(content)?,
         );
         let mode = scene_mode::arrival_mode(report.stage)?;
         crate::exact::encode::light::carry_room_publication(

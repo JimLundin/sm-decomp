@@ -1,10 +1,11 @@
 use core::num::Wrapping;
 
+use render::ColourOwner;
 use render::budget::Placing;
 use render::sprite::SpriteRequestIndex;
 use render::sprite::{
-    SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
-    SpriteLayer, SpriteSpan,
+    SpriteActorDepth, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
+    SpriteSpan,
 };
 use types::bounded::{Bounded, add_words};
 use types::bounded_quantity;
@@ -19,6 +20,7 @@ use crate::bosses::ridley::fight::picture::{
 use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::flight::TAIL_SEGMENTS;
 use crate::clock::{ActorClock, shake_offset};
+use crate::colour::PaletteOwners;
 
 const fn tail_figures(tip: super::fight::picture::TailTipLook) -> [PictureFigure; TAIL_SEGMENTS] {
     [
@@ -38,14 +40,6 @@ const SCREEN_ROWS: SpriteSpan =
     SpriteSpan::new(FIRST_SCREEN_ROW, LAST_SCREEN_ROW).expect("ordered screen rows");
 const PARTS_WINDOW: core::ops::RangeInclusive<i32> = -128..=383;
 const MOST_SHAKE_FRAMES: u16 = 64;
-const DOORS_COLOUR_ROW: u16 = 7;
-const DOOR_COLOUR_ROW: u16 = 2;
-const NORMAL_COLOURS: SpriteColours =
-    SpriteColours::Replaced(SpriteColourRow::of::<DOORS_COLOUR_ROW>());
-const HURT_COLOURS: SpriteColours = SpriteColours::Replaced(SpriteColourRow::FIRST);
-const DOOR_COLOURS: SpriteColours =
-    SpriteColours::Replaced(SpriteColourRow::of::<DOOR_COLOUR_ROW>());
-
 const DOOR_LINES: u16 = 256;
 const DOOR_SHAKE_FRAMES: u16 = 4;
 const FAR_SHIFT_FRAME: u16 = 2;
@@ -94,6 +88,12 @@ pub struct HisPicture {
     pub baby: Option<Drawn<BabyLook>>,
 }
 
+#[derive(Clone, Copy)]
+pub struct RidleyPictureContent<'a> {
+    pub art: &'a RidleyArt,
+    pub owners: PaletteOwners,
+}
+
 #[derive(Default)]
 pub struct SideDraws {
     requests: Vec<SpriteDrawRequest>,
@@ -129,10 +129,10 @@ impl SideDraws {
 
 impl HisPicture {
     #[must_use]
-    pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws {
-        let draws = self.appendage_draws(art, room.view);
+    pub fn early_draws(self, content: RidleyPictureContent<'_>, room: RoomAsDrawn) -> SideDraws {
+        let draws = self.appendage_draws(content, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
-            self.side_draws(art, room, draws)
+            self.side_draws(content, room, draws)
         } else {
             SideDraws::new(draws, None)
         }
@@ -141,7 +141,7 @@ impl HisPicture {
     #[must_use]
     pub fn body_draw(
         self,
-        art: &RidleyArt,
+        content: RidleyPictureContent<'_>,
         BodyView { view, depth }: BodyView,
         shake: BodyShake,
     ) -> BodyDraw {
@@ -152,8 +152,8 @@ impl HisPicture {
             };
         };
         let ShakenBody { place, frames_left } = shake.at(on_screen(body.position, view));
-        let colours = self.parts_palette();
-        let requests = art.bodies[body.look]
+        let colours = self.parts_palette(content.owners);
+        let requests = content.art.bodies[body.look]
             .iter()
             .filter_map(|part| part_draw(part, place, colours, depth))
             .collect();
@@ -166,7 +166,7 @@ impl HisPicture {
     #[must_use]
     pub fn clocked_body_draw(
         self,
-        art: &RidleyArt,
+        content: RidleyPictureContent<'_>,
         view: BodyView,
         clock: &mut ActorClock,
     ) -> Option<BodyDraw> {
@@ -174,28 +174,34 @@ impl HisPicture {
             frames_left: BodyShakeFrames::new(u8::try_from(clock.shake).ok()?)?,
             runs: clock.count,
         };
-        let result = self.body_draw(art, view, shake);
+        let result = self.body_draw(content, view, shake);
         clock.hold_shake(u16::from(result.frames_left.get()));
         Some(result)
     }
 
     #[must_use]
-    pub fn late_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> SideDraws {
+    pub fn late_draws(self, content: RidleyPictureContent<'_>, room: RoomAsDrawn) -> SideDraws {
         if self.order.opportunity == RoomLayerOrder::After {
-            self.side_draws(art, room, Vec::new())
+            self.side_draws(content, room, Vec::new())
         } else {
             SideDraws::default()
         }
     }
 
-    fn parts_palette(&self) -> SpriteColours {
+    fn parts_palette(&self, owners: PaletteOwners) -> SpriteColours {
         match self.parts.map(|parts| parts.colours) {
-            Some(FightColours::Hurt) => HURT_COLOURS,
-            Some(FightColours::Normal) | None => NORMAL_COLOURS,
+            Some(FightColours::Hurt) => SpriteColours::Owner(ColourOwner::Flashing),
+            Some(FightColours::Normal) | None => {
+                SpriteColours::Owner(ColourOwner::Actor(owners.ridley))
+            }
         }
     }
 
-    fn appendage_draws(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest> {
+    fn appendage_draws(
+        self,
+        content: RidleyPictureContent<'_>,
+        view: Pair<Px>,
+    ) -> Vec<SpriteDrawRequest> {
         let Some(parts) = self.parts else {
             return Vec::new();
         };
@@ -213,10 +219,10 @@ impl HisPicture {
         });
         tail.chain(wings)
             .map(|Drawn { look, position }| SpriteDrawRequest {
-                colours: self.parts_palette(),
+                colours: self.parts_palette(content.owners),
                 ..clipped(
                     SpriteLayer::ActorsDuringTurns,
-                    art.figure(look),
+                    content.art.figure(look),
                     on_screen(position, view),
                 )
             })
@@ -225,7 +231,7 @@ impl HisPicture {
 
     fn side_draws(
         self,
-        art: &RidleyArt,
+        content: RidleyPictureContent<'_>,
         room: RoomAsDrawn,
         mut draws: Vec<SpriteDrawRequest>,
     ) -> SideDraws {
@@ -237,10 +243,10 @@ impl HisPicture {
         let baby = self
             .baby
             .filter(|_| self.order.baby == BabyPicture::WithRidley)
-            .map(|baby| baby_draw(layer, art, baby, view));
+            .map(|baby| baby_draw(layer, content.art, baby, view));
         let door = room
             .door
-            .map(|position| door_draw(layer, &art.door, position, room.shaking));
+            .map(|position| door_draw(layer, content, position, room.shaking));
         draws.extend(baby);
         SideDraws::new(draws, door)
     }
@@ -341,7 +347,7 @@ fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {
 
 fn door_draw(
     layer: SpriteLayer,
-    door: &SpriteFigure,
+    content: RidleyPictureContent<'_>,
     position: Pair<Px>,
     shaking: u16,
 ) -> SpriteDrawRequest {
@@ -352,9 +358,9 @@ fn door_draw(
         y: (lines % DOOR_LINES).cast_signed(),
     };
     SpriteDrawRequest {
-        colours: DOOR_COLOURS,
+        colours: SpriteColours::Owner(ColourOwner::Actor(content.owners.his_door)),
         clip: SpriteClip::Parks,
-        ..SpriteDrawRequest::unclipped(layer, door.clone(), place, Placing::Capped)
+        ..SpriteDrawRequest::unclipped(layer, content.art.door.clone(), place, Placing::Capped)
     }
 }
 

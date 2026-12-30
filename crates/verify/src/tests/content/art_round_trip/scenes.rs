@@ -263,12 +263,15 @@ struct SpriteSource {
 fn figure_batch(figure: &SpriteFigure) -> NmiBatch {
     let mut batch = NmiBatch::default();
     batch
-        .append_sprite_request(&SpriteDrawRequest::unclipped(
-            SpriteLayer::SceneObjects,
-            figure.clone(),
-            Pair { x: 0, y: 0 },
-            render::budget::Placing::Wrapping,
-        ))
+        .append_sprite_request(
+            &data::assets::actors::BASE_COLOURS,
+            &SpriteDrawRequest::unclipped(
+                SpriteLayer::SceneObjects,
+                figure.clone(),
+                Pair { x: 0, y: 0 },
+                render::budget::Placing::Wrapping,
+            ),
+        )
         .unwrap();
     batch
 }

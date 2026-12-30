@@ -364,7 +364,7 @@ impl Receiver<'_> {
             actors_content(self.assets)?,
         )?;
         let encounter_colours = fight.flash.map(flash_colours).transpose()?;
-        let samus_colours = fight.suit.map(suit_colours).transpose()?;
+        let samus_colours = fight.suit.map(suit_colours);
         let draws = match (&mut self.actors.battle, presentation) {
             (Some(battle), Some(before)) => FightDraws {
                 encounter: std::mem::replace(&mut battle.encounter_draw, before.encounter),
@@ -515,10 +515,11 @@ fn flash_colours(flash: scenes::flashback::FlashRow) -> Result<SpriteColours, in
     })
 }
 
-fn suit_colours(tint: render::RowColours) -> Result<SpriteColours, intro::Fault> {
-    let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
-        .ok_or(intro::Fault::IntroRoomTurn)?;
-    Ok(SpriteColours { set, colours: tint })
+fn suit_colours(tint: render::RowColours) -> SpriteColours {
+    SpriteColours {
+        set: data::assets::actors::BASE_COLOURS.suit,
+        colours: tint,
+    }
 }
 
 const fn intro_fault(found: Option<intro::Fault>) -> Result<(), Fault> {

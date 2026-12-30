@@ -591,7 +591,10 @@ pub(crate) fn countdown_drawn(
     let contribution = picture
         .sprite_contribution(
             || game::production::hud::countdown_art(figures),
-            render::budget::Rules::REFERENCE,
+            render::sprite::SpriteFrameInputs {
+                rules: render::budget::Rules::REFERENCE,
+                sets: &data::assets::actors::BASE_COLOURS,
+            },
             batch.sprites,
         )
         .ok()?;

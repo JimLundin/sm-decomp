@@ -4,7 +4,7 @@ use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
 use actors::bosses::ridley::art::{BodyPart, RidleyArt, WingFigures};
 use actors::bosses::ridley::baby::BabyLook;
-use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
+use actors::bosses::ridley::picture::{HisPicture, RidleyPictureContent, RoomAsDrawn};
 use core::num::Wrapping;
 use data::spritemap::{SpriteAttributes, SpriteFigure, Spritemap, SpritemapEntry};
 use types::Pair;
@@ -68,11 +68,11 @@ fn without_ridley_only_samus_picture_is_written() {
         placing: render::budget::Placing::Lone,
         pieces: Vec::from([player::appearance::BodyObject {
             position: Pair { x: 0, y: 0 },
-            style: player::appearance::ObjectStyle {
-                tile: 0,
-                palette: 0,
-                size: player::appearance::ObjectSize::Small,
-                priority: 0,
+            style: render::sprite::SpriteLook {
+                picture: render::sprite::SpritePicture::FIRST,
+                colour_row: render::SpriteSet::FIRST,
+                size: render::sprite::SpriteSize::Small,
+                priority: render::sprite::SpritePriority::BEHIND_ALL,
                 flip: types::Flip::None,
             },
         }]),
@@ -117,7 +117,13 @@ fn baby_draw_is_available_without_parts_or_body() {
             },
         }),
     };
-    let draws = picture.late_draws(&art, drawn_room);
+    let draws = picture.late_draws(
+        RidleyPictureContent {
+            art: &art,
+            owners: content().ceres_colours.owners,
+        },
+        drawn_room,
+    );
     assert_eq!(draws.requests().len(), 1);
 }
 
@@ -243,15 +249,19 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
     use actors::bosses::ridley::picture::SideDraws;
     use render::budget::Placing;
 
+    let sets = test_owner_sets();
     let auxiliary = figure(15, 0);
     let door = figure(23, 0);
     let capped = turn_request(auxiliary, Placing::Capped);
     let attached = turn_request(door, Placing::Wrapping);
     let mut batch = super::NmiBatch::default();
     let other_only = SideDraws::new(Vec::from([capped.clone()]), None);
-    assert_eq!(super::write_all(&mut batch, &other_only), Ok(None));
+    assert_eq!(super::write_all(&mut batch, &sets, &other_only), Ok(None));
     let with_door = SideDraws::new(Vec::from([capped]), Some(attached));
-    assert_eq!(super::write_all(&mut batch, &with_door), Ok(Some(2..3)));
+    assert_eq!(
+        super::write_all(&mut batch, &sets, &with_door),
+        Ok(Some(2..3))
+    );
     assert_eq!(batch.sprites, render::budget::SlotsUsed(3));
     let [first, second, third, ..] = &batch.oam.low;
     assert_eq!([first.tile, second.tile, third.tile], [15, 15, 23]);
@@ -263,11 +273,71 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         ..batch
     };
     assert_eq!(
-        super::write_all(&mut past_end, &with_door),
+        super::write_all(&mut past_end, &sets, &with_door),
         Err(super::Fault::Sprites(
             crate::production::sprite_budget::Refusal::InvalidCursor
         )),
     );
     assert_eq!(past_end.oam, previous);
     assert_eq!(past_end.sprites, invalid);
+}
+
+fn test_owner_sets() -> render::OwnerSets {
+    render::OwnerSets {
+        beam: render::SpriteSet::FIRST,
+        suit: render::SpriteSet::FIRST,
+        flashing: render::SpriteSet::FIRST,
+        common: render::SpriteSet::FIRST,
+        actors_by_number: Vec::new(),
+    }
+}
+
+#[test]
+fn refused_ridley_owner_keeps_prepared_and_displayed_sprites() {
+    use actors::bosses::ridley::picture::SideDraws;
+    use render::budget::Placing;
+    use render::sprite::SpriteColours;
+
+    let owner = render::ColourOwner::Actor(render::ActorOwner(0));
+    let early = turn_request(figure(15, 0), Placing::Wrapping);
+    let late = render::sprite::SpriteDrawRequest {
+        colours: SpriteColours::Owner(owner),
+        ..turn_request(figure(23, 0), Placing::Wrapping)
+    };
+    let mut room_video = prepared_room();
+    let before = room_video.clone();
+    let result = super::State::prepare_ordinary_sprites(
+        &mut room_video,
+        None,
+        Some(super::OrdinaryActorDraws {
+            early: SideDraws::new(Vec::from([early]), None),
+            body: Vec::new(),
+            late: SideDraws::new(Vec::new(), Some(late)),
+        }),
+        super::OrdinarySpriteEncoding {
+            sink: RidleyBodySink::Encode,
+            sets: &test_owner_sets(),
+        },
+    );
+    assert_eq!(
+        result.err(),
+        Some(super::Fault::Sprites(
+            crate::production::sprite_budget::Refusal::NoOwnerSet(render::NoOwnerSet(owner)),
+        ))
+    );
+    assert_eq!(room_video, before);
+}
+
+fn prepared_room() -> RoomVideo {
+    let mut room_video = RoomVideo::default();
+    let prepared = turn_request(figure(7, 0), render::budget::Placing::Wrapping);
+    let _ = room_video
+        .prepare_ordinary_sprites(|batch| {
+            batch
+                .append_sprite_request(&test_owner_sets(), &prepared)
+                .map(|()| super::Spans::default())
+                .map_err(super::Fault::Sprites)
+        })
+        .unwrap();
+    room_video
 }

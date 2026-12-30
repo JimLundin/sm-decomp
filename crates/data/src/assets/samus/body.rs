@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use player::appearance::{
-    BodyHalf, BodyLook, BodyPiece, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame, Paces,
-    StandingLook, StandingPoseArt, StandingStepArt, Step, StepPicture, TilesId,
+    BodyHalf, BodyLook, Clip, ElevatorArt, Figure, FrameTiles, MountedFrame, Paces, StandingLook,
+    StandingPoseArt, StandingStepArt, Step, TilesId,
 };
 
 use super::super::InvalidContent;
@@ -43,21 +43,8 @@ impl Body {
             .clip
             .frame(step)
             .ok_or(InvalidContent::BodyFrame(look))?;
-        self.validate_drawing(frame, look)
-    }
-
-    fn validate_drawing(&self, frame: &MountedFrame, look: BodyLook) -> Result<(), InvalidContent> {
-        let invalid = InvalidContent::BodyFrame(look);
-        match frame
-            .picture
-            .as_ref()
-            .filter(|picture| !is_picture_drawable(picture))
-        {
-            Some(_) => Err(invalid),
-            None => Ok(()),
-        }?;
         if let Some(tiles) = frame.tiles {
-            self.validate_uploads(tiles, invalid)?;
+            self.validate_uploads(tiles, InvalidContent::BodyFrame(look))?;
         }
         Ok(())
     }
@@ -72,31 +59,6 @@ impl Body {
         }
         Ok(())
     }
-}
-
-fn is_picture_drawable(picture: &StepPicture) -> bool {
-    picture
-        .upper
-        .iter()
-        .chain(&picture.lower)
-        .flatten()
-        .all(is_piece_drawable)
-        && picture
-            .chest
-            .into_iter()
-            .all(|chest| is_style_drawable(chest.tile, chest.palette, chest.priority))
-}
-
-const fn is_piece_drawable(piece: &BodyPiece) -> bool {
-    let style = piece.style;
-    is_style_drawable(style.tile, style.palette, style.priority)
-}
-
-const fn is_style_drawable(tile: u16, palette: u8, priority: u8) -> bool {
-    use render::sprite::{SpriteColourRow, SpritePicture, SpritePriority};
-    SpritePicture::new(tile).is_some()
-        && SpriteColourRow::new(palette).is_some()
-        && SpritePriority::new(priority).is_some()
 }
 
 pub use player::appearance::FigureClip;
@@ -220,23 +182,15 @@ impl Standing {
     ) -> Result<(), InvalidContent> {
         match (clip.hold(look.step), painting) {
             (Some(_), Some(drawing)) => {
-                self.validate_half(look, &drawing.upper)?;
-                self.validate_half(look, &drawing.lower)
+                self.validate_half(&drawing.upper)?;
+                self.validate_half(&drawing.lower)
             }
             (None, None) => Ok(()),
             (Some(_), None) | (None, Some(_)) => Err(InvalidContent::StandingLook(look)),
         }
     }
 
-    fn validate_half(
-        &self,
-        look: StandingLook,
-        half: &BodyHalf<StandingStripId>,
-    ) -> Result<(), InvalidContent> {
-        match half.pieces.iter().find(|piece| !is_piece_drawable(piece)) {
-            Some(_) => Err(InvalidContent::StandingLook(look)),
-            None => Ok(()),
-        }?;
+    fn validate_half(&self, half: &BodyHalf<StandingStripId>) -> Result<(), InvalidContent> {
         for strip in std::iter::once(half.first_strip).chain(half.second_strip) {
             let _ = self
                 .uploads

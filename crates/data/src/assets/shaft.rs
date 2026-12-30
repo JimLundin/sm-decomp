@@ -1,8 +1,6 @@
 use super::art::{SheetLayout, TileFormat, TileSheet};
 use actors::shaft::look::{AlternatingLook, FigureId};
-use render::sprite::SpriteColourRow;
 
-pub const OVERLAY_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<7>();
 pub const ROTATION_SAMPLES: usize = 69;
 pub const OVERLAY_TILES: usize = 32;
 pub const EFFECT_CELLS: usize = 1056;

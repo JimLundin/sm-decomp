@@ -358,6 +358,7 @@ fn expected_draw(
     let x = motion.position.x.words().pixel;
     let y = motion.position.y.words().pixel;
     Some(SpriteDraw {
+        which,
         picture: content.picture,
         palette: content.palette,
         anchor: PixelPoint {

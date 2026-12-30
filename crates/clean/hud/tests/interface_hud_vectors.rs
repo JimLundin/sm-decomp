@@ -1524,7 +1524,10 @@ mod convert {
         };
         let laid = actual_picture.layout(pieces).map(|laid| Layout {
             figures: laid.figures.to_vec(),
-            colours: laid.colours.number(),
+            colours: crate::countdown_append::REFERENCE_SETS
+                .sprite(laid.colours)
+                .expect("countdown colours have a sprite set")
+                .get(),
             draw: laid.draw,
         });
         if laid.as_ref() != expected {

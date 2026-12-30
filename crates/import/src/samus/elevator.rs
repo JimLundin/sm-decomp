@@ -194,7 +194,7 @@ fn half_art(
         None => None,
     };
     Some(BodyHalf {
-        pieces: map.entries.iter().map(body_piece).collect(),
+        pieces: Option::from_iter(map.entries.iter().map(body_piece))?,
         first_strip,
         second_strip,
     })

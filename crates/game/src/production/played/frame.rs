@@ -321,7 +321,10 @@ impl OrdinaryReceivers<'_> {
         ridley::flyby_effects(
             &candidate.enemies,
             &mut candidate.movement,
-            self.content,
+            ridley::RoomColours {
+                content: self.content,
+                sets: self.state.passage.room.owner_sets(self.content)?,
+            },
             &mut candidate.palette,
         )
     }

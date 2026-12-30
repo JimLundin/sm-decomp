@@ -1,12 +1,15 @@
 use data::assets::countdown::Figures;
 use hud::CountdownPicture;
+use render::OwnerSets;
 use render::budget::{Rules, SlotsUsed};
+use render::sprite::SpriteFrameInputs;
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use super::Fault;
 use crate::exact::encode::sprites::{ClockSprite, clock};
 use crate::production::hud::countdown_art;
+use crate::production::sprite_budget::Refusal;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
@@ -18,10 +21,23 @@ impl ClockPicture {
     pub(super) fn draw(
         figures: &Figures,
         picture: CountdownPicture,
+        sets: &OwnerSets,
     ) -> Result<Option<Vec<ClockSprite>>, Fault> {
         let contribution = picture
-            .sprite_contribution(|| countdown_art(figures), Rules::REFERENCE, SlotsUsed::NONE)
-            .map_err(|_| Fault::Hud)?;
+            .sprite_contribution(
+                || countdown_art(figures),
+                SpriteFrameInputs {
+                    rules: Rules::REFERENCE,
+                    sets,
+                },
+                SlotsUsed::NONE,
+            )
+            .map_err(|why| {
+                why.missing_owner()
+                    .map(Refusal::NoOwnerSet)
+                    .map(Fault::Sprites)
+                    .unwrap_or(Fault::Hud)
+            })?;
         clock(contribution).map_err(|_| Fault::Hud)
     }
 
@@ -40,7 +56,7 @@ impl ClockPicture {
 
     #[cfg(test)]
     fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Result<(), Fault> {
-        let drawn = Self::draw(figures, picture)?;
+        let drawn = Self::draw(figures, picture, &data::assets::actors::BASE_COLOURS)?;
         self.install(drawn, PassagePublication::Held);
         Ok(())
     }

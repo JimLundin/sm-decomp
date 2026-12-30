@@ -12,8 +12,8 @@ use crate::production::systems::shaft_picture::{
 };
 use actors::shaft::{ActorPictures, ShaftDrawViews, ShownOverlay, VentDrawing, VentPicture};
 use actors::vent::figures::VentDrawStyle;
-use data::assets::actors::SpriteRow;
-use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteRank};
+use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteRank};
+use render::{ColourOwner, OwnerSets};
 
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
@@ -29,15 +29,14 @@ pub(in crate::production::played) struct ShaftWork<'a> {
     pub(in crate::production::played) sink: ShaftPictureSink,
     pub(in crate::production::played) enemies: &'a mut Enemies,
     pub(in crate::production::played) content: &'a Content,
+    pub(in crate::production::played) sets: &'a OwnerSets,
 }
 
 const fn vent_style(depth: SpriteActorDepth) -> VentDrawStyle {
-    const COMMON: SpriteColourRow =
-        SpriteColourRow::new(SpriteRow::COMMON.get()).expect("common sprite row");
     VentDrawStyle {
         depth,
         rank: SpriteRank::of::<0>(),
-        colour_row: COMMON,
+        owner: ColourOwner::Common,
         art_base: SpriteArtBase::ZERO,
         placing: render::budget::Placing::Wrapping,
         clip: SpriteClip::Sinks,
@@ -74,9 +73,9 @@ fn shaft_dust(
         .unwrap_or(player::appearance::DustPlacement::None))
 }
 
-struct SampledPicture {
-    platform: Option<AlternatingLook>,
-    draws: Vec<ShaftDraw>,
+pub(in crate::production::played) struct SampledPicture {
+    pub(in crate::production::played) platform: Option<AlternatingLook>,
+    pub(in crate::production::played) draws: Vec<ShaftDraw>,
 }
 
 impl OrdinaryReceivers<'_> {
@@ -124,43 +123,47 @@ impl State {
 
     pub(in crate::production::played) fn assemble_play_picture(
         &self,
-        SpriteWork {
-            room_video,
-            sinks,
-            enemies,
-            content,
-        }: SpriteWork<'_>,
+        mut work: SpriteWork<'_>,
         hud: &hud::HudState,
         frame: PictureFrame<'_>,
     ) -> Result<Spans, Fault> {
-        Self::queue_ridley_ribs(room_video, enemies, content)?;
+        Self::queue_ridley_ribs(work.room_video, work.enemies, work.content)?;
         let refresh = frame.refresh;
-        let ordinary = if enemies.shaft.is_some() {
-            let work = ShaftWork {
-                room_video,
-                sink: sinks.shaft,
-                enemies,
-                content,
+        let ordinary = self.prepare_play_sprites(&mut work, frame)?;
+        work.sinks
+            .display
+            .receive((), || work.room_video.prepare_play_hud(hud))?;
+        work.enemies.shake_ridley(refresh);
+        Ok(ordinary)
+    }
+
+    fn prepare_play_sprites(
+        &self,
+        work: &mut SpriteWork<'_>,
+        frame: PictureFrame<'_>,
+    ) -> Result<Spans, Fault> {
+        if work.enemies.shaft.is_some() {
+            let shaft = ShaftWork {
+                room_video: work.room_video,
+                sink: work.sinks.shaft,
+                enemies: work.enemies,
+                content: work.content,
+                sets: self.passage.room.owner_sets(work.content)?,
             };
-            self.prepare_shaft_picture(work, frame)?;
-            Spans::default()
+            self.prepare_shaft_picture(shaft, frame)?;
+            Ok(Spans::default())
         } else {
             self.write_ordinary_sprites(
                 SpriteWork {
-                    room_video,
-                    sinks,
-                    enemies,
-                    content,
+                    room_video: work.room_video,
+                    sinks: work.sinks,
+                    enemies: work.enemies,
+                    content: work.content,
                 },
                 frame.body.pictures.ordinary.as_deref(),
                 frame.view,
-            )?
-        };
-        sinks
-            .display
-            .receive((), || room_video.prepare_play_hud(hud))?;
-        enemies.shake_ridley(refresh);
-        Ok(ordinary)
+            )
+        }
     }
 
     pub(in crate::production::played) fn prepare_passage_shaft(
@@ -233,7 +236,7 @@ impl State {
         };
         let room_video = work.room_video;
         work.sink
-            .write(|| room_video.prepare_shaft_picture(sampled.platform, sampled.draws, content))
+            .write(|| room_video.prepare_shaft_picture(sampled, content, work.sets))
     }
 
     fn shaft_actor_pictures(

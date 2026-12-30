@@ -86,7 +86,9 @@ fn station_report(
     state: &mut scenes::flight::State,
     video: &mut game::state::video::Video,
 ) -> Option<scenes::flight::FlightReport> {
-    let report = flight_scene.step(state, &crate::replay::music_request::READY_IN_SILENCE);
+    let report = flight_scene
+        .step(state, &crate::replay::music_request::READY_IN_SILENCE)
+        .unwrap();
     game::production::played::flight::publish(video, &report).unwrap();
     if report.view == scenes::flight::FlightView::StationTiles {
         Some(report)

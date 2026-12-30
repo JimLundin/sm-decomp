@@ -355,8 +355,8 @@ name = "played-door-goal-owner"
 rule = "boss-ceres-ridley/TheDoorsColours"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "doors: actor_number(SpriteRow::CERES_DOORS),"
-after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
+before = "owners: CERES_OWNERS,"
+after = "owners: actors::colour::PaletteOwners { doors: CERES_OWNERS.his_door, ..CERES_OWNERS },"
 case = "chain-any-0003-DFD7/0-354"
 
 [[fault]]
@@ -372,32 +372,32 @@ case = "chain-any-0003-DFD7/0-354"
 name = "played-contents-flash-is-common"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "flashing: set(SpriteRow::FLASH)?,"
-after = "flashing: set(SpriteRow::COMMON)?,"
+before = "owner_sets: colours.owner_sets,"
+after = "owner_sets: render::OwnerSets { flashing: colours.owner_sets.common, ..colours.owner_sets },"
 case = "chain-any-0003-DFD7/0-1581"
 
 [[fault]]
 name = "played-contents-common-is-flash"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "common: set(SpriteRow::COMMON)?,"
-after = "common: set(SpriteRow::FLASH)?,"
+before = "owner_sets: colours.owner_sets,"
+after = "owner_sets: render::OwnerSets { common: colours.owner_sets.flashing, ..colours.owner_sets },"
 case = "chain-any-0003-DFD7/0-1581"
 
 [[fault]]
 name = "played-contents-beam-not-shown"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "beam: set(SpriteRow::BEAM)?,"
-after = "beam: set(SpriteRow::SUIT)?,"
+before = "owner_sets: colours.owner_sets,"
+after = "owner_sets: render::OwnerSets { beam: colours.owner_sets.suit, ..colours.owner_sets },"
 case = "chain-any-0003-DFD7/0-306"
 
 [[fault]]
 name = "played-contents-species-wrong-row"
 responsibility = "played"
 file = "crates/game/src/content/loader.rs"
-before = "owner: actor_owner(row),"
-after = "owner: actor_owner(SpriteRow::COMMON),"
+before = "species: colours.species,"
+after = "species: colours.species.into_iter().map(|row| rooms::loader::SpeciesRow { owner: render::ColourOwner::Common, ..row }).collect(),"
 case = "chain-any-0003-DFD7/0-2516"
 
 [[fault]]
@@ -531,8 +531,10 @@ case = "chain-any-0003-DFD7/0-344"
 name = "played-room-entered-keeps-the-last"
 responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
-before = "self.room = loaded.room;"
-after = "self.room = Room { id: self.room.id, ..loaded.room };"
+before = "room_loading::items_dark(world, self.room.id)"
+after = '''room_loading::items_dark(world, self.room.entered_through
+                    .and_then(|entry| world.rooms().find(|room| room.doors.iter().any(|door| door.exit == data::assets::world::Door::To(entry))))
+                    .map_or(self.room.id, |previous| previous.id))'''
 case = "chain-any-0003-DFD7/0-2541"
 
 [[fault]]
@@ -858,8 +860,8 @@ name = "played-flight-music-reversed"
 rule = "screens-flight/FlightIsMadeReady"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, flight_music(work)?);"
-after = "let mut finished = scene.step(&mut state, flight_music(work)?); finished.music.reverse();"
+before = "let finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?;"
+after = "let mut finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?; finished.music.reverse();"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -876,14 +878,14 @@ name = "played-flight-vortex-first-show-held"
 rule = "screens-flight/VortexAlternates"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, flight_music(work)?);"
+before = "let finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?;"
 after = '''let mut delayed = scene.clone();
             if let Some(types::program::Step::Show { hold, .. }) = delayed.scene.vortex.0.first_mut() {
                 if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
                     *hold = longer;
                 }
             }
-            let finished = delayed.step(&mut state, flight_music(work)?);'''
+            let finished = delayed.step(&mut state, music).map_err(Fault::NoOwnerSet)?;'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -1872,8 +1874,8 @@ name = "discovery-shell-drawn-behind-samus"
 rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = ".map(|group| group.draw(room))"
-after = ".rev().map(|group| group.draw(room))"
+before = ".map(|group| group.draw(room, &mut colours))"
+after = ".rev().map(|group| group.draw(room, &mut colours))"
 case = "discovery/egg-to-page-three"
 
 [[fault]]
@@ -2689,10 +2691,10 @@ case = "any-fly-to-ceres/0-802"
 name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, flight_music(work)?);"
+before = "let finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?;"
 after = '''let mut reduced = scene.clone();
             reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
-            let finished = reduced.step(&mut state, flight_music(work)?);'''
+            let finished = reduced.step(&mut state, music).map_err(Fault::NoOwnerSet)?;'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -2921,8 +2923,8 @@ case = "ridley/ordinary-picture"
 name = "ceres-countdown-skips-first-sprite-slot"
 responsibility = "ceres"
 file = "crates/game/src/production/played/clock_picture.rs"
-before = '''Rules::REFERENCE, SlotsUsed::NONE'''
-after = '''Rules::REFERENCE, SlotsUsed(1)'''
+before = "SlotsUsed::NONE,"
+after = "SlotsUsed(1),"
 case = "ridley/alternate-warning"
 
 [[fault]]
@@ -2948,8 +2950,8 @@ name = "shaft-overlay-keeps-art-colour-row"
 rule = "enemy-interactions/ShaftActorDraw"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/systems/shaft_picture.rs"
-before = "colours: SpriteColours::Replaced(OVERLAY_COLOUR_ROW),"
-after = "colours: { let _ = OVERLAY_COLOUR_ROW; SpriteColours::Own },"
+before = "colours: SpriteColours::Owner(owners.of(actors::population::stage::DoorOwner::Doors)),"
+after = "colours: { let _ = owners; SpriteColours::Own },"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
@@ -2958,10 +2960,10 @@ rule = "screens-zebes/PlanetAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = """    batch
-        .append_sprite_request(&request)
+        .append_sprite_request(sets, &request)
         .map_err(Fault::Sprites)
 }"""
-after = """    let _ = (batch, request);
+after = """    let _ = (batch, sets, request);
     Ok(())
 }"""
 case = "chain-any-0011-DF45/1004-2123"

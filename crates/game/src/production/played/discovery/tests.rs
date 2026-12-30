@@ -465,10 +465,10 @@ const ONE_PIECE_ADMITTED: render::sprite::SpriteRequestOutcome =
     };
 
 fn one_piece_figure(picture: u16) -> render::sprite::SpriteFigure {
+    use render::SpriteSet;
     use render::piece::PieceOffset;
     use render::sprite::{
-        SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
-        SpriteSize,
+        SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
     };
     SpriteFigure::new(
         Vec::from([SpritePiece {
@@ -476,7 +476,7 @@ fn one_piece_figure(picture: u16) -> render::sprite::SpriteFigure {
             look: SpriteLook {
                 size: SpriteSize::Small,
                 picture: SpritePicture::new(picture).unwrap(),
-                colour_row: SpriteColourRow::FIRST,
+                colour_row: SpriteSet::FIRST,
                 priority: SpritePriority::BEHIND_ALL,
                 flip: types::Flip::None,
             },
@@ -488,23 +488,29 @@ fn one_piece_figure(picture: u16) -> render::sprite::SpriteFigure {
 
 fn render_at(
     y: i16,
-    encounter: &render::sprite::SpriteFigure,
-    caret: &render::sprite::SpriteFigure,
-    row: render::sprite::SpriteColourRow,
-) -> render::sprite::SpriteFrame {
+    [encounter, caret]: [&render::sprite::SpriteFigure; 2],
+    row: render::SpriteSet,
+    room_owner: Option<render::ActorOwner>,
+) -> Option<render::sprite::SpriteFrame> {
     use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
     use core::num::Wrapping;
     use scenes::intro::{PictureName, ShownPicture};
+    let group = DrawGroup::Encounter(Vec::from([SceneFigure {
+        figure: encounter.clone(),
+        place: Pair { x: 25, y },
+        owner: scenes::discovery::Figure::Shell.colour_owner().unwrap(),
+        row,
+    }]));
+    let room = room_request(room_owner);
+    let groups = core::iter::once(group)
+        .chain(room_owner.map(|_| DrawGroup::Room))
+        .collect();
     let publication = Publication {
         room: actors::clock::Participation::Skipped,
         sounds: Vec::new(),
         reply: DiscoveryReply::Playing,
         picture: Some(ScenePicture {
-            groups: Vec::from([DrawGroup::Encounter(Vec::from([SceneFigure {
-                figure: encounter.clone(),
-                place: Pair { x: 25, y },
-                row,
-            }]))]),
+            groups,
             scroll: Pair { x: 11, y: 7 },
         }),
         caret: Some(ShownPicture {
@@ -515,18 +521,44 @@ fn render_at(
             },
         }),
     };
-    publication.sprites(&[], Some(caret)).unwrap()
+    publication.sprites(&room_owners(), room.as_slice(), Some(caret))
+}
+
+fn room_request(actor: Option<render::ActorOwner>) -> Option<render::sprite::SpriteDrawRequest> {
+    use render::budget::Placing;
+    use render::sprite::{SpriteColours, SpriteDrawRequest, SpriteLayer};
+
+    actor.map(|owner| SpriteDrawRequest {
+        colours: SpriteColours::Owner(render::ColourOwner::Actor(owner)),
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::Samus,
+            one_piece_figure(99),
+            Pair { x: 0, y: 0 },
+            Placing::Lone,
+        )
+    })
+}
+
+fn room_owners() -> render::OwnerSets {
+    render::OwnerSets {
+        beam: render::SpriteSet::FIRST,
+        suit: render::SpriteSet::FIRST,
+        flashing: render::SpriteSet::FIRST,
+        common: render::SpriteSet::FIRST,
+        actors_by_number: Vec::from([Some(render::ActorSet::Sprite(render::SpriteSet::of::<2>()))]),
+    }
 }
 
 #[test]
 fn discovery_window_applies_to_encounter_and_caret() {
     use data::assets::intro::CARET_COLOUR_ROW;
-    use render::sprite::{SpriteColourRow, SpriteRequestOutcome};
+    use render::SpriteSet;
+    use render::sprite::SpriteRequestOutcome;
 
     let encounter = one_piece_figure(71);
     let caret = one_piece_figure(83);
-    let encounter_row = SpriteColourRow::of::<6>();
-    let admitted = render_at(382, &encounter, &caret, encounter_row);
+    let encounter_row = SpriteSet::of::<5>();
+    let admitted = render_at(382, [&encounter, &caret], encounter_row, None).unwrap();
 
     assert_eq!(admitted.outcomes, [ONE_PIECE_ADMITTED; 2]);
     let [caret_write, encounter_write] = admitted
@@ -537,7 +569,7 @@ fn discovery_window_applies_to_encounter_and_caret() {
     assert_eq!(encounter_write.look.colour_row, encounter_row);
     assert_eq!(caret_write.look.picture.get(), 83);
     assert_eq!(caret_write.look.colour_row, CARET_COLOUR_ROW);
-    let rejected = render_at(383, &encounter, &caret, encounter_row);
+    let rejected = render_at(383, [&encounter, &caret], encounter_row, None).unwrap();
     assert_eq!(
         rejected.outcomes,
         [
@@ -546,4 +578,23 @@ fn discovery_window_applies_to_encounter_and_caret() {
         ]
     );
     assert_eq!(rejected.writes, []);
+}
+
+#[test]
+fn discovery_keeps_room_owners_distinct_from_scene_owners() {
+    use render::{ActorOwner, SpriteSet};
+
+    let encounter = one_piece_figure(71);
+    let caret = one_piece_figure(83);
+    let row = SpriteSet::of::<5>();
+    let admitted = render_at(382, [&encounter, &caret], row, Some(ActorOwner(0))).unwrap();
+    assert_eq!(admitted.outcomes, [ONE_PIECE_ADMITTED; 3]);
+    assert_eq!(
+        admitted.writes.get(2).unwrap().look.colour_row,
+        SpriteSet::of::<2>()
+    );
+    assert_eq!(
+        render_at(382, [&encounter, &caret], row, Some(ActorOwner(1))),
+        None
+    );
 }

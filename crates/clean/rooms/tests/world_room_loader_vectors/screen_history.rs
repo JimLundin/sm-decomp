@@ -216,6 +216,7 @@ fn history_plan(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> Ver
             .into_iter()
             .map(ScrollPlacement::placement)
             .collect(),
+        owner_sets: owner_sets(),
         species: Vec::new(),
         population: Vec::new(),
         ..calm(CellPictures::CalmCells)
@@ -330,7 +331,6 @@ impl Continuation {
         let turn = LoadTurn {
             load,
             content: &plan,
-            owner_sets: &owner_sets(),
             run: &run,
         };
         let ResolvedRoom { parts, placed: () } = turn

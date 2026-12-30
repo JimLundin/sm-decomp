@@ -28,8 +28,8 @@ mod update;
 pub use admission::ClipRefusal;
 pub use ahead::{Ahead, SpinTurn};
 pub use art::{
-    ArtDisplacement, BodyObject, BodyPiece, ChestPiece, FrameTiles, MountedFrame, ObjectSize,
-    ObjectStyle, StepPicture, TilesId,
+    ArtDisplacement, BodyObject, BodyPiece, ChestPiece, FrameTiles, MountedFrame, StepPicture,
+    TilesId,
 };
 pub use body::{BodyDraw, BodyDrawing, BodyLook, MissingLook, RotatingView, ScreenPiece};
 pub use cannon::CannonDelay;

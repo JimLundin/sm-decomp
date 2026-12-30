@@ -1,8 +1,9 @@
 use enum_map::EnumMap;
+use render::ColourOwner;
 use render::budget::Placing;
 use render::sprite::{
-    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
-    SpriteFigure, SpriteLayer, SpriteRank,
+    SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFigure,
+    SpriteLayer, SpriteRank,
 };
 use types::Pair;
 
@@ -32,7 +33,7 @@ impl VentFigures {
 pub struct VentDrawStyle {
     pub depth: SpriteActorDepth,
     pub rank: SpriteRank,
-    pub colour_row: SpriteColourRow,
+    pub owner: ColourOwner,
     pub art_base: SpriteArtBase,
     pub placing: Placing,
     pub clip: SpriteClip,
@@ -45,7 +46,7 @@ impl VentDrawStyle {
             rank: self.rank,
             figure,
             place,
-            colours: SpriteColours::Joined(self.colour_row),
+            colours: SpriteColours::JoinedOwner(self.owner),
             art_base: self.art_base,
             placing: self.placing,
             clip: self.clip,

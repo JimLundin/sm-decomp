@@ -1,11 +1,12 @@
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
-use actors::bosses::ridley::picture::BodyView;
+use actors::bosses::ridley::picture::{BodyView, RidleyPictureContent};
 use core::ops::Range;
 use effects::quake::QuakeDuration;
 
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn, SideDraws};
 use actors::population::roster::{RoomActor, StationActors};
+use render::OwnerSets;
 use render::sprite::{SpriteDrawRequest, SpriteRequestIndex};
 use types::{Pair, Parts, Position, Px};
 
@@ -26,11 +27,15 @@ fn pixels(view: Position) -> Pair<Px> {
     }
 }
 
-fn write_all(batch: &mut NmiBatch, draws: &SideDraws) -> Result<Option<Range<usize>>, Fault> {
+fn write_all(
+    batch: &mut NmiBatch,
+    sets: &OwnerSets,
+    draws: &SideDraws,
+) -> Result<Option<Range<usize>>, Fault> {
     let written = draws
         .requests()
         .iter()
-        .map(|draw| appended(batch, draw))
+        .map(|draw| appended(batch, sets, draw))
         .collect::<Result<Vec<Range<usize>>, Fault>>()?;
     Ok(written
         .into_iter()
@@ -39,9 +44,15 @@ fn write_all(batch: &mut NmiBatch, draws: &SideDraws) -> Result<Option<Range<usi
         .map(|(_, slots)| slots))
 }
 
-fn appended(batch: &mut NmiBatch, draw: &SpriteDrawRequest) -> Result<Range<usize>, Fault> {
+fn appended(
+    batch: &mut NmiBatch,
+    sets: &OwnerSets,
+    draw: &SpriteDrawRequest,
+) -> Result<Range<usize>, Fault> {
     let start = batch.sprites;
-    batch.append_sprite_request(draw).map_err(Fault::Sprites)?;
+    batch
+        .append_sprite_request(sets, draw)
+        .map_err(Fault::Sprites)?;
     Ok(batch.sprite_slots_from(start))
 }
 
@@ -56,6 +67,11 @@ struct OrdinaryActorDraws {
     early: SideDraws,
     body: Vec<SpriteDrawRequest>,
     late: SideDraws,
+}
+
+struct OrdinarySpriteEncoding<'a> {
+    sink: super::RidleyBodySink,
+    sets: &'a OwnerSets,
 }
 
 fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDrawn {
@@ -92,6 +108,28 @@ impl SpriteWork<'_> {
     }
 }
 
+fn his_picture(
+    run: &actors::bosses::ridley::RidleyRun,
+    content: &actors::bosses::ridley::waking::RidleyContent,
+) -> HisPicture {
+    let drawing = run.ridley.drawing(content);
+    HisPicture {
+        parts: run.parts,
+        order: run.ridley.picture_order(),
+        body: drawing.ridley,
+        baby: drawing.baby,
+    }
+}
+
+fn append_body(
+    batch: &mut NmiBatch,
+    figure: &[player::appearance::BodyDraw],
+) -> Result<Range<usize>, Fault> {
+    let start = batch.sprites;
+    batch.append_body(figure).map_err(Fault::Sprites)?;
+    Ok(batch.sprite_slots_from(start))
+}
+
 impl State {
     fn early_room(&self, content: &Content) -> RoomAsDrawn {
         let QuakeDuration(early_shaking) = self.quake.remaining();
@@ -111,14 +149,12 @@ impl State {
         let Some((art, run)) = content.ridley_picture.as_ref().zip(enemies.ridley.as_ref()) else {
             return Ok(None);
         };
-        let late = late_room(enemies, view, content);
-        let drawing = run.ridley.drawing(&content.ridley);
-        let picture = HisPicture {
-            parts: run.parts,
-            order: run.ridley.picture_order(),
-            body: drawing.ridley,
-            baby: drawing.baby,
+        let drawing_content = RidleyPictureContent {
+            art,
+            owners: content.ceres_colours.owners,
         };
+        let late = late_room(enemies, view, content);
+        let picture = his_picture(run, &content.ridley);
         let early = self.early_room(content);
         let clock = &mut enemies
             .actors
@@ -127,10 +163,10 @@ impl State {
             .ok_or(Fault::Actor(ActorFault::STATION_STATE))?
             .clock;
         Ok(Some(OrdinaryActorDraws {
-            early: picture.early_draws(art, early),
+            early: picture.early_draws(drawing_content, early),
             body: picture
                 .clocked_body_draw(
-                    art,
+                    drawing_content,
                     BodyView {
                         view: late.view,
                         depth: content.depths.ridley,
@@ -139,7 +175,7 @@ impl State {
                 )
                 .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?
                 .requests,
-            late: picture.late_draws(art, late),
+            late: picture.late_draws(drawing_content, late),
         }))
     }
 
@@ -156,33 +192,46 @@ impl State {
     ) -> Result<Spans, Fault> {
         let sampled = self.ordinary_actor_draws(view, enemies, content)?;
         sinks.display.receive(Spans::default(), || {
-            Self::encode_ordinary_sprites(room_video, samus, sampled, sinks.ridley_body)
+            Self::prepare_ordinary_sprites(
+                room_video,
+                samus,
+                sampled,
+                OrdinarySpriteEncoding {
+                    sink: sinks.ridley_body,
+                    sets: self.passage.room.owner_sets(content)?,
+                },
+            )
+        })
+    }
+
+    fn prepare_ordinary_sprites(
+        room_video: &mut RoomVideo,
+        samus: Option<&[player::appearance::BodyDraw]>,
+        sampled: Option<OrdinaryActorDraws>,
+        encoding: OrdinarySpriteEncoding<'_>,
+    ) -> Result<Spans, Fault> {
+        if sampled.is_none() && samus.is_none() {
+            return Ok(Spans::default());
+        }
+        room_video.prepare_ordinary_sprites(|batch| {
+            Self::encode_ordinary_sprites(batch, samus, sampled.unwrap_or_default(), encoding)
         })
     }
 
     fn encode_ordinary_sprites(
-        room_video: &mut RoomVideo,
+        batch: &mut NmiBatch,
         samus: Option<&[player::appearance::BodyDraw]>,
-        sampled: Option<OrdinaryActorDraws>,
-        sink: super::RidleyBodySink,
+        OrdinaryActorDraws { early, body, late }: OrdinaryActorDraws,
+        OrdinarySpriteEncoding { sink, sets }: OrdinarySpriteEncoding<'_>,
     ) -> Result<Spans, Fault> {
-        if sampled.is_none() && samus.is_none() {
-            Ok(Spans::default())
-        } else {
-            let OrdinaryActorDraws { early, body, late } = sampled.unwrap_or_default();
-            room_video.begin_ordinary_sprites();
-            let early_door = write_all(&mut room_video.video.batch, &early)?;
-            let visible = samus
-                .map(|figure| room_video.append_ordinary_body(figure))
-                .transpose()?;
-            let batch = &mut room_video.video.batch;
-            sink.write(batch, &body).map_err(Fault::Sprites)?;
-            let late_door = write_all(batch, &late)?;
-            Ok(Spans {
-                samus: visible,
-                door: late_door.or(early_door),
-            })
-        }
+        let early_door = write_all(batch, sets, &early)?;
+        let visible = samus.map(|figure| append_body(batch, figure)).transpose()?;
+        sink.write(batch, sets, &body).map_err(Fault::Sprites)?;
+        let late_door = write_all(batch, sets, &late)?;
+        Ok(Spans {
+            samus: visible,
+            door: late_door.or(early_door),
+        })
     }
 }
 

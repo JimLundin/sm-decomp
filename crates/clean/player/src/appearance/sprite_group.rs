@@ -1,12 +1,8 @@
 use render::budget::Placing;
 use render::piece::PieceOffset;
-use render::sprite::{
-    SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpriteLook, SpritePicture,
-    SpritePiece, SpritePriority, SpriteSize,
-};
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePiece};
 use types::Pair;
 
-use crate::appearance::art::ObjectSize;
 use crate::appearance::body::{BodyDraw, ScreenPiece};
 
 const PLANE_ORIGIN: Pair<i16> = Pair { x: 0, y: 0 };
@@ -40,23 +36,9 @@ impl BodyDraw {
     }
 }
 
-fn sprite_piece(piece: &ScreenPiece) -> SpritePiece {
-    let style = piece.style;
+const fn sprite_piece(piece: &ScreenPiece) -> SpritePiece {
     SpritePiece {
         offset: PieceOffset::from_plane(piece.position.x, piece.position.y),
-        look: SpriteLook {
-            size: sprite_size(style.size),
-            picture: SpritePicture::from_wrapped(style.tile),
-            colour_row: SpriteColourRow::from_wrapped(u16::from(style.palette)),
-            priority: SpritePriority::from_wrapped(u16::from(style.priority)),
-            flip: style.flip,
-        },
-    }
-}
-
-const fn sprite_size(size: ObjectSize) -> SpriteSize {
-    match size {
-        ObjectSize::Small => SpriteSize::Small,
-        ObjectSize::Large => SpriteSize::Large,
+        look: piece.style,
     }
 }

@@ -6,9 +6,10 @@ use hud::{
 use render::budget::{Pieces, Placement, Rules, SlotsUsed};
 use render::piece::PieceOffset;
 use render::sprite::{
-    PlanePosition, SpriteColourRow, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
+    PlanePosition, SpriteFigure, SpriteFrameInputs, SpriteLook, SpritePicture, SpritePiece,
     SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
+use render::{OwnerSets, SpriteSet};
 use serde::Deserialize;
 use vector_file::NonEmpty;
 
@@ -94,7 +95,7 @@ struct CutIn {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputPieceIn {
-    colour: SpriteColourRow,
+    colour: SpriteSet,
     size: SpriteSize,
     flip: Flip,
 }
@@ -105,7 +106,7 @@ struct OutputPieceIn {
     column: u16,
     row: u8,
     picture: SpritePicture,
-    colour: SpriteColourRow,
+    colour: SpriteSet,
     priority: SpritePriority,
     size: SpriteSize,
     flip: Flip,
@@ -138,7 +139,7 @@ struct Column {
 struct Write {
     slot: u16,
     column: u16,
-    colour: SpriteColourRow,
+    colour: SpriteSet,
 }
 
 fn identity(figure: Figure) -> SpritePicture {
@@ -155,7 +156,7 @@ fn plain_piece(picture: SpritePicture) -> SpritePiece {
         look: SpriteLook {
             size: SpriteSize::Small,
             picture,
-            colour_row: SpriteColourRow::new(INVENTED_OWN_ROW).unwrap(),
+            colour_row: SpriteSet::new(INVENTED_OWN_ROW).unwrap(),
             priority: SpritePriority::BEHIND_ALL,
             flip: Flip::None,
         },
@@ -273,9 +274,59 @@ struct Run {
     art: ArtRead,
 }
 
+pub(crate) const REFERENCE_SETS: OwnerSets = OwnerSets {
+    beam: SpriteSet::FIRST,
+    suit: SpriteSet::FIRST,
+    flashing: SpriteSet::FIRST,
+    common: SpriteSet::of::<5>(),
+    actors_by_number: Vec::new(),
+};
+
+#[test]
+fn every_countdown_piece_follows_the_common_set_assignment() {
+    let art = Content::OnePieceEach.resolve().unwrap();
+    let [x, y] = MIDDLE;
+    let picture = CountdownPicture::Shown {
+        place: PicturePlace::new(Pair { x, y }).unwrap(),
+        time: TimeLeft::new(0, 0, 0).unwrap(),
+    };
+    for common in [SpriteSet::of::<5>(), SpriteSet::of::<3>()] {
+        let sets = OwnerSets {
+            common,
+            ..REFERENCE_SETS
+        };
+        let contribution = picture
+            .sprite_contribution(
+                || Ok::<_, ContentOverflow>(&art),
+                SpriteFrameInputs {
+                    rules: RULES,
+                    sets: &sets,
+                },
+                SlotsUsed::NONE,
+            )
+            .unwrap();
+        let colours: Vec<SpriteSet> = match contribution {
+            CountdownContribution::Placed(placed) => placed
+                .writes
+                .iter()
+                .map(|piece| piece.look.colour_row)
+                .collect(),
+            CountdownContribution::Kept | CountdownContribution::Absent => Vec::new(),
+        };
+        assert_eq!(colours, [common; hud::FIGURES]);
+    }
+}
+
 fn run(picture: CountdownPicture, content: &Content, from: SlotsUsed) -> Run {
     let mut art = ArtRead::Unread;
-    let answer = picture.sprite_contribution(|| art.read(content), RULES, from);
+    let answer = picture.sprite_contribution(
+        || art.read(content),
+        SpriteFrameInputs {
+            rules: RULES,
+            sets: &REFERENCE_SETS,
+        },
+        from,
+    );
     Run { answer, art }
 }
 

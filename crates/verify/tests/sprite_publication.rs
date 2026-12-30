@@ -3,13 +3,15 @@
 use std::collections::BTreeMap;
 use std::ops::BitOrAssign;
 
+use data::assets::actors::BASE_COLOURS;
 use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
 use game::exact::sprites::Unencodable;
 use game::production::sprite_budget::Refusal;
 use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, Video};
 use render::budget::{Placing, Rules, SlotsUsed, TableSize};
 use render::sprite::{
-    self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameOrder, SpriteLayer, SpritePiece,
+    self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameInputs, SpriteFrameOrder,
+    SpriteLayer, SpritePiece,
 };
 use serde::Deserialize;
 use types::Pair;
@@ -219,8 +221,16 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[usize]) -> Result<()
     for (index, group) in groups.iter().enumerate() {
         let figures = append_figures(group);
         let requests = Vec::from_iter(figures.iter().map(|row| row.request(layer)));
-        let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
-            .map_err(|_| Refusal::PastTheReach)?;
+        let placed = sprite::contribution(
+            SpriteFrameInputs {
+                rules: Rules::REFERENCE,
+                sets: &BASE_COLOURS,
+            },
+            &order,
+            batch.sprites,
+            &requests,
+        )
+        .map_err(|_| Refusal::PastTheReach)?;
         let reset = match resets.get(index) {
             Some(&i) => i..i.strict_add(1),
             None => 0..0,
@@ -284,7 +294,9 @@ impl Frame {
             None => TableSize::REFERENCE.slots(),
         };
         let slots = TableSize::new(count).unwrap();
-        batch.write_sprite_frame(&sprite::frame(Rules { slots }, &self.order, &requests))
+        let frame = sprite::frame(Rules { slots }, &BASE_COLOURS, &self.order, &requests)
+            .map_err(Refusal::NoOwnerSet)?;
+        batch.write_sprite_frame(&frame)
     }
 }
 

@@ -3594,15 +3594,15 @@ numbered as the tip's look.
 - params: none.
 - switch: Fixed.
 - With `Normal` for his parts (`FightParts`) → the tail, wings and body use
-  `render::sprite::SpriteColours::Replaced(7)`, the row shared with `Doors`
+  Ridley's owner, assigned row 7 in Ceres, shared with `Doors`
   (`TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight, RP-figure-colours].
-- `Hurt` → those requests use `Replaced(0)`, including for adjusted figures
+- `Hurt` → those requests use `Owner(Flashing)`, row 0 in Ceres, including for adjusted figures
   authored with a nonzero row [RP-hurt, RP-figure-colours].
-- No parts this run (no `FightParts`) → the body uses `Replaced(7)`
+- No parts this run (no `FightParts`) → the body uses Ridley's owner
   [RP-order-early, RP-recorded-waiting, RP-figure-colours].
 - The baby uses `Own`, so each piece keeps its authored row
   [RP-order-early, RP-order-late, RP-hurt, RP-figure-colours].
-- The door drawn with him uses `Replaced(2)`, the row for `HisDoor`
+- The door drawn with him uses the `HisDoor` owner, row 2 in Ceres
   (`TheDoorsColours`) [RP-door-still, RP-recorded-door-shift-1, RP-figure-colours].
 - checked: oracle (the part colours, as `FightParts`; the body's palette taken from them agrees
   with the room's own choice when it draws him on all 1,113 cuts of his fight in

@@ -1,10 +1,11 @@
 use super::{Fault, FlightWork, Journey, Stage, State};
 use crate::production::flight_admission::Cut;
 use flow::modes::{MusicLoadTiming, OpeningMusicState};
+use render::SpriteSet;
 use render::budget;
 use render::light::ScreenLight;
 use render::plane::{PlaneAngle, PlaneZoom};
-use render::sprite::{SpriteColourRow, SpriteFigure};
+use render::sprite::SpriteFigure;
 use scenes::flight::state::{
     Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, WholePlace,
 };
@@ -46,9 +47,9 @@ fn scene() -> Scene {
             vortex: enum_map::EnumMap::from_array(std::array::repeat(SpriteFigure::EMPTY)),
         },
         colours: SpriteColourRows {
-            rushing_stars: SpriteColourRow::FIRST,
-            drifting: enum_map::EnumMap::from_array(std::array::repeat(SpriteColourRow::FIRST)),
-            vortex: SpriteColourRow::FIRST,
+            rushing_stars: SpriteSet::FIRST,
+            drifting: enum_map::EnumMap::from_array(std::array::repeat(SpriteSet::FIRST)),
+            vortex: SpriteSet::FIRST,
         },
     }
 }

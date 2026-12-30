@@ -1,3 +1,4 @@
+use render::NoOwnerSet;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use types::Pair;
@@ -45,4 +46,5 @@ pub enum ExplosionRefusal {
     OriginOutsideRows(OriginOutsideRows),
     InvalidBurstCursor(BurstId),
     DuplicateBurstId(BurstId),
+    NoOwnerSet(NoOwnerSet),
 }

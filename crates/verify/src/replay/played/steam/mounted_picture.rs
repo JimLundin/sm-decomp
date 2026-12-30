@@ -80,14 +80,11 @@ fn prepare_mounted_vents(
     } in observed_draws(previous, current)?
     {
         use render::sprite::{
-            SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest,
-            SpriteLayer,
+            SpriteActorDepth, SpriteClip, SpriteColours, SpriteDrawRequest, SpriteLayer,
         };
         let request = SpriteDrawRequest {
             clip: SpriteClip::Sinks,
-            colours: SpriteColours::Joined(
-                SpriteColourRow::new(data::assets::actors::SpriteRow::COMMON.get()).unwrap(),
-            ),
+            colours: SpriteColours::JoinedOwner(render::ColourOwner::Common),
             ..SpriteDrawRequest::unclipped(
                 SpriteLayer::Actors(SpriteActorDepth::new(5).unwrap()),
                 art.puff(facing, figure).clone(),
@@ -95,7 +92,10 @@ fn prepare_mounted_vents(
                 render::budget::Placing::Wrapping,
             )
         };
-        video.batch.append_sprite_request(&request).unwrap();
+        video
+            .batch
+            .append_sprite_request(&data::assets::actors::BASE_COLOURS, &request)
+            .unwrap();
     }
     Ok(())
 }

@@ -298,13 +298,14 @@ fn seeded_passage(
     let map_location = game::content::loader::room_map(room);
     let progress = progress::decode(seed)?;
     let doorway = incoming_doorway(seed)?;
+    let version = version_choice(room, doorway, &progress)
+        .ok_or_else(|| data_failure(None, "played room version"))?;
     let passage = played::passage::Room {
         id: room.id,
+        version,
         area,
         entered_through: doorway,
-        tileset: version_choice(room, doorway, &progress)
-            .and_then(|choice| room.selected(choice))
-            .map(|version| version.tileset),
+        tileset: room.selected(version).map(|selected| selected.tileset),
         entry: crate::replay::shaft_entry::seeded(record)?,
         blocks: seeded_blocks(seed, cells)?,
         content: game::content::loader::room_content(room)

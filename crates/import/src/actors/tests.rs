@@ -3,7 +3,7 @@ use super::{
     CERES_STEAM_PLACE, Colour, DoorEnemyTiles, END_OF_SET, END_OF_STEPS, EYE_SETS, EYE_STEPS,
     EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource, LOAD, Lorom, PLACES, Pair,
     PopulationEntry, ROW_COLOURS, Reader, Refused, RomAddress, SIDEHOPPER, Side, SpeciesKey,
-    SpriteRow, TAIL_WORTH_LOAD, TAIL_WORTH_STORE, TileRef, VentMount, Why, Wrapping, beacon,
+    SpriteSet, TAIL_WORTH_LOAD, TAIL_WORTH_STORE, TileRef, VentMount, Why, Wrapping, beacon,
     ceres_door_kind, ceres_ridley_colours, ceres_tail_worth, door_enemy_tiles, drawing_depths,
     graphics_set, import, room_population, starting_enemy_tiles, world,
 };
@@ -17,8 +17,8 @@ fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
 
 const SETS: u8 = 0xb4;
 
-fn sprite_row(row: u8) -> SpriteRow {
-    SpriteRow::new(row).unwrap()
+fn sprite_row(row: u8) -> SpriteSet {
+    SpriteSet::new(row).unwrap()
 }
 
 fn population_place(x: u16) -> Pair<Wrapping<u16>> {

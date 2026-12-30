@@ -4,11 +4,13 @@ use core::num;
 
 use player::appearance::{
     ArtDisplacement, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece, ChestPiece, Figure,
-    MissingLook, MountedFrame, ObjectSize, ObjectStyle, OrdinaryBodyDraw, PassageDrawing,
-    RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_draw,
+    MissingLook, MountedFrame, OrdinaryBodyDraw, PassageDrawing, RotatingView, ScreenPiece,
+    ShaftView, Step, StepPicture, push_at_draw,
 };
 use player::health::ProtectionFrames;
+use render::SpriteSet;
 use render::budget::Placing;
+use render::sprite::{SpriteLook, SpritePicture, SpritePriority, SpriteSize};
 use serde::Deserialize;
 use types::{Flip, Pair, Parity, PushFrames};
 
@@ -39,21 +41,21 @@ enum Size {
 struct Piece {
     x: i32,
     y: i32,
-    tile: u16,
-    palette: u8,
+    tile: SpritePicture,
+    palette: SpriteSet,
     size: Size,
-    priority: u8,
+    priority: SpritePriority,
     flip: Flip,
 }
 
 impl Piece {
-    const fn style(self) -> ObjectStyle {
-        ObjectStyle {
-            tile: self.tile,
-            palette: self.palette,
+    const fn style(self) -> SpriteLook {
+        SpriteLook {
+            picture: self.tile,
+            colour_row: self.palette,
             size: match self.size {
-                Size::Small => ObjectSize::Small,
-                Size::Large => ObjectSize::Large,
+                Size::Small => SpriteSize::Small,
+                Size::Large => SpriteSize::Large,
             },
             priority: self.priority,
             flip: self.flip,
@@ -92,9 +94,9 @@ fn signed(value: i32) -> i16 {
 struct Chest {
     left: i32,
     up: i32,
-    tile: u16,
-    palette: u8,
-    priority: u8,
+    tile: SpritePicture,
+    palette: SpriteSet,
+    priority: SpritePriority,
     flip: Flip,
 }
 
@@ -337,10 +339,10 @@ fn passage_content(look: BodyLook) -> ArtContent {
     let piece = Piece {
         x: -8,
         y: -16,
-        tile: 1,
-        palette: 0,
+        tile: SpritePicture::from_wrapped(1),
+        palette: SpriteSet::FIRST,
         size: Size::Large,
-        priority: 2,
+        priority: SpritePriority::new(2).unwrap(),
         flip: Flip::None,
     };
     ArtContent {

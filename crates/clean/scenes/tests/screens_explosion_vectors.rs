@@ -5,6 +5,7 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
+use render::SpriteSet;
 use render::budget;
 use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place};
 use render::light::{FadeCount, Level, ScreenLight};
@@ -12,8 +13,8 @@ use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite::SpriteFrame;
 use render::sprite::{
-    SpriteColourRow, SpriteDecodedPlace, SpriteFigure, SpriteLook, SpritePicture, SpritePiece,
-    SpritePlacedPiece, SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
+    SpriteDecodedPlace, SpriteFigure, SpriteLook, SpritePicture, SpritePiece, SpritePlacedPiece,
+    SpritePriority, SpriteRequestIndex, SpriteRequestOutcome, SpriteSize,
 };
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{CompletedFrames, FinishedPasses};
@@ -299,7 +300,7 @@ fn piece(PieceRow { column, row }: PieceRow) -> SpritePiece {
         look: SpriteLook {
             size: SpriteSize::Small,
             picture: SpritePicture::FIRST,
-            colour_row: SpriteColourRow::FIRST,
+            colour_row: SpriteSet::FIRST,
             priority: SpritePriority::BEHIND_ALL,
             flip: types::Flip::None,
         },
@@ -309,7 +310,7 @@ fn piece(PieceRow { column, row }: PieceRow) -> SpritePiece {
 fn colours(name: &str) -> PictureColours {
     PictureColours {
         name: name.to_owned(),
-        row: SpriteColourRow::FIRST,
+        row: SpriteSet::FIRST,
     }
 }
 
@@ -1018,7 +1019,9 @@ fn effect_event(request: &[String]) -> Result<SceneEvent, &[String]> {
 const fn origin_outside_rows(refusal: ExplosionRefusal) -> Option<OriginOutsideRows> {
     match refusal {
         ExplosionRefusal::OriginOutsideRows(origin) => Some(origin),
-        ExplosionRefusal::InvalidBurstCursor(_) | ExplosionRefusal::DuplicateBurstId(_) => None,
+        ExplosionRefusal::InvalidBurstCursor(_)
+        | ExplosionRefusal::DuplicateBurstId(_)
+        | ExplosionRefusal::NoOwnerSet(_) => None,
     }
 }
 

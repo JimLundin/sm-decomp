@@ -167,8 +167,7 @@ fn load_through(
 
     let content = |fault| played::Fault::Load(LoadFault::Content(fault));
     let loader = loader(rooms).map_err(content)?;
-    let owner_sets = game::content::loader::owner_sets().map_err(content)?;
-    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
+    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
     let progress = session::progress::Progress::default();
     let turn = rooms::loader::LoadTurn {
         load: rooms::loader::RoomLoad::Passage {
@@ -176,7 +175,6 @@ fn load_through(
             work_starts: rooms::doors::Phase::POPULATION_WORK_STARTS,
         },
         content: &loader,
-        owner_sets: &owner_sets,
         run: &progress,
     };
     let destination = passage::load(

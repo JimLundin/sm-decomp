@@ -1,6 +1,6 @@
 use crate::doors::DoorRule;
 use actors::ActorFamily;
-use render::{ColourOwner, OwnerSets, SeenColours, TileColours};
+use render::{ColourOwner, SeenColours, TileColours};
 use session::progress::{Condition, EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
@@ -54,6 +54,14 @@ fn room_plan(content: &LoaderContent, room_id: RoomId) -> Result<&RoomPlan, Room
         .ok_or(RoomLoadRefusal::UnknownRoom)
 }
 
+impl LoaderContent {
+    pub fn version_plan(&self, destination: RoomVersion) -> Result<&VersionPlan, RoomLoadRefusal> {
+        room_plan(self, destination.room)?
+            .version(destination.version)
+            .ok_or(RoomLoadRefusal::UnknownVersion)
+    }
+}
+
 fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLoadRefusal> {
     content
         .doorways
@@ -91,7 +99,6 @@ fn listed_colours(
 fn species_colours(
     content: &LoaderContent,
     plan: &VersionPlan,
-    sets: &OwnerSets,
 ) -> Result<Vec<SpeciesColours>, RoomLoadRefusal> {
     let species: Vec<SpeciesColours> = Result::from_iter(
         plan.species
@@ -99,7 +106,8 @@ fn species_colours(
             .map(|&listed| listed_colours(content, listed)),
     )?;
     for row in &species {
-        sets.holds(row.owner)
+        plan.owner_sets
+            .holds(row.owner)
             .map_err(RoomLoadRefusal::UnknownColourOwner)?;
     }
     Ok(species)
@@ -222,20 +230,17 @@ impl Entering {
     pub(crate) fn choose(
         &self,
         content: &LoaderContent,
-        sets: &OwnerSets,
         run: &Progress,
     ) -> Result<Chosen, RoomLoadRefusal> {
         let room = room_plan(content, self.room_id)?;
         let version = self.version_for_run(room, run);
-        let plan = room
-            .version(version)
-            .ok_or(RoomLoadRefusal::UnknownVersion)?;
-        let tileset = tileset(content, plan.tileset)?;
-        let species = species_colours(content, plan, sets)?;
         let destination = RoomVersion {
             room: self.room_id,
             version,
         };
+        let plan = content.version_plan(destination)?;
+        let tileset = tileset(content, plan.tileset)?;
+        let species = species_colours(content, plan)?;
         let built = content.geometry(destination)?;
         let beam = content
             .samus

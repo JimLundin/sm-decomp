@@ -7,7 +7,7 @@ use data::assets::samus::{
 };
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::BodyObject;
-use player::appearance::{BodyRow, ElevatorBody, ObjectSize, ScreenPoint};
+use player::appearance::{BodyRow, ElevatorBody, ScreenPoint};
 use render::budget;
 use render::sprite::SpriteLayer;
 use types::Pair;
@@ -52,14 +52,14 @@ const fn standing_piece(piece: &BodyObject<ScreenPoint>) -> SpritePiece {
             y: low_pixels(at.y),
         },
         look: SpriteAttributes {
-            tile: style.tile,
-            palette: style.palette,
-            priority: style.priority,
+            tile: style.picture.get(),
+            palette: style.colour_row.get(),
+            priority: style.priority.get(),
             flip: style.flip,
         },
         placing: Placing::Mapped(match style.size {
-            ObjectSize::Small => SpriteSize::Small,
-            ObjectSize::Large => SpriteSize::Large,
+            render::sprite::SpriteSize::Small => SpriteSize::Small,
+            render::sprite::SpriteSize::Large => SpriteSize::Large,
         }),
     }
 }

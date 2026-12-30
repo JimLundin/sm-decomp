@@ -7,6 +7,7 @@ use render::sprite::{
     SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteRank, SpriteRequestIndex,
     SpriteRequestOutcome, frame,
 };
+use render::{ActorOwner, ColourOwner, NoOwnerSet, OwnerSets};
 use types::program::Program;
 use types::program::clip::Clip;
 
@@ -18,6 +19,33 @@ pub const DRAW_ORDER: [FlightSprite; 6] = [
     FlightSprite::Vortex,
     FlightSprite::Drifting(Drifter::DistantStars),
 ];
+
+impl FlightSprite {
+    const fn colour_owner(self) -> ColourOwner {
+        ColourOwner::Actor(ActorOwner(match self {
+            Self::RushingStars => 0,
+            Self::Drifting(Drifter::Station) => 1,
+            Self::Drifting(Drifter::SmallAsteroids) => 2,
+            Self::Drifting(Drifter::LargeAsteroids) => 3,
+            Self::Drifting(Drifter::DistantStars) => 4,
+            Self::Vortex => 5,
+        }))
+    }
+}
+
+impl Scene {
+    fn sprite_owners(&self) -> OwnerSets {
+        let colours = self.colours;
+        crate::cinematic_owner_sets([
+            colours.rushing_stars,
+            colours.drifting[Drifter::Station],
+            colours.drifting[Drifter::SmallAsteroids],
+            colours.drifting[Drifter::LargeAsteroids],
+            colours.drifting[Drifter::DistantStars],
+            colours.vortex,
+        ])
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Appearance {
@@ -42,7 +70,7 @@ pub(super) fn drawn(
     sprites: &FlightSprites,
     scene: &Scene,
     sprite_budget: budget::Rules,
-) -> FlightPicture {
+) -> Result<FlightPicture, NoOwnerSet> {
     let offers: Vec<RankedOffer> = DRAW_ORDER
         .into_iter()
         .enumerate()
@@ -55,19 +83,20 @@ pub(super) fn drawn(
         .collect();
     let sprite_frame = frame(
         sprite_budget,
+        &scene.sprite_owners(),
         &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
         &requests,
-    );
+    )?;
     let sprites_drawn = offers
         .iter()
         .enumerate()
         .map(|(index, offer)| offer.drawn(SpriteRequestIndex(index)))
         .filter(|sprite| is_admitted(&sprite_frame, sprite))
         .collect();
-    FlightPicture {
+    Ok(FlightPicture {
         sprites: sprites_drawn,
         sprite_frame,
-    }
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -138,17 +167,15 @@ fn request(
     at: WholePlace,
     rank: SpriteRank,
 ) -> SpriteDrawRequest {
-    let draw = |row, figure: &SpriteFigure| {
-        CinematicSpritePolicy::windowed(rank).request(figure.clone(), at, row)
-    };
-    match appearance {
-        Appearance::RushingStars => draw(scene.colours.rushing_stars, &scene.looks.rushing_stars),
-        Appearance::Drifting(drifter) => draw(
-            scene.colours.drifting[drifter],
+    let (kind, figure): (FlightSprite, &SpriteFigure) = match appearance {
+        Appearance::RushingStars => (FlightSprite::RushingStars, &scene.looks.rushing_stars),
+        Appearance::Drifting(drifter) => (
+            FlightSprite::Drifting(drifter),
             &scene.looks.drifting[drifter],
         ),
-        Appearance::Vortex(look) => draw(scene.colours.vortex, &scene.looks.vortex[look]),
-    }
+        Appearance::Vortex(look) => (FlightSprite::Vortex, &scene.looks.vortex[look]),
+    };
+    CinematicSpritePolicy::windowed(rank).request(figure.clone(), at, kind.colour_owner())
 }
 
 fn offered(

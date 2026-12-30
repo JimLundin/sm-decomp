@@ -239,3 +239,100 @@ fn suit_rows_restore_each_suits_colours() {
     let bytes = canonical::try_to_bytes(&current).unwrap();
     assert_eq!(canonical::from_bytes::<SamusPalettes>(&bytes), Ok(current));
 }
+
+#[derive(Clone, Copy, serde::Serialize)]
+enum LegacySize {
+    Small,
+    Large,
+}
+
+#[derive(serde::Serialize)]
+struct LegacyStyle {
+    tile: u16,
+    palette: u8,
+    size: LegacySize,
+    priority: u8,
+    flip: types::Flip,
+}
+
+#[derive(serde::Serialize)]
+struct LegacyBodyPiece {
+    position: types::Pair<i32>,
+    style: LegacyStyle,
+}
+
+const fn legacy_body_piece(size: LegacySize, palette: u8) -> LegacyBodyPiece {
+    LegacyBodyPiece {
+        position: types::Pair { x: -7, y: 19 },
+        style: LegacyStyle {
+            tile: 259,
+            palette,
+            size,
+            priority: 3,
+            flip: types::Flip::Down,
+        },
+    }
+}
+
+#[test]
+fn samus_body_art_load_preserves_legacy_encoding_and_checks_palette() {
+    use player::appearance::BodyPiece;
+    use render::sprite::SpriteSize;
+
+    for size in [LegacySize::Small, LegacySize::Large] {
+        let expected = match size {
+            LegacySize::Small => SpriteSize::Small,
+            LegacySize::Large => SpriteSize::Large,
+        };
+        let encoded = canonical::try_to_bytes(&legacy_body_piece(size, 7)).unwrap();
+        let loaded: BodyPiece = canonical::from_bytes(&encoded).unwrap();
+        assert_eq!(loaded.style.size, expected);
+        assert_eq!(loaded.style.colour_row.get(), 7);
+        assert_eq!(canonical::try_to_bytes(&loaded).unwrap(), encoded);
+
+        let invalid = canonical::try_to_bytes(&legacy_body_piece(size, 8)).unwrap();
+        assert_eq!(
+            canonical::from_bytes::<BodyPiece>(&invalid),
+            Err(canonical::DecodeError::Refused),
+        );
+    }
+}
+
+#[derive(serde::Serialize)]
+struct LegacyChestPiece {
+    left: i32,
+    up: i32,
+    tile: u16,
+    palette: u8,
+    priority: u8,
+    flip: types::Flip,
+}
+
+const fn legacy_chest_piece(palette: u8) -> LegacyChestPiece {
+    LegacyChestPiece {
+        left: -5,
+        up: 12,
+        tile: 261,
+        palette,
+        priority: 2,
+        flip: types::Flip::Across,
+    }
+}
+
+#[test]
+fn samus_chest_art_load_preserves_legacy_encoding_and_checks_palette() {
+    use player::appearance::ChestPiece;
+    use render::sprite::SpriteSize;
+
+    let encoded = canonical::try_to_bytes(&legacy_chest_piece(7)).unwrap();
+    let chest: ChestPiece = canonical::from_bytes(&encoded).unwrap();
+    assert_eq!(chest.look().size, SpriteSize::Small);
+    assert_eq!(chest.look().colour_row.get(), 7);
+    assert_eq!(canonical::try_to_bytes(&chest).unwrap(), encoded);
+
+    let invalid = canonical::try_to_bytes(&legacy_chest_piece(8)).unwrap();
+    assert_eq!(
+        canonical::from_bytes::<ChestPiece>(&invalid),
+        Err(canonical::DecodeError::Refused),
+    );
+}

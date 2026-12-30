@@ -10,11 +10,10 @@ use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
 use data::spritemap::Spritemap;
+use render::OwnerSets;
 use render::budget::Placing;
 use render::piece::PieceOffset;
-use render::sprite::{
-    SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer,
-};
+use render::sprite::{SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use types::Pair;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -238,9 +237,10 @@ impl State {
             ..NmiBatch::default()
         };
         batch.clear_high_oam();
+        let sets = report.picture.sprite_owners().ok_or(Fault::Sprite)?;
         for &intent in &report.picture.sprites {
             let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
-            append_picture(&mut batch, map, intent)?;
+            append_picture(&mut batch, &sets, map, intent)?;
         }
         batch.finalise_oam().map_err(Fault::Sprites)?;
         self.oam = batch.oam;
@@ -260,19 +260,15 @@ fn placed_piece(
 
 fn append_picture(
     batch: &mut NmiBatch,
+    sets: &OwnerSets,
     map: &Spritemap,
     intent: scenes::zebes::SpriteDraw,
 ) -> Result<(), Fault> {
-    let scenes::zebes::content::PaletteRef(row) = intent.palette;
-    let palette = u8::try_from(row)
-        .ok()
-        .and_then(SpriteColourRow::new)
-        .ok_or(Fault::Sprite)?;
     let pieces = map.entries.iter().map(|&entry| placed_piece(entry, intent));
     let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
         .ok_or(Fault::Sprite)?;
     let request = SpriteDrawRequest {
-        colours: SpriteColours::Replaced(palette),
+        colours: SpriteColours::Owner(intent.colour_owner().ok_or(Fault::Sprite)?),
         ..SpriteDrawRequest::unclipped(
             SpriteLayer::SceneObjects,
             figure,
@@ -281,7 +277,7 @@ fn append_picture(
         )
     };
     batch
-        .append_sprite_request(&request)
+        .append_sprite_request(sets, &request)
         .map_err(Fault::Sprites)
 }
 

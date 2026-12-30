@@ -1357,8 +1357,9 @@ conversion from appearance coordinates to the sprite plane.
   slot settings stay joined. Her chest follows its unprojected anchor even at
   a rotating view. Her signed screen positions remain the appearance output
   that determines this projection [C-ordinary-append-projected].
-- Content look values take their picture modulo 512, colour row modulo 8 and
-  priority modulo 4. For each group, check the piece count before counting destinations,
+- Admitted body and chest art has a picture from 0 to 511, a sprite set from 0 to 7
+  and a priority from 0 to 3. Reject out-of-range art on load. Draw the checked values
+  unchanged. For each group, check the piece count before counting destinations,
   then check budget reach and each encoder destination before committing any of the
   group's writes or its cursor advance. An oversized group reports `Pieces`, a budget
   refusal reports `PastTheReach`, and an unencodable destination reports its encoder

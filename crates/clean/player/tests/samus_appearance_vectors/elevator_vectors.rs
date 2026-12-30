@@ -5,10 +5,12 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     ArtDisplacement, BodyHalf, BodyObject, BodyRow, ElevatorArt, ElevatorBody, ElevatorDrawing,
-    ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle, ScreenPoint, ShaftView,
-    StandingLook, StandingPoseArt, StandingStepArt, Step, elevator_standing_picture,
+    ElevatorPictureError, ElevatorProjection, ScreenPoint, ShaftView, StandingLook,
+    StandingPoseArt, StandingStepArt, Step, elevator_standing_picture,
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose};
+use render::SpriteSet;
+use render::sprite::{SpriteLook, SpritePicture, SpritePriority, SpriteSize};
 use serde::Deserialize;
 use types::{Facing, Flip, Pair, Side};
 
@@ -67,10 +69,10 @@ enum Size {
 struct Piece {
     x: i32,
     y: i32,
-    tile: u16,
-    palette: u8,
+    tile: SpritePicture,
+    palette: SpriteSet,
     size: Size,
-    priority: u8,
+    priority: SpritePriority,
     flip: Flip,
 }
 
@@ -78,7 +80,7 @@ struct Piece {
 #[serde(from = "Piece")]
 struct PlacedPiece {
     offset: Pair<i32>,
-    style: ObjectStyle,
+    style: SpriteLook,
 }
 
 impl From<Piece> for PlacedPiece {
@@ -95,12 +97,12 @@ impl From<Piece> for PlacedPiece {
     ) -> Self {
         Self {
             offset: Pair { x, y },
-            style: ObjectStyle {
-                tile,
-                palette,
+            style: SpriteLook {
+                picture: tile,
+                colour_row: palette,
                 size: match size {
-                    Size::Small => ObjectSize::Small,
-                    Size::Large => ObjectSize::Large,
+                    Size::Small => SpriteSize::Small,
+                    Size::Large => SpriteSize::Large,
                 },
                 priority,
                 flip,
@@ -110,7 +112,7 @@ impl From<Piece> for PlacedPiece {
 }
 
 impl PlacedPiece {
-    fn object<P>(&self, position: P) -> BodyObject<P> {
+    fn object<P: Clone>(&self, position: P) -> BodyObject<P> {
         BodyObject {
             position,
             style: self.style,

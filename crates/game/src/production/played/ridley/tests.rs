@@ -82,6 +82,7 @@ fn ran_by(
     let base = content();
     let content = Content {
         ridley: waking(base.ridley),
+        loader: crate::production::played::tests::ridley_versions(),
         ..base
     };
     let run = run(
@@ -108,8 +109,15 @@ fn observe_shown(
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<RidleyObservation, Fault> {
+    let sets = content
+        .loader
+        .version_plan(rooms::loader::RoomVersion {
+            room: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
+            version: session::progress::Version::Default,
+        })
+        .unwrap();
     for laid in run.colour_runs(&content.ridley, content.ceres_colours.owners) {
-        super::show(&laid.run, content, palette)?;
+        super::show(&laid.run, &sets.owner_sets, palette)?;
     }
     Ok(RidleyObservation {
         phase: run.ridley.phase,

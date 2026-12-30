@@ -9,8 +9,8 @@ use game::state::video::NmiBatch;
 use render::budget::Placing;
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePicture, SpritePiece,
-    SpritePriority, SpriteSize,
+    SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePicture, SpritePiece, SpritePriority,
+    SpriteSize,
 };
 use rooms::doors::PassagePublication;
 use scenes::clip;
@@ -660,7 +660,7 @@ fn composed(
             look: render::sprite::SpriteLook {
                 size: SpriteSize::Small,
                 picture: SpritePicture::FIRST,
-                colour_row: SpriteColourRow::FIRST,
+                colour_row: render::SpriteSet::FIRST,
                 priority: SpritePriority::BEHIND_ALL,
                 flip: types::Flip::None,
             },
@@ -674,7 +674,8 @@ fn composed(
         Pair { x: 0, y: 0 },
         Placing::Lone,
     );
-    let Some(draw) = output.sprites(&[room], caret_figure) else {
+    let Some(draw) = output.sprites(&data::assets::actors::BASE_COLOURS, &[room], caret_figure)
+    else {
         return Ok(None);
     };
     let mut batch = NmiBatch::default();

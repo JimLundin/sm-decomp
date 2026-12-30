@@ -5,16 +5,16 @@ use data::assets::{discovery, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
 use render::budget::Rules;
 use render::sprite::{
-    self, SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder,
-    SpriteLayer, SpriteRank,
+    self, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank,
 };
+use render::{ActorOwner, OwnerSets, SpriteSet};
 use scenes::CinematicSpritePolicy;
 use scenes::discovery::scene::{
     DiscoveryScene, DrawingRef, PaletteRef, ProductionError, SpriteRef,
 };
 pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{Cut, CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
-use scenes::discovery::{DiscoveryDrawing, Encounter, PictureGroup};
+use scenes::discovery::{DiscoveryColours, DiscoveryDrawing, Encounter, PictureGroup};
 use scenes::intro::ShownPicture;
 use std::collections::BTreeMap;
 use types::Pair;
@@ -111,7 +111,8 @@ impl Discovery {
                 x: scene_coordinate(position.x),
                 y: scene_coordinate(position.y),
             },
-            row: SpriteColourRow::from_wrapped(row),
+            owner: drawing.figure.colour_owner()?,
+            row: u8::try_from(row).ok().and_then(SpriteSet::new)?,
         })
     }
 
@@ -140,7 +141,8 @@ pub struct Frame {
 struct SceneFigure {
     figure: SpriteFigure,
     place: Pair<i16>,
-    row: SpriteColourRow,
+    owner: ActorOwner,
+    row: SpriteSet,
 }
 
 const fn scene_coordinate(coordinate: i32) -> i16 {
@@ -160,21 +162,29 @@ struct GroupDraw {
 }
 
 impl DrawGroup {
-    fn draw(&self, room: &[SpriteDrawRequest]) -> GroupDraw {
-        match self {
+    fn draw(
+        &self,
+        room: &[SpriteDrawRequest],
+        colours: &mut DiscoveryColours,
+    ) -> Option<GroupDraw> {
+        Some(match self {
             Self::Encounter(figures) => GroupDraw {
                 layers: Vec::from([CinematicSpritePolicy::LAYER]),
                 requests: figures
                     .iter()
                     .enumerate()
-                    .filter_map(|(rank, figure)| scene_request(rank, figure))
-                    .collect(),
+                    .map(|(rank, figure)| scene_request(rank, figure, colours))
+                    .collect::<Option<_>>()?,
             },
             Self::Room => GroupDraw {
                 layers: Vec::from([SpriteLayer::Samus, SpriteLayer::SamusShots]),
-                requests: room.to_vec(),
+                requests: room
+                    .iter()
+                    .cloned()
+                    .map(DiscoveryColours::room_request)
+                    .collect::<Option<_>>()?,
             },
-        }
+        })
     }
 }
 
@@ -213,10 +223,12 @@ impl Publication {
     #[must_use]
     pub fn sprites(
         &self,
+        room_owners: &OwnerSets,
         room: &[SpriteDrawRequest],
         caret_figure: Option<&SpriteFigure>,
     ) -> Option<SpriteFrame> {
         let picture = self.picture.as_ref()?;
+        let mut colours = DiscoveryColours::new(room_owners, CARET_COLOUR_ROW)?;
         let caret = self
             .caret
             .as_ref()
@@ -225,8 +237,8 @@ impl Publication {
         let draws: Vec<GroupDraw> = picture
             .groups
             .iter()
-            .map(|group| group.draw(room))
-            .collect();
+            .map(|group| group.draw(room, &mut colours))
+            .collect::<Option<_>>()?;
         let drawn_layers: Vec<SpriteLayer> = draws
             .iter()
             .flat_map(|draw| draw.layers.iter().copied())
@@ -241,7 +253,7 @@ impl Publication {
             .chain(draws.into_iter().flat_map(|draw| draw.requests))
             .collect();
         let order = SpriteFrameOrder::new(layers)?;
-        Some(sprite::frame(Rules::REFERENCE, &order, &requests))
+        sprite::frame(Rules::REFERENCE, &colours.sets, &order, &requests).ok()
     }
 }
 
@@ -259,16 +271,20 @@ fn caret_request(
     CinematicSpritePolicy::windowed(SpriteRank::of::<0>()).request(
         figure.clone(),
         place,
-        CARET_COLOUR_ROW,
+        DiscoveryColours::CARET_OWNER,
     )
 }
 
-fn scene_request(rank: usize, figure: &SceneFigure) -> Option<SpriteDrawRequest> {
+fn scene_request(
+    rank: usize,
+    figure: &SceneFigure,
+    colours: &mut DiscoveryColours,
+) -> Option<SpriteDrawRequest> {
     let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
     Some(CinematicSpritePolicy::windowed(sprite_rank).request(
         figure.figure.clone(),
         figure.place,
-        figure.row,
+        colours.assign(figure.owner, figure.row)?,
     ))
 }
 

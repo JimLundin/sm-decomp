@@ -2,12 +2,13 @@ use core::iter::once;
 
 use crate::CinematicSpritePolicy;
 use crate::explosion::state::{
-    AsteroidField, Burst, ExplosionScene, ExplosionStage, ExplosionState, PictureColours,
-    SpriteDrawing,
+    AsteroidField, Burst, BurstGroup, ExplosionScene, ExplosionStage, ExplosionState,
+    PictureColours, SpriteDrawing,
 };
 use render::budget;
 use render::plane::{transform, whole_pixel};
 use render::sprite::{self, SpriteDrawRequest, SpriteFrameOrder, SpriteRank};
+use render::{ActorOwner, ColourOwner, OwnerSets};
 use types::Pair;
 
 use super::report::{
@@ -26,6 +27,18 @@ const SMALL_ASTEROID_RANK: u16 = 2;
 const BACKDROP_RANK: u16 = 3;
 
 impl DrawSubject {
+    const fn colour_owner(self) -> ColourOwner {
+        ColourOwner::Actor(ActorOwner(match self {
+            Self::LargeAsteroids | Self::SmallAsteroids | Self::Backdrop(_) => 0,
+            Self::Burst(id) => match id.group {
+                BurstGroup::Final => 1,
+                BurstGroup::First => 2,
+                BurstGroup::Middle => 3,
+                BurstGroup::Last => 4,
+            },
+        }))
+    }
+
     const fn rank(self) -> SpriteRank {
         match self {
             Self::LargeAsteroids => SpriteRank::of::<LARGE_ASTEROID_RANK>(),
@@ -66,12 +79,22 @@ impl SceneDraw<'_> {
         CinematicSpritePolicy::unwindowed(self.subject.rank()).request(
             self.drawing.figure.clone(),
             self.place,
-            self.colours.row,
+            self.subject.colour_owner(),
         )
     }
 }
 
 impl ExplosionScene {
+    fn sprite_owners(&self) -> OwnerSets {
+        crate::cinematic_owner_sets([
+            self.sky.palette.row,
+            self.tracks[BurstGroup::Final].palette.row,
+            self.tracks[BurstGroup::First].palette.row,
+            self.tracks[BurstGroup::Middle].palette.row,
+            self.tracks[BurstGroup::Last].palette.row,
+        ])
+    }
+
     pub fn held_draws(
         &self,
         state: &ExplosionState,
@@ -109,9 +132,11 @@ impl ExplosionScene {
         let picture = PublishedPicture {
             sprite_frame: sprite::frame(
                 sprite_budget,
+                &self.sprite_owners(),
                 &SpriteFrameOrder::only(CinematicSpritePolicy::LAYER),
                 &requests,
-            ),
+            )
+            .map_err(ExplosionRefusal::NoOwnerSet)?,
             plane: transform(state.pose),
         };
         Ok(FrameDraws {
