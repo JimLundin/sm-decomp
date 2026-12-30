@@ -130,6 +130,11 @@ impl LiveRoom {
     }
 
     #[must_use]
+    pub const fn phase(&self) -> BlackoutPhase {
+        self.scene.phase
+    }
+
+    #[must_use]
     pub const fn is_awaiting_blank(&self) -> bool {
         matches!(self.scene.phase, BlackoutPhase::AwaitBlank)
     }

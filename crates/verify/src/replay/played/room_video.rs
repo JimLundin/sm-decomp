@@ -1207,8 +1207,14 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         }
         cursor.finish(turn.current);
     }
-    assert!(
-        matches!(&run.view().unwrap().state.blackout, Some(blackout) if blackout.is_awaiting_blank())
+    assert_eq!(
+        run.view()
+            .unwrap()
+            .state
+            .blackout
+            .as_ref()
+            .map(game::production::blackout::LiveRoom::phase),
+        Some(scenes::blackout::BlackoutPhase::AwaitBlank)
     );
     super::tests::diagnostic(&format!(
         "LOCKED_SHAFT arrival=0..{final_overrun} shaft=165..239 cuts={}",

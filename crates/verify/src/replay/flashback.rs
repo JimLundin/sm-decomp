@@ -220,10 +220,11 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
         .get_mut(clock.clone())
         .expect("current cinematic clock")
         .copy_from_slice(pending.wram.get(clock).expect("pending cinematic clock"));
-    assert!(
-        !inputs::timing(&pending, &current, first_turn, inputs::CutPhase::Ongoing)
+    assert_ne!(
+        inputs::timing(&pending, &current, first_turn, inputs::CutPhase::Ongoing)
             .unwrap()
-            .is_actor_turn()
+            .permission(),
+        inputs::Permission::Actor
     );
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let native = expected::Expectations::new(rom.lorom()).unwrap();

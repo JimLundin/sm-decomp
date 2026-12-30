@@ -455,5 +455,8 @@ macro_rules! bounded_end_steps {
     };
 }
 
+pub use bounded_end_steps;
+pub use bounded_quantity;
+
 #[cfg(test)]
 mod tests;

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::bounded::Bounded;
-use crate::bounded_quantity;
+use crate::bounded::bounded_quantity;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuakeDuration(pub u16);
