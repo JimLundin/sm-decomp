@@ -20,7 +20,7 @@ impl AppearanceContent {
     #[must_use]
     pub fn from_cartridge(assets: &data::assets::Content) -> Self {
         Self {
-            clips: Arc::clone(&assets.samus_body.clips),
+            clips: Arc::new(assets.samus_body.clips.clone()),
             pulse: pulse_colours(&assets.rooms.samus),
             pictures: looks::Pictures::default(),
         }

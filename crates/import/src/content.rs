@@ -58,12 +58,12 @@ impl Lorom<'_> {
 
     fn ceres(self) -> Result<Ceres, Refused> {
         Ok(Ceres {
-            graphics: std::sync::Arc::new(RoomGraphics {
+            graphics: RoomGraphics {
                 standard: landing_site::import(self)?,
                 beam: start::beam_tiles(self)?,
                 shaft: shaft::import(self)?,
                 shaft_effects: countdown::shaft_effects(self)?,
-            }),
+            },
             wall_jump_dust: samus::dust::import(self)?,
             shaft_burst: room_effects::shaft_burst(self)?,
             flyby: ridley_flyby::import(self)?,
@@ -95,7 +95,7 @@ pub struct Places {
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
-    pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
+    pub samus_sources: Vec<data::dma::GraphicsRef>,
     pub samus_standing_sources: data::dma::StandingStripSources,
     pub samus_tile_pointers: Vec<u16>,
 }

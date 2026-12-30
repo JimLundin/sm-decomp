@@ -29,14 +29,8 @@ enum MissingArt {
 impl MissingArt {
     fn remove(self, content: &mut data::assets::Content) {
         match self {
-            Self::ShaftOverlay => std::sync::Arc::make_mut(&mut content.ceres.graphics)
-                .shaft
-                .overlay
-                .0
-                .clear(),
-            Self::ShaftEffects => std::sync::Arc::make_mut(&mut content.ceres.graphics)
-                .shaft_effects
-                .clear(),
+            Self::ShaftOverlay => content.ceres.graphics.shaft.overlay.0.clear(),
+            Self::ShaftEffects => content.ceres.graphics.shaft_effects.clear(),
             Self::FlybyBaby => content
                 .ceres
                 .flyby
@@ -56,10 +50,7 @@ impl MissingArt {
                 .tiles
                 .clear(),
             Self::FlashbackBrain => content.scenes.flashback.art.brain.clear(),
-            Self::ArrivalBeam => std::sync::Arc::make_mut(&mut content.ceres.graphics)
-                .beam
-                .0
-                .clear(),
+            Self::ArrivalBeam => content.ceres.graphics.beam.0.clear(),
             Self::ZebesPlanet => remove_zebes_planet(content),
         }
     }
@@ -87,7 +78,9 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let installer = Installer::new(directory.path().join("base.sm-content"), &content);
     assert_eq!(installer.installed(&content), None);
     let mut changed = content.clone();
-    std::sync::Arc::make_mut(&mut changed.ceres.graphics)
+    changed
+        .ceres
+        .graphics
         .beam
         .0
         .first_mut()

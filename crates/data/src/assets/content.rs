@@ -60,7 +60,7 @@ pub struct Scenes {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Ceres {
-    pub graphics: std::sync::Arc<RoomGraphics>,
+    pub graphics: RoomGraphics,
     pub wall_jump_dust: samus::JumpDustArt,
     pub shaft_burst: room_effects::ShaftBurst,
     pub flyby: ridley_flyby::Flyby,
