@@ -946,10 +946,31 @@ fn beam_with_hold(radius: Pair<Radius>, flight_hold: FrameHold) -> PowerBeam {
         damage: Damage::new(TEST_DAMAGE).unwrap(),
         flying_clips: power_clips(),
         impact_clip: IMPACT,
-        clips: BTreeMap::from([
-            (POWER, invented_power_clip(radius, flight_hold)),
-            (IMPACT, impact),
-        ]),
+        clips: [
+            InventedClip {
+                id: POWER,
+                clip: invented_power_clip(radius, flight_hold),
+            },
+            InventedClip {
+                id: IMPACT,
+                clip: impact,
+            },
+        ]
+        .into_iter()
+        .try_fold(ClipLibrary::new(), with_invented_clip)
+        .expect("expected distinct invented clip ids"),
+    }
+}
+
+struct InventedClip {
+    id: ClipId,
+    clip: Clip,
+}
+
+fn with_invented_clip(mut clips: ClipLibrary, invented: InventedClip) -> Option<ClipLibrary> {
+    match clips.insert(invented.id, invented.clip) {
+        Some(_) => None,
+        None => Some(clips),
     }
 }
 
@@ -2678,6 +2699,35 @@ fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
 }
 impl Operation {
     fn check(&self, rules: Rules) -> Result<Option<StateRecord>, String> {
+        match self {
+            Self::Update { before, after } => {
+                let actual = complete(before, rules)?;
+                same(after.as_ref(), &actual, "after").map(|()| Some(actual.state))
+            }
+            Self::Spacing { .. }
+            | Self::Mode { .. }
+            | Self::Spawn { .. }
+            | Self::Origin { .. }
+            | Self::Drift { .. }
+            | Self::Flight { .. }
+            | Self::Probe { .. }
+            | Self::Burst { .. }
+            | Self::Contact { .. }
+            | Self::Diagonal { .. }
+            | Self::Trail { .. }
+            | Self::View { .. }
+            | Self::End { .. }
+            | Self::Consume { .. }
+            | Self::Clip { .. }
+            | Self::Draw { .. }
+            | Self::CinematicMissileUpdate { .. }
+            | Self::CinematicMissileDraw { .. }
+            | Self::CinematicMissilePresentation { .. }
+            | Self::Created { .. } => self.observe(rules).map(|()| None),
+        }
+    }
+
+    fn observe(&self, rules: Rules) -> Result<(), String> {
         let id = "after";
         match self {
             Self::Spacing { before, after } => after.check(&spacing(before, rules), id),
@@ -2704,13 +2754,8 @@ impl Operation {
                 after.check(&intro_presented(before)?, id)
             }
             Self::Created { before, after } => same(after.as_ref(), &creation(before)?, id),
-            Self::Update { before, after } => {
-                let actual = complete(before, rules)?;
-                same(after.as_ref(), &actual, id)?;
-                return Ok(Some(actual.state));
-            }
-        }?;
-        Ok(None)
+            Self::Update { before, after } => same(after.as_ref(), &complete(before, rules)?, id),
+        }
     }
 }
 
