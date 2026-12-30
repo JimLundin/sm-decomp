@@ -5,7 +5,11 @@ lazy from collections.abc import Iterator
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import source_findings
+from sm_tools.core.ci.crate_rules import (
+    catalogue_findings,
+    fault_findings,
+    source_findings,
+)
 from sm_tools.shell.interfaces.ci.crate_rules import (
     check_inventory,
     dependencies,
@@ -89,11 +93,11 @@ def lines(text: str, source_name: str) -> Iterator[int]:
         ),
         ("pub(super) struct r#Colour;", "Colour"),
         ("struct HerPoses;", HER),
-        ("enum Footing { OnHerFeet }", HER),
+        (Sample(name="her_variant"), HER),
         ("struct XHerY;", HER),
         ("fn her_x() {}", HER),
         ("fn cap_behind_her() {}", HER),
-        ("struct S { x_her_y: u8 }", HER),
+        (Sample(name="her_field"), HER),
         ("fn f(her: u8) {}", HER),
         ("const PAD_BELOW_HER: u8 = 0;", HER),
     )),
@@ -120,9 +124,9 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         "fn publish(source: &[u8], wram: Buffer) {}",
         "use render::Colour;\n// struct Colour;\nstruct Colourful;",
         "fn f(other: u8, cipher: u8) {}",
-        "struct There { hero: u8, further: u8, whether: u8 }",
+        Sample(name="her_neighbours"),
         "fn where_ciphers() {}\nstruct Heroes;\nconst OTHER: u8 = 0;",
-        '// her\nconst SAYS: &str = "her";',
+        Sample(name="her_in_text"),
     )),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
@@ -153,6 +157,45 @@ def test_her_names_are_found_in_every_crate_with_their_fix() -> None:
             " player_… (SamusPoses, player_height)"
         ),
     ))
+
+
+def test_her_rule_names_are_found_outside_fences() -> None:
+    spec = PurePosixPath("docs/behaviours/interface/interface-hud.md")
+    text = """
+### HerBlink
+### TheIntroStandsHerLeft
+### Here
+### SamusBlink
+```
+### OnHerFeet
+```
+#### Hers
+"""
+    first, second = catalogue_findings(spec, text=text)
+    assert (first.line, second.line, second.rule) == (2, 3, HER)
+    assert first.detail == (
+        "HerBlink: this name says her for Samus; fix: name it for Samus"
+        " (SamusBlink, samus-last-pose)"
+    )
+
+
+def test_her_fault_names_and_their_rules_are_found() -> None:
+    text = """
+[[fault]]
+name = "played-intro-standing-forgets-her-last-pose"
+rule = "world-camera/FollowingHer"
+case = "intro/her-case"
+before = '''name = "her"'''
+
+[[fault]]
+name = "played-fades-here-and-there"
+rule = "interface-hud/SamusBlink"
+"""
+    found = FrozenList(fault_findings(text))
+    assert FrozenList((str(item.path), item.line) for item in found) == (
+        ("tools/mutants.toml", 3),
+        ("tools/mutants.toml", 4),
+    )
 
 
 def test_colour_is_declared_only_by_its_owners() -> None:
