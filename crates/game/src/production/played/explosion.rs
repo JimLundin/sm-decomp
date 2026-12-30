@@ -149,16 +149,7 @@ impl State {
         if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
-        let CutWork { advance, frames } = match cut {
-            Cut::Unfinished => CutWork::UNFINISHED,
-            &Cut::Finished { ref music, frames } => CutWork {
-                advance: FrameAdvance::Finished {
-                    completed: CompletedFrames::new(u16::from(frames)).ok_or(Fault::State)?,
-                    music,
-                },
-                frames,
-            },
-        };
+        let CutWork { advance, frames } = cut_work(cut)?;
         let mut next = self.clone();
         let mut finished = FinishedPasses(clock.finished_frames);
         let explosion = Explosion {
@@ -169,21 +160,13 @@ impl State {
         let report = explosion
             .step(&mut next.model, &mut finished, advance)
             .map_err(Fault::Scene)?;
-        let mut effects = EventEffects::default();
-        for event in &report.events {
-            next.receive(content, event, &mut effects)?;
-        }
-        effects::palette::play_cut(
-            &mut next.model.places,
-            &mut next.model.carried.palette,
-            effects::palette::Cut {
-                content: &content.art.effects,
-                rules: rules.effects,
-                requests: effects.requests,
-                finished_frames: frames,
-            },
-        )
-        .map_err(Fault::ColourEffect)?;
+        let effects = next.receive_all(content, &report.events)?;
+        next.play_colour_effects(effects::palette::Cut {
+            content: &content.art.effects,
+            rules: rules.effects,
+            requests: effects.requests,
+            finished_frames: frames,
+        })?;
         if let Some(picture) = &report.picture {
             next.draw(&picture.sprite_frame)?;
         }
@@ -194,6 +177,23 @@ impl State {
             pivot: content.scene.pivot,
             pages: effects.pages,
         })
+    }
+
+    fn play_colour_effects(&mut self, cut: effects::palette::Cut<'_>) -> Result<(), Fault> {
+        effects::palette::play_cut(&mut self.model.places, &mut self.model.carried.palette, cut)
+            .map_err(Fault::ColourEffect)
+    }
+
+    fn receive_all(
+        &mut self,
+        content: &Station,
+        events: &[SceneEvent],
+    ) -> Result<EventEffects, Fault> {
+        let mut effects = EventEffects::default();
+        for event in events {
+            self.receive(content, event, &mut effects)?;
+        }
+        Ok(effects)
     }
 
     fn receive(
@@ -247,5 +247,18 @@ impl State {
             .map_err(Fault::Sprites)?;
         self.model.carried.show_sprites(batch.oam);
         Ok(())
+    }
+}
+
+fn cut_work(cut: &Cut) -> Result<CutWork<'_>, Fault> {
+    match cut {
+        Cut::Unfinished => Ok(CutWork::UNFINISHED),
+        &Cut::Finished { ref music, frames } => Ok(CutWork {
+            advance: FrameAdvance::Finished {
+                completed: CompletedFrames::new(u16::from(frames)).ok_or(Fault::State)?,
+                music,
+            },
+            frames,
+        }),
     }
 }
