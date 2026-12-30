@@ -246,12 +246,44 @@ pub struct State<Shots> {
     room: Room,
 }
 
-#[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Default, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(from = "SavedRoom")]
 struct Room {
     grid: Option<CollisionGrid>,
     phase: Option<Phase>,
-    #[serde(skip)]
     movement_world_cache: Option<MovementWorld>,
+}
+
+#[derive(Deserialize)]
+struct SavedRoom {
+    grid: Option<CollisionGrid>,
+    phase: Option<Phase>,
+}
+
+#[derive(Serialize)]
+struct SavingRoom<'room> {
+    grid: &'room Option<CollisionGrid>,
+    phase: &'room Option<Phase>,
+}
+
+impl From<SavedRoom> for Room {
+    fn from(SavedRoom { grid, phase }: SavedRoom) -> Self {
+        Self {
+            grid,
+            phase,
+            movement_world_cache: None,
+        }
+    }
+}
+
+impl Serialize for Room {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        SavingRoom {
+            grid: &self.grid,
+            phase: &self.phase,
+        }
+        .serialize(serializer)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
