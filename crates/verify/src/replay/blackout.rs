@@ -121,7 +121,23 @@ fn admission_failure(frame: u64, why: &game::production::AdmissionFault) -> Outc
     )
 }
 
-pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
+fn locked_look(
+    origin: Origin,
+    previous: &oracle_record::FrameRecord,
+    clips: &import::samus::clips::Clips,
+) -> Result<Option<standing::LockedLook>, Outcome> {
+    if origin == Origin::Standing {
+        standing::LockedLook::read(previous, clips).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+pub(crate) fn admit(
+    case: &Case,
+    operations: &super::index::Operations,
+    sources: &Sources,
+) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "blackout seed"));
     };
@@ -132,7 +148,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let format = game::exact::save_files::Format(assets.save.clone());
     let previous = record(&mut cache, frame)?;
     let origin = origin(case, &previous)?;
-    origin.check(case, frame)?;
+    origin.check(case, operations, frame)?;
     let entry = Entry::from_checkpoint_origin(origin);
     let seed::StartOwners {
         state,
@@ -140,11 +156,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         cartridge,
         clock,
     } = seed::read(&previous, rom.lorom(), &format, entry)?;
-    let locked_look = if origin == Origin::Standing {
-        Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
-    } else {
-        None
-    };
+    let locked_look = locked_look(origin, &previous, &places.samus_clips)?;
     let art = if has_standing_body(origin) {
         let standing_sources = &places.samus_standing_sources;
         if entry == Entry::Suspended {

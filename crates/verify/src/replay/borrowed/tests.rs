@@ -25,7 +25,7 @@ fn qualifications_can_change_without_supplying_an_input() {
         .collect(),
         ..found.clone()
     };
-    assert_eq!(unclaimed.validate(), Ok(()));
+    assert_eq!(unclaimed.validate(&index.operations), Ok(()));
     let moved = Case {
         qualifications: Vec::from(["moved".to_owned()]),
         borrowed: unclaimed
@@ -35,7 +35,10 @@ fn qualifications_can_change_without_supplying_an_input() {
             .unwrap_or_default(),
         ..unclaimed.clone()
     };
-    assert_eq!(moved.validate(), Err(IndexFault::InvalidCase(moved.id)),);
+    assert_eq!(
+        moved.validate(&index.operations),
+        Err(IndexFault::InvalidCase(moved.id)),
+    );
 }
 
 fn phases(text: &str) -> Option<Vec<String>> {

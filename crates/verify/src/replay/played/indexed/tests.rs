@@ -10,7 +10,7 @@ fn a_played_window_belongs_to_its_provider() {
         .unwrap()
         .clone();
     assert_eq!(
-        declared.validate().err(),
+        declared.validate(&index.operations).err(),
         None,
         "flyby.validate() must be accepted"
     );
@@ -27,7 +27,7 @@ fn a_played_window_belongs_to_its_provider() {
         ..declared
     };
     assert_eq!(
-        flyby.validate().err(),
+        flyby.validate(&index.operations).err(),
         Some(IndexFault::InvalidCase(flyby.id))
     );
 }

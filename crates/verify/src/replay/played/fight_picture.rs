@@ -211,7 +211,7 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
         .iter()
         .find(|case| case.id.as_str() == "ridley/ordinary-picture")
         .unwrap();
-    let result = crate::replay::run(case, &super::tests::sources());
+    let result = crate::replay::run(case, &index.operations, &super::tests::sources());
     assert_eq!(result.outcome, Outcome::Pass, "{result:#?}");
     assert_eq!(result.counts.cuts, 2);
     assert_eq!(result.counts.restorations, 2);

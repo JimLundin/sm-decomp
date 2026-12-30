@@ -18,7 +18,9 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
     let standing = find("appearance/elevator-standing-suspended");
     let locked = find("appearance/elevator-standing-picture");
     assert_eq!(
-        Origin::SuspendedStanding.check(standing, 0).err(),
+        Origin::SuspendedStanding
+            .check(standing, &index.operations, 0)
+            .err(),
         None,
         "Origin::SuspendedStanding.check(&suspended, 0) must be accepted"
     );
@@ -26,13 +28,15 @@ fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
         borrowed: locked.borrowed.clone(),
         ..standing.clone()
     };
-    assert!(borrowed::is_valid(&suspended));
+    assert!(borrowed::is_valid(&suspended, &index.operations));
     let expected = Outcome::DataFailure {
         cut: Some(0),
         source: "borrowed operations for the admitted escape origin".into(),
     };
     assert_eq!(
-        Origin::SuspendedStanding.check(&suspended, 0).err(),
+        Origin::SuspendedStanding
+            .check(&suspended, &index.operations, 0)
+            .err(),
         Some(expected)
     );
 }

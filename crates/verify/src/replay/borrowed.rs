@@ -7,13 +7,12 @@ use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
-    sync::Arc,
 };
 
-#[derive(Clone, Default, Deserialize, serde::Serialize)]
+#[derive(Default, Deserialize, serde::Serialize)]
 #[serde(transparent)]
-pub(crate) struct Operations {
-    by_name: Arc<BTreeMap<String, Operation>>,
+pub struct Operations {
+    by_name: BTreeMap<String, Operation>,
 }
 
 impl fmt::Debug for Operations {
@@ -194,19 +193,21 @@ impl Operation {
     }
 }
 
-pub(crate) fn is_valid(case: &Case) -> bool {
+pub(crate) fn is_valid(case: &Case, operations: &Operations) -> bool {
     let candidates = escape::Origin::candidates(case);
     let origins: Vec<Option<escape::Origin>> = if candidates.is_empty() {
         Vec::from([None])
     } else {
         candidates.into_iter().map(Some).collect()
     };
-    origins.into_iter().any(|origin| is_valid_for(case, origin))
+    origins
+        .into_iter()
+        .any(|origin| is_valid_for(case, operations, origin))
 }
 
-fn is_valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
+fn is_valid_for(case: &Case, operations: &Operations, origin: Option<escape::Origin>) -> bool {
     let required = identity_set(
-        case.operations
+        operations
             .by_name
             .values()
             .filter(|operation| operation.is_required_by(case, origin))

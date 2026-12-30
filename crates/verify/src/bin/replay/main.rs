@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use verify::replay::{
     self, Sources,
     baseline::{BaselineFault, ValidatedBaseline},
-    index::{Case, CaseId, CaseKind},
+    index::{Case, CaseId, CaseKind, Operations},
     played::{Report, Stop, lag_schedule},
     result::CaseResult,
 };
@@ -254,16 +254,25 @@ fn run_index(command: &str, args: &[String]) -> Result<String, String> {
         }
     }
     .map_err(|fault| format!("case selection: {fault:?}"))?;
-    let cases = in_shard(selected, options.shard)?;
-    perform(action, &cases, options, validated_baseline.as_ref())
+    let sharded = Selected {
+        cases: in_shard(selected, options.shard)?,
+        operations: &index.operations,
+    };
+    perform(action, &sharded, options, validated_baseline.as_ref())
+}
+
+struct Selected<'index> {
+    cases: Vec<&'index Case>,
+    operations: &'index Operations,
 }
 
 fn perform(
     action: Operation,
-    cases: &[&Case],
+    selected: &Selected<'_>,
     options: Options,
     baseline: Option<&ValidatedBaseline>,
 ) -> Result<String, String> {
+    let cases = selected.cases.as_slice();
     let measured = match action {
         Operation::List => None,
         Operation::Merge => Some(Measurement::encode(
@@ -271,7 +280,7 @@ fn perform(
             Vec::new(),
         )?),
         Operation::Run | Operation::Check | Operation::Benchmark => {
-            Some(measure(action, cases, &options.sources)?)
+            Some(measure(action, selected, &options.sources)?)
         }
     };
     match measured {
@@ -489,13 +498,20 @@ impl Measurement {
     }
 }
 
-fn measure(command: Operation, cases: &[&Case], sources: &Sources) -> Result<Measurement, String> {
-    let run = || {
-        cases
-            .iter()
-            .map(|case| replay::run(case, sources))
-            .collect::<Vec<CaseResult>>()
-    };
+fn run_cases(selected: &Selected<'_>, sources: &Sources) -> Vec<CaseResult> {
+    selected
+        .cases
+        .iter()
+        .map(|case| replay::run(case, selected.operations, sources))
+        .collect()
+}
+
+fn measure(
+    command: Operation,
+    selected: &Selected<'_>,
+    sources: &Sources,
+) -> Result<Measurement, String> {
+    let run = || run_cases(selected, sources);
     if command == Operation::Benchmark {
         let warmup = run();
         let warmup_receipt = receipt(&warmup)?;

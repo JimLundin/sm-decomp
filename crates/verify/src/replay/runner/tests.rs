@@ -21,7 +21,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
         lock: std::env::var_os("SM_LOCK").unwrap().into(),
         ..Sources::default()
     };
-    let admitted = admission::admit(&case, &sources).unwrap();
+    let admitted = admission::admit(&case, &index.operations, &sources).unwrap();
     let checkpoint = |sample: &super::Case| {
         super::origin_checkpoint(
             sample,
@@ -41,7 +41,8 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
 fn an_early_difference_keeps_the_matching_prefix_digest() {
     let case = without_checkpoints("sender-offer/ordered-pair");
     let sources = Sources::default();
-    let complete = crate::replay::run(&case, &sources);
+    let operations = operations();
+    let complete = crate::replay::run(&case, &operations, &sources);
     assert_eq!(complete.outcome, Outcome::Pass);
 
     let baseline = case.clone();
@@ -57,7 +58,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
             ..control.clone()
         },
     );
-    let mut admitted = admission::admit(&changed, &sources).unwrap();
+    let mut admitted = admission::admit(&changed, &operations, &sources).unwrap();
     admitted.schedule.push(1);
     let mut partial = super::Receipt::default();
 
@@ -70,6 +71,12 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     );
     assert_eq!(partial.counts, complete.counts);
     assert_eq!(partial.digest(), complete.observation_sha256);
+}
+
+fn operations() -> crate::replay::index::Operations {
+    Index::parse(crate::replay::REPLAY_INDEX_TEXT)
+        .unwrap()
+        .operations
 }
 
 fn without_checkpoints(id: &str) -> super::Case {
@@ -115,10 +122,10 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     };
     let case = find("sender-offer/ordered-pair");
     let sources = Sources::default();
-    let mut admitted = admission::admit(case, &sources).unwrap();
+    let mut admitted = admission::admit(case, &index.operations, &sources).unwrap();
     let control = case.sender_control().expect("sender offer control");
     let other = with_control(case, without_first_cue(control));
-    let alternative = admission::admit(&other, &sources).unwrap();
+    let alternative = admission::admit(&other, &index.operations, &sources).unwrap();
     let checkpoints = [0, 1, 2].map(|cut| executed_checkpoint(&mut admitted, cut));
     let mut proof = super::ScheduledReplay {
         schedule: Vec::from([0, 1, 2]),
@@ -199,8 +206,9 @@ fn native_control_sources() -> Sources {
 fn native_expected_mutation_cannot_change_carried_production() {
     let case = native_control_case();
     let sources = native_control_sources();
-    let mut reference = admission::admit(&case, &sources).unwrap();
-    let mut altered = admission::admit(&case, &sources).unwrap();
+    let operations = operations();
+    let mut reference = admission::admit(&case, &operations, &sources).unwrap();
+    let mut altered = admission::admit(&case, &operations, &sources).unwrap();
     for admitted in [&mut reference, &mut altered] {
         let _ = admitted.execute(0).unwrap();
     }

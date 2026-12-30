@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::borrowed::{Declaration, Operations};
+use super::borrowed::Declaration;
+pub use super::borrowed::Operations;
 pub use super::native_packets::NativePacket;
 use super::played::witnesses::Witnesses;
 
@@ -385,8 +386,6 @@ pub struct Case<Input = Borrowed> {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub qualifications: Vec<String>,
     pub borrowed: Vec<Input>,
-    #[serde(skip)]
-    pub(crate) operations: Operations,
     pub checkpoints: Checkpoints,
 }
 
@@ -398,13 +397,15 @@ pub enum Checkpoints {
     Required,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(try_from = "IndexDocument")]
 pub struct Index {
     pub format: u16,
     pub engine_api: String,
     pub observation_schema: String,
     pub lock: PathBuf,
+    #[serde(rename = "borrowed")]
+    pub operations: Operations,
     #[serde(rename = "case")]
     pub cases: Vec<Case>,
 }
@@ -448,7 +449,6 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
         limits,
         qualifications,
         borrowed,
-        operations: _,
         checkpoints,
     } = declared;
     Some(Case {
@@ -472,7 +472,6 @@ fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
         limits,
         qualifications,
         borrowed: operations.borrowed(borrowed)?,
-        operations: operations.clone(),
         checkpoints,
     })
 }
@@ -516,6 +515,7 @@ impl TryFrom<IndexDocument> for Index {
             engine_api: doc.engine_api,
             observation_schema: doc.observation_schema,
             lock: doc.lock,
+            operations: doc.operations,
             cases,
         })
     }
@@ -797,7 +797,7 @@ impl Case {
         }
     }
 
-    pub fn validate(&self) -> Result<(), IndexFault> {
+    pub fn validate(&self, operations: &Operations) -> Result<(), IndexFault> {
         let declared = self
             .expectations
             .fields
@@ -805,7 +805,7 @@ impl Case {
             .strict_add(self.expectations.outputs.len());
         if self.has_invalid_sources()
             || self.has_invalid_identity(declared)
-            || self.has_invalid_scope()
+            || self.has_invalid_scope(operations)
         {
             Err(IndexFault::InvalidCase(self.id.clone()))
         } else {
@@ -848,10 +848,10 @@ impl Case {
             || unique.len() != declared
     }
 
-    fn has_invalid_scope(&self) -> bool {
+    fn has_invalid_scope(&self, operations: &Operations) -> bool {
         !self.is_start_admitted()
             || !self.has_consistent_scope()
-            || !super::borrowed::is_valid(self)
+            || !super::borrowed::is_valid(self, operations)
             || self.borrowed.iter().any(Borrowed::is_incomplete)
     }
 
@@ -910,7 +910,7 @@ impl Index {
         {
             Err(IndexFault::Schema)
         } else {
-            validate_cases(&self.cases)
+            validate_cases(&self.cases, &self.operations)
         }
     }
 
@@ -942,20 +942,26 @@ impl Index {
     }
 }
 
-fn validate_cases(cases: &[Case]) -> Result<(), IndexFault> {
+fn validate_cases(cases: &[Case], operations: &Operations) -> Result<(), IndexFault> {
     if cases.is_empty() {
         Err(IndexFault::Empty)
     } else {
         cases
             .iter()
-            .try_fold(BTreeSet::new(), admit_case)
+            .try_fold(BTreeSet::new(), |ids, case| {
+                admit_case(ids, case, operations)
+            })
             .and(Ok(()))
     }
 }
 
-fn admit_case(mut ids: BTreeSet<CaseId>, case: &Case) -> Result<BTreeSet<CaseId>, IndexFault> {
+fn admit_case(
+    mut ids: BTreeSet<CaseId>,
+    case: &Case,
+    operations: &Operations,
+) -> Result<BTreeSet<CaseId>, IndexFault> {
     if ids.insert(case.id.clone()) {
-        case.validate()?;
+        case.validate(operations)?;
         Ok(ids)
     } else {
         Err(IndexFault::DuplicateCase(case.id.clone()))

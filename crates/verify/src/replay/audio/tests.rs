@@ -43,7 +43,7 @@ fn swapped_authenticated_audio_arms_fail_before_comparison() {
     for (source, other) in [(&control, &expiry), (&expiry, &control)] {
         let mut case = source.clone();
         case.start.clone_from(&other.start);
-        let result = run(&case, &sources);
+        let result = run(&case, &index.operations, &sources);
         assert_eq!(
             result.outcome,
             data_failure(None, "opening Ceres audio origin arm")
@@ -93,7 +93,7 @@ fn expiry_arm_cannot_step_across_the_intervention() {
         end: End { cut_inclusive: 65 },
         ..indexed_expiry
     };
-    let result = run(&expiry, &capture_sources());
+    let result = run(&expiry, &index.operations, &capture_sources());
     assert_eq!(
         result.outcome,
         data_failure(

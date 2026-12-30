@@ -7,7 +7,7 @@ use serde::Serialize;
 
 const INDEX: &str = include_str!("../../../../../../scenarios/replay/index.toml");
 
-#[derive(Clone, Serialize)]
+#[derive(Serialize)]
 struct OneCaseIndex {
     format: u16,
     engine_api: String,
@@ -21,12 +21,6 @@ struct OneCaseIndex {
 impl OneCaseIndex {
     fn with_case(id: &str) -> Self {
         let index = Index::parse(INDEX).unwrap();
-        let borrowed = index
-            .cases
-            .first()
-            .expect("the indexed case")
-            .operations
-            .clone();
         let case = index
             .cases
             .into_iter()
@@ -42,7 +36,7 @@ impl OneCaseIndex {
             observation_schema: index.observation_schema,
             lock: index.lock,
             played_witnesses: Some(super::parse(INDEX).unwrap()),
-            borrowed,
+            borrowed: index.operations,
             case,
         }
     }
@@ -87,7 +81,7 @@ fn indexes_declare_every_played_witness_table() {
         cut: None,
         source: "played witness catalogue".into(),
     };
-    check_omitted_tables(&document, &refusal);
+    check_omitted_tables("ridley/alternate-rise-hit", &refusal);
 
     let mut local = document.played_witnesses.clone().unwrap();
     local.room_video.as_mut().unwrap().overlay_pieces = 10;
@@ -113,11 +107,11 @@ fn indexes_declare_every_played_witness_table() {
     assert_eq!(super::parse(&obsolete.text()).err(), Some(refusal));
 }
 
-fn check_omitted_tables(document: &OneCaseIndex, refusal: &Outcome) {
+fn check_omitted_tables(id: &str, refusal: &Outcome) {
     use OmittedTable::{FrontEnd, RoomVideo, Shaft, Shared};
 
     for missing in [Shared, RoomVideo, Shaft, FrontEnd] {
-        let copied = document.clone();
+        let copied = OneCaseIndex::with_case(id);
         let partial = OneCaseIndex {
             played_witnesses: missing.omit_from(copied.played_witnesses.unwrap()),
             ..copied

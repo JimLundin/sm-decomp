@@ -51,6 +51,12 @@ fn with_packet(start: Start, packet: &Path) -> Option<Start> {
         | Start::NativeSeed { .. } => None,
     }
 }
+fn operations() -> crate::replay::index::Operations {
+    Index::parse(crate::replay::REPLAY_INDEX_TEXT)
+        .unwrap()
+        .operations
+}
+
 fn native_case(packet: &Path) -> crate::replay::index::Case {
     named_case(packet, "movement-native-occupied-first-search")
 }
@@ -59,7 +65,7 @@ fn native_projection_comes_from_the_case_alone() {
     use crate::replay::index::{Case, Expectations, NativeProjection};
     let case = native_case(Path::new("input"));
     assert_eq!(
-        case.validate().err(),
+        case.validate(&operations()).err(),
         None,
         "case.validate() must be accepted"
     );
@@ -113,6 +119,7 @@ fn native_search_contract() {
     let case = native_case(&packet);
     let result = crate::replay::run(
         &case,
+        &operations(),
         &Sources {
             rom,
             ..Sources::default()
@@ -172,7 +179,8 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         native: packet.parent().unwrap().to_owned(),
         ..Sources::default()
     };
-    let mut baseline = admission::admit(&case, &sources).unwrap();
+    let operations = operations();
+    let mut baseline = admission::admit(&case, &operations, &sources).unwrap();
     let _ = baseline.execute(case.end.cut_inclusive).unwrap();
     for FileIntervention {
         case_folder: id,
@@ -194,7 +202,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             CompletionFault::Missing => std::fs::remove_file(path).unwrap(),
             CompletionFault::Malformed => std::fs::write(path, "format = 0\n").unwrap(),
         }
-        let mut admitted = admission::admit(&named, &mutation_sources).unwrap();
+        let mut admitted = admission::admit(&named, &operations, &mutation_sources).unwrap();
         let failure = admitted.execute(named.end.cut_inclusive).err().unwrap();
         check_retained(&failure, &admitted, &baseline, named.end.cut_inclusive);
         std::fs::remove_dir_all(root).unwrap();
@@ -360,6 +368,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     let case = native_case(&packet);
     let mut admitted = admission::admit(
         &case,
+        &operations(),
         &Sources {
             rom,
             ..Sources::default()
@@ -402,6 +411,7 @@ fn native_search_production_fault_receipt() {
     let case = native_case(&packet);
     let result = crate::replay::run(
         &case,
+        &operations(),
         &Sources {
             rom,
             ..Sources::default()
@@ -432,6 +442,7 @@ fn native_touch_contract() {
     let case = named_case(&packet, "movement-native-enemy-stop-terrain-absence");
     let result = crate::replay::run(
         &case,
+        &operations(),
         &Sources {
             rom,
             ..Sources::default()

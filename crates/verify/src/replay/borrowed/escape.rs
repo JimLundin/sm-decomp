@@ -33,8 +33,13 @@ impl Origin {
         }
     }
 
-    pub(crate) fn check(self, case: &Case, cut: u64) -> Result<(), Outcome> {
-        if super::is_valid_for(case, Some(self)) {
+    pub(crate) fn check(
+        self,
+        case: &Case,
+        operations: &super::Operations,
+        cut: u64,
+    ) -> Result<(), Outcome> {
+        if super::is_valid_for(case, operations, Some(self)) {
             Ok(())
         } else {
             Err(data_failure(
