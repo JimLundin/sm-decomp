@@ -256,8 +256,11 @@ const fn figure_number(request: FigureRequest) -> u16 {
 
 fn with_cursor(pool: &EffectSlots, slot: usize, cursor: Cursor) -> EffectSlots {
     let &(mut places) = pool.places();
-    if let Some(Some(effect)) = places.get_mut(slot) {
-        effect.cursor = cursor;
+    if let Some(place) = places.get_mut(slot) {
+        *place = place.map(|effect| ActiveEffect {
+            burst: effect.burst,
+            cursor,
+        });
     }
     EffectSlots::from(places)
 }

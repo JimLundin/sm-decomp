@@ -67,11 +67,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         Facing::Right,
     );
     let mut samus = made.samus;
-    let narrow: Radius = Pair {
-        x: Wrapping(0),
-        y: Wrapping(21),
-    };
-    let mut body = |_| narrow;
+    let mut body = narrow_body;
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -114,6 +110,13 @@ fn a_span_of_4096_cells_costs_the_cells_she_reads() {
     assert_ne!(row, None, "she reads no whole row: {refused:?}");
     let read = first_step(&SolidRoom { one_cell_row: row });
     assert_eq!(read.as_ref().err(), None, "{read:?}");
+}
+
+const fn narrow_body(_: Pose) -> Radius {
+    Pair {
+        x: Wrapping(0),
+        y: Wrapping(21),
+    }
 }
 
 const fn no_cannon_heading(_: Pose) -> Option<types::weapons::FiringDirection> {

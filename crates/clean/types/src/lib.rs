@@ -652,6 +652,11 @@ impl<K: Enum> Set<K> {
         self.0[member] = Membership::Present;
     }
 
+    fn with(mut self, member: K) -> Self {
+        self.insert(member);
+        self
+    }
+
     pub fn remove(&mut self, member: K) {
         self.0[member] = Membership::Absent;
     }
@@ -680,11 +685,9 @@ impl<K: Enum> Set<K> {
 
 impl<K: Enum> FromIterator<K> for Set<K> {
     fn from_iter<T: IntoIterator<Item = K>>(members: T) -> Self {
-        let mut set = Self(EnumMap::default());
-        for member in members {
-            set.insert(member);
-        }
-        set
+        members
+            .into_iter()
+            .fold(Self(EnumMap::default()), Self::with)
     }
 }
 

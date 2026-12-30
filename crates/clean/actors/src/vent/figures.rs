@@ -9,7 +9,7 @@ use types::Pair;
 use crate::population::contact::FigureContactReactions;
 use crate::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 
-static EMPTY_FIGURE: SpriteFigure = SpriteFigure::EMPTY;
+const EMPTY_FIGURE: &SpriteFigure = &SpriteFigure::EMPTY;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VentFigures {
@@ -24,7 +24,7 @@ impl VentFigures {
     pub fn puff(&self, facing: VentFacing, figure: PuffFigure) -> &SpriteFigure {
         self.puffs[facing]
             .get(figure.index())
-            .unwrap_or(&EMPTY_FIGURE)
+            .unwrap_or(EMPTY_FIGURE)
     }
 }
 

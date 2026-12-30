@@ -11,7 +11,7 @@ use crate::population::contact::FigureContactReactions;
 pub use crate::bosses::ridley::fight::WING_BEATS;
 pub use crate::bosses::ridley::fight::picture::TIP_LOOKS;
 
-static EMPTY_FIGURE: SpriteFigure = SpriteFigure::EMPTY;
+const EMPTY_FIGURE: &SpriteFigure = &SpriteFigure::EMPTY;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BodyPart {
@@ -68,6 +68,6 @@ impl RidleyArt {
             PictureFigure::Baby(look) => Some(&self.babies[look]),
             PictureFigure::Door => Some(&self.door),
         };
-        shown_figure.unwrap_or(&EMPTY_FIGURE)
+        shown_figure.unwrap_or(EMPTY_FIGURE)
     }
 }
