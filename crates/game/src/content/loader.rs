@@ -88,40 +88,42 @@ struct AdmittedStarts {
 
 fn admit_start_places(
     starts: &Starts,
-    mut plans: BTreeMap<rooms::loader::RoomId, RoomPlan>,
+    plans: BTreeMap<rooms::loader::RoomId, RoomPlan>,
 ) -> Result<AdmittedStarts, ContentFault> {
-    let mut named_starts = EnumMap::default();
-    for place in starts.places() {
-        admit_start_place(starts, place, &mut plans, &mut named_starts)?;
-    }
-    Ok(AdmittedStarts {
+    let mut admitted = AdmittedStarts {
         plans,
-        named_starts,
-    })
+        named_starts: EnumMap::default(),
+    };
+    for place in starts.places() {
+        admitted.admit(starts, place)?;
+    }
+    Ok(admitted)
 }
 
-fn admit_start_place(
-    starts: &Starts,
-    place: &data::assets::start::StartPlace,
-    plans: &mut BTreeMap<rooms::loader::RoomId, RoomPlan>,
-    named_starts: &mut EnumMap<types::NamedStart, Option<NamedPlace>>,
-) -> Result<(), ContentFault> {
-    let Some(room) = place.room else {
-        return Ok(());
-    };
-    let Some(plan) = plans.get_mut(&room) else {
-        return Ok(());
-    };
-    let number = u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
-    plan.start_places.push(start_place(place));
-    let named = NamedPlace {
-        room,
-        place: StartPlace(number),
-    };
-    for name in starts.names_at(place.key) {
-        named_starts[name] = Some(named);
+impl AdmittedStarts {
+    fn admit(
+        &mut self,
+        starts: &Starts,
+        place: &data::assets::start::StartPlace,
+    ) -> Result<(), ContentFault> {
+        let Some(room) = place.room else {
+            return Ok(());
+        };
+        let Some(plan) = self.plans.get_mut(&room) else {
+            return Ok(());
+        };
+        let number =
+            u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
+        plan.start_places.push(start_place(place));
+        let named = NamedPlace {
+            room,
+            place: StartPlace(number),
+        };
+        for name in starts.names_at(place.key) {
+            self.named_starts[name] = Some(named);
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 #[derive(Clone, Copy, Enum)]

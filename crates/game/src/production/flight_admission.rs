@@ -401,7 +401,7 @@ impl Production {
             .and_then(|cartridge| cartridge.state.run.as_mut())
             .ok_or(AdmissionFault::WrongScope)?
             .profile
-            .controls = controls;
+            .follow_controls(controls);
         let FlightScope { content, rules } = self.context.for_flight(flight);
         let next = Self::admit(world, self.selection, content, rules)?;
         self.commit(next);
