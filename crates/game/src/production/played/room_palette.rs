@@ -9,11 +9,19 @@ impl super::State {
         timing: Timing,
         display: super::RoomDisplay,
     ) {
-        colours::stage_palette(
-            &mut room_video.video,
-            &self.palette.current,
-            timing.publishes,
-            display,
-        );
+        let current = &self.palette.current;
+        if timing.is_publishing() {
+            room_video.record_published_palette(current);
+        }
+        display.stage(|| {
+            colours::stage_palette(
+                &mut room_video.video,
+                current,
+                room_video.published_palette.as_ref(),
+            );
+        });
     }
 }
+
+#[cfg(test)]
+mod tests;

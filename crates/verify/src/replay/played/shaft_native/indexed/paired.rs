@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod palette;
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
 use crate::replay::played::rows::RowLocation;
@@ -50,6 +51,7 @@ struct PriorPicture {
     scroll: Scroll,
     palette: [game::state::video::CgramWord; game::state::video::CGRAM_COLOURS],
     published_oam: game::state::video::Oam,
+    published_colours: [game::state::video::CgramWord; game::state::video::CGRAM_COLOURS],
 }
 
 impl PriorPicture {
@@ -60,6 +62,7 @@ impl PriorPicture {
             scroll: first_scroll(video),
             palette: video.batch.cgram,
             published_oam: video.memory.oam,
+            published_colours: video.memory.cgram,
         }
     }
 
@@ -71,6 +74,7 @@ impl PriorPicture {
     ) -> Result<(), Outcome> {
         if matches!(sinks.display, played::RoomDisplay::Discard)
             && (video.video.batch.cgram != self.palette
+                || video.video.memory.cgram != self.published_colours
                 || video.video.memory.oam != self.published_oam)
         {
             Err(data_failure(
@@ -321,7 +325,9 @@ fn check_shared_facts(
         Err(data_failure(Some(cut), "paired live Blackout fact"))
     })?;
     assert_eq!(rooms.right.clock, rooms.left.clock, "frame clock at {cut}");
-    if rooms.right.video.picture == rooms.left.video.picture {
+    if rooms.right.video.picture == rooms.left.video.picture
+        && rooms.right.video.published_palette == rooms.left.video.published_palette
+    {
         Ok(())
     } else {
         Err(data_failure(Some(cut), "paired background picture"))
@@ -604,6 +610,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         let turn = cursor.turn(current, cut, place);
         if cut == 223 {
             check_resumed_front(&turn, &run)?;
+            let _ = palette::resume(&run, &turn)?;
         }
         let output = turn.advance(&mut run)?;
         assert_eq!(output.outputs.doors.aligned_start.is_some(), cut == 222);
@@ -618,7 +625,8 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         }
         cursor.finish(turn.current);
     }
-    report_jump_coverage(run, history_checks)
+    report_jump_coverage(run, history_checks)?;
+    palette::held_changes(&fixture)
 }
 
 fn check_departure(turn: &Turn, run: &Run) -> Result<(), Outcome> {
