@@ -17,6 +17,40 @@ pub struct InvalidCursor {
     pub raw: u16,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "SavedCursor")]
+pub struct Cursor {
+    pub rules: Rules,
+    pub used: SlotsUsed,
+}
+
+impl Cursor {
+    #[must_use]
+    pub const fn start(rules: Rules) -> Self {
+        Self {
+            rules,
+            used: SlotsUsed::NONE,
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct SavedCursor {
+    rules: Rules,
+    used: u16,
+}
+
+impl TryFrom<SavedCursor> for Cursor {
+    type Error = InvalidCursor;
+
+    fn try_from(SavedCursor { rules, used }: SavedCursor) -> Result<Self, Self::Error> {
+        Ok(Self {
+            rules,
+            used: SlotsUsed::restore(rules, used)?,
+        })
+    }
+}
+
 impl SlotsUsed {
     pub(crate) fn place(
         &mut self,

@@ -154,16 +154,26 @@ fn the_selected_table_changes_only_the_capped_draw() {
         },
         ..room(1)
     };
-    let mut large = start(expanded);
+    let mut large = start(expanded.clone());
     for _ in 1..=12 {
         assert_eq!(advance(&mut ordinary), advance(&mut large));
         assert_eq!(ordinary.game().world(), large.game().world());
-        assert_eq!(ordinary.picture().unwrap().sprites.writes.len(), 128);
-        assert_eq!(
-            large.picture().unwrap().sprites.ordinary_points().count(),
-            137
-        );
+        let default = ordinary.picture().unwrap().sprites;
+        let larger = large.picture().unwrap().sprites;
+        assert_eq!(default.writes.len(), 128);
+        assert_eq!(larger.writes.get(..128), Some(default.writes.as_slice()));
+        assert_eq!(larger.writes.get(128).unwrap().piece.0, 128);
+        assert_eq!(larger.ordinary_points().count(), 137);
     }
+    let saved = large.save().unwrap();
+    assert_eq!(
+        Run::restore(&saved, room(1), Rules::default()).unwrap_err(),
+        Fault::Admission(AdmissionFault::ContentChanged)
+    );
+    assert_eq!(
+        Run::restore(&saved, expanded, Rules::default()).unwrap(),
+        large
+    );
 }
 
 #[test]

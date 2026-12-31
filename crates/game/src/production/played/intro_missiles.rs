@@ -12,6 +12,7 @@ use types::supplies::Stock;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
+    pub(in crate::production) sprites: render::budget::Rules,
     art: projectile::IntroMissile,
     power: PowerContent,
     model: projectiles::WeaponContent,
@@ -19,6 +20,7 @@ pub struct Content {
 
 #[derive(serde::Serialize)]
 struct ContentWire<'content> {
+    sprites: render::budget::Rules,
     art: &'content projectile::IntroMissile,
     power: &'content PowerContent,
 }
@@ -26,6 +28,7 @@ struct ContentWire<'content> {
 impl serde::Serialize for Content {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         ContentWire {
+            sprites: self.sprites,
             art: &self.art,
             power: &self.power,
         }
@@ -88,10 +91,20 @@ impl Content {
                 beam: power.model().clone(),
                 missile,
             };
-            Ok(Self { art, power, model })
+            Ok(Self {
+                sprites: render::budget::Rules::REFERENCE,
+                art,
+                power,
+                model,
+            })
         } else {
             Err(Fault::Content)
         }
+    }
+
+    #[must_use]
+    pub fn with_sprites(self, sprites: render::budget::Rules) -> Self {
+        Self { sprites, ..self }
     }
 
     pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<projectiles::Muzzle, Fault> {
@@ -295,8 +308,14 @@ fn draw(pictures: projectiles::IntroPictures, content: &Content) -> Result<Sprit
     Ok(draw)
 }
 
-pub fn prepare_sprite_visits(visits: &[SpriteDraw]) -> Result<Oam, Refusal> {
-    let mut batch = NmiBatch::default();
+pub fn prepare_sprite_visits(
+    visits: &[SpriteDraw],
+    rules: render::budget::Rules,
+) -> Result<Oam, Refusal> {
+    let mut batch = NmiBatch {
+        sprites: render::budget::Cursor::start(rules),
+        ..NmiBatch::default()
+    };
     batch.append_archived_visits(visits, SpriteLayer::SamusShots)?;
     batch.finalise_oam()?;
     Ok(batch.oam)

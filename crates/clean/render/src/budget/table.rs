@@ -9,8 +9,17 @@ const REFERENCE_SLOTS: u16 = 128;
 const REFERENCE_TABLE: num::NonZeroU16 =
     num::NonZeroU16::new(REFERENCE_SLOTS).expect("the reference table has slots");
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(try_from = "u16")]
 pub struct TableSize(num::NonZeroU16);
+
+impl TryFrom<u16> for TableSize {
+    type Error = crate::RenderContentError;
+
+    fn try_from(slots: u16) -> Result<Self, Self::Error> {
+        Self::new(slots).ok_or(crate::RenderContentError::InvalidTable)
+    }
+}
 
 impl TableSize {
     pub const REFERENCE: Self = Self(REFERENCE_TABLE);
@@ -59,7 +68,7 @@ impl TableSize {
     }
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub slots: TableSize,
 }

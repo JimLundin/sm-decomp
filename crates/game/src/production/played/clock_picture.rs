@@ -22,14 +22,12 @@ impl ClockPicture {
         figures: &Figures,
         picture: CountdownPicture,
         sets: &OwnerSets,
+        rules: Rules,
     ) -> Result<Option<Vec<ClockSprite>>, Fault> {
         let contribution = picture
             .sprite_contribution(
                 || countdown_art(figures),
-                SpriteFrameInputs {
-                    rules: Rules::REFERENCE,
-                    sets,
-                },
+                SpriteFrameInputs { rules, sets },
                 SlotsUsed::NONE,
             )
             .map_err(|why| {
@@ -38,7 +36,7 @@ impl ClockPicture {
                     .map(Fault::Sprites)
                     .unwrap_or(Fault::Hud)
             })?;
-        clock(contribution).map_err(|_| Fault::Hud)
+        clock(contribution).map_err(Fault::Sprites)
     }
 
     pub(super) fn install(
@@ -56,7 +54,12 @@ impl ClockPicture {
 
     #[cfg(test)]
     fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Result<(), Fault> {
-        let drawn = Self::draw(figures, picture, &data::assets::actors::BASE_COLOURS)?;
+        let drawn = Self::draw(
+            figures,
+            picture,
+            &data::assets::actors::BASE_COLOURS,
+            Rules::REFERENCE,
+        )?;
         self.install(drawn, PassagePublication::Held);
         Ok(())
     }

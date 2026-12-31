@@ -97,3 +97,27 @@ fn a_picture_s_lone_pieces_each_take_a_lone_draw() {
         None
     );
 }
+
+#[test]
+fn a_saved_cursor_is_checked_against_its_own_table() {
+    use render::budget::Cursor;
+    let read = |slots: u16, used: u16| {
+        let text = format!("used = {used}\n[rules]\nslots = {slots}");
+        toml::from_str::<Cursor>(&text).ok()
+    };
+    for size in [16, 128, 256, 1024] {
+        let slots = TableSize::new(size).unwrap();
+        let reach = slots.reach();
+        assert_eq!(
+            read(size, reach),
+            Some(Cursor {
+                rules: Rules { slots },
+                used: SlotsUsed(reach)
+            })
+        );
+        assert_eq!(read(size, reach.strict_add(1)), None);
+    }
+    for invalid in [0, 15, 17, 1040] {
+        assert_eq!(read(invalid, 0), None);
+    }
+}

@@ -594,7 +594,7 @@ fn check_standing_publication(
     let strips = checkpoint.machine.video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
     let pending_oam = checkpoint.machine.video.batch.oam;
-    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(2));
+    assert_eq!(checkpoint.machine.video.batch.sprites.used, SlotsUsed(2));
     assert_ne!(pending_oam, live.oam);
 
     let suspended = Cut {
@@ -608,7 +608,7 @@ fn check_standing_publication(
         .unwrap();
     assert_eq!(&checkpoint.machine.video.memory, live);
     assert_eq!(checkpoint.machine.video.batch.oam, pending_oam);
-    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(2));
+    assert_eq!(checkpoint.machine.video.batch.sprites.used, SlotsUsed(2));
     assert_eq!(checkpoint.machine.video.batch.standing_strips, strips);
     assert_eq!(held.standing_publication, StandingStrips::default());
     let mut expected_oam = pending_oam;
@@ -646,7 +646,7 @@ fn check_publishing_standing(
         .advance(&mut checkpoint.machine, publish, content)
         .unwrap();
     assert_eq!(&checkpoint.machine.video.memory.oam, expected_oam);
-    assert_eq!(checkpoint.machine.video.batch.sprites, SlotsUsed(0));
+    assert_eq!(checkpoint.machine.video.batch.sprites.used, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
     assert_standing_words(&checkpoint.machine.video.memory);
     let repeated = checkpoint

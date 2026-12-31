@@ -31,7 +31,7 @@ fn reloaded_video(video: &game::state::video::Video, cut: u64) -> Box<game::stat
         canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
     if cut == 241 {
         assert_ne!(
-            reloaded.batch.sprites.count(),
+            reloaded.batch.sprites.used.count(),
             0,
             "effect picture still waiting for publication"
         );

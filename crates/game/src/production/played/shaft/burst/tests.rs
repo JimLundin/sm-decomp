@@ -122,10 +122,8 @@ fn two_piece_picture() -> Spritemap {
 fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
     use render::budget::SlotsUsed;
     let picture = two_piece_picture();
-    let mut batch = NmiBatch {
-        sprites: SlotsUsed(1),
-        ..NmiBatch::default()
-    };
+    let mut batch = NmiBatch::default();
+    batch.reserve_sprites(SlotsUsed(1));
     batch
         .draw_sprites(
             Placing::Wrapping,
@@ -155,7 +153,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
             Placed::at(4, HIDDEN_Y, 0x45)
         ]
     );
-    assert_eq!(batch.sprites, SlotsUsed(5));
+    assert_eq!(batch.sprites.used, SlotsUsed(5));
     assert_eq!(batch.oam.high.first(), Some(&0b1100_1100));
 }
 

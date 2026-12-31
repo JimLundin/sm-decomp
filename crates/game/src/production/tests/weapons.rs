@@ -642,6 +642,10 @@ fn assert_point_contact(projectiles: Option<ProjectileOutputs>) {
 }
 
 fn intro_missile_content() -> Content {
+    missile_content(render::budget::Rules::REFERENCE)
+}
+
+fn missile_content(sprites: render::budget::Rules) -> Content {
     use crate::production::played::intro_missiles;
     let art = projectile::IntroMissile {
         sheet: sheet(),
@@ -658,7 +662,9 @@ fn intro_missile_content() -> Content {
     };
     Content {
         projectiles: Some(ProjectileContent::IntroMissiles(Box::new(
-            intro_missiles::Content::new(art, content()).unwrap(),
+            intro_missiles::Content::new(art, content())
+                .unwrap()
+                .with_sprites(sprites),
         ))),
         ..Content::default()
     }
@@ -1030,6 +1036,12 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
 
 #[test]
 fn wrapping_flying_picture_refuses_the_entire_opportunity() {
+    for slots in [16, 128] {
+        last_slot(render::budget::TableSize::new(slots).unwrap());
+    }
+}
+
+fn last_slot(slots: render::budget::TableSize) {
     use crate::production::weapons::FlyingDraw;
     use crate::state::video::NmiBatch;
     use render::budget::SlotsUsed;
@@ -1037,7 +1049,10 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
     let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let previous = production.save().unwrap();
     let batch = NmiBatch {
-        sprites: SlotsUsed(127),
+        sprites: render::budget::Cursor {
+            rules: render::budget::Rules { slots },
+            used: SlotsUsed(slots.slots().strict_sub(1)),
+        },
         ..NmiBatch::default()
     };
     let result = production.advance(
@@ -1063,4 +1078,34 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
         Err(ProductionFault::Unsupported(Unsupported::BeamDrawing))
     );
     assert_eq!(production.save().unwrap(), previous);
+}
+
+#[test]
+fn an_unencodable_missile_picture_keeps_the_pending_picture_and_projectile_state() {
+    use crate::production::intro_missile_scope::{Input, Presentation};
+    use crate::production::sprite_budget::Refusal;
+    let sprites = render::budget::Rules {
+        slots: render::budget::TableSize::new(256).unwrap(),
+    };
+    let expanded = missile_content(sprites);
+    let initial = one_missile_start();
+    let mut game = admit_missiles(&initial, expanded, Rules::default());
+    let saved = game.save().unwrap();
+    let input = Input {
+        world: &world(),
+        turn: None,
+        presentation: Presentation::Hidden,
+    };
+    let limit = crate::exact::sprites::Unencodable::OutsideTheTable;
+    assert_eq!(
+        game.advance(input.into()),
+        Err(ProductionFault::Unsupported(Unsupported::Sprites(
+            Refusal::Unencodable(limit)
+        )))
+    );
+    assert_eq!(game.save().unwrap(), saved);
+    assert_eq!(
+        Production::restore(&saved, intro_missile_content(), Rules::default()).err(),
+        Some(crate::production::AdmissionFault::ContentChanged)
+    );
 }

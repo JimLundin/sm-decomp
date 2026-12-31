@@ -8,7 +8,7 @@ use data::assets::countdown::Figures;
 use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
 use render::SpriteSet;
-use render::budget::{Rules, SlotsUsed};
+use render::budget::SlotsUsed;
 use render::sprite::{SpriteFrameInputs, SpritePiece};
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,7 @@ pub(super) fn draw(
         .sprite_contribution(
             || Ok::<_, Fault>(&art),
             SpriteFrameInputs {
-                rules: Rules::REFERENCE,
+                rules: batch.sprites.rules,
                 sets: &BASE_COLOURS,
             },
             SlotsUsed::NONE,

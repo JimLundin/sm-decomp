@@ -12,6 +12,16 @@ use scenes::explosion::state::ExplosionStage;
 use scenes::zebes::HandOn;
 
 impl Rules {
+    pub(in crate::production) fn check_sprites(self, video: Option<&Video>) -> Result<(), Fault> {
+        if self.station.sprites == self.flight.sprites
+            && matches!(video, Some(image) if image.has_sprite_rules(self.station.sprites))
+        {
+            Ok(())
+        } else {
+            Err(Fault::Intake)
+        }
+    }
+
     pub(in crate::production) fn check_capacity(self) -> Result<(), Fault> {
         let carried = self.station.effects.places;
         if carried == self.flight.effects.places {

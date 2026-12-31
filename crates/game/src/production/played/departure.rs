@@ -103,6 +103,20 @@ pub struct Rules {
 }
 
 impl Rules {
+    #[must_use]
+    pub const fn with_sprites(self, sprites: render::budget::Rules) -> Self {
+        Self {
+            station: explosion::Rules {
+                sprites,
+                ..self.station
+            },
+            flight: zebes::Rules {
+                sprites,
+                ..self.flight
+            },
+        }
+    }
+
     pub const REFERENCE: Self = Self {
         station: explosion::Rules::REFERENCE,
         flight: zebes::Rules::REFERENCE,
@@ -163,7 +177,8 @@ impl Run {
         content: &Content,
         rules: Rules,
     ) -> Result<(), Fault> {
-        if Video::has_valid_image(video) && self.carry.landing.has_maps() {
+        rules.check_sprites(video)?;
+        if self.carry.landing.has_maps() {
             self.validate_scene(content, rules)
         } else {
             Err(Fault::Intake)

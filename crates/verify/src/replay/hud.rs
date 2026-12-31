@@ -595,7 +595,7 @@ pub(crate) fn countdown_drawn(
                 rules: render::budget::Rules::REFERENCE,
                 sets: &data::assets::actors::BASE_COLOURS,
             },
-            batch.sprites,
+            batch.sprites.used,
         )
         .ok()?;
     let hud::CountdownContribution::Placed(placed) = contribution else {

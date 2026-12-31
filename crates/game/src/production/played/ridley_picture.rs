@@ -49,7 +49,7 @@ fn appended(
     sets: &OwnerSets,
     draw: &SpriteDrawRequest,
 ) -> Result<Range<usize>, Fault> {
-    let start = batch.sprites;
+    let start = batch.sprites.used;
     batch
         .append_sprite_request(sets, draw)
         .map_err(Fault::Sprites)?;
@@ -125,7 +125,7 @@ fn append_body(
     batch: &mut NmiBatch,
     figure: &[player::appearance::BodyDraw],
 ) -> Result<Range<usize>, Fault> {
-    let start = batch.sprites;
+    let start = batch.sprites.used;
     batch.append_body(figure).map_err(Fault::Sprites)?;
     Ok(batch.sprite_slots_from(start))
 }

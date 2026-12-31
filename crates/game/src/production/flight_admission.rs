@@ -278,6 +278,20 @@ impl CheckpointContent {
         Ok(candidate)
     }
 
+    fn begin_sprites(
+        &self,
+        world: &mut crate::State<OpeningMusicState>,
+    ) -> Result<(), AdmissionFault> {
+        world
+            .video
+            .as_mut()
+            .and_then(crate::VideoState::platform_mut)
+            .ok_or(AdmissionFault::WrongScope)?
+            .batch
+            .begin_sprite_table(self.flight.sprite_budget);
+        Ok(())
+    }
+
     pub(super) fn validate(
         &self,
         state: &Continuation<OpeningMusicState>,
@@ -293,7 +307,7 @@ impl CheckpointContent {
             .opening
             .validate(active, &self.bank)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
-        if !Video::has_valid_image(video)
+        if !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
             Err(AdmissionFault::Checkpoint(Refused))
@@ -408,6 +422,7 @@ impl Production {
             .ok_or(AdmissionFault::WrongScope)?
             .profile
             .follow_controls(controls);
+        flight.begin_sprites(&mut world)?;
         let FlightScope { content, rules } = self.context.for_flight(flight);
         let next = Self::admit(world, self.selection, content, rules)?;
         self.commit(next);
@@ -423,10 +438,12 @@ impl Production {
             ceres_flight: Some(flight.rules()),
             ..super::Rules::default()
         };
+        let mut video = Box::<Video>::default();
+        video.batch.begin_sprite_table(flight.rules().sprites);
         Self::admit_scene_state(
             crate::State {
                 mode: Some(crate::ModeState::CeresFlight(Box::new(owners))),
-                video: Some(super::played::room_video::RoomVideo::default().video.into()),
+                video: Some(video.into()),
                 frame_clock: Some(clock),
                 ..crate::State::default()
             },

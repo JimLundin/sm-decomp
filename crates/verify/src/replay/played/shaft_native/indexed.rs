@@ -142,7 +142,7 @@ fn tile_bytes(tile: &SpriteTile) -> Result<[u8; 8], Outcome> {
 fn prepared_video(video: &Video, display: &Registers) -> Result<SpritePicture, Outcome> {
     SpritePicture::prepared(
         &oam_bytes(&video.batch.oam),
-        usize::from(video.batch.sprites.count()),
+        usize::from(video.batch.sprites.used.count()),
         display,
     )
 }
@@ -222,7 +222,7 @@ fn picture(
         (None, ElevatorCut::Locked | ElevatorCut::Suspended) => {
             let observations = locked_picture(selected.locked_prefix, retained, videos, turn)?;
             (if selected.elevator != ElevatorCut::Suspended
-                || word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
+                || word(current, 0x0590)? == video.batch.sprites.used.count().saturating_mul(4)
             {
                 Ok(())
             } else {
@@ -283,8 +283,8 @@ fn prepared_prefix(
     let current = &turn.current;
     let cut = turn.cut;
     let video = &videos.produced;
-    (if word(current, 0x0590)? == video.batch.sprites.count().saturating_mul(4)
-        && video.batch.sprites.count() == u16::from(prefix)
+    (if word(current, 0x0590)? == video.batch.sprites.used.count().saturating_mul(4)
+        && video.batch.sprites.used.count() == u16::from(prefix)
     {
         Ok(())
     } else {
@@ -302,7 +302,7 @@ fn published_prefix(
     turn: &Turn,
     prefix: u8,
 ) -> Result<PictureRead<Observation>, Outcome> {
-    (if videos.produced.batch.sprites.count() == 0 {
+    (if videos.produced.batch.sprites.used.count() == 0 {
         Ok(())
     } else {
         Err(difference(turn.cut, "shaft-picture.consumed-cursor"))

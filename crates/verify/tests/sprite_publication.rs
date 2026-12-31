@@ -227,7 +227,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[usize]) -> Result<()
                 sets: &BASE_COLOURS,
             },
             &order,
-            batch.sprites,
+            batch.sprites.used,
             &requests,
         )
         .map_err(|_| Refusal::PastTheReach)?;
@@ -274,6 +274,15 @@ impl PlacingName {
 }
 
 impl Frame {
+    fn rules(&self) -> Rules {
+        match self.slots {
+            Some(count) => Rules {
+                slots: TableSize::new(count).unwrap(),
+            },
+            None => Rules::REFERENCE,
+        }
+    }
+
     fn write(&self, batch: &mut NmiBatch) -> Result<(), Refusal> {
         let figures: BTreeMap<&String, SpriteFigure> = self
             .figures
@@ -289,12 +298,7 @@ impl Frame {
                 row.placing.placing(),
             )
         }));
-        let count = match self.slots {
-            Some(count) => count,
-            None => TableSize::REFERENCE.slots(),
-        };
-        let slots = TableSize::new(count).unwrap();
-        let frame = sprite::frame(Rules { slots }, &BASE_COLOURS, &self.order, &requests)
+        let frame = sprite::frame(self.rules(), &BASE_COLOURS, &self.order, &requests)
             .map_err(Refusal::NoOwnerSet)?;
         batch.write_sprite_frame(&frame)
     }
@@ -347,7 +351,7 @@ impl Publication {
         let oam = &video.batch.oam;
         let shown = &video.memory.oam;
         let id = &self.id;
-        assert_eq!(video.batch.sprites.0, self.cursor.unwrap_or(0), "{id}");
+        assert_eq!(video.batch.sprites.used.0, self.cursor.unwrap_or(0), "{id}");
         if let Some(kept) = self.prepared_retained {
             assert_eq!(oam == prepared, kept.is_retained(), "{id}");
         }
@@ -453,7 +457,11 @@ impl Publication {
                 .or_else(|| appends.first().map(|a| a.start))
                 .unwrap_or(0),
         );
-        let mut video = cleared_video(start);
+        let rules = frames
+            .first()
+            .map(|frame| frame.rules())
+            .unwrap_or(Rules::REFERENCE);
+        let mut video = cleared_video(render::budget::Cursor { rules, used: start });
         let batch = &mut video.batch;
         self.write_before_settings(&mut batch.oam);
         let prepared = batch.oam;
@@ -474,13 +482,13 @@ impl Publication {
     }
 }
 
-fn cleared_video(start: SlotsUsed) -> Video {
+fn cleared_video(sprites: render::budget::Cursor) -> Video {
     let defaults = Video::default();
     let cleared = defaults.batch;
     let blank = cleared.oam;
     Video {
         batch: NmiBatch {
-            sprites: start,
+            sprites,
             oam: Oam {
                 low: blank.low.map(|row| OamEntry { y: 200, ..row }),
                 ..blank

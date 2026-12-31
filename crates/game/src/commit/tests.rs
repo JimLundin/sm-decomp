@@ -283,3 +283,39 @@ fn discarded_vram_writes_still_service_the_same_transfers() {
     assert_eq!(discarded.memory.vram, before);
     assert_ne!(encoded.memory.vram, before);
 }
+
+#[test]
+fn arrival_hides_the_physical_tail_only_at_publication() {
+    use crate::exact::encode::display::RoomDisplay::{Discard, Encode};
+    use crate::exact::sprites::{HIDDEN_Y, Unencodable};
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::{Rules, TableSize};
+    use rooms::doors::PassagePublication::{Held, Publishes};
+
+    let mut video = Video::default();
+    video.batch.begin_sprite_table(Rules {
+        slots: TableSize::new(16).unwrap(),
+    });
+    video.batch.oam.low.fill(crate::state::video::OamEntry {
+        y: 7,
+        ..crate::state::video::OamEntry::default()
+    });
+    let before = video.clone();
+    video.publish_oam(Held, Encode).unwrap();
+    video.publish_oam(Publishes, Discard).unwrap();
+    assert_eq!(video, before);
+    video.publish_oam(Publishes, Encode).unwrap();
+    let rows = video.memory.oam.low.map(|entry| entry.y);
+    assert_eq!(rows.get(..16), Some([7; 16].as_slice()));
+    assert_eq!(rows.get(16..), Some([HIDDEN_Y; 112].as_slice()));
+
+    video.batch.begin_sprite_table(Rules {
+        slots: TableSize::new(256).unwrap(),
+    });
+    let prior = video.clone();
+    assert_eq!(
+        video.publish_oam(Publishes, Encode),
+        Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
+    );
+    assert_eq!(video, prior);
+}

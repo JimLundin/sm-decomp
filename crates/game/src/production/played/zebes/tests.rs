@@ -171,6 +171,7 @@ const fn binding(
 fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
     let content = bare_content();
     let mut flight = depleted_flight();
+    let sprites = Rules::REFERENCE.sprites;
     let reached = SpritePictureRef(41);
     let unused_key = SpritePictureRef(42);
     let report = two_sprite_report(&flight, &content.scene, reached);
@@ -185,7 +186,7 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         Vec::from_iter([valid.clone(), valid.clone()]),
     ] {
         assert_eq!(
-            flight.draw(&with_pictures(&content, pictures), &report),
+            flight.draw(&with_pictures(&content, pictures), &report, sprites),
             Err(super::Fault::Sprite)
         );
         assert_eq!(flight.oam, Oam::default());
@@ -195,14 +196,14 @@ fn draw_requires_one_nonempty_binding_for_each_reached_picture() {
         &content,
         Vec::from([valid.clone(), unused.clone(), unused.clone()]),
     );
-    assert_eq!(flight.draw(&first_valid, &report), Ok(()));
+    assert_eq!(flight.draw(&first_valid, &report, sprites), Ok(()));
     let [first, second, ..] = &flight.oam.low;
     assert_eq!([first.x, second.x], [23, 61]);
     assert_eq!([first.y, second.y], [37, 79]);
     assert_eq!([first.attributes, second.attributes], [2, 10]);
     let mut reordered = untouched;
     let last_valid = with_pictures(&content, Vec::from_iter([unused.clone(), unused, valid]));
-    assert_eq!(reordered.draw(&last_valid, &report), Ok(()));
+    assert_eq!(reordered.draw(&last_valid, &report, sprites), Ok(()));
     assert_eq!(reordered.oam, flight.oam);
 }
 
@@ -259,4 +260,28 @@ fn one_entry_map() -> data::spritemap::Spritemap {
     data::spritemap::Spritemap {
         entries: Vec::from_iter([data::spritemap::SpritemapEntry::default()]),
     }
+}
+
+#[test]
+fn the_station_budget_reaches_the_flight_encoder() {
+    use crate::production::played::departure;
+    use render::budget::TableSize;
+    let mut flight = depleted_flight();
+    let key = SpritePictureRef(41);
+    let content = with_pictures(&bare_content(), Vec::from([binding(key, one_entry_map())]));
+    let report = two_sprite_report(&flight, &content.scene, key);
+    let sprites = render::budget::Rules {
+        slots: TableSize::new(256).unwrap(),
+    };
+    let rules = departure::Rules::REFERENCE.with_sprites(sprites);
+    assert_eq!(rules.station.sprites, sprites);
+    let before = flight.clone();
+    let limit = crate::exact::sprites::Unencodable::OutsideTheTable;
+    assert_eq!(
+        flight.draw(&content, &report, rules.flight.sprites),
+        Err(super::Fault::Sprites(
+            crate::production::sprite_budget::Refusal::Unencodable(limit)
+        ))
+    );
+    assert_eq!(flight, before);
 }

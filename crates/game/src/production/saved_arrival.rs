@@ -75,7 +75,7 @@ impl Production {
             pending,
             staging: screens.enemy_staging,
         };
-        let arrival = played_arrival(candidate, arriving, cut.content)?;
+        let arrival = played_arrival(candidate, arriving, cut.content, cut.rules.sprites)?;
         self.enter_played(arrival, input, cut)
     }
 
@@ -162,6 +162,7 @@ fn played_arrival(
     mut candidate: crate::State<OpeningMusicState>,
     arriving: PendingArrival,
     content: &played::Content,
+    sprites: render::budget::Rules,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
     let mut video = candidate
@@ -175,6 +176,7 @@ fn played_arrival(
         .pending
         .begin(&content.start, current.clone())
         .map_err(|_| wrong)?;
+    video.batch.begin_sprite_table(sprites);
     let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
     let saved = played::start::SavedStart {

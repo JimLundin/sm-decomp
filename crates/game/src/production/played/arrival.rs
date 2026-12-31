@@ -153,8 +153,8 @@ impl super::State {
         frame
             .room_video
             .video
-            .publish_oam(passing.timing.publishes, display);
-        Ok(())
+            .publish_oam(passing.timing.publishes, display)
+            .map_err(Fault::Sprites)
     }
 
     fn arrival_report(

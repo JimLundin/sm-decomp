@@ -1,4 +1,4 @@
-use core::ops::{Range, RangeInclusive};
+use core::ops::Range;
 
 use crate::intent::{SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
@@ -9,7 +9,8 @@ use hud::CountdownContribution;
 use player::appearance::BodyDraw;
 use render::OwnerSets;
 use render::budget::{
-    self, Draw, PictureRun, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed,
+    self, Cursor, Draw, HiddenSlots, PictureRun, Placement, Rules, SettingIndex, SlotIndex,
+    SlotsUsed,
 };
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
@@ -81,13 +82,47 @@ impl NmiBatch {
 
     pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
         check_frame(frame)?;
+        check_table(frame.rules)?;
+        self.check_sprite_rules(frame.rules)?;
         self.clear_high_oam();
         self.write_placed(&frame.writes);
-        if let Some(hidden) = frame.hidden {
-            self.oam.hide(hidden.first.get()..=hidden.last.get());
-        }
-        self.sprites = SlotsUsed::NONE;
+        self.restart_sprites();
+        self.hide_unused_sprites(frame.hidden);
         Ok(())
+    }
+
+    pub(crate) fn prepare_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.write_sprite_frame(frame)?;
+        self.hide_sprite_tail();
+        Ok(())
+    }
+
+    fn check_sprite_rules(&self, rules: Rules) -> Result<(), Refusal> {
+        if self.sprites.rules == rules {
+            Ok(())
+        } else {
+            Err(Refusal::InvalidCursor)
+        }
+    }
+
+    pub(crate) fn check_sprite_table(&self) -> Result<(), Refusal> {
+        check_table(self.sprites.rules)
+    }
+
+    pub(crate) fn hide_unused_sprites(&mut self, hidden: Option<HiddenSlots>) {
+        let range =
+            hidden.map(|slots| usize::from(slots.first.get())..=usize::from(slots.last.get()));
+        let entries = range.and_then(|indices| self.oam.low.get_mut(indices));
+        for entry in entries.into_iter().flatten() {
+            entry.hide();
+        }
+    }
+
+    pub(crate) fn hide_sprite_tail(&mut self) {
+        let end = usize::from(self.sprites.rules.slots.slots());
+        for entry in self.oam.low.iter_mut().skip(end) {
+            entry.hide();
+        }
     }
 
     pub fn append_sprite_request(
@@ -129,16 +164,18 @@ impl NmiBatch {
         contribution: &SpriteContribution,
         reset: Range<usize>,
     ) -> Result<(), Refusal> {
+        self.check_sprite_rules(contribution.rules)?;
+        self.check_sprite_table()?;
         check_placed(&contribution.writes)?;
         let SlotsUsed(next_slots) = contribution.next;
-        if reset.start > reset.end || reset.end > OAM_SPRITES {
+        if reset.start > reset.end || reset.end > usize::from(self.sprites.rules.slots.slots()) {
             Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
         } else {
-            let next = SlotsUsed::restore(Rules::REFERENCE, next_slots)
+            let next = SlotsUsed::restore(self.sprites.rules, next_slots)
                 .map_err(|_| Refusal::InvalidCursor)?;
             clear_high_slots(&mut self.oam, reset);
             self.write_placed(&contribution.writes);
-            self.sprites = next;
+            self.reserve_sprites(next);
             Ok(())
         }
     }
@@ -184,11 +221,11 @@ impl NmiBatch {
         let order = SpriteFrameOrder::only(layer);
         sprite::contribution(
             SpriteFrameInputs {
-                rules: Rules::REFERENCE,
+                rules: self.sprites.rules,
                 sets,
             },
             &order,
-            self.sprites,
+            self.sprites.used,
             requests,
         )
         .map_err(|error| plan_refusal(&error))
@@ -228,6 +265,14 @@ pub(crate) const fn attributes(look: sprite::SpriteLook) -> SpriteAttributes {
         palette: look.colour_row.get(),
         priority: look.priority.get(),
         flip: look.flip,
+    }
+}
+
+fn check_table(rules: Rules) -> Result<(), Refusal> {
+    if usize::from(rules.slots.slots()) > OAM_SPRITES {
+        Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
+    } else {
+        Ok(())
     }
 }
 
@@ -341,14 +386,6 @@ impl Oam {
         Ok(())
     }
 
-    pub(crate) fn hide(&mut self, slots: RangeInclusive<u16>) {
-        let (first, last) = slots.into_inner();
-        let hidden = self.low.get_mut(usize::from(first)..=usize::from(last));
-        for entry in hidden.into_iter().flatten() {
-            entry.hide();
-        }
-    }
-
     const fn clear_high(&mut self) {
         self.high = [0; OAM_HIGH_BYTES];
     }
@@ -392,7 +429,10 @@ pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSp
         CountdownContribution::Kept => Ok(None),
         CountdownContribution::Absent => Ok(Some(Vec::new())),
         CountdownContribution::Placed(contribution) => {
-            let mut batch = NmiBatch::default();
+            let mut batch = NmiBatch {
+                sprites: Cursor::start(contribution.rules),
+                ..NmiBatch::default()
+            };
             batch.append_sprite_writes(&contribution)?;
             Ok(Some(timer_sprites(&batch, contribution.writes.len())))
         }

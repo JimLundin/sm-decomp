@@ -355,8 +355,8 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
     }
 }
 
-const fn shots_fit(used: render::budget::SlotsUsed, pieces: Pieces) -> Result<(), ProductionFault> {
-    if budget::Rules::REFERENCE.slots.can_reach_end(used, pieces) {
+const fn shots_fit(cursor: budget::Cursor, pieces: Pieces) -> Result<(), ProductionFault> {
+    if cursor.rules.slots.can_reach_end(cursor.used, pieces) {
         Err(unsupported(Unsupported::BeamDrawing))
     } else {
         Ok(())
@@ -410,32 +410,31 @@ fn draw_flying(
     let art = content
         .flying_art(&flying)
         .map_err(ProductionFault::Weapons)?;
-    let used = drawing.batch.sprites;
     let pieces = art
         .iter()
         .try_fold(0_u16, add_pieces)
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    shots_fit(used, pieces)?;
+    shots_fit(drawing.batch.sprites, pieces)?;
     let figures = art
         .iter()
         .map(ShotFigure::of)
         .collect::<Option<Vec<ShotFigure>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    place_shots(&figures, used, drawing.batch, flying)
+    place_shots(&figures, drawing.batch, flying)
 }
 
 fn place_shots(
     figures: &[ShotFigure],
-    used: render::budget::SlotsUsed,
     drawn: &NmiBatch,
     flying: Vec<projectiles::PictureIntent>,
 ) -> Result<FlyingPicture, ProductionFault> {
+    let used = drawn.sprites.used;
     let layer = SpriteLayer::SamusShots;
     let requests = Vec::from_iter(figures.iter().map(|shot| shot.request(layer)));
     let placed = sprite::contribution(
         SpriteFrameInputs {
-            rules: budget::Rules::REFERENCE,
+            rules: drawn.sprites.rules,
             sets: &BASE_COLOURS,
         },
         &SpriteFrameOrder::only(layer),

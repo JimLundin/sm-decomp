@@ -3,11 +3,11 @@ use core::convert::Infallible;
 use core::num::Wrapping;
 use data::assets::{discovery, intro::CARET_COLOUR_ROW};
 use data::spritemap::Spritemap;
-use render::budget::Rules;
+use render::sprite::SpriteFrameInputs;
 use render::sprite::{
     self, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder, SpriteLayer, SpriteRank,
 };
-use render::{ActorOwner, OwnerSets, SpriteSet};
+use render::{ActorOwner, SpriteSet};
 use scenes::CinematicSpritePolicy;
 use scenes::discovery::scene::{
     DiscoveryScene, DrawingRef, PaletteRef, ProductionError, SpriteRef,
@@ -223,12 +223,12 @@ impl Publication {
     #[must_use]
     pub fn sprites(
         &self,
-        room_owners: &OwnerSets,
+        inputs: SpriteFrameInputs<'_>,
         room: &[SpriteDrawRequest],
         caret_figure: Option<&SpriteFigure>,
     ) -> Option<SpriteFrame> {
         let picture = self.picture.as_ref()?;
-        let mut colours = DiscoveryColours::new(room_owners, CARET_COLOUR_ROW)?;
+        let mut colours = DiscoveryColours::new(inputs.sets, CARET_COLOUR_ROW)?;
         let caret = self
             .caret
             .as_ref()
@@ -253,7 +253,7 @@ impl Publication {
             .chain(draws.into_iter().flat_map(|draw| draw.requests))
             .collect();
         let order = SpriteFrameOrder::new(layers)?;
-        sprite::frame(Rules::REFERENCE, &colours.sets, &order, &requests).ok()
+        sprite::frame(inputs.rules, &colours.sets, &order, &requests).ok()
     }
 }
 

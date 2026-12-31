@@ -5,7 +5,7 @@ use data::assets::samus::body::StandingStripId;
 use serde::{Deserialize, Serialize};
 
 use super::video_flags::FlagSet;
-use crate::production::sprite_budget::NO_SLOTS;
+use render::budget::{Cursor, Rules};
 
 pub const VRAM_WORDS: usize = 0x8000;
 pub const CGRAM_COLOURS: usize = 256;
@@ -542,7 +542,7 @@ pub struct NmiBatch {
     pub registers: Registers,
     pub fixed_colour: [ColourWrite; 3],
     pub oam: Oam,
-    pub sprites: render::budget::SlotsUsed,
+    pub sprites: Cursor,
     #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [CgramWord; 256],
     pub vram: Vec<VramTransfer>,
@@ -557,7 +557,7 @@ impl Default for NmiBatch {
             registers: Registers::default(),
             fixed_colour: std::array::repeat(ColourWrite::default()),
             oam: Oam::default(),
-            sprites: NO_SLOTS,
+            sprites: Cursor::start(Rules::REFERENCE),
             cgram: std::array::repeat(CgramWord::default()),
             vram: Vec::new(),
             samus_tiles: SamusTileUploads::default(),
@@ -578,6 +578,7 @@ impl NmiBatch {
                 low: self.oam.low,
                 high: [0; OAM_HIGH_BYTES],
             },
+            sprites: Cursor::start(self.sprites.rules),
             standing_strips: self.standing_strips,
             ..Self::default()
         }
@@ -607,8 +608,15 @@ impl NmiBatch {
         self.standing_strips = strips;
     }
 
+    pub(crate) const fn begin_sprite_table(&mut self, rules: Rules) {
+        self.sprites = Cursor::start(rules);
+    }
+
     pub const fn reserve_sprites(&mut self, used: render::budget::SlotsUsed) {
-        self.sprites = used;
+        self.sprites = Cursor {
+            used,
+            ..self.sprites
+        };
     }
 
     pub(crate) const fn install_shaft_sprites(&mut self, drawn: &Self) {
@@ -644,6 +652,10 @@ impl Default for Video {
 }
 
 impl Video {
+    pub(crate) fn has_sprite_rules(&self, rules: Rules) -> bool {
+        self.batch.sprites.rules == rules && self.is_valid_image()
+    }
+
     pub(crate) const fn has_valid_image(video: Option<&Self>) -> bool {
         matches!(video, Some(image) if image.is_valid_image())
     }

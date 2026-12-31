@@ -80,7 +80,7 @@ fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
         digits: Default::default(),
     };
     assert_eq!(
-        ClockPicture::draw(&figures, zero(), &BASE_COLOURS).unwrap(),
+        ClockPicture::draw(&figures, zero(), &BASE_COLOURS, super::Rules::REFERENCE).unwrap(),
         Some(Vec::from([[127, 47, 1, 0xfa, 2]])),
     );
     let room_colours = render::OwnerSets {
@@ -88,7 +88,7 @@ fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
         ..BASE_COLOURS
     };
     assert_eq!(
-        ClockPicture::draw(&figures, zero(), &room_colours).unwrap(),
+        ClockPicture::draw(&figures, zero(), &room_colours, super::Rules::REFERENCE).unwrap(),
         Some(Vec::from([[127, 47, 1, 0xf6, 2]])),
     );
 }

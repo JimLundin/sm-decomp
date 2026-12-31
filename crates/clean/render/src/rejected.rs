@@ -10,4 +10,6 @@ pub enum RenderContentError {
     RepeatedLayer,
     #[error("palette must have 256 colours")]
     PaletteLength,
+    #[error("invalid sprite table size")]
+    InvalidTable,
 }
