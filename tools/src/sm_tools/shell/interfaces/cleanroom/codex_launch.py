@@ -33,6 +33,7 @@ from sm_tools.shell.interfaces.cleanroom.codex_projection import (
 MODEL: Final = "gpt-6.2-sol"
 VERSION: Final = "codex-cli 0.180.0"
 PROFILE: Final = "sm-cleanroom"
+PROBE_ENDPOINT: Final = "https://gateway.example.invalid/v1"
 BWRAP: Final = "/usr/bin/bwrap"
 CODEX: Final = "/provider/bin/codex"
 CLAUDE: Final = "/provider/bin/claude"
@@ -96,7 +97,7 @@ def native_codex() -> Path:
     return native
 
 
-def config(projection: Projection, *, endpoint: str | None = None) -> str:
+def config(projection: Projection, *, endpoint: str) -> str:
     roots = (
         path.parent if path.name == "Cargo.toml" else path
         for path in projection.write
@@ -115,18 +116,16 @@ def config(projection: Projection, *, endpoint: str | None = None) -> str:
     environment = "".join(
         f'{key} = "{value}"\n' for key, value in TOOL_ENV.items()
     )
-    provider = (
-        f'model_provider = "openai"\nopenai_base_url = "{endpoint}"\n'
-        if endpoint
-        else ""
-    )
     return (
-        f"{provider}"
+        f'model_provider = "{PROFILE}"\n'
         f'default_permissions = "{PROFILE}"\napproval_policy = "never"\n'
         'forced_login_method = "api"\nweb_search = "disabled"\n'
+        f"[model_providers.{PROFILE}]\n"
+        'name = "Clean room"\nwire_api = "responses"\n'
+        f'base_url = "{endpoint}"\nenv_key = "OPENAI_API_KEY"\n'
         "[features]\napps = false\nplugins = false\nhooks = false\n"
         "memories = false\ncode_mode = false\n"
-        "multi_agent_v2 = false\nshell_snapshot = false\nremote_models = false\n"
+        "multi_agent_v2 = false\nshell_snapshot = false\napi_key_model_discovery = false\n"
         "request_permissions = false\nrequest_permissions_tool = false\n"
         "[agents]\nenabled = false\n"
         f"[permissions.{PROFILE}.filesystem]\n"
@@ -313,7 +312,9 @@ def run_codex(
             if brief is not None
             else FrozenOrderedDict[str, str]()
         )
-        endpoint = selected.get("OPENAI_BASE_URL")
+        endpoint = (
+            selected["OPENAI_BASE_URL"] if brief is not None else PROBE_ENDPOINT
+        )
         write_text(settings, config(projection, endpoint=endpoint))
         write_text(rules, command_rules(commands))
         envelope = namespace(
@@ -371,7 +372,7 @@ def verify_backend(backend: Backend, rules: Path, *, writable: bool) -> None:
         settings = fixture / "config.toml"
         write_text(
             settings,
-            config(projection, endpoint="https://gateway.example.invalid/v1"),
+            config(projection, endpoint=PROBE_ENDPOINT),
         )
         auth = fixture / "auth.json"
         write_text(auth, "synthetic auth file")
@@ -381,7 +382,7 @@ def verify_backend(backend: Backend, rules: Path, *, writable: bool) -> None:
         env = FrozenOrderedDict((
             *isolated_env().items(),
             ("OPENAI_API_KEY", "synthetic-frontend-credential"),
-            ("OPENAI_BASE_URL", "https://gateway.example.invalid/v1"),
+            ("OPENAI_BASE_URL", PROBE_ENDPOINT),
         ))
         probe = fixture / "probe.py"
         write_text(probe, PROBE)

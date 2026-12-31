@@ -4,7 +4,7 @@ from typing import Final, TypedDict, final
 
 import pytest
 from checks.rules.docs import doc_links
-from std.codec import Json, JsonValue, Toml
+from std.codec import Json, JsonValue, Toml, TomlValue
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -20,7 +20,9 @@ from sm_tools.shell.application.decoding import decoded
 from sm_tools.shell.application.process import output, timed
 from sm_tools.shell.application.repository.behaviours import spec_paths
 from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import USAGE
+from sm_tools.shell.interfaces.cleanroom.codex_launch import config
 from sm_tools.shell.interfaces.cleanroom.codex_projection import (
+    Projection,
     project,
     verify_lane,
 )
@@ -351,6 +353,29 @@ def test_codex_projects_the_shared_role_policy(
         assert Path(IMPLEMENTER) not in projection.read
         assert not projection.write
         assert all(Path(item) in projection.read for item in VISIBLE)
+
+
+class ResponsesProvider(TypedDict, extra_items=TomlValue):
+    base_url: str
+    env_key: str
+    wire_api: str
+
+
+class CodexConfig(TypedDict, extra_items=TomlValue):
+    model_provider: str
+    model_providers: FrozenOrderedDict[str, ResponsesProvider]
+
+
+def test_codex_uses_the_dedicated_key_for_the_selected_endpoint() -> None:
+    endpoint = "https://gateway.example.invalid/api/v1"
+    projection = Projection(read=FrozenList(), write=FrozenList())
+    text = config(projection, endpoint=endpoint)
+    parsed = decoded(Toml(CodexConfig).parse(text), "Codex config")
+    provider = parsed["model_providers"][parsed["model_provider"]]
+    assert provider["base_url"] == endpoint
+    assert provider["env_key"] == "OPENAI_API_KEY"
+    assert provider["wire_api"] == "responses"
+    assert "openai_base_url" not in text
 
 
 def test_codex_refuses_untracked_content_in_a_writable_directory(

@@ -181,6 +181,9 @@ checkout with a dedicated credential and its trusted HTTPS API base URL supplied
 in the operator's environment:
 
 - Codex uses `SM_CLEANROOM_OPENAI_API_KEY` and `SM_CLEANROOM_OPENAI_BASE_URL`.
+  The launcher selects a Responses provider for that URL and gives the client the
+  key through its environment. The configuration names the variable. It contains
+  no key, and model commands inherit neither the key nor the endpoint.
 - Claude Code review uses `SM_CLEANROOM_ANTHROPIC_BASE_URL` with exactly one of
   `SM_CLEANROOM_ANTHROPIC_API_KEY` or `SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN`. Both modes
   use restricted startup and the same read-only tools. API-key mode also uses `--bare`.
@@ -214,9 +217,9 @@ with the intended tools and configuration. Exercise allowed operations and verif
 reads and writes through agent tools and available subprocesses. Include synthetic canaries
 outside the worktree and in Git history. Check that the reviewer can use the test results
 and report without changing source, and that the root can record an implementer's allowed
-changes. An offline startup using a local synthetic API confirmed that native-token
-mode starts with exactly Read, Grep and Glob. Live use still requires approval and an
-authenticated smoke for Codex and both Claude Code reviewer modes.
+changes. Record the CLI version, launcher revision, provider, role, authentication mode
+and result. A local synthetic API can verify the protocol and tool policy. Only an
+authorized live test can establish that the provider accepts the route.
 
 ## One engine, built from shared mechanisms
 
