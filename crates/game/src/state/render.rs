@@ -14,7 +14,9 @@ pub const BAR_HEIGHT: usize = 4 * TILE_SIDE - 1;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Frame {
-    pub cut: u64,
+    /// Counts from the sampled game state. Both can wrap or stand still.
+    pub frame_count: u8,
+    pub finished_frames: u16,
     pub picture: Picture,
 }
 
@@ -37,15 +39,20 @@ pub enum Unsupported {
 }
 
 impl Production {
-    /// Label the current publication with the caller's cut, including on a hold.
-    /// Calling this does not advance playback or acknowledge publication.
-    pub fn picture(&self, cut: u64) -> Result<Frame, Unsupported> {
+    /// Sample the game clock and current visible picture without advancing either.
+    /// The playback loop owns the absolute cut number, including repeats on a hold.
+    pub fn picture(&self) -> Result<Frame, Unsupported> {
         let picture = match self.front_end() {
             Some(front_end::State::Screens(screens)) => title(&screens.screen),
             Some(front_end::State::PowerOn(_)) => Err(Unsupported::Scene),
             None => self.opening_picture(),
         }?;
-        Ok(Frame { cut, picture })
+        let clock = self.world().frame_clock.ok_or(Unsupported::Unpublished)?;
+        Ok(Frame {
+            frame_count: clock.count.count(),
+            finished_frames: clock.finished_frames,
+            picture,
+        })
     }
 
     fn opening_picture(&self) -> Result<Picture, Unsupported> {
@@ -92,6 +99,18 @@ struct PublishedRows {
 }
 
 impl RoomVideo {
+    pub(crate) const fn prepare_arrival_light(&mut self, light: ScreenLight) {
+        self.pending_arrival_light = Some(light);
+    }
+
+    pub(crate) const fn publish_arrival_light(&mut self) -> Option<ScreenLight> {
+        let ready = self.pending_arrival_light.take();
+        if let Some(light) = ready {
+            self.record_published_light(light);
+        }
+        ready
+    }
+
     pub(crate) fn raise_bar(&mut self, upper: UpperRow) {
         self.opening_bar = Some(Box::new(OpeningBar { upper, shown: None }));
     }

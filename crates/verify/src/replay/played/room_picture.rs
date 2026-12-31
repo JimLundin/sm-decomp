@@ -129,10 +129,21 @@ fn bar_pixels(record: &FrameRecord, colours: &[u16]) -> Result<Picture, Outcome>
     Ok(Picture::StatusBar(pixels.into_boxed_slice()))
 }
 
-fn published_bar(run: &Run, cut: u64) -> Picture {
-    let frame = run.production.picture(cut).expect("published status bar");
-    assert_eq!(frame.cut, cut);
-    frame.picture
+fn published_bar(run: &Run) -> Picture {
+    run.production
+        .picture()
+        .expect("published status bar")
+        .picture
+}
+
+fn check_first_bar(run: &Run, first: &Turn) -> Result<Picture, Outcome> {
+    let frame = run.production.picture().expect("first published bar");
+    let expected = recorded_bar(&first.current)?;
+    let clock = super::frame::seed(&first.current.wram)?;
+    assert_eq!(frame.frame_count, clock.count.count());
+    assert_eq!(frame.finished_frames, clock.finished_frames);
+    assert!(frame.picture == expected, "first full light at 222");
+    Ok(expected)
 }
 
 #[test]
@@ -144,21 +155,17 @@ fn opening_bar_survives_a_skipped_picture_and_a_held_publication() -> Result<(),
     let mut replay = Replay::new(Playback::new(seed, controller, 1..=224));
     replay.advance_before(&mut rows, &mut run, 222)?;
     assert_eq!(
-        run.production.picture(221).err(),
+        run.production.picture().err(),
         Some(game::state::render::Unsupported::Fade)
     );
     let first = replay.turn_at(&mut rows, 222)?;
     let _ = first.advance(&mut run)?;
-    let expected = recorded_bar(&first.current)?;
-    assert!(
-        published_bar(&run, 222) == expected,
-        "first full light at 222"
-    );
+    let expected = check_first_bar(&run, first)?;
     let mut silent = run.restore_room(222)?;
     let next = replay.turn_at(&mut rows, 223)?;
     let mut held = check_bar_colours(&run, next, &expected)?;
     let direct = next.advance(&mut run)?;
-    let shown = published_bar(&run, 223);
+    let shown = published_bar(&run);
     assert!(shown == recorded_bar(&next.current)?, "status bar at 223");
     next.check_continuation(&mut silent, &run, &direct)?;
     let resume = replay.turn_at(&mut rows, 224)?;
@@ -166,8 +173,8 @@ fn opening_bar_survives_a_skipped_picture_and_a_held_publication() -> Result<(),
     let result = resume.advance(&mut run)?;
     resume.check_continuation(&mut silent, &run, &result)?;
     assert!(silent.production == run.production, "simulation at 224");
-    let resumed = published_bar(&silent, 224);
-    assert!(resumed == published_bar(&run, 224), "resumed at 224");
+    let resumed = published_bar(&silent);
+    assert!(resumed == published_bar(&run), "resumed at 224");
     assert!(
         resumed == recorded_bar(&resume.current)?,
         "status bar at 224"
@@ -200,7 +207,7 @@ impl HeldBar<'_> {
             turn,
             rooms::doors::PassagePublication::Publishes,
         )?;
-        let shown = published_bar(&self.run, turn.cut);
+        let shown = published_bar(&self.run);
         let expected = changed_bar(&turn.current, self.slot)?;
         assert!(shown == expected, "released colour at {}", turn.cut);
         assert!(
@@ -224,19 +231,13 @@ fn check_bar_colours<'a>(
     use rooms::doors::PassagePublication::{Held, Publishes};
     let expected = recorded_bar(&next.current)?;
     let visible = visible_slot(&next.current)?;
-    let mut hidden = run.restore_room(222)?;
-    recolour(&mut hidden, 0)?;
-    publish_bar(&mut hidden, next, Publishes)?;
-    assert!(
-        published_bar(&hidden, 223) == expected,
-        "transparent colour"
-    );
+    check_hidden_colour(run, next, &expected)?;
 
     let mut live = run.restore_room(222)?;
     recolour(&mut live, visible)?;
     let mut held = live.restore_room(222)?;
     publish_bar(&mut live, next, Publishes)?;
-    let changed = published_bar(&live, 223);
+    let changed = published_bar(&live);
     assert!(
         changed == changed_bar(&next.current, visible)?,
         "published ink pixels"
@@ -244,16 +245,28 @@ fn check_bar_colours<'a>(
     assert!(changed != expected, "published ink must change");
     assert!(changed != *prior, "held control must distinguish new ink");
     publish_bar(&mut held, next, Held)?;
-    assert!(published_bar(&held, 223) == *prior, "held bar at 223");
+    assert!(published_bar(&held) == *prior, "held bar at 223");
     let restored = held.restore_room(223)?;
-    assert!(
-        published_bar(&restored, 223) == *prior,
-        "restored hold at 223"
-    );
+    assert!(published_bar(&restored) == *prior, "restored hold at 223");
     Ok(HeldBar {
         run: restored,
         slot: visible,
     })
+}
+
+fn check_hidden_colour(run: &Run, next: &Turn, expected: &Picture) -> Result<(), Outcome> {
+    let mut hidden = run.restore_room(222)?;
+    recolour(&mut hidden, 0)?;
+    publish_bar(
+        &mut hidden,
+        next,
+        rooms::doors::PassagePublication::Publishes,
+    )?;
+    let [game::state::video::CgramWord(colour), ..] = hidden.view()?.video.video.memory.cgram;
+    let recorded = next.current.cgram.first().unwrap();
+    assert!(colour == (recorded ^ 1), "hidden colour was published");
+    assert!(published_bar(&hidden) == *expected, "transparent colour");
+    Ok(())
 }
 
 fn recolour(run: &mut Run, slot: usize) -> Result<(), Outcome> {
@@ -291,5 +304,36 @@ fn publish_bar(
         },
         turn,
     )?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn the_last_held_fade_step_reaches_full_light_on_publication() -> Result<(), Outcome> {
+    use rooms::doors::PassagePublication::{Held, Publishes};
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
+    let controller = seed_controller(&seed)?;
+    let mut replay = Replay::new(Playback::new(seed, controller, 1..=223));
+    replay.advance_before(&mut rows, &mut run, 222)?;
+    let last = replay.turn_at(&mut rows, 222)?;
+    publish_bar(&mut run, last, Held)?;
+    assert_eq!(
+        run.production.picture().err(),
+        Some(game::state::render::Unsupported::Fade)
+    );
+    let mut restored = run.restore_room(222)?;
+    let release = replay.turn_at(&mut rows, 223)?;
+    publish_bar(&mut restored, release, Publishes)?;
+    assert_eq!(restored.production.picture().err(), None);
+    let video = &restored.view()?.video.video;
+    assert_eq!(
+        crate::replay::light::visible_brightness(&video.committed),
+        15
+    );
+    assert!(
+        published_bar(&restored) == recorded_bar(&release.current)?,
+        "last held fade published"
+    );
     Ok(())
 }
