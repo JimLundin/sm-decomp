@@ -1,22 +1,22 @@
 use game::exact::pad;
 use game::production::{
     Production,
-    boot::{CutEnd, Frame, Player, Poll, Stop, Timing},
+    boot::{CutEnd, Frame, Player, Poll, Stop, Stopped, Timing},
 };
 use std::path::Path;
 
 fn timing(line: &str) -> Option<Timing> {
     let mut fields = line.split_whitespace();
     let work = match fields.next()? {
-        "finished" => CutEnd::Finished,
-        "unfinished" => CutEnd::Unfinished,
-        _ => return None,
-    };
+        "finished" => Some(CutEnd::Finished),
+        "unfinished" => Some(CutEnd::Unfinished),
+        _ => None,
+    }?;
     let poll = match fields.next()? {
-        "poll" => Poll::Read,
-        "hold" => Poll::Hold,
-        _ => return None,
-    };
+        "poll" => Some(Poll::Read),
+        "hold" => Some(Poll::Hold),
+        _ => None,
+    }?;
     if fields.next().is_none() {
         Some(Timing { work, poll })
     } else {
@@ -37,7 +37,7 @@ fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| format!("{} {error}", path.display()))
 }
 
-pub(super) fn play(
+pub(crate) fn play(
     game: &mut Production,
     movie: &Path,
     schedule: &Path,
@@ -53,59 +53,21 @@ pub(super) fn play(
         .play(
             steps.lines().map(timing),
             |cut| {
-                let line = pads.get(cut).ok_or(Stop::EndOfInput)?;
-                movie_word(line)
-                    .and_then(pad::decode)
-                    .ok_or(Stop::InvalidController)
+                pads.get(cut).ok_or(Stop::EndOfInput).and_then(|line| {
+                    movie_word(line)
+                        .and_then(pad::decode)
+                        .ok_or(Stop::InvalidController)
+                })
             },
             present,
         )
-        .map_err(|stop| {
-            let held = stop.held;
-            let cut = held.strict_add(1);
-            format!(
-                "held through cut {held}, stopped at cut {cut} ({:?})",
-                stop.reason
-            )
-        })
+        .map_err(stopped)
+}
+
+fn stopped(Stopped { held, reason }: Stopped) -> String {
+    let cut = held.strict_add(1);
+    format!("held through cut {held}, stopped at cut {cut} ({reason:?})")
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finishing_work_and_reading_input_are_independent() {
-        assert_eq!(
-            timing("finished hold"),
-            Some(Timing {
-                work: CutEnd::Finished,
-                poll: Poll::Hold
-            })
-        );
-        assert_eq!(
-            timing("unfinished poll"),
-            Some(Timing {
-                work: CutEnd::Unfinished,
-                poll: Poll::Read
-            })
-        );
-        for invalid in [
-            "",
-            "finished",
-            "maybe poll",
-            "finished wait",
-            "finished poll extra",
-        ] {
-            assert_eq!(timing(invalid), None);
-        }
-    }
-
-    #[test]
-    fn movie_frames_have_one_four_digit_word_each() {
-        assert_eq!(movie_word("00a0"), Some(160));
-        for invalid in ["", "+000", "00000", "000", "000g", "0000 0000"] {
-            assert_eq!(movie_word(invalid), None);
-        }
-    }
-}
+mod tests;
