@@ -585,7 +585,7 @@ impl Population<'_> {
         let population = self.population_turn(ScopedFrameStart { start, scope }, inputs)?;
         let frame = &population.station;
         owners.resume_random(shared_random::RandomNumber(frame.random));
-        let quake = followed_quake(room, frame)?;
+        let quake = followed_quake(room, frame);
         let overlay = population.overlay;
         let shaft = advanced_shaft(room, overlay, self.content)?;
         self.show_population_colours(&population, warning.as_ref(), owners)?;
@@ -658,15 +658,12 @@ fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
     }
 }
 
-fn followed_quake(
-    room: &super::State,
-    frame: &ActorsFrame,
-) -> Result<effects::quake::State, Fault> {
+fn followed_quake(room: &super::State, frame: &ActorsFrame) -> effects::quake::State {
     let mut quake = room.quake;
     if let Some(under_way) = frame.shake {
-        effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start)?);
+        effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start));
     }
-    Ok(quake)
+    quake
 }
 
 fn advanced_shaft(

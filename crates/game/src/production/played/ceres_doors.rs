@@ -1,29 +1,24 @@
-use super::Fault;
 use actors::population::stage::{ShakeLayers, ShakeMotion, ShakeStart};
-use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
+use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, ShakeOrder};
 use tilemap::RoomWorld;
 use types::Hitbox;
 
-pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
-    let size = u8::try_from(start.shake.strength)
-        .ok()
-        .and_then(QuakeSize::new)
-        .ok_or(Fault::Quake)?;
+pub(super) const fn order(start: ShakeStart) -> ShakeOrder {
     let reach = match start.layers {
         ShakeLayers::Whole => QuakeReach::Whole,
         ShakeLayers::Back => QuakeReach::Back,
     };
-    Ok(ShakeOrder::Start {
+    ShakeOrder::Start {
         kind: QuakeKind {
             reach,
-            size,
+            size: start.shake.strength,
             direction: match start.motion {
                 ShakeMotion::Diagonal => QuakeDirection::Diagonal,
                 ShakeMotion::Sideways => QuakeDirection::Sideways,
             },
         },
         frames: QuakeDuration(start.shake.length),
-    })
+    }
 }
 
 pub(super) struct WithDoors<'a> {

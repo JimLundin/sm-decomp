@@ -1,5 +1,6 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
+use types::quake::QuakeSize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stage {
@@ -44,8 +45,17 @@ pub struct DoorColours {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Shake {
-    pub strength: u16,
+    #[serde(serialize_with = "write_strength")]
+    pub strength: QuakeSize,
     pub length: u16,
+}
+
+// The checkpoint rules identity stores strength as a 16-bit count of pixels.
+fn write_strength<S: serde::Serializer>(
+    size: &QuakeSize,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_u16(u16::from(size.pixels()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
