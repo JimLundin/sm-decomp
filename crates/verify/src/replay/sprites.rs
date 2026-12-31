@@ -861,10 +861,11 @@ fn a_short_table_excludes_the_tail_even_when_tall_objects_wrap() -> Result<(), O
     let (entries, _) = tail.as_chunks::<5>();
     for mode in 0..8 {
         let shown = SpritePicture::read(&encoded, mode << 5)?;
-        for &entry in entries {
-            let sprite = Sprite::read(16, entry, mode << 5, SpriteRows::All).unwrap();
-            assert!(!sprite.is_competing(OVERSCAN_ROWS));
-        }
+        let competing = entries
+            .iter()
+            .map(|&entry| Sprite::read(16, entry, mode << 5, SpriteRows::All).unwrap())
+            .filter(|sprite| sprite.is_competing(OVERSCAN_ROWS));
+        assert_eq!(competing.count(), 0, "competing tail in size mode {mode}");
         assert_eq!(shown.tiles(16..128).len(), 0, "size mode {mode}");
         assert_ne!(shown.tiles(0..16).len(), 0, "size mode {mode}");
     }
