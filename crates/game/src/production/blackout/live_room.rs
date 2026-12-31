@@ -327,7 +327,6 @@ impl RoomPublication {
             crate::exact::encode::light::StagedLight {
                 batched: self.scene.light,
                 published: self.scene.published.light,
-                publication: self.cut.publication,
             },
             self.cut.display,
         );

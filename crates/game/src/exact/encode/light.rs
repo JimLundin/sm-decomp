@@ -67,7 +67,6 @@ pub(crate) const fn carry_room_publication(
 pub(crate) struct StagedLight {
     pub(crate) batched: ScreenLight,
     pub(crate) published: ScreenLight,
-    pub(crate) publication: PassagePublication,
 }
 
 pub(crate) const fn encode_live_blackout(
@@ -77,8 +76,6 @@ pub(crate) const fn encode_live_blackout(
 ) {
     if matches!(display, RoomDisplay::Encode) {
         write(&mut video.batch.registers, light.batched);
-        if light.publication.should_publish() {
-            publish(video, light.published);
-        }
+        publish(video, light.published);
     }
 }

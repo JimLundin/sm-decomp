@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod blackout;
 mod palette;
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
@@ -854,8 +855,7 @@ fn paired_turn(
     let current = rows.record(cut)?;
     let place = rows.place(cut)?;
     let turn = cursor.turn(current, cut, place);
-    let _ = turn
-        .fields(run)
+    blackout::advance(run, &turn)
         .inspect_err(|error| report_pair(cut, turn.place.borrowed(), error))?;
     let local = turn.place.local_cut;
     cursor.finish(turn.current);
