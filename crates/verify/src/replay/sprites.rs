@@ -812,3 +812,22 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
     assert_eq!(extended.sprites.len(), 3);
     Ok(())
 }
+
+#[test]
+fn fewer_than_32_objects_can_still_exhaust_the_34_tiles_on_one_line() -> Result<(), Outcome> {
+    let large = Oam {
+        low: core::array::from_fn(|slot| OamEntry {
+            y: if slot < 18 { 0 } else { 128 },
+            ..OamEntry::default()
+        }),
+        high: [0xaa; game::state::video::OAM_HIGH_BYTES],
+    };
+    let sprites = SpritePicture::read(&oam_bytes(&large), 0)?;
+    assert_eq!(sprites.tiles(0..1).len(), 0);
+    let first_row = sprites
+        .tiles(1..18)
+        .into_iter()
+        .filter(|tile| tile.location.y == 0);
+    assert_eq!(first_row.count(), 34);
+    Ok(())
+}

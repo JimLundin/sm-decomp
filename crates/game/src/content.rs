@@ -13,6 +13,7 @@ pub(crate) use power_on::{NewGameContent, PowerOnContent};
 
 #[derive(Clone, Copy)]
 pub struct RoomIntake {
+    pub sprites: render::budget::Rules,
     pub area: Area,
     pub language: Language,
     pub opening_hud: OpeningHud,
@@ -20,6 +21,7 @@ pub struct RoomIntake {
 
 impl RoomIntake {
     pub const STATION: Self = Self {
+        sprites: render::budget::Rules::REFERENCE,
         area: Area::Ceres,
         language: Language::English,
         opening_hud: OpeningHud::Load,
@@ -79,6 +81,7 @@ impl RoomAdmission {
         use player::{appearance::AppearanceRules, health::HealthRules, movement::MovementRules};
         let content = Content::from_cartridge(assets, intake)?;
         let rules = Rules {
+            sprites: intake.sprites,
             movement: MovementRules::default(),
             appearance: AppearanceRules::VANILLA,
             camera: camera::Rules::REFERENCE,

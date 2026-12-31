@@ -56,7 +56,7 @@ impl PriorPicture {
     fn of(video: &game::state::video::Video) -> Self {
         Self {
             oam: video.batch.oam,
-            sprites: video.batch.sprites,
+            sprites: video.batch.sprites.used,
             scroll: first_scroll(video),
             palette: video.batch.cgram,
             published_oam: video.memory.oam,
@@ -91,7 +91,7 @@ impl PriorPicture {
         if matches!(shaft, ShaftPublication::First | ShaftPublication::Later)
             && (video.pending_platform().is_some()
                 || video.video.batch.oam != self.oam
-                || video.video.batch.sprites != self.sprites)
+                || video.video.batch.sprites.used != self.sprites)
         {
             Err(data_failure(
                 Some(cut),

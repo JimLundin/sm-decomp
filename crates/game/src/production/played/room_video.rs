@@ -109,11 +109,17 @@ impl RoomVideo {
     }
 
     pub(super) fn draw_clock(
+        &self,
         content: &super::Content,
         countdown: ::hud::CountdownPicture,
         sets: &render::OwnerSets,
     ) -> Result<Option<Vec<crate::exact::encode::sprites::ClockSprite>>, Fault> {
-        super::clock_picture::ClockPicture::draw(&content.clock_figures, countdown, sets)
+        super::clock_picture::ClockPicture::draw(
+            &content.clock_figures,
+            countdown,
+            sets,
+            self.video.batch.sprites.rules,
+        )
     }
 
     pub(super) fn install_clock(

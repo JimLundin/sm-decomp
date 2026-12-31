@@ -1,5 +1,5 @@
 use super::{
-    FigureRequest, Pair, Rules, Shaft, ShaftPictureOrder, SpriteActorDepth, SpriteColours, overlay,
+    FigureRequest, Pair, Shaft, ShaftPictureOrder, SpriteActorDepth, SpriteColours, overlay,
 };
 use actors::population::stage::Stage;
 use actors::shaft::overlay::place_shaft_overlay;
@@ -8,6 +8,7 @@ use core::num::Wrapping;
 use data::assets::actors::{CERES_OWNERS, room_colours};
 use data::assets::shaft::{OverlayDrawing, PlatformTile, ROTATION_SAMPLES, RotationSample};
 use data::spritemap::{Spritemap, SpritemapEntry};
+use render::budget::Rules;
 use render::sprite::{SpriteFrameOrder, frame};
 use render::{ActorOwner, ActorSet, SpriteSet};
 

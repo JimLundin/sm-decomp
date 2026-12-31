@@ -225,8 +225,8 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
     assert_eq!(ridley_clock(&disabled), ridley_clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
     assert_eq!(disabled_video.video.batch.oam, unchanged);
-    assert_eq!(usize::from(enabled_video.video.batch.sprites.0), 1);
-    assert_eq!(usize::from(disabled_video.video.batch.sprites.0), 0);
+    assert_eq!(usize::from(enabled_video.video.batch.sprites.used.0), 1);
+    assert_eq!(usize::from(disabled_video.video.batch.sprites.used.0), 0);
     room.station.ran(&mut disabled);
     assert_eq!(room.station.actors.ridley().unwrap().clock.shake, 1);
 }
@@ -261,14 +261,17 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         super::write_all(&mut batch, &sets, &with_door),
         Ok(Some(2..3))
     );
-    assert_eq!(batch.sprites, render::budget::SlotsUsed(3));
+    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(3));
     let [first, second, third, ..] = &batch.oam.low;
     assert_eq!([first.tile, second.tile, third.tile], [15, 15, 23]);
 
     let previous = batch.oam;
     let invalid = render::budget::SlotsUsed(u16::MAX);
     let mut past_end = super::NmiBatch {
-        sprites: invalid,
+        sprites: render::budget::Cursor {
+            rules: render::budget::Rules::REFERENCE,
+            used: invalid,
+        },
         ..batch
     };
     assert_eq!(
@@ -278,7 +281,7 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         )),
     );
     assert_eq!(past_end.oam, previous);
-    assert_eq!(past_end.sprites, invalid);
+    assert_eq!(past_end.sprites.used, invalid);
 }
 
 fn test_owner_sets() -> render::OwnerSets {

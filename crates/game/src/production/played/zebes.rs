@@ -52,12 +52,14 @@ impl Flow {
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
+    pub sprites: render::budget::Rules,
     pub scene: scenes::zebes::Rules,
     pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
+        sprites: render::budget::Rules::REFERENCE,
         scene: scenes::zebes::Rules::PLANET_REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
     };
@@ -179,7 +181,7 @@ impl State {
         self.play_colours(&content.art.effects, scene.requests.colour_effect, frame)?;
         if cut.is_finished() {
             clock.finish_frame();
-            self.draw(content, &scene)?;
+            self.draw(content, &scene, rules.sprites)?;
             let _ = scene
                 .requests
                 .pages
@@ -231,9 +233,15 @@ impl State {
         .map_err(Fault::ColourEffect)
     }
 
-    fn draw(&mut self, content: &Zebes, report: &ZebesReport) -> Result<(), Fault> {
+    fn draw(
+        &mut self,
+        content: &Zebes,
+        report: &ZebesReport,
+        sprites: render::budget::Rules,
+    ) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.oam,
+            sprites: render::budget::Cursor::start(sprites),
             ..NmiBatch::default()
         };
         batch.clear_high_oam();

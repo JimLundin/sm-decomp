@@ -289,7 +289,7 @@ fn descriptors(check: &mut Check, rom: Lorom<'_>, sprites: &SpriteSource, figure
     );
     let (chunks, _) = source.as_chunks::<5>();
     let expected: Vec<u8> = chunks.iter().copied().flat_map(descriptor_entry).collect();
-    let render::budget::SlotsUsed(used_slots) = batch.sprites;
+    let render::budget::SlotsUsed(used_slots) = batch.sprites.used;
     let slots = usize::from(used_slots);
     assert_eq!(
         slots,

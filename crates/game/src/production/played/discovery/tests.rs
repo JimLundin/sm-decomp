@@ -493,8 +493,6 @@ fn render_at(
     room_owner: Option<render::ActorOwner>,
 ) -> Option<render::sprite::SpriteFrame> {
     use super::{DrawGroup, Publication, SceneFigure, ScenePicture};
-    use core::num::Wrapping;
-    use scenes::intro::{PictureName, ShownPicture};
     let group = DrawGroup::Encounter(Vec::from([SceneFigure {
         figure: encounter.clone(),
         place: Pair { x: 25, y },
@@ -513,15 +511,24 @@ fn render_at(
             groups,
             scroll: Pair { x: 11, y: 7 },
         }),
-        caret: Some(ShownPicture {
-            picture: PictureName(String::from("synthetic caret")),
-            place: Pair {
-                x: Wrapping(52),
-                y: Wrapping(u16::try_from(y.checked_add(7).unwrap()).unwrap()),
-            },
-        }),
+        caret: Some(synthetic_caret(y)),
     };
-    publication.sprites(&room_owners(), room.as_slice(), Some(caret))
+    let inputs = render::sprite::SpriteFrameInputs {
+        rules: render::budget::Rules::REFERENCE,
+        sets: &room_owners(),
+    };
+    publication.sprites(inputs, room.as_slice(), Some(caret))
+}
+
+fn synthetic_caret(y: i16) -> scenes::intro::ShownPicture {
+    use core::num::Wrapping;
+    scenes::intro::ShownPicture {
+        picture: scenes::intro::PictureName(String::from("synthetic caret")),
+        place: Pair {
+            x: Wrapping(52),
+            y: Wrapping(u16::try_from(y.checked_add(7).unwrap()).unwrap()),
+        },
+    }
 }
 
 fn room_request(actor: Option<render::ActorOwner>) -> Option<render::sprite::SpriteDrawRequest> {

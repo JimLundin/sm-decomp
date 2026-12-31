@@ -414,6 +414,7 @@ mod ridley_content;
 mod ridley_fixture;
 mod scroll;
 mod sound_admission;
+pub(super) mod sprite_budget;
 #[path = "../../../../clean/actors/tests/vent_fixture/mod.rs"]
 mod vent_fixture;
 
@@ -664,6 +665,7 @@ fn hud_pictures() -> HudPictures {
 
 pub(super) fn rules() -> Rules {
     Rules {
+        sprites: render::budget::Rules::REFERENCE,
         movement: player::movement::MovementRules::default(),
         appearance: player::appearance::AppearanceRules::VANILLA,
         camera: ::camera::Rules::REFERENCE,
@@ -2038,16 +2040,15 @@ fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() 
         .countdown
         .passage_picture(hud::PassageDraws::Countdown);
     let old_sets = room.passage.room.owner_sets(&content).unwrap();
-    let old = RoomVideo::draw_clock(&content, picture, old_sets)
+    let old = video
+        .draw_clock(&content, picture, old_sets)
         .unwrap()
         .unwrap();
     video.install_clock(Some(old.clone()), PassagePublication::Publishes);
     load_held(&mut room, &mut video, &content);
     assert_eq!(room.passage.room.version, Version::Conditional(0));
     let sets = room.passage.room.owner_sets(&content).unwrap();
-    let destination_clock = RoomVideo::draw_clock(&content, picture, sets)
-        .unwrap()
-        .unwrap();
+    let destination_clock = video.draw_clock(&content, picture, sets).unwrap().unwrap();
     assert_ne!(old, destination_clock);
     assert_eq!(video.clock_picture.published, old);
     assert_eq!(video.clock_picture.prepared, destination_clock);

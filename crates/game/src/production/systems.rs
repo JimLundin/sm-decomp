@@ -620,14 +620,14 @@ fn validate_played(
     played: &played::Content,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
-    let _ = rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?;
+    let selected = rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?;
     session_scope(world)?;
     let video = world
         .video
         .as_ref()
         .and_then(VideoState::room)
         .ok_or(AdmissionFault::WrongScope)?;
-    super::room_admission::validate(state, video, played)
+    super::room_admission::validate(state, video, played, selected.sprites)
 }
 
 fn validate_front_end(

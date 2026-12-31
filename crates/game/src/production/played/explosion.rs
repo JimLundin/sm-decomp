@@ -270,10 +270,11 @@ impl State {
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.model.carried.sprites,
+            sprites: render::budget::Cursor::start(sprite_frame.rules),
             ..NmiBatch::default()
         };
         batch
-            .write_sprite_frame(sprite_frame)
+            .prepare_sprite_frame(sprite_frame)
             .map_err(Fault::Sprites)?;
         self.model.carried.show_sprites(batch.oam);
         Ok(())

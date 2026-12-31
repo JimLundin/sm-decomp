@@ -624,6 +624,7 @@ fn admit_preparing(
     let played = room_content(
         content,
         game::content::RoomIntake {
+            sprites: render::budget::Rules::REFERENCE,
             area,
             language,
             opening_hud: game::content::OpeningHud::Load,
@@ -654,6 +655,7 @@ fn admit_seeded(
     let played = room_content(
         content,
         game::content::RoomIntake {
+            sprites: render::budget::Rules::REFERENCE,
             area: recorded.held.area,
             language,
             opening_hud: game::content::OpeningHud::Omit,

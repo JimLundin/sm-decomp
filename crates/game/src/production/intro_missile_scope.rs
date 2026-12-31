@@ -195,7 +195,10 @@ impl State {
             }
             Presentation::Hidden => {
                 self.pending = None;
-                Some(intro_missiles::prepare_sprite_visits(&[]).map_err(sprite_refusal)?)
+                Some(
+                    intro_missiles::prepare_sprite_visits(&[], content.sprites)
+                        .map_err(sprite_refusal)?,
+                )
             }
             Presentation::Publish => Some(self.pending.take().ok_or(
                 ProductionFault::Unsupported(Unsupported::MissingMissilePicture),
@@ -211,7 +214,7 @@ fn prepare(
 ) -> Result<Oam, ProductionFault> {
     let visits =
         intro_missiles::draw_twice(weapons, view, content).map_err(ProductionFault::Weapons)?;
-    intro_missiles::prepare_sprite_visits(&visits).map_err(sprite_refusal)
+    intro_missiles::prepare_sprite_visits(&visits, content.sprites).map_err(sprite_refusal)
 }
 
 const fn sprite_refusal(refusal: super::sprite_budget::Refusal) -> ProductionFault {

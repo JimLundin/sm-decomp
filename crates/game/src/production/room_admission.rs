@@ -145,6 +145,7 @@ impl RoomAdmission {
             &mut clock,
         )
         .map_err(AdmissionFault::Played)?;
+        video.video.batch.begin_sprite_table(self.rules.sprites);
         video.video.batch.stage_palette(displayed);
         video.video.upload_cgram();
         crate::exact::light::write(&mut video.video.batch.registers, light);
@@ -193,7 +194,7 @@ impl RoomAdmission {
             .take()
             .and_then(VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
-        video.install_arrival_image(platform, brightness);
+        video.install_arrival_image(platform, brightness, self.rules.sprites);
         world.arrived(room, video, clock);
         let next = self.admit_arrived(world, flight)?;
         flight.commit(next);
@@ -317,7 +318,9 @@ impl Production {
             scene: Some(SceneContent::Escape(Box::new(content))),
             ..self.context.content.clone()
         };
+        let sprites = self.played_rules()?.sprites;
         let production_rules = Rules {
+            departure: self.context.rules.departure.with_sprites(sprites),
             played: None,
             ..self.context.rules.clone()
         };
@@ -401,12 +404,22 @@ impl crate::State<OpeningMusicState> {
 }
 
 impl RoomVideo {
+    pub(super) fn check_sprites(&self, rules: render::budget::Rules) -> Result<(), played::Fault> {
+        if self.video.has_sprite_rules(rules) {
+            Ok(())
+        } else {
+            Err(played::Fault::VideoMemory)
+        }
+    }
+
     fn install_arrival_image(
         &mut self,
         platform: Box<crate::state::video::Video>,
         brightness: render::light::ScreenLight,
+        sprites: render::budget::Rules,
     ) {
         self.video = platform;
+        self.video.batch.begin_sprite_table(sprites);
         self.published_light = Some(brightness);
     }
 }
@@ -794,6 +807,7 @@ pub(super) fn validate(
     state: &played::State,
     video: &RoomVideo,
     content: &played::Content,
+    sprites: render::budget::Rules,
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
     content.movement.validate()?;
@@ -808,11 +822,10 @@ pub(super) fn validate(
         .check(&content.effect_bank)
         .map_err(Fault::Sound)
         .map_err(AdmissionFault::Played)?;
-    if video.video.is_valid_image() {
-        station_admitted(state, content)
-    } else {
-        Err(AdmissionFault::Played(Fault::VideoMemory))
-    }
+    video
+        .check_sprites(sprites)
+        .map_err(AdmissionFault::Played)?;
+    station_admitted(state, content)
 }
 
 fn check_effect_owners(

@@ -611,7 +611,7 @@ fn check_oam_cursor(
     video: &game::state::video::Video,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if super::word(&record.wram, 0x0590)? == video.batch.sprites.count().saturating_mul(4) {
+    if super::word(&record.wram, 0x0590)? == video.batch.sprites.used.count().saturating_mul(4) {
         Ok(())
     } else {
         Err(difference(cut, "live-shaft.oam-cursor"))

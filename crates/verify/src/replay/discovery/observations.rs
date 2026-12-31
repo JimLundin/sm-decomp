@@ -653,6 +653,25 @@ fn composed(
     output: &super::Publication,
     caret_figure: Option<&SpriteFigure>,
 ) -> Result<Option<NmiBatch>, super::Outcome> {
+    let room = witness_room()?;
+    let Some(draw) = output.sprites(
+        render::sprite::SpriteFrameInputs {
+            rules: render::budget::Rules::REFERENCE,
+            sets: &data::assets::actors::BASE_COLOURS,
+        },
+        &[room],
+        caret_figure,
+    ) else {
+        return Ok(None);
+    };
+    let mut batch = NmiBatch::default();
+    batch
+        .write_sprite_frame(&draw)
+        .map_err(|refusal| super::super::sprite_refusal(None, refusal))?;
+    Ok(Some(batch))
+}
+
+fn witness_room() -> Result<SpriteDrawRequest, super::Outcome> {
     let room_figure = SpriteFigure::new(
         Vec::from([SpritePiece {
             offset: PieceOffset::new(0, 0)
@@ -668,21 +687,12 @@ fn composed(
         Vec::new(),
     )
     .ok_or_else(|| super::data_failure(None, "discovery room witness figure"))?;
-    let room = SpriteDrawRequest::unclipped(
+    Ok(SpriteDrawRequest::unclipped(
         SpriteLayer::Samus,
         room_figure,
         Pair { x: 0, y: 0 },
         Placing::Lone,
-    );
-    let Some(draw) = output.sprites(&data::assets::actors::BASE_COLOURS, &[room], caret_figure)
-    else {
-        return Ok(None);
-    };
-    let mut batch = NmiBatch::default();
-    batch
-        .write_sprite_frame(&draw)
-        .map_err(|refusal| super::super::sprite_refusal(None, refusal))?;
-    Ok(Some(batch))
+    ))
 }
 
 #[cfg(test)]

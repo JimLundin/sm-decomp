@@ -10,7 +10,7 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
 
     append(&mut batch, DustPlacement::HorizontalOnly { left: 17 }, None).unwrap();
     assert_eq!(batch.oam.low[0].x, 17);
-    assert_eq!(batch.sprites, held.sprites);
+    assert_eq!(batch.sprites.used, held.sprites.used);
 
     let art = fourth_look_art();
     append(
@@ -28,7 +28,7 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
         [sprite.x, sprite.y, sprite.tile, sprite.attributes],
         [19, 23, 0xad, 0x24]
     );
-    assert_eq!(batch.sprites.0, 1);
+    assert_eq!(batch.sprites.used.0, 1);
 }
 
 fn fourth_look_art() -> JumpDustArt {

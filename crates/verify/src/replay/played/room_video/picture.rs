@@ -95,7 +95,7 @@ impl ShaftDraw {
             .wram
             .get(crate::replay::ridley_warning_native::SHADOW_OAM)
             .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
-        let SlotsUsed(produced_count) = video.batch.sprites;
+        let SlotsUsed(produced_count) = video.batch.sprites.used;
         let native_count = prepared_sprite_count(record)?;
         let colours = video.batch.cgram.map(|CgramWord(word)| word);
         let native = Art::new(&record.vram, native_shadow.as_slice());

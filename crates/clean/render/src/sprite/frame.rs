@@ -43,6 +43,7 @@ pub enum SpriteRequestOutcome {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteFrame {
+    pub rules: Rules,
     pub writes: Vec<SpritePlacedPiece>,
     pub outcomes: Vec<SpriteRequestOutcome>,
     pub hidden: Option<HiddenSlots>,
@@ -75,6 +76,7 @@ fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &Sp
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteContribution {
+    pub rules: Rules,
     pub writes: Vec<SpritePlacedPiece>,
     pub outcomes: Vec<SpriteRequestOutcome>,
     pub next: SlotsUsed,
@@ -105,9 +107,11 @@ pub fn frame(
         writes,
         outcomes,
         mut next,
+        ..
     } = plan(SpriteFrameInputs { rules, sets }, order, used, requests)?;
     let hidden = budget::finish_frame(rules, &mut next);
     Ok(SpriteFrame {
+        rules,
         writes,
         outcomes,
         hidden,
@@ -169,6 +173,7 @@ fn plan(
         })
         .collect();
     Ok(SpriteContribution {
+        rules: inputs.rules,
         writes: drawing.writes,
         outcomes,
         next: drawing.used,

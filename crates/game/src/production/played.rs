@@ -148,6 +148,7 @@ const fn admitted_population<
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Rules {
+    pub sprites: render::budget::Rules,
     pub movement: player::movement::MovementRules,
     pub appearance: player::appearance::AppearanceRules,
     pub camera: ::camera::Rules,
@@ -293,7 +294,7 @@ struct PreparedCandidate {
 impl crate::state::video::NmiBatch {
     fn sprite_slots_from(&self, previous: render::budget::SlotsUsed) -> std::ops::Range<usize> {
         let render::budget::SlotsUsed(start) = previous;
-        let render::budget::SlotsUsed(end) = self.sprites;
+        let render::budget::SlotsUsed(end) = self.sprites.used;
         usize::from(start)..usize::from(end)
     }
 }
@@ -433,6 +434,7 @@ impl State {
             rules,
             sinks,
         } = work;
+        room_video.check_sprites(rules.sprites)?;
         self.station.validate_shaft_cursor(content)?;
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
@@ -557,8 +559,11 @@ impl State {
         let sets = self.passage.room.owner_sets(work.content)?;
         let mut receivers = frame::OrdinaryReceivers::of(self, work);
         let samples = receivers.samples(candidate)?;
-        let clock_picture =
-            RoomVideo::draw_clock(work.content, samples.hud_outputs().countdown.picture, sets)?;
+        let clock_picture = work.room_video.draw_clock(
+            work.content,
+            samples.hud_outputs().countdown.picture,
+            sets,
+        )?;
         let doors = receivers.doors(samples)?;
         Ok(ChosenDoors {
             doors,
@@ -942,7 +947,7 @@ impl State {
             .map(passage::PassageArrival::room)
             .unwrap_or(&self.passage.room);
         let sets = destination.owner_sets(work.content)?;
-        let clock_picture = RoomVideo::draw_clock(work.content, countdown, sets)?;
+        let clock_picture = work.room_video.draw_clock(work.content, countdown, sets)?;
         self.prepare_passage_shaft(
             shaft::composition::ShaftWork {
                 sets,

@@ -41,12 +41,6 @@ fn restore(room: RoomVideo) -> RoomVideo {
     canonical::from_bytes(&bytes).unwrap()
 }
 
-impl crate::state::video::NmiBatch {
-    const fn fill_sprites(&mut self, used: render::budget::SlotsUsed) {
-        self.sprites = used;
-    }
-}
-
 #[test]
 fn restored_arrival_publishes_the_sprite_sheet_once() {
     let first_sprite = first_arrival_sprite();
@@ -424,7 +418,7 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     move_first_sprite(&mut room.video.batch, 17);
     room.video
         .batch
-        .fill_sprites(SlotsUsed(reach.strict_add(1)));
+        .reserve_sprites(SlotsUsed(reach.strict_add(1)));
     let before = room.clone();
     let invalid = canonical::try_to_bytes(&room).unwrap();
     assert_eq!(
@@ -432,19 +426,19 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
         None,
         "the invalid room video must be refused"
     );
-    assert_eq!(admitted_cursor(room.video.batch.sprites), None);
+    assert_eq!(admitted_cursor(room.video.batch.sprites.used), None);
     assert_eq!(
         room.publish_sprites(),
         Err(Fault::Sprites(Refusal::InvalidCursor))
     );
     assert_eq!(room, before);
 
-    room.video.batch.fill_sprites(SlotsUsed(reach));
+    room.video.batch.reserve_sprites(SlotsUsed(reach));
     let mut restored_room = restore(room);
-    let admitted = restored_room.video.batch.sprites;
+    let admitted = restored_room.video.batch.sprites.used;
     assert_eq!(admitted_cursor(admitted), Some(admitted));
     restored_room.publish_sprites().unwrap();
-    assert_eq!(restored_room.video.batch.sprites, SlotsUsed::NONE);
+    assert_eq!(restored_room.video.batch.sprites.used, SlotsUsed::NONE);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
     move_first_sprite(&mut restored_room.video.batch, 21);
     restored_room.publish_sprites().unwrap();
@@ -540,4 +534,60 @@ fn move_first_sprite(batch: &mut crate::state::video::NmiBatch, x: u8) {
     let first = low[0];
     low[0] = crate::state::video::OamEntry { x, ..first };
     batch.stage_oam(&crate::state::video::Oam { low, ..batch.oam });
+}
+
+#[test]
+fn restored_expanded_cursor_refuses_exact_publication_without_touching_the_picture() {
+    use crate::exact::sprites::Unencodable;
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::{Rules, SlotsUsed, TableSize};
+
+    let mut room = RoomVideo::default();
+    room.video.batch.begin_sprite_table(Rules {
+        slots: TableSize::new(256).unwrap(),
+    });
+    room.begin_ordinary_sprites();
+    move_first_sprite(&mut room.video.batch, 49);
+    room.video.batch.reserve_sprites(SlotsUsed(137));
+    let mut restored = restore(room.clone());
+    assert_eq!(restored, room);
+    let refusal = Refusal::Unencodable(Unencodable::OutsideTheTable);
+    assert_eq!(restored.publish_sprites(), Err(Fault::Sprites(refusal)));
+    assert_eq!(restored, room);
+    assert_eq!(restored.video.batch.write_puff_x(7), Err(refusal));
+    assert_eq!(restored, room);
+}
+
+#[test]
+fn a_pending_short_table_resumes_with_its_own_reach_and_cleans_the_rest() {
+    use render::budget::{Rules, SlotsUsed, TableSize};
+    let mut room = RoomVideo::default();
+    let rules = Rules {
+        slots: TableSize::new(16).unwrap(),
+    };
+    room.video.batch.begin_sprite_table(rules);
+    room.begin_ordinary_sprites();
+    move_first_sprite(&mut room.video.batch, 9);
+    room.video.batch.reserve_sprites(SlotsUsed(18));
+    let bytes = canonical::try_to_bytes(&room).unwrap();
+    assert_eq!(canonical::from_bytes::<RoomVideo>(&bytes).ok(), None);
+    room.video.batch.reserve_sprites(SlotsUsed(17));
+    let mut restored = restore(room.clone());
+    assert_eq!(restored.video.memory.oam, room.video.memory.oam);
+    assert_ne!(restored.video.memory.oam, restored.video.batch.oam);
+    restored.publish_sprites().unwrap();
+    room.publish_sprites().unwrap();
+    assert_eq!(restored, room);
+    assert_eq!(
+        restored.video.batch.sprites,
+        render::budget::Cursor::start(rules)
+    );
+    let low = restored.video.memory.oam.low;
+    assert_eq!(low.first().unwrap().x, 9);
+    assert_eq!(
+        low.iter()
+            .skip(16)
+            .find(|entry| entry.y != crate::exact::sprites::HIDDEN_Y),
+        None
+    );
 }

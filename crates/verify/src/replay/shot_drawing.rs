@@ -238,7 +238,10 @@ impl InputCut {
         let cut = self.cut;
         let [x, y] = self.draw_camera;
         let batch = NmiBatch {
-            sprites: SlotsUsed(self.insertion_cursor_bytes / 4),
+            sprites: render::budget::Cursor {
+                rules: render::budget::Rules::REFERENCE,
+                used: SlotsUsed(self.insertion_cursor_bytes / 4),
+            },
             ..NmiBatch::default()
         };
         production
@@ -486,7 +489,7 @@ const fn event_update(event: &projectiles::Event) -> Option<Update> {
 
 fn inserted_sprites(output: &ShotDrawingOutputs, cut: u64) -> Result<Vec<u8>, Outcome> {
     let first = usize::from(output.first_sprite);
-    let SlotsUsed(slots_used) = output.batch.sprites;
+    let SlotsUsed(slots_used) = output.batch.sprites.used;
     let end = usize::from(slots_used);
     if end < first {
         Err(data_failure(Some(cut), "scoped sprite insertion wraps"))

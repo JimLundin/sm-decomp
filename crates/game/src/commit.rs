@@ -41,7 +41,10 @@ impl Video {
     pub(crate) fn publish_blackout_display(
         &mut self,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
-        if self.batch.sprites != render::budget::SlotsUsed(0) {
+        self.batch.check_sprite_table()?;
+        if self.batch.sprites.used == render::budget::SlotsUsed::NONE {
+            self.batch.hide_sprite_tail();
+        } else {
             self.batch.finalise_oam()?;
         }
         self.commit_registers();
@@ -50,16 +53,19 @@ impl Video {
         Ok(())
     }
 
-    pub(crate) const fn publish_oam(
+    pub(crate) fn publish_oam(
         &mut self,
         publication: rooms::doors::PassagePublication,
         display: crate::exact::encode::display::RoomDisplay,
-    ) {
+    ) -> Result<(), crate::production::sprite_budget::Refusal> {
         if matches!(display, crate::exact::encode::display::RoomDisplay::Encode)
             && publication.should_publish()
         {
+            self.batch.check_sprite_table()?;
+            self.batch.hide_sprite_tail();
             self.upload_oam();
         }
+        Ok(())
     }
 
     pub const fn upload_oam(&mut self) {

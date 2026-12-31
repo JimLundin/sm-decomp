@@ -52,6 +52,9 @@ impl State {
     ) -> Result<(), AdmissionFault> {
         match self {
             Self::Shaft(s) => {
+                rules
+                    .check_sprites(machine.video)
+                    .map_err(AdmissionFault::Departure)?;
                 let _ = s
                     .blackout
                     .hud

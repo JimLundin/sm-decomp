@@ -1,12 +1,10 @@
 use render::budget::{Draw, Pieces, Placing, SlotsUsed};
-use render::budget::{PastTheReach, Placement, Rules};
+use render::budget::{PastTheReach, Placement};
 use render::sprite::SpriteLayer;
 
 use crate::exact::sprites::Unencodable;
 use crate::intent::SpriteDraw;
 use crate::state::video::NmiBatch;
-
-pub const NO_SLOTS: SlotsUsed = SlotsUsed::NONE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -20,7 +18,7 @@ pub enum Refusal {
 
 impl NmiBatch {
     pub const fn restart_sprites(&mut self) {
-        self.sprites.begin_frame();
+        self.sprites.used.begin_frame();
     }
 
     #[must_use]
@@ -28,9 +26,10 @@ impl NmiBatch {
         let Ok(pieces) = u16::try_from(draw.pieces.len()) else {
             return true;
         };
-        Rules::REFERENCE
+        self.sprites
+            .rules
             .slots
-            .can_reach_end(self.sprites, Pieces(pieces))
+            .can_reach_end(self.sprites.used, Pieces(pieces))
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
@@ -39,22 +38,23 @@ impl NmiBatch {
     }
 
     pub(crate) const fn is_cursor_admitted(&self) -> bool {
-        let SlotsUsed(used) = self.sprites;
-        SlotsUsed::restore(Rules::REFERENCE, used).is_ok()
+        let SlotsUsed(used) = self.sprites.used;
+        SlotsUsed::restore(self.sprites.rules, used).is_ok()
     }
 
     pub fn finalise_oam(&mut self) -> Result<(), Refusal> {
-        let cleanup = render::budget::finish_checked(Rules::REFERENCE, &mut self.sprites)
+        self.check_sprite_table()?;
+        let cleanup = render::budget::finish_checked(self.sprites.rules, &mut self.sprites.used)
             .map_err(|_| Refusal::InvalidCursor)?;
-        if let Some(hidden) = cleanup {
-            self.oam.hide(hidden.first.get()..=hidden.last.get());
-        }
+        self.hide_unused_sprites(cleanup);
+        self.hide_sprite_tail();
         Ok(())
     }
 
     pub fn write_puff_x(&mut self, x: u8) -> Result<(), Refusal> {
-        let mut next = self.sprites;
-        let drawn = render::budget::draw(Rules::REFERENCE, &mut next, Draw::Lone)
+        self.check_sprite_table()?;
+        let mut next = self.sprites.used;
+        let drawn = render::budget::draw(self.sprites.rules, &mut next, Draw::Lone)
             .map_err(|PastTheReach| Refusal::PastTheReach)?;
         match drawn.placements.first() {
             Some(&Placement::Slot(slot)) => self.oam.write_x(slot, x).map_err(Refusal::Unencodable),

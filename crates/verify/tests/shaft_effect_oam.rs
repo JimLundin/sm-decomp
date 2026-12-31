@@ -61,7 +61,7 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
         first_sprite.tile,
         first_sprite.attributes,
     ];
-    assert_eq!(batch.sprites.0, 1);
+    assert_eq!(batch.sprites.used.0, 1);
     assert_eq!(
         Some(prefix.as_slice()),
         actor.wram.get(0x0370..0x0374),

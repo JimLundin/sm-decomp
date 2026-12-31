@@ -304,3 +304,57 @@ fn ceres_flight(scene: Option<crate::production::SceneOutputs>) -> Option<Box<su
     };
     Some(report)
 }
+
+#[test]
+fn the_arrival_handoff_starts_the_selected_room_sprite_budget() {
+    use crate::production::{RoomAdmission, flight_admission, played};
+    let sprites = budget::Rules {
+        slots: budget::TableSize::new(32).unwrap(),
+    };
+    let rooms = RoomAdmission::new(
+        played::tests::sprite_budget::with_station_start(),
+        played::Rules {
+            sprites,
+            ..played::tests::rules()
+        },
+    )
+    .unwrap();
+    let mut journey = admit(scene(), flight_admission::Rules::REFERENCE);
+    let _ = (0..1000)
+        .map(|_| journey.advance_flight(finished()).unwrap().scene.unwrap())
+        .find(scenes::flight::FlightReport::has_arrived);
+    assert_eq!(
+        journey.video().unwrap().batch.sprites.rules,
+        budget::Rules::REFERENCE
+    );
+    let _ = journey.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    rooms.after_flight(&mut journey).unwrap();
+    assert_eq!(
+        journey.video().unwrap().batch.sprites,
+        budget::Cursor::start(sprites)
+    );
+    let saved = journey.save().unwrap();
+    assert_eq!(journey.restore_from(&saved).unwrap(), journey);
+}
+
+#[test]
+fn incompatible_flight_output_keeps_the_original_scene_and_unpublished_video() {
+    use crate::production::{flight_admission, sprite_budget::Refusal};
+    let rules = flight_admission::Rules {
+        sprites: budget::Rules {
+            slots: budget::TableSize::new(256).unwrap(),
+        },
+        ..flight_admission::Rules::REFERENCE
+    };
+    let mut journey = admit(scene(), rules);
+    let before = journey.save().unwrap();
+    let limit = crate::exact::sprites::Unencodable::OutsideTheTable;
+    assert_eq!(
+        journey.advance_flight(finished()).err(),
+        Some(flight_admission::AdvanceFault::Sprites(
+            Refusal::Unencodable(limit)
+        ))
+    );
+    assert_eq!(journey.save().unwrap(), before);
+    assert_eq!(journey.video().unwrap().batch.sprites.rules, rules.sprites);
+}

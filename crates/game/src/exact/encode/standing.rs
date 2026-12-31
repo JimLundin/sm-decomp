@@ -17,7 +17,7 @@ pub(crate) fn queue(
     body: &ElevatorBody<&StandingStripId>,
     art: &Standing,
 ) -> Result<(), Fault> {
-    let budget::SlotsUsed(used) = batch.sprites;
+    let budget::SlotsUsed(used) = batch.sprites.used;
     let start = usize::from(used);
     let end = start.saturating_add(body.placements.len());
     let draw = SpriteDraw {

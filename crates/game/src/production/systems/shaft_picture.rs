@@ -10,7 +10,7 @@ use data::assets::shaft::Shaft;
 use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
 use player::appearance::{BodyDraw, DustPlacement};
 use render::OwnerSets;
-use render::budget::{Placing, Rules};
+use render::budget::Placing;
 use render::sprite::{
     SpriteActorDepth, SpriteColours, SpriteContributionRefused, SpriteDrawRequest,
     SpriteFrameInputs, SpriteLayer,
@@ -185,10 +185,10 @@ fn countdown(
         .sprite_contribution(
             || countdown_art(art),
             SpriteFrameInputs {
-                rules: Rules::REFERENCE,
+                rules: batch.sprites.rules,
                 sets,
             },
-            batch.sprites,
+            batch.sprites.used,
         )
         .map_err(|fault| match fault {
             CountdownRefusal::Art(_) => Fault::Hud,
