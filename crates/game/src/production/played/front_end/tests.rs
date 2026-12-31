@@ -202,19 +202,21 @@ fn shooting_with(run: RunSnapshot, button: ControllerButton) -> RunSnapshot {
 }
 
 fn y_shoot_run() -> RunSnapshot {
-    let base = shooting_with(selected_run(Destination::Intro), ControllerButton::Y);
-    let profile = base.profile;
-    let energy = profile.energy;
-    RunSnapshot {
-        profile: PlayerProfile {
-            energy: types::supplies::Stock {
-                count: 73,
-                ..energy
-            },
-            ..profile
-        },
-        ..base
-    }
+    use types::supplies::{Ammo, Stock};
+
+    let mut run = shooting_with(selected_run(Destination::Intro), ControllerButton::Y);
+    run.profile.energy.count = 73;
+    run.profile.reserves = Stock {
+        count: 24,
+        capacity: 100,
+    };
+    run.profile.ammunition[Ammo::Missiles] = Stock {
+        count: 3,
+        capacity: 5,
+    };
+    run.profile.owned.items = set_of([types::Item::MorphBall, types::Item::Bombs]);
+    run.profile.in_use.items = set_of([types::Item::MorphBall]);
+    run
 }
 
 fn intro_stage(current: &State<OpeningMusicState>) -> Option<scenes::intro::state::IntroStage> {
@@ -228,7 +230,6 @@ fn intro_stage(current: &State<OpeningMusicState>) -> Option<scenes::intro::stat
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     use scenes::intro::state::IntroStage;
     use scenes::options::{OptionsStage, WayOut};
-    use types::supplies::{Ammo, Stock};
 
     let settings = Settings {
         moonwalk: SpecialSetting::On,
@@ -238,40 +239,13 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..scenes::options::OptionsState::begin(settings)
     };
-    let mut run = y_shoot_run();
-    let reserves = Stock {
-        count: 24,
-        capacity: 100,
-    };
-    let missiles = Stock {
-        count: 3,
-        capacity: 5,
-    };
-    run.profile.reserves = reserves;
-    run.profile.ammunition[Ammo::Missiles] = missiles;
-    run.profile.owned.items = set_of([types::Item::MorphBall, types::Item::Bombs]);
-    run.profile.in_use.items = set_of([types::Item::MorphBall]);
+    let run = y_shoot_run();
     let profile = run.profile.clone();
     let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
     assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
-    let admitted = state.screens().expect("the intro has not been admitted");
-    let intro = admitted
-        .screen
-        .intro()
-        .expect("intro must own the next work");
-    assert_eq!(intro.scene.intro.brightness, ScreenLight::BLACK);
-    assert_eq!(intro.scene.colours, render::Palette::BLACK);
-    assert!(!intro.has_pending());
-    assert_eq!(intro.actors.rooms, None);
-    assert_eq!(intro.actors.entry.settings, settings);
-    assert_eq!(intro.actors.buttons(), &profile.controls);
-    assert_eq!(intro.actors.energy(), Some(profile.energy));
-    assert_eq!(intro.actors.reserves(), reserves);
-    assert_eq!(intro.actors.entry.supplies.ammunition, profile.ammunition);
-    assert_eq!(intro.actors.owned, profile.owned);
-    assert_eq!(intro.actors.gear, profile.in_use);
+    assert_waiting_intro(&state, settings, &profile);
 
     let _ = step(&mut state, &mut clock, unfinished()).unwrap();
     assert_eq!(
@@ -284,6 +258,29 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(sounds, opening_sounds());
     assert_eq!(clock.unwrap().finished_frames, 7);
     first_work_carries(&state, settings, &profile.controls);
+}
+
+fn assert_waiting_intro(
+    state: &State<OpeningMusicState>,
+    settings: Settings,
+    profile: &PlayerProfile,
+) {
+    let admitted = state.screens().expect("the intro has not been admitted");
+    let intro = admitted
+        .screen
+        .intro()
+        .expect("intro must own the next work");
+    assert_eq!(intro.scene.intro.brightness, ScreenLight::BLACK);
+    assert_eq!(intro.scene.colours, render::Palette::BLACK);
+    assert_eq!(intro.pending, None);
+    assert_eq!(intro.actors.rooms, None);
+    assert_eq!(intro.actors.entry.settings, settings);
+    assert_eq!(intro.actors.buttons(), &profile.controls);
+    assert_eq!(intro.actors.energy(), Some(profile.energy));
+    assert_eq!(intro.actors.reserves(), profile.reserves);
+    assert_eq!(intro.actors.entry.supplies.ammunition, profile.ammunition);
+    assert_eq!(intro.actors.owned, profile.owned);
+    assert_eq!(intro.actors.gear, profile.in_use);
 }
 
 #[test]
