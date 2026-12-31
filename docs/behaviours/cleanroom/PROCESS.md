@@ -171,8 +171,9 @@ cleanroom launch --provider codex reviewer BRANCH PATH BASE BRIEF
 
 Repeat `--write-crate crates/clean/NAME` for each assigned Codex implementer crate.
 Both preflights require bubblewrap and the local Rust toolchain and Cargo registry
-cache used by the sandbox. Codex requires CLI 0.180.0. Claude Code review requires the
-native CLI 2.1.357.
+cache used by the sandbox. Codex requires CLI 0.180.0 with its matching
+`codex-code-mode-host` executable beside the native Codex binary. The launcher mounts
+that helper read-only. Claude Code review requires the native CLI 2.1.357.
 
 Use the same branch, base, role and brief for preflight and launch. Preflight selects
 the role's readable and writable paths and runs synthetic sandbox checks. On success,

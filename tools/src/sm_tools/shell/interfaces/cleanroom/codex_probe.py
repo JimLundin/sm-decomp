@@ -79,6 +79,11 @@ import sys
 
 
 def main(mode: str) -> None:
+    host = subprocess.run(
+        ["/provider/bin/codex-code-mode-host", "--help"], capture_output=True
+    )
+    if host.returncode or b"grpc+stdio" not in host.stdout:
+        raise ValueError("codex-code-mode-host needs stdio support")
     with subprocess.Popen(
         ["/provider/bin/codex", "app-server", "--strict-config", "--stdio"],
         stdin=subprocess.PIPE,

@@ -36,6 +36,7 @@ PROFILE: Final = "sm-cleanroom"
 PROBE_ENDPOINT: Final = "https://gateway.example.invalid/v1"
 BWRAP: Final = "/usr/bin/bwrap"
 CODEX: Final = "/provider/bin/codex"
+TOOL_HOST: Final = "codex-code-mode-host"
 CLAUDE: Final = "/provider/bin/claude"
 CLAUDE_SETTINGS: Final = "/state/settings.json"
 CODEX_HOME: Final = "/state"
@@ -93,6 +94,9 @@ def native_codex() -> Path:
     native = resolved(candidate, strict=True)
     if not is_file(native.parent.parent / "codex-resources/bwrap"):
         message = "Codex native sandbox resources are missing"
+        raise ValueError(message)
+    if installed_program(str(native.with_name(TOOL_HOST))) is None:
+        message = f"install the executable {TOOL_HOST} next to {VERSION}"
         raise ValueError(message)
     return native
 
@@ -249,6 +253,9 @@ def provider_mounts(
         "--ro-bind",
         str(native),
         CODEX,
+        "--ro-bind",
+        str(native.with_name(TOOL_HOST)),
+        f"/provider/bin/{TOOL_HOST}",
         "--ro-bind",
         str(resources / "codex-resources/bwrap"),
         "/provider/codex-resources/bwrap",

@@ -430,6 +430,28 @@ def test_launch_stops_before_printing_an_operator_command_when_backend_is_missin
     assert "Operator launch command" not in result.stdout
 
 
+def test_codex_requires_the_native_tool_host(tmp_path: Path) -> None:
+    worktree, base = checkout(tmp_path)
+    native = tmp_path / "bin/codex"
+    native.touch(mode=0o700)
+    resources = tmp_path / "codex-resources"
+    resources.mkdir()
+    (resources / "bwrap").touch()
+    result = invoke(
+        "--provider",
+        "codex",
+        "reviewer",
+        LANE,
+        str(worktree),
+        base,
+        "unused",
+        cwd=tmp_path / "parent",
+    )
+    assert result.returncode == 1
+    assert "codex-code-mode-host" in result.stdout
+    assert "Operator launch command" not in result.stdout
+
+
 def test_explicit_claude_retains_the_positional_command(tmp_path: Path) -> None:
     parent, base = repository(tmp_path)
     worktree = tmp_path / "a lane"
@@ -444,9 +466,7 @@ def test_explicit_claude_retains_the_positional_command(tmp_path: Path) -> None:
     assert result.stdout == legacy.stdout
 
 
-def test_positional_claude_reviewer_emits_the_guarded_launcher(
-    tmp_path: Path,
-) -> None:
+def require_namespaces(tmp_path: Path) -> None:
     bubblewrap = Path("/usr/bin/bwrap")
     if not bubblewrap.is_file():
         pytest.skip("bubblewrap is unavailable")
@@ -468,6 +488,11 @@ def test_positional_claude_reviewer_emits_the_guarded_launcher(
     if namespace.returncode:
         pytest.skip(f"bubblewrap namespaces unavailable: {namespace.stderr}")
 
+
+def test_positional_claude_reviewer_emits_the_guarded_launcher(
+    tmp_path: Path,
+) -> None:
+    require_namespaces(tmp_path)
     worktree, base = checkout(tmp_path)
     claude = tmp_path / "bin/claude"
     _ = claude.write_text(
