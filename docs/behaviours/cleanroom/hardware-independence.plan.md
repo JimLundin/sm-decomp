@@ -42,9 +42,10 @@ Use this transition as a check on later migrations.
    [picture vectors](../../../scenarios/vectors/world-background-picture.toml).
    The [constructed departure](../../../crates/game/src/production/played/tests/front_scroll.rs)
    must detect substituting the camera for the prior scroll.
-3. Check [departure and resumed scroll](../../../crates/verify/src/replay/played/shaft_native/indexed/paired.rs)
-   against the recording. Compare the [front columns](../../../crates/verify/src/replay/played/room_video.rs)
-   separately with encoding enabled.
+3. Check departure and resumed scroll against the recording in the
+   [paired replay](../../../crates/verify/src/replay/played/shaft_native/indexed/paired.rs).
+   With encoding enabled, compare the
+   [front columns](../../../crates/verify/src/replay/played/room_video.rs) separately.
 
 The [world-background-picture/shaft-slide-scroll case](../../../scenarios/replay/index.toml)
 covers the back layer only. Cut 171 holds the old scroll. Cut 172 publishes the prepared
