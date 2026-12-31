@@ -6,6 +6,36 @@ use std::ops::BitXorAssign;
 mod samus_look;
 pub(super) use samus_look::check_receivers;
 
+pub(super) fn one_hit_flashback() -> scenes::flashback::Rules {
+    use scenes::flashback::{self, ContactRules, HitThreshold};
+    let reference = flashback::Rules::REFERENCE;
+    flashback::Rules {
+        contact: ContactRules {
+            hits: HitThreshold::new(1).unwrap(),
+            ..reference.contact
+        },
+        ..reference
+    }
+}
+
+pub(super) fn one_hit_opening() -> game::production::Rules {
+    game::production::Rules {
+        front_end: Some(game::production::played::front_end::Rules::REFERENCE),
+        flashback: one_hit_flashback(),
+        ..game::production::Rules::default()
+    }
+}
+
+pub(super) fn check_active_rules(
+    live: &game::production::Production,
+    rules: game::production::Rules,
+) {
+    let saved = live.save().unwrap();
+    let restored = game::production::Production::restore(&saved, live.content().clone(), rules)
+        .expect("the new scene no longer needs opening encounter rules");
+    assert!(restored.eq(live), "restored scene after the opening");
+}
+
 pub(super) struct Handoff {
     pub saved: game::production::SavedProduction,
     pub outgoing: Option<game::production::Production>,

@@ -1,12 +1,10 @@
 use super::{OpeningReplay, intro, screens, start_opening};
-use crate::replay::played;
+use crate::replay::played::{self, tests::one_hit_flashback};
 use game::production::played::front_end::{Actors, Cut, OpeningRules};
 use game::production::{AdmissionFault, Production, Rules, SceneContent, SceneFrame};
 use game::{IntroState, ModeState};
 use projectiles::{ShotSlot, ShotState};
-use scenes::flashback::{
-    self, BrainPhase, ContactRules, EncounterState, HitThreshold, PriorHits, ShakeBeats,
-};
+use scenes::flashback::{self, BrainPhase, EncounterState, HitThreshold, PriorHits, ShakeBeats};
 use types::{Parity, Parts};
 
 const MISS: u64 = 2_328;
@@ -15,17 +13,6 @@ const NEXT: u64 = 2_330;
 const SECOND: u64 = 2_371;
 const THIRD: u64 = 2_569;
 const FOURTH: u64 = 2_610;
-
-pub(super) fn one_hit() -> flashback::Rules {
-    let reference = flashback::Rules::REFERENCE;
-    flashback::Rules {
-        contact: ContactRules {
-            hits: HitThreshold::new(1).unwrap(),
-            ..reference.contact
-        },
-        ..reference
-    }
-}
 
 fn actors(run: &Production) -> &Actors {
     let opening = screens(run.front_end().unwrap()).unwrap();
@@ -68,19 +55,11 @@ fn restored(run: &Production, other: &Production) -> Production {
 }
 
 fn scoped(opening: &OpeningReplay<'_>, flashback: flashback::Rules) -> Production {
-    let run = &opening.run.production;
-    let art = &opening
-        .run
-        .admitted
-        .scenes
-        .actors
-        .as_ref()
-        .unwrap()
-        .encounter;
-    let start = IntroState::Flashback(Box::new(encounter(run).clone()));
+    let actors = opening.run.admitted.scenes.actors.as_ref().unwrap();
+    let start = IntroState::Flashback(Box::new(encounter(&opening.run.production).clone()));
     Production::admit_scene(
         ModeState::Intro(start),
-        SceneContent::Flashback(Box::new(art.clone())),
+        SceneContent::Flashback(Box::new(actors.encounter.clone())),
         Rules {
             flashback,
             ..Rules::default()
@@ -89,20 +68,24 @@ fn scoped(opening: &OpeningReplay<'_>, flashback: flashback::Rules) -> Productio
     .unwrap()
 }
 
-fn missile(run: &Production) -> Option<flashback::RoomPlay> {
+fn room_play(run: &Production, cut: u64) -> Option<flashback::RoomPlay> {
     use flashback::{RoomPlay, ShotCandidate, ShotId, ShotKind};
     let actor = &actors(run).rooms.as_ref().unwrap().actor;
+    let samus_x = actor.samus.movement.position.x.pixel();
+    if cut == NEXT {
+        return Some(RoomPlay {
+            samus_x,
+            shots: Vec::new(),
+        });
+    }
     let slot = &actor.shots.slots[ShotSlot::Slot0];
     let body = slot.body()?;
     let projectiles::ShotKind::Missile(_) = body.kind else {
         return None;
     };
-    assert_eq!(
-        matches!(slot, ShotState::Impact { .. }),
-        phase(run) != endured(0)
-    );
+    assert_eq!(matches!(slot, ShotState::Impact { .. }), cut != MISS);
     Some(RoomPlay {
-        samus_x: actor.samus.movement.position.x.pixel(),
+        samus_x,
         shots: Vec::from([ShotCandidate {
             id: ShotId(0),
             kind: ShotKind::Missile,
@@ -116,18 +99,25 @@ fn parity_before(run: &Production) -> Parity {
     scenes::intro::encounter_parity(played::platform::parity(frames))
 }
 
-fn compare_shot(scope: &mut Production, run: &Production, parity: Parity, expected: BrainPhase) {
+fn turn(play: &flashback::RoomPlay, parity: Parity) -> SceneFrame<'_> {
     use game::production::played::flashback::{Cut, Phase, ReturnDissolve};
-    assert_eq!(phase(run), expected);
-    let play = missile(run).expect("slot zero carries the missile");
-    let input = SceneFrame::Flashback(Cut {
+    SceneFrame::Flashback(Cut {
         phase: Phase::Turn(flashback::EncounterTurn {
-            play: &play,
+            play,
             parity,
             dissolve: ReturnDissolve::Continuing,
         }),
         drawing: None,
-    });
+    })
+}
+
+fn compare_turn(
+    scope: &mut Production,
+    run: &Production,
+    input: SceneFrame<'_>,
+    expected: BrainPhase,
+) {
+    assert_eq!(phase(run), expected);
     let _ = scope.advance(input.into()).unwrap();
     let selected = match &scope.world().mode {
         Some(ModeState::Intro(IntroState::Flashback(state))) => state.brain,
@@ -136,8 +126,8 @@ fn compare_shot(scope: &mut Production, run: &Production, parity: Parity, expect
     assert_eq!(selected.unwrap().phase, expected);
 }
 
-fn compare_resume(resumed: &mut Production, live: &Production, input: Cut) {
-    let _ = resumed.advance_front_end(input).unwrap();
+fn compare_resume(resumed: &mut Production, live: &Production, input: SceneFrame<'_>) {
+    let _ = resumed.advance(input.into()).unwrap();
     assert!(
         (*resumed).eq(live),
         "restored fight disagrees with uninterrupted play"
@@ -150,29 +140,35 @@ fn check_impact(
     adjusted: &mut Production,
 ) -> Production {
     let mut focused = scoped(opening, flashback::Rules::REFERENCE);
-    let mut early = scoped(opening, one_hit());
+    let mut early = scoped(opening, one_hit_flashback());
     let before = parity_before(adjusted);
     let miss = next_input(opening, rows, MISS);
     let _ = adjusted.advance_front_end(miss).unwrap();
-    compare_shot(&mut focused, &opening.run.production, before, endured(0));
-    compare_shot(&mut early, adjusted, before, endured(0));
-    let mut reference_copy = restored(&opening.run.production, adjusted);
-    let mut adjusted_copy = restored(adjusted, &opening.run.production);
-    let impact = parity_before(adjusted);
+    let initial = &opening.run.production;
+    let flying = room_play(initial, MISS).unwrap();
+    assert_eq!(room_play(adjusted, MISS).unwrap(), flying);
+    compare_turn(&mut focused, initial, turn(&flying, before), endured(0));
+    compare_turn(&mut early, adjusted, turn(&flying, before), endured(0));
+    let mut reference_copy = restored(initial, adjusted);
+    let mut adjusted_copy = restored(adjusted, initial);
+    let mut focused_copy = restored(&focused, &early);
+    let mut early_copy = restored(&early, &focused);
     for cut in [FIRST, NEXT] {
+        let elapsed = u16::from(cut == NEXT);
+        let parity = parity_before(adjusted);
         let input = next_input(opening, rows, cut);
         let _ = adjusted.advance_front_end(input).unwrap();
         let reference = &opening.run.production;
-        compare_resume(&mut reference_copy, reference, input);
-        compare_resume(&mut adjusted_copy, adjusted, input);
-        if cut == FIRST {
-            assert_eq!(missile(reference), missile(adjusted));
-            compare_shot(&mut focused, reference, impact, endured(1));
-            compare_shot(&mut early, adjusted, impact, shaking(0));
-        }
+        let play = room_play(reference, cut).unwrap();
+        assert_eq!(room_play(adjusted, cut).unwrap(), play);
+        let beat = turn(&play, parity);
+        compare_turn(&mut focused, reference, beat, endured(1));
+        compare_turn(&mut early, adjusted, beat, shaking(elapsed));
+        compare_resume(&mut reference_copy, reference, SceneFrame::FrontEnd(input));
+        compare_resume(&mut adjusted_copy, adjusted, SceneFrame::FrontEnd(input));
+        compare_resume(&mut focused_copy, &focused, beat);
+        compare_resume(&mut early_copy, &early, beat);
     }
-    assert_eq!(phase(adjusted), shaking(1));
-    assert_eq!(phase(&opening.run.production), endured(1));
     focused
 }
 
@@ -190,7 +186,7 @@ fn power_on_uses_the_selected_flashback_threshold() {
     let opened = played::ordinary::Content::with_intro(&sources.rom).unwrap();
     let mut opening = start_opening(&opened.content, opened.intro, &mut rows);
     let rules = OpeningRules {
-        flashback: one_hit(),
+        flashback: one_hit_flashback(),
         ..OpeningRules::REFERENCE
     };
     let mut adjusted = Production::start(&opened.content.assets, rules).unwrap();
@@ -210,7 +206,9 @@ fn power_on_uses_the_selected_flashback_threshold() {
         } else {
             endured(hits + 1)
         };
-        compare_shot(&mut focused, &opening.run.production, before, expected);
+        let reference = &opening.run.production;
+        let play = room_play(reference, cut).unwrap();
+        compare_turn(&mut focused, reference, turn(&play, before), expected);
         previous = cut;
     }
 }

@@ -515,11 +515,7 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let assets = flight_content(flight).expect("missing flight assets");
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
-    let rules = Rules {
-        front_end: Some(super::RULES.screens),
-        flashback: encounter::one_hit(),
-        ..Rules::default()
-    };
+    let rules = super::super::tests::one_hit_opening();
     let mut trial =
         Production::admit_world(world, types::set_of([System::Scene]), content, rules).unwrap();
     check_transfer_refusals(&mut trial, handoff, assets);
@@ -529,8 +525,7 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
         ceres_flight: Some(assets.rules()),
         ..Rules::default()
     };
-    let _ = Production::restore(&trial.save().unwrap(), trial.content().clone(), active)
-        .expect("flight no longer needs the opening encounter rules");
+    super::super::tests::check_active_rules(&trial, active);
     assert_eq!(trial.transport(), Some(&queue));
     assert_ne!(
         trial.content().audio,

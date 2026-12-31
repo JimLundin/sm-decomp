@@ -457,6 +457,11 @@ impl ArrivalFixture {
         opening(&mut production, language, first_cut)?;
         let saved = selected(&production, &self.played, battery, language)?;
         let restored = first_room(&mut production, first_cut, &saved, standard_bg3)?;
+        let active = Rules {
+            played: Some(self.rules.clone()),
+            ..Rules::default()
+        };
+        tests::check_active_rules(&production, active);
         continue_in_rooms(&mut production, restored, first_cut, &saved)?;
         Ok(saved.run)
     }
@@ -508,10 +513,7 @@ fn boot(
             ))),
             ..Content::default()
         },
-        Rules {
-            front_end: Some(front_end::Rules::REFERENCE),
-            ..Rules::default()
-        },
+        tests::one_hit_opening(),
     )
     .unwrap()
 }
