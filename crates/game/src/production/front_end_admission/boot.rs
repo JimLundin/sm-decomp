@@ -83,12 +83,11 @@ impl<'a> Player<'a> {
         let Some(front_end::State::PowerOn(boot)) = self.game.front_end() else {
             return Err(Stop::OutsideBoot);
         };
-        if boot.position == SOUND_LOADING {
-            return Err(Stop::SoundDriverUpload);
-        }
-        if boot.position == SETTLING {
-            return Err(Stop::OutsideBoot);
-        }
+        match boot.position {
+            SOUND_LOADING => Err(Stop::SoundDriverUpload),
+            SETTLING => Err(Stop::OutsideBoot),
+            _ => Ok(()),
+        }?;
         let timing = entry.ok_or(Stop::InvalidTiming)?;
         let next = match timing.poll {
             Poll::Read => {

@@ -1684,24 +1684,21 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
     let mut game = opening.run.current().clone();
     let mut player = Player::new(&mut game);
     let mut controller = super::Controller::default();
-    let mut polls = 0;
+    let mut polls = BootPolls::default();
     for cut in 1..=167 {
         let current = rows.record(cut).unwrap();
         let frame = player
-            .step(Some(boot_timing(&current)), || {
-                polls += 1;
-                game::exact::pad::decode(current.pad.0).ok_or(Stop::InvalidController)
-            })
+            .step(Some(boot_timing(&current)), || polls.read(&current))
             .unwrap();
         controller = controller.read(&current);
-        assert_eq!(frame.pad, controller.pad(), "controller at {cut}");
+        assert!(frame.pad == controller.pad(), "controller at {cut}");
         let _ = opening.advance(current, cut);
         assert!(
             frame.game.state() == opening.run.current().state(),
             "boot state at {cut}"
         );
     }
-    assert_eq!(polls, 150);
+    assert_eq!(polls.count, 150);
     let next = rows.record(168).unwrap();
     let stopped = player.step(Some(boot_timing(&next)), || Err(Stop::EndOfInput));
     assert_eq!(stopped.err(), Some(Stop::SoundDriverUpload));
@@ -1720,6 +1717,22 @@ fn boot_timing(record: &oracle_record::FrameRecord) -> game::production::boot::T
         } else {
             Poll::Hold
         },
+    }
+}
+
+#[derive(Default)]
+struct BootPolls {
+    count: usize,
+}
+
+impl BootPolls {
+    fn read(
+        &mut self,
+        current: &oracle_record::FrameRecord,
+    ) -> Result<types::Set<types::ControllerButton>, game::production::boot::Stop> {
+        self.count = self.count.strict_add(1);
+        game::exact::pad::decode(current.pad.0)
+            .ok_or(game::production::boot::Stop::InvalidController)
     }
 }
 

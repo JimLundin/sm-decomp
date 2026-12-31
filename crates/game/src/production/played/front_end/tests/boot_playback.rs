@@ -1,5 +1,10 @@
-use super::{ControllerButton, Level, ScreenLight, State, power_on_production, set_of};
-use crate::production::boot::{CutEnd, Player, Poll, Stop, Stopped, Timing};
+use super::{
+    ControllerButton, Level, OpeningMusicState, ScreenLight, Set, power_on, power_on_production,
+    set_of,
+};
+use crate::production::boot::{CutEnd, Frame, Player, Poll, Stop, Stopped, Timing};
+use crate::production::played::front_end::FrameReport;
+use player::controls::ControllerSample;
 
 const READ: Timing = Timing {
     work: CutEnd::Finished,
@@ -10,36 +15,87 @@ const HOLD: Timing = Timing {
     poll: Poll::Hold,
 };
 
+struct Seen {
+    cut: usize,
+    pad: ControllerSample,
+    report: FrameReport,
+    state: crate::State<OpeningMusicState>,
+}
+
+impl Seen {
+    fn at(cut: usize, frame: Frame<'_>) -> Self {
+        Self {
+            cut,
+            pad: frame.pad,
+            report: frame.report,
+            state: frame.game.state().clone(),
+        }
+    }
+
+    fn check(&self, cut: usize, frame: &Frame<'_>) {
+        assert_eq!(cut, self.cut);
+        assert_eq!(frame.pad, self.pad, "pad at {cut}");
+        assert_eq!(frame.game.state(), &self.state, "state at {cut}");
+        assert_eq!(frame.report, self.report, "events at {cut}");
+    }
+}
+
+#[derive(Default)]
+struct Trace {
+    polls: Vec<usize>,
+    frames: Vec<Seen>,
+}
+
+fn poll(
+    polls: &mut Vec<usize>,
+    cut: usize,
+    input: Option<Set<ControllerButton>>,
+) -> Result<Set<ControllerButton>, Stop> {
+    polls.push(cut);
+    input.ok_or(Stop::EndOfInput)
+}
+
+fn save_frame(
+    frames: &mut Vec<Seen>,
+    cut: usize,
+    frame: Frame<'_>,
+) -> crate::production::SavedProduction {
+    let saved = frame.game.save().unwrap();
+    frames.push(Seen::at(cut, frame));
+    saved
+}
+
 #[test]
 fn the_app_loop_uses_the_movie_frame_at_each_poll_and_preserves_state_on_eof() {
     let mut game = power_on_production();
     let a = set_of([ControllerButton::Start, ControllerButton::A]);
     let b = set_of([ControllerButton::Start, ControllerButton::B]);
-    let mut polls = Vec::new();
-    let mut seen = Vec::new();
+    let mut trace = Trace::default();
     let mut last = None;
     let stopped = Player::new(&mut game).play(
         [HOLD, READ, HOLD, READ, READ].into_iter().map(Some),
         |cut| {
-            polls.push(cut);
-            match cut {
-                2 => Ok(a),
-                4 => Ok(b),
-                _ => Err(Stop::EndOfInput),
-            }
+            poll(
+                &mut trace.polls,
+                cut,
+                match cut {
+                    2 => Some(a),
+                    4 => Some(b),
+                    _ => None,
+                },
+            )
         },
-        |cut, frame| {
-            seen.push((cut, frame.pad));
-            last = Some(frame.game.save().unwrap());
-        },
+        |cut, frame| last = Some(save_frame(&mut trace.frames, cut, frame)),
     );
-    assert_eq!(polls, [2, 4, 5]);
-    assert_eq!(seen.len(), 4);
-    assert_eq!(seen[0].1.held, set_of([]));
-    assert_eq!(seen[1].1.pressed, a);
-    assert_eq!(seen[2], (3, seen[1].1));
-    assert_eq!(seen[3].1.held, b);
-    assert_eq!(seen[3].1.pressed, set_of([ControllerButton::B]));
+    assert_eq!(trace.polls, [2, 4, 5]);
+    assert_eq!(trace.frames.len(), 4);
+    let [first, second, third, fourth] = trace.frames.first_chunk().unwrap();
+    assert_eq!(first.pad.held, set_of([]));
+    assert_eq!(second.pad.pressed, a);
+    assert_eq!(third.cut, 3);
+    assert_eq!(third.pad, second.pad);
+    assert_eq!(fourth.pad.held, b);
+    assert_eq!(fourth.pad.pressed, set_of([ControllerButton::B]));
     assert_eq!(
         stopped,
         Err(Stopped {
@@ -60,32 +116,22 @@ fn schedule() -> impl Iterator<Item = Option<Timing>> {
 fn collecting_and_discarding_stop_on_the_same_upload_request() {
     let mut drawn = power_on_production();
     let mut silent = drawn.clone();
-    let mut events = Vec::new();
-    let mut polls = Vec::new();
+    let mut trace = Trace::default();
     let input = set_of([ControllerButton::Start]);
     let shown = Player::new(&mut drawn).play(
         schedule(),
-        |cut| {
-            polls.push(cut);
-            Ok(input)
-        },
-        |cut, frame| events.push((cut, frame.pad, frame.report, frame.game.state().clone())),
+        |cut| poll(&mut trace.polls, cut, Some(input)),
+        |cut, frame| trace.frames.push(Seen::at(cut, frame)),
     );
-    let mut expected = events.iter();
+    let mut expected = trace.frames.iter();
     let quiet = Player::new(&mut silent).play(
         schedule(),
         |_| Ok(input),
-        |cut, frame| {
-            let (when, pad, report, state) = expected.next().unwrap();
-            assert_eq!(cut, *when);
-            assert_eq!(frame.pad, *pad, "pad at {cut}");
-            assert_eq!(frame.game.state(), state, "state at {cut}");
-            assert_eq!(&frame.report, report, "events at {cut}");
-        },
+        |cut, frame| expected.next().unwrap().check(cut, &frame),
     );
-    assert_eq!(events.len(), 167);
+    assert_eq!(trace.frames.len(), 167);
     assert_eq!(expected.len(), 0);
-    assert_eq!(polls, (18..=167).collect::<Vec<_>>());
+    assert_eq!(trace.polls, (18..=167).collect::<Vec<_>>());
     assert_eq!(
         shown,
         Err(Stopped {
@@ -97,23 +143,46 @@ fn collecting_and_discarding_stop_on_the_same_upload_request() {
     assert_eq!(drawn, silent);
 }
 
+#[derive(Default)]
+struct Light {
+    count: usize,
+    eighteenth: Option<ScreenLight>,
+}
+
+impl Light {
+    fn observe(&mut self, cut: usize, frame: &Frame<'_>) {
+        let boot = power_on(frame.game.front_end().unwrap());
+        self.count = self.count.strict_add(1);
+        if self.count == 18 {
+            assert_eq!(cut, 18);
+            self.eighteenth = Some(boot.screen);
+        }
+    }
+}
+
 #[test]
 fn dropping_every_picture_matches_the_collecting_run() {
     let mut drawn = power_on_production();
     let mut silent = drawn.clone();
-    let mut light = Vec::new();
-    let sample = |_| Ok(set_of([]));
-    let shown = Player::new(&mut drawn).play(schedule(), sample, |cut, frame| {
-        let Some(State::PowerOn(boot)) = frame.game.front_end() else {
-            panic!("expected power on")
-        };
-        light.push((cut, boot.screen));
-    });
-    let quiet = Player::new(&mut silent).play(schedule(), sample, |_, _| {});
-    assert_eq!(light[17], (18, ScreenLight::Lit(Level::new(1).unwrap())));
-    assert_eq!(light.len(), 167);
+    let mut light = Light::default();
+    let shown = Player::new(&mut drawn).play(
+        schedule(),
+        |_| Ok(set_of([])),
+        |cut, frame| light.observe(cut, &frame),
+    );
+    let quiet = Player::new(&mut silent).play(schedule(), |_| Ok(set_of([])), |_, _| {});
+    assert_eq!(
+        light.eighteenth,
+        Some(ScreenLight::Lit(Level::new(1).unwrap()))
+    );
+    assert_eq!(light.count, 167);
     assert_eq!(quiet, shown);
     assert_eq!(drawn, silent);
+}
+
+fn resumed_input(cut: usize) -> Set<ControllerButton> {
+    assert_eq!(cut, 3);
+    set_of([ControllerButton::A])
 }
 
 #[test]
@@ -127,10 +196,7 @@ fn resuming_a_schedule_keeps_the_next_poll_and_last_held_buttons() {
     );
     let resumed = player.play(
         [Some(HOLD), Some(READ)].into_iter(),
-        |cut| {
-            assert_eq!(cut, 3);
-            Ok(a)
-        },
+        |cut| Ok(resumed_input(cut)),
         |cut, frame| {
             if cut == 3 {
                 assert_eq!(frame.pad.pressed, set_of([]));
