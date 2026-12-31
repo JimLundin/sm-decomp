@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Overview } from "./overview.tsx";
 import type { Schema } from "effect";
 import { createElement } from "react";
+import { decodeGraph } from "./graph.ts";
 import { decodeProject } from "./project.ts";
 import { decodeReplay } from "./replay.ts";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,14 +11,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 const measurements =
   '"milestone":"Test milestone","milestoneFrames":5,"movieFrames":10,"reach":5,"reachPercent":"50.0%"';
 const noCredit = '"alone":null,"alonePercent":null,"borrowed":null,"masked":null';
+const project = decodeProject(
+  '{"commits":[],"frontier":[],"history":30,"movieFrames":10,"stretches":[]}',
+);
+const graph = decodeGraph('{"links":[],"nodes":[],"scales":{}}');
 const pageFor = (stop: string, credit = noCredit): Effect.Effect<string, Schema.SchemaError> =>
-  Effect.flatMap(
-    decodeProject('{"commits":[],"frontier":[],"history":30,"movieFrames":10,"stretches":[]}'),
-    (project) =>
-      Effect.map(decodeReplay(`{${measurements},${credit},"stop":${stop}}`), (replay) =>
-        renderToStaticMarkup(createElement(Overview, { project, replay })),
-      ),
-  );
+  Effect.gen(function* page() {
+    const replay = yield* decodeReplay(`{${measurements},${credit},"stop":${stop}}`);
+    return renderToStaticMarkup(
+      createElement(Overview, { graph: yield* graph, project: yield* project, replay }),
+    );
+  });
 
 describe(Overview, () => {
   it.effect("distinguishes missing measurements from zero credit", () =>

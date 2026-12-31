@@ -2,6 +2,7 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { Effect } from "effect";
 import { Overview } from "./overview.tsx";
 import { createRoot } from "react-dom/client";
+import { decodeGraph } from "./graph.ts";
 import { decodeProject } from "./project.ts";
 import { decodeReplay } from "./replay.ts";
 
@@ -17,7 +18,8 @@ const read = Effect.fn(function* readDocument(name: string) {
 const load = Effect.gen(function* loadReport() {
   const replay = yield* decodeReplay(yield* read("replay.json"));
   const project = yield* decodeProject(yield* read("project.json"));
-  return [replay, project] as const;
+  const graph = yield* decodeGraph(yield* read("graph.json"));
+  return [replay, project, graph] as const;
 });
 Effect.runFork(
   load.pipe(
@@ -31,8 +33,8 @@ Effect.runFork(
           </main>,
         );
       },
-      onSuccess: ([replay, project]) => {
-        root.render(<Overview replay={replay} project={project} />);
+      onSuccess: ([replay, project, graph]) => {
+        root.render(<Overview replay={replay} project={project} graph={graph} />);
       },
     }),
   ),

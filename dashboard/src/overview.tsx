@@ -1,12 +1,13 @@
-import { CommitChart } from "./commit-chart.tsx";
+import { CodeGraph } from "./code-graph.tsx";
 import { CurrentStop } from "./current-stop.tsx";
-import { FrontierChart } from "./frontier-chart.tsx";
+import type { Graph } from "./graph.ts";
 import { MovieBar } from "./movie-bar.tsx";
 import type { Project } from "./project.ts";
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
 import { ReplayMetrics } from "./replay-metrics.tsx";
 import { RunScope } from "./run-scope.tsx";
+import { Trends } from "./trends.tsx";
 
 const progressGuide = "Reviewed case outcomes";
 const codeGuide = "Workspace crates";
@@ -21,9 +22,10 @@ const evidence = "Reviewed frame data";
 interface Props {
   readonly replay: Replay;
   readonly project: Project;
+  readonly graph: Graph;
 }
 
-export const Overview = ({ replay, project }: Props): ReactElement => (
+export const Overview = ({ replay, project, graph }: Props): ReactElement => (
   <main>
     <header>
       <span className="sigil" aria-hidden="true" />
@@ -43,10 +45,8 @@ export const Overview = ({ replay, project }: Props): ReactElement => (
     </section>
     <ReplayMetrics replay={replay} />
     <MovieBar project={project} />
-    <div className="trends">
-      <FrontierChart project={project} />
-      <CommitChart project={project} />
-    </div>
+    <Trends project={project} />
+    <CodeGraph graph={graph} />
     <CurrentStop stop={replay.stop} />
     <RunScope replay={replay} />
     <footer>
