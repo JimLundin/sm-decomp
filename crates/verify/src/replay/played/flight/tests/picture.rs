@@ -62,7 +62,7 @@ fn check_crowded_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     let expected = object_pixels(record, &record.oam, &native);
     let display = Registers {
         objects: native.objects,
-        ..video.committed.clone()
+        ..video.committed
     };
     let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &display);
     assert!(!expected.is_empty(), "Flight object layer at cut {cut}");

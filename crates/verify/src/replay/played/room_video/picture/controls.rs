@@ -159,13 +159,13 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn rotating_shaft_samples_published_ink() -> Result<(), Outcome> {
-    let fixture = RoomFixture::load()?;
-    let (mut run, mut rows, previous) = fixture.start(HALL, 0)?;
-    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
     // The Hall row joins DF45 at absolute cut 279. Its first rotation change is
     // local cut 96. Continue through the last pre-dispatch picture.
     const FIRST_ROTATION: u64 = 279 + 96;
     const LAST_PICTURE: u64 = 279 + 239;
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, previous) = fixture.start(HALL, 0)?;
+    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
     for cut in 1..=LAST_PICTURE {
         let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
         if cut >= FIRST_ROTATION {
@@ -184,7 +184,7 @@ fn check_rotating_ink(turn: &Turn, video: &Video) -> Result<(), Outcome> {
     let native = crate::ppu::registers(&record.ppu);
     assert_eq!(record.ppu.m7sel & 0x83, 0, "cut {}", turn.cut);
     assert_eq!(video.committed.mode7.select.0 & 0x83, 0, "cut {}", turn.cut);
-    let mut displayed = video.committed.clone();
+    let mut displayed = video.committed;
     // Use the recorded offset to isolate the transform and fetched art from
     // the separate affine scroll discrepancy.
     let [native_scroll, ..] = native.scroll;
