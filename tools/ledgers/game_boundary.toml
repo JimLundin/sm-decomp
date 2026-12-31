@@ -200,7 +200,7 @@ decisions = 10
 decisions = 3
 
 ["crates/game/src/production/weapons.rs"]
-decisions = 22
+decisions = 20
 
 ["crates/game/src/production/world.rs"]
 decisions = 3

@@ -66,8 +66,10 @@ pub struct QuietBeamWorld {
     cells: Vec<data::level::BlockKind>,
 }
 
-struct ClearanceMotion {
-    velocity: types::Pair<projectiles::BeamSpeed>,
+#[derive(Clone, Copy)]
+struct BeamTerrain<'a> {
+    grid: &'a QuietBeamWorld,
+    largest: types::Pair<projectiles::Radius>,
     acceleration: projectiles::BeamSpeed,
 }
 
@@ -168,15 +170,14 @@ impl QuietBeamWorld {
             Ok(())
         }
     }
+}
 
+impl BeamTerrain<'_> {
     fn check_clearance(
         &self,
         centre: types::Pair<u16>,
         radius: types::Pair<projectiles::Radius>,
-        ClearanceMotion {
-            velocity,
-            acceleration,
-        }: ClearanceMotion,
+        velocity: types::Pair<projectiles::BeamSpeed>,
     ) -> Result<(), ProductionFault> {
         safe_span(largest_radius(radius.x, radius.y))?;
         let axes = [
@@ -184,45 +185,33 @@ impl QuietBeamWorld {
                 centre: centre.x,
                 radius: radius.x,
                 speed: velocity.x,
-                blocks: self.width,
+                blocks: self.grid.width,
             },
             ClearanceAxis {
                 centre: centre.y,
                 radius: radius.y,
                 speed: velocity.y,
-                blocks: self.height,
+                blocks: self.grid.height,
             },
         ];
-        if axes.iter().all(|axis| axis.is_clear(acceleration)) {
+        if axes.iter().all(|axis| axis.is_clear(self.acceleration)) {
             Ok(())
         } else {
             Err(unsupported(Unsupported::BeamContinuation))
         }
     }
 
-    fn check_shots(
-        &self,
-        state: &projectiles::State,
-        largest: types::Pair<projectiles::Radius>,
-        acceleration: projectiles::BeamSpeed,
-    ) -> Result<(), ProductionFault> {
+    fn check_shots(&self, state: &projectiles::State) -> Result<(), ProductionFault> {
         for body in state
             .slots
             .values()
             .filter_map(projectiles::ShotState::body)
         {
             let radius = types::Pair {
-                x: largest_radius(largest.x, body.radius.x),
-                y: largest_radius(largest.y, body.radius.y),
+                x: largest_radius(self.largest.x, body.radius.x),
+                y: largest_radius(self.largest.y, body.radius.y),
             };
-            self.check_clearance(
-                body.centre(),
-                radius,
-                ClearanceMotion {
-                    velocity: body.speed,
-                    acceleration,
-                },
-            )?;
+            self.check_clearance(body.centre(), radius, body.speed)?;
         }
         Ok(())
     }
@@ -243,8 +232,16 @@ const fn unsupported(reason: Unsupported) -> ProductionFault {
     ProductionFault::Unsupported(reason)
 }
 
-impl projectiles::World for &QuietBeamWorld {
+impl projectiles::World for BeamTerrain<'_> {
     type Refusal = ProductionFault;
+
+    fn check_launch(
+        &self,
+        centre: types::Pair<u16>,
+        velocity: types::Pair<projectiles::BeamSpeed>,
+    ) -> Result<(), Self::Refusal> {
+        self.check_clearance(centre, self.largest, velocity)
+    }
 
     fn contact_point(
         &mut self,
@@ -274,7 +271,7 @@ impl projectiles::World for &QuietBeamWorld {
                 y: along,
             },
         };
-        self.response(cell)
+        self.grid.response(cell)
     }
 }
 
@@ -330,36 +327,24 @@ fn update(
     content: &PowerContent,
     rules: projectiles::Rules,
 ) -> Result<Vec<projectiles::Event>, ProductionFault> {
-    let Opportunity {
-        input, mut world, ..
-    } = shot;
-    let largest = content.largest_radius();
+    let input = shot.input;
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    world.validate_room(input.room)?;
-    world.check_shots(state, largest, rules.acceleration)?;
-    let origin = Some(input)
-        .filter(|launch| is_launching(launch))
-        .and_then(|launch| projectiles::cannon_origin(&launch.cannon));
-    if let Some(muzzle) = origin {
-        let projectiles::SamusCentre(centre) = muzzle.centre;
-        world.check_clearance(
-            centre,
-            largest,
-            ClearanceMotion {
-                velocity: projectiles::inherited_motion(muzzle.heading, input.inheritance),
-                acceleration: rules.acceleration,
-            },
-        )?;
-    }
+    shot.world.validate_room(input.room)?;
+    let mut world = BeamTerrain {
+        grid: shot.world,
+        largest: content.largest_radius(),
+        acceleration: rules.acceleration,
+    };
+    world.check_shots(state)?;
     let events = projectiles::BeamTurn::new(input.clone(), content.model(), rules, &mut world)
         .update(state)
         .map_err(projectiles::ContactRefusal::into_reason)?;
     content
         .validate_state(state)
         .map_err(ProductionFault::Weapons)?;
-    world.check_shots(state, largest, rules.acceleration)?;
+    world.check_shots(state)?;
     Ok(events)
 }
 
@@ -368,12 +353,6 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
         opportunity,
         consumed: state.contact_door(opportunity.conditions, opportunity.door),
     }
-}
-
-fn is_launching(input: &projectiles::UpdateInput) -> bool {
-    input.mode == types::weapons::UpdateMode::WithCannon
-        && input.clock.is_running()
-        && input.cannon.is_firing()
 }
 
 const fn shots_fit(used: render::budget::SlotsUsed, pieces: Pieces) -> Result<(), ProductionFault> {

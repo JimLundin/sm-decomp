@@ -158,12 +158,12 @@ pub fn update_spacing(cooldown: &mut ShotCooldown, mode: UpdateMode, clock: Cann
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShotOrigin {
-    pub heading: FiringDirection,
-    pub centre: SamusCentre,
+struct ShotOrigin {
+    heading: FiringDirection,
+    centre: SamusCentre,
 }
 #[must_use]
-pub fn cannon_origin(input: &CannonInput) -> Option<ShotOrigin> {
+fn cannon_origin(input: &CannonInput) -> Option<ShotOrigin> {
     let heading = match (input.pending_aim, input.muzzle.aim, input.previous_muzzle) {
         (Some(heading), _, _)
         | (None, MuzzleAim::Aimed(heading), _)
@@ -212,7 +212,7 @@ const fn pixel_word([low, high, ..]: [u8; 8]) -> u16 {
     u16::from_le_bytes([low, high])
 }
 #[must_use]
-pub fn inherited_motion(heading: FiringDirection, movement: Inheritance) -> Pair<BeamSpeed> {
+fn inherited_motion(heading: FiringDirection, movement: Inheritance) -> Pair<BeamSpeed> {
     let axes = heading.axes();
     let base = if axes.x != 0 && axes.y != 0 {
         DIAGONAL_BASE
@@ -706,12 +706,12 @@ impl ShotBody {
         };
     }
 
-    fn start_beam_flight(&mut self, inheritance: Inheritance) {
+    fn start_beam_flight(&mut self, velocity: Pair<BeamSpeed>) {
         self.position = Pair {
             x: self.position.x.without_fraction(),
             y: self.position.y.without_fraction(),
         };
-        self.speed = inherited_motion(self.heading, inheritance);
+        self.speed = velocity;
     }
 
     fn travel_missile(&mut self, movement: Inheritance) {
@@ -938,10 +938,19 @@ impl<W: World> UpdatePass<'_, W> {
         let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
+        let centre = body.centre();
+        let velocity = inherited_motion(body.heading, self.input.inheritance);
+        self.world
+            .check_launch(centre, velocity)
+            .map_err(|reason| ContactRefusal::Launch {
+                slot,
+                centre,
+                reason,
+            })?;
         body.aim_muzzle_probe();
         self.move_beam(projectile, slot)?;
         if let ShotState::Flying { body: flying, .. } = projectile {
-            flying.start_beam_flight(self.input.inheritance);
+            flying.start_beam_flight(velocity);
         }
         Ok(())
     }

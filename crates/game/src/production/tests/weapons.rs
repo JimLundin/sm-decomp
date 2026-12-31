@@ -915,6 +915,76 @@ fn post_update_continuation_failure_discards_movement_and_trail_publication() {
     assert_eq!(production.save().unwrap(), saved);
 }
 
+fn held_right(x: u16) -> projectiles::UpdateInput {
+    firing(projectiles::CannonInput {
+        shoot: projectiles::ShootButton::Held,
+        centre: centre(x),
+        ..cannon(projectiles::MuzzleAim::Aimed(FiringDirection::Right))
+    })
+}
+
+#[test]
+fn muzzle_clearance_waits_for_spacing_and_rolls_back_only_a_real_launch() {
+    let cooling = projectiles::State {
+        cooldown: projectiles::ShotCooldown(2),
+        ..projectiles::State::newly_created()
+    };
+    let world = world();
+    let mut edge = admit(cooling.clone()).production;
+    let mut inside = admit(cooling).production;
+    let turn = quiet_turn(&mut edge, &held_right(255), &world).unwrap();
+    assert_eq!(
+        quiet_turn(&mut inside, &held_right(128), &world),
+        Ok(turn.clone())
+    );
+    let output = turn
+        .projectiles
+        .and_then(ProjectileOutputs::contact)
+        .unwrap();
+    assert!(output.events.is_empty());
+    let held = edge.world().projectiles.as_deref().unwrap();
+    assert_eq!(held.count, projectiles::ShotCount(0));
+    assert_eq!(held.cooldown, projectiles::ShotCooldown(1));
+
+    let saved = edge.save().unwrap();
+    assert_eq!(saved, inside.save().unwrap());
+    assert_eq!(
+        quiet_turn(&mut edge, &held_right(255), &world),
+        Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
+    );
+    assert_eq!(edge.save().unwrap(), saved);
+    let retry = quiet_turn(&mut edge, &held_right(128), &world).unwrap();
+    assert_eq!(quiet_turn(&mut inside, &held_right(128), &world), Ok(retry));
+    assert_eq!(edge.save().unwrap(), inside.save().unwrap());
+    assert_eq!(
+        edge.world().projectiles.as_deref().unwrap().count,
+        projectiles::ShotCount(1)
+    );
+}
+
+#[test]
+fn full_slots_fly_without_checking_an_ineligible_muzzle() {
+    let flying = projectiles::ShotState::Flying {
+        body: flying_body(128, 2),
+        consumed: projectiles::ShotConsumption::Available,
+    };
+    let full = projectiles::State {
+        slots: enum_map::EnumMap::from_array(std::array::repeat(flying)),
+        count: projectiles::ShotCount(5),
+        ..projectiles::State::newly_created()
+    };
+    let mut production = admit(full).production;
+    let _ = quiet_turn(&mut production, &held_right(255), &world()).unwrap();
+    let held = production.world().projectiles.as_deref().unwrap();
+    assert_eq!(held.count, projectiles::ShotCount(5));
+    for shot in held.slots.values() {
+        assert_eq!(
+            shot.body().unwrap().centre(),
+            types::Pair { x: 132, y: 128 }
+        );
+    }
+}
+
 #[test]
 fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
     let ProjectileFixture { mut production, .. } = admit(state(128, 2));
@@ -931,17 +1001,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
         Err(ProductionFault::Unsupported(Unsupported::BeamWorld))
     );
     assert_eq!(production.save().unwrap(), saved);
-    let base_cannon = input.cannon;
-    let base_muzzle = base_cannon.muzzle;
-    let outside = firing(projectiles::CannonInput {
-        shoot: projectiles::ShootButton::Held,
-        muzzle: projectiles::Muzzle {
-            aim: projectiles::MuzzleAim::Aimed(FiringDirection::Right),
-            ..base_muzzle
-        },
-        centre: centre(255),
-        ..base_cannon
-    });
+    let outside = held_right(255);
     assert_eq!(
         advance(&mut production, &outside),
         Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
