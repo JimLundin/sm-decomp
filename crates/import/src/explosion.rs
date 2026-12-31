@@ -329,7 +329,7 @@ fn drawings(read: Reader<'_>) -> Drawings<'_> {
     }
 }
 
-fn station_palette(read: Reader<'_>) -> Result<Palette, Refused> {
+pub(crate) fn station_palette(read: Reader<'_>) -> Result<Palette, Refused> {
     Ok(Palette(
         read.record("station palette")
             .colours(RomAddress::new(ART_BANK, 0xe5e9))?,
@@ -344,7 +344,7 @@ fn plane_sheet(read: Reader<'_>) -> Result<TileSheet, Refused> {
         .ok_or_else(|| read.refused(Why::Layout))
 }
 
-fn sprite_sheet(read: Reader<'_>, sprite_tiles: &[u8]) -> Result<TileSheet, Refused> {
+pub(crate) fn sprite_sheet(read: Reader<'_>, sprite_tiles: &[u8]) -> Result<TileSheet, Refused> {
     if sprite_tiles.len() == 0x4000 {
         Ok(())
     } else {
@@ -353,9 +353,14 @@ fn sprite_sheet(read: Reader<'_>, sprite_tiles: &[u8]) -> Result<TileSheet, Refu
     sheet(sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))
 }
 
-fn sprite_bytes(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
+pub(crate) fn space_sprites(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
     let mut sprite_tiles = read.decompressed(RomAddress::new(0x96, 0xd10a))?;
     sprite_tiles.truncate(0x4000);
+    Ok(sprite_tiles)
+}
+
+fn sprite_bytes(read: Reader<'_>) -> Result<Vec<u8>, Refused> {
+    let mut sprite_tiles = space_sprites(read)?;
     let common = read.bytes(RomAddress::new(0x9a, 0xd200), 0x1a00)?;
     sprite_tiles
         .get_mut(..common.len())

@@ -1,9 +1,9 @@
 use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
-    Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene, SceneSetup,
-    SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet, SpriteWrap, TypedLetter,
-    VortexLook, WholePlace,
+    Art, Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene,
+    SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet, SpriteWrap,
+    TypedLetter, VortexLook, WholePlace,
 };
 use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
@@ -92,6 +92,33 @@ fn drifter_placement(read: Reader<'_>, kind: Drifter) -> Result<Option<SpritePla
     let placed = placed(kind);
     let name = format!("Ceres flight {kind:?}");
     placement(read.record(&name), placed.place, placed.drift).map(Some)
+}
+
+pub(crate) fn picture(rom: Lorom<'_>) -> Result<Art, Refused> {
+    use crate::explosion::{space_sprites, sprite_sheet, station_palette};
+    use crate::zebes::{ENGINE, EffectEntry, effect_content, engine_accent, light_program};
+    use data::assets::zebes::ColourEffectRef;
+
+    const NAVIGATION: ColourEffectRef = ColourEffectRef(5);
+    let read = Reader::new(rom, "Ceres flight picture");
+    let accent = read.operand(RomAddress::new(CODE, 0xbe65), 0xa0)?;
+    let light = read.operand(RomAddress::new(CODE, 0xbe6c), 0xa0)?;
+    Ok(Art {
+        sprite_tiles: sprite_sheet(read, &space_sprites(read)?)?,
+        palette: station_palette(read)?,
+        engine_accent: ENGINE,
+        navigation_light: NAVIGATION,
+        effects: effect_content(Vec::from([
+            EffectEntry {
+                reference: ENGINE,
+                effect: engine_accent(read.record("Ceres engine accent"), accent)?,
+            },
+            EffectEntry {
+                reference: NAVIGATION,
+                effect: light_program(read.record("Ceres navigation light"), light)?,
+            },
+        ])),
+    })
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {

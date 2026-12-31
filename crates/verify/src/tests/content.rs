@@ -24,6 +24,8 @@ enum MissingArt {
     FlashbackBrain,
     ArrivalBeam,
     ZebesPlanet,
+    FlightTiles,
+    FlightEffect(render::colour_effects::ColourEffectRef),
 }
 
 impl MissingArt {
@@ -52,6 +54,14 @@ impl MissingArt {
             Self::FlashbackBrain => content.scenes.flashback.art.brain.clear(),
             Self::ArrivalBeam => content.ceres.graphics.beam.0.clear(),
             Self::ZebesPlanet => remove_zebes_planet(content),
+            Self::FlightTiles => {
+                let data::assets::art::TileSheet(tiles) =
+                    &mut content.scenes.flight_art.sprite_tiles;
+                tiles.clear();
+            }
+            Self::FlightEffect(reference) => {
+                let _ = content.scenes.flight_art.effects.remove(&reference);
+            }
         }
     }
 }
@@ -69,7 +79,6 @@ fn remove_zebes_planet(content: &mut data::assets::Content) {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_pinned_cartridge_supplies_the_required_content() {
-    use data::assets::InvalidContent;
     use data::cache::Fault;
     use game::content::LoadFault;
 
@@ -89,7 +98,12 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         installer.installed(&changed),
         Some(LoadFault::Base(Fault::Fingerprint))
     );
-    let reject = |missing, expected| installer.reject(&content, missing, expected);
+    reject_missing(&installer, &content);
+}
+
+fn reject_missing(installer: &Installer, content: &data::assets::Content) {
+    use data::assets::InvalidContent;
+    let reject = |missing, expected| installer.reject(content, missing, expected);
     reject(MissingArt::ShaftOverlay, InvalidContent::ShaftOverlayTiles);
     reject(MissingArt::ShaftEffects, InvalidContent::ShaftEffects);
     reject(MissingArt::FlybyBaby, InvalidContent::FlybyBaby(1));
@@ -99,6 +113,14 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         InvalidContent::FlashbackBrain(scenes::flashback::ClipImage(1)),
     );
     reject(MissingArt::ArrivalBeam, InvalidContent::ArrivalBeam);
+    reject(MissingArt::FlightTiles, InvalidContent::FlightTiles);
+    let flight = &content.scenes.flight_art;
+    for reference in [flight.engine_accent, flight.navigation_light] {
+        reject(
+            MissingArt::FlightEffect(reference),
+            InvalidContent::FlightEffects,
+        );
+    }
     let planet = content.scenes.zebes.scene.planet.planet.picture;
     reject(
         MissingArt::ZebesPlanet,

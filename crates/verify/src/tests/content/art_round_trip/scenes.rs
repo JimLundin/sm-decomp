@@ -22,6 +22,7 @@ const LOWER_MAP: std::ops::Range<usize> = 0x300..0x600;
 
 pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     standard(check, rom, content);
+    ceres_flight(check, rom, content);
     let scenes = &content.scenes;
     let mut departure = Departure {
         video: Video::default(),
@@ -44,6 +45,36 @@ pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         &scenes.intro.art,
     );
     warning(check, rom, &content.ceres.warning);
+}
+
+fn ceres_flight(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    let read = Reader::new(rom, "Ceres flight art sources");
+    let sprites = read
+        .decompressed(import::reader::RomAddress::new(0x96, 0xd10a))
+        .unwrap();
+    let flight = &content.scenes.flight_art;
+    check.planar_4.bytes(
+        "Ceres flight sprites",
+        art::planar_4bpp(&flight.sprite_tiles),
+        sprites.get(..0x4000).unwrap(),
+    );
+    check.palette.bytes(
+        "Ceres flight colours",
+        words(&colours::palette(&flight.palette).map(|CgramWord(word)| word)),
+        span(rom, 0x8c, 0xe5e9, 0x200),
+    );
+    let engine = flight.effects.get(&flight.engine_accent).unwrap();
+    let light = flight.effects.get(&flight.navigation_light).unwrap();
+    let later = &content.scenes.zebes;
+    let station = later.art.effects.get(&later.art.navigation_light).unwrap();
+    assert_eq!(engine.first_colour(), 95);
+    assert_eq!(light.first_colour(), 237);
+    assert_eq!(station.first_colour(), 109);
+    assert_eq!(light.program(), station.program());
+    assert_eq!(
+        Some(engine),
+        later.art.effects.get(&later.scene.engine_accent)
+    );
 }
 
 fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {

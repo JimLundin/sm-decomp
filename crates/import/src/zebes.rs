@@ -128,19 +128,14 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     })
 }
 
-const ENGINE: ColourEffectRef = ColourEffectRef(1);
+pub(crate) const ENGINE: ColourEffectRef = ColourEffectRef(1);
 const BRIGHT: ColourEffectRef = ColourEffectRef(2);
 const DIM: ColourEffectRef = ColourEffectRef(3);
 
 fn scene_effects(read: Reader<'_>, light: EffectEntry) -> Result<EffectContent, Refused> {
     let read_effect =
         |record, definition, shape, end| effect(read.record(record), definition, shape, end);
-    let accent = read_effect(
-        "Zebes engine accent",
-        0xe1a8,
-        ENGINE_SHAPE,
-        Ending::StartsOver,
-    )?;
+    let accent = engine_accent(read.record("Zebes engine accent"), 0xe1a8)?;
     let brightening = read_effect(
         "Zebes caption brightening",
         0xe1b0,
@@ -242,16 +237,24 @@ pub fn effect_content(entries: Vec<EffectEntry>) -> EffectContent {
 pub fn navigation_light(rom: Lorom<'_>) -> Result<EffectEntry, Refused> {
     Ok(EffectEntry {
         reference: ColourEffectRef(4),
-        effect: effect(
-            Reader::new(rom, "station navigation light"),
-            0xe1b8,
-            EffectShape {
-                rows: 14,
-                colours_per_row: 2,
-            },
-            Ending::StartsOver,
-        )?,
+        effect: light_program(Reader::new(rom, "station navigation light"), 0xe1b8)?,
     })
+}
+
+pub(crate) fn engine_accent(read: Reader<'_>, definition: u16) -> Result<ColourEffect, Refused> {
+    effect(read, definition, ENGINE_SHAPE, Ending::StartsOver)
+}
+
+pub(crate) fn light_program(read: Reader<'_>, definition: u16) -> Result<ColourEffect, Refused> {
+    effect(
+        read,
+        definition,
+        EffectShape {
+            rows: 14,
+            colours_per_row: 2,
+        },
+        Ending::StartsOver,
+    )
 }
 
 fn picture_binding(drawing: DecodedDrawing) -> data::assets::zebes::PictureBinding {

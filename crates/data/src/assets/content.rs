@@ -51,6 +51,7 @@ pub struct Scenes {
     pub intro: intro::Scene,
     pub intro_rooms: intro::RoomCells,
     pub flight: flight::Scene,
+    pub flight_art: flight::Art,
     pub explosion: explosion::Station,
     pub zebes: zebes::Zebes,
     pub discovery: discovery::Scene,
@@ -120,6 +121,8 @@ pub enum InvalidContent {
     ZebesPicture(zebes::SpritePictureRef),
     ZebesMap,
     ZebesTiles,
+    FlightTiles,
+    FlightEffects,
     StationMap,
     StationTiles,
     Projectile(projectile::Invalid),
@@ -139,6 +142,7 @@ impl Content {
         self.ceres.graphics.validate()?;
         self.ceres.flyby.art.validate()?;
         self.scenes.flashback.validate()?;
+        self.scenes.flight_art.validate()?;
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
         check_save(&self.save)?;
