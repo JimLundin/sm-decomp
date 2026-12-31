@@ -2710,11 +2710,13 @@ case = "any-fly-to-ceres/0-802"
 [[fault]]
 name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
-file = "crates/game/src/production/played/flight.rs"
-before = "let finished = scene.step(&mut state, music).map_err(Fault::NoOwnerSet)?;"
-after = '''let mut reduced = scene.clone();
-            reduced.sprite_budget.slots = render::budget::TableSize::new(64).unwrap_or(scene.sprite_budget.slots);
-            let finished = reduced.step(&mut state, music).map_err(Fault::NoOwnerSet)?;'''
+file = "crates/game/src/content/power_on.rs"
+before = "            flight_admission::Rules::REFERENCE,"
+after = '''            {
+                let mut reduced = flight_admission::Rules::REFERENCE;
+                reduced.sprites.slots = render::budget::TableSize::new(64).unwrap_or(reduced.sprites.slots);
+                reduced
+            },'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
