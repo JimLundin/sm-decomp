@@ -3,6 +3,7 @@ from typing import Final, TypedDict, Unpack
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.process import run
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Ok
@@ -20,7 +21,7 @@ from sm_tools.shell.application.repository.progress import (
     read_movie,
     read_progress,
 )
-from sm_tools.shell.interfaces.ci.codebase import snapshot
+from sm_tools.shell.interfaces.ci.codebase import WINDOW, project, snapshot
 from sm_tools.shell.interfaces.git import git
 from sm_tools.shell.interfaces.run_context import source_identity
 
@@ -560,3 +561,81 @@ def test_seeded_runs_alone_supply_neither_reach_nor_credit(
     assert (
         data.get("reach") is data.get("alone") is data.get("borrowed") is None
     )
+
+
+class Overview(TypedDict, closed=True):
+    movieFrames: int
+    stretches: FrozenList[FrozenOrderedDict[str, str | int]]
+    window: int
+    files: FrozenList[FrozenOrderedDict[str, str | int | bool]]
+
+
+SCC: Final = """#!/bin/sh
+cat <<'CSV'
+Language,Provider,Lines,Code,Comments,Blanks
+Rust,crates/game/src/lib.rs,3,2,1,0
+CSV
+"""
+WORKSPACE: Final = FrozenOrderedDict.of({
+    "Cargo.toml": '[workspace]\nmembers = ["crates/*"]\nresolver = "2"',
+    "crates/game/Cargo.toml": '[package]\nname = "game"\nedition = "2021"',
+    "crates/game/src/lib.rs": "// one\nfn a() {}\nfn b() {}\n",
+})
+
+
+def commit(root: Path, message: str) -> None:
+    git_ok(root, "add", ".")
+    git_ok(
+        root,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.com",
+        "commit",
+        "-qm",
+        message,
+        "--no-gpg-sign",
+    )
+
+
+def test_the_project_page_joins_the_movie_the_stretches_and_the_code_map(
+    checkout: Path,
+    tmp_path: Path,
+) -> None:
+    for name, text in WORKSPACE.items():
+        path = checkout / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text(text, encoding="utf-8")
+    locked = run("cargo", "generate-lockfile", "--offline", cwd=str(checkout))
+    assert locked.returncode == 0, locked.stderr
+    commit(checkout, "Add the workspace")
+    source = checkout / "crates/game/src/lib.rs"
+    _ = source.write_text("fn a() {}\nfn b() {}\n", encoding="utf-8")
+    commit(checkout, "Change the library")
+    scc = tmp_path / "scc"
+    _ = scc.write_text(SCC, encoding="utf-8")
+    scc.chmod(0o755)
+    document = project(checkout, scc=f"{scc}")
+    data = Json(Overview).parse(document)
+    assert isinstance(data, Ok)
+    assert data.value == FrozenOrderedDict.of({
+        "movieFrames": 9,
+        "stretches": FrozenList((
+            FrozenOrderedDict.of({
+                "name": "First",
+                "first": 1,
+                "last": 4,
+                "held": 4,
+                "issue": 1,
+            }),
+        )),
+        "window": WINDOW,
+        "files": FrozenList((
+            FrozenOrderedDict.of({
+                "path": "crates/game/src/lib.rs",
+                "lines": 2,
+                "tests": False,
+                "changes": 2,
+            }),
+        )),
+    })

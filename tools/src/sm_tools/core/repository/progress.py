@@ -1,6 +1,7 @@
 from itertools import pairwise
 from typing import final
 
+from std.collections import FrozenList
 from std.record import record
 lazy from std.collections import OrderedSequence
 
@@ -27,6 +28,7 @@ class Progress:
     name: str
     movie: str
     total: int
+    stretches: FrozenList[Stretch]
     selected: PlayedRun | None
     stop: Stop | None
 
@@ -83,6 +85,7 @@ def measure(
         name=milestone.name,
         movie=milestone.movie,
         total=total,
+        stretches=FrozenList(stretches),
         selected=furthest,
         stop=_stop(furthest, stretches=stretches),
     )

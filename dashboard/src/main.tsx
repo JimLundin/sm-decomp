@@ -2,16 +2,22 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import { Effect } from "effect";
 import { Overview } from "./overview.tsx";
 import { createRoot } from "react-dom/client";
+import { decodeProject } from "./project.ts";
 import { decodeReplay } from "./replay.ts";
 
 const unavailable = "Replay measurements unavailable";
 const retry = "Reload the page to try again.";
 
 const root = createRoot(document.body);
-const load = Effect.gen(function* loadReplay() {
-  const response = yield* HttpClient.get(new URL("replay.json", document.baseURI));
+const read = Effect.fn(function* readDocument(name: string) {
+  const response = yield* HttpClient.get(new URL(name, document.baseURI));
   yield* HttpClientResponse.filterStatusOk(response);
-  return yield* decodeReplay(yield* response.text);
+  return yield* response.text;
+});
+const load = Effect.gen(function* loadReport() {
+  const replay = yield* decodeReplay(yield* read("replay.json"));
+  const project = yield* decodeProject(yield* read("project.json"));
+  return [replay, project] as const;
 });
 Effect.runFork(
   load.pipe(
@@ -25,8 +31,8 @@ Effect.runFork(
           </main>,
         );
       },
-      onSuccess: (replay) => {
-        root.render(<Overview replay={replay} />);
+      onSuccess: ([replay, project]) => {
+        root.render(<Overview replay={replay} project={project} />);
       },
     }),
   ),

@@ -19,6 +19,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/tools
+      # The code map counts lines with the pinned counter.
+      - uses: ./.github/actions/scc
       - name: Report changes in engine design
         if: github.event_name == 'pull_request'
         env:

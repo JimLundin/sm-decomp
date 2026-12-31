@@ -1,4 +1,7 @@
+import { CodeMap } from "./code-map.tsx";
 import { CurrentStop } from "./current-stop.tsx";
+import { MovieBar } from "./movie-bar.tsx";
+import type { Project } from "./project.ts";
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
 import { ReplayMetrics } from "./replay-metrics.tsx";
@@ -14,7 +17,12 @@ const reached = "Frame target reached from power-on";
 const empty = 0;
 const evidence = "Reviewed frame data";
 
-export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement => (
+interface Props {
+  readonly replay: Replay;
+  readonly project: Project;
+}
+
+export const Overview = ({ replay, project }: Props): ReactElement => (
   <main>
     <header>
       <span className="sigil" aria-hidden="true" />
@@ -33,6 +41,8 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
       <h1>{replay.milestone}</h1>
     </section>
     <ReplayMetrics replay={replay} />
+    <MovieBar project={project} />
+    <CodeMap project={project} />
     <CurrentStop stop={replay.stop} />
     <RunScope replay={replay} />
     <footer>

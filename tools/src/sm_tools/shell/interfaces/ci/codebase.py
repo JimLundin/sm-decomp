@@ -3,14 +3,19 @@ from dataclasses import asdict
 from json import dumps
 from os import environ
 from pathlib import Path
-from typing import Annotated, final
+from typing import Annotated, Final, final
 
 import standards_cli.arguments
 from standards_cli.schema import Positional
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 
-from sm_tools.core.ci.codebase import percent
+from sm_tools.core.ci.codebase import (
+    changes,
+    code_map,
+    percent,
+    stretch_rows,
+)
 from sm_tools.shell.application.decoding import command_text
 from sm_tools.shell.application.io import current_directory
 from sm_tools.shell.application.process import output, streamed
@@ -19,7 +24,14 @@ from sm_tools.shell.application.repository.progress import (
     read_progress,
 )
 from sm_tools.shell.interfaces.ci.played_evidence import read_credit
+from sm_tools.shell.interfaces.repository.inventory import (
+    inventory,
+    pinned_scc,
+    worktree_paths,
+)
 from sm_tools.shell.interfaces.run_context import receipt_path
+
+WINDOW: Final = 7
 
 
 def snapshot(root: Path, *, receipt: Path | None = None) -> str:
@@ -66,6 +78,31 @@ def snapshot(root: Path, *, receipt: Path | None = None) -> str:
     )
 
 
+def project(root: Path, *, scc: str) -> str:
+    progress = read_progress(root)
+    movie = read_movie(root, progress.movie)
+    logged = output(
+        "git",
+        "log",
+        f"--since={WINDOW} days ago",
+        "--name-only",
+        "--format=",
+        cwd=root,
+    )
+    changed = changes(command_text(logged, "git", root=root))
+    repository = inventory(root, scc=scc, git_names=worktree_paths(root))
+    reach = progress.consecutive_frames or 0
+    return dumps(
+        FrozenOrderedDict.of({
+            "movieFrames": movie.get("frames"),
+            "stretches": stretch_rows(progress.stretches, reach=reach),
+            "window": WINDOW,
+            "files": code_map(repository.files, changed=changed),
+        }),
+        default=dict,
+    )
+
+
 @final
 @record
 class Arguments:
@@ -89,6 +126,7 @@ def main() -> int:
         "npm", "run", "build", "--", "--outDir", str(site), cwd=dashboard
     ):
         return status
-    destination = site / "replay.json"
-    _ = destination.write_text(replay + "\n", encoding="utf-8")
+    overview = project(root, scc=pinned_scc(root))
+    for name, document in (("replay.json", replay), ("project.json", overview)):
+        _ = (site / name).write_text(document + "\n", encoding="utf-8")
     return 0
