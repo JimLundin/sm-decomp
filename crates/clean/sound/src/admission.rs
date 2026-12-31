@@ -308,6 +308,21 @@ const fn most_parts(group: SoundGroup) -> usize {
         SoundGroup::Contact => 2,
     }
 }
+
+impl GroupState {
+    #[must_use]
+    pub fn idle(group: SoundGroup) -> Self {
+        let parts = most_parts(group);
+        Self {
+            history: Vec::from_iter(std::iter::repeat_n(crate::ReleaseMemory::Inactive, parts)),
+            handled: crate::Request::Absent,
+            staged: crate::Request::Absent,
+            reply: crate::Request::Absent,
+            playback: Playback::Empty,
+        }
+    }
+}
+
 const fn admit_history(group: SoundGroup, saved: &GroupState) -> Result<(), Inadmissible> {
     if saved.history.len() == most_parts(group) {
         Ok(())

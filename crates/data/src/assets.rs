@@ -1,6 +1,7 @@
 pub mod actors;
 pub mod art;
 pub mod audio;
+pub mod authored;
 mod content;
 pub mod countdown;
 pub mod discovery;
