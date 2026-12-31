@@ -1,5 +1,6 @@
 use render::plane::PlaneTransform;
 use types::Pair;
+use types::ceres_shaft::ShaftView;
 
 use crate::state::video::{Mode7, Mode7Select, Registers, Scroll, Video};
 
@@ -40,7 +41,7 @@ pub const fn write(registers: &mut Registers, transform: PlaneTransform, origin:
     registers.show_plane(&plane);
 }
 
-pub(crate) const fn room_affine(video: &mut Video, prepared: Mode7, displayed: Mode7) {
+pub(crate) const fn room_affine(video: &mut Video, prepared: ShaftView, displayed: ShaftView) {
     video.batch.registers.mode7.apply_affine(prepared);
     video.committed.mode7.apply_affine(displayed);
 }
@@ -49,8 +50,11 @@ pub(crate) const fn room_affine(video: &mut Video, prepared: Mode7, displayed: M
 mod tests;
 
 impl Mode7 {
-    const fn apply_affine(&mut self, update: Self) {
+    const fn apply_affine(&mut self, update: ShaftView) {
         self.matrix = update.matrix;
-        self.centre = update.centre;
+        self.centre = [
+            update.pivot.x.0.cast_signed(),
+            update.pivot.y.0.cast_signed(),
+        ];
     }
 }

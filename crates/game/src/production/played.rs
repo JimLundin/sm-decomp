@@ -498,7 +498,7 @@ impl State {
         if entry.view.is_affine() {
             crate::exact::encode::plane::room_affine(
                 &mut room_video.video,
-                entry.view.transform(),
+                entry.view.room.transform,
                 entry.displayed,
             );
         }

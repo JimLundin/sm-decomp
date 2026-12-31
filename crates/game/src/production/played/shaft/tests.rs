@@ -7,12 +7,14 @@ use crate::production::played::tests::{
 use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
 use crate::production::tests::fixtures;
 use crate::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
+use crate::state::video::{Mode7, Mode7Select};
 use actors::population::roster::HeadActor;
 use actors::population::stage::Stage;
 use actors::shaft::overlay::place_shaft_overlay;
 use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
 use rooms::doors::{FadeTime, PassagePublication};
+use rooms::shaft_entry::state::AffineView;
 use types::{Pair, Parts};
 
 fn on_the_pad(wait: actors::shaft::pad::wait::PadWait) -> PadAndCover {
@@ -450,8 +452,7 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
     {
         let mut live = turning_shaft(sample, direction, index);
         let mut unpublished = live.clone();
-        let RoomSnapshot { room: prior, .. } = &unpublished;
-        let previously_shown = prior.passage.room.entry.displayed;
+        let previously_shown = unpublished.room.passage.room.entry.displayed;
         let _ = step_shaft(&mut live, &admission).unwrap();
         let RoomSnapshot { room: turned, .. } = &live;
         let entry = &turned.passage.room.entry;
@@ -463,7 +464,7 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
         assert_eq!(entry.view.rotation.sample, next);
         assert_eq!(entry.view.rotation.reverse, after);
         assert_eq!(entry.view.rotation.hold, 2);
-        assert_eq!(entry.displayed, entry.view.transform());
+        assert_eq!(entry.displayed, entry.view.room.transform);
         let _ = advance_shaft(&mut unpublished, &admission, PassagePublication::Held).unwrap();
         let RoomSnapshot { room: hidden, .. } = &unpublished;
         assert_eq!(hidden.passage.room.entry.view, entry.view);
@@ -475,7 +476,27 @@ fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
         assert_eq!(held.displayed, shown);
         assert_eq!(held.view.rotation.sample, next);
         assert_eq!(held.view.rotation.hold, 1);
+
+        resume_held_transform(unpublished, &admission, previously_shown, shown);
     }
+}
+
+fn resume_held_transform(
+    mut uninterrupted: RoomSnapshot,
+    admission: &RoomAdmission,
+    before: types::ceres_shaft::ShaftView,
+    shown: types::ceres_shaft::ShaftView,
+) {
+    let saved = save_shaft(&uninterrupted, admission);
+    let mut restored = admission.restore(&saved).unwrap();
+    assert_eq!(restored.room.passage.room.entry.displayed, before);
+    assert_eq!(save_shaft(&restored, admission), saved);
+    assert_eq!(
+        step_shaft(&mut restored, admission).unwrap(),
+        step_shaft(&mut uninterrupted, admission).unwrap(),
+    );
+    assert_eq!(restored, uninterrupted);
+    assert_eq!(restored.room.passage.room.entry.displayed, shown);
 }
 
 fn turning_shaft(
@@ -507,7 +528,7 @@ fn turning_shaft(
     let displayed = entry.displayed;
     let turned = crate::production::shaft_entry::State {
         view,
-        displayed: crate::state::video::Mode7 {
+        displayed: types::ceres_shaft::ShaftView {
             matrix: [8, 1, -1, 8],
             ..displayed
         },
@@ -620,4 +641,114 @@ fn locked_projection_uses_a_signed_pivot_and_rounds_each_product_down() {
         frame.projection.origin(ArtDisplacement(3)),
         ScreenPoint(Pair { x: -3, y: 3 })
     );
+}
+
+#[test]
+fn enabling_affine_after_a_held_restore_keeps_the_committed_selector() {
+    let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
+    let old = Mode7 {
+        select: Mode7Select(0xc2),
+        matrix: [8, 1, -1, 8],
+        centre: [0, 0],
+    };
+    let prepared = Mode7 {
+        select: Mode7Select(0x81),
+        matrix: [36, 5, -5, 36],
+        centre: [-47, 83],
+    };
+    let mut live = affine_off_snapshot(old, prepared);
+    let _ = advance_shaft(&mut live, &admission, PassagePublication::Held).unwrap();
+    assert_eq!(
+        live.room.passage.room.entry.view.room.affine,
+        AffineView::Off
+    );
+    assert_eq!(live.video.video.committed.mode7, old);
+
+    let saved = save_shaft(&live, &admission);
+    let restored = admission.restore(&saved).unwrap();
+    assert_eq!(restored.video.video.committed.mode7, old);
+    let resumed = resume_with_affine(restored, &admission, old, prepared);
+    let uninterrupted = resume_with_affine(live, &admission, old, prepared);
+    assert_eq!(resumed, uninterrupted);
+}
+
+fn affine_off_snapshot(old: Mode7, prepared: Mode7) -> RoomSnapshot {
+    use crate::state::video::{NmiBatch, Registers, Video};
+
+    let live = turning_shaft(2, Counterclockwise, 36);
+    let source = live.video.video.as_ref().clone();
+    let Video {
+        batch, committed, ..
+    } = source;
+    let video = Box::new(Video {
+        batch: NmiBatch {
+            registers: Registers {
+                mode7: Mode7 {
+                    select: prepared.select,
+                    ..batch.registers.mode7
+                },
+                ..batch.registers
+            },
+            ..batch
+        },
+        committed: Registers {
+            mode7: old,
+            ..committed
+        },
+        ..source
+    });
+    let seeded = RoomSnapshot {
+        video: Box::new(live.video.showing(video)),
+        ..live
+    };
+    with_affine(seeded, AffineView::Off, prepared.centre)
+}
+
+fn with_affine(snapshot: RoomSnapshot, affine: AffineView, centre: [i16; 2]) -> RoomSnapshot {
+    let room = snapshot.room;
+    let previous = room.passage.room.entry.clone();
+    let view = previous.view;
+    let [x, y] = centre.map(i16::cast_unsigned);
+    let room_view = rooms::shaft_entry::state::RoomView {
+        affine,
+        transform: types::ceres_shaft::ShaftView {
+            pivot: Pair {
+                x: Wrapping(x),
+                y: Wrapping(y),
+            },
+            ..view.room.transform
+        },
+        ..view.room
+    };
+    let entry = crate::production::shaft_entry::State {
+        view: crate::production::shaft_entry::View {
+            room: room_view,
+            ..view
+        },
+        ..previous
+    };
+    let shaft = room.station.escape_shaft.clone().unwrap();
+    RoomSnapshot {
+        room: with_turning_shaft(room, entry, shaft),
+        ..snapshot
+    }
+}
+
+fn resume_with_affine(
+    snapshot: RoomSnapshot,
+    admission: &RoomAdmission,
+    old: Mode7,
+    prepared: Mode7,
+) -> RoomSnapshot {
+    let mut room = with_affine(snapshot, AffineView::On, prepared.centre);
+    let _ = advance_shaft(&mut room, admission, PassagePublication::Held).unwrap();
+    assert_eq!(room.video.video.committed.mode7, old);
+    assert_eq!(room.video.video.batch.registers.mode7, prepared);
+    let _ = step_shaft(&mut room, admission).unwrap();
+    let shown = Mode7 {
+        select: old.select,
+        ..prepared
+    };
+    assert_eq!(room.video.video.committed.mode7, shown);
+    room
 }

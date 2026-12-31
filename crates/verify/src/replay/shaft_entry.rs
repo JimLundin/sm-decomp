@@ -137,15 +137,14 @@ const fn rotation_sample(sample: i16) -> RotationSample {
 fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome> {
     let wram = &record.wram;
     let placement = observed_placement(wram)?;
-    let [pivot_x, pivot_y] = view.transform.centre.map(i16::cast_unsigned);
+    let displayed = crate::ppu::registers(&record.ppu).mode7;
     Ok(State {
         packed_slopes: tilemap::PackedSlopes(Vec::new()),
         placement,
-        displayed: crate::ppu::registers(&record.ppu).mode7,
+        displayed: shaft_view(displayed),
         haze: observed_haze(wram)?,
         view: View {
             hud: view.hud,
-            select: view.transform.select,
             room: RoomView {
                 mode: if view.room.is_mode7() {
                     ScreenMode::Affine
@@ -153,13 +152,7 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
                     ScreenMode::Tiled
                 },
                 affine: view.affine,
-                transform: ShaftView {
-                    pivot: Pair {
-                        x: Wrapping(pivot_x),
-                        y: Wrapping(pivot_y),
-                    },
-                    matrix: view.transform.matrix,
-                },
+                transform: shaft_view(view.transform),
                 split: view.split,
                 rotation: RotationSeed {
                     sample: rotation_sample(view.rotation.sample),
@@ -170,6 +163,17 @@ fn observed_state(record: &FrameRecord, view: Recorded) -> Result<State, Outcome
             rotation: view.rotation,
         },
     })
+}
+
+fn shaft_view(plane: Mode7) -> ShaftView {
+    let [x, y] = plane.centre.map(i16::cast_unsigned);
+    ShaftView {
+        pivot: Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        },
+        matrix: plane.matrix,
+    }
 }
 
 fn observed_haze(wram: &[u8]) -> Result<Haze, Outcome> {
@@ -602,7 +606,13 @@ pub(crate) fn fields(
         split: view.room.split,
         affine: view.room.affine,
     };
-    let fields = view_fields(picture, view.transform(), &Aperture::read(aperture))?;
+    let prepared = view.room.transform;
+    let plane = Mode7 {
+        matrix: prepared.matrix,
+        centre: [prepared.pivot.x.0, prepared.pivot.y.0].map(u16::cast_signed),
+        ..Mode7::default()
+    };
+    let fields = view_fields(picture, plane, &Aperture::read(aperture))?;
     Ok(fields
         .into_iter()
         .chain([

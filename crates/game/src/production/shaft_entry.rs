@@ -1,4 +1,4 @@
-use crate::state::video::{BgMode, Mode7, Mode7Select};
+use crate::state::video::BgMode;
 use effects::haze::HazeColour;
 use rooms::shaft_entry::door;
 use rooms::shaft_entry::state::{
@@ -78,7 +78,6 @@ impl Rotation {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct View {
     pub hud: BgMode,
-    pub select: Mode7Select,
     pub room: rooms::shaft_entry::state::RoomView,
     pub rotation: Rotation,
 }
@@ -87,7 +86,6 @@ impl Default for View {
     fn default() -> Self {
         Self {
             hud: BgMode::default(),
-            select: Mode7Select::default(),
             room: BEFORE_SETUP,
             rotation: Rotation::default(),
         }
@@ -105,23 +103,6 @@ impl View {
         match self.room.mode {
             ScreenMode::Tiled => BgMode::TILED,
             ScreenMode::Affine => BgMode::AFFINE,
-        }
-    }
-
-    #[must_use]
-    pub fn transform(&self) -> Mode7 {
-        let ShaftView {
-            pivot:
-                Pair {
-                    x: core::num::Wrapping(x),
-                    y: core::num::Wrapping(y),
-                },
-            matrix,
-        } = self.room.transform;
-        Mode7 {
-            select: self.select,
-            matrix,
-            centre: [x, y].map(u16::cast_signed),
         }
     }
 
@@ -145,7 +126,7 @@ pub struct State {
     pub packed_slopes: tilemap::PackedSlopes,
     pub placement: rooms::shaft_entry::state::DoorPlacement,
     pub haze: Haze,
-    pub displayed: Mode7,
+    pub displayed: ShaftView,
     pub view: View,
 }
 
@@ -155,7 +136,7 @@ impl Default for State {
             packed_slopes: tilemap::PackedSlopes(Vec::new()),
             placement: DoorPlacement::Absent,
             haze: Haze::Absent,
-            displayed: Mode7::default(),
+            displayed: BEFORE_SETUP.transform,
             view: View::default(),
         }
     }
@@ -183,7 +164,7 @@ impl State {
                 .map(Haze::of_colour)
                 .transpose()?
                 .unwrap_or(Haze::Absent),
-            displayed: Mode7::default(),
+            displayed: BEFORE_SETUP.transform,
             view,
         })
     }

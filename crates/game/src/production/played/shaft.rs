@@ -173,14 +173,11 @@ pub(super) struct EntryUpdate {
 }
 
 impl shaft_entry::State {
-    pub(super) fn apply_rotation(&mut self, update: &EntryUpdate, timing: Timing) {
-        let shaft_entry::View {
-            room, hud, select, ..
-        } = self.view;
+    pub(super) const fn apply_rotation(&mut self, update: &EntryUpdate, timing: Timing) {
+        let shaft_entry::View { room, hud, .. } = self.view;
         let RoomView { transform, .. } = room;
         self.view = shaft_entry::View {
             hud,
-            select,
             room: RoomView {
                 transform: ShaftView {
                     matrix: update.view.matrix,
@@ -191,7 +188,7 @@ impl shaft_entry::State {
             rotation: update.rotation,
         };
         if matches!(timing.publishes, PassagePublication::Publishes) {
-            self.displayed = self.view.transform();
+            self.displayed = self.view.room.transform;
         }
     }
 }
