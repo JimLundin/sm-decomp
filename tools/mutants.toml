@@ -36,8 +36,8 @@ case = "weapons-contact/M0-four-searches"
 name = "weapons-flying-picture-next-slot"
 responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
-before = '''let used = drawing.batch.sprites;'''
-after = '''let used = if flying.is_empty() { drawing.batch.sprites } else { render::budget::SlotsUsed(drawing.batch.sprites.0.wrapping_add(1)) };'''
+before = '''let used = drawn.sprites.used;'''
+after = '''let used = if flying.is_empty() { drawn.sprites.used } else { render::budget::SlotsUsed(drawn.sprites.used.0.wrapping_add(1)) };'''
 case = "weapons-contact/M0-power-shot-drawing"
 
 [[fault]]
@@ -2722,8 +2722,8 @@ name = "sprite-budget-finish-hides-nothing"
 rule = "sprite-budget/LeftoverSlotsShowNothing"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/sprite_budget.rs"
-before = "            self.oam.hide(hidden.first.get()..=hidden.last.get());"
-after = "            let _ = hidden;"
+before = "        self.hide_unused_sprites(cleanup);"
+after = "        let _ = cleanup;"
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
