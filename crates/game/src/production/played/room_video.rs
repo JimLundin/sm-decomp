@@ -49,6 +49,7 @@ pub(super) fn install_shaft_overlay(
 pub struct RoomVideo {
     pub video: Box<Video>,
     pub published_light: Option<render::light::ScreenLight>,
+    pub(crate) opening_bar: Option<Box<crate::state::render::OpeningBar>>,
     pub clock_picture: super::clock_picture::ClockPicture,
     standard_objects: Option<StandardObjects>,
     pending_platform: Option<Platform>,
@@ -69,6 +70,7 @@ impl Default for RoomVideo {
         Self {
             video: Box::default(),
             published_light: None,
+            opening_bar: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
             picture: BackgroundPicture::fresh(origin, origin),
             standard_objects: None,
@@ -273,7 +275,9 @@ impl RoomVideo {
         let lower = hud::entries(&opening.state).map_err(|_| Fault::HudStartup)?;
         let upper = opening.upper_row.iter().map(|&cell| hud::entry(cell));
         room::opening_hud(&mut self.video, upper.chain(lower.iter().copied()), display)
-            .map_err(|_| Fault::HudStartup)
+            .map_err(|_| Fault::HudStartup)?;
+        self.raise_bar(opening.upper_row);
+        Ok(())
     }
 
     pub(super) fn prepare_play_hud(&mut self, hud: &HudState) -> Result<(), Fault> {

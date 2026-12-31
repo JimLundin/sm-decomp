@@ -453,6 +453,7 @@ impl State {
             self.prepare_station(room_video, &output.station, content)
         })?;
         if passing.timing.is_publishing() {
+            room_video.publish_opening_bar(turn, &self.hud, &self.palette.current);
             Self::published(room_video, content, sinks.display, output)
         } else {
             Ok(output)
