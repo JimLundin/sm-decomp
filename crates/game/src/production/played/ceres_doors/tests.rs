@@ -105,14 +105,16 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 #[test]
 fn door_shake_sizes_keep_their_rules_identity_and_resume_at_the_next_offset() {
     use crate::production::played::Frame;
+    use crate::production::played::room_video::RoomVideo;
     use crate::production::{Production, RoomAdmission, SceneFrame, SceneOutputs};
+    use session::progress::Progress;
     use types::quake::QuakeSize;
 
     let room = state_at_stage(
         Vec::from([opening_ends(DoorPlacement::NearSamus)]),
         Stage::Escape,
     );
-    let initial = snapshot(&room, &Default::default(), clock(), &Default::default());
+    let initial = snapshot(&room, &RoomVideo::default(), clock(), &Progress::default());
     let frame = Frame {
         inputs: &inputs(types::Buttons::default()),
         passing: &passing(),

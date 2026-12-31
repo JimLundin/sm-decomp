@@ -658,7 +658,7 @@ fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
     }
 }
 
-fn followed_quake(room: &super::State, frame: &ActorsFrame) -> effects::quake::State {
+const fn followed_quake(room: &super::State, frame: &ActorsFrame) -> effects::quake::State {
     let mut quake = room.quake;
     if let Some(under_way) = frame.shake {
         effects::quake::follow_order(&mut quake, ceres_doors::order(under_way.start));

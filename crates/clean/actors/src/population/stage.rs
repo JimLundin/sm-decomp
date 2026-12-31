@@ -44,18 +44,25 @@ pub struct DoorColours {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(into = "ShakeIdentity")]
 pub struct Shake {
-    #[serde(serialize_with = "write_strength")]
     pub strength: QuakeSize,
     pub length: u16,
 }
 
-// The checkpoint rules identity stores strength as a 16-bit count of pixels.
-fn write_strength<S: serde::Serializer>(
-    size: &QuakeSize,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    serializer.serialize_u16(u16::from(size.pixels()))
+#[derive(Serialize)]
+struct ShakeIdentity {
+    strength: u16,
+    length: u16,
+}
+
+impl From<Shake> for ShakeIdentity {
+    fn from(shake: Shake) -> Self {
+        Self {
+            strength: u16::from(shake.strength.pixels()),
+            length: shake.length,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
