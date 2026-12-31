@@ -941,7 +941,7 @@ fn muzzle_clearance_waits_for_spacing_and_rolls_back_only_a_real_launch() {
         .projectiles
         .and_then(ProjectileOutputs::contact)
         .unwrap();
-    assert!(output.events.is_empty());
+    assert_eq!(output.events, []);
     let held = edge.world().projectiles.as_deref().unwrap();
     assert_eq!(held.count, projectiles::ShotCount(0));
     assert_eq!(held.cooldown, projectiles::ShotCooldown(1));
@@ -960,6 +960,25 @@ fn muzzle_clearance_waits_for_spacing_and_rolls_back_only_a_real_launch() {
         edge.world().projectiles.as_deref().unwrap().count,
         projectiles::ShotCount(1)
     );
+}
+
+#[test]
+fn launch_clearance_precedes_the_first_reactive_muzzle_cell() {
+    use data::level::{BlockKind, Bts};
+
+    let cells = with_block(&open_cells(), 7 * 16 + 15, BlockKind::SpecialAir(Bts(0)));
+    let terrain = QuietBeamWorld::new(16, 16, &cells).unwrap();
+    let mut production = admit(projectiles::State::newly_created()).production;
+    let saved = production.save().unwrap();
+    assert_eq!(
+        quiet_turn(&mut production, &held_right(250), &terrain),
+        Err(ProductionFault::Unsupported(Unsupported::BeamContinuation))
+    );
+    assert_eq!(
+        quiet_turn(&mut production, &held_right(240), &terrain),
+        Err(REACTIVE_WORLD)
+    );
+    assert_eq!(production.save().unwrap(), saved);
 }
 
 #[test]

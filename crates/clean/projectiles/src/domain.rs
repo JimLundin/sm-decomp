@@ -562,7 +562,6 @@ impl<R> ContactRefusal<R> {
 pub trait World: Clone {
     type Refusal;
 
-    /// A bounded world can refuse a prepared beam before the first terrain query.
     fn check_launch(
         &self,
         _centre: Pair<u16>,
