@@ -1359,6 +1359,11 @@ impl WeaponSchedule {
     }
 
     fn check_cut(&self, setup: &WeaponBefore, entering: &RunningWeapons) {
+        type Refusal = RunningWeaponRefusal<
+            projectiles::ContactRefusal<UnexpectedContact>,
+            Infallible,
+            Infallible,
+        >;
         let (visits, transcript) = channel();
         let cut = RunningCut {
             population: scheduled_weapon_population(self.population, |_, weapons, sample| {
@@ -1382,8 +1387,11 @@ impl WeaponSchedule {
                 setup.update(input, shots)
             },
         );
-        let result: Result<_, RunningWeaponRefusal<_, _, _>> =
-            cut.run_with_weapons(visit, PopulationSample::Held, &mut sound);
+        let result = cut.run_with_weapons::<_, _, _, _, _, _, _, Refusal, _, _>(
+            visit,
+            PopulationSample::Held,
+            &mut sound,
+        );
         self.check_trace(&transcript.try_iter().collect::<Vec<_>>());
         self.check_publication(result.unwrap());
     }
