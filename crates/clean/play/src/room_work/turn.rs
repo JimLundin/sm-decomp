@@ -13,7 +13,7 @@ pub enum RoomTurn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeaponWork {
     Absent,
-    Preparation(RoomPreparation),
+    Preparation,
     Play(WorkStart),
     LivePassage,
 }
@@ -22,7 +22,7 @@ impl RoomTurn {
     #[must_use]
     pub const fn weapon_work(self, work: WorkStart) -> WeaponWork {
         match self {
-            Self::Preparation => WeaponWork::Preparation(RoomPreparation::Preparing),
+            Self::Preparation => WeaponWork::Preparation,
             Self::Passage => WeaponWork::Absent,
             Self::Play => WeaponWork::Play(work),
         }

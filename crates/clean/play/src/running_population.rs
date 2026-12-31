@@ -165,42 +165,17 @@ impl RunningWeapons {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RunningWeaponRefusal<W, A, P> {
-    Weapons(W),
-    Running(RunningRefusal<A, P>),
-}
-
 pub struct WeaponInput {
-    pub cannon: projectiles::CannonInput,
+    pub shoot: projectiles::ShootButton,
+    pub new_press: projectiles::ShootPress,
+    pub previous_new_press: projectiles::ShootPress,
+    pub muzzle: projectiles::Muzzle,
+    pub previous_muzzle: projectiles::MuzzleAim,
+    pub muzzle_motion: projectiles::MuzzleMotion,
+    pub centre: projectiles::SamusCentre,
     pub inheritance: projectiles::Inheritance,
     pub camera: projectiles::ScreenOrigin,
     pub room: projectiles::RoomScreens,
-}
-
-pub trait WeaponReceiver {
-    type Refusal;
-
-    fn update(
-        self,
-        input: projectiles::UpdateInput,
-        shots: &mut projectiles::State,
-    ) -> Result<(), Self::Refusal>;
-}
-
-impl<F, W> WeaponReceiver for F
-where
-    F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
-{
-    type Refusal = W;
-
-    fn update(
-        self,
-        input: projectiles::UpdateInput,
-        shots: &mut projectiles::State,
-    ) -> Result<(), W> {
-        self(input, shots)
-    }
 }
 
 pub struct WeaponVisit<F> {
@@ -209,9 +184,16 @@ pub struct WeaponVisit<F> {
     pub receive: F,
 }
 
-pub struct RunningWeaponInputs<'a, I> {
-    pub weapons: &'a RunningWeapons,
-    pub population: I,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunningWeaponRefusal<W, A, P> {
+    Weapons(W),
+    Running(RunningRefusal<A, P>),
+}
+
+impl<W, A, P> From<RunningRefusal<A, P>> for RunningWeaponRefusal<W, A, P> {
+    fn from(refusal: RunningRefusal<A, P>) -> Self {
+        Self::Running(refusal)
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -220,58 +202,56 @@ pub struct RunningWeaponCandidates<I, C, D, R> {
     pub running: RunningCandidates<I, C, D, R>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum RunningWeaponOutcome<I, C, D, R, W, A, P> {
-    Candidates(Box<RunningWeaponCandidates<I, C, D, R>>),
-    Refused(RunningWeaponRefusal<W, A, P>),
-}
-
 impl RunningWeapons {
-    fn visit<W>(&mut self, visit: WeaponVisit<impl WeaponReceiver<Refusal = W>>) -> Result<(), W> {
+    /// Stage the offered update on a candidate before running the population cut.
+    pub fn visit<
+        W,
+        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+    >(
+        &self,
+        visit: WeaponVisit<F>,
+    ) -> Result<Self, W> {
+        let mut candidate = self.clone();
         let input = projectiles::UpdateInput {
             mode: visit.offer.mode,
             clock: visit.offer.clock,
             cannon: projectiles::CannonInput {
+                shoot: visit.input.shoot,
+                new_press: visit.input.new_press,
+                previous_new_press: visit.input.previous_new_press,
+                muzzle: visit.input.muzzle,
+                previous_muzzle: visit.input.previous_muzzle,
+                muzzle_motion: visit.input.muzzle_motion,
                 pending_aim: self.pending_aim,
-                ..visit.input.cannon
+                centre: visit.input.centre,
             },
             inheritance: visit.input.inheritance,
             camera: visit.input.camera,
             room: visit.input.room,
         };
-        visit.receive.update(input, &mut self.shots)?;
-        self.pending_aim = None;
-        Ok(())
+        (visit.receive)(input, &mut candidate.shots)?;
+        candidate.pending_aim = None;
+        Ok(candidate)
     }
 }
 
 impl<A, P> RunningCut<A, P> {
-    /// Stage one weapon visit before the population reads the updated shots and pending aim.
-    pub fn run_with_weapons<I, C, D, R, W, AR, PR>(
+    /// A refused weapon visit ends the cut before the shared schedule starts.
+    pub fn run_with_weapons<I, C, D, R, AR, PR, E: From<RunningRefusal<AR, PR>>>(
         self,
-        entering: RunningWeaponInputs<'_, I>,
-        weapon: Option<WeaponVisit<impl WeaponReceiver<Refusal = W>>>,
+        staged: Result<RunningWeapons, E>,
+        population: I,
         sound: &mut RoomSound,
-    ) -> RunningWeaponOutcome<I, C, D, R, W, AR, PR>
+    ) -> Result<RunningWeaponCandidates<I, C, D, R>, E>
     where
         A: FnOnce(PopulationOffer, &RunningWeapons, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
     {
-        let mut weapons = entering.weapons.clone();
-        let updated = weapon.map(|visit| weapons.visit(visit)).transpose();
-        if let Err(refusal) = updated {
-            return RunningWeaponOutcome::Refused(RunningWeaponRefusal::Weapons(refusal));
-        }
-        let scheduled = self.schedule(entering.population, sound, |population, offer, inputs| {
-            population(offer, &weapons, inputs)
-        });
-        match scheduled {
-            Ok(running) => RunningWeaponOutcome::Candidates(Box::new(RunningWeaponCandidates {
-                weapons,
-                running,
-            })),
-            Err(refusal) => RunningWeaponOutcome::Refused(RunningWeaponRefusal::Running(refusal)),
-        }
+        let weapons = staged?;
+        let running = self.schedule(population, sound, |receive, offer, owner_inputs| {
+            receive(offer, &weapons, owner_inputs)
+        })?;
+        Ok(RunningWeaponCandidates { weapons, running })
     }
 }
 

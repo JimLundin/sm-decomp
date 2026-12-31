@@ -80,6 +80,12 @@ pub struct PlayerFrame {
     pub energy: WholeEnergy,
 }
 
+#[derive(Clone, Copy)]
+pub struct ControlDraw<'a> {
+    pub sample: ControllerSample,
+    pub bindings: &'a types::save_files::ControlBindings,
+}
+
 pub struct FrameTurn<'a> {
     pub inputs: &'a PlayerFrame,
     pub sound: BoostSound<'a>,
@@ -177,16 +183,16 @@ impl State {
 
     pub fn played_controls(
         &mut self,
+        samus: Samus,
         report: &PlayerReport,
-        sample: ControllerSample,
-        bindings: &types::save_files::ControlBindings,
+        draw: ControlDraw<'_>,
     ) -> Result<(), types::save_files::Control> {
         let jump = if report.outcome.is_some() {
-            self.draw_controls(sample, bindings)?
+            self.draw_controls(draw.sample, draw.bindings)?
         } else {
             self.last_draw_jump
         };
-        self.played(report.samus, report, jump);
+        self.played(samus, report, jump);
         Ok(())
     }
 

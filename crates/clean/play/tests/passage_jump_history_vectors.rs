@@ -151,12 +151,20 @@ use player::movement::{FrameBefore, JumpButton, JumpHeld};
 use types::save_files::{Binding, Control, ControlBindings, default_controls};
 use types::{ControllerButton, Facing, Pair, Set, WholeEnergy, ZERO};
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum VectorSource {
+    Constructed,
+    Recorded,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ControlsVisit {
     id: String,
     entries: Vec<String>,
-    source: String,
+    #[serde(rename = "source")]
+    _source: VectorSource,
     phase: PhaseKind,
     work_start: Option<WorkStart>,
     reported_draw: Option<RoomDraw>,
@@ -270,8 +278,6 @@ impl ControlsVisit {
     fn check(&self) {
         let id = &self.id;
         assert_eq!(self.entries, ["PassageJumpHistory"]);
-        let known_source = self.source == "constructed" || self.source == "recorded";
-        assert!(known_source, "{id}");
         let mut bindings = default_controls();
         bindings[Control::Jump] = Binding::Button(self.jump);
         let earlier = self.entering();

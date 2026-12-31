@@ -5692,12 +5692,19 @@ enum RestoreControls {
     Restore,
 }
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum VectorSource {
+    Constructed,
+    Recorded,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawnControlsStep {
     id: Option<String>,
     entries: Option<Vec<String>>,
-    source: Option<String>,
+    source: Option<VectorSource>,
     before: Option<PhysicalButtons>,
     draw: DrawVisit,
     held: Vec<ControllerButton>,
@@ -5715,7 +5722,7 @@ struct DrawnControlsStep {
 struct DrawnControlsSequence {
     id: String,
     entries: Vec<String>,
-    source: String,
+    source: VectorSource,
     initial: PhysicalButtons,
     steps: Vec<DrawnControlsStep>,
 }
@@ -5828,15 +5835,13 @@ fn drawn_controls_read_carried_physical_samples_before_the_next_draw() {
     for row in vectors.drawn_controls {
         let id = row.id.clone().unwrap();
         assert_eq!(row.entries.as_deref().unwrap(), ["DrawnControls"]);
-        let source = row.source.as_deref().unwrap();
-        let known_source = source == "constructed" || source == "recorded";
-        assert!(known_source, "{id}");
+        assert_ne!(row.source, None, "{id}");
         let mut fixture = ControlsFixture::new(row.before.as_ref().unwrap());
         fixture.check(row, &id);
     }
     for row in vectors.drawn_controls_sequence {
         assert_eq!(row.entries, ["DrawnControls"]);
-        assert_eq!(row.source, "constructed");
+        assert_eq!(row.source, VectorSource::Constructed);
         let mut fixture = ControlsFixture::new(&row.initial);
         for step in row.steps {
             fixture.check(step, &row.id);
@@ -5854,5 +5859,86 @@ fn cannon_controls_refuse_the_first_unsupported_movement_binding() {
     assert_eq!(
         drawn.shoot_actions(&ControllerSample::default(), &bindings),
         Err(Control::Run)
+    );
+}
+
+#[test]
+fn played_control_selection() {
+    let initial = PhysicalButtons {
+        held: vec![ControllerButton::Left],
+        fresh: vec![ControllerButton::Right],
+    };
+    let mut fixture = ControlsFixture::new(&initial);
+    fixture.bindings[Control::Jump] = Binding::Button(ControllerButton::A);
+    let sample = ControllerSample {
+        held: types::set_of([ControllerButton::A]),
+        pressed: types::set_of([ControllerButton::B]),
+    };
+    let elevator = file()
+        .vector
+        .into_iter()
+        .find(|vector| vector.id == "C-elevator")
+        .unwrap();
+    let moved = receipt(&elevator);
+    let mut report = fixture.state.held();
+    report.samus = moved.state;
+    let travelled = TravelledDistances {
+        travels: moved.outcome.travelled,
+    };
+    report.outcome = Some(moved.outcome);
+    let selected = fixture.state.movement;
+    assert_ne!(selected, report.samus);
+
+    let mut invalid = fixture.bindings;
+    invalid[Control::Run] = Binding::Unrecognized(types::save_files::OpaqueValue::Word(0));
+    let before = fixture.state;
+    assert_eq!(
+        fixture.state.played_controls(
+            selected,
+            &report,
+            player::ControlDraw {
+                sample,
+                bindings: &invalid
+            },
+        ),
+        Err(Control::Run)
+    );
+    assert_eq!(fixture.state, before);
+
+    fixture
+        .state
+        .played_controls(
+            selected,
+            &report,
+            player::ControlDraw {
+                sample,
+                bindings: &fixture.bindings,
+            },
+        )
+        .unwrap();
+    assert_eq!(fixture.state.movement, selected);
+    assert_eq!(fixture.state.drawn_controls.sample, sample);
+    assert_eq!(fixture.state.last_draw_jump, JumpButton::Held);
+    assert_eq!(fixture.state.travelled, travelled);
+
+    let after_draw = fixture.state;
+    let held = after_draw.held();
+    fixture
+        .state
+        .played_controls(
+            report.samus,
+            &held,
+            player::ControlDraw {
+                sample: ControllerSample::default(),
+                bindings: &invalid,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        fixture.state,
+        player::State {
+            movement: report.samus,
+            ..after_draw
+        }
     );
 }
