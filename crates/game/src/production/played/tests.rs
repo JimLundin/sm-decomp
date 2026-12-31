@@ -10,8 +10,9 @@ use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
 use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::{CameraFrame, Frame};
-use crate::production::room_loading::Rooms;
+use crate::production::room_loading::{LoadFault, Rooms};
 use crate::production::tests::{fixtures, terrain_cells};
+use crate::production::{Bus, Production, ProductionFault, RoomAdmission, SceneFrame, Unsupported};
 use ::camera::{RememberedPosition, ViewPosition};
 use ::hud;
 use actors::door::CeresDoor;
@@ -2056,73 +2057,102 @@ fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() 
     assert_eq!(video.clock_picture.published, destination_clock);
 }
 
-#[test]
-fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
-    use crate::production::room_loading::LoadFault;
-    use crate::production::{Production, ProductionFault, RoomAdmission, SceneFrame, Unsupported};
-
+fn ordinary_clock_snapshot() -> RoomSnapshot {
     let mut room = with_running_clock(state(Vec::new()));
     room.hold_whole_energy(types::WholeEnergy::new(29).unwrap());
-    let id = room.passage.room.id;
-    let snapshot = RoomSnapshot {
+    RoomSnapshot {
         room,
         video: Box::default(),
         cartridge: None,
         clock: clock(),
         progress: Progress::default(),
-    };
-    let clean = content();
-    let clean_entry = RoomAdmission::new(clean.clone(), rules()).unwrap();
-    let mut control = clean_entry.admit(snapshot.clone()).unwrap();
+    }
+}
+
+fn refusing_clock_content(base: Content) -> Content {
+    use data::assets::countdown::Figures;
+    use data::spritemap::{Spritemap, SpritemapEntry};
+
+    Content {
+        clock_figures: Figures {
+            frame: Spritemap {
+                entries: Vec::from_iter(std::iter::repeat_n(
+                    SpritemapEntry::default(),
+                    usize::from(u16::MAX) + 1,
+                )),
+            },
+            ..base.clock_figures
+        },
+        ..base
+    }
+}
+
+fn refusing_door_content(base: Content) -> Content {
+    // Keep the prepared loader intact so the ordinary door lookup loses the room.
+    Content {
+        rooms: Rooms {
+            world: data::assets::world::World::default(),
+            ..base.rooms
+        },
+        ..base
+    }
+}
+
+fn assert_clock_publication(control: &Production, direct: &Bus) {
+    let output = direct.scene.clone().unwrap().played().unwrap();
+    let cues = Vec::from_iter(output.room.effects.iter().map(|offer| offer.cue));
+    assert_eq!(cues, [sound::CueId::LowEnergyWarning]);
+    let published = RoomAdmission::into_room(control.clone()).unwrap().video;
+    assert_eq!(published.clock_picture.published.len(), 7);
+    assert_eq!(
+        published.clock_picture.prepared,
+        published.clock_picture.published
+    );
+}
+
+fn advance_clock_turn(game: &mut Production) -> Result<Bus, ProductionFault> {
     let turn = Frame {
         inputs: &inputs(types::Buttons::default()),
         passing: &passing(),
         hud: hud_frame(),
     };
-    let advance = |game: &mut Production| game.advance(SceneFrame::Played(turn.into()).into());
-    let direct = advance(&mut control).unwrap();
-    let outcome = direct.scene.clone().unwrap().played().unwrap();
-    assert!(
-        outcome
-            .room
-            .effects
-            .iter()
-            .any(|offer| offer.cue == sound::CueId::LowEnergyWarning)
-    );
-    let published = RoomAdmission::into_room(control.clone()).unwrap().video;
-    assert!(!published.clock_picture.published.is_empty());
+    game.advance(SceneFrame::Played(turn.into()).into())
+}
 
-    for (bad_clock, missing_room, fault) in [
-        (true, false, Fault::Hud),
-        (false, true, Fault::Load(LoadFault::NotInWorld(id))),
-        (true, true, Fault::Hud),
+#[test]
+fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
+    let snapshot = ordinary_clock_snapshot();
+    let clean = content();
+    let mut control = RoomAdmission::new(clean.clone(), rules())
+        .unwrap()
+        .admit(snapshot.clone())
+        .unwrap();
+    let clean_context = control.context.clone();
+    let direct = advance_clock_turn(&mut control).unwrap();
+    assert_clock_publication(&control, &direct);
+
+    let clock_refusal = refusing_clock_content(clean.clone());
+    let door_fault = Fault::Load(LoadFault::NotInWorld(snapshot.room.passage.room.id));
+    for (content, fault) in [
+        (clock_refusal.clone(), Fault::Hud),
+        (refusing_door_content(clean), door_fault),
+        (refusing_door_content(clock_refusal), Fault::Hud),
     ] {
-        let mut content = clean.clone();
-        if bad_clock {
-            content.clock_figures.frame.entries = Vec::from_iter(std::iter::repeat_n(
-                data::spritemap::SpritemapEntry::default(),
-                65_536,
-            ));
-        }
-        if missing_room {
-            // Keep the prepared loader intact so only the door lookup loses the room.
-            content.rooms.world = data::assets::world::World::default();
-        }
         let mut game = RoomAdmission::new(content, rules())
             .unwrap()
             .admit(snapshot.clone())
             .unwrap();
         let before = game.state().clone();
         assert_eq!(
-            advance(&mut game),
-            Err(ProductionFault::Unsupported(Unsupported::Played(fault))),
-            "bad clock: {bad_clock}, missing room: {missing_room}"
+            advance_clock_turn(&mut game),
+            Err(ProductionFault::Unsupported(Unsupported::Played(fault)))
         );
         assert_eq!(game.state(), &before);
-
-        // Repair the fixture content while retaining the state from the refused turn.
-        game.context = control.context.clone();
-        assert_eq!(advance(&mut game).unwrap(), direct);
-        assert_eq!(game, control);
+        let mut retry = Production {
+            context: clean_context.clone(),
+            ..game
+        };
+        assert_eq!(advance_clock_turn(&mut retry).unwrap(), direct);
+        assert_eq!(retry, control);
     }
 }
