@@ -5,7 +5,7 @@ use super::{
 use crate::production::{AdmissionFault, Production, RoomAdmission, RoomSnapshot, SceneFrame};
 use render::budget::{self, Cursor, SlotsUsed, TableSize};
 
-fn admission(slots: u16) -> RoomAdmission {
+pub(in crate::production::played) fn admission(slots: u16) -> RoomAdmission {
     let selected = Rules {
         sprites: budget::Rules {
             slots: TableSize::new(slots).unwrap(),
@@ -16,9 +16,16 @@ fn admission(slots: u16) -> RoomAdmission {
 }
 
 fn snapshot(entry: &RoomAdmission) -> RoomSnapshot {
+    room_snapshot(entry, &falling())
+}
+
+pub(in crate::production::played) fn room_snapshot(
+    entry: &RoomAdmission,
+    room: &super::State,
+) -> RoomSnapshot {
     let mut video = RoomVideo::default();
     video.video.batch.begin_sprite_table(entry.rules().sprites);
-    quiet_snapshot(&falling(), &video, &Progress::default())
+    quiet_snapshot(room, &video, &Progress::default())
 }
 
 #[test]
@@ -46,7 +53,7 @@ fn begin(entry: &RoomAdmission) -> Production {
     entry.admit(snapshot(entry)).unwrap()
 }
 
-fn same_gameplay(normal: &Production, short: &Production) {
+pub(in crate::production::played) fn same_gameplay(normal: &Production, short: &Production) {
     let left = normal.world();
     let right = short.world();
     assert_eq!(left.mode, right.mode);
