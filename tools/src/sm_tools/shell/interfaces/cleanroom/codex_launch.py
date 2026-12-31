@@ -30,7 +30,7 @@ from sm_tools.shell.interfaces.cleanroom.codex_projection import (
     Projection,
 )
 
-MODEL: Final = "gpt-6.2-sol"
+MODEL: Final = "gpt-6.3-astra"
 VERSION: Final = "codex-cli 0.180.0"
 PROFILE: Final = "sm-cleanroom"
 PROBE_ENDPOINT: Final = "https://gateway.example.invalid/v1"

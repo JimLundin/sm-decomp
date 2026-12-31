@@ -157,6 +157,10 @@ Omitting `--provider` selects Claude Code. The standard Claude Code implementer 
 creates the worktree and prints the command the root runs on the brief using its usual
 Claude Code configuration. The Claude Code reviewer uses the guarded launcher below.
 
+The confined Codex launcher requests `gpt-6.3-astra` for both roles. It runs a separate
+Codex CLI process so each role sees only its permitted files. If the provider cannot
+serve that model, stop and report the failure.
+
 For Codex, create the linked lane worktree first with
 `lane worktree add BRANCH PATH BASE --no-issue` or its issue-claim form. The lane branch
 must be checked out at BASE with tracked and staged files clean. The Claude Code reviewer

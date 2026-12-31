@@ -20,7 +20,7 @@ from sm_tools.shell.application.decoding import decoded
 from sm_tools.shell.application.process import output, timed
 from sm_tools.shell.application.repository.behaviours import spec_paths
 from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import USAGE
-from sm_tools.shell.interfaces.cleanroom.codex_launch import config
+from sm_tools.shell.interfaces.cleanroom.codex_launch import EXEC, config
 from sm_tools.shell.interfaces.cleanroom.codex_projection import (
     Projection,
     project,
@@ -358,6 +358,11 @@ def test_codex_projects_the_shared_role_policy(
 class CodexConfig(TypedDict, extra_items=TomlValue):
     model_provider: str
     model_providers: FrozenOrderedDict[str, FrozenOrderedDict[str, str]]
+
+
+def test_confined_codex_requests_astra_for_both_roles() -> None:
+    assert EXEC.count("--model") == 1
+    assert EXEC[-3:] == ("--model", "gpt-6.3-astra", "-")
 
 
 def test_codex_uses_the_dedicated_key_for_the_selected_endpoint() -> None:
