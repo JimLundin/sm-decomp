@@ -426,26 +426,34 @@ def test_matching_remote_base_cannot_authorize_a_non_fast_forward(
     assert fixture.main_tip() == base
 
 
-def test_after_builds_on_an_earlier_landing_and_waits_for_it(
+def test_a_batch_waits_for_its_base_then_opens_one_pr(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     _ = fixture.lane("lane/b", "lane/a", "b.txt")
+    _ = fixture.lane("lane/c", "lane/a", "c.txt")
+    github = FakeGitHub(fixture.repo)
+    lanes = ("lane/b", "lane/c")
     _ = output(fixture.repo, "fetch", "-q", "origin")
     earlier = output(fixture.repo, "rev-parse", "origin/lane/a")
     before = fixture.main_tip()
     code, out = fixture.run_land(
-        "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
+        "stacked", lanes, github, Options(after=earlier)
     )
     assert (code, fixture.main_tip()) == (5, before), out
+    assert not github.prs
     assert f"waits for {earlier[:9]}" in out
     assert not output(fixture.origin, "ls-remote", ".", "land/stacked")
     _ = output(fixture.repo, "push", "-q", "origin", f"{earlier}:main")
     landed, landed_out = fixture.run_land(
-        "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
+        "stacked", lanes, github, Options(after=earlier)
     )
     assert landed == 0, landed_out
-    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "b.txt"
+    assert github.noted_before_pr == (False,)
+    assert output(fixture.origin, "rev-parse", "main~2") == earlier
+    assert output(fixture.origin, "log", "-2", "--format=%s", "main") == (
+        "c.txt\nb.txt"
+    )
 
 
 def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
@@ -762,46 +770,28 @@ def test_only_explicit_diagnostics_run_full_local_checks(
     dry_run: bool,
 ) -> None:
     full = tmp_path / "standards"
+    base = "a" * 40
     proof = (
-        proving(str(full), "origin/main")
+        proving(str(full), base)
         if dry_run
-        else checks_in(
-            Revision(worktree=tmp_path, base="origin/main"), dry_run=False
-        )
+        else checks_in(Revision(worktree=tmp_path, base=base), dry_run=False)
     )
+    tools = ("uv", "run", "--locked", "--project", "tools")
     focused = (
-        ("git", "diff", "--check", "origin/main", "HEAD"),
-        (
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            "tools",
-            "prereview",
-            "origin/main",
-        ),
+        ("git", "diff", "--check", base, "HEAD"),
+        (*tools, "prereview", base),
     )
-    diagnostic = (
-        (
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            "tools",
-            "ci-steps",
-            "required",
-            str(full),
-        ),
-        (
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            "tools",
-            "ci-steps",
-            "checks",
-            str(full),
-            "--isolated",
-        ),
-    )
-    assert proof.commands == ((*focused, *diagnostic) if dry_run else focused)
+    if dry_run:
+        assert proof.commands == (
+            *focused,
+            (*tools, "ci-steps", "required", str(full)),
+            (*tools, "ci-steps", "checks", str(full), "--isolated"),
+        )
+    else:
+        assert proof.commands == (
+            *focused,
+            (*tools, "copies", base),
+            (*tools, "literals", base),
+            (*tools, "game-boundary", base),
+            (*tools, "mechanisms", base),
+        )

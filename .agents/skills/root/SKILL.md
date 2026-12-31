@@ -171,7 +171,10 @@ after another, each with its own PR CI run.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools lane land NAME LANE... --title TITLE --body-file BODY`.
-List the lanes in landing order. The body gives each change's commits, its review, evidence, ratchet
+List the lanes in landing order. When two reviewed changes can land together, pass
+both lane names to one invocation. Keep each change in its own commits and check
+their combined head against the same base. Do not wait for an unfinished change
+to fill a batch. The body gives each change's commits, its review, evidence, ratchet
 deltas and its line change for the model, game and the tests apart
 (`uv run --locked --project tools volume origin/main`) and game's decisions outside the platform
 before and after (the total `uv run --locked --project tools game-boundary origin/main` prints).
@@ -186,7 +189,9 @@ Line changes are informational (MODEL §1 decision 38).
    or as a pick that changes nothing.
    It prints `volume` against the landing's base, including on a dry run.
 2. It requires a clean checkout and runs `prereview` and `git diff --check` against
-   the landing's base. It then pushes land/NAME and opens its PR.
+   the landing's base. Before publication it runs the replay job's source guards
+   (`copies`, `literals`, `game-boundary` and `mechanisms`) against that same commit.
+   A failed guard stops the push. It then pushes land/NAME and opens its PR.
    On the exact head of this same-repository PR, `checks` verifies matching source passes,
    runs missing checks and verifies the results. In parallel, `replay` runs `ci-steps required`
    for fresh guards, the indexed baseline, required witnesses, content and faults.
@@ -208,8 +213,9 @@ Line changes are informational (MODEL §1 decision 38).
 It exits 0 when landed, 1 when a step fails, 2 at a conflict, 3 when `main` moved (land again
 under a new NAME), 4 when the CI run failed or was cancelled, and 5 when it timed out.
 For a full local diagnostic only, use `lane land NAME LANE... --dry-run`. It prepares
-the landing and runs `ci-steps required` and `ci-steps checks --isolated` in addition
-to preflight. It lists planned removals, pushes nothing and cannot replace PR CI.
+the landing, checks whitespace and prereview, and runs `ci-steps required` (including
+the source guards) and `ci-steps checks --isolated`. It lists planned removals,
+pushes nothing and cannot replace PR CI.
 `--after SHA` builds on a queued predecessor. It waits for `main` to reach that SHA
 before pushing the branch and opening the PR so CI records the correct base.
 

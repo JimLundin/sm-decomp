@@ -6,7 +6,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.core.ci.steps import REQUIRED, TOOLS
+from sm_tools.core.ci.steps import GUARDS, REQUIRED, TOOLS
 
 PR_TRIES: Final = 6
 POLL_SECONDS: Final = 15
@@ -123,7 +123,8 @@ def proving(standards: str | None, base: str) -> Proof:
         FrozenList((*PREREVIEW, base)),
     ))
     if standards is None:
-        return Proof(commands=local)
+        guards = FrozenList(FrozenList((*TOOLS, name, base)) for name in GUARDS)
+        return Proof(commands=FrozenList((*local, *guards)))
     return Proof(
         commands=FrozenList((
             *local,
