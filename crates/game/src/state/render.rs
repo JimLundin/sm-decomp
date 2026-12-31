@@ -95,6 +95,16 @@ struct PublishedRows {
 }
 
 impl RoomVideo {
+    pub(crate) fn publish_room_palette(
+        &mut self,
+        current: &Palette,
+        publication: rooms::doors::PassagePublication,
+    ) {
+        if publication.should_publish() {
+            self.published_palette = Some(current.clone());
+        }
+    }
+
     pub(crate) const fn prepare_arrival_light(&mut self, light: ScreenLight) {
         self.pending_arrival_light = Some(light);
     }

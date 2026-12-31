@@ -48,7 +48,6 @@ pub(super) fn install_shaft_overlay(
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
-    /// Until the first room publication the incoming picture keeps its own colours.
     pub published_palette: Option<render::Palette>,
     pub published_light: Option<render::light::ScreenLight>,
     pub(crate) pending_arrival_light: Option<render::light::ScreenLight>,
@@ -96,10 +95,6 @@ impl RoomVideo {
 
     pub fn restore_video(&mut self, video: Box<Video>) {
         self.video = video;
-    }
-
-    pub(super) fn record_published_palette(&mut self, current: &render::Palette) {
-        self.published_palette = Some(current.clone());
     }
 
     pub(crate) const fn record_published_light(&mut self, light: render::light::ScreenLight) {

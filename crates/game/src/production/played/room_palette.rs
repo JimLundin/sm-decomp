@@ -10,9 +10,7 @@ impl super::State {
         display: super::RoomDisplay,
     ) {
         let current = &self.palette.current;
-        if timing.is_publishing() {
-            room_video.record_published_palette(current);
-        }
+        room_video.publish_room_palette(current, timing.publishes);
         display.stage(|| {
             colours::stage_palette(
                 &mut room_video.video,
