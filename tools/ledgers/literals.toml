@@ -31,7 +31,7 @@
 "impl EscapeShaft::const CENTRE_SAMPLE" = { "2" = 1 }
 
 ["crates/game/src/production/played/warning.rs"]
-"fn run" = { "4" = 1 }
+"fn visit" = { "4" = 1 }
 
 ["crates/game/src/production/played/warning_drawing.rs"]
 "const ENGLISH" = { "81" = 1, "84" = 1 }

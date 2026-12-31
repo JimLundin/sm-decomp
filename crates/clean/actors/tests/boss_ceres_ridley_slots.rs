@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-#[path = "boss_ceres_ridley_slots/admission.rs"]
 mod admission;
 mod door_fixture;
 mod ridley_content;
