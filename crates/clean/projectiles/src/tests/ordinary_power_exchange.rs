@@ -298,7 +298,10 @@ fn entering_fixture(case: &Case) -> UpdateBefore {
     let cannon = before.input.cannon;
     UpdateBefore {
         state: super::StateRecord {
-            cooldown: case.entering_cooldown.unwrap_or(before.state.cooldown),
+            cooldown: match case.entering_cooldown {
+                Some(value) => value,
+                None => before.state.cooldown,
+            },
             ..before.state
         },
         input: super::InputRecord {
@@ -620,25 +623,25 @@ impl Exchange {
     }
 }
 
-fn owner_index(name: &str) -> usize {
-    OWNERS.iter().position(|id| *id == name).unwrap()
-}
-
 #[test]
 fn pinned_ordinary_power_owner_exchange() {
     let exchange = super::read_suite().unwrap().ordinary_power_launch;
 
-    let visits = OWNERS.map(|id| run(exchange.named(id), None));
+    let visits: std::collections::BTreeMap<_, _> = OWNERS
+        .into_iter()
+        .map(|id| (id, run(exchange.named(id), None)))
+        .collect();
     let late = exchange.named(LATE);
     assert_eq!(late.entering_cooldown, Some(1));
-    let refused = &visits[owner_index(LATE)];
+    let refused = visits.get(LATE).expect("late refusal visit");
     assert_eq!(refused.state.cooldown.frames(), 1);
     let restored = Owners {
         state: refused.state.clone(),
         hud: refused.hud.clone(),
     };
-    let control = owner_index(CANCEL);
-    assert_eq!(run(exchange.named(CANCEL), Some(restored)), visits[control]);
+    let control = visits.get(CANCEL).expect("cancel control visit");
+    let retry = run(exchange.named(CANCEL), Some(restored));
+    assert_eq!(&retry, control);
 }
 
 fn check_pose_pair(standing: &Case, spin: &Case) {

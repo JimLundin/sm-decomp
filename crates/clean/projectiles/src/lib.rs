@@ -783,6 +783,37 @@ enum Release<'a> {
     Missile(&'a MissileContent, MissileSupply),
 }
 
+impl PowerAdmission {
+    fn release<R>(
+        self,
+        pending: Option<FiringDirection>,
+    ) -> Result<Release<'static>, PowerRefusal<R>> {
+        if self.selection != hud::Selection::None
+            || !self.active_beams.is_empty()
+            || self.charge != 0
+            || self.hyper == EquipmentActivity::Active
+            || self.grapple == EquipmentActivity::Active
+        {
+            return Err(PowerRefusal::UnsupportedPower);
+        }
+        match self.pose {
+            PowerPose::Standing
+            | PowerPose::Running
+            | PowerPose::StraightJump
+            | PowerPose::Crouch
+            | PowerPose::Fall
+            | PowerPose::Moonwalk
+            | PowerPose::WallStop => Ok(Release::Beam),
+            PowerPose::GroundTurn | PowerPose::JumpTurn | PowerPose::FallTurn => match pending {
+                Some(_) => Ok(Release::Beam),
+                None => Ok(Release::Suppressed),
+            },
+            PowerPose::SpinJump => Ok(Release::Suppressed),
+            PowerPose::Unsupported => Err(PowerRefusal::UnsupportedPower),
+        }
+    }
+}
+
 fn shot_clips<'content>(
     kind: ShotKind,
     beam: &'content PowerBeam,

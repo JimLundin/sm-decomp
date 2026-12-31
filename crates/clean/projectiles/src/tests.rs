@@ -4152,7 +4152,7 @@ fn ordinary_power() -> crate::PowerAdmission {
 
 #[test]
 fn ordinary_power_shooting_poses() {
-    use crate::PowerPose::*;
+    use crate::PowerPose::{Crouch, Fall, Moonwalk, Running, Standing, StraightJump, WallStop};
     for pose in [
         Standing,
         Running,
@@ -4169,7 +4169,7 @@ fn ordinary_power_shooting_poses() {
 
 #[test]
 fn ordinary_power_turns_require_pending_aim() {
-    use crate::PowerPose::*;
+    use crate::PowerPose::{FallTurn, GroundTurn, JumpTurn, SpinJump};
     for pose in [GroundTurn, JumpTurn, FallTurn] {
         check_pose(pose, None, ShootButton::Up);
         check_pose(pose, Some(FiringDirection::Right), ShootButton::Held);
