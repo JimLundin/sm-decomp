@@ -211,11 +211,9 @@ impl ControlsVisit {
 
     fn routes(&self) -> Vec<JumpRoute> {
         match (&self.phase, self.work_start, self.reported_draw) {
-            (ControlsPhase::Brightening, Some(work), None) => {
-                Some(Vec::from(
-                    [RoomDraw::Held, RoomDraw::Drawn].map(|draw| JumpRoute { work, draw }),
-                ))
-            }
+            (ControlsPhase::Brightening, Some(work), None) => Some(Vec::from(
+                [RoomDraw::Held, RoomDraw::Drawn].map(|draw| JumpRoute { work, draw }),
+            )),
             (ControlsPhase::Quieting | ControlsPhase::Darkening, None, Some(draw)) => {
                 Some(Vec::from([JumpRoute {
                     work: WorkStart::Continues,
