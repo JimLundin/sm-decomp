@@ -59,36 +59,53 @@ fn last_draw_pad(wram: &[u8]) -> Result<player::controls::ControllerSample, Outc
     .pad())
 }
 
-pub(crate) fn physical_controls(
+pub(crate) fn with_physical_controls(
+    inputs: &game::production::played::Inputs,
     wram: &[u8],
     controller: super::platform::Controller,
-) -> Result<game::production::played::frame::PhysicalControls, Outcome> {
-    use types::save_files::{Binding, Control, OpaqueValue, default_controls};
-    let mut bindings = default_controls();
-    for (control, offset) in [
-        (Control::Shoot, 0x09b2),
-        (Control::Jump, 0x09b4),
-        (Control::Run, 0x09b6),
-        (Control::ItemCancel, 0x09b8),
-        (Control::ItemSelect, 0x09ba),
-        (Control::AimDown, 0x09bc),
-        (Control::AimUp, 0x09be),
-    ] {
-        let word = super::word(
-            wram,
-            WramWord {
-                name: "Samus control binding",
-                offset,
-            },
-        )?;
-        bindings[control] = game::exact::pad::bits()
-            .find_map(|(button, bit)| (bit == word).then_some(Binding::Button(button)))
-            .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(word)));
-    }
-    Ok(game::production::played::frame::PhysicalControls {
-        sample: controller.pad(),
-        bindings,
+    cut: Option<u64>,
+) -> Result<game::production::played::Inputs, Outcome> {
+    use game::production::played::{Inputs, frame::PhysicalControls};
+    let bindings = enum_map::EnumMap::try_from_fn(|control| draw_binding(wram, control))?;
+    let sample = controller.pad();
+    let actions = sample
+        .movement_actions(&bindings)
+        .map_err(|_| crate::replay::data_failure(cut, "scoped movement binding"))?;
+    Ok(Inputs {
+        held: actions.held,
+        pressed: actions.pressed,
+        physical: Some(PhysicalControls { sample, bindings }),
+        ..inputs.clone()
     })
+}
+
+fn draw_binding(
+    wram: &[u8],
+    control: types::save_files::Control,
+) -> Result<types::save_files::Binding, Outcome> {
+    use types::save_files::{Binding, Control, OpaqueValue};
+    let offset = match control {
+        Control::Shoot => 0x09b2,
+        Control::Jump => 0x09b4,
+        Control::Run => 0x09b6,
+        Control::ItemCancel => 0x09b8,
+        Control::ItemSelect => 0x09ba,
+        Control::AimDown => 0x09bc,
+        Control::AimUp => 0x09be,
+    };
+    let word = super::word(
+        wram,
+        WramWord {
+            name: "Samus control binding",
+            offset,
+        },
+    )?;
+    Ok(
+        match game::exact::pad::bits().find(|&(_, bit)| bit == word) {
+            Some((button, _)) => Binding::Button(button),
+            None => Binding::Unrecognized(OpaqueValue::Word(word)),
+        },
+    )
 }
 
 fn draw_pad_observations(

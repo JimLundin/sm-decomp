@@ -1897,19 +1897,16 @@ impl Run<'_> {
             .room
             .as_ref()
             .ok_or_else(|| data_failure(Some(turn.cut), "expected a scoped room"))?;
-        let initial_state = held.inputs.for_turn(appearance, camera);
-        let physical = samus::physical_controls(&previous.wram, controller)?;
-        let actions = physical
-            .sample
-            .movement_actions(&physical.bindings)
-            .map_err(|_| data_failure(Some(turn.cut), "scoped movement binding"))?;
-        let mut inputs = game::production::played::Inputs {
-            held: actions.held,
-            pressed: actions.pressed,
-            physical: Some(physical),
+        let initial_state = game::production::played::Inputs {
             parity: parity(self.view()?.clock.finished_frames),
-            ..initial_state
+            ..held.inputs.for_turn(appearance, camera)
         };
+        let mut inputs = samus::with_physical_controls(
+            &initial_state,
+            &previous.wram,
+            controller,
+            Some(turn.cut),
+        )?;
         if previous_activities.contains(activity) {
             inputs.activities.insert(activity);
         } else {

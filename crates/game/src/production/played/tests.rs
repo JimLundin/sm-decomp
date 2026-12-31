@@ -284,32 +284,13 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
 }
 
 fn physical_inputs(held: types::Buttons, pressed: types::Buttons) -> Inputs {
-    use types::ControllerButton as Pad;
-    use types::button;
-    let physical = |actions: types::Buttons| {
-        types::Set::from_fn(|key| {
-            [
-                (Pad::A, button::JUMP),
-                (Pad::B, button::RUN),
-                (Pad::X, button::SHOOT),
-                (Pad::L, button::AIM_DOWN),
-                (Pad::R, button::AIM_UP),
-                (Pad::Left, button::LEFT),
-                (Pad::Right, button::RIGHT),
-                (Pad::Up, button::UP),
-                (Pad::Down, button::DOWN),
-            ]
-            .into_iter()
-            .any(|(physical, action)| key == physical && actions.has_any(action))
-        })
-    };
     Inputs {
         held,
         pressed,
         physical: Some(frame::PhysicalControls {
             sample: player::controls::ControllerSample {
-                held: physical(held),
-                pressed: physical(pressed),
+                held: fixture_buttons(held),
+                pressed: fixture_buttons(pressed),
             },
             bindings: types::save_files::default_controls(),
         }),
@@ -325,6 +306,27 @@ fn physical_inputs(held: types::Buttons, pressed: types::Buttons) -> Inputs {
             lead_set: None,
         },
     }
+}
+
+fn fixture_buttons(actions: types::Buttons) -> Set<types::ControllerButton> {
+    use types::{ControllerButton, button};
+    Set::from_fn(|key| {
+        let action = match key {
+            ControllerButton::A => button::JUMP,
+            ControllerButton::B => button::RUN,
+            ControllerButton::X => button::SHOOT,
+            ControllerButton::L => button::AIM_DOWN,
+            ControllerButton::R => button::AIM_UP,
+            ControllerButton::Left => button::LEFT,
+            ControllerButton::Right => button::RIGHT,
+            ControllerButton::Up => button::UP,
+            ControllerButton::Down => button::DOWN,
+            ControllerButton::Y | ControllerButton::Start | ControllerButton::Select => {
+                types::Buttons::default()
+            }
+        };
+        actions.has_any(action)
+    })
 }
 
 pub(super) fn hud_frame() -> HudFrame {
@@ -2209,7 +2211,7 @@ fn restore_physical_draw(
     let snapshot = RoomAdmission::into_room(game.clone()).unwrap();
     let room_save = entry.save(&snapshot).unwrap();
     let game_save = game.save().unwrap();
-    assert!(game_save == room_save);
+    assert!(game_save.eq(&room_save), "checkpoint writers differ");
     let room = entry.restore(&game_save).unwrap();
     let restored = game.restore_from(&room_save).unwrap();
     let production = RoomAdmission::into_room(restored.clone()).unwrap();
@@ -2232,64 +2234,141 @@ fn restore_physical_draw(
             },
         );
     }
-    assert!(restored == *game && room == snapshot);
+    assert!(restored.eq(game), "production restore differs");
+    assert!(room.eq(&snapshot), "room restore differs");
     restored
 }
 
 #[test]
 fn physical_history_survives_held_publication_restore_and_release() {
-    use player::movement::JumpButton;
     use rooms::doors::{FadeTime, Phase};
-    use types::ControllerButton::{A, Start};
     let entry = RoomAdmission::new(content(), rules()).unwrap();
     let start = with_doors(
         state(Vec::new()),
         doors_at(Phase::Brightening(FadeTime(14))),
     );
     let seed = quiet_snapshot(&start, &RoomVideo::default(), &Progress::default());
-    let mut input = physical_inputs(types::button::JUMP, types::button::JUMP);
+    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        check_physical_passage(&entry, &seed, display);
+    }
+}
+
+struct DrawCheck<'a> {
+    timing: Passing,
+    input: &'a Inputs,
+    sample: player::controls::ControllerSample,
+    jump: player::movement::JumpButton,
+}
+
+fn check_physical_passage(entry: &RoomAdmission, seed: &RoomSnapshot, display: RoomDisplay) {
+    use types::ControllerButton::Start;
+    let mut input = inputs(types::button::JUMP);
     let physical = input.physical.as_mut().unwrap();
     physical.sample.held.insert(Start);
-    let first = physical.sample;
-    let next = physical_inputs(types::button::RIGHT, types::button::RIGHT);
+    let next = inputs(types::button::RIGHT);
+    let mut game = entry.admit(seed.clone()).unwrap();
+    let mut direct = game.clone();
+    let passage = PassageCheck {
+        entry,
+        seed,
+        display,
+    };
+    passage.refuse(&mut game, &input);
+    for visit in passage_visits(&input, &next) {
+        game = passage.draw(game, &mut direct, visit);
+    }
+}
+
+fn passage_visits<'a>(input: &'a Inputs, next: &'a Inputs) -> [DrawCheck<'a>; 3] {
+    use player::movement::JumpButton;
+    let first = input.physical.unwrap().sample;
     let second = next.physical.unwrap().sample;
-    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
-        let mut game = entry.admit(seed.clone()).unwrap();
-        let mut direct = game.clone();
+    [
+        DrawCheck {
+            timing: held_passage(),
+            input,
+            sample: first,
+            jump: JumpButton::Held,
+        },
+        DrawCheck {
+            timing: completing_passage(),
+            input: next,
+            sample: first,
+            jump: JumpButton::Held,
+        },
+        DrawCheck {
+            timing: passing(),
+            input: next,
+            sample: second,
+            jump: JumpButton::Up,
+        },
+    ]
+}
+
+struct PassageCheck<'a> {
+    entry: &'a RoomAdmission,
+    seed: &'a RoomSnapshot,
+    display: RoomDisplay,
+}
+
+impl PassageCheck<'_> {
+    fn draw(
+        &self,
+        mut game: Production,
+        direct: &mut Production,
+        DrawCheck {
+            timing,
+            input,
+            sample,
+            jump,
+        }: DrawCheck<'_>,
+    ) -> Production {
+        let expected_output = physical_cut(direct, input, &timing, self.display).unwrap();
+        let output = physical_cut(&mut game, input, &timing, self.display).unwrap();
+        assert!(output.eq(&expected_output), "retry output differs");
+        assert!(game.eq(direct), "retry production differs");
+        let room = RoomAdmission::into_room(game.clone()).unwrap();
+        if !timing.timing.is_publishing() {
+            assert_eq!(
+                room.video.video.published, self.seed.video.video.published,
+                "held visit changed the published registers"
+            );
+        }
+        let restored = restore_physical_draw(&game, self.entry, sample);
+        let samus = RoomAdmission::into_room(restored.clone())
+            .unwrap()
+            .room
+            .samus;
+        assert_eq!(samus.last_draw_jump, jump);
+        assert_eq!(samus.movement.jump_held.frames.0, 0);
+        restored
+    }
+
+    fn refuse(&self, game: &mut Production, input: &Inputs) {
         let original = game.save().unwrap();
-        let shown_before = seed.video.video.published.clone();
         let held = held_passage();
-        let mut late = held.clone();
-        late.admitted.enemy_tiles = passage::EnemyTileTransfer::Published;
+        let late = Passing {
+            admitted: passage::Admitted {
+                enemy_tiles: passage::EnemyTileTransfer::Published,
+                ..held.admitted
+            },
+            ..held
+        };
         for _ in 0..2 {
             assert_eq!(
-                physical_cut(&mut game, &input, &late, display).err(),
+                physical_cut(game, input, &late, self.display).err(),
                 Some(ProductionFault::Unsupported(Unsupported::Played(
                     Fault::DoorEnemyGraphics
                 ))),
             );
-            assert!(game.save().unwrap() == original);
-            let _ = restore_physical_draw(&game, &entry, start.samus.drawn_controls.sample);
-        }
-        for (timing, entering, expected, jump) in [
-            (held, &input, first, JumpButton::Held),
-            (completing_passage(), &next, first, JumpButton::Held),
-            (passing(), &next, second, JumpButton::Up),
-        ] {
-            let expected_output = physical_cut(&mut direct, entering, &timing, display).unwrap();
-            let output = physical_cut(&mut game, entering, &timing, display).unwrap();
-            assert!(output == expected_output && game == direct);
-            if !timing.timing.is_publishing() {
-                let room = RoomAdmission::into_room(game.clone()).unwrap();
-                assert_eq!(room.video.video.published, shown_before);
-            }
-            game = restore_physical_draw(&game, &entry, expected);
-            let samus = RoomAdmission::into_room(game.clone()).unwrap().room.samus;
-            assert_eq!(samus.last_draw_jump, jump);
-            assert_eq!(samus.movement.jump_held.frames.0, 0);
+            assert!(
+                game.save().unwrap().eq(&original),
+                "refusal changed the checkpoint"
+            );
+            let _ =
+                restore_physical_draw(game, self.entry, self.seed.room.samus.drawn_controls.sample);
         }
     }
-    assert!(first.pressed.contains(A) && !second.pressed.contains(A));
 }
 
 #[test]
@@ -2302,34 +2381,64 @@ fn physical_history_refuses_missing_invalid_and_inconsistent_inputs_without_publ
         &Progress::default(),
     );
     let mut game = entry.admit(seed).unwrap();
-    let before = game.save().unwrap();
     let valid = inputs(types::button::JUMP);
-    let mut invalid = valid.clone();
-    invalid.physical.as_mut().unwrap().bindings[Control::Shoot] =
-        Binding::Unrecognized(OpaqueValue::Word(3));
-    for (input, expected) in [
-        (
-            Inputs {
+    let invalid = Inputs {
+        physical: Some(frame::PhysicalControls {
+            bindings: enum_map::EnumMap::from_fn(|control| {
+                if control == Control::Shoot {
+                    Binding::Unrecognized(OpaqueValue::Word(3))
+                } else {
+                    valid.physical.unwrap().bindings[control]
+                }
+            }),
+            ..valid.physical.unwrap()
+        }),
+        ..valid.clone()
+    };
+    refuse_inputs(&mut game, &valid, invalid);
+    let _ = physical_cut(&mut game, &valid, &passing(), RoomDisplay::Encode).unwrap();
+    let _ = restore_physical_draw(&game, &entry, valid.physical.unwrap().sample);
+}
+
+struct InputRefusal {
+    input: Inputs,
+    fault: Fault,
+}
+
+fn refuse_inputs(game: &mut Production, valid: &Inputs, invalid: Inputs) {
+    use types::save_files::Control;
+    let before = game.save().unwrap();
+    for refusal in [
+        InputRefusal {
+            input: Inputs {
                 physical: None,
                 ..valid.clone()
             },
-            Fault::MissingPhysicalControls,
-        ),
-        (invalid, Fault::ControlBinding(Control::Shoot)),
-        (
-            Inputs {
+            fault: Fault::MissingPhysicalControls,
+        },
+        InputRefusal {
+            input: invalid,
+            fault: Fault::ControlBinding(Control::Shoot),
+        },
+        InputRefusal {
+            input: Inputs {
                 pressed: types::Buttons::default(),
                 ..valid.clone()
             },
-            Fault::ControlActions,
-        ),
+            fault: Fault::ControlActions,
+        },
     ] {
+        let InputRefusal {
+            input,
+            fault: expected,
+        } = refusal;
         assert_eq!(
-            physical_cut(&mut game, &input, &passing(), RoomDisplay::Encode).err(),
+            physical_cut(game, &input, &passing(), RoomDisplay::Encode).err(),
             Some(ProductionFault::Unsupported(Unsupported::Played(expected))),
         );
-        assert!(game.save().unwrap() == before);
+        assert!(
+            game.save().unwrap().eq(&before),
+            "refusal changed the checkpoint"
+        );
     }
-    let _ = physical_cut(&mut game, &valid, &passing(), RoomDisplay::Encode).unwrap();
-    let _ = restore_physical_draw(&game, &entry, valid.physical.unwrap().sample);
 }

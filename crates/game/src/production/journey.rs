@@ -346,8 +346,8 @@ impl played::Inputs {
         movement: player::movement::Samus,
         report: &player::PlayerReport,
     ) -> Result<(), played::Fault> {
-        if let Some(physical) = &self.physical {
-            state
+        match &self.physical {
+            Some(physical) => state
                 .played_controls(
                     movement,
                     report,
@@ -356,12 +356,12 @@ impl played::Inputs {
                         bindings: &physical.bindings,
                     },
                 )
-                .map_err(played::Fault::ControlBinding)
-        } else if report.outcome.is_some() {
-            Err(played::Fault::MissingPhysicalControls)
-        } else {
-            state.played(movement, report, state.last_draw_jump);
-            Ok(())
+                .map_err(played::Fault::ControlBinding),
+            None if report.outcome.is_some() => Err(played::Fault::MissingPhysicalControls),
+            None => {
+                state.played(movement, report, state.last_draw_jump);
+                Ok(())
+            }
         }
     }
 
@@ -370,14 +370,14 @@ impl played::Inputs {
         state: &mut player::State,
         visit: play::JumpHistoryVisit,
     ) -> Result<(), played::Fault> {
-        if let Some(physical) = &self.physical {
-            visit
+        match &self.physical {
+            Some(physical) => visit
                 .draw_controls(state, physical.sample, &physical.bindings)
-                .map_err(played::Fault::ControlBinding)
-        } else if visit == play::JumpHistoryVisit::Offered {
-            Err(played::Fault::MissingPhysicalControls)
-        } else {
-            Ok(())
+                .map_err(played::Fault::ControlBinding),
+            None => match visit {
+                play::JumpHistoryVisit::Offered => Err(played::Fault::MissingPhysicalControls),
+                play::JumpHistoryVisit::Held => Ok(()),
+            },
         }
     }
 }
