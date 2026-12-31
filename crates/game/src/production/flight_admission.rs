@@ -3,6 +3,7 @@ use super::{
     AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
     Unsupported, systems,
 };
+use crate::exact::encode::display;
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use flow::modes::{OpeningCutFailure, OpeningMusicState};
@@ -282,13 +283,12 @@ impl CheckpointContent {
         &self,
         world: &mut crate::State<OpeningMusicState>,
     ) -> Result<(), AdmissionFault> {
-        world
+        let video = world
             .video
             .as_mut()
             .and_then(crate::VideoState::platform_mut)
-            .ok_or(AdmissionFault::WrongScope)?
-            .batch
-            .begin_sprite_table(self.flight.sprite_budget);
+            .ok_or(AdmissionFault::WrongScope)?;
+        display::begin_ceres_flight(video, self.flight.sprite_budget);
         Ok(())
     }
 
@@ -439,7 +439,7 @@ impl Production {
             ..super::Rules::default()
         };
         let mut video = Box::<Video>::default();
-        video.batch.begin_sprite_table(flight.rules().sprites);
+        display::begin_ceres_flight(&mut video, flight.rules().sprites);
         Self::admit_scene_state(
             crate::State {
                 mode: Some(crate::ModeState::CeresFlight(Box::new(owners))),

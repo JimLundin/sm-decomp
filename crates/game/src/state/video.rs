@@ -275,7 +275,7 @@ impl Registers {
 
     pub(crate) const fn gameplay_tile_layout(self, object_size: u8) -> Self {
         Self {
-            objects: ObjectSelect(3 | object_size.wrapping_shl(OBJECT_SIZE_AT)),
+            objects: ObjectSelect::standard(object_size),
             tilemaps: [
                 TilemapBase(0x51),
                 TilemapBase(0x49),
@@ -294,6 +294,12 @@ const TILE_BASE_REGISTERS: usize = BACKGROUNDS / 2;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ObjectSelect(pub u8);
+
+impl ObjectSelect {
+    pub(crate) const fn standard(size: u8) -> Self {
+        Self(3 | size.wrapping_shl(OBJECT_SIZE_AT))
+    }
+}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BgMode(pub u8);

@@ -230,6 +230,24 @@ fn restored_production(
     crate::production::Production::restore(saved, content, production_rules).unwrap()
 }
 
+#[test]
+fn ceres_flight_keeps_its_sprite_layout_across_a_lagged_start_and_restore() {
+    use crate::production::flight_admission;
+    use crate::state::video::ObjectSelect;
+
+    let rules = flight_admission::Rules::REFERENCE;
+    let mut live = admit(scene(), rules);
+    let held = live.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    assert_eq!(held.scene, None);
+    let mut restored = restored_production(&live.save().unwrap(), scene(), rules);
+    let video = restored.video().unwrap();
+    assert_eq!(video.batch.registers.objects, ObjectSelect(3));
+    assert_eq!(video.committed.objects, ObjectSelect(3));
+    assert_eq!(video.published.objects, ObjectSelect(3));
+    let _ = restored.advance_flight(finished()).unwrap();
+    assert_eq!(restored.video().unwrap().committed.objects, ObjectSelect(3));
+}
+
 fn refuses_changed_inputs(
     saved: &crate::production::SavedProduction,
     art: &Scene,

@@ -3,18 +3,25 @@ use crate::replay::played;
 use crate::replay::played::room_video::picture::controls::{ObjectPixel, object_ink};
 use crate::replay::result::Outcome;
 use crate::replay::sprites::{SpritePicture, oam_bytes};
-use game::production::flight_admission;
+use game::production::played::front_end::OpeningRules;
+use game::production::{Production, flight_admission};
 use game::state::video::{Registers, Video};
 use oracle_record::{FrameRecord, PpuRegisters};
 use std::collections::BTreeMap;
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
+const OBJECT_CUTS: [u64; 3] = [32, 116, 117];
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn played_flight_compares_the_picture_on_its_publication_cut() {
+    check_after_intro().unwrap();
+    check_standalone();
+}
+
+fn check_standalone() {
     let sources = played::tests::sources();
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-fly-to-ceres").unwrap();
@@ -52,23 +59,45 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
     }
 }
 
+fn check_after_intro() -> Result<(), Outcome> {
+    const POWER: &str = "any-power-on";
+    let fixture = played::tests::RoomFixture::load()?;
+    let sources = played::tests::sources();
+    let lock = played::read_lock(&sources)?;
+    let mut movie = played::open_rows(&sources, &lock, POWER)?;
+    let mut flight = played::open_rows(&sources, &lock, "any-fly-to-ceres")?;
+    let opening = movie.record(0)?.video_frame;
+    let start = u64::from(flight.record(0)?.video_frame.strict_sub(opening));
+    for local in OBJECT_CUTS {
+        let cut = start.strict_add(local);
+        let _ = movie.samples.entry(cut).or_insert(None);
+    }
+    let end = start.strict_add(*OBJECT_CUTS.last().unwrap());
+    let result = played::power_on::play(&mut movie, &sources.rom, POWER, 0..=end)?;
+    assert_eq!(result.stop, played::Stop::End);
+    assert_eq!(result.held, end);
+    let fresh = Production::start(&fixture.content.assets, OpeningRules::REFERENCE).unwrap();
+    for local in OBJECT_CUTS {
+        let saved = &movie.handoff(start.strict_add(local)).saved;
+        let restored = fresh.restore_from(saved).unwrap();
+        check_object_pixels(&flight.record(local)?, restored.video().unwrap(), local);
+    }
+    Ok(())
+}
+
 fn advance_picture(run: &mut Run, input: flight_admission::Cut, observed: ReceivingCut<'_>) {
     check_picture(run, input, observed);
     let cut = observed.cut;
     let _ = run.step(input, observed, Some(cut.strict_sub(1))).unwrap();
-    if matches!(cut, 116 | 117) {
-        check_crowded_pixels(observed.current, run.video().unwrap(), cut);
+    if OBJECT_CUTS.contains(&cut) {
+        check_object_pixels(observed.current, run.video().unwrap(), cut);
     }
 }
 
-fn check_crowded_pixels(record: &FrameRecord, video: &Video, cut: u64) {
+fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
     let expected = object_pixels(record, &record.oam, &native);
-    let display = Registers {
-        objects: native.objects,
-        ..video.committed
-    };
-    let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &display);
+    let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &video.committed);
     assert_ne!(expected.len(), 0, "Flight object layer at cut {cut}");
     let first = expected
         .keys()
