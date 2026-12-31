@@ -349,7 +349,7 @@ fn a_second_room_description_agrees_on_cells_exit_and_first_turn() {
     let mut first = start(room(1));
     let mut second = start(by_rows);
     assert_eq!(first.game().content(), second.game().content());
-    assert_eq!(first.save(), second.save());
+    assert_eq!(first.save().unwrap(), second.save().unwrap());
     let world = &first.game().content().authored.room().unwrap().world;
     let gate = world.cells().get(types::Pair { x: 15, y: 7 }).unwrap();
     assert_eq!(gate.kind, CellKind::Door);
@@ -366,4 +366,51 @@ fn a_second_room_description_agrees_on_cells_exit_and_first_turn() {
     );
     assert_eq!(advance(&mut first), advance(&mut second));
     assert_eq!(first.picture(), second.picture());
+}
+
+#[test]
+fn the_last_room_row_has_to_fit_the_movement_grid() {
+    let narrow = |height| Room {
+        width: 1,
+        cells: std::iter::repeat_n(Cell::Air, height).collect(),
+        doors: Vec::new(),
+        ..room(1)
+    };
+    let _ = Content::from_authored(narrow(256)).unwrap();
+    for height in [257, 4096, 4097] {
+        assert_eq!(
+            Content::from_authored(narrow(height)).err(),
+            Some(Fault::Asset(authored::Fault::Geometry)),
+            "height {height}"
+        );
+    }
+}
+
+#[test]
+fn movement_meets_an_open_door_as_air_and_a_sealed_one_as_solid() {
+    use types::{Block, GridCell, World};
+    let at = GridCell::new(15, 7).unwrap();
+    let open = start(room(1));
+    let passage = &open.game().content().authored.room().unwrap().world;
+    assert_eq!(passage.room().inside_sample(at).unwrap().block, Block::Air);
+    assert_eq!(
+        passage.room().door_contacts(&[at.into()]).unwrap(),
+        [tilemap::DoorContact::Passage {
+            place: DoorPlace(3),
+            exit: types::DoorwayId(8),
+        }]
+    );
+    let closed = start(Room {
+        doors: Vec::from([tilemap::DoorExit {
+            key: DoorPlace(3),
+            exit: tilemap::DoorLeads::Nowhere,
+        }]),
+        ..room(1)
+    });
+    let sealed = &closed.game().content().authored.room().unwrap().world;
+    assert_eq!(sealed.room().inside_sample(at).unwrap().block, Block::Solid);
+    assert_eq!(
+        sealed.room().door_contacts(&[at.into()]).unwrap(),
+        [tilemap::DoorContact::NoPassage(DoorPlace(3))]
+    );
 }
