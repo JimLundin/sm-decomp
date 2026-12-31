@@ -5,9 +5,10 @@ use super::{
     Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
 };
 use crate::replay::{appearance, camera, compared, played};
+use core::num::Wrapping;
 use game::production::blackout::StandingFrame;
-use game::state::video::Mode7;
 use types::Parts;
+use types::ceres_shaft::ShaftView;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -52,19 +53,18 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
 }
 
-fn locked_view(wram: &[u8]) -> Result<Mode7, Outcome> {
-    Ok(Mode7 {
-        centre: [
-            word(wram, 0x80)?.cast_signed(),
-            word(wram, 0x82)?.cast_signed(),
-        ],
+fn locked_view(wram: &[u8]) -> Result<ShaftView, Outcome> {
+    Ok(ShaftView {
+        pivot: types::Pair {
+            x: Wrapping(word(wram, 0x80)?),
+            y: Wrapping(word(wram, 0x82)?),
+        },
         matrix: [
             word(wram, 0x78)?.cast_signed(),
             word(wram, 0x7a)?.cast_signed(),
             0,
             0,
         ],
-        ..Mode7::default()
     })
 }
 

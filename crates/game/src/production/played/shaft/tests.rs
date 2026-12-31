@@ -591,3 +591,33 @@ fn admission_refuses_a_shaft_with_no_beacon_tile_assignment() {
     let saved = admission.save(&snapshot).unwrap();
     assert_eq!(admission.restore(&saved).err(), Some(refused()));
 }
+
+#[test]
+fn locked_projection_uses_a_signed_pivot_and_rounds_each_product_down() {
+    use crate::production::blackout::StandingFrame;
+    use player::appearance::{ArtDisplacement, ScreenPoint};
+    use types::ceres_shaft::ShaftView;
+
+    let mut samus = state(Vec::new()).samus;
+    samus.movement.place_at(Pair {
+        x: types::fixed(Wrapping(3), u16::MAX),
+        y: types::fixed(Wrapping(4), u16::MAX),
+    });
+    let camera = Pair {
+        x: types::px(Wrapping(1)),
+        y: types::px(Wrapping(2)),
+    };
+    let view = ShaftView {
+        pivot: Pair {
+            x: Wrapping((-2_i16).cast_unsigned()),
+            y: Wrapping((-3_i16).cast_unsigned()),
+        },
+        matrix: [129, 47, -47, 129],
+    };
+    let frame = StandingFrame::from_locked(&samus, camera, view);
+    assert_eq!(frame.projection.pivot, Pair { x: -2, y: -3 });
+    assert_eq!(
+        frame.projection.origin(ArtDisplacement(3)),
+        ScreenPoint(Pair { x: -3, y: 3 })
+    );
+}

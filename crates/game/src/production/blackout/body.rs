@@ -6,7 +6,7 @@ use player::appearance::{
 use player::pose::Pose;
 use types::{Pair, Parts, Position};
 
-use crate::state::video::{Mode7, NmiBatch};
+use crate::state::video::NmiBatch;
 use data::assets::samus::body::Standing;
 
 use super::Fault;
@@ -20,17 +20,24 @@ pub struct StandingFrame {
 
 impl StandingFrame {
     #[must_use]
-    pub fn from_locked(samus: &player::State, camera: Position, view: Mode7) -> Self {
+    pub fn from_locked(
+        samus: &player::State,
+        camera: Position,
+        view: types::ceres_shaft::ShaftView,
+    ) -> Self {
         let [diagonal, cross, ..] = view.matrix;
-        let [pivot_x, pivot_y] = view.centre;
+        let Pair {
+            x: Wrapping(pivot_x),
+            y: Wrapping(pivot_y),
+        } = view.pivot;
         Self {
             pose: samus.movement.pose,
             step: samus.appearance.animation.progress.step(),
             projection: ElevatorProjection {
                 centre: whole_pixels(samus.movement.position),
                 pivot: Pair {
-                    x: i32::from(pivot_x),
-                    y: i32::from(pivot_y),
+                    x: i32::from(pivot_x.cast_signed()),
+                    y: i32::from(pivot_y.cast_signed()),
                 },
                 camera_origin: whole_pixels(camera),
                 carried_view: ShaftView { diagonal, cross },

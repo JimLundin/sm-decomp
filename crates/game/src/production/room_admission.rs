@@ -569,7 +569,7 @@ fn played_world(
 }
 
 struct HeldRoom {
-    view: crate::state::video::Mode7,
+    view: types::ceres_shaft::ShaftView,
     room_id: rooms::loader::RoomId,
     equipped: ::save_files::Gear,
 }
@@ -582,7 +582,7 @@ impl HeldRoom {
     ) -> Self {
         let selected = cartridge.and_then(front_end::Cartridge::started);
         Self {
-            view: room.passage.room.entry.view.transform(),
+            view: room.passage.room.entry.view.room.transform,
             room_id: room.passage.room.id,
             equipped: equipment_at_start(progress, selected),
         }

@@ -268,7 +268,11 @@ impl State {
     }
 
     fn standing_frame(&self, view: Position) -> StandingFrame {
-        StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())
+        StandingFrame::from_locked(
+            &self.samus,
+            view,
+            self.passage.room.entry.view.room.transform,
+        )
     }
 
     fn shaft_body_draws(
