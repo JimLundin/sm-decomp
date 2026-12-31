@@ -156,6 +156,71 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
     Ok(())
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn rotating_shaft_samples_published_ink() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, previous) = fixture.start(HALL, 0)?;
+    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
+    // The Hall row joins DF45 at absolute cut 279. Its first rotation change is
+    // local cut 96. Continue through the last pre-dispatch picture.
+    const FIRST_ROTATION: u64 = 279 + 96;
+    const LAST_PICTURE: u64 = 279 + 239;
+    for cut in 1..=LAST_PICTURE {
+        let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
+        if cut >= FIRST_ROTATION {
+            let _ = turn.advance_checked(&mut run)?;
+            check_rotating_ink(&turn, &run.view()?.video.video)?;
+        } else {
+            let _ = turn.fields(&mut run)?;
+        }
+        cursor.finish(turn.current);
+    }
+    Ok(())
+}
+
+fn check_rotating_ink(turn: &Turn, video: &Video) -> Result<(), Outcome> {
+    let record = &turn.current;
+    let native = crate::ppu::registers(&record.ppu);
+    assert_eq!(record.ppu.m7sel & 0x83, 0, "cut {}", turn.cut);
+    assert_eq!(video.committed.mode7.select.0 & 0x83, 0, "cut {}", turn.cut);
+    let mut displayed = video.committed.clone();
+    // Use the recorded offset to isolate the transform and fetched art from
+    // the separate affine scroll discrepancy.
+    let [native_scroll, ..] = native.scroll;
+    let [actual_scroll, ..] = &mut displayed.scroll;
+    *actual_scroll = native_scroll;
+    let colours = video.memory.cgram.map(|word| word.0);
+    let expected = super::Art::new(&record.vram, &record.cgram);
+    let actual = super::Art::new(video.memory.vram.as_slice(), &colours);
+    for line in SHAFT_HUD_LINES.strict_add(1)..=super::HEIGHT {
+        check_rotating_line([&native, &displayed], [&expected, &actual], line, turn.cut)?;
+    }
+    Ok(())
+}
+
+fn check_rotating_line(
+    [expected_view, actual_view]: [&Registers; 2],
+    [expected_art, actual_art]: [&super::Art; 2],
+    line: usize,
+    cut: u64,
+) -> Result<(), Outcome> {
+    use crate::replay::played::cinematic::art::PlaneRow;
+    let expected = PlaneRow::new(expected_view, line)?;
+    let actual = PlaneRow::new(actual_view, line)?;
+    for column in 0..=u8::MAX {
+        let native = super::texel(expected_art, expected.repeating_point(column))?;
+        let produced = super::texel(actual_art, actual.repeating_point(column))?;
+        if native != produced {
+            return Err(Outcome::Difference {
+                cut,
+                field: format!("room-video.shaft-rotating-ink ({column}, {line})"),
+            });
+        }
+    }
+    Ok(())
+}
+
 fn with_texel_changed(video: &Video, exposed: usize) -> Video {
     let [_, index] = video
         .memory

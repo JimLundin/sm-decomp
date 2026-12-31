@@ -187,6 +187,17 @@ impl PlaneRow {
         })
     }
 
+    #[cfg(test)]
+    pub(in crate::replay::played) fn repeating_point(&self, column: u8) -> [usize; 2] {
+        let [x, y] = self.origin;
+        let [a, c] = self.step;
+        let wrap = |start: i32, step: i32| {
+            let at = start.strict_add(i32::from(column).strict_mul(step)) >> 8;
+            usize::try_from(at.rem_euclid(1024)).expect("wrapped affine point")
+        };
+        [wrap(x, a), wrap(y, c)]
+    }
+
     pub(in crate::replay::played) fn point(&self, column: usize) -> Option<[usize; 2]> {
         let offset = i32::try_from(column).ok()?;
         let coordinate = |start: i32, step: i32| {

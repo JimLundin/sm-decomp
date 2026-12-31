@@ -1,8 +1,11 @@
 use crate::replay::departure::ReceivingCut;
 use crate::replay::played;
 use crate::replay::result::Outcome;
+use crate::replay::sprites::{SpritePicture, oam_bytes};
 use game::production::flight_admission;
+use game::state::video::{Registers, Video};
 use oracle_record::{FrameRecord, PpuRegisters};
+use std::collections::BTreeMap;
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
@@ -45,8 +48,51 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
         };
         check_picture(&run, input, observed);
         let _ = run.step(input, observed, Some(cut - 1)).unwrap();
+        if matches!(cut, 116 | 117) {
+            check_crowded_object_pixels(&current, run.video().unwrap(), cut);
+        }
         cursor.finish(current);
     }
+}
+
+fn check_crowded_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
+    let native = crate::ppu::registers(&record.ppu);
+    // Borrow the recorded object bank and art to compare placement and overlap
+    // separately from Flight's object bank, tile and palette publication.
+    let expected = object_pixels(record, &record.oam, &native);
+    let display = Registers {
+        objects: native.objects,
+        ..video.committed.clone()
+    };
+    let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &display);
+    assert!(!expected.is_empty(), "Flight object layer at cut {cut}");
+    let first = expected
+        .keys()
+        .chain(actual.keys())
+        .find(|point| expected.get(*point) != actual.get(*point));
+    assert_eq!(first, None, "Flight object pixels at cut {cut}");
+}
+
+fn object_pixels(
+    art: &FrameRecord,
+    oam: &[u8],
+    display: &Registers,
+) -> BTreeMap<[u8; 2], (u16, u8)> {
+    SpritePicture::published(oam, display)
+        .unwrap()
+        .ink(&art.vram)
+        .unwrap()
+        .into_iter()
+        .map(|ink| {
+            (
+                [ink.x, ink.y],
+                (
+                    art.cgram.get(ink.slot).copied().unwrap() & 0x7fff,
+                    ink.priority,
+                ),
+            )
+        })
+        .collect()
 }
 
 const fn work_start(previous: &FrameRecord) -> session::modes::WorkStart {
