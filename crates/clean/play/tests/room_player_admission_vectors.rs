@@ -176,7 +176,7 @@ fn each_vector_admits_the_room_owners_it_records() {
     }
 }
 
-use play::{RoomTurn, WeaponRefusal, WeaponWork};
+use play::{RoomTurn, WeaponOffer, WeaponRefusal, WeaponWork};
 use projectiles::CannonClock;
 use session::modes::WorkStart;
 use types::Facing;
@@ -245,7 +245,8 @@ enum OptionClock {
 #[derive(Deserialize)]
 enum Refusal {
     None,
-    PadAndLock,
+    #[serde(rename = "PadAndLock")]
+    LockedPad,
     LivePassage,
 }
 
@@ -257,7 +258,7 @@ impl WeaponStep {
         };
         let actual =
             admission.weapon_opportunity(self.work.request(), self.screen_facing, self.stopped);
-        let mode = match self.mode {
+        let expected_mode = match self.mode {
             OptionMode::None => None,
             OptionMode::WithCannon => Some(UpdateMode::WithCannon),
             OptionMode::ShotsOnly => Some(UpdateMode::ShotsOnly),
@@ -267,22 +268,27 @@ impl WeaponStep {
             OptionClock::Running => Some(CannonClock::Running),
             OptionClock::Stopped => Some(CannonClock::Stopped),
         };
+        let offer = match expected_mode {
+            Some(mode) => Some(WeaponOffer {
+                mode,
+                clock: clock.expect(id),
+            }),
+            None => {
+                assert_eq!(clock, None, "{id}");
+                None
+            }
+        };
         let expected = match self.refusal {
-            Refusal::None => Ok(mode.zip(clock)),
-            Refusal::PadAndLock => Err(WeaponRefusal::PadAndLock),
+            Refusal::None => Ok(offer),
+            Refusal::LockedPad => Err(WeaponRefusal::LockedPad),
             Refusal::LivePassage => Err(WeaponRefusal::LivePassage),
         };
-        assert_eq!(mode.is_some(), clock.is_some(), "{id}");
-        assert_eq!(
-            actual.map(|visit| visit.map(|offer| (offer.mode, offer.clock))),
-            expected,
-            "{id}"
-        );
+        assert_eq!(actual, expected, "{id}");
     }
 }
 
 #[test]
-fn weapon_opportunities_use_the_grant_and_its_starting_hold_state() {
+fn weapon_opportunity_vectors() {
     let vectors = file();
     assert_eq!(vectors.weapon_opportunity.len(), 11);
     assert_eq!(vectors.weapon_work_sequence.len(), 1);
@@ -296,7 +302,9 @@ fn weapon_opportunities_use_the_grant_and_its_starting_hold_state() {
         assert_eq!(row.source, "constructed");
         assert_eq!(row.steps.len(), 3);
         for step in row.steps {
-            assert!(step.id.is_none() && step.entries.is_none() && step.source.is_none());
+            assert_eq!(step.id, None, "{}", row.id);
+            assert_eq!(step.entries, None, "{}", row.id);
+            assert_eq!(step.source, None, "{}", row.id);
             step.check(&row.id);
         }
     }

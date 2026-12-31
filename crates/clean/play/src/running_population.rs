@@ -1,3 +1,4 @@
+use crate::room_admission::{RoomPlayerAdmission, WeaponOffer};
 use crate::room_sound::RoomSound;
 use sound::{EffectBatch, EffectRefusal};
 use types::Position;
@@ -11,15 +12,6 @@ use crate::population::{
 pub enum ScheduledTurn<T> {
     Admitted(T),
     Held,
-}
-
-impl<T> ScheduledTurn<T> {
-    fn map<U>(self, map: impl FnOnce(T) -> U) -> ScheduledTurn<U> {
-        match self {
-            Self::Admitted(turn) => ScheduledTurn::Admitted(map(turn)),
-            Self::Held => ScheduledTurn::Held,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,20 +41,79 @@ pub struct RunningCut<A, P> {
     pub contact_geometry: ContactGeometry,
 }
 
+impl RoomPlayerAdmission {
+    pub fn running_cut<
+        A,
+        R,
+        PR,
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+    >(
+        self,
+        population: ScheduledTurn<A>,
+        ordinary: P,
+        start: Position,
+    ) -> RunningCut<A, P> {
+        let player = if self.is_player_held() {
+            ScheduledTurn::Held
+        } else {
+            ScheduledTurn::Admitted(ordinary)
+        };
+        RunningCut {
+            population,
+            player,
+            start,
+            contact_geometry: self.contact_geometry(),
+        }
+    }
+}
+
 impl<A, P> RunningCut<A, P> {
     pub fn run<I, C, D, R, AR, PR>(
         self,
-        mut inputs: I,
+        inputs: I,
         sound: &mut RoomSound,
     ) -> Result<RunningCandidates<I, C, D, R>, RunningRefusal<AR, PR>>
     where
         A: FnOnce(PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
     {
-        let offer = running_offer(self.start, self.contact_geometry);
-        let populated = match self.population {
+        self.schedule(inputs, sound, |population, offer, owner_inputs| {
+            population(offer, owner_inputs)
+        })
+    }
+
+    fn schedule<I, C, D, R, AR, PR>(
+        self,
+        mut inputs: I,
+        sound: &mut RoomSound,
+        visit: impl FnOnce(A, PopulationOffer, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
+    ) -> Result<RunningCandidates<I, C, D, R>, RunningRefusal<AR, PR>>
+    where
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+    {
+        let receipt = match self.population {
             ScheduledTurn::Admitted(population) => {
-                let receipt = population(offer, &mut inputs).map_err(RunningRefusal::Population)?;
+                let offer = running_offer(self.start, self.contact_geometry);
+                Some(visit(population, offer, &mut inputs).map_err(RunningRefusal::Population)?)
+            }
+            ScheduledTurn::Held => None,
+        };
+        self.player.finish(inputs, receipt, sound)
+    }
+}
+
+impl<P> ScheduledTurn<P> {
+    fn finish<I, C, D, R, AR, PR>(
+        self,
+        inputs: I,
+        population: Option<PopulationReceipt<C, D>>,
+        sound: &mut RoomSound,
+    ) -> Result<RunningCandidates<I, C, D, R>, RunningRefusal<AR, PR>>
+    where
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+    {
+        let populated = match population {
+            Some(receipt) => {
                 sound
                     .population(receipt.sounds)
                     .map_err(RunningRefusal::Sound)?;
@@ -71,16 +122,16 @@ impl<A, P> RunningCut<A, P> {
                     encounter: receipt.encounter,
                 }
             }
-            ScheduledTurn::Held => Populated {
+            None => Populated {
                 owner: None,
                 encounter: PopulationEncounter::QUIET,
             },
         };
-        let player = match self.player {
-            ScheduledTurn::Admitted(player) => {
+        let player = match self {
+            Self::Admitted(player) => {
                 Some(player(&populated.encounter, sound.player()).map_err(RunningRefusal::Player)?)
             }
-            ScheduledTurn::Held => None,
+            Self::Held => None,
         };
         Ok(RunningCandidates {
             inputs,
@@ -90,6 +141,7 @@ impl<A, P> RunningCut<A, P> {
         })
     }
 }
+
 const fn running_offer(start: Position, contact_geometry: ContactGeometry) -> PopulationOffer {
     PopulationOffer {
         opportunity: PopulationOpportunity::BeforePlayer,
@@ -119,64 +171,107 @@ pub enum RunningWeaponRefusal<W, A, P> {
     Running(RunningRefusal<A, P>),
 }
 
+pub struct WeaponInput {
+    pub cannon: projectiles::CannonInput,
+    pub inheritance: projectiles::Inheritance,
+    pub camera: projectiles::ScreenOrigin,
+    pub room: projectiles::RoomScreens,
+}
+
+pub trait WeaponReceiver {
+    type Refusal;
+
+    fn update(
+        self,
+        input: projectiles::UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<(), Self::Refusal>;
+}
+
+impl<F, W> WeaponReceiver for F
+where
+    F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+{
+    type Refusal = W;
+
+    fn update(
+        self,
+        input: projectiles::UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<(), W> {
+        self(input, shots)
+    }
+}
+
 pub struct WeaponVisit<F> {
-    pub offer: crate::WeaponOffer,
-    pub input: projectiles::UpdateInput,
+    pub offer: WeaponOffer,
+    pub input: WeaponInput,
     pub receive: F,
 }
 
-type RunningWeaponCandidates<I, C, D, R> = RunningCandidates<(RunningWeapons, I), C, D, R>;
-type RunningWeaponResult<I, C, D, R, W, A, P> =
-    Result<RunningWeaponCandidates<I, C, D, R>, RunningWeaponRefusal<W, A, P>>;
+pub struct RunningWeaponInputs<'a, I> {
+    pub weapons: &'a RunningWeapons,
+    pub population: I,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct RunningWeaponCandidates<I, C, D, R> {
+    pub weapons: RunningWeapons,
+    pub running: RunningCandidates<I, C, D, R>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RunningWeaponOutcome<I, C, D, R, W, A, P> {
+    Candidates(Box<RunningWeaponCandidates<I, C, D, R>>),
+    Refused(RunningWeaponRefusal<W, A, P>),
+}
+
+impl RunningWeapons {
+    fn visit<W>(&mut self, visit: WeaponVisit<impl WeaponReceiver<Refusal = W>>) -> Result<(), W> {
+        let input = projectiles::UpdateInput {
+            mode: visit.offer.mode,
+            clock: visit.offer.clock,
+            cannon: projectiles::CannonInput {
+                pending_aim: self.pending_aim,
+                ..visit.input.cannon
+            },
+            inheritance: visit.input.inheritance,
+            camera: visit.input.camera,
+            room: visit.input.room,
+        };
+        visit.receive.update(input, &mut self.shots)?;
+        self.pending_aim = None;
+        Ok(())
+    }
+}
 
 impl<A, P> RunningCut<A, P> {
     /// Stage one weapon visit before the population reads the updated shots and pending aim.
-    pub fn run_with_weapons<I, C, D, R, WR, AR, PR>(
+    pub fn run_with_weapons<I, C, D, R, W, AR, PR>(
         self,
-        inputs: (&RunningWeapons, I),
-        weapon: Option<
-            WeaponVisit<
-                impl FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), WR>,
-            >,
-        >,
+        entering: RunningWeaponInputs<'_, I>,
+        weapon: Option<WeaponVisit<impl WeaponReceiver<Refusal = W>>>,
         sound: &mut RoomSound,
-    ) -> RunningWeaponResult<I, C, D, R, WR, AR, PR>
+    ) -> RunningWeaponOutcome<I, C, D, R, W, AR, PR>
     where
         A: FnOnce(PopulationOffer, &RunningWeapons, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
     {
-        let (carried, population_inputs) = inputs;
-        let mut weapons = carried.clone();
-        if let Some(WeaponVisit {
-            offer,
-            mut input,
-            receive,
-        }) = weapon
-        {
-            input.mode = offer.mode;
-            input.clock = offer.clock;
-            input.cannon.pending_aim = weapons.pending_aim;
-            receive(input, &mut weapons.shots).map_err(RunningWeaponRefusal::Weapons)?;
-            weapons.pending_aim = None;
+        let mut weapons = entering.weapons.clone();
+        let updated = weapon.map(|visit| weapons.visit(visit)).transpose();
+        if let Err(refusal) = updated {
+            return RunningWeaponOutcome::Refused(RunningWeaponRefusal::Weapons(refusal));
         }
-        let weapon_view = &weapons;
-        let population = self.population.map(|population| {
-            move |offer, owner_inputs: &mut I| population(offer, weapon_view, owner_inputs)
+        let scheduled = self.schedule(entering.population, sound, |population, offer, inputs| {
+            population(offer, &weapons, inputs)
         });
-        let candidates = RunningCut {
-            population,
-            player: self.player,
-            start: self.start,
-            contact_geometry: self.contact_geometry,
+        match scheduled {
+            Ok(running) => RunningWeaponOutcome::Candidates(Box::new(RunningWeaponCandidates {
+                weapons,
+                running,
+            })),
+            Err(refusal) => RunningWeaponOutcome::Refused(RunningWeaponRefusal::Running(refusal)),
         }
-        .run(population_inputs, sound)
-        .map_err(RunningWeaponRefusal::Running)?;
-        Ok(RunningCandidates {
-            inputs: (weapons, candidates.inputs),
-            population: candidates.population,
-            encounter: candidates.encounter,
-            player: candidates.player,
-        })
     }
 }
 
@@ -188,7 +283,7 @@ pub fn bind_cannon_controls(
 ) -> Result<(), types::save_files::Control> {
     use projectiles::{ShootButton, ShootPress};
     let actions = drawn.shoot_actions(current, bindings)?;
-    cannon.shoot = if actions.current.held.has_any(types::button::SHOOT) {
+    let shoot = if actions.current.held.has_any(types::button::SHOOT) {
         ShootButton::Held
     } else {
         ShootButton::Up
@@ -200,7 +295,12 @@ pub fn bind_cannon_controls(
             ShootPress::None
         }
     };
-    cannon.new_press = press(actions.current.pressed);
-    cannon.previous_new_press = press(actions.previous_pressed);
+    let bound = projectiles::CannonInput {
+        shoot,
+        new_press: press(actions.current.pressed),
+        previous_new_press: press(actions.previous_pressed),
+        ..cannon.clone()
+    };
+    cannon.clone_from(&bound);
     Ok(())
 }

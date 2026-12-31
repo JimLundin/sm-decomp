@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
+use core::{convert::Infallible, num::Wrapping};
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PassageCandidates, PassageCut,
     PassageRefusal, PlayerPresence, PopulationEncounter, PopulationHit, PopulationOffer,
@@ -545,9 +545,11 @@ fn scheduled_population<T: FnOnce(PopulationOffer, &mut OwnerInputs) -> Populati
     scheduled(admission, turn)
 }
 
-type PlayerTurned = Result<PlayerMoved, Refused>;
-
-fn scheduled_player<T: FnOnce(&PopulationEncounter, &mut sound::EffectBatch) -> PlayerTurned>(
+fn scheduled_player<
+    R,
+    E,
+    T: FnOnce(&PopulationEncounter, &mut sound::EffectBatch) -> Result<R, E>,
+>(
     admission: Admission,
     turn: T,
 ) -> ScheduledTurn<T> {
@@ -831,12 +833,15 @@ fn assert_passage_refusal(row: &PassageVector, refusal: PassageRefusal<Refused, 
     assert_nothing_returned(id, &row.returned, row.owner_inputs);
 }
 
-use play::{RunningWeaponRefusal, RunningWeapons, WeaponOffer, WeaponVisit};
+use play::{
+    RunningWeaponInputs, RunningWeaponOutcome, RunningWeaponRefusal, RunningWeapons, WeaponInput,
+    WeaponOffer, WeaponReceiver, WeaponVisit,
+};
 use projectiles::{
-    BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, Contact,
-    ContactResponse, Damage, FixedPosition, Frame, FrameHold, Inheritance, MovementDistance,
-    Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId, PixelFraction, PowerBeam, PowerClipId,
-    RoomScreens, Rules, SamusCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
+    BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId,
+    ClipLibrary, Contact, ContactResponse, Damage, FixedPosition, Frame, FrameHold, Inheritance,
+    MovementDistance, Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId, PixelFraction, PowerBeam,
+    PowerClipId, RoomScreens, Rules, SamusCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
     ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotSlot, ShotState, TrailAppearanceId,
     UpdateInput, World, WrappingTimer,
 };
@@ -945,10 +950,13 @@ impl SlotSetup {
 impl ShotSetup {
     fn state(&self) -> projectiles::State {
         let mut state = projectiles::State::newly_created();
-        state.cooldown = self.cooldown;
-        for (slot, record) in ShotSlot::DESCENDING.into_iter().rev().zip(&self.slots) {
-            state.hold_shot(slot, record.shot(), self.count);
-        }
+        state.restore_cooldown(self.cooldown);
+        let [zero, one, two, three, four] = &self.slots;
+        state.hold_shot(ShotSlot::Slot0, zero.shot(), self.count);
+        state.hold_shot(ShotSlot::Slot1, one.shot(), self.count);
+        state.hold_shot(ShotSlot::Slot2, two.shot(), self.count);
+        state.hold_shot(ShotSlot::Slot3, three.shot(), self.count);
+        state.hold_shot(ShotSlot::Slot4, four.shot(), self.count);
         state
     }
 }
@@ -1002,12 +1010,11 @@ struct CannonSetup {
 }
 
 impl UpdateSetup {
-    fn input(&self, offer: WeaponOffer) -> UpdateInput {
+    fn input(&self) -> WeaponInput {
         let cannon = &self.cannon;
-        let offset = |[x, y]: [i64; 2]| Offset { x, y };
-        UpdateInput {
-            mode: offer.mode,
-            clock: offer.clock,
+        let [still_x, still_y] = cannon.offset;
+        let [moving_x, moving_y] = cannon.moving_offset;
+        WeaponInput {
             camera: ScreenOrigin(axes(self.camera)),
             room: RoomScreens(axes(self.room_screens)),
             inheritance: self.inheritance.input(),
@@ -1017,8 +1024,14 @@ impl UpdateSetup {
                 previous_new_press: ShootPress::None,
                 muzzle: Muzzle {
                     aim: cannon.aim,
-                    stationary: enum_map::EnumMap::from_fn(|_| offset(cannon.offset)),
-                    moving: enum_map::EnumMap::from_fn(|_| offset(cannon.moving_offset)),
+                    stationary: enum_map::EnumMap::from_fn(|_| Offset {
+                        x: still_x,
+                        y: still_y,
+                    }),
+                    moving: enum_map::EnumMap::from_fn(|_| Offset {
+                        x: moving_x,
+                        y: moving_y,
+                    }),
                     lift: cannon.lift,
                 },
                 previous_muzzle: MuzzleAim::Forbidden,
@@ -1060,37 +1073,35 @@ struct FrameSetup {
     appearance: Option<TrailAppearanceId>,
 }
 
+impl FrameSetup {
+    fn frame(&self) -> Frame {
+        Frame {
+            hold: self.hold,
+            picture: self.picture,
+            radius: axes(self.radius.map(projectiles::Radius)),
+            trail_appearance: self.appearance,
+        }
+    }
+}
+
 impl BeamSetup {
     fn power(&self) -> PowerBeam {
+        let mut clips = ClipLibrary::new();
+        for row in &self.clips {
+            let clip = Clip {
+                frames: row.clip.frames.iter().map(FrameSetup::frame).collect(),
+                ending: row.clip.ending,
+            };
+            let previous = clips.insert(row.id, clip);
+            assert!(previous.is_none());
+        }
         PowerBeam {
             damage: self.damage,
             flying_clips: enum_map::EnumMap::from_fn(|heading| {
                 ClipId::PowerBeam(PowerClipId::Flight(heading))
             }),
             impact_clip: ClipId::PowerBeam(PowerClipId::Impact),
-            clips: self
-                .clips
-                .iter()
-                .map(|row| {
-                    (
-                        row.id,
-                        Clip {
-                            frames: row
-                                .clip
-                                .frames
-                                .iter()
-                                .map(|frame| Frame {
-                                    hold: frame.hold,
-                                    picture: frame.picture,
-                                    radius: axes(frame.radius.map(projectiles::Radius)),
-                                    trail_appearance: frame.appearance,
-                                })
-                                .collect(),
-                            ending: row.clip.ending,
-                        },
-                    )
-                })
-                .collect(),
+            clips,
         }
     }
 }
@@ -1098,11 +1109,17 @@ impl BeamSetup {
 #[derive(Clone)]
 struct WeaponWorld(VecDeque<ContactResponse>);
 
+#[derive(Debug)]
+enum UnexpectedContact {
+    Cell,
+    Point,
+}
+
 impl World for WeaponWorld {
-    type Refusal = &'static str;
+    type Refusal = UnexpectedContact;
 
     fn contact_cell(&mut self, _: &Contact, _: u16) -> Result<ContactResponse, Self::Refusal> {
-        self.0.pop_front().ok_or("unexpected contact cell")
+        self.0.pop_front().ok_or(UnexpectedContact::Cell)
     }
 
     fn contact_point(
@@ -1110,7 +1127,7 @@ impl World for WeaponWorld {
         _: ShotSlot,
         _: Pair<u16>,
     ) -> Result<ContactResponse, Self::Refusal> {
-        Err("unexpected point contact")
+        Err(UnexpectedContact::Point)
     }
 }
 
@@ -1121,7 +1138,7 @@ enum ScheduleVisit {
     Movement,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 enum WeaponMode {
     None,
     WithCannon,
@@ -1130,12 +1147,17 @@ enum WeaponMode {
 
 impl WeaponMode {
     const fn offer(self, clock: CannonClock) -> Option<WeaponOffer> {
-        let mode = match self {
-            Self::None => return None,
-            Self::WithCannon => UpdateMode::WithCannon,
-            Self::ShotsOnly => UpdateMode::ShotsOnly,
-        };
-        Some(WeaponOffer { mode, clock })
+        match self {
+            Self::None => None,
+            Self::WithCannon => Some(WeaponOffer {
+                mode: UpdateMode::WithCannon,
+                clock,
+            }),
+            Self::ShotsOnly => Some(WeaponOffer {
+                mode: UpdateMode::ShotsOnly,
+                clock,
+            }),
+        }
     }
 }
 
@@ -1181,7 +1203,8 @@ struct WeaponSchedule {
     pending_after: Option<AimPublication>,
     visits: Vec<ScheduleVisit>,
     later_publication: AimPublication,
-    pending_after_movement: AimPublication,
+    #[serde(rename = "pending_after_movement")]
+    later_pending: AimPublication,
 }
 
 #[derive(Deserialize)]
@@ -1224,62 +1247,152 @@ struct WeaponObservation {
 }
 
 fn observe(weapons: &RunningWeapons) -> WeaponObservation {
-    let body = weapons.shots.slots[ShotSlot::Slot0].body().unwrap();
+    let body = weapons
+        .shots
+        .slots
+        .iter()
+        .find(|entry| matches!(entry, (ShotSlot::Slot0, _)))
+        .and_then(|(_, shot)| shot.body())
+        .unwrap();
+    let FixedPosition(x) = body.position.x;
     WeaponObservation {
         cooldown: weapons.shots.cooldown.frames(),
         hold: body.remaining_hold.counter_word(),
-        x: body.position.x.0,
+        x,
         pending: weapons.pending_aim,
     }
 }
 
-fn quiet_population() -> PopulationReceipt<(), ()> {
+#[derive(Debug, PartialEq, Eq)]
+struct CarriedPopulation;
+
+#[derive(Debug, PartialEq, Eq)]
+struct NoDeferredDraws;
+
+fn quiet_population() -> PopulationReceipt<CarriedPopulation, NoDeferredDraws> {
     PopulationReceipt {
         owner: OwnerCandidate {
-            candidate: (),
-            deferred: (),
+            candidate: CarriedPopulation,
+            deferred: NoDeferredDraws,
         },
         encounter: PopulationEncounter::QUIET,
         sounds: sound::PopulationSoundOffers::default(),
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum PopulationSample {
+    Held,
+    Observed(WeaponObservation),
+}
+
+impl PopulationSample {
+    fn sample(&mut self, weapons: &RunningWeapons) {
+        *self = Self::Observed(observe(weapons));
+    }
+
+    fn observation(self) -> Option<WeaponObservation> {
+        match self {
+            Self::Held => None,
+            Self::Observed(observation) => Some(observation),
+        }
+    }
+}
+
+fn observe_population(
+    visits: &Sender<ScheduleVisit>,
+    weapons: &RunningWeapons,
+    sample: &mut PopulationSample,
+) -> PopulationReceipt<CarriedPopulation, NoDeferredDraws> {
+    visits.send(ScheduleVisit::Population).unwrap();
+    sample.sample(weapons);
+    quiet_population()
+}
+
+impl WeaponBefore {
+    fn entering(&self, pending: FiringDirection) -> RunningWeapons {
+        RunningWeapons {
+            shots: self.state.state(),
+            pending_aim: Some(pending),
+        }
+    }
+
+    fn visit<'a>(
+        &'a self,
+        offer: WeaponOffer,
+        visits: &'a Sender<ScheduleVisit>,
+    ) -> WeaponVisit<BeamReceiver<'a>> {
+        WeaponVisit {
+            offer,
+            input: self.input.input(),
+            receive: BeamReceiver {
+                setup: self,
+                visits,
+            },
+        }
+    }
+}
+
+struct BeamReceiver<'a> {
+    setup: &'a WeaponBefore,
+    visits: &'a Sender<ScheduleVisit>,
+}
+
+impl WeaponReceiver for BeamReceiver<'_> {
+    type Refusal = projectiles::ContactRefusal<UnexpectedContact>;
+
+    fn update(
+        self,
+        input: UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<(), Self::Refusal> {
+        self.visits.send(ScheduleVisit::Weapons).unwrap();
+        let beam = self.setup.content.power();
+        let [responses] = &self.setup.world;
+        let mut world = WeaponWorld(responses.clone());
+        BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
+            .update(shots)
+            .map(drop)
+    }
+}
+
+fn scheduled_weapons<A>(admission: Admission, turn: A) -> ScheduledTurn<A>
+where
+    A: FnOnce(
+        PopulationOffer,
+        &RunningWeapons,
+        &mut PopulationSample,
+    ) -> Result<PopulationReceipt<CarriedPopulation, NoDeferredDraws>, Infallible>,
+{
+    scheduled(admission, turn)
+}
+
 impl WeaponSchedule {
-    fn check(self, setup: &WeaponBefore) {
+    fn check(&self, setup: &WeaponBefore) {
         let id = &self.id;
         assert_eq!(self.entries, ["PrePopulationWeapons"]);
         assert_eq!(self.source, "constructed");
-        let entering = RunningWeapons {
-            shots: setup.state.state(),
-            pending_aim: Some(self.pending),
+        let entering = setup.entering(self.pending);
+        let expected = WeaponObservation {
+            cooldown: self.cooldown_before,
+            hold: self.shot_hold_before,
+            x: self.shot_x_before,
+            pending: Some(self.pending),
         };
-        assert_eq!(
-            observe(&entering),
-            WeaponObservation {
-                cooldown: self.cooldown_before,
-                hold: self.shot_hold_before,
-                x: self.shot_x_before,
-                pending: Some(self.pending),
-            },
-            "{id}"
-        );
+        assert_eq!(observe(&entering), expected, "{id}");
+        self.check_cut(setup, &entering);
+    }
+
+    fn check_cut(&self, setup: &WeaponBefore, entering: &RunningWeapons) {
         let (visits, transcript) = channel();
-        let mut at_population = None;
         let cut = RunningCut {
-            population: scheduled(
-                self.population,
-                |_, weapons: &RunningWeapons, (): &mut ()| {
-                    visits.send(ScheduleVisit::Population).unwrap();
-                    at_population = Some(observe(weapons));
-                    Ok::<_, core::convert::Infallible>(quiet_population())
-                },
-            ),
-            player: ScheduledTurn::Admitted(
-                |_: &PopulationEncounter, _: &mut sound::EffectBatch| {
-                    visits.send(ScheduleVisit::Movement).unwrap();
-                    Ok::<_, core::convert::Infallible>(self.later_publication.heading())
-                },
-            ),
+            population: scheduled_weapons(self.population, |_, weapons, sample| {
+                Ok(observe_population(&visits, weapons, sample))
+            }),
+            player: scheduled_player(Admission::Admitted, |_, _| {
+                visits.send(ScheduleVisit::Movement).unwrap();
+                Ok::<_, Infallible>(self.later_publication.heading())
+            }),
             start: start(),
             contact_geometry: ContactGeometry::Available,
         };
@@ -1288,59 +1401,57 @@ impl WeaponSchedule {
             &bank,
             sound::OfferCurrent::ENABLED,
         ));
-        let beam = setup.content.power();
-        let mut world = WeaponWorld(setup.world[0].clone());
-        let weapon = self.mode.offer(self.stopped).map(|offer| WeaponVisit {
-            offer,
-            input: setup.input.input(offer),
-            receive: |input, shots: &mut projectiles::State| {
-                visits.send(ScheduleVisit::Weapons).unwrap();
-                BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
-                    .update(shots)
-                    .map(|_| ())
-            },
-        });
-        let outcome = cut
-            .run_with_weapons((&entering, ()), weapon, &mut sound)
-            .unwrap();
-        let mut weapons = outcome.inputs.0;
-        let (expected_x, expected_aim, observed) = match self.population {
-            Admission::Admitted => (
-                self.shot_x_at_population.unwrap(),
-                self.pending_at_population.unwrap(),
-                at_population.unwrap(),
-            ),
-            Admission::Held => (
-                self.shot_x_after.unwrap(),
-                self.pending_after.unwrap(),
-                observe(&weapons),
-            ),
+        let weapon = self
+            .mode
+            .offer(self.stopped)
+            .map(|offer| setup.visit(offer, &visits));
+        let inputs = RunningWeaponInputs {
+            weapons: entering,
+            population: PopulationSample::Held,
         };
-        assert_eq!(
-            observed,
-            WeaponObservation {
-                cooldown: self.cooldown_after,
-                hold: self.shot_hold_after,
-                x: expected_x,
-                pending: expected_aim.heading(),
-            },
-            "{id}"
-        );
-        let trace: Vec<_> = transcript.try_iter().collect();
+        let outcome = cut.run_with_weapons(inputs, weapon, &mut sound);
+        let RunningWeaponOutcome::Candidates(candidates) = outcome else {
+            panic!("{}: expected candidates, got {outcome:?}", self.id);
+        };
+        let mut weapons = candidates.weapons;
+        self.check_observation(&weapons, candidates.running.inputs);
+        self.check_trace(&transcript.try_iter().collect::<Vec<_>>());
+        weapons.publish_aim(candidates.running.player.flatten());
+        let expected = self.later_pending.heading();
+        assert_eq!(weapons.pending_aim, expected, "{}", self.id);
+    }
+
+    fn check_trace(&self, trace: &[ScheduleVisit]) {
         let (last, owners) = trace.split_last().unwrap();
-        assert_eq!(*last, ScheduleVisit::Movement, "{id}");
-        assert_eq!(owners, self.visits, "{id}");
-        weapons.publish_aim(outcome.player.flatten());
-        assert_eq!(
-            weapons.pending_aim,
-            self.pending_after_movement.heading(),
-            "{id}"
-        );
+        assert_eq!(*last, ScheduleVisit::Movement, "{}", self.id);
+        assert_eq!(owners, self.visits, "{}", self.id);
+    }
+
+    fn check_observation(&self, weapons: &RunningWeapons, sample: PopulationSample) {
+        let actual = match self.population {
+            Admission::Admitted => sample.observation().unwrap(),
+            Admission::Held => observe(weapons),
+        };
+        let x = match self.population {
+            Admission::Admitted => self.shot_x_at_population.unwrap(),
+            Admission::Held => self.shot_x_after.unwrap(),
+        };
+        let aim = match self.population {
+            Admission::Admitted => self.pending_at_population.unwrap(),
+            Admission::Held => self.pending_after.unwrap(),
+        };
+        let expected = WeaponObservation {
+            cooldown: self.cooldown_after,
+            hold: self.shot_hold_after,
+            x,
+            pending: aim.heading(),
+        };
+        assert_eq!(actual, expected, "{}", self.id);
     }
 }
 
 #[test]
-fn admitted_weapons_run_once_before_population_or_the_held_boundary() {
+fn weapon_schedule_vectors() {
     let file = vectors();
     assert_eq!(file.weapon_before_population.len(), 6);
     for row in file.weapon_before_population {
@@ -1348,33 +1459,48 @@ fn admitted_weapons_run_once_before_population_or_the_held_boundary() {
     }
 }
 
-#[test]
-fn a_refusing_weapon_receiver_ends_the_cut_and_keeps_the_entering_state() {
-    let file = vectors();
-    assert_eq!(file.weapon_receiver_refusal.len(), 1);
-    for row in file.weapon_receiver_refusal {
-        let id = &row.id;
-        assert_eq!(row.entries, ["PrePopulationWeapons"]);
-        assert_eq!(row.source, "constructed");
-        let setup = &file.weapon_setup.before;
-        let entering = RunningWeapons {
-            shots: setup.state.state(),
-            pending_aim: Some(row.pending),
-        };
-        let original = entering.clone();
+impl WeaponReceiverRefusal {
+    fn check(&self, setup: &WeaponBefore) {
+        let id = &self.id;
+        assert_eq!(self.entries, ["PrePopulationWeapons"]);
+        assert_eq!(self.source, "constructed");
+        let entering = setup.entering(self.pending);
         let (visits, transcript) = channel();
+        let original = entering.clone();
+        let inputs = RunningWeaponInputs {
+            weapons: &entering,
+            population: PopulationSample::Held,
+        };
+        self.check_cut(setup, inputs, &visits);
+        assert_eq!(entering, original, "{id}");
+        assert_eq!(
+            transcript.try_iter().collect::<Vec<_>>(),
+            self.visits,
+            "{id}"
+        );
+        let expected = WeaponObservation {
+            cooldown: self.cooldown_after,
+            hold: self.shot_hold_after,
+            x: self.shot_x_after,
+            pending: Some(self.pending_after),
+        };
+        assert_eq!(observe(&entering), expected, "{id}");
+    }
+
+    fn check_cut(
+        &self,
+        setup: &WeaponBefore,
+        inputs: RunningWeaponInputs<'_, PopulationSample>,
+        visits: &Sender<ScheduleVisit>,
+    ) {
         let cut = RunningCut {
-            population: scheduled(row.population, |_, _: &RunningWeapons, (): &mut ()| {
-                visits.send(ScheduleVisit::Population).unwrap();
-                Ok::<_, core::convert::Infallible>(quiet_population())
+            population: scheduled_weapons(self.population, |_, weapons, sample| {
+                Ok(observe_population(visits, weapons, sample))
             }),
-            player: scheduled(
-                row.movement,
-                |_: &PopulationEncounter, _: &mut sound::EffectBatch| {
-                    visits.send(ScheduleVisit::Movement).unwrap();
-                    Ok::<(), core::convert::Infallible>(())
-                },
-            ),
+            player: scheduled_player(self.movement, |_, _| {
+                visits.send(ScheduleVisit::Movement).unwrap();
+                Ok::<_, Infallible>(ScheduleVisit::Movement)
+            }),
             start: start(),
             contact_geometry: ContactGeometry::Available,
         };
@@ -1383,44 +1509,56 @@ fn a_refusing_weapon_receiver_ends_the_cut_and_keeps_the_entering_state() {
             &bank,
             sound::OfferCurrent::ENABLED,
         ));
-        let offer = WeaponOffer {
-            mode: row.mode,
-            clock: row.clock,
-        };
-        let weapon = WeaponVisit {
-            offer,
-            input: setup.input.input(offer),
-            receive: |input: UpdateInput, _: &mut projectiles::State| {
-                visits.send(ScheduleVisit::Weapons).unwrap();
-                assert_eq!(input.mode, row.mode);
-                assert_eq!(input.clock, row.clock);
-                assert_eq!(input.cannon.pending_aim, Some(row.pending));
-                Err(row.weapon_reply)
-            },
-        };
-        let result = cut.run_with_weapons((&entering, ()), Some(weapon), &mut sound);
-        let ScheduleBoundary::WeaponRefusal = row.returned;
-        let Absent::Absent = row.candidate;
+        let weapon = self.visit(setup, visits);
+        let result = cut.run_with_weapons(inputs, Some(weapon), &mut sound);
+        let ScheduleBoundary::WeaponRefusal = self.returned;
+        let Absent::Absent = self.candidate;
         assert_eq!(
             result,
-            Err(RunningWeaponRefusal::Weapons(row.weapon_reply)),
-            "{id}"
+            RunningWeaponOutcome::Refused(RunningWeaponRefusal::Weapons(self.weapon_reply)),
+            "{}",
+            self.id
         );
-        assert_eq!(
-            transcript.try_iter().collect::<Vec<_>>(),
-            row.visits,
-            "{id}"
-        );
-        assert_eq!(entering, original, "{id}");
-        assert_eq!(
-            observe(&entering),
-            WeaponObservation {
-                cooldown: row.cooldown_after,
-                hold: row.shot_hold_after,
-                x: row.shot_x_after,
-                pending: Some(row.pending_after),
+    }
+
+    fn visit<'a>(
+        &'a self,
+        setup: &WeaponBefore,
+        visits: &'a Sender<ScheduleVisit>,
+    ) -> WeaponVisit<RefusingReceiver<'a>> {
+        WeaponVisit {
+            offer: WeaponOffer {
+                mode: self.mode,
+                clock: self.clock,
             },
-            "{id}"
-        );
+            input: setup.input.input(),
+            receive: RefusingReceiver { row: self, visits },
+        }
+    }
+}
+
+struct RefusingReceiver<'a> {
+    row: &'a WeaponReceiverRefusal,
+    visits: &'a Sender<ScheduleVisit>,
+}
+
+impl WeaponReceiver for RefusingReceiver<'_> {
+    type Refusal = ReceiverReply;
+
+    fn update(self, input: UpdateInput, _: &mut projectiles::State) -> Result<(), Self::Refusal> {
+        self.visits.send(ScheduleVisit::Weapons).unwrap();
+        assert_eq!(input.mode, self.row.mode);
+        assert_eq!(input.clock, self.row.clock);
+        assert_eq!(input.cannon.pending_aim, Some(self.row.pending));
+        Err(self.row.weapon_reply)
+    }
+}
+
+#[test]
+fn weapon_refusal_vectors() {
+    let file = vectors();
+    assert_eq!(file.weapon_receiver_refusal.len(), 1);
+    for row in file.weapon_receiver_refusal {
+        row.check(&file.weapon_setup.before);
     }
 }

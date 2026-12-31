@@ -147,8 +147,8 @@ fn each_cut_offers_the_history_visit_the_vector_records() {
 
 use core::num::Wrapping;
 use player::controls::ControllerSample;
-use player::movement::{FrameBefore, JumpButton};
-use types::save_files::{Binding, Control, default_controls};
+use player::movement::{FrameBefore, JumpButton, JumpHeld};
+use types::save_files::{Binding, Control, ControlBindings, default_controls};
 use types::{ControllerButton, Facing, Pair, Set, WholeEnergy, ZERO};
 
 #[derive(Deserialize)]
@@ -190,76 +190,110 @@ fn sample(held: &[ControllerButton], fresh: &[ControllerButton]) -> ControllerSa
     }
 }
 
-#[test]
-fn one_passage_visit_updates_both_histories() {
-    let rows = vectors().controls_visit;
-    assert_eq!(rows.len(), 4);
-    for row in rows {
-        let id = &row.id;
-        assert_eq!(row.entries, ["PassageJumpHistory"]);
-        assert!(matches!(row.source.as_str(), "constructed" | "recorded"));
-        let physical = sample(&row.held, &row.fresh);
-        let mut bindings = default_controls();
-        bindings[Control::Jump] = Binding::Button(row.jump);
-        let phase = match (&row.phase, id.as_str()) {
-            (PhaseKind::Brightening, _) => Phase::Brightening(FadeTime::START),
-            (PhaseKind::OtherPassage, "R-controls-quieting") => Phase::Quieting {
+impl ControlsVisit {
+    fn phase(&self) -> Phase {
+        let phase = match (&self.phase, self.id.as_str()) {
+            (PhaseKind::Brightening, _) => Some(Phase::Brightening(FadeTime::START)),
+            (PhaseKind::OtherPassage, "R-controls-quieting") => Some(Phase::Quieting {
                 asked: SilenceRequest::Asked,
-            },
-            (PhaseKind::OtherPassage, "R-controls-darkening") => Phase::Darkening(FadeTime::START),
-            _ => panic!("unmapped passage phase for {id}"),
+            }),
+            (PhaseKind::OtherPassage, "R-controls-darkening") => {
+                Some(Phase::Darkening(FadeTime::START))
+            }
+            _ => None,
         };
-        let mut state = player::State::appears(
+        phase.expect(&self.id)
+    }
+
+    fn entering(&self) -> player::State {
+        let created = player::State::appears(
             Pair { x: ZERO, y: ZERO },
             Facing::Right,
             WholeEnergy::new(99).unwrap(),
         );
-        state
-            .drawn_controls
-            .draw(sample(&row.before.held, &row.before.fresh));
-        state.movement.jump_held.frames = Wrapping(row.before.jump_count);
-        state.movement.jump_held.before = FrameBefore::Settled;
-        state.last_draw_jump = if row.before.held.contains(&row.jump) {
+        let last_draw_jump = if self.before.held.contains(&self.jump) {
             JumpButton::Held
         } else {
             JumpButton::Up
         };
-        let earlier = state;
-        let doors = passing(phase);
-        let work = row.work_start.unwrap_or(WorkStart::Continues);
-        let draws = either(row.reported_draw, [RoomDraw::Held, RoomDraw::Drawn]);
-        for draw in draws {
-            state = earlier;
-            let visit = passage_jump_history(&doors, work, &report(draw));
-            assert_eq!(visit, row.visit, "{id}");
-            visit
-                .draw_controls(&mut state, physical, &bindings)
-                .unwrap();
-            assert_eq!(
-                state.drawn_controls.sample,
-                sample(&row.after.held, &row.after.fresh),
-                "{id}"
-            );
-            assert_eq!(
-                state.movement.jump_held.frames.0, row.after.jump_count,
-                "{id}"
-            );
-            assert_eq!(
-                state.movement.jump_held.before, earlier.movement.jump_held.before,
-                "{id}"
-            );
-            let expected_jump = match row.visit {
-                JumpHistoryVisit::Held => earlier.last_draw_jump,
-                JumpHistoryVisit::Offered if physical.held.contains(row.jump) => JumpButton::Held,
-                JumpHistoryVisit::Offered => JumpButton::Up,
-            };
-            assert_eq!(state.last_draw_jump, expected_jump, "{id}");
-            assert_eq!(state.movement.pose, earlier.movement.pose, "{id}");
+        player::State {
+            movement: player::movement::Samus {
+                jump_held: JumpHeld {
+                    frames: Wrapping(self.before.jump_count),
+                    before: FrameBefore::Settled,
+                },
+                ..created.movement
+            },
+            drawn_controls: player::controls::DrawnControls {
+                sample: sample(&self.before.held, &self.before.fresh),
+            },
+            last_draw_jump,
+            ..created
         }
+    }
+
+    fn check_draw(
+        &self,
+        visit: JumpHistoryVisit,
+        earlier: player::State,
+        bindings: &ControlBindings,
+    ) {
+        let id = &self.id;
+        let physical = sample(&self.held, &self.fresh);
+        let mut state = earlier;
+        assert_eq!(visit, self.visit, "{id}");
+        visit.draw_controls(&mut state, physical, bindings).unwrap();
+        let expected_jump = if self.visit == JumpHistoryVisit::Held {
+            earlier.last_draw_jump
+        } else if self.held.contains(&self.jump) {
+            JumpButton::Held
+        } else {
+            JumpButton::Up
+        };
         assert_eq!(
-            row.publication.is_some(),
-            matches!(row.phase, PhaseKind::Brightening),
+            state.drawn_controls.sample,
+            sample(&self.after.held, &self.after.fresh),
             "{id}"
         );
+        assert_eq!(
+            state.movement.jump_held,
+            JumpHeld {
+                frames: Wrapping(self.after.jump_count),
+                before: earlier.movement.jump_held.before,
+            },
+            "{id}"
+        );
+        assert_eq!(state.last_draw_jump, expected_jump, "{id}");
+        assert_eq!(state.movement.pose, earlier.movement.pose, "{id}");
+    }
+
+    fn check(&self) {
+        let id = &self.id;
+        assert_eq!(self.entries, ["PassageJumpHistory"]);
+        let known_source = self.source == "constructed" || self.source == "recorded";
+        assert!(known_source, "{id}");
+        let mut bindings = default_controls();
+        bindings[Control::Jump] = Binding::Button(self.jump);
+        let earlier = self.entering();
+        let doors = passing(self.phase());
+        let work = self.work_start.unwrap_or(WorkStart::Continues);
+        for draw in either(self.reported_draw, [RoomDraw::Held, RoomDraw::Drawn]) {
+            let visit = passage_jump_history(&doors, work, &report(draw));
+            self.check_draw(visit, earlier, &bindings);
+        }
+        let brightening = match self.phase {
+            PhaseKind::Brightening => true,
+            PhaseKind::OtherPassage => false,
+        };
+        assert_eq!(self.publication.is_some(), brightening, "{id}");
+    }
+}
+
+#[test]
+fn passage_controls_vectors() {
+    let rows = vectors().controls_visit;
+    assert_eq!(rows.len(), 4);
+    for row in rows {
+        row.check();
     }
 }

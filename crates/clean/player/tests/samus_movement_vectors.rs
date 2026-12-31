@@ -5679,18 +5679,6 @@ enum FreshShoot {
     None,
 }
 
-impl From<bool> for HeldShoot {
-    fn from(present: bool) -> Self {
-        if present { Self::Held } else { Self::Up }
-    }
-}
-
-impl From<bool> for FreshShoot {
-    fn from(present: bool) -> Self {
-        if present { Self::New } else { Self::None }
-    }
-}
-
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ShootRead {
@@ -5699,7 +5687,7 @@ struct ShootRead {
     prior_fresh: FreshShoot,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 enum RestoreControls {
     Restore,
 }
@@ -5741,59 +5729,95 @@ fn shoot_read(
         .drawn_controls
         .shoot_actions(current, bindings)
         .unwrap();
+    let fresh = |buttons: types::Buttons| {
+        if buttons.has_any(button::SHOOT) {
+            FreshShoot::New
+        } else {
+            FreshShoot::None
+        }
+    };
     ShootRead {
-        held: actions.current.held.has_any(button::SHOOT).into(),
-        fresh: actions.current.pressed.has_any(button::SHOOT).into(),
-        prior_fresh: actions.previous_pressed.has_any(button::SHOOT).into(),
+        held: if actions.current.held.has_any(button::SHOOT) {
+            HeldShoot::Held
+        } else {
+            HeldShoot::Up
+        },
+        fresh: fresh(actions.current.pressed),
+        prior_fresh: fresh(actions.previous_pressed),
     }
 }
 
-impl DrawnControlsStep {
-    fn check(self, id: &str, state: &mut player::State, bindings: &mut ControlBindings) {
-        if let Some(before) = self.before {
-            assert_eq!(state.drawn_controls.sample, before.sample(), "{id}");
+struct ControlsFixture {
+    state: player::State,
+    bindings: ControlBindings,
+}
+
+impl ControlsFixture {
+    fn new(initial: &PhysicalButtons) -> Self {
+        let mut state = player::State::appears(
+            Pair { x: ZERO, y: ZERO },
+            Facing::Right,
+            types::WholeEnergy::new(99).unwrap(),
+        );
+        state.drawn_controls.draw(initial.sample());
+        Self {
+            state,
+            bindings: default_controls(),
+        }
+    }
+
+    fn bind_shoot(&mut self, shoot: ControllerButton) {
+        self.bindings[Control::Shoot] = Binding::Button(shoot);
+    }
+
+    fn restore(&mut self, checkpoint: &PhysicalButtons, id: &str) {
+        let saved = toml::to_string(&self.state).unwrap();
+        self.state = toml::from_str(&saved).unwrap();
+        let expected = checkpoint.sample();
+        assert_eq!(self.state.drawn_controls.sample.held, expected.held, "{id}");
+        assert_eq!(
+            self.state.drawn_controls.sample.pressed, expected.pressed,
+            "{id}"
+        );
+    }
+
+    fn check(&mut self, step: DrawnControlsStep, id: &str) {
+        if let Some(before) = step.before {
+            assert_eq!(self.state.drawn_controls.sample, before.sample(), "{id}");
         }
         let current = PhysicalButtons {
-            held: self.held,
-            fresh: self.fresh,
+            held: step.held,
+            fresh: step.fresh,
         }
         .sample();
-        if let Some(previous) = self.previous_binding {
-            bindings[Control::Shoot] = Binding::Button(previous);
+        if let Some(previous) = step.previous_binding {
+            self.bind_shoot(previous);
+            let read = shoot_read(&self.state, &current, &self.bindings);
+            assert_eq!(read.prior_fresh, FreshShoot::None, "{id}");
+        }
+        if let Some(shoot) = step.shoot {
+            self.bind_shoot(shoot);
+        }
+        match step.checkpoint {
+            Some(checkpoint) => self.restore(&checkpoint, id),
+            None => assert_eq!(step.restore, None, "{id}"),
+        }
+        if let Some(expected) = step.reader {
             assert_eq!(
-                shoot_read(state, &current, bindings).prior_fresh,
-                FreshShoot::None,
+                shoot_read(&self.state, &current, &self.bindings),
+                expected,
                 "{id}"
             );
         }
-        if let Some(shoot) = self.shoot {
-            bindings[Control::Shoot] = Binding::Button(shoot);
+        if matches!(step.draw, DrawVisit::Drawn) {
+            let _jump = self.state.draw_controls(current, &self.bindings).unwrap();
         }
-        if let Some(checkpoint) = self.checkpoint {
-            let saved = toml::to_string(state).unwrap();
-            *state = toml::from_str(&saved).unwrap();
-            assert_eq!(state.drawn_controls.sample, checkpoint.sample(), "{id}");
-        } else {
-            assert!(self.restore.is_none(), "{id}");
-        }
-        if let Some(expected) = self.reader {
-            assert_eq!(shoot_read(state, &current, bindings), expected, "{id}");
-        }
-        if matches!(self.draw, DrawVisit::Drawn) {
-            let _jump = state.draw_controls(current, bindings).unwrap();
-        }
-        assert_eq!(state.drawn_controls.sample, self.after.sample(), "{id}");
+        assert_eq!(
+            self.state.drawn_controls.sample,
+            step.after.sample(),
+            "{id}"
+        );
     }
-}
-
-fn controls_state(initial: &PhysicalButtons) -> player::State {
-    let mut state = player::State::appears(
-        Pair { x: ZERO, y: ZERO },
-        Facing::Right,
-        types::WholeEnergy::new(99).unwrap(),
-    );
-    state.drawn_controls.draw(initial.sample());
-    state
 }
 
 #[test]
@@ -5804,20 +5828,18 @@ fn drawn_controls_read_carried_physical_samples_before_the_next_draw() {
     for row in vectors.drawn_controls {
         let id = row.id.clone().unwrap();
         assert_eq!(row.entries.as_deref().unwrap(), ["DrawnControls"]);
-        assert!(matches!(
-            row.source.as_deref(),
-            Some("constructed" | "recorded")
-        ));
-        let mut state = controls_state(row.before.as_ref().unwrap());
-        row.check(&id, &mut state, &mut default_controls());
+        let source = row.source.as_deref().unwrap();
+        let known_source = source == "constructed" || source == "recorded";
+        assert!(known_source, "{id}");
+        let mut fixture = ControlsFixture::new(row.before.as_ref().unwrap());
+        fixture.check(row, &id);
     }
     for row in vectors.drawn_controls_sequence {
         assert_eq!(row.entries, ["DrawnControls"]);
         assert_eq!(row.source, "constructed");
-        let mut state = controls_state(&row.initial);
-        let mut bindings = default_controls();
+        let mut fixture = ControlsFixture::new(&row.initial);
         for step in row.steps {
-            step.check(&row.id, &mut state, &mut bindings);
+            fixture.check(step, &row.id);
         }
     }
 }

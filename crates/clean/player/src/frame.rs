@@ -181,11 +181,11 @@ impl State {
         sample: ControllerSample,
         bindings: &types::save_files::ControlBindings,
     ) -> Result<(), types::save_files::Control> {
-        if report.outcome.is_none() {
-            self.played(report.samus, report, self.last_draw_jump);
-            return Ok(());
-        }
-        let jump = self.draw_controls(sample, bindings)?;
+        let jump = if report.outcome.is_some() {
+            self.draw_controls(sample, bindings)?
+        } else {
+            self.last_draw_jump
+        };
         self.played(report.samus, report, jump);
         Ok(())
     }

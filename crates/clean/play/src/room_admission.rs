@@ -2,12 +2,10 @@ use crate::room_work::WeaponWork;
 use player::State;
 use projectiles::CannonClock;
 use rooms::doors::{Activity, Report};
-use sound::{EffectBatch, EffectOffer};
-use types::Position;
+use sound::EffectOffer;
 use types::{Facing, weapons::UpdateMode};
 
-use crate::population::{ContactGeometry, PopulationEncounter};
-use crate::running_population::{RunningCut, ScheduledTurn};
+use crate::population::ContactGeometry;
 
 pub use types::{PadHold, RoomLock};
 
@@ -19,7 +17,7 @@ pub struct RoomPlayerAdmission {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WeaponRefusal {
-    PadAndLock,
+    LockedPad,
     LivePassage,
 }
 
@@ -36,50 +34,27 @@ impl RoomPlayerAdmission {
         facing: Facing,
         clock: CannonClock,
     ) -> Result<Option<WeaponOffer>, WeaponRefusal> {
-        match work {
-            WeaponWork::LivePassage => return Err(WeaponRefusal::LivePassage),
-            WeaponWork::Play(start) if start.has_begun() => {}
-            WeaponWork::Absent | WeaponWork::Preparation(_) | WeaponWork::Play(_) => {
-                return Ok(None);
-            }
+        if matches!(work, WeaponWork::LivePassage) {
+            return Err(WeaponRefusal::LivePassage);
         }
-        let mode = match (self.lock, self.pad, facing) {
-            (RoomLock::Locked, PadHold::Holding, _) => return Err(WeaponRefusal::PadAndLock),
-            (_, PadHold::Holding, _) => return Ok(None),
-            (RoomLock::Locked, _, _) | (_, _, Facing::Screen) => UpdateMode::ShotsOnly,
+        let begun = matches!(work, WeaponWork::Play(start) if start.has_begun());
+        if !begun {
+            return Ok(None);
+        }
+        if matches!(self.pad, PadHold::Holding) {
+            return match self.lock {
+                RoomLock::Locked => Err(WeaponRefusal::LockedPad),
+                RoomLock::Open => Ok(None),
+            };
+        }
+        let mode = match (self.lock, facing) {
+            (RoomLock::Locked, _) | (_, Facing::Screen) => UpdateMode::ShotsOnly,
             _ => UpdateMode::WithCannon,
         };
         Ok(Some(WeaponOffer { mode, clock }))
     }
 
-    pub fn running_cut<
-        A,
-        R,
-        PR,
-        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
-    >(
-        self,
-        population: ScheduledTurn<A>,
-        ordinary: P,
-        start: Position,
-    ) -> RunningCut<A, P> {
-        RunningCut {
-            population,
-            player: self.player(ordinary),
-            start,
-            contact_geometry: self.contact_geometry(),
-        }
-    }
-
-    fn player<P>(self, ordinary: P) -> ScheduledTurn<P> {
-        if self.is_player_held() {
-            ScheduledTurn::Held
-        } else {
-            ScheduledTurn::Admitted(ordinary)
-        }
-    }
-
-    const fn is_player_held(self) -> bool {
+    pub(crate) const fn is_player_held(self) -> bool {
         matches!(self.lock, RoomLock::Locked) || matches!(self.pad, PadHold::Holding)
     }
 
@@ -98,7 +73,7 @@ impl RoomPlayerAdmission {
         }
     }
 
-    const fn contact_geometry(self) -> ContactGeometry {
+    pub(crate) const fn contact_geometry(self) -> ContactGeometry {
         match self.lock {
             RoomLock::Open => ContactGeometry::Available,
             RoomLock::Locked => ContactGeometry::Withheld,
