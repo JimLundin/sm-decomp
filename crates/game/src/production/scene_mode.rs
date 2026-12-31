@@ -16,10 +16,7 @@ pub(super) fn options_file(
     selected: save_files::SavedStart,
     light: ScreenLight,
 ) -> Result<super::played::front_end::Screen, super::played::front_end::Fault> {
-    use super::played::{
-        front_end::{Fault, PlayingIntro, Screen},
-        intro,
-    };
+    use super::played::front_end::{Fault, PlayingIntro, Screen};
 
     Ok(if way == scenes::options::WayOut::CeresBegins {
         let pending = scenes::arrival::SavedArrival::released(way, selected, light)
@@ -27,8 +24,8 @@ pub(super) fn options_file(
         Screen::SavedArrival(Box::new(pending))
     } else {
         let entry = intro_file(way, begins, selected).ok_or(Fault::HandedOn(way))?;
-        let begun = intro::begins(entry.settings.language).map_err(|_| Fault::IntroLanguage)?;
-        Screen::Intro(Box::new(PlayingIntro::begin(begun, &entry)))
+        let intro = PlayingIntro::begin(&entry).map_err(|_| Fault::IntroLanguage)?;
+        Screen::Intro(Box::new(intro))
     })
 }
 

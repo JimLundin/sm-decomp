@@ -3,10 +3,8 @@ pub(in crate::production) use playback::Script;
 pub use playback::{Playback, ScriptCut, ScriptTurn};
 
 use render::Palette;
-use scenes::intro::state::{
-    ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan, StageWait,
-};
-use scenes::intro::{FightReply, Language, UnsupportedLanguage, plays};
+use scenes::intro::state::IntroState;
+use scenes::intro::{FightReply, IntroTiming, Language, UnsupportedLanguage, plays};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,24 +43,7 @@ impl State {
 }
 
 pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
-    let intro = IntroState {
-        stage: IntroStage::Begins,
-        wait: StageWait::ZERO,
-        colours: FadingColours::still_black(),
-        dissolve: 0,
-        height: 0,
-        pan: Pan::AT_REST,
-        fight: FightVisibility::Hidden,
-        baby: None,
-        page: None,
-        eyes: None,
-        caret: None,
-        glows: Glows::none(),
-        click: ClickTurn::Off,
-        brightness: render::light::ScreenLight::BLACK,
-        fade: render::light::FadeCount::ZERO,
-    };
-    admit(language, intro, Palette::BLACK)
+    admit(language, IntroTiming::<()>::waiting().scene, Palette::BLACK)
 }
 
 pub fn admit(

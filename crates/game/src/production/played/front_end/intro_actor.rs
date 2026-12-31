@@ -29,12 +29,11 @@ const fn available_units(_ammo: Ammo, stock: Stock) -> u16 {
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use ::save_files::{Gear, PlayerProfile};
-use player::intro_entry::state::{EquipmentChange, IntroFile, Presence, Supplies};
+use player::intro_entry::state::{EquipmentChange, Presence};
 use player::intro_entry::{IntroEntryState, IntroInput};
 
 use scenes::intro::FightReply;
 use types::item_controls::ItemControls;
-use types::options::Settings;
 use types::save_files::{Control, ControlBindings};
 use types::supplies::{Ammo, Stock};
 use types::{ControllerButton, Parity, Parts, Set};
@@ -267,27 +266,7 @@ impl Actors {
         self.cannon.protection
     }
 
-    pub(super) fn waiting(file: &PlayerProfile, settings: Settings) -> Self {
-        let intro_file = IntroFile {
-            energy: file.energy.count,
-            supplies: Supplies {
-                energy_capacity: file.energy.capacity,
-                ammunition: file.ammunition,
-                reserves: file.reserves,
-            },
-            controls: file.controls,
-            settings,
-        };
-        let mut entry = IntroEntryState {
-            supplies: intro_file.supplies,
-            settings,
-            controls: file.controls,
-            samus: Presence::Waiting { energy: 0 },
-        };
-        let _: Option<player::intro_entry::Creation> = entry.receive(
-            &player::intro_entry::IntroEntryRules::reference(),
-            IntroInput::File(intro_file),
-        );
+    pub(super) fn waiting(entry: IntroEntryState, file: &PlayerProfile) -> Self {
         Self {
             entry,
             owned: file.owned,

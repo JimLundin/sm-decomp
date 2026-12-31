@@ -228,6 +228,7 @@ fn intro_stage(current: &State<OpeningMusicState>) -> Option<scenes::intro::stat
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     use scenes::intro::state::IntroStage;
     use scenes::options::{OptionsStage, WayOut};
+    use types::supplies::{Ammo, Stock};
 
     let settings = Settings {
         moonwalk: SpecialSetting::On,
@@ -237,8 +238,20 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..scenes::options::OptionsState::begin(settings)
     };
-    let run = y_shoot_run();
-    let controls = run.profile.controls;
+    let mut run = y_shoot_run();
+    let reserves = Stock {
+        count: 24,
+        capacity: 100,
+    };
+    let missiles = Stock {
+        count: 3,
+        capacity: 5,
+    };
+    run.profile.reserves = reserves;
+    run.profile.ammunition[Ammo::Missiles] = missiles;
+    run.profile.owned.items = set_of([types::Item::MorphBall, types::Item::Bombs]);
+    run.profile.in_use.items = set_of([types::Item::MorphBall]);
+    let profile = run.profile.clone();
     let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
     assert_eq!(step(&mut state, &mut clock, finished()), Ok(Vec::new()));
@@ -248,8 +261,17 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         .screen
         .intro()
         .expect("intro must own the next work");
+    assert_eq!(intro.scene.intro.brightness, ScreenLight::BLACK);
+    assert_eq!(intro.scene.colours, render::Palette::BLACK);
+    assert!(!intro.has_pending());
+    assert_eq!(intro.actors.rooms, None);
     assert_eq!(intro.actors.entry.settings, settings);
-    assert_eq!(intro.actors.buttons(), &controls);
+    assert_eq!(intro.actors.buttons(), &profile.controls);
+    assert_eq!(intro.actors.energy(), Some(profile.energy));
+    assert_eq!(intro.actors.reserves(), reserves);
+    assert_eq!(intro.actors.entry.supplies.ammunition, profile.ammunition);
+    assert_eq!(intro.actors.owned, profile.owned);
+    assert_eq!(intro.actors.gear, profile.in_use);
 
     let _ = step(&mut state, &mut clock, unfinished()).unwrap();
     assert_eq!(
@@ -261,7 +283,32 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
     assert_eq!(sounds, opening_sounds());
     assert_eq!(clock.unwrap().finished_frames, 7);
-    first_work_carries(&state, settings, &controls);
+    first_work_carries(&state, settings, &profile.controls);
+}
+
+#[test]
+fn an_unsupported_intro_language_preserves_the_options_checkpoint() {
+    use scenes::options::{OptionsStage, OptionsState, WayOut};
+    use types::options::Language;
+
+    let settings = Settings {
+        language: Language::Japanese,
+        ..Settings::default()
+    };
+    let mut state = in_options(OptionsState {
+        stage: OptionsStage::HandedOn(WayOut::IntroBegins),
+        ..OptionsState::begin(settings)
+    });
+    let before = state.clone();
+    let mut clock = Some(fixture_clock());
+    let clock_before = clock;
+
+    assert_eq!(
+        step(&mut state, &mut clock, finished()),
+        Err(Fault::IntroLanguage)
+    );
+    assert_eq!(state, before);
+    assert_eq!(clock, clock_before);
 }
 
 fn opening_sounds() -> [Sound; 2] {
@@ -324,7 +371,11 @@ fn the_lend_creates_samus_owners_and_the_return_reaches_the_weapons_count() {
     let base = selected_run(Destination::Intro).profile;
     let controls = enum_map::EnumMap::from_fn(lent_binding);
     let file = PlayerProfile { controls, ..base };
-    let mut actors = super::Actors::waiting(&file, Settings::default());
+    let handoff = scenes::intro::HandOn {
+        settings: Settings::default(),
+        profile: Box::new(file.clone()),
+    };
+    let mut actors = super::PlayingIntro::begin(&handoff).unwrap().actors;
     assert_eq!(actors.energy(), Some(file.energy));
     assert_eq!(actors.rooms, None, "actors.rooms must be None");
     actors.equip(LENT_EQUIPMENT).unwrap();
