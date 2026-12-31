@@ -586,7 +586,10 @@ fn check_shaft_object_route(
     Ok(())
 }
 
-fn check_shaft_objects(turn: &Turn, video: &Video) -> Result<(), Outcome> {
+pub(in crate::replay::played) fn check_shaft_objects(
+    turn: &Turn,
+    video: &Video,
+) -> Result<(), Outcome> {
     use crate::replay::sprites::oam_bytes;
     let record = &turn.current;
     let native = crate::ppu::registers(&record.ppu);

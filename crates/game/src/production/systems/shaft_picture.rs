@@ -23,14 +23,8 @@ pub enum ShaftPictureSink {
     Discard,
 }
 
-impl ShaftPictureSink {
-    pub(crate) fn write(self, encode: impl FnOnce() -> Result<(), Fault>) -> Result<(), Fault> {
-        match self {
-            Self::Encode => encode(),
-            Self::Discard => Ok(()),
-        }
-    }
-}
+mod publication;
+pub(crate) use publication::Sprites;
 
 pub(crate) type ShaftDraw = ShaftContribution<ShaftSprite, u8>;
 

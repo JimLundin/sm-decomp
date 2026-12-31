@@ -905,14 +905,13 @@ fn resumed_shaft_background_matches_every_recorded_cut() -> Result<(), Outcome> 
 }
 
 fn check_resumed_shaft_background(live: &Run, resumed: &Run, turn: &Turn) -> Result<(), Outcome> {
+    use crate::replay::played::room_video::picture::controls;
     let right = resumed.view()?;
     if right.state != live.view()?.state {
         return Err(checkpoint_failure(turn.cut));
     }
-    crate::replay::played::room_video::picture::controls::check_published_shaft_scroll(
-        turn,
-        &right.video.video,
-    )
+    controls::check_published_shaft_scroll(turn, &right.video.video)?;
+    controls::check_shaft_objects(turn, &right.video.video)
 }
 
 fn restore_discarded_shaft<'a>(run: &Run<'a>, turn: &Turn) -> Result<Option<Run<'a>>, Outcome> {

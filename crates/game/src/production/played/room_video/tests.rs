@@ -591,3 +591,5 @@ fn a_pending_short_table_resumes_with_its_own_reach_and_cleans_the_rest() {
         None
     );
 }
+
+mod deferred;

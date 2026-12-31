@@ -682,11 +682,5 @@ impl Video {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Sprites {
-    Published,
-    Pending,
-}
-
 #[cfg(test)]
 mod tests;

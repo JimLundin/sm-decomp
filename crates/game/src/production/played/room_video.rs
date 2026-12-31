@@ -7,8 +7,7 @@ use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::production::blackout::Platform;
 use crate::production::hud;
-use crate::production::systems::shaft_picture;
-use crate::state::video::Sprites;
+use crate::production::systems::shaft_picture::{self, Sprites};
 use crate::state::video::{NmiBatch, Video, VramTransfer};
 use ::hud::HudState;
 use actors::bosses::ridley::flyby::GetawayView;
@@ -43,6 +42,25 @@ pub(super) fn install_shaft_overlay(
     display: super::RoomDisplay,
 ) -> Result<(), Fault> {
     room::shaft::install_overlay(video, &content.overlay, display).map_err(|_| Fault::Escape)
+}
+
+impl SampledPicture {
+    fn encode(
+        self,
+        batch: &mut NmiBatch,
+        content: &Content,
+        sets: &OwnerSets,
+    ) -> Result<Option<Platform>, Fault> {
+        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
+        shaft_picture::encode(batch, self.draws, content, sets)?;
+        Ok(self
+            .platform
+            .map(|look| art.platform_tiles(look))
+            .map(|&tiles| Platform {
+                start: place(Room(RoomTarget::ShaftPlatform)),
+                tiles,
+            }))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -162,25 +180,30 @@ impl RoomVideo {
         self.pending_platform
     }
 
+    pub(super) fn route_shaft_sprites(&mut self, sinks: Option<super::PictureSinks>) {
+        self.sprite_pending
+            .route(&mut self.video, &mut self.pending_platform, sinks);
+    }
+
+    pub(super) fn publish_deferred_shaft(&mut self, content: &Content) -> Result<(), Fault> {
+        self.sprite_pending.publish(&mut self.video.batch, content)
+    }
+
+    pub(in crate::production) fn has_sprite_rules(&self, rules: render::budget::Rules) -> bool {
+        self.video.has_sprite_rules(rules) && self.sprite_pending.has_rules(rules)
+    }
+
     pub(super) fn prepare_shaft_picture(
         &mut self,
-        SampledPicture { platform, draws }: SampledPicture,
+        sampled: SampledPicture,
         content: &Content,
         sets: &OwnerSets,
     ) -> Result<(), Fault> {
-        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        let mut batch = self.video.batch.shaft_sprite_scratch();
-        shaft_picture::encode(&mut batch, draws, content, sets)?;
-        self.pending_platform =
-            platform
-                .map(|look| art.platform_tiles(look))
-                .map(|&tiles| Platform {
-                    start: place(Room(RoomTarget::ShaftPlatform)),
-                    tiles,
-                });
-        self.video.batch.install_shaft_sprites(&batch);
-        self.sprite_pending = Sprites::Pending;
-        Ok(())
+        self.sprite_pending.prepare(
+            sampled.sink,
+            (&mut self.video.batch, &mut self.pending_platform),
+            |batch| sampled.encode(batch, content, sets),
+        )
     }
 
     pub(super) fn offer_enemy_tiles(

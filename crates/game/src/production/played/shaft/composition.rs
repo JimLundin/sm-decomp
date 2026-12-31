@@ -74,6 +74,7 @@ fn shaft_dust(
 }
 
 pub(in crate::production::played) struct SampledPicture {
+    pub(in crate::production::played) sink: ShaftPictureSink,
     pub(in crate::production::played) platform: Option<AlternatingLook>,
     pub(in crate::production::played) draws: Vec<ShaftDraw>,
 }
@@ -231,12 +232,12 @@ impl State {
             .chain(dust_draw(dust))
             .chain(actors.vents.into_iter().map(vent_draw));
         let sampled = SampledPicture {
+            sink: work.sink,
             platform: turn.lights.and_then(|lights| lights.platform),
             draws: preparation.compose(draws.collect()),
         };
         let room_video = work.room_video;
-        work.sink
-            .write(|| room_video.prepare_shaft_picture(sampled, content, work.sets))
+        room_video.prepare_shaft_picture(sampled, content, work.sets)
     }
 
     fn shaft_actor_pictures(

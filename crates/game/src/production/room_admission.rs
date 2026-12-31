@@ -405,7 +405,7 @@ impl crate::State<OpeningMusicState> {
 
 impl RoomVideo {
     pub(super) fn check_sprites(&self, rules: render::budget::Rules) -> Result<(), played::Fault> {
-        if self.video.has_sprite_rules(rules) {
+        if self.has_sprite_rules(rules) {
             Ok(())
         } else {
             Err(played::Fault::VideoMemory)

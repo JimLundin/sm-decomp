@@ -2671,7 +2671,7 @@ rule = "enemy-interactions/ShaftPictureOrder"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/room_video.rs"
 before = "let Sprites::Pending = self.sprite_pending else {"
-after = "let (Sprites::Pending, None) = (self.sprite_pending, self.pending_platform) else {"
+after = "let (Sprites::Pending, None) = (&self.sprite_pending, self.pending_platform) else {"
 case = "enemy-interactions/shaft-actor-picture"
 
 

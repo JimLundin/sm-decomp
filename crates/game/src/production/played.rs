@@ -429,29 +429,16 @@ impl State {
     }
 
     pub fn step(&mut self, work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
-        let frame::RoomTurnFrame {
-            room_video,
-            clock,
-            progress,
-            turn: frame,
-            content,
-            rules,
-            sinks,
-        } = work;
-        frame.inputs.validate_physical_controls()?;
-        room_video.check_sprites(rules.sprites)?;
+        let room_video = work.room_video;
+        let sinks = work.sinks;
+        let content = work.content;
+        work.turn.inputs.validate_physical_controls()?;
+        room_video.check_sprites(work.rules.sprites)?;
         self.station.validate_shaft_cursor(content)?;
-        let passing = frame.passing;
+        room_video.route_shaft_sprites(self.station.escape_shaft.as_ref().map(|_| sinks));
+        let passing = work.turn.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
-        let mut room_frame = frame::RoomTurnFrame {
-            room_video,
-            clock,
-            progress,
-            turn: frame,
-            content,
-            rules,
-            sinks,
-        };
+        let mut room_frame = frame::RoomTurnFrame { room_video, ..work };
         let output = match turn {
             play::RoomTurn::Preparation => self.prepare(&mut room_frame),
             play::RoomTurn::Passage => self.pass(room_frame),
@@ -480,6 +467,7 @@ impl State {
         display: RoomDisplay,
         output: Outputs,
     ) -> Result<Outputs, Fault> {
+        room_video.publish_deferred_shaft(content)?;
         display.receive((), || Self::publish_sprites(room_video, content))?;
         let serviced_vram = room_video.publish_room(content.standing.as_ref(), display)?;
         display.receive((), || room_video.publish_flyby())?;
