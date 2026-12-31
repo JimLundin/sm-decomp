@@ -185,6 +185,7 @@ pub struct Scroll {
 }
 
 impl Scroll {
+    #[cfg(test)]
     pub(crate) const fn pixels(self) -> types::Pair<types::Px> {
         types::Pair {
             x: core::num::Wrapping(self.x),

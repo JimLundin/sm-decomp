@@ -145,8 +145,8 @@ fn picture_cut(cut: &Cut) -> PictureCut {
         passage: cut.passage.unwrap_or(PassagePicture::FollowsDestination),
         departure: cut.departure.as_ref().map(|departure| FrontDeparture {
             aligned_start: position(departure.aligned_start),
-            prior_front_scroll: pixels(departure.prior_front_scroll),
         }),
+        front: None,
         lines: cut.level_lines.as_ref().map(LineOffer::model),
         shaft_departure: cut.shaft_departure.map(|start| ShaftDeparture {
             aligned_start: position(start),
@@ -161,7 +161,8 @@ fn restored(picture: &BackgroundPicture) -> BackgroundPicture {
 }
 
 fn starting(start: &Start) -> BackgroundPicture {
-    let fresh = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or_default()));
+    let fresh =
+        BackgroundPicture::fresh(pixels([0, 0]), pixels(start.prepared.unwrap_or_default()));
     BackgroundPicture {
         alignment: match start.alignment {
             Some(alignment) => FrontAlignment(pixels(alignment)),
@@ -201,6 +202,15 @@ fn prepared_back(cut: &Cut, at: &str) -> Option<Pair<Px>> {
 
 fn run_cut(id: &str, number: usize, carried: BackgroundPicture, cut: &Cut) -> BackgroundPicture {
     let at = format!("{id} cut {number}");
+    let carried = BackgroundPicture {
+        prepared_front: cut
+            .departure
+            .as_ref()
+            .map_or(carried.prepared_front, |departure| {
+                pixels(departure.prior_front_scroll)
+            }),
+        ..carried
+    };
     let mut picture = if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
         restored(&carried)
     } else {

@@ -321,7 +321,11 @@ fn check_shared_facts(
         Err(data_failure(Some(cut), "paired live Blackout fact"))
     })?;
     assert_eq!(rooms.right.clock, rooms.left.clock, "frame clock at {cut}");
-    Ok(())
+    if rooms.right.video.picture == rooms.left.video.picture {
+        Ok(())
+    } else {
+        Err(data_failure(Some(cut), "paired background picture"))
+    }
 }
 
 fn check_progress(cut: u64, rooms: Sides<&crate::replay::played::Room<'_>>) -> Result<(), Outcome> {
@@ -598,7 +602,14 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         let current = rows.record(cut)?;
         let place = rows.place(cut)?;
         let turn = cursor.turn(current, cut, place);
-        let _ = turn.fields(&mut run)?;
+        if cut == 223 {
+            check_resumed_front(&turn, &run)?;
+        }
+        let output = turn.advance(&mut run)?;
+        assert_eq!(output.outputs.doors.aligned_start.is_some(), cut == 222);
+        if cut == 222 {
+            check_departure(&turn, &run)?;
+        }
         if cut >= 171 {
             history_checks = history_checks.saturating_add(check_jump(&turn, &run)?);
         }
@@ -608,6 +619,37 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         cursor.finish(turn.current);
     }
     report_jump_coverage(run, history_checks)
+}
+
+fn check_departure(turn: &Turn, run: &Run) -> Result<(), Outcome> {
+    let expected = crate::replay::played::seed::front_alignment(&turn.current)?;
+    tests::diagnostic(&format!("front alignment at departure {}", turn.cut));
+    if run.view()?.video.picture.alignment == expected {
+        Ok(())
+    } else {
+        Err(data_failure(Some(turn.cut), "departure front alignment"))
+    }
+}
+
+fn check_resumed_front(turn: &Turn, run: &Run) -> Result<(), Outcome> {
+    let pair = run.paired_gameplay.as_ref().expect("front-scroll pair");
+    let mut resumed = run.restore_room(222)?;
+    resumed.replace_production(crate::replay::played::restored_production(
+        &pair.right,
+        222,
+    )?);
+    let _ = turn.advance(&mut resumed)?;
+    let picture = resumed.view()?.video;
+    let expected = crate::replay::played::seed::front_scroll(&turn.current)?;
+    let prepared = picture.picture.prepared_front;
+    if first_scroll(&picture.video) == expected
+        && prepared.x.0 == expected.x
+        && prepared.y.0 == expected.y
+    {
+        Ok(())
+    } else {
+        Err(data_failure(Some(turn.cut), "resumed front scroll"))
+    }
 }
 
 fn report_jump_coverage(run: Run, history_checks: usize) -> Result<(), Outcome> {

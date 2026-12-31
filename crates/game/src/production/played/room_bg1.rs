@@ -6,11 +6,11 @@ use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
 use render::level_lines::{
-    BackPreparation, FrontAlignment, FrontDeparture, FrontLine, FrontPicture, LineAxis,
-    PassagePicture, PictureCut,
+    BackPreparation, BackScroll, FrontDeparture, FrontLine, FrontPicture, FrontPreparation,
+    LineAxis, PassagePicture, PictureCut, PictureRequest,
 };
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
-use types::{Cell, Pair, Parts};
+use types::Cell;
 
 pub(super) struct PassageView<'a> {
     pub exports: &'a Exports,
@@ -18,23 +18,11 @@ pub(super) struct PassageView<'a> {
     pub sinks: PictureSinks,
 }
 
-struct EncodedView<'a> {
-    exports: &'a Exports,
-    timing: Timing,
-    front_scroll: FrontScrollSink,
-    lines: Option<render::level_lines::LevelLines>,
-}
-
-struct PlayView {
-    view: ViewPosition,
-    shake: effects::quake::Offset,
-    front_scroll: FrontScrollSink,
-    lines: Option<render::level_lines::LevelLines>,
-}
-
 struct RoomPicture {
-    cut: PictureCut,
+    request: PictureRequest,
     back_publication: PassagePublication,
+    front_scroll: FrontScrollSink,
+    slide_step: Option<types::Position>,
 }
 
 impl super::State {
@@ -57,71 +45,39 @@ impl super::State {
         }: PassageView<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
-        let lines = self.exposure.passage(report.exposure);
+        let cut = self.passage_cut(report, scene.camera);
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
-        sinks.display.stage(|| {
-            self.encode_passage_view(
-                room_video,
-                content,
-                EncodedView {
-                    exports,
-                    timing,
-                    front_scroll: sinks.front_scroll,
-                    lines,
-                },
-            );
-        });
-    }
-
-    fn encode_passage_view(
-        &self,
-        room_video: &mut RoomVideo,
-        content: &super::Content,
-        EncodedView {
-            exports,
-            timing,
-            front_scroll,
-            lines,
-        }: EncodedView<'_>,
-    ) {
-        let Exports { scene, report, .. } = exports;
-        let prior_front_scroll = room_video.video.batch.registers.scroll[0].pixels();
-        let cut = self.passage_cut(report, prior_front_scroll, lines);
-        let latch = if report.back.is_some() {
-            timing.shaft_slide_latch
-        } else {
-            timing.publishes
-        };
         let picture = RoomPicture {
-            cut,
-            back_publication: latch,
+            request: room_video.picture.step(&cut),
+            back_publication: if report.back.is_some() {
+                timing.shaft_slide_latch
+            } else {
+                timing.publishes
+            },
+            front_scroll: sinks.front_scroll,
+            slide_step: report.layer_2,
         };
-        self.prepare_room_picture(room_video, content, &picture);
-        if report.layer_2.is_some() {
-            commit_exposures(&mut room_video.video);
-        }
-        Self::prepare_front_scroll(
-            room_video,
-            ViewPosition(scene.camera),
-            effects::quake::NO_OFFSET,
-            front_scroll,
-        );
+        sinks
+            .display
+            .stage(|| self.encode_room_picture(room_video, content, picture));
     }
 
-    fn passage_cut(
-        &self,
+    pub(super) fn passage_cut(
+        &mut self,
         report: &rooms::doors::Report,
-        prior_front_scroll: Pair<types::Px>,
-        lines: Option<render::level_lines::LevelLines>,
+        view: types::Position,
     ) -> PictureCut {
         PictureCut {
             form: self.front_picture(),
             passage: report.picture,
-            departure: report.aligned_start.map(|aligned_start| FrontDeparture {
-                aligned_start,
-                prior_front_scroll,
+            departure: report
+                .aligned_start
+                .map(|aligned_start| FrontDeparture { aligned_start }),
+            front: Some(FrontPreparation {
+                view,
+                shake: effects::quake::NO_OFFSET,
             }),
-            lines,
+            lines: self.exposure.passage(report.exposure),
             shaft_departure: report.shaft_departure,
             back: report.back,
         }
@@ -133,50 +89,30 @@ impl super::State {
         view: ViewPosition,
         shake: effects::quake::Offset,
     ) {
-        let lines = self.exposure.play(view);
-        work.sinks.display.stage(|| {
-            self.encode_play_view(
-                work.room_video,
-                work.content,
-                PlayView {
-                    view,
-                    shake,
-                    front_scroll: work.sinks.front_scroll,
-                    lines,
-                },
-            );
-        });
-    }
-
-    fn encode_play_view(
-        &self,
-        room_video: &mut RoomVideo,
-        content: &super::Content,
-        PlayView {
-            view,
-            shake,
-            front_scroll,
-            lines,
-        }: PlayView,
-    ) {
         let cut = PictureCut {
-            lines,
+            front: Some(FrontPreparation {
+                view: view.0,
+                shake,
+            }),
+            lines: self.exposure.play(view),
             ..self.ordinary_picture_cut()
         };
         let picture = RoomPicture {
-            cut,
+            request: work.room_video.picture.step(&cut),
             back_publication: PassagePublication::Held,
+            front_scroll: work.sinks.front_scroll,
+            slide_step: None,
         };
-        self.prepare_room_picture(room_video, content, &picture);
-        Self::prepare_front_scroll(room_video, view, shake, front_scroll);
+        work.sinks
+            .display
+            .stage(|| self.encode_room_picture(work.room_video, work.content, picture));
     }
 
     pub(super) fn prepare_back_scroll(
         &self,
         room_video: &mut RoomVideo,
         quake: Option<effects::quake::Effects>,
-        publication: PassagePublication,
-    ) {
+    ) -> BackScroll {
         let cut = PictureCut {
             back: quake.map(|effects| BackPreparation::Ordinary {
                 view: self.camera.position(),
@@ -184,21 +120,25 @@ impl super::State {
             }),
             ..self.ordinary_picture_cut()
         };
-        let update = room_video.picture.step(&cut);
-        room_video.back_scroll(update.back, publication);
+        room_video.picture.step(&cut).back
     }
 
-    fn prepare_room_picture(
+    fn encode_room_picture(
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        picture: &RoomPicture,
+        picture: RoomPicture,
     ) {
-        let update = room_video.picture.step(&picture.cut);
-        for line in update.front_lines {
+        for line in picture.request.front_lines {
             self.expose_bg1(room_video, content, line);
         }
-        room_video.back_scroll(update.back, picture.back_publication);
+        room_video.back_scroll(picture.request.back, picture.back_publication);
+        if picture.slide_step.is_some() {
+            commit_exposures(&mut room_video.video);
+        }
+        picture
+            .front_scroll
+            .prepare(&mut room_video.video, room_video.picture.prepared_front);
     }
 
     const fn ordinary_picture_cut(&self) -> PictureCut {
@@ -206,6 +146,7 @@ impl super::State {
             form: self.front_picture(),
             passage: PassagePicture::FollowsDestination,
             departure: None,
+            front: None,
             lines: None,
             shaft_departure: None,
             back: None,
@@ -218,23 +159,6 @@ impl super::State {
         } else {
             FrontPicture::Tiled
         }
-    }
-
-    fn prepare_front_scroll(
-        room_video: &mut RoomVideo,
-        ViewPosition(view): ViewPosition,
-        shake: Pair<i16>,
-        sink: FrontScrollSink,
-    ) {
-        let FrontAlignment(offset) = room_video.picture.alignment;
-        sink.prepare(
-            &mut room_video.video,
-            Pair {
-                x: view.x.pixel() + offset.x,
-                y: view.y.pixel() + offset.y,
-            },
-            shake,
-        );
     }
 
     fn expose_bg1(

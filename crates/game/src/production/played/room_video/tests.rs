@@ -316,6 +316,7 @@ fn staged_back_picture() -> BackgroundPicture {
         anchor: Some(render::level_lines::ShaftAnchor(
             Scroll { x: 3, y: 4 }.pixels(),
         )),
+        prepared_front: Scroll { x: 5, y: 6 }.pixels(),
         prepared: STAGED_BACK_SCROLL.pixels(),
     }
 }

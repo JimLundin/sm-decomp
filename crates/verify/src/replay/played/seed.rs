@@ -97,25 +97,34 @@ struct SeededPicture {
     picture: render::level_lines::BackgroundPicture,
 }
 
+pub(super) fn front_alignment(
+    record: &oracle_record::FrameRecord,
+) -> Result<render::level_lines::FrontAlignment, Outcome> {
+    let [x, y] = FRONT_ALIGNMENT.map(|at| word(&record.wram, at));
+    Ok(render::level_lines::FrontAlignment(types::Pair {
+        x: core::num::Wrapping(x?),
+        y: core::num::Wrapping(y?),
+    }))
+}
+
+pub(super) fn front_scroll(
+    record: &oracle_record::FrameRecord,
+) -> Result<game::state::video::Scroll, Outcome> {
+    let [x, y] = FRONT_SCROLL.map(|at| word(&record.wram, at));
+    Ok(game::state::video::Scroll { x: x?, y: y? })
+}
+
 fn seeded_picture(
     seed: &oracle_record::FrameRecord,
     room: &played::passage::Room,
     stage: actors::population::stage::Stage,
 ) -> Result<SeededPicture, Outcome> {
     use game::state::video::Scroll;
-    use render::level_lines::{BackgroundPicture, FrontAlignment};
+    use render::level_lines::BackgroundPicture;
 
-    let [x, y] = FRONT_ALIGNMENT.map(|at| word(&seed.wram, at));
-    let alignment = FrontAlignment(types::Pair {
-        x: core::num::Wrapping(x?),
-        y: core::num::Wrapping(y?),
-    });
+    let alignment = front_alignment(seed)?;
     let anchor = shaft_anchor(&seed.wram, room, stage)?;
-    let [front_x, front_y] = FRONT_SCROLL.map(|at| word(&seed.wram, at));
-    let front = Scroll {
-        x: front_x?,
-        y: front_y?,
-    };
+    let front = front_scroll(seed)?;
     let [prepared_x, prepared_y] = super::room_video::prepared_back_scroll(seed)?;
     Ok(SeededPicture {
         front,
@@ -125,6 +134,10 @@ fn seeded_picture(
         },
         picture: BackgroundPicture {
             alignment,
+            prepared_front: types::Pair {
+                x: core::num::Wrapping(front.x),
+                y: core::num::Wrapping(front.y),
+            },
             anchor,
             prepared: types::Pair {
                 x: core::num::Wrapping(prepared_x),

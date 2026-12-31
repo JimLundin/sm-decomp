@@ -123,20 +123,23 @@ fn check_anchored_back(report: &Report) {
     let lines = exposure.passage(report.exposure);
     assert_eq!(exposure.serviced, Pair { x: 15, y: 32 });
 
-    let mut picture = BackgroundPicture::fresh(Pair {
-        x: Wrapping(0),
-        y: Wrapping(0),
-    });
+    let mut picture = BackgroundPicture::fresh(
+        Pair {
+            x: Wrapping(256),
+            y: Wrapping(512),
+        },
+        Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+    );
     let request = picture.step(&PictureCut {
         form: FrontPicture::Turning,
         passage: report.picture,
-        departure: report.aligned_start.map(|aligned_start| FrontDeparture {
-            aligned_start,
-            prior_front_scroll: Pair {
-                x: Wrapping(256),
-                y: Wrapping(512),
-            },
-        }),
+        departure: report
+            .aligned_start
+            .map(|aligned_start| FrontDeparture { aligned_start }),
+        front: None,
         lines,
         shaft_departure: report.shaft_departure,
         back: report.back,

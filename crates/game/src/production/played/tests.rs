@@ -52,16 +52,17 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     let quiet = absent.clone();
     let mut quiet_video = absent_video.clone();
 
-    absent.prepare_back_scroll(&mut absent_video, None, Held);
-    quiet.prepare_back_scroll(
+    let unchanged = absent.prepare_back_scroll(&mut absent_video, None);
+    absent_video.back_scroll(unchanged, Held);
+    let changed = quiet.prepare_back_scroll(
         &mut quiet_video,
         Some(Effects {
             front: NO_OFFSET,
             back: NO_OFFSET,
             actor_shake: ActorShake::Unasked,
         }),
-        Held,
     );
+    quiet_video.back_scroll(changed, Held);
 
     let prepared = Scroll {
         x: 0_u16.wrapping_sub(16),
@@ -404,6 +405,7 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
 
 #[path = "../../../../clean/actors/tests/door_fixture/mod.rs"]
 mod door_fixture;
+mod front_scroll;
 #[path = "../../../../clean/actors/tests/pad_fixture/mod.rs"]
 mod pad_fixture;
 #[path = "../../../../clean/actors/tests/ridley_content/mod.rs"]

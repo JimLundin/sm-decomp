@@ -22,12 +22,16 @@ while that destination form is turning.
 
 **Passage inputs.** The passage gives `render::level_lines::PassagePicture`, which
 says whether this line offer keeps the old tiled front. During horizontal departure it also
-supplies the aligned start in `types::Position`. At that departure the picture supplies its
-prior front scroll as `types::Pair<types::Px>`. The station's escape-active fact enters the
+supplies the aligned start in `types::Position`. The station's escape-active fact enters the
 passage as `rooms::doors::EscapeContext`. A doorway's passage content marks whether
 its leftward escape departure leads from the falling-tile room to the elevator. When both
 facts hold, the passage gives `render::level_lines::ShaftDeparture`, carrying that
 same aligned start.
+
+**Front preparation.** `render::level_lines::FrontPreparation` carries the view in
+`types::Position` and the front displacement in `types::Pair<i16>`. Ordinary play supplies
+[world-quake](world-quake.md)'s front displacement. A passage supplies zero displacement.
+The picture keeps the prepared front scroll even when the display skips the picture.
 
 **Back preparation.** The receiving `render::level_lines::BackPreparation` takes
 one of two offers. The passage offers the service view of a movement on the qualifying shaft
@@ -50,15 +54,14 @@ Mechanisms: none
 | Quantity | Units and type | Read by |
 | --- | --- | --- |
 | front-picture alignment | `render::level_lines::FrontAlignment`, a pair of whole-pixel offsets modulo 65,536 | `SlideKeepsTheFrontAligned`, `LinesGoToTheFrontPicture` |
+| prepared front scroll | `types::Pair<types::Px>`, whole pixels modulo 65,536 | `SlideKeepsTheFrontAligned`, output |
 | back-picture anchor | optional `render::level_lines::ShaftAnchor`, a pair of whole-pixel positions modulo 65,536 | `ShaftBackgroundTravels` |
 | prepared back scroll | `types::Pair<types::Px>`, whole pixels modulo 65,536 | `ShaftBackgroundTravels`, output |
 | first destination block in the front picture | `render::level_lines::PlacedLine`, whole blocks. x is 0 to 4111, y is 0 to 4110 | output |
 
-Carry and restore front alignment, the optional anchor and the prepared back scroll. A fresh
-picture starts with zero front alignment and no anchor. Its initial prepared back scroll is
-the scroll supplied with the initial picture. Loading destination contents during the slide
-does not itself replace these carried values. A resume of an existing picture restores all
-three, with the prepared back scroll as it stood at the saved cut.
+Carry and restore front alignment, the optional anchor and both prepared scrolls. A fresh
+picture starts with zero front alignment, no anchor and the two supplied scrolls.
+Loading destination contents during the slide leaves these carried values intact.
 
 ### SlideKeepsTheFrontAligned
 - summary: the front picture keeps its alignment when the horizontal slide puts the view behind
@@ -70,10 +73,13 @@ three, with the prepared back scroll as it stood at the saved cut.
   P-prior-shaken-scroll).
 - params: none.
 - Horizontal [SettingOff](world-doors.md#settingoff) → on each axis the aligned start is the
-  position from which the first step is about to move. Set front alignment to the prior front
-  scroll less the aligned start's whole-pixel position, modulo 65,536.
+  position from which the first step is about to move. Set front alignment to the prior prepared
+  front scroll less the aligned start's whole-pixel position, modulo 65,536.
 - Later steps use that alignment. Without a new horizontal departure this rule leaves it as it
   was.
+- On a front preparation, first apply any departure on this cut. Add alignment and front
+  displacement to the view's whole pixels on each axis, modulo 65,536. Keep the result as
+  the prepared front scroll. A cut without a front preparation keeps the previous scroll.
 
 ### LinesGoToTheFrontPicture
 - summary: a line appears in the tiled front picture when the view exposes it.

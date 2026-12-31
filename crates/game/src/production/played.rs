@@ -744,9 +744,8 @@ impl State {
             self.passage.room.entry.apply_rotation(&update, timing);
         }
         self.station.ran(enemies);
-        display.stage(|| {
-            self.prepare_back_scroll(work.room_video, Some(shaken), timing.publishes);
-        });
+        let back = self.prepare_back_scroll(work.room_video, Some(shaken));
+        display.stage(|| work.room_video.back_scroll(back, timing.publishes));
         self.quake = quake;
     }
 

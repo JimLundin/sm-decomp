@@ -62,14 +62,29 @@ impl FrontAlignment {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrontDeparture {
     pub aligned_start: Position,
-    pub prior_front_scroll: Pair<Px>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrontPreparation {
+    pub view: Position,
+    pub shake: Pair<i16>,
+}
+
+impl FrontPreparation {
+    pub(crate) fn prepared(self, alignment: FrontAlignment) -> Pair<Px> {
+        Pair {
+            x: self.view.x.pixel() + alignment.0.x,
+            y: self.view.y.pixel() + alignment.0.y,
+        }
+        .shifted(self.shake)
+    }
 }
 
 impl FrontDeparture {
-    pub(crate) fn alignment(self) -> FrontAlignment {
+    pub(crate) fn alignment(self, prior_front_scroll: Pair<Px>) -> FrontAlignment {
         FrontAlignment(Pair {
-            x: self.prior_front_scroll.x - self.aligned_start.x.pixel(),
-            y: self.prior_front_scroll.y - self.aligned_start.y.pixel(),
+            x: prior_front_scroll.x - self.aligned_start.x.pixel(),
+            y: prior_front_scroll.y - self.aligned_start.y.pixel(),
         })
     }
 }

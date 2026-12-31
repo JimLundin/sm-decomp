@@ -46,12 +46,12 @@ pub enum FrontScrollSink {
 }
 
 impl FrontScrollSink {
-    pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
+    pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>) {
         if matches!(self, Self::Encode) {
             video
                 .batch
                 .registers
-                .scroll_front(Scroll::from_pixels(pixels.shifted(shake)));
+                .scroll_front(Scroll::from_pixels(pixels));
         }
     }
 }

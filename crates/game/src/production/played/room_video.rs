@@ -62,11 +62,15 @@ pub struct RoomVideo {
 
 impl Default for RoomVideo {
     fn default() -> Self {
+        let origin = types::Pair {
+            x: core::num::Wrapping(0),
+            y: core::num::Wrapping(0),
+        };
         Self {
             video: Box::default(),
             published_light: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
-            picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
+            picture: BackgroundPicture::fresh(origin, origin),
             standard_objects: None,
             pending_platform: None,
             sprite_pending: Sprites::Published,
