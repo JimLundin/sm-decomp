@@ -163,8 +163,7 @@ enum VectorSource {
 struct ControlsVisit {
     id: String,
     entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: VectorSource,
+    source: VectorSource,
     phase: ControlsPhase,
     work_start: Option<WorkStart>,
     reported_draw: Option<RoomDraw>,
@@ -288,6 +287,7 @@ impl ControlsVisit {
     }
 
     fn check(&self) {
+        let _ = &self.source;
         assert_eq!(self.entries, ["PassageJumpHistory"], "{}", self.id);
         let defaults = default_controls();
         let bindings = ControlBindings::from_fn(|control| match control {

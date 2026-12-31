@@ -1197,15 +1197,13 @@ struct WeaponSchedule {
     shot_hold_before: u16,
     shot_x_before: u32,
     shot_hold_after: u16,
-    #[serde(rename = "shot_x_at_population")]
-    population_shot_x: Option<u32>,
+    shot_x_at_population: Option<u32>,
     shot_x_after: Option<u32>,
     pending_at_population: Option<AimPublication>,
     pending_after: Option<AimPublication>,
     visits: Vec<ScheduleVisit>,
     later_publication: AimPublication,
-    #[serde(rename = "pending_after_movement")]
-    later_pending: AimPublication,
+    pending_after_movement: AimPublication,
 }
 
 #[derive(Deserialize)]
@@ -1408,7 +1406,7 @@ impl WeaponSchedule {
         let mut weapons = candidates.weapons;
         self.check_observation(&weapons, candidates.running.inputs);
         weapons.publish_aim(candidates.running.player.flatten());
-        let expected = self.later_pending.heading();
+        let expected = self.pending_after_movement.heading();
         assert_eq!(weapons.pending_aim, expected, "{}", self.id);
     }
 
@@ -1424,7 +1422,7 @@ impl WeaponSchedule {
             Admission::Held => observe(weapons),
         };
         let x = match self.population {
-            Admission::Admitted => self.population_shot_x.unwrap(),
+            Admission::Admitted => self.shot_x_at_population.unwrap(),
             Admission::Held => self.shot_x_after.unwrap(),
         };
         let aim = match self.population {
