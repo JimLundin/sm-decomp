@@ -49,6 +49,29 @@ impl OpeningReplay<'_> {
     }
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn the_title_begins_with_a_black_picture() {
+    use game::state::render::{Frame, Picture};
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
+    let opened = super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let cut = 271;
+    let opening =
+        start_opening(&opened.content, opened.intro, &mut rows).played_through(&mut rows, 1..=cut);
+    let registers = crate::ppu::registers(&opening.previous.ppu);
+    assert_eq!(crate::replay::light::visible_brightness(&registers), 0);
+    let expected = Frame {
+        cut,
+        picture: Picture::Black,
+    };
+    assert!(
+        opening.run.current().picture(cut) == Ok(expected),
+        "title at {cut}"
+    );
+}
+
 fn with_opening(
     run: &super::Run,
     state: super::front_end::State<OpeningMusicState>,

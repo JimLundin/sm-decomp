@@ -1,10 +1,15 @@
 #![cfg(test)]
 
-use super::rows::RowLocation;
+use super::background::{TiledLayer, WIDTH};
+use super::rows::{Playback, Replay, RowLocation, Turn};
+use super::{Outcome, Run};
 use super::{colours, seed_controller};
+use crate::replay::data_failure;
 use crate::replay::landing_site;
 use game::production::RoomSnapshot;
+use game::state::render::Picture;
 use game::state::video::Oam;
+use oracle_record::FrameRecord;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -97,4 +102,194 @@ fn check_prepared_palette(
             );
         }
     }
+}
+
+fn recorded_bar(record: &FrameRecord) -> Result<Picture, Outcome> {
+    bar_pixels(record, &record.cgram)
+}
+
+fn bar_pixels(record: &FrameRecord, colours: &[u16]) -> Result<Picture, Outcome> {
+    let view = crate::ppu::registers(&record.ppu);
+    assert_eq!(crate::replay::light::visible_brightness(&view), 15);
+    if !view.sub_screen.contains(game::state::video::Layer::Bg3) {
+        return Err(data_failure(Some(record.index), "missing HUD layer"));
+    }
+    let plane = TiledLayer::from_screen(&view, 2)?;
+    let points = (1..=31).flat_map(|y| (0..WIDTH).map(move |x| [x, y]));
+    let pixels = points
+        .map(|point| {
+            plane
+                .pixel(point, &record.vram, colours)
+                .map(|pixel| pixel.map(|paint| paint.colour))
+        })
+        .collect::<Result<Vec<_>, Outcome>>()?;
+    if pixels.iter().all(Option::is_none) {
+        return Err(data_failure(Some(record.index), "no glyph ink"));
+    }
+    Ok(Picture::StatusBar(pixels.into_boxed_slice()))
+}
+
+fn published_bar(run: &Run, cut: u64) -> Picture {
+    let frame = run.production.picture(cut).expect("published status bar");
+    assert_eq!(frame.cut, cut);
+    frame.picture
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn opening_bar_survives_a_skipped_picture_and_a_held_publication() -> Result<(), Outcome> {
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
+    let controller = seed_controller(&seed)?;
+    let mut replay = Replay::new(Playback::new(seed, controller, 1..=224));
+    replay.advance_before(&mut rows, &mut run, 222)?;
+    assert_eq!(
+        run.production.picture(221).err(),
+        Some(game::state::render::Unsupported::Fade)
+    );
+    let first = replay.turn_at(&mut rows, 222)?;
+    let _ = first.advance(&mut run)?;
+    let expected = recorded_bar(&first.current)?;
+    assert!(
+        published_bar(&run, 222) == expected,
+        "first full light at 222"
+    );
+    let mut silent = run.restore_room(222)?;
+    let next = replay.turn_at(&mut rows, 223)?;
+    let mut held = check_bar_colours(&run, next, &expected)?;
+    let direct = next.advance(&mut run)?;
+    let shown = published_bar(&run, 223);
+    assert!(shown == recorded_bar(&next.current)?, "status bar at 223");
+    next.check_continuation(&mut silent, &run, &direct)?;
+    let resume = replay.turn_at(&mut rows, 224)?;
+    held.release(resume)?;
+    let result = resume.advance(&mut run)?;
+    resume.check_continuation(&mut silent, &run, &result)?;
+    assert!(silent.production == run.production, "simulation at 224");
+    let resumed = published_bar(&silent, 224);
+    assert!(resumed == published_bar(&run, 224), "resumed at 224");
+    assert!(
+        resumed == recorded_bar(&resume.current)?,
+        "status bar at 224"
+    );
+    Ok(())
+}
+
+fn visible_slot(record: &FrameRecord) -> Result<usize, Outcome> {
+    let plane = TiledLayer::from_screen(&crate::ppu::registers(&record.ppu), 2)?;
+    for point in (1..=31).flat_map(|y| (0..WIDTH).map(move |x| [x, y])) {
+        if let Some(ink) = plane.sample(point, &record.vram)? {
+            return Ok(ink.slot);
+        }
+    }
+    Err(data_failure(
+        Some(record.index),
+        "missing visible status colour",
+    ))
+}
+
+struct HeldBar<'a> {
+    run: Run<'a>,
+    slot: usize,
+}
+
+impl HeldBar<'_> {
+    fn release(&mut self, turn: &Turn) -> Result<(), Outcome> {
+        publish_bar(
+            &mut self.run,
+            turn,
+            rooms::doors::PassagePublication::Publishes,
+        )?;
+        let shown = published_bar(&self.run, turn.cut);
+        let expected = changed_bar(&turn.current, self.slot)?;
+        assert!(shown == expected, "released colour at {}", turn.cut);
+        assert!(
+            shown != recorded_bar(&turn.current)?,
+            "released ink must be visible"
+        );
+        Ok(())
+    }
+}
+
+fn changed_bar(record: &FrameRecord, slot: usize) -> Result<Picture, Outcome> {
+    let colours = super::tests::flipped_words(&record.cgram, slot, 1);
+    bar_pixels(record, &colours)
+}
+
+fn check_bar_colours<'a>(
+    run: &Run<'a>,
+    next: &Turn,
+    prior: &Picture,
+) -> Result<HeldBar<'a>, Outcome> {
+    use rooms::doors::PassagePublication::{Held, Publishes};
+    let expected = recorded_bar(&next.current)?;
+    let visible = visible_slot(&next.current)?;
+    let mut hidden = run.restore_room(222)?;
+    recolour(&mut hidden, 0)?;
+    publish_bar(&mut hidden, next, Publishes)?;
+    assert!(
+        published_bar(&hidden, 223) == expected,
+        "transparent colour"
+    );
+
+    let mut live = run.restore_room(222)?;
+    recolour(&mut live, visible)?;
+    let mut held = live.restore_room(222)?;
+    publish_bar(&mut live, next, Publishes)?;
+    let changed = published_bar(&live, 223);
+    assert!(
+        changed == changed_bar(&next.current, visible)?,
+        "published ink pixels"
+    );
+    assert!(changed != expected, "published ink must change");
+    assert!(changed != *prior, "held control must distinguish new ink");
+    publish_bar(&mut held, next, Held)?;
+    assert!(published_bar(&held, 223) == *prior, "held bar at 223");
+    let restored = held.restore_room(223)?;
+    assert!(
+        published_bar(&restored, 223) == *prior,
+        "restored hold at 223"
+    );
+    Ok(HeldBar {
+        run: restored,
+        slot: visible,
+    })
+}
+
+fn recolour(run: &mut Run, slot: usize) -> Result<(), Outcome> {
+    let original = run.view()?.state.palette.current.get(slot).unwrap();
+    let changed = render::Colour::new(original.bits() ^ 1).unwrap();
+    run.edit_room(|snapshot| snapshot.room.palette.current.lay_from(slot, &[changed]));
+    Ok(())
+}
+
+fn publish_bar(
+    run: &mut Run,
+    turn: &Turn,
+    publishes: rooms::doors::PassagePublication,
+) -> Result<(), Outcome> {
+    use game::production::played::{
+        Frame,
+        passage::{Passing, Timing},
+    };
+    use rooms::doors::Doors;
+    let inputs = run.room_inputs(turn, &Doors::Play)?;
+    let hud = super::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
+    let Passing { timing, admitted } = run.room_work(turn)?;
+    let passing = Passing {
+        timing: Timing {
+            publishes,
+            ..timing
+        },
+        admitted,
+    };
+    let _ = run.advance_room(
+        Frame {
+            inputs: &inputs,
+            hud,
+            passing: &passing,
+        },
+        turn,
+    )?;
+    Ok(())
 }
