@@ -1755,7 +1755,7 @@ before = '''let events = scenes::intro::take_cut(
             cut,
             ScriptContext {
                 content: &context.content.intro,
-                rules: context.rules.intro,
+                rules: context.rules.screens.intro,
             },
         )
         .install(|request| recipient.install(request))
@@ -1766,7 +1766,7 @@ after = '''let mut replay = work.timing.clone();
             cut,
             ScriptContext {
                 content: &context.content.intro,
-                rules: context.rules.intro,
+                rules: context.rules.screens.intro,
             },
         )
         .install(|request| recipient.install(request))
@@ -1777,7 +1777,7 @@ after = '''let mut replay = work.timing.clone();
             let _ = scenes::intro::take_cut(
                 &mut replay,
                 cut,
-                ScriptContext { content: &context.content.intro, rules: context.rules.intro },
+                ScriptContext { content: &context.content.intro, rules: context.rules.screens.intro },
             )
             .install(|request| recipient.install(request))
             .turn(|turn, room| recipient.turn(turn, room));
