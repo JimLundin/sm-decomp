@@ -581,6 +581,7 @@ dependencies = [
 name = "scenes"
 version = "0.1.0"
 dependencies = [
+ "effects",
  "enum-map",
  "hud",
  "player",

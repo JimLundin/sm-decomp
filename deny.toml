@@ -40,7 +40,7 @@ deny = [
   { crate = "projectiles", wrappers = ["data", "game", "import", "verify", "play"], reason = "data and import use the model’s clip, aim and quantity types; game and play run it and verify checks it" },
   { crate = "collision", wrappers = ["game", "verify", "projectiles", "actors", "player"], reason = "game runs the model and verify checks it; projectiles, actors, and player use its contact rules" },
   { crate = "sound", wrappers = ["game", "verify", "data", "actors", "scenes", "rooms", "play", "flow", "player", "hud", "projectiles", "tilemap"], reason = "MODEL decision 43: clean crates read the model's types; data holds the model's content in the model's own types" },
-  { crate = "effects", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: rooms gives room setup's haze in effects::haze::HazeColour; game runs the model and verify checks it" },
+  { crate = "effects", wrappers = ["game", "verify", "rooms", "scenes"], reason = "Under MODEL decision 43, rooms supplies effects::haze::HazeColour and scenes sends effects::palette::Request. Game runs the model and verify checks it." },
   { crate = "scenes", wrappers = ["game", "verify", "data", "import", "flow"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "shared_random", wrappers = ["game", "verify", "rooms", "actors", "flow", "scenes", "play"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
   { crate = "save_files", wrappers = ["game", "verify", "play", "scenes", "data", "import"], reason = "game runs the model, verify checks it, and data and import use the model's completion mark" },
