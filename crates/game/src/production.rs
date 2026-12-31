@@ -12,6 +12,7 @@ mod content;
 pub mod escape_departure;
 pub mod flight_admission;
 mod front_end_admission;
+pub use front_end_admission::boot;
 pub mod hud;
 pub mod intro_missile_scope;
 mod journey;
