@@ -79,6 +79,42 @@ $TEMP/collab/screens-flight-1091-model/ (local only), the #1014 model with the h
   770. The arrival seed (`any-ceres-arrival` cut 0) has `0051` = 80h, the hand-on at 802.
   Every other field and count is the #1014 amendment's, unchanged.
 
+### FlightLights requests
+
+The request model takes the entering stage and zoom and whether the frame finished.
+Its independent checks use the settled CGRAM palette and newly occupied
+[effect places](../world/world-palette-effects.decode.md#ram-mapping) in advancing order.
+The setup loads the palette and transfers sprite art under blanking. Sprite memory
+already changes by cut 31 while CGRAM still holds the old colours. Cut 32 is the first
+finished frame. The request describes the settled picture, leaving partial transfers
+to the platform. At 32 all 256 colours match the imported palette and 200 differ from 31.
+Setup clears and enables effects at `$8B:BDAA` and `$8B:BDAE`. The places are already
+empty here, so this recording cannot distinguish a missing stop. Check the request
+itself in R-setup and C-setup-lit.
+
+The last rush starts at zoom 32 and ends at 16 on cut 115. The turn on 116 requests
+the engine and then the station sprite at `$8B:BE68` and `$8B:BE6F`. Read their references
+from the operands at `$8B:BE66` and `$8B:BE6D`. The first two places show both first
+samples on the turn. The station holds through 119 and changes on 120. Its program
+shares samples with the later navigation effect `$8D:E1B8`. Check the destination too.
+The station sprite starts at colour 237 and the later effect at 109.
+
+- All 42 vectors match the request model, including no frame at entry. C-last-rush
+  and C-turn-vortex differ only in entering zoom with the same invented turn. Swapping
+  references, requiring the station to be drawn and omitting the setup stop each fail.
+- All 802 intervals agree on the observable requests, running IDs, sample pointers,
+  timers, destinations and published palette. Empty requests agree on 800. Empty
+  places agree on 115. The 743 finished frames and 59 holds include no hold during
+  either light's run. Inserting a hold and restoring the observer state before 32,
+  116, 117, 120 and 802 leaves the next result unchanged.
+- Installing early fails at 31. Turning on equality fails at 115. Reversing or
+  delaying starts, using the later destination or skipping the first advance fails
+  at 116. Repeating starts fails at 117 and stopping at the end fails at 802.
+- For integration compare the fresh report before applying the requests, then compare
+  the running places and published colours separately. Repeat from restored setup,
+  turn and active holds. This projection checks neither transferred sprite art nor
+  composed pixels. The platform and renderer still own those comparisons.
+
 ### The colours at the hand-on
 
 - The setup writes all 256 current colours (`$7E:C000..C1FF`) from Flight art
@@ -203,7 +239,7 @@ The row is `any-fly-to-ceres` (seed at movie frame 7,512, 803 cuts). What it nee
 5. **Compare at each cut from 32 to 802:** the RAM mapping's State fields and outputs. Cuts 1-31
    are the setup frame's working values: compare only the brightness (blanked, 0). The streams
    no owner here produces, each masked with its writer:
-   - CGRAM: the setup's content load at cut 32 (197 colours; AF5 content, through T1's load),
+   - CGRAM: the setup's content load at cut 32 (256 colours from AF5 through T1),
      and from 116 colours 95, 237 and 238 (R4's palette cycles, `$E1A8` and `$E1AC`) until R4
      joins the loop.
    - The PPU mirrors the stages write: `006F` and `0072` at the turn (`$BE09`: subscreen off,

@@ -1,7 +1,7 @@
 # The gunship's flight to Ceres: behaviour spec
 
 Mechanisms: render::light, render::palette, render::plane, types::program, render::budget,
-  render::sprite
+  render::sprite, render::colour_effects
 
 Mechanism spec: its music requests are rows of the
 [music request](../audio/audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its
@@ -26,8 +26,8 @@ the gunship (its angle, its zoom
 and its position across the screen), the sprites (their places and motion), the white flash,
 the label's step, the screen's brightness and the fade's count, from the State it begins with;
 and what it hands the renderer each frame (the plane's transformation, the scroll, the flash,
-the sprites it draws in their order, the label's letters), the music requests it hands to audio
-(U1) and the random draw each of its frames makes.
+the sprites it draws in their order, the label's letters), the requests for art and lights,
+the music requests it hands to audio (U1) and the random draw each of its frames makes.
 
 The flight holds the [shared plane pose](../game/plane.md#values). Its frame report gives the
 matrix and whole-pixel scroll together as `PlaneTransform`, from the pose after the
@@ -51,6 +51,9 @@ place and speed), how it turns (the plane's angle
   rank and colour row and offers them as `render::sprite::SpriteDrawRequest` values.
 - **The sprite budget** is `render::budget::Rules` from the picture owner,
   part of the flight's configuration independently of which cut advances.
+- **The two lights** added to `scenes::flight::state::SceneTurn` are the gunship's
+  `engine_accent` and the station sprite's `navigation_light`. Each names a
+  `render::colour_effects::ColourEffectRef` in the supplied effect content.
 
 **What it hands the others, each frame:** the plane's transformation (four values) and its
 scroll, to the renderer (the plane's drawing is the platform's); the flash, to the renderer's
@@ -63,11 +66,18 @@ reports the actual readiness read to Flow and replay. After reporting completion
 hands `scenes::arrival::HandOn` to the new game with the screen's brightness as it stands.
 Its next frame of work is the new game's.
 
-**What it leaves.** The colours that cycle while it plays (the gunship's engine, the station's
-lights) are the colour cycles' (the plan's R4). The pictures on the plane (the gunship from the
-front, then from behind), how the picture's layers mix as each stage sets them, and the sprites'
-pictures are content, drawn by the platform, and not compared here. Loading the flight's content
-(its colours included), its length and the lag frames are the platform's (T1). Its music is
+**Picture requests.** `scenes::flight::FlightReport::picture_requests` (add) gives the
+ordered requests for the picture owner to install the flight's sprite art and starting
+palette, and for [the colour effects](../world/world-palette-effects.md#effectstarts)
+to stop or start.
+The receiver supplies `effects::palette::Request::StopAll` or
+`effects::palette::Request::Start` with each requested reference unchanged.
+
+**What it leaves.** The colour effects owner plays the engine and station lights. The
+pictures on the plane (the gunship from the front, then from behind), how the picture's
+layers mix as each stage sets them, and the sprites' pictures are content, drawn by the
+platform, and not compared here. The platform (T1) loads the flight's content, including
+its colours, and owns the length of the load and the lag frames. Its music is
 asked through the music request (`sound::MusicRequest`). The opening schedule supplies the
 live reply at the flight's read. Saving the file as the new game begins is P2's. The shared
 [draw list](../game/sprite-draw-list.md) owns origin admission, piece placement and slot allocation
@@ -76,7 +86,7 @@ row into the screen's sprite table is the engine's encoding. What the random num
 is its readers'.
 
 **What it extends.** The flight's frame report carries the music requests to audio,
-admitted sprite references, the shared sprite frame and the random draws.
+picture requests, admitted sprite references, the shared sprite frame and the random draws.
 
 **Notation.** Positions are pixels across the screen, x rightward and y downward, signed 16-bit
 whole pixels with a fraction in 65,536ths (`-72.0`); a fraction written in hex is in
@@ -121,6 +131,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | a track waits | `sound::MusicReply`'s `waiting`: a request waits in the music request's queue as the frame's step runs | `PictureAppears` |
 | sampled reply | `Option<sound::MusicReply>`, one reply per reached readiness read | `PictureAppears`, Flow and replay |
 | the sprites' looks | `render::sprite::SpriteFigure` per kind, with first and second figures for the vortex | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
+| the two lights | two `render::colour_effects::ColourEffectRef` values from the scene's turn | `FlightLights` |
 | the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label and vortex programs, whose shows hold for 1 to 65,535 frames | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
 ### 1.4 What it reports (Outputs)
@@ -135,6 +146,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
+| picture requests | `InstallFlightArt`, `StopColourEffects` or `StartColourEffect` carrying one effect reference, in order | picture and colour effects owners |
 | the music requests | an ordered list of `sound::MusicRequest`: `Set(ceres)` and `Track(station_theme)`, each with its `MusicDelay` | output (the music request) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
 | the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
@@ -198,7 +210,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   until it would be too large, and then the view turns to follow it away.
 - params: the zoom's step 16; the zoom it turns at, under 32.
 - switch: Fixed.
-- `RushingIn`, the zoom `z` at least 32 → the zoom `z − 16` [R-rush-first, R-rush-mid]
+- `RushingIn`, the zoom `z` at least 32 → the zoom `z − 16` [R-rush-first, R-rush-mid,
+  C-last-rush]
 - `RushingIn`, the zoom under 32 → the turn (`ViewTurnsAway`) [R-turn]
 - checked: oracle (recorded cases R1, R2, R3); constructed.
 
@@ -211,7 +224,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 - switch: Fixed.
 - `RushingIn`, the rushing stars placed with speed `v` → their speed `v + 128`; their place and
   the plane's position each move by `(v + 128) / 256` px on x and on y alike, fractions carried
-  `(v + 128) × 256` in 65,536ths [R-appear, R-rush-first, R-rush-mid]
+  `(v + 128) × 256` in 65,536ths [R-appear, R-rush-first, R-rush-mid, C-last-rush]
 - In any other stage, or with no rushing stars, nothing rushes (R-wait, R-turn).
 - checked: oracle (recorded cases S3, R1, R2); constructed.
 
@@ -228,6 +241,25 @@ of them in any value this spec allows, read them back, carry them and restore th
   rushing stars gone and each of the turn's sprites placed at its place with fractions 0, with
   its drift and wrap [R-turn, C-turn-fraction]
 - checked: oracle (recorded case R3); constructed.
+
+### FlightLights
+- kind: output.
+- summary: the flight gets its own colours in the dark. The engine flickers and the station
+  lights pulse from the moment the view turns, even under the white flash.
+- params: the two effects come from the scene's turn content.
+- switch: Fixed.
+- `Starting` → when the flight is made ready, ask to install its sprite art and starting
+  palette together, then stop all running colour effects. Start neither light
+  [R-setup, C-setup-lit].
+- The view turns away (`ViewTurnsAway`) → start the engine accent, then the station
+  sprite's navigation light. Send both references in that order even if the station has
+  no figure to draw [R-turn, C-turn-fraction, C-turn-vortex].
+- Any other flight frame → no picture requests. A rush from zoom 32 to 16 starts neither
+  light. Flying away, showing the label and fading out leave the effects running,
+  including on the last blank frame
+  [R-wait, R-appear, C-last-rush, R-away-first, R-station, R-fade-last, C-done].
+- checked: oracle (setup publication and the two starts), constructed. The recorded setup
+  finds the effect places empty. The stop is checked by its request.
 
 ## 4. Flying away toward the station
 
@@ -475,6 +507,11 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
 - So on the frame the picture appears the stars already rush (R-appear); on the turn the
   rushing stars are gone before they would rush, and the new sprites drift on the frame they
   are placed (R-turn); on the station's frame the transformation is the square one at 256.
+- **Picture requests** belong to the finished frame that makes them. Admission, restoring
+  a state and holding an unfinished frame issue none. A restored frame that still has to
+  finish makes its requests once when it finishes. Apply them before
+  [advancing the effects](../world/world-palette-effects.md#order-that-matters) on that
+  frame. Each admitted light shows its first sample on the turn. A hold advances no light.
 - **The turn's frame** changes neither the zoom nor the flash's fade: the zoom falls no further
   and the flash is first dimmed on the next frame.
 - **The station's frame** does fade the flash and drift the plane before the plane is put back,
@@ -491,8 +528,10 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
 - **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
   and how the picture's layers mix as each stage sets them. E4 receives the scene's
   [shared transform](../game/plane.md#planetransforms).
-- **The colours that cycle (R4):** the gunship engine's flicker and the station's lights, from
-  the turn on.
+- **The colours that cycle (R4):** [the colour effects](../world/world-palette-effects.md)
+  own the running places, sample colours, destinations, holds and repeats. The renderer
+  keeps the published colours when the new game takes over. The flight sends no further
+  requests after its last frame.
 - **The pictures (content, drawn by the platform):** the gunship from the front and from behind
   on the plane, the sprites' pictures and their animation, the label's letters, and the
   flight's colours as its content loads them.
@@ -530,6 +569,7 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `EachFrameDrawsOnce` (`FlightReport::random_draws`, `random_draws`)
   - `FlightEnds` (`FlightReport::done`, `hands_on`)
   - `FlightIsMadeReady` (`FlightReport::music`)
+  - `FlightLights` (`FlightReport::picture_requests`, add)
   - `PictureAppears` (`FlightReport::music_sample`, add)
   - `LabelIsTyped` (`FlightReport::typed`)
   - `PlaneTransforms` (`FlightReport::plane`)
@@ -553,3 +593,4 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`)
 - [clean/scenes/src/flight/state.rs](../../../crates/clean/scenes/src/flight/state.rs)
   - `FlightBegins` (`State::begins`)
+  - `FlightLights` (`SceneTurn::engine_accent`, `SceneTurn::navigation_light`, add)
