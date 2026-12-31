@@ -70,10 +70,10 @@ const steps = (points: ReadonlyArray<Point>, until: string): string => {
 
 const bars = (points: ReadonlyArray<Point>): ReadonlyArray<Bar> => {
   const [start] = points;
-  const end = points.at(-one);
-  if (start === undefined || end === undefined) {
+  if (start === undefined) {
     return [];
   }
+  const end = points.at(-one) ?? start;
   const slots = days(start.date, end.date) + one;
   const most = peak(points);
   return points.map((point) => ({

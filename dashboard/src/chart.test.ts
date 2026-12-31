@@ -10,12 +10,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 const reached = [
   { date: "2026-11-24", value: 100 },
   { date: "2026-11-26", value: 400 },
-];
+] as const;
 const landed = [
   { date: "2026-12-01", value: 2 },
   { date: "2026-12-02", value: 8 },
   { date: "2026-12-04", value: 4 },
-];
+] as const;
 const project = decodeProject(
   [
     '{"commits":[{"commits":2,"date":"2026-12-01"},{"commits":1200,"date":"2026-12-04"}]',
