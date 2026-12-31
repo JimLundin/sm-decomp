@@ -1,6 +1,6 @@
 # Play the power-on prefix without a window
 
-After [importing content](../../README.md), set `MOVIE` to the [movie](https://tasvideos.org/3653M).
+After importing content, set `MOVIE` to the [movie](https://tasvideos.org/3653M).
 Keep recordings private. This example requests one cut beyond the playable prefix.
 
 ```sh
