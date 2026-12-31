@@ -1674,7 +1674,7 @@ fn the_logo_compares_the_light_only_when_shown() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
-    use game::production::boot::{Player, Poll, Stop, Timing};
+    use game::production::boot::{Player, Stop};
 
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -1687,18 +1687,10 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
     let mut polls = 0;
     for cut in 1..=167 {
         let current = rows.record(cut).unwrap();
-        let timing = Timing {
-            work: super::cut_end(&current),
-            poll: if super::is_polled(&current) {
-                Poll::Read
-            } else {
-                Poll::Hold
-            },
-        };
         let frame = player
-            .step(timing, || {
+            .step(Some(boot_timing(&current)), || {
                 polls += 1;
-                game::exact::pad::decode(current.pad.0)
+                game::exact::pad::decode(current.pad.0).ok_or(Stop::InvalidController)
             })
             .unwrap();
         controller = controller.read(&current);
@@ -1711,18 +1703,24 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
     }
     assert_eq!(polls, 150);
     let next = rows.record(168).unwrap();
-    let request = Timing {
-        work: super::cut_end(&next),
-        poll: Poll::Hold,
-    };
-    assert_eq!(
-        player.step(request, || None).err(),
-        Some(Stop::SoundDriverUpload)
-    );
+    let stopped = player.step(Some(boot_timing(&next)), || Err(Stop::EndOfInput));
+    assert_eq!(stopped.err(), Some(Stop::SoundDriverUpload));
     assert!(
         game.state() == opening.run.current().state(),
         "refused boot cut advanced"
     );
+}
+
+fn boot_timing(record: &oracle_record::FrameRecord) -> game::production::boot::Timing {
+    use game::production::boot::{Poll, Timing};
+    Timing {
+        work: super::cut_end(record),
+        poll: if super::is_polled(record) {
+            Poll::Read
+        } else {
+            Poll::Hold
+        },
+    }
 }
 
 mod encounter;

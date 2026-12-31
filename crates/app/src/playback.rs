@@ -1,7 +1,7 @@
 use game::exact::pad;
 use game::production::{
     Production,
-    boot::{CutEnd, Frame, Player, Poll, Timing},
+    boot::{CutEnd, Frame, Player, Poll, Stop, Timing},
 };
 use std::path::Path;
 
@@ -41,36 +41,33 @@ pub(super) fn play(
     game: &mut Production,
     movie: &Path,
     schedule: &Path,
-    mut present: impl FnMut(usize, Frame<'_>),
+    present: impl FnMut(usize, Frame<'_>),
 ) -> Result<usize, String> {
     let inputs = read(movie)?;
-    let pads = inputs
-        .lines()
-        .enumerate()
-        .map(|(frame, line)| {
-            movie_word(line)
-                .and_then(pad::decode)
-                .ok_or_else(|| format!("{} invalid controller at frame {frame}", movie.display()))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let pads: Vec<_> = inputs.lines().collect();
     let steps = read(schedule)?;
-    let mut player = Player::new(game);
-    let mut held = 0;
-    for (index, line) in steps.lines().enumerate() {
-        let cut = index.strict_add(1);
-        let request = timing(line)
-            .ok_or_else(|| format!("{} invalid timing at cut {cut}", schedule.display()))?;
-        let frame = player
-            .step(request, || pads.get(cut).copied())
-            .map_err(|stop| format!("held through cut {held}, stopped at cut {cut} ({stop:?})"))?;
-        present(cut, frame);
-        held = cut;
+    if steps.is_empty() {
+        return Err(format!("{} empty schedule", schedule.display()));
     }
-    if held == 0 {
-        Err(format!("{} empty schedule", schedule.display()))
-    } else {
-        Ok(held)
-    }
+    Player::new(game)
+        .play(
+            steps.lines().map(timing),
+            |cut| {
+                let line = pads.get(cut).ok_or(Stop::EndOfInput)?;
+                movie_word(line)
+                    .and_then(pad::decode)
+                    .ok_or(Stop::InvalidController)
+            },
+            present,
+        )
+        .map_err(|stop| {
+            let held = stop.held;
+            let cut = held.strict_add(1);
+            format!(
+                "held through cut {held}, stopped at cut {cut} ({:?})",
+                stop.reason
+            )
+        })
 }
 
 #[cfg(test)]
