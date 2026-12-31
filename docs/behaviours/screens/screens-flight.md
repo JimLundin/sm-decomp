@@ -66,12 +66,17 @@ reports the actual readiness read to Flow and replay. After reporting completion
 hands `scenes::arrival::HandOn` to the new game with the screen's brightness as it stands.
 Its next frame of work is the new game's.
 
-**Picture requests.** `scenes::flight::FlightReport::picture_requests` (add) gives the
-ordered requests for the picture owner to install the flight's sprite art and starting
-palette, and for [the colour effects](../world/world-palette-effects.md#effectstarts)
-to stop or start.
-The receiver supplies `effects::palette::Request::StopAll` or
-`effects::palette::Request::Start` with each requested reference unchanged.
+**Picture requests.** `scenes::flight::FlightReport::picture_requests` (add) gives an
+ordered list of `scenes::flight::PictureRequest` (add) for this frame. Each item is
+`InstallFlightArt` for the picture owner to install the flight's sprite art and starting
+palette, or `ColourEffect(effects::palette::Request)` for
+[the colour effects](../world/world-palette-effects.md#effectstarts). Flight sends
+`effects::palette::Request::StopAll` or `effects::palette::Request::Start` with the
+scene's reference. The receiver applies each request unchanged, in order.
+
+In the vectors, `StopColourEffects` and `StartColourEffect` stand for the enclosed
+`StopAll` and `Start` requests. Every stepped frame checks the whole list. An absent
+output or omitted list expects an empty list. `FlightBegins` has no frame report.
 
 **What it leaves.** The colour effects owner plays the engine and station lights. The
 pictures on the plane (the gunship from the front, then from behind), how the picture's
@@ -146,7 +151,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
-| picture requests | `InstallFlightArt`, `StopColourEffects` or `StartColourEffect` carrying one effect reference, in order | picture and colour effects owners |
+| picture requests | ordered `scenes::flight::PictureRequest` values, each `InstallFlightArt` or `ColourEffect(effects::palette::Request)` | picture and colour effects owners |
 | the music requests | an ordered list of `sound::MusicRequest`: `Set(ceres)` and `Track(station_theme)`, each with its `MusicDelay` | output (the music request) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
 | the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
