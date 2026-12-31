@@ -426,6 +426,8 @@ pub struct SamusTileUploads {
     pub bottom: Option<TilesId>,
 }
 
+pub(crate) type SamusTileHalves<T> = [Option<T>; 2];
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TilemapPart {
     pub to: VramWord,

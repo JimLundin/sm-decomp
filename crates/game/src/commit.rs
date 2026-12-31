@@ -1,8 +1,9 @@
 use crate::exact::art::planar_words;
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use crate::state::video::{
-    CGRAM_COLOURS, CgramWord, ColourMath, Mode7, NmiBatch, Oam, Registers, SamusTileUploads,
-    Scroll, StandingStrips, VRAM_WORDS, Video, VideoMemory, Vram, VramTransfer, VramWord,
+    CGRAM_COLOURS, CgramWord, ColourMath, Mode7, NmiBatch, Oam, Registers, SamusTileHalves,
+    SamusTileUploads, Scroll, StandingStrips, VRAM_WORDS, Video, VideoMemory, Vram, VramTransfer,
+    VramWord,
 };
 use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 
@@ -177,7 +178,7 @@ impl Video {
         Ok(())
     }
 
-    pub(crate) fn publish_samus_tiles(&mut self, [top, bottom]: [Option<&TileUpload>; 2]) {
+    pub(crate) fn publish_samus_tiles(&mut self, [top, bottom]: SamusTileHalves<&TileUpload>) {
         if let Some(upload) = top {
             self.publish_strip_pair(&SAMUS_TOP, &upload.first, upload.second.as_ref());
         }
@@ -207,7 +208,7 @@ impl SamusTileUploads {
     pub(crate) fn resolve(
         self,
         uploads: &[TileUpload],
-    ) -> Result<[Option<&TileUpload>; 2], TilesId> {
+    ) -> Result<SamusTileHalves<&TileUpload>, TilesId> {
         let lookup = |id @ TilesId(index)| uploads.get(usize::from(index)).ok_or(id);
         Ok([
             self.top.map(lookup).transpose()?,
