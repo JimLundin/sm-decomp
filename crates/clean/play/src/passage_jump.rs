@@ -1,8 +1,9 @@
-use player::State;
+use player::{State, controls::ControllerSample};
 use rooms::doors::{Activity, Doors, Report};
 use serde::Deserialize;
 use session::modes::WorkStart;
 use sound::EffectOffer;
+use types::save_files::{Control, ControlBindings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum JumpHistoryVisit {
@@ -11,6 +12,18 @@ pub enum JumpHistoryVisit {
 }
 
 impl JumpHistoryVisit {
+    pub fn draw_controls(
+        self,
+        player: &mut State,
+        sample: ControllerSample,
+        bindings: &ControlBindings,
+    ) -> Result<(), Control> {
+        match self {
+            Self::Offered => player.passage_controls(sample, bindings),
+            Self::Held => Ok(()),
+        }
+    }
+
     #[must_use]
     pub const fn drawing_sound(self, player: &State) -> Option<EffectOffer> {
         match self {

@@ -1,7 +1,10 @@
+use crate::room_work::WeaponWork;
 use player::State;
+use projectiles::CannonClock;
 use rooms::doors::{Activity, Report};
 use sound::{EffectBatch, EffectOffer};
 use types::Position;
+use types::{Facing, weapons::UpdateMode};
 
 use crate::population::{ContactGeometry, PopulationEncounter};
 use crate::running_population::{RunningCut, ScheduledTurn};
@@ -14,7 +17,41 @@ pub struct RoomPlayerAdmission {
     pub pad: PadHold,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WeaponRefusal {
+    PadAndLock,
+    LivePassage,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WeaponOffer {
+    pub mode: UpdateMode,
+    pub clock: CannonClock,
+}
+
 impl RoomPlayerAdmission {
+    pub const fn weapon_opportunity(
+        self,
+        work: WeaponWork,
+        facing: Facing,
+        clock: CannonClock,
+    ) -> Result<Option<WeaponOffer>, WeaponRefusal> {
+        match work {
+            WeaponWork::LivePassage => return Err(WeaponRefusal::LivePassage),
+            WeaponWork::Play(start) if start.has_begun() => {}
+            WeaponWork::Absent | WeaponWork::Preparation(_) | WeaponWork::Play(_) => {
+                return Ok(None);
+            }
+        }
+        let mode = match (self.lock, self.pad, facing) {
+            (RoomLock::Locked, PadHold::Holding, _) => return Err(WeaponRefusal::PadAndLock),
+            (_, PadHold::Holding, _) => return Ok(None),
+            (RoomLock::Locked, _, _) | (_, _, Facing::Screen) => UpdateMode::ShotsOnly,
+            _ => UpdateMode::WithCannon,
+        };
+        Ok(Some(WeaponOffer { mode, clock }))
+    }
+
     pub fn running_cut<
         A,
         R,

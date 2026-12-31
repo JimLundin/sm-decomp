@@ -30,14 +30,21 @@ pub use population::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
     PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationView,
 };
-pub use room_admission::{PadHold, RoomLock, RoomPlayerAdmission, passage_pad};
+pub use room_admission::{
+    PadHold, RoomLock, RoomPlayerAdmission, WeaponOffer, WeaponRefusal, passage_pad,
+};
 pub use room_sound::{
     OrdinarySoundOffers, PassageRoomSound, PassageSoundAppearance, RoomSound, RoomSoundRefusal,
     RoomSoundReport, RoomSoundService,
 };
-pub use room_work::{RoomCounts, RoomPreparation, RoomSequences, RoomTurn, SelectedSystems};
+pub use room_work::{
+    RoomCounts, RoomPreparation, RoomSequences, RoomTurn, SelectedSystems, WeaponWork,
+};
 pub use running_frame::{EarlyMiniMap, Running};
-pub use running_population::{RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn};
+pub use running_population::{
+    RunningCandidates, RunningCut, RunningRefusal, RunningWeaponRefusal, RunningWeapons,
+    ScheduledTurn, WeaponVisit, bind_cannon_controls,
+};
 pub use save_files::SavedStart;
 pub use selected_continuation::{
     AdvancedQuake, BlockOpportunity, ChosenSubject, CompletedSubject, DrawnBody, FlownRoom,

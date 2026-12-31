@@ -1,7 +1,8 @@
+use serde::{Deserialize, Serialize};
 use types::save_files::{Binding, Control, ControlBindings};
 use types::{Buttons, ControllerButton, Set, button};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ControllerSample {
     pub held: Set<ControllerButton>,
     pub pressed: Set<ControllerButton>,
@@ -99,5 +100,39 @@ pub fn bound_button(
     match bindings[control] {
         Binding::Button(button) => Ok(button),
         Binding::Unrecognized(_) => Err(control),
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct DrawnControls {
+    pub sample: ControllerSample,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShootActions {
+    pub current: MovementActions,
+    pub previous_pressed: Buttons,
+}
+
+impl DrawnControls {
+    pub const fn draw(&mut self, sample: ControllerSample) {
+        self.sample = sample;
+    }
+
+    pub fn shoot_actions(
+        &self,
+        current: &ControllerSample,
+        bindings: &ControlBindings,
+    ) -> Result<ShootActions, Control> {
+        let actions = current.movement_actions(bindings)?;
+        let shoot = bound_button(bindings, Control::Shoot)?;
+        Ok(ShootActions {
+            current: actions,
+            previous_pressed: if self.sample.pressed.contains(shoot) {
+                button::SHOOT
+            } else {
+                Buttons::default()
+            },
+        })
     }
 }

@@ -39,6 +39,7 @@ pub(crate) fn with_boost(state: &State, animation: Animation) -> State {
             ..appearance
         },
         last_draw_jump: state.last_draw_jump,
+        drawn_controls: state.drawn_controls,
         travelled: state.travelled,
         figure: state.figure,
     }

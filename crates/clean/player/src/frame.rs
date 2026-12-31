@@ -4,6 +4,7 @@ use crate::appearance::{
     DustPlacement, ElevatorReach, Figure, GraphicalContact, Inputs, Liquid, MissingClip,
     PlayerSoundOffers, PulseObservations, RotatingView,
 };
+use crate::controls::{ControllerSample, DrawnControls};
 use crate::equipment::Equipment;
 use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementCinematic, MovementFrame, MovementRules,
@@ -27,6 +28,8 @@ pub struct State {
     pub appearance: Appearance,
     pub figure: Figure,
     pub last_draw_jump: JumpButton,
+    #[serde(default)]
+    pub drawn_controls: DrawnControls,
     pub travelled: TravelledDistances,
 }
 
@@ -141,6 +144,7 @@ impl State {
                 sprite: Sprite::Plain,
             },
             last_draw_jump: made.last_draw,
+            drawn_controls: DrawnControls::default(),
             travelled: made.travelled,
         }
     }
@@ -171,6 +175,21 @@ impl State {
         }
     }
 
+    pub fn played_controls(
+        &mut self,
+        report: &PlayerReport,
+        sample: ControllerSample,
+        bindings: &types::save_files::ControlBindings,
+    ) -> Result<(), types::save_files::Control> {
+        if report.outcome.is_none() {
+            self.played(report.samus, report, self.last_draw_jump);
+            return Ok(());
+        }
+        let jump = self.draw_controls(sample, bindings)?;
+        self.played(report.samus, report, jump);
+        Ok(())
+    }
+
     #[must_use]
     pub const fn drawing_sound(&self) -> Option<EffectOffer> {
         crate::appearance::spin_end(self.appearance.kept_action, self.figure.pose.action)
@@ -187,6 +206,28 @@ impl State {
     pub const fn drawn_in_passage(&mut self, drawn: &Self) {
         self.movement = drawn.movement;
         self.last_draw_jump = drawn.last_draw_jump;
+        self.drawn_controls = drawn.drawn_controls;
+    }
+
+    pub fn passage_controls(
+        &mut self,
+        sample: ControllerSample,
+        bindings: &types::save_files::ControlBindings,
+    ) -> Result<(), types::save_files::Control> {
+        let jump = self.draw_controls(sample, bindings)?;
+        self.passage_draw(jump);
+        Ok(())
+    }
+
+    /// Record a logical draw and supply the held jump sample to its caller.
+    pub fn draw_controls(
+        &mut self,
+        sample: ControllerSample,
+        bindings: &types::save_files::ControlBindings,
+    ) -> Result<JumpButton, types::save_files::Control> {
+        let actions = sample.movement_actions(bindings)?;
+        self.drawn_controls.draw(sample);
+        Ok(JumpButton::of(actions.held))
     }
 
     pub fn passage_draw(&mut self, jump: JumpButton) {

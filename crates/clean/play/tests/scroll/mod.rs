@@ -1292,6 +1292,7 @@ fn running_player(player: &player::State) -> player::State {
         figure: Figure { pose, sprite },
         appearance,
         last_draw_jump: player.last_draw_jump,
+        drawn_controls: player.drawn_controls,
         travelled: player.travelled,
     }
 }

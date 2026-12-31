@@ -20,6 +20,9 @@ use types::{DoorwayId, Hit, Hitbox, Pair, Position, PushFrames, Px, Side, WholeE
 struct VectorFile {
     running: Vec<RunningVector>,
     passage: Vec<PassageVector>,
+    weapon_before_population: Vec<WeaponSchedule>,
+    weapon_setup: WeaponSetup,
+    weapon_receiver_refusal: Vec<WeaponReceiverRefusal>,
 }
 
 #[derive(Deserialize)]
@@ -826,4 +829,598 @@ fn assert_passage_refusal(row: &PassageVector, refusal: PassageRefusal<Refused, 
     assert_ne!(expected, None, "{id}: unexpected refusing owner {other:?}");
     assert_eq!(Some(refusal), expected, "{id}: the refusing owner");
     assert_nothing_returned(id, &row.returned, row.owner_inputs);
+}
+
+use play::{RunningWeaponRefusal, RunningWeapons, WeaponOffer, WeaponVisit};
+use projectiles::{
+    BeamSpeed, BeamTurn, CannonClock, CannonInput, Clip, ClipEnding, ClipFrame, ClipId, Contact,
+    ContactResponse, Damage, FixedPosition, Frame, FrameHold, Inheritance, MovementDistance,
+    Muzzle, MuzzleAim, MuzzleMotion, Offset, PictureId, PixelFraction, PowerBeam, PowerClipId,
+    RoomScreens, Rules, SamusCentre, ScreenOrigin, ShootButton, ShootPress, ShotBody,
+    ShotConsumption, ShotCooldown, ShotCount, ShotKind, ShotSlot, ShotState, TrailAppearanceId,
+    UpdateInput, World, WrappingTimer,
+};
+use std::collections::VecDeque;
+use types::weapons::{FiringDirection, UpdateMode};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponSetup {
+    before: WeaponBefore,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponBefore {
+    state: ShotSetup,
+    input: UpdateSetup,
+    content: BeamSetup,
+    world: [VecDeque<ContactResponse>; 1],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShotSetup {
+    cooldown: ShotCooldown,
+    count: ShotCount,
+    slots: [SlotSetup; 5],
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "phase", deny_unknown_fields)]
+enum SlotSetup {
+    Flying {
+        consumed: ShotConsumption,
+        body: FlyingSetup,
+    },
+    Free {
+        retained_fraction: [u16; 2],
+        body: FreeSetup,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FreeSetup {
+    trail: WrappingTimer,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FlyingSetup {
+    heading: FiringDirection,
+    position: [u32; 2],
+    speed: [i16; 2],
+    radius: [u8; 2],
+    damage: Damage,
+    trail: WrappingTimer,
+    clip: ClipId,
+    remaining: WrappingTimer,
+    next: ClipFrame,
+    picture: PictureId,
+    appearance: TrailAppearanceId,
+}
+
+fn axes<T>([x, y]: [T; 2]) -> Pair<T> {
+    Pair { x, y }
+}
+
+impl FlyingSetup {
+    fn body(&self) -> ShotBody {
+        ShotBody {
+            kind: ShotKind::Beam,
+            position: axes(self.position.map(FixedPosition)),
+            heading: self.heading,
+            speed: axes(self.speed.map(BeamSpeed)),
+            radius: axes(self.radius.map(projectiles::Radius)),
+            damage: self.damage,
+            trail: self.trail,
+            clip: self.clip,
+            next_frame: self.next,
+            remaining_hold: self.remaining,
+            picture: Some(self.picture),
+            trail_appearance: Some(self.appearance),
+        }
+    }
+}
+
+impl SlotSetup {
+    fn shot(&self) -> ShotState {
+        match self {
+            Self::Flying { consumed, body } => ShotState::Flying {
+                consumed: *consumed,
+                body: body.body(),
+            },
+            Self::Free {
+                retained_fraction,
+                body,
+            } => ShotState::Free {
+                trail: body.trail,
+                retained_fraction: axes(retained_fraction.map(PixelFraction)),
+            },
+        }
+    }
+}
+
+impl ShotSetup {
+    fn state(&self) -> projectiles::State {
+        let mut state = projectiles::State::newly_created();
+        state.cooldown = self.cooldown;
+        for (slot, record) in ShotSlot::DESCENDING.into_iter().rev().zip(&self.slots) {
+            state.hold_shot(slot, record.shot(), self.count);
+        }
+        state
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateSetup {
+    camera: [u16; 2],
+    room_screens: [u16; 2],
+    cannon: CannonSetup,
+    inheritance: InheritanceSetup,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InheritanceSetup {
+    whole: Option<[u16; 4]>,
+    fraction: Option<[u16; 4]>,
+    camera_fraction: Option<u16>,
+}
+
+impl InheritanceSetup {
+    fn input(&self) -> Inheritance {
+        let [left, right, up, down] = self.whole.unwrap_or_default();
+        let [left_fraction, right_fraction, up_fraction, down_fraction] =
+            self.fraction.unwrap_or_default();
+        let distance = |whole, fraction| MovementDistance {
+            whole,
+            fraction: PixelFraction(fraction),
+        };
+        Inheritance {
+            left: distance(left, left_fraction),
+            right: distance(right, right_fraction),
+            up: distance(up, up_fraction),
+            down: distance(down, down_fraction),
+            camera_vertical_fraction: PixelFraction(self.camera_fraction.unwrap_or_default()),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CannonSetup {
+    shoot: ShootButton,
+    new_press: ShootPress,
+    aim: MuzzleAim,
+    centre: [u16; 2],
+    offset: [i64; 2],
+    moving_offset: [i64; 2],
+    lift: u64,
+}
+
+impl UpdateSetup {
+    fn input(&self, offer: WeaponOffer) -> UpdateInput {
+        let cannon = &self.cannon;
+        let offset = |[x, y]: [i64; 2]| Offset { x, y };
+        UpdateInput {
+            mode: offer.mode,
+            clock: offer.clock,
+            camera: ScreenOrigin(axes(self.camera)),
+            room: RoomScreens(axes(self.room_screens)),
+            inheritance: self.inheritance.input(),
+            cannon: CannonInput {
+                shoot: cannon.shoot,
+                new_press: cannon.new_press,
+                previous_new_press: ShootPress::None,
+                muzzle: Muzzle {
+                    aim: cannon.aim,
+                    stationary: enum_map::EnumMap::from_fn(|_| offset(cannon.offset)),
+                    moving: enum_map::EnumMap::from_fn(|_| offset(cannon.moving_offset)),
+                    lift: cannon.lift,
+                },
+                previous_muzzle: MuzzleAim::Forbidden,
+                pending_aim: None,
+                muzzle_motion: MuzzleMotion::Stationary,
+                centre: SamusCentre(axes(cannon.centre)),
+            },
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BeamSetup {
+    damage: Damage,
+    clips: Vec<NamedClip>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedClip {
+    id: ClipId,
+    clip: ClipSetup,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClipSetup {
+    frames: Vec<FrameSetup>,
+    ending: ClipEnding,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameSetup {
+    hold: FrameHold,
+    picture: PictureId,
+    radius: [u8; 2],
+    appearance: Option<TrailAppearanceId>,
+}
+
+impl BeamSetup {
+    fn power(&self) -> PowerBeam {
+        PowerBeam {
+            damage: self.damage,
+            flying_clips: enum_map::EnumMap::from_fn(|heading| {
+                ClipId::PowerBeam(PowerClipId::Flight(heading))
+            }),
+            impact_clip: ClipId::PowerBeam(PowerClipId::Impact),
+            clips: self
+                .clips
+                .iter()
+                .map(|row| {
+                    (
+                        row.id,
+                        Clip {
+                            frames: row
+                                .clip
+                                .frames
+                                .iter()
+                                .map(|frame| Frame {
+                                    hold: frame.hold,
+                                    picture: frame.picture,
+                                    radius: axes(frame.radius.map(projectiles::Radius)),
+                                    trail_appearance: frame.appearance,
+                                })
+                                .collect(),
+                            ending: row.clip.ending,
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct WeaponWorld(VecDeque<ContactResponse>);
+
+impl World for WeaponWorld {
+    type Refusal = &'static str;
+
+    fn contact_cell(&mut self, _: &Contact, _: u16) -> Result<ContactResponse, Self::Refusal> {
+        self.0.pop_front().ok_or("unexpected contact cell")
+    }
+
+    fn contact_point(
+        &mut self,
+        _: ShotSlot,
+        _: Pair<u16>,
+    ) -> Result<ContactResponse, Self::Refusal> {
+        Err("unexpected point contact")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ScheduleVisit {
+    Weapons,
+    Population,
+    Movement,
+}
+
+#[derive(Deserialize)]
+enum WeaponMode {
+    None,
+    WithCannon,
+    ShotsOnly,
+}
+
+impl WeaponMode {
+    const fn offer(self, clock: CannonClock) -> Option<WeaponOffer> {
+        let mode = match self {
+            Self::None => return None,
+            Self::WithCannon => UpdateMode::WithCannon,
+            Self::ShotsOnly => UpdateMode::ShotsOnly,
+        };
+        Some(WeaponOffer { mode, clock })
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(untagged)]
+enum AimPublication {
+    Heading(FiringDirection),
+    Absent(Absent),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+enum Absent {
+    Absent,
+}
+
+impl AimPublication {
+    const fn heading(self) -> Option<FiringDirection> {
+        match self {
+            Self::Heading(heading) => Some(heading),
+            Self::Absent(_) => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponSchedule {
+    id: String,
+    entries: Vec<String>,
+    source: String,
+    mode: WeaponMode,
+    stopped: CannonClock,
+    pending: FiringDirection,
+    population: Admission,
+    cooldown_before: u16,
+    cooldown_after: u16,
+    shot_hold_before: u16,
+    shot_x_before: u32,
+    shot_hold_after: u16,
+    shot_x_at_population: Option<u32>,
+    shot_x_after: Option<u32>,
+    pending_at_population: Option<AimPublication>,
+    pending_after: Option<AimPublication>,
+    visits: Vec<ScheduleVisit>,
+    later_publication: AimPublication,
+    pending_after_movement: AimPublication,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponReceiverRefusal {
+    id: String,
+    entries: Vec<String>,
+    source: String,
+    mode: UpdateMode,
+    clock: CannonClock,
+    pending: FiringDirection,
+    population: Admission,
+    movement: Admission,
+    weapon_reply: ReceiverReply,
+    visits: Vec<ScheduleVisit>,
+    returned: ScheduleBoundary,
+    candidate: Absent,
+    pending_after: FiringDirection,
+    cooldown_after: u16,
+    shot_hold_after: u16,
+    shot_x_after: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ReceiverReply {
+    Refused,
+}
+
+#[derive(Deserialize)]
+enum ScheduleBoundary {
+    WeaponRefusal,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct WeaponObservation {
+    cooldown: u16,
+    hold: u16,
+    x: u32,
+    pending: Option<FiringDirection>,
+}
+
+fn observe(weapons: &RunningWeapons) -> WeaponObservation {
+    let body = weapons.shots.slots[ShotSlot::Slot0].body().unwrap();
+    WeaponObservation {
+        cooldown: weapons.shots.cooldown.frames(),
+        hold: body.remaining_hold.counter_word(),
+        x: body.position.x.0,
+        pending: weapons.pending_aim,
+    }
+}
+
+fn quiet_population() -> PopulationReceipt<(), ()> {
+    PopulationReceipt {
+        owner: OwnerCandidate {
+            candidate: (),
+            deferred: (),
+        },
+        encounter: PopulationEncounter::QUIET,
+        sounds: sound::PopulationSoundOffers::default(),
+    }
+}
+
+impl WeaponSchedule {
+    fn check(self, setup: &WeaponBefore) {
+        let id = &self.id;
+        assert_eq!(self.entries, ["PrePopulationWeapons"]);
+        assert_eq!(self.source, "constructed");
+        let entering = RunningWeapons {
+            shots: setup.state.state(),
+            pending_aim: Some(self.pending),
+        };
+        assert_eq!(
+            observe(&entering),
+            WeaponObservation {
+                cooldown: self.cooldown_before,
+                hold: self.shot_hold_before,
+                x: self.shot_x_before,
+                pending: Some(self.pending),
+            },
+            "{id}"
+        );
+        let (visits, transcript) = channel();
+        let mut at_population = None;
+        let cut = RunningCut {
+            population: scheduled(
+                self.population,
+                |_, weapons: &RunningWeapons, (): &mut ()| {
+                    visits.send(ScheduleVisit::Population).unwrap();
+                    at_population = Some(observe(weapons));
+                    Ok::<_, core::convert::Infallible>(quiet_population())
+                },
+            ),
+            player: ScheduledTurn::Admitted(
+                |_: &PopulationEncounter, _: &mut sound::EffectBatch| {
+                    visits.send(ScheduleVisit::Movement).unwrap();
+                    Ok::<_, core::convert::Infallible>(self.later_publication.heading())
+                },
+            ),
+            start: start(),
+            contact_geometry: ContactGeometry::Available,
+        };
+        let bank = shaft_bank();
+        let mut sound = RoomSound::new(sound::EffectSender::new(
+            &bank,
+            sound::OfferCurrent::ENABLED,
+        ));
+        let beam = setup.content.power();
+        let mut world = WeaponWorld(setup.world[0].clone());
+        let weapon = self.mode.offer(self.stopped).map(|offer| WeaponVisit {
+            offer,
+            input: setup.input.input(offer),
+            receive: |input, shots: &mut projectiles::State| {
+                visits.send(ScheduleVisit::Weapons).unwrap();
+                BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
+                    .update(shots)
+                    .map(|_| ())
+            },
+        });
+        let outcome = cut
+            .run_with_weapons((&entering, ()), weapon, &mut sound)
+            .unwrap();
+        let mut weapons = outcome.inputs.0;
+        let (expected_x, expected_aim, observed) = match self.population {
+            Admission::Admitted => (
+                self.shot_x_at_population.unwrap(),
+                self.pending_at_population.unwrap(),
+                at_population.unwrap(),
+            ),
+            Admission::Held => (
+                self.shot_x_after.unwrap(),
+                self.pending_after.unwrap(),
+                observe(&weapons),
+            ),
+        };
+        assert_eq!(
+            observed,
+            WeaponObservation {
+                cooldown: self.cooldown_after,
+                hold: self.shot_hold_after,
+                x: expected_x,
+                pending: expected_aim.heading(),
+            },
+            "{id}"
+        );
+        let trace: Vec<_> = transcript.try_iter().collect();
+        let (last, owners) = trace.split_last().unwrap();
+        assert_eq!(*last, ScheduleVisit::Movement, "{id}");
+        assert_eq!(owners, self.visits, "{id}");
+        weapons.publish_aim(outcome.player.flatten());
+        assert_eq!(
+            weapons.pending_aim,
+            self.pending_after_movement.heading(),
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn admitted_weapons_run_once_before_population_or_the_held_boundary() {
+    let file = vectors();
+    assert_eq!(file.weapon_before_population.len(), 6);
+    for row in file.weapon_before_population {
+        row.check(&file.weapon_setup.before);
+    }
+}
+
+#[test]
+fn a_refusing_weapon_receiver_ends_the_cut_and_keeps_the_entering_state() {
+    let file = vectors();
+    assert_eq!(file.weapon_receiver_refusal.len(), 1);
+    for row in file.weapon_receiver_refusal {
+        let id = &row.id;
+        assert_eq!(row.entries, ["PrePopulationWeapons"]);
+        assert_eq!(row.source, "constructed");
+        let setup = &file.weapon_setup.before;
+        let entering = RunningWeapons {
+            shots: setup.state.state(),
+            pending_aim: Some(row.pending),
+        };
+        let original = entering.clone();
+        let (visits, transcript) = channel();
+        let cut = RunningCut {
+            population: scheduled(row.population, |_, _: &RunningWeapons, (): &mut ()| {
+                visits.send(ScheduleVisit::Population).unwrap();
+                Ok::<_, core::convert::Infallible>(quiet_population())
+            }),
+            player: scheduled(
+                row.movement,
+                |_: &PopulationEncounter, _: &mut sound::EffectBatch| {
+                    visits.send(ScheduleVisit::Movement).unwrap();
+                    Ok::<(), core::convert::Infallible>(())
+                },
+            ),
+            start: start(),
+            contact_geometry: ContactGeometry::Available,
+        };
+        let bank = shaft_bank();
+        let mut sound = RoomSound::new(sound::EffectSender::new(
+            &bank,
+            sound::OfferCurrent::ENABLED,
+        ));
+        let offer = WeaponOffer {
+            mode: row.mode,
+            clock: row.clock,
+        };
+        let weapon = WeaponVisit {
+            offer,
+            input: setup.input.input(offer),
+            receive: |input: UpdateInput, _: &mut projectiles::State| {
+                visits.send(ScheduleVisit::Weapons).unwrap();
+                assert_eq!(input.mode, row.mode);
+                assert_eq!(input.clock, row.clock);
+                assert_eq!(input.cannon.pending_aim, Some(row.pending));
+                Err(row.weapon_reply)
+            },
+        };
+        let result = cut.run_with_weapons((&entering, ()), Some(weapon), &mut sound);
+        let ScheduleBoundary::WeaponRefusal = row.returned;
+        let Absent::Absent = row.candidate;
+        assert_eq!(
+            result,
+            Err(RunningWeaponRefusal::Weapons(row.weapon_reply)),
+            "{id}"
+        );
+        assert_eq!(
+            transcript.try_iter().collect::<Vec<_>>(),
+            row.visits,
+            "{id}"
+        );
+        assert_eq!(entering, original, "{id}");
+        assert_eq!(
+            observe(&entering),
+            WeaponObservation {
+                cooldown: row.cooldown_after,
+                hold: row.shot_hold_after,
+                x: row.shot_x_after,
+                pending: Some(row.pending_after),
+            },
+            "{id}"
+        );
+    }
 }

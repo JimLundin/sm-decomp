@@ -240,6 +240,8 @@ struct VectorFile {
     stood: vector_file::NonEmpty<StoodVector>,
     ring_push: vector_file::NonEmpty<RingPushVector>,
     bound_actions: vector_file::NonEmpty<BoundActionsVector>,
+    drawn_controls: Vec<DrawnControlsStep>,
+    drawn_controls_sequence: Vec<DrawnControlsSequence>,
 }
 
 #[derive(Deserialize)]
@@ -5641,4 +5643,194 @@ mod spin_end_offers {
             palette: PaletteOpportunity::Absent,
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PhysicalButtons {
+    held: Vec<ControllerButton>,
+    fresh: Vec<ControllerButton>,
+}
+
+impl PhysicalButtons {
+    fn sample(&self) -> ControllerSample {
+        ControllerSample {
+            held: Set::from_fn(|button| self.held.contains(&button)),
+            pressed: Set::from_fn(|button| self.fresh.contains(&button)),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+enum DrawVisit {
+    Drawn,
+    Skipped,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+enum HeldShoot {
+    Held,
+    Up,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+enum FreshShoot {
+    New,
+    None,
+}
+
+impl From<bool> for HeldShoot {
+    fn from(present: bool) -> Self {
+        if present { Self::Held } else { Self::Up }
+    }
+}
+
+impl From<bool> for FreshShoot {
+    fn from(present: bool) -> Self {
+        if present { Self::New } else { Self::None }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShootRead {
+    held: HeldShoot,
+    fresh: FreshShoot,
+    prior_fresh: FreshShoot,
+}
+
+#[derive(Deserialize)]
+enum RestoreControls {
+    Restore,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnControlsStep {
+    id: Option<String>,
+    entries: Option<Vec<String>>,
+    source: Option<String>,
+    before: Option<PhysicalButtons>,
+    draw: DrawVisit,
+    held: Vec<ControllerButton>,
+    fresh: Vec<ControllerButton>,
+    after: PhysicalButtons,
+    shoot: Option<ControllerButton>,
+    previous_binding: Option<ControllerButton>,
+    reader: Option<ShootRead>,
+    restore: Option<RestoreControls>,
+    checkpoint: Option<PhysicalButtons>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnControlsSequence {
+    id: String,
+    entries: Vec<String>,
+    source: String,
+    initial: PhysicalButtons,
+    steps: Vec<DrawnControlsStep>,
+}
+
+fn shoot_read(
+    state: &player::State,
+    current: &ControllerSample,
+    bindings: &ControlBindings,
+) -> ShootRead {
+    let actions = state
+        .drawn_controls
+        .shoot_actions(current, bindings)
+        .unwrap();
+    ShootRead {
+        held: actions.current.held.has_any(button::SHOOT).into(),
+        fresh: actions.current.pressed.has_any(button::SHOOT).into(),
+        prior_fresh: actions.previous_pressed.has_any(button::SHOOT).into(),
+    }
+}
+
+impl DrawnControlsStep {
+    fn check(self, id: &str, state: &mut player::State, bindings: &mut ControlBindings) {
+        if let Some(before) = self.before {
+            assert_eq!(state.drawn_controls.sample, before.sample(), "{id}");
+        }
+        let current = PhysicalButtons {
+            held: self.held,
+            fresh: self.fresh,
+        }
+        .sample();
+        if let Some(previous) = self.previous_binding {
+            bindings[Control::Shoot] = Binding::Button(previous);
+            assert_eq!(
+                shoot_read(state, &current, bindings).prior_fresh,
+                FreshShoot::None,
+                "{id}"
+            );
+        }
+        if let Some(shoot) = self.shoot {
+            bindings[Control::Shoot] = Binding::Button(shoot);
+        }
+        if let Some(checkpoint) = self.checkpoint {
+            let saved = toml::to_string(state).unwrap();
+            *state = toml::from_str(&saved).unwrap();
+            assert_eq!(state.drawn_controls.sample, checkpoint.sample(), "{id}");
+        } else {
+            assert!(self.restore.is_none(), "{id}");
+        }
+        if let Some(expected) = self.reader {
+            assert_eq!(shoot_read(state, &current, bindings), expected, "{id}");
+        }
+        if matches!(self.draw, DrawVisit::Drawn) {
+            let _jump = state.draw_controls(current, bindings).unwrap();
+        }
+        assert_eq!(state.drawn_controls.sample, self.after.sample(), "{id}");
+    }
+}
+
+fn controls_state(initial: &PhysicalButtons) -> player::State {
+    let mut state = player::State::appears(
+        Pair { x: ZERO, y: ZERO },
+        Facing::Right,
+        types::WholeEnergy::new(99).unwrap(),
+    );
+    state.drawn_controls.draw(initial.sample());
+    state
+}
+
+#[test]
+fn drawn_controls_read_carried_physical_samples_before_the_next_draw() {
+    let vectors = file();
+    assert_eq!(vectors.drawn_controls.len(), 8);
+    assert_eq!(vectors.drawn_controls_sequence.len(), 3);
+    for row in vectors.drawn_controls {
+        let id = row.id.clone().unwrap();
+        assert_eq!(row.entries.as_deref().unwrap(), ["DrawnControls"]);
+        assert!(matches!(
+            row.source.as_deref(),
+            Some("constructed" | "recorded")
+        ));
+        let mut state = controls_state(row.before.as_ref().unwrap());
+        row.check(&id, &mut state, &mut default_controls());
+    }
+    for row in vectors.drawn_controls_sequence {
+        assert_eq!(row.entries, ["DrawnControls"]);
+        assert_eq!(row.source, "constructed");
+        let mut state = controls_state(&row.initial);
+        let mut bindings = default_controls();
+        for step in row.steps {
+            step.check(&row.id, &mut state, &mut bindings);
+        }
+    }
+}
+
+#[test]
+fn cannon_controls_refuse_the_first_unsupported_movement_binding() {
+    let mut bindings = default_controls();
+    for control in [Control::AimDown, Control::Shoot, Control::Run] {
+        bindings[control] = Binding::Unrecognized(types::save_files::OpaqueValue::Word(0));
+    }
+    let drawn = player::controls::DrawnControls::default();
+    assert_eq!(
+        drawn.shoot_actions(&ControllerSample::default(), &bindings),
+        Err(Control::Run)
+    );
 }

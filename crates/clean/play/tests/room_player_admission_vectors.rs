@@ -14,6 +14,8 @@ use types::{Pair, Position};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     admission: Vec<AdmissionVector>,
+    weapon_opportunity: Vec<WeaponStep>,
+    weapon_work_sequence: Vec<WeaponSequence>,
 }
 
 #[derive(Deserialize)]
@@ -57,12 +59,12 @@ enum Admission {
 
 const POPULATION: &str = "the existing population";
 
-fn vectors() -> Vec<AdmissionVector> {
+fn file() -> VectorFile {
     let text = vector_file::read("room-player-admission")
         .expect("expected the room player admission vectors");
     let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
     assert_eq!(file.admission.len(), 5, "every admission vector");
-    file.admission
+    file
 }
 
 fn start() -> Position {
@@ -166,10 +168,136 @@ fn check_passage(row: &PassageVector) {
 
 #[test]
 fn each_vector_admits_the_room_owners_it_records() {
-    for row in vectors() {
+    for row in file().admission {
         match row {
             AdmissionVector::Start(start) => check_start(&start),
             AdmissionVector::Passage(passage) => check_passage(&passage),
+        }
+    }
+}
+
+use play::{RoomTurn, WeaponRefusal, WeaponWork};
+use projectiles::CannonClock;
+use session::modes::WorkStart;
+use types::Facing;
+use types::weapons::UpdateMode;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponSequence {
+    id: String,
+    entries: Vec<String>,
+    source: String,
+    steps: Vec<WeaponStep>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponStep {
+    id: Option<String>,
+    entries: Option<Vec<String>>,
+    source: Option<String>,
+    lock: RoomLock,
+    pad_hold: PadHold,
+    screen_facing: Facing,
+    work: Work,
+    stopped: CannonClock,
+    mode: OptionMode,
+    offered_clock: OptionClock,
+    refusal: Refusal,
+}
+
+#[derive(Deserialize)]
+enum Work {
+    Absent,
+    Preparation,
+    PlayBegan,
+    PlayContinues,
+    LivePassage,
+}
+
+impl Work {
+    fn request(&self) -> WeaponWork {
+        match self {
+            Self::Absent => RoomTurn::Passage.weapon_work(WorkStart::Began),
+            Self::Preparation => RoomTurn::Preparation.weapon_work(WorkStart::Began),
+            Self::PlayBegan => RoomTurn::Play.weapon_work(WorkStart::Began),
+            Self::PlayContinues => RoomTurn::Play.weapon_work(WorkStart::Continues),
+            Self::LivePassage => WeaponWork::LivePassage,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+enum OptionMode {
+    None,
+    WithCannon,
+    ShotsOnly,
+}
+
+#[derive(Deserialize)]
+enum OptionClock {
+    None,
+    Running,
+    Stopped,
+}
+
+#[derive(Deserialize)]
+enum Refusal {
+    None,
+    PadAndLock,
+    LivePassage,
+}
+
+impl WeaponStep {
+    fn check(&self, id: &str) {
+        let admission = RoomPlayerAdmission {
+            lock: self.lock,
+            pad: self.pad_hold,
+        };
+        let actual =
+            admission.weapon_opportunity(self.work.request(), self.screen_facing, self.stopped);
+        let mode = match self.mode {
+            OptionMode::None => None,
+            OptionMode::WithCannon => Some(UpdateMode::WithCannon),
+            OptionMode::ShotsOnly => Some(UpdateMode::ShotsOnly),
+        };
+        let clock = match self.offered_clock {
+            OptionClock::None => None,
+            OptionClock::Running => Some(CannonClock::Running),
+            OptionClock::Stopped => Some(CannonClock::Stopped),
+        };
+        let expected = match self.refusal {
+            Refusal::None => Ok(mode.zip(clock)),
+            Refusal::PadAndLock => Err(WeaponRefusal::PadAndLock),
+            Refusal::LivePassage => Err(WeaponRefusal::LivePassage),
+        };
+        assert_eq!(mode.is_some(), clock.is_some(), "{id}");
+        assert_eq!(
+            actual.map(|visit| visit.map(|offer| (offer.mode, offer.clock))),
+            expected,
+            "{id}"
+        );
+    }
+}
+
+#[test]
+fn weapon_opportunities_use_the_grant_and_its_starting_hold_state() {
+    let vectors = file();
+    assert_eq!(vectors.weapon_opportunity.len(), 11);
+    assert_eq!(vectors.weapon_work_sequence.len(), 1);
+    for row in vectors.weapon_opportunity {
+        assert_eq!(row.entries.as_deref().unwrap(), ["WeaponOpportunity"]);
+        assert_eq!(row.source.as_deref(), Some("constructed"));
+        row.check(row.id.as_deref().unwrap());
+    }
+    for row in vectors.weapon_work_sequence {
+        assert_eq!(row.entries, ["WeaponOpportunity"]);
+        assert_eq!(row.source, "constructed");
+        assert_eq!(row.steps.len(), 3);
+        for step in row.steps {
+            assert!(step.id.is_none() && step.entries.is_none() && step.source.is_none());
+            step.check(&row.id);
         }
     }
 }
