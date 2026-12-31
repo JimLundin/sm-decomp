@@ -43,7 +43,11 @@ impl State {
 }
 
 pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
-    admit(language, IntroTiming::<()>::waiting().scene, Palette::BLACK)
+    admit(
+        language,
+        IntroTiming::<core::convert::Infallible>::waiting().scene,
+        Palette::BLACK,
+    )
 }
 
 pub fn admit(

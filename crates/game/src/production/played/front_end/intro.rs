@@ -27,7 +27,7 @@ impl PlayingIntro {
     }
 
     pub(in crate::production) fn begin(entry: &HandOn) -> Result<Self, UnsupportedLanguage> {
-        let entered = enter::<()>(entry)?;
+        let entered = enter::<core::convert::Infallible>(entry)?;
         Ok(Self {
             scene: State {
                 intro: entered.timing.scene,

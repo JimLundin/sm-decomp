@@ -202,21 +202,41 @@ fn shooting_with(run: RunSnapshot, button: ControllerButton) -> RunSnapshot {
 }
 
 fn y_shoot_run() -> RunSnapshot {
+    use ::save_files::Gear;
     use types::supplies::{Ammo, Stock};
 
-    let mut run = shooting_with(selected_run(Destination::Intro), ControllerButton::Y);
-    run.profile.energy.count = 73;
-    run.profile.reserves = Stock {
-        count: 24,
-        capacity: 100,
-    };
-    run.profile.ammunition[Ammo::Missiles] = Stock {
-        count: 3,
-        capacity: 5,
-    };
-    run.profile.owned.items = set_of([types::Item::MorphBall, types::Item::Bombs]);
-    run.profile.in_use.items = set_of([types::Item::MorphBall]);
-    run
+    let run = shooting_with(selected_run(Destination::Intro), ControllerButton::Y);
+    let profile = run.profile;
+    let ammunition = enum_map::EnumMap::from_fn(|kind| match kind {
+        Ammo::Missiles => Stock {
+            count: 3,
+            capacity: 5,
+        },
+        Ammo::SuperMissiles | Ammo::PowerBombs => Stock::EMPTY,
+    });
+    RunSnapshot {
+        profile: PlayerProfile {
+            energy: Stock {
+                count: 73,
+                ..profile.energy
+            },
+            reserves: Stock {
+                count: 24,
+                capacity: 100,
+            },
+            ammunition,
+            owned: Gear {
+                items: set_of([types::Item::MorphBall, types::Item::Bombs]),
+                ..profile.owned
+            },
+            in_use: Gear {
+                items: set_of([types::Item::MorphBall]),
+                ..profile.in_use
+            },
+            ..profile
+        },
+        ..run
+    }
 }
 
 fn intro_stage(current: &State<OpeningMusicState>) -> Option<scenes::intro::state::IntroStage> {

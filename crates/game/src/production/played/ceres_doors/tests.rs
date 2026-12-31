@@ -107,7 +107,6 @@ fn door_shake_sizes_keep_their_rules_identity_and_resume_at_the_next_offset() {
     use crate::production::RoomAdmission;
     use crate::production::played::room_video::RoomVideo;
     use session::progress::Progress;
-    use types::quake::QuakeSize;
 
     let room = state_at_stage(
         Vec::from([opening_ends(DoorPlacement::NearSamus)]),
@@ -115,10 +114,7 @@ fn door_shake_sizes_keep_their_rules_identity_and_resume_at_the_next_offset() {
     );
     let initial = snapshot(&room, &RoomVideo::default(), clock(), &Progress::default());
     for pixels in [1, 2, 3] {
-        let mut settings = rules();
-        settings.ceres.strong_below = 0;
-        settings.ceres.small.strength = QuakeSize::new(pixels).unwrap();
-        settings.ceres.small.length = 4;
+        let settings = small_shake_rules(pixels);
         assert_eq!(
             canonical::try_identity_bytes(&settings.ceres.small).unwrap(),
             canonical::try_identity_bytes(&[u16::from(pixels), 4]).unwrap()
@@ -138,6 +134,21 @@ fn door_shake_sizes_keep_their_rules_identity_and_resume_at_the_next_offset() {
         assert_eq!(next.back, Pair { x: -step, y: -step });
         assert_eq!(next, advance_quake(&mut restored));
         assert_eq!(live.save().unwrap(), restored.save().unwrap());
+    }
+}
+
+fn small_shake_rules(pixels: u8) -> crate::production::played::Rules {
+    let base = rules();
+    crate::production::played::Rules {
+        ceres: actors::population::rules::Rules {
+            strong_below: 0,
+            small: actors::population::stage::Shake {
+                strength: types::quake::QuakeSize::new(pixels).unwrap(),
+                length: 4,
+            },
+            ..base.ceres
+        },
+        ..base
     }
 }
 
