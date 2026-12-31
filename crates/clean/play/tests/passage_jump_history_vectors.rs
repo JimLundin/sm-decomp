@@ -165,10 +165,9 @@ struct ControlsVisit {
     entries: Vec<String>,
     #[serde(rename = "source")]
     _source: VectorSource,
-    phase: PhaseKind,
+    phase: ControlsPhase,
     work_start: Option<WorkStart>,
     reported_draw: Option<RoomDraw>,
-    publication: Option<Publication>,
     visit: JumpHistoryVisit,
     before: History,
     jump: ControllerButton,
@@ -178,9 +177,10 @@ struct ControlsVisit {
 }
 
 #[derive(Deserialize)]
-enum Publication {
-    Held,
-    Published,
+enum ControlsPhase {
+    Brightening,
+    Quieting,
+    Darkening,
 }
 
 #[derive(Deserialize)]
@@ -200,17 +200,35 @@ fn sample(held: &[ControllerButton], fresh: &[ControllerButton]) -> ControllerSa
 
 impl ControlsVisit {
     fn phase(&self) -> Phase {
-        let phase = match (&self.phase, self.id.as_str()) {
-            (PhaseKind::Brightening, _) => Some(Phase::Brightening(FadeTime::START)),
-            (PhaseKind::OtherPassage, "R-controls-quieting") => Some(Phase::Quieting {
+        match self.phase {
+            ControlsPhase::Brightening => Phase::Brightening(FadeTime::START),
+            ControlsPhase::Quieting => Phase::Quieting {
                 asked: SilenceRequest::Asked,
-            }),
-            (PhaseKind::OtherPassage, "R-controls-darkening") => {
-                Some(Phase::Darkening(FadeTime::START))
+            },
+            ControlsPhase::Darkening => Phase::Darkening(FadeTime::START),
+        }
+    }
+
+    fn routes(&self) -> Vec<JumpRoute> {
+        match (&self.phase, self.work_start, self.reported_draw) {
+            (ControlsPhase::Brightening, Some(work), None) => {
+                // Game owns picture publication. Brightening uses the work grant with either draw report.
+                [RoomDraw::Held, RoomDraw::Drawn]
+                    .map(|draw| JumpRoute { work, draw })
+                    .into()
             }
-            _ => None,
-        };
-        phase.expect(&self.id)
+            (ControlsPhase::Quieting | ControlsPhase::Darkening, None, Some(draw)) => {
+                // The classifier reads only the draw report in these phases.
+                Vec::from([JumpRoute {
+                    work: WorkStart::Continues,
+                    draw,
+                }])
+            }
+            _ => panic!(
+                "{}: brightening requires only work_start, quieting and darkening require only reported_draw",
+                self.id
+            ),
+        }
     }
 
     fn entering(&self) -> player::State {
@@ -276,22 +294,23 @@ impl ControlsVisit {
     }
 
     fn check(&self) {
-        let id = &self.id;
-        assert_eq!(self.entries, ["PassageJumpHistory"]);
-        let mut bindings = default_controls();
-        bindings[Control::Jump] = Binding::Button(self.jump);
+        assert_eq!(self.entries, ["PassageJumpHistory"], "{}", self.id);
+        let defaults = default_controls();
+        let bindings = ControlBindings::from_fn(|control| match control {
+            Control::Jump => Binding::Button(self.jump),
+            Control::Shoot
+            | Control::Run
+            | Control::ItemCancel
+            | Control::ItemSelect
+            | Control::AimUp
+            | Control::AimDown => defaults[control],
+        });
         let earlier = self.entering();
         let doors = passing(self.phase());
-        let work = self.work_start.unwrap_or(WorkStart::Continues);
-        for draw in either(self.reported_draw, [RoomDraw::Held, RoomDraw::Drawn]) {
+        for JumpRoute { work, draw } in self.routes() {
             let visit = passage_jump_history(&doors, work, &report(draw));
             self.check_draw(visit, earlier, &bindings);
         }
-        let brightening = match self.phase {
-            PhaseKind::Brightening => true,
-            PhaseKind::OtherPassage => false,
-        };
-        assert_eq!(self.publication.is_some(), brightening, "{id}");
     }
 }
 
