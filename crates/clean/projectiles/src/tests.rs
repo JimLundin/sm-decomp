@@ -28,9 +28,20 @@ const SUPPLIED_CASES: usize = 140;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
+    ordinary_power_launch: ordinary_power_exchange::Exchange,
     vector: Vec<Case>,
 }
+mod ordinary_power_exchange;
+
+fn read_suite() -> Result<Suite, String> {
+    let suite: Suite =
+        toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
+    assert_eq!(suite.vector.len(), SUPPLIED_CASES);
+    Ok(suite)
+}
+
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Case {
     id: String,
     source: String,
@@ -2851,9 +2862,7 @@ fn with_case(mut progress: SuiteProgress, case: &Case) -> Result<SuiteProgress, 
 
 #[test]
 fn supplied_vectors() -> Result<(), String> {
-    let suite: Suite =
-        toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
-    assert_eq!(suite.vector.len(), SUPPLIED_CASES);
+    let suite = read_suite()?;
     let SuiteProgress { failures, .. } = suite
         .vector
         .iter()
@@ -3778,8 +3787,7 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
 }
 
 fn suite_case(id: &str) -> Result<Case, String> {
-    let suite: Suite =
-        toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
+    let suite = read_suite()?;
     suite
         .vector
         .into_iter()
