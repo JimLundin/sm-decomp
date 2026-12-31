@@ -395,7 +395,7 @@ impl super::State {
                 random: clock.random,
             },
         };
-        let ready = self.next_room(through, visit)?;
+        let ready = self.next_room(through, &visit)?;
         ready.drawn_at_seed()?;
         let InstalledPassage { taken, palette, .. } = self.passage.install(
             ready,
@@ -461,7 +461,7 @@ impl super::State {
         play::passage_load_handoff(turn.exports.room_load(), |doorway| {
             let mut ready = self.next_room(
                 doorway,
-                Visit {
+                &Visit {
                     content: work.content,
                     progress: work.progress,
                     carry: LoadCarry {
@@ -498,10 +498,9 @@ impl super::State {
     fn next_room(
         &self,
         through: types::DoorwayId,
-        visit: Visit<'_>,
+        visit: &Visit<'_>,
     ) -> Result<PassageArrival, Fault> {
         let here = &self.passage.room;
-        let world = &visit.content.rooms.world;
         let ready = visit.load(
             RoomLoad::Passage {
                 doorway: through,
@@ -513,7 +512,7 @@ impl super::State {
             },
             self.station.stage,
         )?;
-        let version = room_loading::version(world, ready.arrival.destination)
+        let version = room_loading::version(&visit.content.rooms.world, ready.arrival.destination)
             .ok_or(Fault::Load(LoadFault::Room(through)))?;
         Ok(PassageArrival {
             loaded: ready.carried_into(here).map_err(Fault::Load)?,
@@ -632,7 +631,7 @@ pub(super) struct Visit<'a> {
 
 impl Visit<'_> {
     pub(super) fn load(
-        self,
+        &self,
         request: RoomLoad,
         leaving: Leaving<'_>,
         stage: Stage,
@@ -644,7 +643,7 @@ impl Visit<'_> {
                 run: self.progress,
             },
             leaving,
-            self.carry,
+            &self.carry,
             Placing {
                 ceres_colours: &self.content.ceres_colours,
                 door_program: &self.content.door_program,
@@ -664,7 +663,7 @@ pub struct Placing<'a> {
 pub fn load(
     turn: &LoadTurn<'_>,
     leaving: Leaving<'_>,
-    carry: LoadCarry,
+    carry: &LoadCarry,
     placing: Placing<'_>,
 ) -> Result<LoadedRoom, Fault> {
     let Placing {
@@ -675,7 +674,7 @@ pub fn load(
     let station = super::station::progress_at(stage, turn.run);
     let rooms::loader::ResolvedRoom { parts, placed } = turn
         .resolve(
-            &carry,
+            carry,
             rooms::ceres_setup::haze_colour(station.ridley),
             |population| answer_population(population, station, ceres_colours, door_program),
         )

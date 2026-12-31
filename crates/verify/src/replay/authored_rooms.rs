@@ -180,7 +180,7 @@ fn load_through(
     let destination = passage::load(
         &turn,
         passage::Leaving::default(),
-        rooms::loader::LoadCarry {
+        &rooms::loader::LoadCarry {
             palettes: render::Palettes::BLACK,
             random: shared_random::RandomSequence {
                 number: shared_random::RandomNumber(0),
