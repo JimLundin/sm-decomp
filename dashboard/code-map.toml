@@ -1,0 +1,49 @@
+ignore = ["@deps/**"]
+
+[measures.unwraps.queries]
+rust = '''(call_expression function: (field_expression
+  field: (field_identifier) @name) (#any-of? @name "unwrap" "expect")) @count'''
+
+[measures.clones.queries]
+rust = '''(call_expression function: (field_expression
+  field: (field_identifier) @name) (#eq? @name "clone")) @count'''
+
+[measures.match_arms.queries]
+rust = "(match_arm) @count"
+
+[measures.imports.queries]
+rust = "[(use_declaration) (extern_crate_declaration)] @count"
+python = "[(import_statement) (import_from_statement)] @count"
+
+[[categories]]
+name = "tests"
+roles = ["confirmed_test", "test_candidate"]
+
+[[categories]]
+name = "tests"
+paths = ["**/tests/**", "**/tests.rs", "**/*_tests.rs", "**/test_*.py"]
+
+[[categories]]
+name = "data"
+share = { measure = "literals", at_least = 0.25, over = 32 }
+
+[scales.weighted.measures]
+tokens = 1
+branches = 4
+nesting = 8
+unwraps = 8
+clones = 4
+
+[scales.weighted.categories]
+tests = 0.25
+data = 0.1
+
+[scales.tokens.measures]
+tokens = 1
+
+[scales.statements.measures]
+statements = 1
+
+[scales.branching.measures]
+branches = 1
+nesting = 2

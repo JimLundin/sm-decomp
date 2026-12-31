@@ -22,6 +22,8 @@ from sm_tools.shell.application.repository.progress import (
 )
 from sm_tools.shell.interfaces.ci.codebase import (
     HISTORY,
+    PROFILE,
+    code_graph,
     project,
     snapshot,
 )
@@ -601,3 +603,28 @@ def test_the_project_page_joins_the_movie_the_stretches_and_the_history(
             FrozenOrderedDict.of({"date": today, "commits": 1}),
         )),
     })
+
+
+MAPPER: Final = """#!/bin/sh
+printf '%s ' "$@"
+"""
+
+
+def test_the_code_graph_is_what_librarian_maps_with_the_profile(
+    checkout: Path,
+    tmp_path: Path,
+) -> None:
+    mapper = tmp_path / "librarian"
+    _ = mapper.write_text(MAPPER, encoding="utf-8")
+    mapper.chmod(0o755)
+    asked = code_graph(checkout, librarian=f"{mapper}")
+    assert asked == (
+        f"map --build-index --graph file --profile {checkout / PROFILE} "
+    )
+    broken = tmp_path / "broken"
+    _ = broken.write_text(
+        "#!/bin/sh\necho no index >&2\nexit 3\n", encoding="utf-8"
+    )
+    broken.chmod(0o755)
+    with pytest.raises(SystemExit, match="no index"):
+        _ = code_graph(checkout, librarian=f"{broken}")

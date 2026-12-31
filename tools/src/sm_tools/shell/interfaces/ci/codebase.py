@@ -35,6 +35,8 @@ PROGRESS_FILES: Final = (
     "scenarios/replay/movie-progress.toml",
 )
 POWER_ON: Final = "power-on"
+PROFILE: Final = "dashboard/code-map.toml"
+LIBRARIAN: Final = "librarian"
 
 
 class PastRun(TypedDict, extra_items=TomlValue):
@@ -147,6 +149,20 @@ def project(root: Path) -> str:
     )
 
 
+def code_graph(root: Path, *, librarian: str = LIBRARIAN) -> str:
+    mapped = output(
+        librarian,
+        "map",
+        "--build-index",
+        "--graph",
+        "file",
+        "--profile",
+        str(root / PROFILE),
+        cwd=root,
+    )
+    return command_text(mapped, librarian, root=root)
+
+
 @final
 @record
 class Arguments:
@@ -170,7 +186,11 @@ def main() -> int:
         "npm", "run", "build", "--", "--outDir", str(site), cwd=dashboard
     ):
         return status
-    overview = project(root)
-    for name, document in (("replay.json", replay), ("project.json", overview)):
+    documents = FrozenOrderedDict.of({
+        "replay.json": replay,
+        "project.json": project(root),
+        "graph.json": code_graph(root),
+    })
+    for name, document in documents.items():
         _ = (site / name).write_text(document + "\n", encoding="utf-8")
     return 0
