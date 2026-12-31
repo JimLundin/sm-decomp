@@ -295,7 +295,7 @@ def pin_catalog(
     environment: OrderedMapping[str, str],
 ) -> str:
     pinned = build_and_pin(group, environment=environment, scratch=scratch)
-    (artifact,) = pinned.values()
+    [artifact] = pinned.values()
     return str(artifact)
 
 
@@ -305,7 +305,7 @@ def catalog_binary(
     environment: OrderedMapping[str, str],
 ) -> str:
     package = verify_package(ROOT, environment)
-    (group,) = build_groups(
+    [group] = build_groups(
         replay_build(ROOT, package=package, environment=environment)
     )
     match found := pin_catalog(scratch, group=group, environment=environment):

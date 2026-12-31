@@ -152,7 +152,7 @@ def stock_row(segment: Segment, candidate: str) -> LockRow:
     if not all(row.get("id") != candidate for row in rows):
         message = "duplicate_row"
         raise ValueError(message)
-    (stock,) = FrozenList(row for row in rows if row.get("id") == segment.row)
+    [stock] = FrozenList(row for row in rows if row.get("id") == segment.row)
     if "seed_words" in stock:
         message = "seed_edits_require_separate_evidence"
         raise ValueError(message)

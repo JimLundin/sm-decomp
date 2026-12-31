@@ -82,7 +82,7 @@ def verified_movie(
     if len(samples) != entry.get("frames"):
         message = "movie sample count differs"
         raise ValueError(message)
-    (stock,) = FrozenList(
+    [stock] = FrozenList(
         row
         for row in read(LOCK, schema=Lock).get("row")
         if row.get("id") == recipe.get("source_row")

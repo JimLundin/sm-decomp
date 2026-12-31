@@ -78,7 +78,7 @@ def test_each_resolved_choice_rule_reaches_the_caller(rule: str) -> None:
         FrozenList((report(diagnostic(rule, "select_mode")),)),
         root=Path("/work"),
     )
-    (finding,) = result
+    [finding] = result
     assert (finding.rule, str(finding.path), finding.line) == (
         rule,
         "crates/game/src/lib.rs",
@@ -211,7 +211,7 @@ def test_unproven_zip_fails_in_the_model() -> None:
         diagnostic(rule, "adapter"),
     )
     reports = FrozenList((rows,))
-    (found,) = findings(reports, root=Path("/work"))
+    [found] = findings(reports, root=Path("/work"))
     assert (found.rule, str(found.path), found.line, found.detail) == (
         rule,
         "crates/clean/actors/src/tail.rs",
@@ -260,5 +260,5 @@ def test_casts_need_a_proven_constant_widening_in_the_engine(area: str) -> None:
         diagnostic(rule, "report", "oracle/src/cli.rs"),
     )
     reports = FrozenList((rows,))
-    (found,) = findings(reports, root=Path("/work"))
+    [found] = findings(reports, root=Path("/work"))
     assert (found.rule, str(found.path)) == (rule, f"crates/{path}")

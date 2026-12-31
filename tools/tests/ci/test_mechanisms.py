@@ -98,13 +98,13 @@ def test_an_area_crate_s_own_module_is_listed_under_its_section() -> None:
     assert FrozenList(listed(area_list).area) == ("actors::population",)
     declared = both(TYPES_LIB, POPULATION)
     assert check(declared, area_list) == FrozenList()
-    (found,) = check(declared)
+    [found] = check(declared)
     assert "`actors::population`" in found
 
 
 def test_an_area_crate_s_own_module_is_no_shared_mechanism() -> None:
     spec = "# Flight\n\nMechanisms: actors::population\n"
-    (found,) = check(both(TYPES_LIB, POPULATION), LIST + AREA_LIST, spec)
+    [found] = check(both(TYPES_LIB, POPULATION), LIST + AREA_LIST, spec)
     assert "must name a shared mechanism" in found
 
 
@@ -113,12 +113,12 @@ def test_a_list_that_matches_the_types_passes() -> None:
 
 
 def test_a_new_module_of_types_needs_its_row() -> None:
-    (found,) = check(both(f"{TYPES_LIB}pub mod fade;\n"))
+    [found] = check(both(f"{TYPES_LIB}pub mod fade;\n"))
     assert "`types::fade`" in found
 
 
 def test_a_row_for_a_gone_module_fails() -> None:
-    (found,) = check(both("mod random;\n"))
+    [found] = check(both("mod random;\n"))
     assert "doesn't declare" in found
 
 
@@ -128,7 +128,7 @@ def test_the_domain_modules_only_shrink() -> None:
         "| `types::title` | the title |",
         "| `types::title` | the title |\n| `types::fade` | a fade |",
     )
-    (found,) = check(declared, grown)
+    [found] = check(declared, grown)
     assert "only shrink" in found
     shared = grown.replace("| `types::fade` | a fade |", "").replace(
         "| `types::random` (root) | a number |",
@@ -152,20 +152,20 @@ def test_a_long_list_checks_every_name_on_wrapped_lines() -> None:
     header = "# Flight\n\nMechanisms: render::light,\n  types::random\n"
     assert check(both(TYPES_LIB), spec=header) == FrozenList()
     unknown = header.replace("types::random", "types::missing")
-    (found,) = check(both(TYPES_LIB), spec=unknown)
+    [found] = check(both(TYPES_LIB), spec=unknown)
     assert "types::missing" in found
 
 
 def test_a_missing_header_line_fails_even_if_the_body_names_one() -> None:
     header = "# Flight\n\n## Header\n\n````text\n```\nMechanisms: render::light\n````\n"
     body = "## Flight\n\nMechanisms: render::light\n"
-    (found,) = check(both(TYPES_LIB), spec=header + body)
+    [found] = check(both(TYPES_LIB), spec=header + body)
     assert "add a `Mechanisms:` line" in found
 
 
 def test_a_second_line_fails() -> None:
     spec = "# Flight\n\nMechanisms: none\nMechanisms: render::light\n"
-    (found,) = check(both(TYPES_LIB), spec=spec)
+    [found] = check(both(TYPES_LIB), spec=spec)
     assert "use one" in found
 
 
@@ -213,7 +213,7 @@ def test_mechanism_names_can_wrap_on_the_next_line(wrap: str) -> None:
 )
 def test_a_wrapped_declaration_stops_at_a_gap(gap: str) -> None:
     spec = f"Mechanisms: render::light,\n{gap}  types::random"
-    (found,) = check(both(TYPES_LIB), spec=spec)
+    [found] = check(both(TYPES_LIB), spec=spec)
     assert "must name a shared mechanism" in found
 
 

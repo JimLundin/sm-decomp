@@ -250,7 +250,7 @@ def test_coordinates_follow_the_declared_start(
         '"cache-cut"', f'"{source}"'
     )
     _ = (inventory.root / "catalog.toml").write_text(raw, encoding="utf-8")
-    (row,) = inventory.query("--case", WITNESS).get("case")
+    [row] = inventory.query("--case", WITNESS).get("case")
     assert row.get("coordinates") == coordinates
 
 

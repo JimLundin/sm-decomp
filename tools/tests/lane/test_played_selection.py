@@ -88,7 +88,7 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
         in capsys.readouterr().out
     )
     assert receipt.passed == (scenario.outcome == "passed")
-    (job,) = receipt.jobs
+    [job] = receipt.jobs
     assert job.outcome == scenario.outcome
     assert job.name == "reviewed"
     if scenario.outcome != "incomplete":
@@ -321,7 +321,7 @@ def test_reviewed_selection_rejects_a_revision_change_before_the_test(
     receipt = saved_receipt(job.output)
     assert receipt.revision == revision
     assert not receipt.passed
-    (result,) = receipt.job
+    [result] = receipt.job
     assert result.outcome == "incomplete"
     assert not result.receipts
 
@@ -342,7 +342,7 @@ def test_reviewed_selection_rejects_a_tree_change_from_the_test(
     receipt = saved_receipt(job.output)
     assert receipt.inputs.get("tree") == tree
     assert not receipt.passed
-    (result,) = receipt.job
+    [result] = receipt.job
     assert result.outcome == "incomplete"
     assert len(result.receipts) == 1
 

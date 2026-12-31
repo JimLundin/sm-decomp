@@ -399,7 +399,7 @@ def suite_counts(printed: str) -> Result[SuiteCounts, str]:
     running = FrozenList(RUNNING.finditer(printed))
     if len(summaries) != 1 or len(running) != 1:
         return Err("the runner did not complete exactly one test suite")
-    (summary,), (started,) = summaries, running
+    [summary], [started] = summaries, running
     passed, failed, ignored, measured = (
         int(summary.group(group)) for group in range(2, 6)
     )

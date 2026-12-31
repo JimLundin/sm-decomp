@@ -57,7 +57,7 @@ class CaptureSources(TypedDict, extra_items=TomlValue):
 
 
 def pinned_archive(lock: Path, store: Path) -> Path:
-    (pin,) = read(lock, schema=CaptureSources).get("bundles")
+    [pin] = read(lock, schema=CaptureSources).get("bundles")
     name = pin.get("name")
     if Path(name).name != name:
         message = "Invalid recording bundle name"
@@ -202,7 +202,7 @@ def selected(tools: Path, cases: OrderedCollection[str]) -> tuple[str, Path]:
     if len(rows) != 1:
         message = "Select cases sharing a single recording row"
         raise ValueError(message)
-    (selected,) = rows
+    [selected] = rows
     match selected:
         case str(row) if ROW.fullmatch(row):
             return row, ROOT / catalog.index_lock

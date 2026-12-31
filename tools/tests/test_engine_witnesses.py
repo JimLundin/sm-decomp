@@ -136,9 +136,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     case: Case,
 ) -> None:
     receipt = witness_run(tmp_path, case=case)
-    (job,) = saved_receipt(receipt).job
+    [job] = saved_receipt(receipt).job
     assert job.outcome == STATUS_OUTCOMES.get(case.status)
-    (digest,) = job.receipts
+    [digest] = job.receipts
     detail = receipt.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
     assert (

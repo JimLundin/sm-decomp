@@ -231,7 +231,7 @@ def test_checks_one_case_against_the_reviewed_baseline(tmp_path: Path) -> None:
     log = installed_fakes(tmp_path)
     done = replay(tmp_path, "case", CASE)
     assert done.returncode == 0, done.stderr
-    (check,) = calls(log)
+    [check] = calls(log)
     assert check[:-1] == (*CHECK, "--case", CASE, *inputs(tmp_path), "--write")
 
 
@@ -265,7 +265,7 @@ def test_merges_every_checked_shard(tmp_path: Path) -> None:
             "--all",
             *arguments,
         )
-    (merge,) = FrozenList(call for call in made if call[:3] == MERGE[:3])
+    [merge] = FrozenList(call for call in made if call[:3] == MERGE[:3])
     assert merge[: merge.index("--receipt")] == MERGE
 
 
@@ -523,7 +523,7 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     assert "TIMING run case seconds=" in done.stderr
     assert "TIMING" not in done.stdout
     assert "TIMING" not in (tmp_path / "run.toml").read_text(encoding="utf-8")
-    (command,) = calls(log)
+    [command] = calls(log)
     *head, flag, _ = command
     assert FrozenList(head) == (
         "replay",

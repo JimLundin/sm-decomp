@@ -67,7 +67,7 @@ class Baseline(TypedDict, extra_items=TomlValue):
 
 
 def stock_case(index: Index, identity: str) -> Case:
-    (stock,) = FrozenList(
+    [stock] = FrozenList(
         case for case in index.get("case") if case.get("id") == identity
     )
     return stock

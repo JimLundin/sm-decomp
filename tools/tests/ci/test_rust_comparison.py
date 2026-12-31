@@ -69,7 +69,7 @@ def test_diff_shifts_lines_in_an_edited_renamed_file() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.ambiguities
-    (pair,) = result.remaining
+    [pair] = result.remaining
     assert pair.base == _finding(2)
     assert pair.head == _finding(3, path=RENAMED)
 
@@ -171,7 +171,7 @@ def test_move_with_unique_context_is_matched() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.ambiguities
-    (pair,) = result.remaining
+    [pair] = result.remaining
     assert pair.head == _finding(15)
 
 
@@ -190,7 +190,7 @@ def test_identical_context_at_competing_locations_is_ambiguous() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.remaining
-    (ambiguity,) = result.ambiguities
+    [ambiguity] = result.ambiguities
     assert ambiguity.base == _findings(3)
     assert ambiguity.head == _findings(3, 8)
     assert "| rust&#58;one | game | 0 | 0 | 0 | 0 | 1 | 2 |" in render_summary(
@@ -240,7 +240,7 @@ def test_shift_preserves_repeated_lines_in_a_long_file() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.ambiguities
-    (pair,) = result.remaining
+    [pair] = result.remaining
     assert pair.head == _finding(201)
 
 
@@ -258,7 +258,7 @@ def test_same_unique_line_without_preserved_context_needs_review() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.remaining
-    (ambiguity,) = result.ambiguities
+    [ambiguity] = result.ambiguities
     assert ambiguity.base == _findings(2)
     assert ambiguity.head == _findings(3)
 
@@ -301,6 +301,6 @@ def test_a_shared_closing_brace_cannot_hide_a_regression_in_another_function() -
     )
 
     assert not result.remaining
-    (ambiguity,) = result.ambiguities
+    [ambiguity] = result.ambiguities
     assert ambiguity.base == _findings(2)
     assert ambiguity.head == _findings(5)

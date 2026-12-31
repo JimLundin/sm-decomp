@@ -186,7 +186,7 @@ def pinned_job(built: Path, scratches: Path) -> JobRun:
         paths: OrderedMapping[BuildRequest, Path],
         scratch: Path,
     ) -> JobResult:
-        (saved,) = paths.values()
+        [saved] = paths.values()
         assert saved != built
         assert saved.read_bytes() == b"executable"
         with scratches.open("a", encoding="utf-8") as log:
@@ -273,7 +273,7 @@ for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engin
 
 
 def assert_built_together(cargo: Path, tmp_path: Path) -> None:
-    (call,) = cargo_calls(cargo)
+    [call] = cargo_calls(cargo)
     assert call.cwd == str(tmp_path)
     assert "CARGO_ENCODED_RUSTFLAGS" in call.environment
     assert call.command.count("-p") == 2
@@ -288,13 +288,13 @@ def assert_published(
     digest = sha256(b"passed = true\n").hexdigest()
     detail = tmp_path / "aggregate.toml.details" / f"{digest}.toml"
     assert detail.read_bytes() == b"passed = true\n"
-    (build,) = builds
+    [build] = builds
     published = saved_receipt(output)
     assert published.revision == "revision"
     assert published.selection == "vectors"
     assert published.passed
     assert published.inputs == FrozenOrderedDict.of({"bundle": "pinned"})
-    (built,) = published.build
+    [built] = published.build
     assert (built.name, built.outcome, FrozenList(built.receipts)) == (
         build.name,
         "passed",
@@ -383,7 +383,7 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
         environment=FrozenOrderedDict[str, str](),
     )
     log = capsys.readouterr().out.splitlines()
-    (call,) = cargo_calls(cargo)
+    [call] = cargo_calls(cargo)
     assert call.cwd == str(tmp_path)
     assert call.environment == FrozenOrderedDict()
     assert not receipt.passed
@@ -486,7 +486,7 @@ def test_build_identity_distinguishes_cargo_flag_sources(
         kind="bin",
         test=False,
     )
-    (group,) = build_groups(
+    [group] = build_groups(
         FrozenList((BuildRequest(context=context, target=target),))
     )
     value = "--cfg custom"
@@ -516,7 +516,7 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     })
     cargo = fake_cargo(tmp_path / "fake", stdout=dumps(metadata, default=dict))
     packages = workspace_packages(tmp_path, cargo=str(cargo))
-    (call,) = cargo_calls(cargo)
+    [call] = cargo_calls(cargo)
     assert call.cwd == str(tmp_path)
     assert FrozenList(call.command) == (
         "metadata",
@@ -539,7 +539,7 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
         kind="lib",
         test=True,
     )
-    (group,) = build_groups(
+    [group] = build_groups(
         FrozenList((BuildRequest(context=context, target=target),))
     )
     assert identity in group.command()

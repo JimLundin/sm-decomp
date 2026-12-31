@@ -90,7 +90,7 @@ def lean_record() -> bytes:
 
 @pytest.fixture(scope="module")
 def checker_override(tmp_path_factory: pytest.TempPathFactory) -> str:
-    (checker,) = cache_reader(FrozenOrderedDict.of({**AMBIENT, "SM_TOOLS": ""}))
+    [checker] = cache_reader(FrozenOrderedDict.of({**AMBIENT, "SM_TOOLS": ""}))
     override = tmp_path_factory.mktemp("cache-reader") / "tools"
     _ = override.write_text(
         f"""#!{executable}
