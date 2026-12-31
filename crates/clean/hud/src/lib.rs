@@ -30,8 +30,8 @@ pub use figures::{CountdownFigures, Digit, FIGURES, Figure, FigurePieces, Placed
 pub use grid::{Grid, Place};
 pub use inputs::{
     AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, ItemButtons,
-    MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, PassageInputs, Room,
-    SelectButton, StockAtStart, bound_item_controls,
+    LaterInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, PassageInputs,
+    Room, SelectButton, StockAtStart, bound_item_controls,
 };
 pub use map::{MapCellSet, MapPictures, SamusMap};
 pub use mini_map::{OpeningPreview, PreviewCell};
@@ -42,7 +42,7 @@ pub use rules::{Alternation, Boss, Rules};
 pub use samus_control::MovedBy;
 pub use selection::{ItemControlInputs, ItemControlTurn};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
-pub use step::{FrameOutputs, HudContent, HudLook};
+pub use step::{FrameOutputs, HudContent, HudLook, PlayFrame};
 pub use tile::{ColourSet, HudGrid, Tile};
 pub use types::item_controls::{
     ItemControlAnswer, ItemControlOutcome, ItemControls, ItemSwitchEligibility,

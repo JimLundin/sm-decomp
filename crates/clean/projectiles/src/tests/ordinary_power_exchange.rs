@@ -4,11 +4,11 @@ use super::{
     UpdateAfter, UpdateBefore, World, contact_value, content, event_value, input, slot_number,
     state, state_value, suite_case,
 };
-use crate::{EquipmentActivity, PowerAdmission, PowerPose, PowerRefusal, PowerSelection};
+use crate::{EquipmentActivity, PowerAdmission, PowerPose, PowerRefusal};
 use hud::{Ammo, CancelButton, SelectButton, Selectable, Selection};
 use serde::Deserialize;
-use std::rc::Rc;
-use std::sync::mpsc::{self, Receiver, Sender};
+
+use std::sync::mpsc::{self, Sender};
 use types::{Facing, WholeEnergy};
 
 const SPAWN: &str = "W-whole-spawn";
@@ -19,7 +19,7 @@ const MISSILES: Selectable = Selectable::Ammo(Ammo::Missiles);
 #[serde(deny_unknown_fields)]
 pub(super) struct Exchange {
     entries: Vec<String>,
-    case: [Case; 11],
+    case: Vec<Case>,
 }
 
 #[derive(Deserialize)]
@@ -50,12 +50,28 @@ struct Case {
     retry: Option<String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum QueryPhase {
-    Muzzle,
-    Flight,
+#[derive(Debug, PartialEq, Eq)]
+enum Step {
+    Spacing(u16),
+    Controls(Selection),
+    Launch,
+    Cell(usize),
+    Refused,
 }
 
+fn expected_steps(label: &str) -> Vec<Step> {
+    match label {
+        "Controls:None" => vec![Step::Controls(Selection::None)],
+        "Controls:OneShotMissiles" => vec![Step::Controls(Selection::OneShot(MISSILES))],
+        "Refused" => vec![Step::Refused],
+        other => match other.split_once(':') {
+            Some(("Spacing", frames)) => vec![Step::Spacing(frames.parse().unwrap())],
+            Some(("Launch", slot)) => vec![Step::Launch, Step::Cell(slot.parse().unwrap())],
+            Some(("Flight", slot)) => vec![Step::Cell(slot.parse().unwrap())],
+            _ => panic!("unknown step {other}"),
+        },
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FlightResponse {
     Scripted,
@@ -66,8 +82,7 @@ enum FlightResponse {
 struct ExchangeWorld {
     staged: Staged,
     world: ScriptedWorld,
-    launch: Sender<QueryPhase>,
-    phase: Rc<Receiver<QueryPhase>>,
+
     flight: FlightResponse,
 }
 
@@ -75,7 +90,7 @@ impl World for ExchangeWorld {
     type Refusal = ();
 
     fn check_launch(&self, _centre: Pair<u16>, _velocity: Pair<BeamSpeed>) -> Result<(), ()> {
-        self.launch.send(QueryPhase::Muzzle).unwrap();
+        self.staged.send(Step::Launch).unwrap();
         Ok(())
     }
 
@@ -83,12 +98,10 @@ impl World for ExchangeWorld {
         assert_eq!(contact.axis, Axis::Horizontal);
         assert_eq!(ordinal, 0, "the exchange fixture uses one cell per query");
         let slot = slot_number(contact.slot);
-        let label = match self.phase.try_recv().unwrap_or(QueryPhase::Flight) {
-            QueryPhase::Muzzle => "Launch",
-            QueryPhase::Flight if self.flight == FlightResponse::Refuse => return Err(()),
-            QueryPhase::Flight => "Flight",
-        };
-        self.staged.send(format!("{label}:{slot}")).unwrap();
+        if self.flight == FlightResponse::Refuse && self.world.visits.len() == 1 {
+            return Err(());
+        }
+        self.staged.send(Step::Cell(slot)).unwrap();
         assert!(
             self.world.responses.get(self.world.visits.len()).is_some(),
             "query without a world response"
@@ -101,11 +114,22 @@ impl World for ExchangeWorld {
     }
 }
 
-fn fixture(id: &str) -> (UpdateBefore, UpdateAfter) {
-    let Operation::Update { before, after } = suite_case(id).unwrap().operation else {
-        panic!("{id}: expected complete update fixture");
+struct Fixture {
+    before: UpdateBefore,
+    after: UpdateAfter,
+}
+
+fn fixture(id: &str) -> Fixture {
+    update_fixture(suite_case(id).unwrap().operation).expect("complete update fixture")
+}
+fn update_fixture(operation: Operation) -> Option<Fixture> {
+    let Operation::Update { before, after } = operation else {
+        return None;
     };
-    (*before, *after)
+    Some(Fixture {
+        before: *before,
+        after: *after,
+    })
 }
 
 fn hud_pictures() -> hud::HudPictures {
@@ -129,27 +153,17 @@ fn hud_pictures() -> hud::HudPictures {
     }
 }
 
-fn stock() -> (hud::StockAtStart, types::supplies::Supplies) {
-    let mut stock_at_start = hud::StockAtStart {
-        counts: enum_map::EnumMap::default(),
-        equipped: types::Set::default(),
-    };
-    stock_at_start.counts[Ammo::Missiles] = 1;
+fn supplies() -> types::supplies::Supplies {
     let energy = WholeEnergy::ZERO;
-    let mut supplies = types::supplies::Supplies {
+    types::supplies::Supplies {
         energy_capacity: energy,
         reserve: types::supplies::Reserve {
             energy,
             capacity: energy,
             mode: types::supplies::ReserveMode::NoTank,
         },
-        ammunition: enum_map::EnumMap::default(),
-    };
-    supplies.ammunition[Ammo::Missiles] = types::supplies::Stock {
-        count: 1,
-        capacity: 1,
-    };
-    (stock_at_start, supplies)
+        ammunition: enum_map::enum_map! {Ammo::Missiles=>types::supplies::Stock{count:1,capacity:1},_=>types::supplies::Stock::default()},
+    }
 }
 
 fn entering_hud(case: &Case) -> hud::HudState {
@@ -169,19 +183,25 @@ fn entering_hud(case: &Case) -> hud::HudState {
     }
 }
 
-fn frame_inputs(case: &Case) -> hud::FrameInputs {
+fn start(case: &Case) -> hud::ItemControlInputs {
     let controls = hud::Controls {
         facing: Facing::Right,
         select: case.select.unwrap_or(SelectButton::NotPressed),
         cancel: case.cancel.unwrap_or(CancelButton::NotPressed),
     };
-    let energy = WholeEnergy::ZERO;
-    let (stock_at_start, supplies) = stock();
-    hud::FrameInputs {
-        frame: hud::FrameCount(0),
-        stock_at_start,
-        moved_by: hud::MovedBy::Player,
+    hud::ItemControlInputs {
         controls,
+        moved_by: hud::MovedBy::Player,
+        stock: hud::StockAtStart {
+            counts: enum_map::enum_map! {Ammo::Missiles=>1,_=>0},
+            equipped: types::Set::default(),
+        },
+    }
+}
+
+fn later() -> hud::LaterInputs {
+    hud::LaterInputs {
+        frame: hud::FrameCount(0),
         mini_map: hud::MiniMapInputs {
             runs: hud::MiniMapTurn::Held,
             turned_on: hud::MiniMapWake::Unchanged,
@@ -193,8 +213,8 @@ fn frame_inputs(case: &Case) -> hud::FrameInputs {
             map_collected: hud::AreaMap::Uncollected,
         },
         mother_brain_falls: hud::MotherBrainFall::NoFall,
-        energy,
-        supplies,
+        energy: WholeEnergy::ZERO,
+        supplies: supplies(),
         collected: None,
         click_context: hud::ClickContext::Unrestricted,
         dropped_before_bar: hud::Dropped::Nothing,
@@ -216,20 +236,17 @@ struct Published {
     frame: Option<hud::FrameOutputs>,
 }
 
-type Staged = Sender<String>;
+type Staged = Sender<Step>;
 fn exchange_world(
     case: &Case,
     responses: Option<Vec<Vec<ContactResponse>>>,
     staged: &Staged,
 ) -> ExchangeWorld {
-    let (launch, phase) = mpsc::channel();
     let script = match &case.world {
         None => responses.unwrap(),
         Some(rows) => rows.iter().map(|&response| vec![response]).collect(),
     };
     ExchangeWorld {
-        launch,
-        phase: Rc::new(phase),
         staged: staged.clone(),
         world: ScriptedWorld::cells(script),
         flight: match case.refuse.as_deref() {
@@ -240,17 +257,7 @@ fn exchange_world(
     }
 }
 
-fn admission(case: &Case, selected: Selection, staged: &Staged) -> PowerAdmission {
-    let (label, selection) = match selected {
-        Selection::None => ("None", PowerSelection::None),
-        Selection::OneShot(item) if item == MISSILES => {
-            ("OneShotMissiles", PowerSelection::OneShot(item))
-        }
-        other @ (Selection::Item(_) | Selection::OneShot(_)) => {
-            panic!("unexpected control result {other:?}")
-        }
-    };
-    staged.send(format!("Controls:{label}")).unwrap();
+fn admission(case: &Case, selection: Selection) -> PowerAdmission {
     let pose = match case.pose.as_deref() {
         None => PowerPose::Standing,
         Some("SpinJump") => PowerPose::SpinJump,
@@ -271,43 +278,39 @@ fn admission(case: &Case, selected: Selection, staged: &Staged) -> PowerAdmissio
     }
 }
 
-fn finish(
-    hud: &mut hud::HudState,
-    inputs: &hud::FrameInputs,
-    controlled: hud::ItemControlTurn,
-) -> hud::FrameOutputs {
-    hud.finish_play_frame(
-        hud::HudContent {
-            look: hud::HudLook {
-                rules: &hud::Rules::reference(),
-                pictures: &hud_pictures(),
+fn finish(visit: hud::PlayFrame<'_>) -> hud::FrameOutputs {
+    visit
+        .finish(
+            hud::HudContent {
+                look: hud::HudLook {
+                    rules: &hud::Rules::reference(),
+                    pictures: &hud_pictures(),
+                },
+                map: &hud::SamusMap::default(),
             },
-            map: &hud::SamusMap::default(),
-        },
-        inputs,
-        controlled,
-    )
-    .unwrap()
+            later(),
+        )
+        .unwrap()
 }
 
 fn entering_fixture(case: &Case) -> UpdateBefore {
-    let (mut fixture, _) = fixture(case.fixture.as_deref().unwrap_or(SPAWN));
-    fixture.state.cooldown = case.entering_cooldown.unwrap_or(fixture.state.cooldown);
-    let cannon = &mut fixture.input.cannon;
-    cannon.shoot = case.shoot.or(cannon.shoot);
-    cannon.new_press = case.fresh_shoot.or(cannon.new_press);
-    fixture
-}
-
-fn item_controls(selection: Selection, inputs: &hud::FrameInputs) -> hud::ItemControlTurn {
-    selection.run_item_controls(
-        hud::ItemControls::Ran,
-        hud::ItemControlInputs {
-            controls: inputs.controls,
-            moved_by: inputs.moved_by,
-            stock: inputs.stock_at_start,
+    let before = fixture(case.fixture.as_deref().unwrap_or(SPAWN)).before;
+    let cannon = before.input.cannon;
+    UpdateBefore {
+        state: super::StateRecord {
+            cooldown: case.entering_cooldown.unwrap_or(before.state.cooldown),
+            ..before.state
         },
-    )
+        input: super::InputRecord {
+            cannon: super::CannonRecord {
+                shoot: case.shoot.or(cannon.shoot),
+                new_press: case.fresh_shoot.or(cannon.new_press),
+                ..cannon
+            },
+            ..before.input
+        },
+        ..before
+    }
 }
 
 fn check_refusal(flight: FlightResponse, refusal: &PowerRefusal<()>) {
@@ -321,59 +324,114 @@ fn check_refusal(flight: FlightResponse, refusal: &PowerRefusal<()>) {
     }
 }
 
-fn run(case: &Case, restored: Option<(State, hud::HudState)>) -> Published {
-    let fixture = entering_fixture(case);
-    let initial = state(&fixture.state).unwrap();
-    let input = input(&fixture.input);
-    let inputs = frame_inputs(case);
-    let (mut state, mut hud) = match restored {
-        Some(saved) => saved,
-        None => (initial, entering_hud(case)),
-    };
-    let entering = (state.clone(), hud.clone());
+#[derive(Clone, Debug, PartialEq)]
+struct Owners {
+    state: State,
+    hud: hud::HudState,
+}
+struct Effects {
+    weapons: Vec<EventRecord>,
+    frame: Option<hud::FrameOutputs>,
+}
 
-    let (staged, trace) = mpsc::channel();
-    let mut world = exchange_world(case, fixture.world, &staged);
+fn visit(
+    case: &Case,
+    owners: &mut Owners,
+    fixture: &UpdateBefore,
+    world: &mut ExchangeWorld,
+) -> Effects {
+    let staged = world.staged.clone();
     let beam = content(&fixture.content).unwrap();
-    let turn = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
-        .space_ordinary_power(&mut state)
+    let turn = BeamTurn::new(input(&fixture.input), &beam, Rules::REFERENCE, world)
+        .space_ordinary_power(&mut owners.state)
         .unwrap();
+
     staged
-        .send(format!("Spacing:{}", turn.cooldown().frames()))
+        .send(Step::Spacing(turn.cooldown().frames()))
         .unwrap();
-    let controlled = item_controls(hud.selection, &inputs);
-    let admission = admission(case, controlled.selection, &staged);
-    let result = turn.continue_power(admission);
-    let (weapons, frame) = match result {
+    let frame = owners
+        .hud
+        .begin_play_frame(hud::ItemControls::Ran, start(case));
+    staged.send(Step::Controls(frame.selection())).unwrap();
+    match turn.continue_power(admission(case, frame.selection())) {
         Ok(events) => {
             assert_eq!(case.expected, None);
-            let frame = finish(&mut hud, &inputs, controlled);
-            (events.iter().map(event_value).collect(), Some(frame))
+            Effects {
+                weapons: events.iter().map(event_value).collect(),
+                frame: Some(finish(frame)),
+            }
         }
         Err(refusal) => {
             assert_eq!(case.expected.as_deref(), Some("Unchanged"));
             check_refusal(world.flight, &refusal);
-            staged.send("Refused".into()).unwrap();
-            assert_eq!((&state, &hud), (&entering.0, &entering.1));
-            assert_eq!(world.world.visits.len(), 0);
-            (Vec::new(), None)
+            staged.send(Step::Refused).unwrap();
+            Effects {
+                weapons: vec![],
+                frame: None,
+            }
         }
+    }
+}
+
+fn run(case: &Case, restored: Option<Owners>) -> Published {
+    let fixture = entering_fixture(case);
+    let entering = match restored {
+        Some(saved) => saved,
+        None => Owners {
+            state: state(&fixture.state).unwrap(),
+            hud: entering_hud(case),
+        },
     };
+    let mut owners = entering.clone();
+    let (staged, trace) = mpsc::channel();
+    let mut world = exchange_world(case, fixture.world.clone(), &staged);
+    let effects = visit(case, &mut owners, &fixture, &mut world);
+    if effects.frame.is_none() {
+        assert_eq!(owners, entering);
+        assert_eq!(world.world.visits, []);
+    }
+    let expected: Vec<_> = case
+        .staged
+        .iter()
+        .flat_map(|label| expected_steps(label))
+        .collect();
     assert_eq!(
         trace.try_iter().collect::<Vec<_>>(),
-        case.staged,
+        expected,
         "{}",
         case.id
     );
     let published = Published {
-        state,
-        hud,
+        state: owners.state,
+        hud: owners.hud,
         contacts: world.world.visits.iter().map(contact_value).collect(),
-        weapons,
-        frame,
+        weapons: effects.weapons,
+        frame: effects.frame,
     };
     check_published(case, &published);
     published
+}
+
+fn expected_state(
+    case: &Case,
+    retained: &UpdateAfter,
+    extra: Option<&UpdateAfter>,
+) -> super::StateRecord {
+    let slots = retained
+        .state
+        .slots
+        .iter()
+        .enumerate()
+        .map(|(index, slot)| match (extra, index) {
+            (Some(added), 1) => added.state.slots.first().unwrap().clone(),
+            _ => slot.clone(),
+        })
+        .collect();
+    super::StateRecord {
+        slots,
+        count: case.expected_count.unwrap(),
+        cooldown: case.expected_cooldown.unwrap(),
+    }
 }
 
 fn check_slots(case: &Case, published: &Published, expected_slots: &[String]) {
@@ -383,29 +441,31 @@ fn check_slots(case: &Case, published: &Published, expected_slots: &[String]) {
         weapons,
         ..
     } = published;
-    let (_, retained) = fixture(FLIGHT);
-    let (_, spawned) = fixture(SPAWN);
-    let mut expected = retained.state;
-    let mut expected_contacts = Vec::new();
-    let mut expected_events = Vec::new();
+
+    let retained = fixture(FLIGHT).after;
     assert_eq!(expected_slots.first().map(String::as_str), Some(FLIGHT));
-    if let [_, second] = expected_slots {
-        assert_eq!(second, SPAWN);
-        *expected.slots.get_mut(1).unwrap() = spawned.state.slots.first().unwrap().clone();
-        expected_contacts.extend(spawned.contacts.into_iter().map(|mut contact| {
-            contact.slot = 1;
-            contact
-        }));
-        expected_events = vec![
+    let extra = match expected_slots {
+        [_] => None,
+        [_, second] => {
+            assert_eq!(second, SPAWN);
+            Some(fixture(SPAWN).after)
+        }
+        _ => panic!("unexpected slots"),
+    };
+    let expected = expected_state(case, &retained, extra.as_ref());
+    let expected_events = match &extra {
+        Some(added) => vec![
             EventRecord::FireSound { slot: 1 },
-            spawned.events.get(1).unwrap().clone(),
-        ];
-    } else {
-        assert_eq!(expected_slots, [FLIGHT]);
-    }
-    expected_contacts.extend(retained.contacts);
-    expected.count = case.expected_count.unwrap();
-    expected.cooldown = case.expected_cooldown.unwrap();
+            added.events.get(1).unwrap().clone(),
+        ],
+        None => vec![],
+    };
+    let expected_contacts: Vec<_> = extra
+        .into_iter()
+        .flat_map(|added| added.contacts)
+        .map(|contact| ContactRecord { slot: 1, ..contact })
+        .chain(retained.contacts)
+        .collect();
     assert_eq!(state_value(state), expected, "{}", case.id);
     assert_eq!(*contacts, expected_contacts, "{}", case.id);
     assert_eq!(*weapons, expected_events, "{}", case.id);
@@ -419,24 +479,43 @@ fn check_published(case: &Case, published: &Published) {
         weapons,
         frame,
     } = published;
-    if let Some(id) = &case.expected_weapon {
-        let (_, expected) = fixture(id);
-        assert_eq!(state_value(state), expected.state, "{}", case.id);
-        assert_eq!(*weapons, expected.events, "{}", case.id);
-        assert_eq!(*contacts, expected.contacts, "{}", case.id);
-    } else if let Some(expected_slots) = &case.expected_slots {
-        check_slots(case, published, expected_slots);
-    } else {
-        assert_eq!(weapons.len(), 0);
-        assert_eq!(contacts.len(), 0);
+    match case {
+        Case {
+            expected_weapon: Some(id),
+            expected_slots: None,
+            ..
+        } => {
+            let expected = fixture(id).after;
+            assert_eq!(state_value(state), expected.state, "{}", case.id);
+            assert_eq!(*weapons, expected.events, "{}", case.id);
+            assert_eq!(*contacts, expected.contacts, "{}", case.id);
+        }
+        Case {
+            expected_slots: Some(slots),
+            expected_weapon: None,
+            ..
+        } => check_slots(case, published, slots),
+        Case {
+            expected_slots: None,
+            expected_weapon: None,
+            ..
+        } => {
+            assert_eq!(weapons.as_slice(), []);
+            assert_eq!(contacts.as_slice(), []);
+        }
+        _ => panic!("conflicting expectations"),
     }
+    check_counters(case, state);
+    check_hud(case, hud, frame.as_ref());
+}
+
+fn check_counters(case: &Case, state: &State) {
     if let Some(cooldown) = case.expected_cooldown {
         assert_eq!(state.cooldown.frames(), cooldown);
     }
     if let Some(count) = case.expected_count {
         assert_eq!(state.count.active_shots(), count);
     }
-    check_hud(case, hud, frame.as_ref());
 }
 
 fn check_hud(case: &Case, hud: &hud::HudState, frame: Option<&hud::FrameOutputs>) {
@@ -463,67 +542,103 @@ fn check_hud(case: &Case, hud: &hud::HudState, frame: Option<&hud::FrameOutputs>
     }
 }
 
+const BOUNDARY: &str = "missing-grapple-refuses";
+const LATE: &str = "late-flight-refusal";
+const CANCEL: &str = "cancel-launch";
+const OWNERS: [&str; 10] = [
+    "neutral-launch",
+    "select-refuses",
+    "select-control",
+    CANCEL,
+    "grapple-refuses",
+    "single-spacing",
+    "released-flight",
+    "standing-second-shot",
+    "suppressed-flight",
+    LATE,
+];
 fn check_boundary(case: &Case) {
+    assert!(matches!(
+        case,
+        Case {
+            id: _,
+            absent: Some(_),
+            staged: _,
+            expected: Some(_),
+            switch_events: 0,
+            fixture: None,
+            select: None,
+            cancel: None,
+            entering_cooldown: None,
+            entering_selection: None,
+            grapple: None,
+            shoot: None,
+            fresh_shoot: None,
+            pose: None,
+            world: None,
+            refuse: None,
+            expected_weapon: None,
+            expected_slots: None,
+            expected_count: None,
+            expected_cooldown: None,
+            finish_selection: None,
+            finish_outcome: None,
+            retry: None
+        }
+    ));
     assert_eq!(case.absent.as_deref(), Some("grapple"));
-    assert_eq!(case.grapple, None);
     assert_eq!(case.staged, ["Refused"]);
     assert_eq!(case.expected.as_deref(), Some("Unchanged"));
-    assert_eq!(case.switch_events, 0);
-    assert_eq!(case.retry, None);
 }
-
 impl Exchange {
     fn named(&self, id: &str) -> &Case {
-        self.case.iter().find(|case| case.id == id).unwrap()
+        self.case.iter().find(|row| row.id == id).unwrap()
     }
+    pub(super) fn validate(&self) {
+        assert_eq!(
+            self.entries,
+            ["OrdinaryPowerAdmission", "ShotSpacing", "Switching"]
+        );
+        let names: std::collections::BTreeSet<_> =
+            self.case.iter().map(|row| row.id.as_str()).collect();
+        assert_eq!(names.len(), self.case.len(), "duplicate exchange ID");
+        assert_eq!(names, OWNERS.into_iter().chain([BOUNDARY]).collect());
+        check_boundary(self.named(BOUNDARY));
+        for id in OWNERS {
+            let case = self.named(id);
+            assert_ne!(case.staged.len(), 0);
+            assert_eq!(case.absent, None);
+            assert_eq!(
+                case.retry.as_deref(),
+                if id == LATE { Some(CANCEL) } else { None }
+            );
+        }
+        check_pose_pair(
+            self.named("standing-second-shot"),
+            self.named("suppressed-flight"),
+        );
+    }
+}
+
+fn owner_index(name: &str) -> usize {
+    OWNERS.iter().position(|id| *id == name).unwrap()
 }
 
 #[test]
 fn pinned_ordinary_power_owner_exchange() {
     let exchange = super::read_suite().unwrap().ordinary_power_launch;
-    assert_eq!(
-        exchange.entries,
-        ["OrdinaryPowerAdmission", "ShotSpacing", "Switching"]
-    );
-    check_boundary(exchange.named("missing-grapple-refuses"));
-    check_pose_pair(
-        exchange.named("standing-second-shot"),
-        exchange.named("suppressed-flight"),
-    );
-    let owners = [
-        "neutral-launch",
-        "select-refuses",
-        "select-control",
-        "cancel-launch",
-        "grapple-refuses",
-        "single-spacing",
-        "released-flight",
-        "standing-second-shot",
-        "suppressed-flight",
-        "late-flight-refusal",
-    ];
-    assert_eq!(owners.len(), 10);
-    let mut visits = std::collections::HashMap::new();
-    for id in owners {
-        let case = exchange.named(id);
-        assert_eq!(case.absent, None);
-        if id != "late-flight-refusal" {
-            assert_eq!(case.retry, None);
-        }
-        assert!(visits.insert(id, run(case, None)).is_none());
-    }
-    assert_eq!(visits.len(), 10);
-    let late = exchange.named("late-flight-refusal");
-    assert_eq!(late.retry.as_deref(), Some("cancel-launch"));
+
+    let visits = OWNERS.map(|id| run(exchange.named(id), None));
+    let late = exchange.named(LATE);
     assert_eq!(late.entering_cooldown, Some(1));
-    let refused = visits.remove(late.id.as_str()).unwrap();
+    let refused = &visits[owner_index(LATE)];
     assert_eq!(refused.state.cooldown.frames(), 1);
-    let cancel = exchange.named("cancel-launch");
-    let restored = (refused.state, refused.hud);
-    assert_eq!(
-        &run(cancel, Some(restored)),
-        visits.get("cancel-launch").unwrap()
-    );
+    let restored = Owners {
+        state: refused.state.clone(),
+        hud: refused.hud.clone(),
+    };
+    let control = owner_index(CANCEL);
+    assert_eq!(run(exchange.named(CANCEL), Some(restored)), visits[control]);
 }
 
 fn check_pose_pair(standing: &Case, spin: &Case) {

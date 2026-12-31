@@ -37,6 +37,7 @@ fn read_suite() -> Result<Suite, String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
+    suite.ordinary_power_launch.validate();
     Ok(suite)
 }
 
@@ -1850,7 +1851,7 @@ struct PointContact {
     centre: Pair<u16>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct ScriptedWorld {
     responses: Vec<Vec<ContactResponse>>,
     visits: Vec<ContactVisit>,
@@ -4140,7 +4141,7 @@ fn discovery_spacing_rolls_back_to_the_final_advance() {
 
 fn ordinary_power() -> crate::PowerAdmission {
     crate::PowerAdmission {
-        selection: crate::PowerSelection::None,
+        selection: hud::Selection::None,
         pose: crate::PowerPose::Standing,
         active_beams: types::Set::default(),
         charge: 0,
@@ -4150,54 +4151,121 @@ fn ordinary_power() -> crate::PowerAdmission {
 }
 
 #[test]
-fn ordinary_power_turns_require_pending_aim() {
-    use crate::PowerPose;
-
-    let beam = invented_content(radius(TEST_RADIUS));
-    let turns = [
-        PowerPose::GroundTurn,
-        PowerPose::JumpTurn,
-        PowerPose::FallTurn,
-    ];
-    let aims = [None, Some(FiringDirection::Right)];
-    for (pose, pending_aim) in turns
-        .into_iter()
-        .flat_map(|pose| aims.map(|aim| (pose, aim)))
-    {
-        let mut input = held_right_input(REFUSAL_CENTRE);
-        input.cannon.pending_aim = pending_aim;
-        let mut state = empty_state();
-        let mut world = ScriptedWorld::default();
-        let events = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
-            .space_ordinary_power(&mut state)
-            .unwrap()
-            .continue_power(crate::PowerAdmission {
-                pose,
-                ..ordinary_power()
-            })
-            .unwrap();
-        assert_eq!(state.count.active_shots(), u16::from(pending_aim.is_some()));
-        assert_eq!(
-            events.contains(&Event::PendingAimConsumed),
-            pending_aim.is_some()
-        );
+fn ordinary_power_shooting_poses() {
+    use crate::PowerPose::*;
+    for pose in [
+        Standing,
+        Running,
+        StraightJump,
+        Crouch,
+        Fall,
+        Moonwalk,
+        WallStop,
+    ] {
+        check_pose(pose, None, ShootButton::Held);
+        check_pose(pose, Some(FiringDirection::Right), ShootButton::Held);
     }
 }
 
 #[test]
-fn ordinary_power_refuses_competing_equipment_and_unsupported_pose() {
-    use crate::{EquipmentActivity, PowerAdmission, PowerPose, PowerRefusal, PowerSelection};
-    use types::Beam;
-    use types::supplies::{Ammo, Selectable};
+fn ordinary_power_turns_require_pending_aim() {
+    use crate::PowerPose::*;
+    for pose in [GroundTurn, JumpTurn, FallTurn] {
+        check_pose(pose, None, ShootButton::Up);
+        check_pose(pose, Some(FiringDirection::Right), ShootButton::Held);
+    }
+    check_pose(SpinJump, None, ShootButton::Up);
+    check_pose(SpinJump, Some(FiringDirection::Right), ShootButton::Up);
+}
 
+fn pose_input(pending: Option<FiringDirection>, shoot: ShootButton) -> UpdateInput {
+    input(&InputRecord {
+        cannon: CannonRecord {
+            aim: Some(MuzzleAim::Aimed(FiringDirection::Right)),
+            shoot: Some(shoot),
+            centre: Some(REFUSAL_CENTRE),
+            pending,
+            ..CannonRecord::default()
+        },
+        ..InputRecord::default()
+    })
+}
+
+fn check_pose(pose: crate::PowerPose, pending: Option<FiringDirection>, forwarded: ShootButton) {
+    let beam = invented_content(radius(TEST_RADIUS));
+    let mut state = State {
+        cooldown: ShotCooldown(1),
+        ..empty_state()
+    };
+    let mut expected = state.clone();
+    let mut world = ScriptedWorld::default();
+    let mut control = world.clone();
+    let reference = pose_input(pending, forwarded);
+    let effects = BeamTurn::new(reference, &beam, Rules::REFERENCE, &mut control)
+        .update(&mut expected)
+        .unwrap();
+    let held = pose_input(pending, ShootButton::Held);
+    let turn = BeamTurn::new(held, &beam, Rules::REFERENCE, &mut world)
+        .space_ordinary_power(&mut state)
+        .unwrap();
+    assert_eq!(turn.cooldown(), ShotCooldown(0));
+    let admission = crate::PowerAdmission {
+        pose,
+        ..ordinary_power()
+    };
+    let events = turn.continue_power(admission).unwrap();
+    let fires = forwarded == ShootButton::Held;
+    assert_eq!(state.count.active_shots(), u16::from(fires));
+    assert_eq!(
+        events.contains(&Event::PendingAimConsumed),
+        fires && pending.is_some()
+    );
+    assert_eq!(state, expected);
+    assert_eq!(world, control);
+    assert_eq!(events, effects);
+}
+
+#[test]
+fn ordinary_power_refuses_stopped_clock() {
+    check_visit_refusal(UpdateInput {
+        clock: CannonClock::Stopped,
+        ..held_right_input(REFUSAL_CENTRE)
+    });
+}
+
+#[test]
+fn ordinary_power_refuses_shots_only() {
+    check_visit_refusal(UpdateInput {
+        mode: UpdateMode::ShotsOnly,
+        ..held_right_input(REFUSAL_CENTRE)
+    });
+}
+
+fn check_visit_refusal(input: UpdateInput) {
     let beam = invented_content(radius(TEST_RADIUS));
     let entering = State {
         cooldown: ShotCooldown(1),
         ..empty_state()
     };
-    let cases = [
+    let mut state = entering.clone();
+    let mut world = ScriptedWorld::default();
+    let before = world.clone();
+    let turn = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world);
+    assert!(matches!(
+        turn.space_ordinary_power(&mut state),
+        Err(crate::PowerRefusal::UnsupportedVisit)
+    ));
+    assert_eq!(state, entering);
+    assert_eq!(world, before);
+}
+
+fn refused_admissions() -> [crate::PowerAdmission; 5] {
+    use crate::{EquipmentActivity, PowerAdmission, PowerPose};
+    use types::Beam;
+    use types::supplies::{Ammo, Selectable};
+    [
         PowerAdmission {
-            selection: PowerSelection::Item(Selectable::Ammo(Ammo::Missiles)),
+            selection: hud::Selection::Item(Selectable::Ammo(Ammo::Missiles)),
             ..ordinary_power()
         },
         PowerAdmission {
@@ -4216,8 +4284,18 @@ fn ordinary_power_refuses_competing_equipment_and_unsupported_pose() {
             pose: PowerPose::Unsupported,
             ..ordinary_power()
         },
-    ];
-    for admission in cases {
+    ]
+}
+
+#[test]
+fn ordinary_power_refuses_competing_equipment_and_unsupported_pose() {
+    use crate::PowerRefusal;
+    let beam = invented_content(radius(TEST_RADIUS));
+    let entering = State {
+        cooldown: ShotCooldown(1),
+        ..empty_state()
+    };
+    for admission in refused_admissions() {
         let mut state = entering.clone();
         let mut world = ScriptedWorld::default();
         let input = held_right_input(REFUSAL_CENTRE);
@@ -4230,6 +4308,6 @@ fn ordinary_power_refuses_competing_equipment_and_unsupported_pose() {
             Err(PowerRefusal::UnsupportedPower)
         );
         assert_eq!(state, entering);
-        assert_eq!(world.visits, []);
+        assert_eq!(world, ScriptedWorld::default());
     }
 }

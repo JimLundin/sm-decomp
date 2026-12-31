@@ -16,9 +16,7 @@ pub use domain::{
     ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
     WrappingTimer,
 };
-pub use ordinary_power::{
-    EquipmentActivity, PowerAdmission, PowerPose, PowerRefusal, PowerSelection,
-};
+pub use ordinary_power::{EquipmentActivity, PowerAdmission, PowerPose, PowerRefusal};
 use sound::{CueId, EffectOffer};
 use types::Pair;
 use types::bounded::{add_words, subtract_words};
@@ -1143,12 +1141,12 @@ pub struct OrdinaryPowerTurn<'world, 'state, W> {
 }
 
 impl<'world, W: World> BeamTurn<'world, W> {
-    pub fn space_ordinary_power<'state>(
+    pub fn space_ordinary_power(
         self,
-        state: &'state mut State,
-    ) -> Result<OrdinaryPowerTurn<'world, 'state, W>, PowerRefusal<W::Refusal>> {
-        let (mode, clock) = (self.0.input.mode, self.0.input.clock);
-        if (mode, clock) != (UpdateMode::WithCannon, CannonClock::Running) {
+        state: &mut State,
+    ) -> Result<OrdinaryPowerTurn<'world, '_, W>, PowerRefusal<W::Refusal>> {
+        let UpdateInput { mode, clock, .. } = self.0.input;
+        if mode != UpdateMode::WithCannon || clock != CannonClock::Running {
             return Err(PowerRefusal::UnsupportedVisit);
         }
         let mut cooldown = state.cooldown;
@@ -1176,41 +1174,29 @@ impl<W: World> OrdinaryPowerTurn<'_, '_, W> {
             state,
             cooldown,
         } = self;
-        if admission.selection != PowerSelection::None
-            || !admission.active_beams.is_empty()
-            || admission.charge != 0
-            || admission.hyper == EquipmentActivity::Active
-            || admission.grapple == EquipmentActivity::Active
-        {
-            return Err(PowerRefusal::UnsupportedPower);
-        }
-        let forward_shoot = match admission.pose {
-            PowerPose::Standing
-            | PowerPose::Running
-            | PowerPose::StraightJump
-            | PowerPose::Crouch
-            | PowerPose::Fall
-            | PowerPose::Moonwalk
-            | PowerPose::WallStop => true,
-            PowerPose::GroundTurn | PowerPose::JumpTurn | PowerPose::FallTurn => {
-                pass.input.cannon.pending_aim.is_some()
-            }
-            PowerPose::SpinJump => false,
-            PowerPose::Unsupported => return Err(PowerRefusal::UnsupportedPower),
-        };
-        let release = if forward_shoot {
-            Release::Beam
-        } else {
-            Release::Suppressed
-        };
+        let release = admission.release(pass.input.cannon.pending_aim)?;
         pass.transact(state, |transaction, next| {
-            next.cooldown = cooldown;
-            transaction.launch_update(next, release)
+            transaction.continue_spaced(next, cooldown, release)
         })
         .map_err(PowerRefusal::World)
     }
 }
-
+impl State {
+    const fn apply_spacing(&mut self, cooldown: ShotCooldown) {
+        self.cooldown = cooldown;
+    }
+}
+impl<W: World> UpdatePass<'_, W> {
+    fn continue_spaced(
+        &mut self,
+        state: &mut State,
+        cooldown: ShotCooldown,
+        release: Release<'_>,
+    ) -> Result<(), ContactRefusal<W::Refusal>> {
+        state.apply_spacing(cooldown);
+        self.launch_update(state, release)
+    }
+}
 impl<W: World> BeamTurn<'_, W> {
     pub const fn new<'a>(
         input: UpdateInput,

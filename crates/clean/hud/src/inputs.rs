@@ -171,3 +171,33 @@ pub struct PassageInputs {
     pub dropped: Dropped,
     pub doors_draw: PassageDraws,
 }
+
+#[derive(Clone, Copy, Debug)]
+pub struct LaterInputs {
+    pub frame: FrameCount,
+    pub mini_map: MiniMapInputs,
+    pub mother_brain_falls: MotherBrainFall,
+    pub energy: WholeEnergy,
+    pub supplies: Supplies,
+    pub collected: Option<Selectable>,
+    pub click_context: ClickContext,
+    pub dropped_before_bar: Dropped,
+    pub dropped_after_bar: Dropped,
+    pub countdown: CountdownInputs,
+}
+impl From<&FrameInputs> for LaterInputs {
+    fn from(inputs: &FrameInputs) -> Self {
+        Self {
+            frame: inputs.frame,
+            mini_map: inputs.mini_map,
+            mother_brain_falls: inputs.mother_brain_falls,
+            energy: inputs.energy,
+            supplies: inputs.supplies,
+            collected: inputs.collected,
+            click_context: inputs.click_context,
+            dropped_before_bar: inputs.dropped_before_bar,
+            dropped_after_bar: inputs.dropped_after_bar,
+            countdown: inputs.countdown,
+        }
+    }
+}

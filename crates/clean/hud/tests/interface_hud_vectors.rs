@@ -2155,30 +2155,37 @@ mod convert {
             check_drop(self, controlled.selection);
         }
 
-        pub(crate) fn check_finish(&self, pictures: &HudPictures) -> Result<(), String> {
-            let mut hud = state(&BeforeIn::default(), pictures)?;
-            hud.selection = self.before;
-            hud.shown.highlighted = self.before.item();
-            let mut inputs = frame_inputs(
+        fn entering_hud(&self, pictures: &HudPictures) -> Result<HudState, String> {
+            let initial = state(&BeforeIn::default(), pictures)?;
+            Ok(HudState {
+                selection: self.before,
+                shown: Shown {
+                    highlighted: self.before.item(),
+                    ..initial.shown
+                },
+                ..initial
+            })
+        }
+        fn later_inputs(&self) -> Result<hud::LaterInputs, String> {
+            let frame = frame_inputs(
                 FrameCount(0),
                 &InputsIn {
                     energy: Some([WholeEnergy::ZERO; 2]),
                     ..InputsIn::default()
                 },
             )?;
-            let controls = self.control_inputs();
-            let controlled = hud.selection.run_item_controls(self.decision, controls);
-            inputs.stock_at_start = controls.stock;
-            inputs.moved_by = controls.moved_by;
-            inputs.controls = match self.decision {
-                hud::ItemControls::Ran => buttons_at_entry(None, None, self.facing),
-                hud::ItemControls::Skipped => controls.controls,
-            };
-            let (drop, expected_selection) = match &self.later_drop {
-                Some(later) => (drop_of(later.what), later.end_selection),
-                None => (Dropped::Nothing, self.after),
-            };
-            inputs.dropped_before_bar = drop;
+            Ok(hud::LaterInputs {
+                dropped_before_bar: match &self.later_drop {
+                    Some(later) => drop_of(later.what),
+                    None => Dropped::Nothing,
+                },
+                ..hud::LaterInputs::from(&frame)
+            })
+        }
+        pub(crate) fn check_finish(&self, pictures: &HudPictures) -> Result<(), String> {
+            let mut hud = self.entering_hud(pictures)?;
+            let visit = hud.begin_play_frame(self.decision, self.control_inputs());
+            assert_eq!(visit.selection(), self.after, "{}", self.id);
             let map = samus_map(None, pictures)?;
             let content = hud::HudContent {
                 look: hud::HudLook {
@@ -2187,9 +2194,13 @@ mod convert {
                 },
                 map: &map,
             };
-            let outputs = hud
-                .finish_play_frame(content, &inputs, controlled)
+            let outputs = visit
+                .finish(content, self.later_inputs()?)
                 .map_err(|error| format!("{}: {error:?}", self.id))?;
+            self.check_finished(&outputs, &hud);
+            Ok(())
+        }
+        fn check_finished(&self, outputs: &hud::FrameOutputs, hud: &HudState) {
             assert_eq!(outputs.selection_after_controls, self.after, "{}", self.id);
             assert_eq!(
                 outputs.item_control_outcome,
@@ -2197,15 +2208,22 @@ mod convert {
                 "{}",
                 self.id
             );
-            let expected_click = switch_click(self.before, expected_selection);
-            let expected_events: Vec<_> = controlled
-                .switched
+            let expected_selection = match &self.later_drop {
+                Some(later) => later.end_selection,
+                None => self.after,
+            };
+            let switched = match self.switched {
+                Switch::Switched => Some(HudEvent::Switched {
+                    item: self.after.item(),
+                }),
+                Switch::Unchanged => None,
+            };
+            let expected_events: Vec<_> = switched
                 .into_iter()
-                .chain(expected_click)
+                .chain(switch_click(self.before, expected_selection))
                 .collect();
             assert_eq!(outputs.events, expected_events, "{}", self.id);
             assert_eq!(hud.selection, expected_selection, "{}", self.id);
-            Ok(())
         }
     }
 
