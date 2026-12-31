@@ -6,7 +6,7 @@ use crate::inputs::{FrameInputs, NewArea, PassageInputs};
 use crate::map::SamusMap;
 use crate::pictures::HudPictures;
 use crate::rules::Rules;
-use crate::selection::ItemControlInputs;
+use crate::selection::{ItemControlInputs, ItemControlTurn};
 use crate::state::{HudState, Selection};
 
 #[derive(Clone, Copy)]
@@ -35,7 +35,6 @@ impl HudState {
         content: HudContent<'_>,
         inputs: &FrameInputs,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
-        let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
         let controlled = self.selection.run_item_controls(
             ItemControls::Ran,
             ItemControlInputs {
@@ -44,6 +43,17 @@ impl HudState {
                 stock: inputs.stock_at_start,
             },
         );
+        self.finish_frame_of_play(content, inputs, controlled)
+    }
+
+    /// Finish the HUD visit with the item-control result carried through weapons.
+    pub fn finish_frame_of_play(
+        &mut self,
+        content: HudContent<'_>,
+        inputs: &FrameInputs,
+        controlled: ItemControlTurn,
+    ) -> Result<FrameOutputs, UnsupportedFrame> {
+        let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
         self.selection = controlled.selection;
         self.mini_map_turn(content, inputs);
         self.selection = self.selection.dropped(inputs.dropped_before_bar);

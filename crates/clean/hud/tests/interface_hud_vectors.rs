@@ -2115,19 +2115,21 @@ mod convert {
     }
 
     impl ItemControlsIn {
-        pub(crate) fn check(&self) {
-            let stock = StockAtStart {
-                counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or(0)),
-                equipped: types::Set::default(),
-            };
-            let controlled = self.before.run_item_controls(
-                self.decision,
-                ItemControlInputs {
-                    controls: buttons_at_entry(self.select, self.cancel, self.facing),
-                    moved_by: moved_by(Some(self.moved_by)),
-                    stock,
+        fn control_inputs(&self) -> ItemControlInputs {
+            ItemControlInputs {
+                controls: buttons_at_entry(self.select, self.cancel, self.facing),
+                moved_by: moved_by(Some(self.moved_by)),
+                stock: StockAtStart {
+                    counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or(0)),
+                    equipped: types::Set::default(),
                 },
-            );
+            }
+        }
+
+        pub(crate) fn check(&self) {
+            let controlled = self
+                .before
+                .run_item_controls(self.decision, self.control_inputs());
             let after = self.after;
             let item = after.item();
             let expected_event = match self.switched {
@@ -2151,6 +2153,69 @@ mod convert {
                 self.id
             );
             check_drop(self, controlled.selection);
+        }
+
+        pub(crate) fn check_finish(&self, pictures: &HudPictures) -> Result<(), String> {
+            let mut hud = state(&BeforeIn::default(), pictures)?;
+            hud.selection = self.before;
+            hud.shown.highlighted = self.before.item();
+            let mut inputs = frame_inputs(
+                FrameCount(0),
+                &InputsIn {
+                    energy: Some([WholeEnergy::ZERO; 2]),
+                    ..InputsIn::default()
+                },
+            )?;
+            let controls = self.control_inputs();
+            let controlled = hud.selection.run_item_controls(self.decision, controls);
+            inputs.stock_at_start = controls.stock;
+            inputs.moved_by = controls.moved_by;
+            inputs.controls = match self.decision {
+                hud::ItemControls::Ran => buttons_at_entry(None, None, self.facing),
+                hud::ItemControls::Skipped => controls.controls,
+            };
+            let (drop, expected_selection) = match &self.later_drop {
+                Some(later) => (drop_of(later.what), later.end_selection),
+                None => (Dropped::Nothing, self.after),
+            };
+            inputs.dropped_before_bar = drop;
+            let map = samus_map(None, pictures)?;
+            let content = hud::HudContent {
+                look: hud::HudLook {
+                    rules: &Rules::reference(),
+                    pictures,
+                },
+                map: &map,
+            };
+            let outputs = hud
+                .finish_frame_of_play(content, &inputs, controlled)
+                .map_err(|error| format!("{}: {error:?}", self.id))?;
+            assert_eq!(outputs.selection_after_controls, self.after, "{}", self.id);
+            assert_eq!(
+                outputs.item_control_outcome,
+                self.outcome.expected(),
+                "{}",
+                self.id
+            );
+            let expected_click = switch_click(self.before, expected_selection);
+            let expected_events: Vec<_> = controlled
+                .switched
+                .into_iter()
+                .chain(expected_click)
+                .collect();
+            assert_eq!(outputs.events, expected_events, "{}", self.id);
+            assert_eq!(hud.selection, expected_selection, "{}", self.id);
+            Ok(())
+        }
+    }
+
+    fn switch_click(before: Selection, after: Selection) -> Option<HudEvent> {
+        if before.item() == after.item() {
+            None
+        } else {
+            Some(HudEvent::Click(sound::EffectOffer::usual(
+                sound::CueId::ItemSwitchClick,
+            )))
         }
     }
 
@@ -2877,6 +2942,10 @@ fn a_wrong_layout_fails_its_case() {
 fn every_item_controls_case_passes() {
     let file = load().unwrap();
     assert_eq!(file.item_controls.len(), 6);
+    let pictures = pictures(&file.pictures);
+    for case in &file.item_controls {
+        case.check_finish(&pictures).unwrap();
+    }
     let _ = vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check)
         .expect("the vector suite contains cases");
 }

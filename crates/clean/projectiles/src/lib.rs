@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 mod domain;
+mod ordinary_power;
 use collision::ProtectionFrames;
 use domain::Countdown;
 pub use domain::{
@@ -14,6 +15,9 @@ pub use domain::{
     ScreenOrigin, ShootButton, ShootPress, ShotBody, ShotConsumption, ShotCooldown, ShotCount,
     ShotKind, ShotSlot, ShotState, State, TrailAppearanceId, UpdateInput, WeaponContent, World,
     WrappingTimer,
+};
+pub use ordinary_power::{
+    EquipmentActivity, OrdinaryPowerTurn, PowerAdmission, PowerPose, PowerRefusal, PowerSelection,
 };
 use sound::{CueId, EffectOffer};
 use types::Pair;
@@ -777,6 +781,7 @@ struct UpdatePass<'a, W> {
 #[derive(Clone, Copy)]
 enum Release<'a> {
     Beam,
+    Suppressed,
     Missile(&'a MissileContent, MissileSupply),
 }
 
@@ -842,6 +847,7 @@ impl<W: World> UpdatePass<'_, W> {
     ) -> Result<(), ContactRefusal<W::Refusal>> {
         match release {
             Release::Beam => self.launch_beam(state)?,
+            Release::Suppressed => (),
             Release::Missile(missile, supply) => self.release_missile(state, supply, missile),
         }
         self.update_slots(state)
