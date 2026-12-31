@@ -212,13 +212,11 @@ impl ControlsVisit {
     fn routes(&self) -> Vec<JumpRoute> {
         match (&self.phase, self.work_start, self.reported_draw) {
             (ControlsPhase::Brightening, Some(work), None) => {
-                // Game owns picture publication. Brightening uses the work grant with either draw report.
                 Some(Vec::from(
                     [RoomDraw::Held, RoomDraw::Drawn].map(|draw| JumpRoute { work, draw }),
                 ))
             }
             (ControlsPhase::Quieting | ControlsPhase::Darkening, None, Some(draw)) => {
-                // The classifier reads only the draw report in these phases.
                 Some(Vec::from([JumpRoute {
                     work: WorkStart::Continues,
                     draw,

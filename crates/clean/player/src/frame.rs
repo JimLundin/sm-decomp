@@ -225,7 +225,6 @@ impl State {
         Ok(())
     }
 
-    /// Record a logical draw and supply the held jump sample to its caller.
     pub fn draw_controls(
         &mut self,
         sample: ControllerSample,

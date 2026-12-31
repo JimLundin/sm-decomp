@@ -159,7 +159,6 @@ pub struct RunningWeapons {
 }
 
 impl RunningWeapons {
-    /// Carry the later pose publication into the next admitted weapon visit.
     pub fn publish_aim(&mut self, heading: Option<types::weapons::FiringDirection>) {
         self.pending_aim = heading.or(self.pending_aim);
     }
@@ -192,7 +191,6 @@ impl<
     F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
 > WeaponVisit<'a, S, F>
 {
-    /// Supply the weapon inputs and call the receiver only when an offer is present.
     pub const fn new(
         entering: &'a RunningWeapons,
         offer: Option<WeaponOffer>,
@@ -272,7 +270,6 @@ impl RunningWeapons {
 }
 
 impl<A, P> RunningCut<A, P> {
-    /// A refused weapon visit ends the cut before the shared schedule starts.
     pub fn run_with_weapons<
         I,
         C,
