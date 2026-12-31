@@ -210,6 +210,13 @@ mode update. Their helper observation operations do not prescribe public model f
   firing and shot-motion rules with the complete turn. Either way, apply spacing once
   [W-cool-positive, W-missile-cooling, W-missile-press, W-missile-unselected,
   W-missile-candidate-order].
+- An ordinary running WithCannon visit advances cooldown before
+  [HUD item controls](../interface/interface-hud.md#switching). Continue with the selection those
+  controls leave, without advancing cooldown again. An eligible Power attempt uses the same
+  availability, muzzle, launch and flight rules as a complete beam turn. A supported visit
+  without an attempt still advances existing shots. A refused world operation leaves the
+  entering weapon state, including cooldown, available for retry
+  [W-cooling, W-whole-spawn].
 - successful spawn with new press this or previous frame → cooldown becomes 15 [W-spawn-press, W-spawn-previous].
 - successful spawn without either new press → cooldown becomes 25 [W-spawn-held].
 - checked: constructed (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only,

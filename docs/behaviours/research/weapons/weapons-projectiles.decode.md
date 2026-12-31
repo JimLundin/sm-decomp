@@ -571,3 +571,17 @@ retain their normal advance, cooldown and silence. The full exhaust vector compa
 18 carried puffs by slot, position and clip age, so a replacement cannot pass by leaving
 the occupancy count unchanged. Re-priming the impact, bursting the beam and replacing an
 occupied exhaust position each fail their respective vector.
+
+### Scoped launch at the first ordinary visit
+
+Use the cached entering cut 156 and the independent PRE observation in
+[Integration input boundary](#integration-input-boundary-and-bounded-caller-coverage).
+The beginning active beam set, hyper guard, charge, grapple and selection are
+separate observations. The charge word is $0CD0, the grapple observer reads
+$0D32, and the hyper guard is $0A76. Selection and one-shot selection are
+$09D2 and $0A04. See the existing scoped reader and appearance decoder.
+Compare cut 157 separately. The stationary shot origin is (190,393).
+The initial speeds are 1451 and 683 in 1/256 px per update. First flight
+adds 16 on each axis and reaches (195 + 47872/65536, 395 + 47872/65536).
+Only compare launch and first-flight fields here. The receiver comparison
+starts later and supplies no launch input.

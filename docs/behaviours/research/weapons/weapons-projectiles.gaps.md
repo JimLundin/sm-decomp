@@ -95,3 +95,13 @@ checkpoint continuation and a late refusal followed by retry against an
 uninterrupted control. Compare the first differing input before comparing the shot.
 The existing schedule vectors exercise the offer with supplied weapon context.
 The producer contrasts above remain open until they exercise the actual owners.
+
+### Scoped launch demonstration
+
+The first demonstration ends at cut 157. It may borrow independently observed
+entering facts from cut 156, including cannon time and competing equipment.
+It must compute the shot using the admitted weapon turn and compare the
+result to cut 157. A supplied shot, successful admission inferred from the
+expected output, or missing input replaced with a default invalidates the
+demonstration. The live producers in the preceding table remain open.
+Contact through 166 belongs to the later #1981 stage.

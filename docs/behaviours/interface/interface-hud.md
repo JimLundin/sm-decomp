@@ -670,6 +670,10 @@ order raised.
   and her look read `the selection after the controls`. The mini-map then reflects her position
   after her moves. The status bar draws the values as the frame ends. A drop before the status
   bar affects the highlight and the flash; a drop after it leaves them drawn for the frame.
+- Resolve item controls once at their admitted visit. When the cannon reads their answer before
+  the rest of the HUD runs, the rest of the HUD uses that same full selection, control outcome
+  and switch event. The later drops apply to the carried selection and do not change the answer
+  the cannon read [C-item-controls-before-drop, C-item-controls-skipped].
 - In the status bar: the icon a pickup draws comes before the highlight and the flash, so a
   selected item's new icon is lit; the flash has the last word on the colours of the one-shot
   item.
