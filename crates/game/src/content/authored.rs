@@ -10,7 +10,7 @@ use render::sprite::{self, SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, Spr
 use sound::frame::FrameCadence;
 use std::sync::Arc;
 use types::program::{Cursor, Event, Program, clip};
-use types::{Pair, Parts};
+use types::{GridCell, Pair, Parts, World};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 struct Room {
@@ -100,7 +100,20 @@ fn terrain(
     }
     let grid = tilemap::RoomCells::new(width, cells.into_iter().map(Into::into).collect())
         .ok_or(Fault::Asset(authored::Fault::Geometry))?;
-    MovementWorld::new(grid, exits, Vec::new()).map_err(|_| Fault::Asset(authored::Fault::Geometry))
+
+    let last = grid
+        .cells()
+        .len()
+        .checked_sub(1)
+        .and_then(|index| grid.cell_at(index))
+        .ok_or(Fault::Asset(authored::Fault::Geometry))?;
+    let at = GridCell::try_from(last).map_err(|_| Fault::Asset(authored::Fault::Geometry))?;
+    let world = MovementWorld::new(grid, exits, Vec::new())
+        .map_err(|_| Fault::Asset(authored::Fault::Geometry))?;
+    match world.room().inside_sample(at) {
+        Ok(found) if found.cell == last => Ok(world),
+        Ok(_) | Err(_) => Err(Fault::Asset(authored::Fault::Geometry)),
+    }
 }
 
 fn uniform_body(radius: types::Radius) -> Result<MovementContent, Fault> {

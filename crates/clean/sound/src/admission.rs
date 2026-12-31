@@ -1,7 +1,8 @@
 use crate::audio::{
     Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan, EffectVoiceId,
-    GroupState, LivePart, MusicEvent, PartState, PitchMotion, Playback, ResidentMusicReply,
-    SongMix, SongState, SoundGroup, State, TrackContent, TrackPosition, TrackState,
+    GroupState, LivePart, MusicEvent, PartState, PitchMotion, Playback, ReleaseMemory, Request,
+    ResidentMusicReply, SongMix, SongState, SoundGroup, State, TrackContent, TrackPosition,
+    TrackState,
 };
 use crate::effects::{AdmittedGroup, PlayingPart};
 use crate::music::{AdmittedSong, AdmittedTrack, fractional};
@@ -314,10 +315,10 @@ impl GroupState {
     pub fn idle(group: SoundGroup) -> Self {
         let parts = most_parts(group);
         Self {
-            history: Vec::from_iter(std::iter::repeat_n(crate::ReleaseMemory::Inactive, parts)),
-            handled: crate::Request::Absent,
-            staged: crate::Request::Absent,
-            reply: crate::Request::Absent,
+            history: Vec::from_iter(std::iter::repeat_n(ReleaseMemory::Inactive, parts)),
+            handled: Request::Absent,
+            staged: Request::Absent,
+            reply: Request::Absent,
             playback: Playback::Empty,
         }
     }
