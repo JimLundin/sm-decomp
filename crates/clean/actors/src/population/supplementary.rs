@@ -57,14 +57,12 @@ impl SupplementaryActors {
             SamusPresence::InTheRoom => self.blocking(),
             SamusPresence::InPassage => Vec::new(),
         };
-        let mut deferred = Vec::new();
-        let candidate = Self {
-            shutters: self.shutters.turn(presence, &mut deferred),
-        };
-        SupplementaryTurn {
-            candidate,
+        let mut turn = SupplementaryTurn {
+            candidate: *self,
             blocking,
-            deferred,
-        }
+            deferred: Vec::new(),
+        };
+        turn.candidate.shutters.turn(presence, &mut turn.deferred);
+        turn
     }
 }
