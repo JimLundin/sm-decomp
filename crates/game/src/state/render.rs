@@ -1,7 +1,5 @@
-//! Read-only pictures for the host. Unknown layers are never filled with black.
-
 use crate::production::Production;
-use crate::production::played::{front_end, room_video::RoomVideo};
+use crate::production::played::{frame, front_end, room_video::RoomVideo};
 use data::assets::art::{TILE_SIDE, TileSheet};
 use hud::{Flip, HudGrid, Place, Tile, UpperRow};
 use render::light::{Level, ScreenLight};
@@ -10,11 +8,12 @@ use serde::{Deserialize, Serialize};
 
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 224;
-pub const BAR_HEIGHT: usize = 4 * TILE_SIDE - 1;
+const FIRST_VISIBLE_LINE: usize = 1;
+const BAR_LINES: usize = 4 * TILE_SIDE;
+pub const BAR_HEIGHT: usize = BAR_LINES - FIRST_VISIBLE_LINE;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Frame {
-    /// Counts from the sampled game state. Both can wrap or stand still.
     pub frame_count: u8,
     pub finished_frames: u16,
     pub picture: Picture,
@@ -22,10 +21,7 @@ pub struct Frame {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Picture {
-    /// The whole screen is black.
     Black,
-    /// Only the top status bar layer, in row order. None is transparent.
-    /// Other layers and the rest of the screen are outside this picture.
     StatusBar(Box<[Option<Colour>]>),
 }
 
@@ -39,18 +35,20 @@ pub enum Unsupported {
 }
 
 impl Production {
-    /// Sample the game clock and current visible picture without advancing either.
-    /// The playback loop owns the absolute cut number, including repeats on a hold.
     pub fn picture(&self) -> Result<Frame, Unsupported> {
         let picture = match self.front_end() {
             Some(front_end::State::Screens(screens)) => title(&screens.screen),
             Some(front_end::State::PowerOn(_)) => Err(Unsupported::Scene),
             None => self.opening_picture(),
         }?;
-        let clock = self.world().frame_clock.ok_or(Unsupported::Unpublished)?;
+        let frame::State {
+            count: hud::FrameCount(frame_count),
+            finished_frames,
+            ..
+        } = self.world().frame_clock.ok_or(Unsupported::Unpublished)?;
         Ok(Frame {
-            frame_count: clock.count.count(),
-            finished_frames: clock.finished_frames,
+            frame_count,
+            finished_frames,
             picture,
         })
     }
@@ -84,8 +82,6 @@ const fn title(screen: &front_end::Screen) -> Result<Picture, Unsupported> {
     }
 }
 
-// The fixed row goes up once in the dark. Only a publishing play cut
-// replaces the three drawn rows and their colours. Stop at the first passage.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct OpeningBar {
     upper: UpperRow,
@@ -152,8 +148,8 @@ impl OpeningBar {
 
     fn draw(&self, sheet: &TileSheet) -> Result<Picture, Unsupported> {
         let shown = self.shown.as_ref().ok_or(Unsupported::Unpublished)?;
-        // The first visible line is line one of the four-row drawing.
-        let rows = (1..=BAR_HEIGHT).flat_map(|y| (0..WIDTH / TILE_SIDE).map(move |x| [x, y]));
+        let rows = (FIRST_VISIBLE_LINE..BAR_LINES)
+            .flat_map(|y| (0..WIDTH / TILE_SIDE).map(move |x| [x, y]));
         let strips = rows
             .map(|[x, y]| {
                 shown.scanline(
