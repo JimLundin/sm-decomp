@@ -2188,7 +2188,7 @@ mod convert {
                 map: &map,
             };
             let outputs = hud
-                .finish_frame_of_play(content, &inputs, controlled)
+                .finish_play_frame(content, &inputs, controlled)
                 .map_err(|error| format!("{}: {error:?}", self.id))?;
             assert_eq!(outputs.selection_after_controls, self.after, "{}", self.id);
             assert_eq!(

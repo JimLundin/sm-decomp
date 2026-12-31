@@ -1,5 +1,3 @@
-// Compile as a child of projectiles::tests with the HUD library linked.
-// This reuses the Projectiles fixture reader without a Cargo dependency on HUD.
 use super::{
     Axis, BeamSpeed, BeamTurn, Contact, ContactRecord, ContactRefusal, ContactResponse,
     EventRecord, Operation, Pair, Rules, ScriptedWorld, ShootButton, ShootPress, ShotCooldown,
@@ -52,19 +50,31 @@ struct Case {
     retry: Option<String>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QueryPhase {
+    Muzzle,
+    Flight,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FlightResponse {
+    Scripted,
+    Refuse,
+}
+
 #[derive(Clone)]
 struct ExchangeWorld {
     staged: Rc<RefCell<Vec<String>>>,
     world: ScriptedWorld,
-    muzzle: Cell<bool>,
-    refuse_flight: bool,
+    phase: Cell<QueryPhase>,
+    flight: FlightResponse,
 }
 
 impl World for ExchangeWorld {
     type Refusal = ();
 
     fn check_launch(&self, _centre: Pair<u16>, _velocity: Pair<BeamSpeed>) -> Result<(), ()> {
-        self.muzzle.set(true);
+        self.phase.set(QueryPhase::Muzzle);
         Ok(())
     }
 
@@ -72,10 +82,10 @@ impl World for ExchangeWorld {
         assert_eq!(contact.axis, Axis::Horizontal);
         assert_eq!(ordinal, 0, "the exchange fixture uses one cell per query");
         let slot = slot_number(contact.slot);
-        if self.muzzle.replace(false) {
+        if self.phase.replace(QueryPhase::Flight) == QueryPhase::Muzzle {
             self.staged.borrow_mut().push(format!("Launch:{slot}"));
         } else {
-            if self.refuse_flight {
+            if self.flight == FlightResponse::Refuse {
                 return Err(());
             }
             self.staged.borrow_mut().push(format!("Flight:{slot}"));
@@ -223,10 +233,10 @@ fn run(case: &Case, restored: Option<(State, hud::HudState)>) -> Published {
             || fixture.world.unwrap(),
             |responses| responses.iter().map(|&response| vec![response]).collect(),
         )),
-        muzzle: Cell::new(false),
-        refuse_flight: match case.refuse.as_deref() {
-            None => false,
-            Some("First flight cell after passing muzzle") => true,
+        phase: Cell::new(QueryPhase::Flight),
+        flight: match case.refuse.as_deref() {
+            None => FlightResponse::Scripted,
+            Some("First flight cell after passing muzzle") => FlightResponse::Refuse,
             Some(value) => panic!("unknown world refusal {value}"),
         },
     };
@@ -275,7 +285,7 @@ fn run(case: &Case, restored: Option<(State, hud::HudState)>) -> Published {
         Ok(events) => {
             assert_eq!(case.expected, None);
             let frame = hud
-                .finish_frame_of_play(
+                .finish_play_frame(
                     hud::HudContent {
                         look: hud::HudLook {
                             rules: &hud::Rules::reference(),
@@ -291,7 +301,7 @@ fn run(case: &Case, restored: Option<(State, hud::HudState)>) -> Published {
         }
         Err(refusal) => {
             assert_eq!(case.expected.as_deref(), Some("Unchanged"));
-            if world.refuse_flight {
+            if world.flight == FlightResponse::Refuse {
                 assert!(matches!(
                     refusal,
                     PowerRefusal::World(ContactRefusal::Cell { ordinal: 0, .. })

@@ -43,11 +43,10 @@ impl HudState {
                 stock: inputs.stock_at_start,
             },
         );
-        self.finish_frame_of_play(content, inputs, controlled)
+        self.finish_play_frame(content, inputs, controlled)
     }
 
-    /// Finish the HUD visit with the item-control result carried through weapons.
-    pub fn finish_frame_of_play(
+    pub fn finish_play_frame(
         &mut self,
         content: HudContent<'_>,
         inputs: &FrameInputs,
