@@ -1,0 +1,90 @@
+# Constructed owner exchange cases. Referenced catalogue cases supply complete
+# invented weapon state, muzzle, content, world and expected first flight.
+# Unless overridden, use W-whole-spawn, standing right, no pending aim,
+# running WithCannon, no selected item or enhancement, zero charge,
+# inactive Hyper and grapple, eligible Player controls, one missile in stock,
+# fresh Shoot held, and no Select or Cancel. All entering facts are present.
+# "staged" observes the candidate handoff before publication.
+entries = ["OrdinaryPowerAdmission", "ShotSpacing", "Switching"]
+
+[[case]]
+id = "neutral-launch"
+expected_weapon = "W-whole-spawn"
+staged = ["Spacing:0", "Controls:None", "Launch:0", "Flight:0"]
+switch_events = 0
+
+[[case]]
+id = "select-refuses"
+select = "Pressed"
+cancel = "Held"
+staged = ["Spacing:0", "Controls:OneShotMissiles", "Refused"]
+expected = "Unchanged"
+switch_events = 0
+
+[[case]]
+id = "select-control"
+cancel = "Held"
+expected_weapon = "W-whole-spawn"
+staged = ["Spacing:0", "Controls:None", "Launch:0", "Flight:0"]
+switch_events = 0
+
+[[case]]
+id = "cancel-launch"
+entering_selection = "Missiles"
+cancel = "Pressed"
+expected_weapon = "W-whole-spawn"
+staged = ["Spacing:0", "Controls:None", "Launch:0", "Flight:0"]
+finish_selection = "None"
+finish_outcome = "CanSwitch:Missiles:None"
+switch_events = 1
+
+[[case]]
+id = "grapple-refuses"
+grapple = "Active"
+staged = ["Spacing:0", "Controls:None", "Refused"]
+expected = "Unchanged"
+switch_events = 0
+
+[[case]]
+id = "missing-grapple-refuses"
+absent = "grapple"
+staged = ["Refused"]
+expected = "Unchanged"
+switch_events = 0
+
+[[case]]
+id = "single-spacing"
+entering_cooldown = 2
+staged = ["Spacing:1", "Controls:None"]
+expected_cooldown = 1
+expected_count = 0
+switch_events = 0
+
+[[case]]
+id = "released-flight"
+fixture = "W-whole-flight-2"
+expected_weapon = "W-whole-flight-2"
+staged = ["Spacing:14", "Controls:None", "Flight:0"]
+switch_events = 0
+
+[[case]]
+id = "suppressed-flight"
+fixture = "W-whole-flight-2"
+pose = "SpinJump"
+entering_cooldown = 0
+expected_cooldown = 0
+shoot = "Held"
+fresh_shoot = "New"
+expected_weapon = "W-whole-flight-2"
+staged = ["Spacing:0", "Controls:None", "Flight:0"]
+switch_events = 0
+
+[[case]]
+id = "late-flight-refusal"
+entering_selection = "Missiles"
+cancel = "Pressed"
+refuse = "First flight cell after passing muzzle"
+staged = ["Spacing:0", "Controls:None", "Launch:0", "Refused"]
+expected = "Unchanged"
+switch_events = 0
+retry = "cancel-launch"

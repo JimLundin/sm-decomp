@@ -222,6 +222,38 @@ mode update. Their helper observation operations do not prescribe public model f
 - checked: constructed (W-cool-frozen, W-cool-positive, W-cool-negative, W-shots-only,
   W-whole-frozen-shots-only, W-spawn-press, W-spawn-previous, W-spawn-held)
 
+### OrdinaryPowerAdmission
+
+- kind: Mechanic
+- summary: The scoped ordinary cannon visit can release only the uncharged Power beam.
+- params: none.
+- switch: none.
+- A requested demonstration with an absent entering fact → the adapter refuses before
+  requesting a weapon visit. An observed empty selection, absent pending direction or
+  empty physical sample is a present fact.
+- A running WithCannon visit → advance spacing, then read the full selection left by
+  [Switching](../interface/interface-hud.md#switching) before any drop.
+- An item or one-shot item remains selected, any beam enhancement is active, Hyper is
+  active, charge is nonzero, grapple is active, or the current action or pose is outside
+  the supported families below → refuse the scoped Power candidate. Preserve entering
+  weapon and HUD state and publish no effects.
+- With no selected item and inactive competing equipment, standing, running, straight
+  jump, crouch, fall, moonwalk and wall-stop → forward the bound held Shoot and fresh
+  presses to HoldingShoot. Ground, jump and fall turns require pending aim to forward
+  Shoot. A turn with no pending aim and an ordinary spin jump suppress the attempt.
+- A supported suppressed attempt or released Shoot → advance existing shots once
+  using the spent spacing. A world refusal during muzzle contact or flight preserves the
+  entering candidate state and publishes no effects.
+- checked: constructed for the component flight and spacing rules (W-whole-flight-2, W-cooling).
+  The ordinary-power-launch exchange cases await owner execution.
+
+Play supplies the existing offer and Projectiles reads its cannon clock. HUD supplies
+its full selection and control result. The adapter supplies the entering pose and
+pending direction from Player, the beginning active beam set from Session, and
+explicit charge, grapple and Hyper observations for this scope. Firing uses the
+existing Projectiles cannon input. The facts that qualify this demonstration do not
+establish a live source for equipment activity.
+
 ### HoldingShoot
 - kind: Mechanic
 - summary: Held shoot repeats when the cannon is available.
