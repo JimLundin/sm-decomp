@@ -3,7 +3,7 @@ import { DayBar } from "./day-bar.tsx";
 import type { Project } from "./project.ts";
 import type { ReactElement } from "react";
 
-const heading = "Commits on main per day";
+const heading = "Commits per day";
 const last = -1;
 
 export const CommitChart = ({ project }: { readonly project: Project }): ReactElement => {
