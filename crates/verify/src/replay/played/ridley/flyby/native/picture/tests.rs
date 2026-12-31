@@ -12,6 +12,7 @@ use game::state::video::{
 #[ignore = "pinned record cache and player ROM"]
 fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
+    check_flyby_checkpoint(&fixture)?;
     let (mut run, mut rows, seed) = fixture.start("samus-ceres-push", 1156)?;
     play_span(&mut run, &mut rows, seed, 1157..=1158)?;
     let first = rows.record(1158)?;
@@ -38,6 +39,19 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
         Disturbance { at, shown_slot },
     )?;
     Ok(())
+}
+
+fn check_flyby_checkpoint(fixture: &RoomFixture) -> Result<(), Outcome> {
+    let (run, mut rows, seed) = fixture.start("chain-any-0006-E0B5", 1158)?;
+    let mut resumed = run.restore_room(1158)?;
+    let state = resumed.view()?.state;
+    assert!(state.passage.room.entry.view.room.affine.is_on());
+    assert!(state.station.escape_shaft.is_none());
+    play_span(&mut resumed, &mut rows, seed, 1159..=1159)?;
+    let next = rows.record(1159)?;
+    let expected = native(&next)?;
+    let video = &resumed.view()?.video.video;
+    compare(&next, &expected.picture, &expected.expected, video)
 }
 
 struct Disturbance {

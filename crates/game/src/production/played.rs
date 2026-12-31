@@ -454,15 +454,15 @@ impl State {
         } else {
             output
         };
-        sinks.front_scroll.carry_shaft(
-            &mut room_video.video,
-            ShaftScroll {
-                display: sinks.display,
-                affine: self.passage.room.entry.view.room.affine,
-                pixels: room_video.picture.prepared_front,
-                publication: passing.timing.publishes,
-            },
-        );
+        let shaft_scroll = self.station.escape_shaft.as_ref().map(|_| ShaftScroll {
+            display: sinks.display,
+            affine: self.passage.room.entry.view.room.affine,
+            pixels: room_video.picture.prepared_front,
+            publication: passing.timing.publishes,
+        });
+        sinks
+            .front_scroll
+            .carry_shaft(&mut room_video.video, shaft_scroll);
         Ok(result)
     }
 

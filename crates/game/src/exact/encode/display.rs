@@ -46,6 +46,7 @@ pub enum FrontScrollSink {
     Discard,
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct ShaftScroll {
     pub(crate) display: RoomDisplay,
     pub(crate) affine: AffineView,
@@ -63,19 +64,16 @@ impl FrontScrollSink {
         }
     }
 
-    pub(crate) const fn carry_shaft(
-        self,
-        video: &mut Video,
-        ShaftScroll {
+    pub(crate) const fn carry_shaft(self, video: &mut Video, shaft: Option<ShaftScroll>) {
+        let Some(ShaftScroll {
             display,
-            affine,
+            affine: AffineView::On,
             pixels,
             publication,
-        }: ShaftScroll,
-    ) {
-        if !affine.is_on() {
+        }) = shaft
+        else {
             return;
-        }
+        };
         if publication.should_publish() {
             video
                 .published
