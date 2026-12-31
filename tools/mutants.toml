@@ -730,7 +730,7 @@ rule = "screens-boot/LogoHeld"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "Production::start(assets, RULES)"
-after = "Production::start(assets, Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE })"
+after = "Production::start(assets, { let mut rules = RULES; rules.screens.power_on.hold = scenes::boot::LogoHoldFrames(119); rules })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -746,7 +746,7 @@ name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "Production::start(assets, RULES)"
-after = "Production::start(assets, Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE })"
+after = "Production::start(assets, { let mut rules = RULES; rules.screens.title.fast_step = scenes::title::Levels::new(3).unwrap(); rules })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -755,7 +755,7 @@ rule = "screens-file-select/MenuBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "Production::start(assets, RULES)"
-after = "Production::start(assets, Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE })"
+after = "Production::start(assets, { let mut rules = RULES; rules.screens.file_select.menu_pace = scenes::file_select::MenuPace::new(3).unwrap(); rules })"
 case = "any-power-on/0-567"
 
 [[fault]]
