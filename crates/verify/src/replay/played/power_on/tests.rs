@@ -62,12 +62,14 @@ fn the_title_begins_with_a_black_picture() {
         start_opening(&opened.content, opened.intro, &mut rows).played_through(&mut rows, 1..=cut);
     let registers = crate::ppu::registers(&opening.previous.ppu);
     assert_eq!(crate::replay::light::visible_brightness(&registers), 0);
+    let clock = super::super::frame::seed(&opening.previous.wram).unwrap();
     let expected = Frame {
-        cut,
+        frame_count: clock.count.count(),
+        finished_frames: clock.finished_frames,
         picture: Picture::Black,
     };
     assert!(
-        opening.run.current().picture(cut) == Ok(expected),
+        opening.run.current().picture() == Ok(expected),
         "title at {cut}"
     );
 }

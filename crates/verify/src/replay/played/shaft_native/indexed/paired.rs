@@ -737,6 +737,11 @@ fn check_discarded_arrival(
 ) -> Result<(), Outcome> {
     let pair = run.paired_gameplay.as_ref().expect("fresh Arrival pair");
     let right = room(&pair.right)?;
+    let enabled = run.production.picture();
+    assert!(enabled == pair.right.picture(), "arrival picture at {cut}");
+    if cut == 222 {
+        assert_eq!(enabled.err(), None);
+    }
     assert_eq!(
         right.video.standard_objects(),
         run.view()?.video.standard_objects()

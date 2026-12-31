@@ -21,6 +21,13 @@ pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
+pub(crate) const fn publish_arrival(video: &mut Video, light: Option<ScreenLight>) {
+    if let Some(ready) = light {
+        write(&mut video.batch.registers, ready);
+        publish(video, ready);
+    }
+}
+
 pub(crate) const fn write_for_display(
     video: &mut Video,
     light: ScreenLight,

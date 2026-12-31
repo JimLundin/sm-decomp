@@ -49,6 +49,7 @@ pub(super) fn install_shaft_overlay(
 pub struct RoomVideo {
     pub video: Box<Video>,
     pub published_light: Option<render::light::ScreenLight>,
+    pub(crate) pending_arrival_light: Option<render::light::ScreenLight>,
     pub(crate) opening_bar: Option<Box<crate::state::render::OpeningBar>>,
     pub clock_picture: super::clock_picture::ClockPicture,
     standard_objects: Option<StandardObjects>,
@@ -66,6 +67,7 @@ impl Default for RoomVideo {
         Self {
             video: Box::default(),
             published_light: None,
+            pending_arrival_light: None,
             opening_bar: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
             picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
@@ -315,6 +317,8 @@ impl RoomVideo {
         standing: Option<&data::assets::samus::body::Standing>,
         display: super::RoomDisplay,
     ) -> Result<Vec<VramTransfer>, Fault> {
+        let light = self.publish_arrival_light();
+        display.stage(|| crate::exact::encode::light::publish_arrival(&mut self.video, light));
         display.receive((), || self.publish_picture(standing))?;
         let serviced = self.video.service_vram_writes(display);
         display.stage(|| tiles::commit_exposures(&mut self.video));

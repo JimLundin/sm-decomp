@@ -226,7 +226,6 @@ impl super::State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Option<Mode>, Fault> {
-        let timing = work.turn.passing.timing;
         let display = work.sinks.display;
         let progress: &Progress = work.progress;
         let content = work.content;
@@ -241,17 +240,13 @@ impl super::State {
             self.passage.room.owner_sets(content)?,
         );
         let mode = scene_mode::arrival_mode(report.stage)?;
-        crate::exact::encode::light::carry_room_publication(
-            work.room_video,
-            report.brightness,
-            timing.publishes,
-        );
-        crate::exact::encode::light::write_for_display(
-            &mut work.room_video.video,
-            report.brightness,
-            timing.publishes,
-            display,
-        );
+        work.room_video.prepare_arrival_light(report.brightness);
+        display.stage(|| {
+            crate::exact::encode::light::write(
+                &mut work.room_video.video.batch.registers,
+                report.brightness,
+            );
+        });
         self.arrival.settle(arrival);
         Ok(mode)
     }
