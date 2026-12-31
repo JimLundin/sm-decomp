@@ -39,17 +39,6 @@ const total = (tally: Readonly<Record<string, number>>): number => sum(Object.va
 const tokens = (node: GraphNode): number =>
   sum(Object.values(node.counts).map((counts) => counts["tokens"] ?? none));
 
-const merged = (
-  left: Readonly<Record<string, number>>,
-  right: Readonly<Record<string, number>>,
-): Readonly<Record<string, number>> =>
-  Object.fromEntries(
-    [...new Set([...Object.keys(left), ...Object.keys(right)])].map((kind) => [
-      kind,
-      (left[kind] ?? none) + (right[kind] ?? none),
-    ]),
-  );
-
 const partOf = (name: string, nodes: ReadonlyArray<GraphNode>, view: View): Part => ({
   files: nodes.length,
   folder: nodes.some((node) => node.id === `${view.folder}${name}`)
@@ -74,24 +63,39 @@ const partsOf = (graph: Graph, view: View): ReadonlyArray<Part> => {
     .toSorted((left, right) => right.score - left.score || left.name.localeCompare(right.name));
 };
 
-const tiesOf = (graph: Graph, view: View): ReadonlyArray<Tie> => {
+const kindsOf = (ties: ReadonlyArray<Tie>): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    [...new Set(ties.flatMap((tie) => Object.keys(tie.kinds)))].map((kind) => [
+      kind,
+      sum(ties.map((tie) => tie.kinds[kind] ?? none)),
+    ]),
+  );
+
+const single = (graph: Graph, view: View): ReadonlyArray<Tie> => {
   const names = graph.nodes.map((node) => nameIn(node.id, view.folder));
-  const found = new Map<string, Tie>();
-  for (const link of graph.links) {
+  return graph.links.flatMap((link) => {
     const from = names.at(link.source);
     const to = names.at(link.target);
-    if (from !== undefined && to !== undefined && from !== to) {
-      const key = `${from}${joint}${to}`;
-      const before = found.get(key);
-      found.set(key, {
-        count: (before?.count ?? none) + total(link.kinds),
-        from,
-        kinds: merged(before?.kinds ?? {}, link.kinds),
-        to,
-      });
-    }
-  }
-  return [...found.values()];
+    return from === undefined || to === undefined || from === to
+      ? []
+      : [{ count: total(link.kinds), from, kinds: link.kinds, to }];
+  });
+};
+
+const joined = (ties: ReadonlyArray<Tie>): Tie => ({
+  count: sum(ties.map((tie) => tie.count)),
+  from: ties.at(none)?.from ?? "",
+  kinds: kindsOf(ties),
+  to: ties.at(none)?.to ?? "",
+});
+
+const keyOf = (tie: Tie): string => `${tie.from}${joint}${tie.to}`;
+
+const tiesOf = (graph: Graph, view: View): ReadonlyArray<Tie> => {
+  const singles = single(graph, view);
+  return [...new Set(singles.map((tie) => keyOf(tie)))].map((key) =>
+    joined(singles.filter((tie) => keyOf(tie) === key)),
+  );
 };
 
 const fold = (graph: Graph, view: View): Folded => ({

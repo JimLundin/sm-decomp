@@ -8,7 +8,7 @@ const said = (line: Line): string =>
     .join(", ");
 
 export const GraphLine = ({ line }: { readonly line: Line }): ReactElement => (
-  <path className={line.tone} d={line.path} strokeWidth={line.width}>
+  <path className={line.tone} d={line.curve} strokeWidth={line.width}>
     <title>{`${line.tie.from} depends on ${line.tie.to}: ${said(line)}`}</title>
   </path>
 );

@@ -20,17 +20,15 @@ const slope = 6;
 const least = 140;
 
 interface Spot {
-  readonly cyclic: boolean;
-  readonly faded: boolean;
   readonly href: string;
   readonly left: number;
   readonly name: string;
-  readonly picked: boolean;
   readonly radius: number;
+  readonly tone: string;
   readonly top: number;
 }
 interface Line {
-  readonly path: string;
+  readonly curve: string;
   readonly tie: Tie;
   readonly tone: string;
   readonly width: number;
@@ -70,6 +68,16 @@ const touches = (name: string, frame: Frame): boolean =>
       (tie.to === frame.view.pick && tie.from === name),
   );
 
+const stateOf = (name: string, frame: Frame): string => {
+  if (frame.view.pick === name) {
+    return " picked";
+  }
+  return touches(name, frame) ? "" : " faded";
+};
+
+const markOf = (name: string, frame: Frame): string =>
+  `${frame.ranks[name]?.shape ?? "plain"}${stateOf(name, frame)}`;
+
 const spotOf = (part: Part, frame: Frame): Spot => {
   const peers = frame.folded.parts.filter(
     (other) => columnOf(other, frame) === columnOf(part, frame),
@@ -77,13 +85,11 @@ const spotOf = (part: Part, frame: Frame): Spot => {
   const most = Math.max(one, ...frame.folded.parts.map((other) => other.score));
   const row = peers.indexOf(part) - (peers.length - one) / half;
   return {
-    cyclic: frame.ranks[part.name]?.shape === "cycle",
-    faded: !touches(part.name, frame),
     href: write({ ...frame.view, pick: frame.view.pick === part.name ? "" : part.name }),
     left: pad + columnOf(part, frame) * columnWidth,
     name: part.name,
-    picked: frame.view.pick === part.name,
     radius: Math.round(smallest + growth * Math.sqrt(Math.max(part.score, none) / most)),
+    tone: markOf(part.name, frame),
     top: Math.round(heightOf(frame) / half + row * rowHeight),
   };
 };
@@ -122,7 +128,7 @@ const linesOf = (spots: ReadonlyArray<Spot>, frame: Frame): ReadonlyArray<Line> 
       ? []
       : [
           {
-            path: pathOf(from, to),
+            curve: pathOf(from, to),
             tie,
             tone: toneOf(tie, frame),
             width: thinnest + thickening * Math.sqrt(tie.count / most),

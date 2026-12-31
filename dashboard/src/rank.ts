@@ -44,42 +44,54 @@ const knotOf = (name: string, reach: Reach): string =>
     .toSorted((left, right) => left.localeCompare(right))
     .at(none) ?? name;
 
-const below = (name: string, near: Reach, far: Reach, levels: Levels): ReadonlyArray<number> =>
-  (near[name] ?? []).flatMap((next) =>
-    knotOf(next, far) === knotOf(name, far) ? [] : [(levels[next] ?? none) + one],
+const knotsOf = (far: Reach): Readonly<Record<string, string>> =>
+  Object.fromEntries(Object.keys(far).map((name) => [name, knotOf(name, far)]));
+
+const between = (near: Reach, knots: Readonly<Record<string, string>>): Reach =>
+  Object.fromEntries(
+    [...new Set(Object.values(knots))].map((knot) => [
+      knot,
+      [
+        ...new Set(
+          Object.keys(near).flatMap((name) =>
+            knots[name] === knot
+              ? (near[name] ?? []).flatMap((next) =>
+                  knots[next] === knot ? [] : [knots[next] ?? next],
+                )
+              : [],
+          ),
+        ),
+      ],
+    ]),
   );
 
-const deeper = (near: Reach, far: Reach, levels: Levels): Levels =>
+const deeper = (steps: Reach, levels: Levels): Levels =>
   Object.fromEntries(
-    Object.keys(far).map((name) => [
-      name,
-      Math.max(
-        none,
-        ...Object.keys(far).flatMap((other) =>
-          knotOf(other, far) === knotOf(name, far) ? below(other, near, far, levels) : [],
-        ),
-      ),
+    Object.keys(steps).map((knot) => [
+      knot,
+      Math.max(none, ...(steps[knot] ?? []).map((next) => (levels[next] ?? none) + one)),
     ]),
   );
 
 const mark = (levels: Levels): string => Object.values(levels).join(",");
 
-const depths = (near: Reach, far: Reach, levels: Levels): Levels => {
-  const next = deeper(near, far, levels);
-  return mark(next) === mark(levels) ? levels : depths(near, far, next);
+const depths = (steps: Reach, levels: Levels): Levels => {
+  const next = deeper(steps, levels);
+  return mark(next) === mark(levels) ? levels : depths(steps, next);
 };
 
 const rank = (folded: Folded): Ranks => {
   const near = direct(folded);
   const far = closure(near);
-  const deep = depths(near, far, {});
+  const knots = knotsOf(far);
+  const deep = depths(between(near, knots), {});
   const deepest = Math.max(none, ...Object.values(deep));
   return Object.fromEntries(
     folded.parts.map((part) => [
       part.name,
       {
-        column: deepest - (deep[part.name] ?? none),
-        knot: knotOf(part.name, far),
+        column: deepest - (deep[knots[part.name] ?? part.name] ?? none),
+        knot: knots[part.name] ?? part.name,
         shape: cyclic(part.name, far) ? "cycle" : "plain",
       },
     ]),

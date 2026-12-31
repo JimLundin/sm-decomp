@@ -29,8 +29,8 @@ const links = [
 const graph = decodeGraph(
   `{"links":[${links}],"nodes":[${nodes}],"scales":{"weighted":{},"tokens":{}}}`,
 );
-const crates = { folder: "crates/", pick: "", scale: "weighted" };
-const game = { folder: "crates/game/", pick: "", scale: "weighted" };
+const crates = { folder: "crates/", pick: "", scale: "weighted" } as const;
+const game = { folder: "crates/game/", pick: "", scale: "weighted" } as const;
 
 describe(fold, () => {
   it.effect("groups the files of the open folder under their next name", () =>
@@ -80,15 +80,11 @@ describe(place, () => {
         ["app", 24, 70, 6],
       ]);
       expect([picture.width, picture.height]).toStrictEqual([624, 140]);
-      expect(picture.lines.map((line) => [line.path, line.tone, line.width])).toStrictEqual([
+      expect(picture.lines.map((line) => [line.curve, line.tone, line.width])).toStrictEqual([
         ["M30,70C124,70 124,70 214,70", "plain", 5],
         ["M234,70C324,70 324,70 413,70", "plain", 0.6 + 4.4 * Math.sqrt(5 / 6)],
       ]);
-      expect(picture.spots.map((spot) => spot.cyclic || spot.faded || spot.picked)).toStrictEqual([
-        false,
-        false,
-        false,
-      ]);
+      expect(picture.spots.map((spot) => spot.tone)).toStrictEqual(["plain", "plain", "plain"]);
     }),
   );
 });
@@ -98,12 +94,12 @@ describe("a cycle in the picture", () => {
     Effect.map(graph, (decoded) => {
       const picture = place(fold(decoded, game), game);
       expect(
-        picture.spots.map((spot) => [spot.name, spot.left, spot.top, spot.cyclic]),
+        picture.spots.map((spot) => [spot.name, spot.left, spot.top, spot.tone]),
       ).toStrictEqual([
-        ["a.rs", 24, 57, true],
-        ["b.rs", 24, 83, true],
+        ["a.rs", 24, 57, "cycle"],
+        ["b.rs", 24, 83, "cycle"],
       ]);
-      expect(picture.lines.map((line) => [line.path, line.tone])).toStrictEqual([
+      expect(picture.lines.map((line) => [line.curve, line.tone])).toStrictEqual([
         [`M24,57C${44 + 26 / 6},57 ${44 + 26 / 6},83 24,83`, "cycle"],
         [`M24,83C${44 + 26 / 6},83 ${44 + 26 / 6},57 24,57`, "cycle"],
       ]);
@@ -123,14 +119,18 @@ describe("a picked node in the picture", () => {
       const view = { ...crates, pick: "game" };
       const picture = place(fold(decoded, view), view);
       expect(picture.lines.map((line) => line.tone)).toStrictEqual(["in", "out"]);
-      expect(picture.spots.map((spot) => [spot.picked, spot.faded, spot.href])).toStrictEqual([
-        [false, false, "#crates/?pick=types"],
-        [true, false, "#crates/"],
-        [false, false, "#crates/?pick=app"],
+      expect(picture.spots.map((spot) => [spot.tone, spot.href])).toStrictEqual([
+        ["plain", "#crates/?pick=types"],
+        ["plain picked", "#crates/"],
+        ["plain", "#crates/?pick=app"],
       ]);
       const far = { ...crates, pick: "app" };
       const other = place(fold(decoded, far), far);
-      expect(other.spots.map((spot) => spot.faded)).toStrictEqual([true, false, false]);
+      expect(other.spots.map((spot) => spot.tone)).toStrictEqual([
+        "plain faded",
+        "plain",
+        "plain picked",
+      ]);
       expect(other.lines.map((line) => line.tone)).toStrictEqual(["out", "faded"]);
     }),
   );
