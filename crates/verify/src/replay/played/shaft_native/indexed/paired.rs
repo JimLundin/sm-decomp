@@ -413,6 +413,16 @@ fn station_difference(left: &played::State, right: &played::State) -> Option<Str
             &right.samus.movement.jump_held,
         ),
         differs(
+            "paired.state.samus.drawn_controls.held",
+            &left.samus.drawn_controls.sample.held,
+            &right.samus.drawn_controls.sample.held,
+        ),
+        differs(
+            "paired.state.samus.drawn_controls.pressed",
+            &left.samus.drawn_controls.sample.pressed,
+            &right.samus.drawn_controls.sample.pressed,
+        ),
+        differs(
             "paired.state.samus.last_draw_jump",
             &left.samus.last_draw_jump,
             &right.samus.last_draw_jump,
@@ -675,7 +685,7 @@ fn report_jump_coverage(run: Run, history_checks: usize) -> Result<(), Outcome> 
         "paired 331 cuts, native jump fields {history_checks}, resumed ordinary at {resumed}, enabled front-scroll changes ordinary {} passage {}",
         foreground.ordinary, foreground.passage,
     ));
-    if foreground.ordinary == 0 || foreground.passage == 0 || history_checks != 322 {
+    if foreground.ordinary == 0 || foreground.passage == 0 || history_checks != 644 {
         Err(data_failure(
             Some(331),
             "paired front-scroll or history coverage",
@@ -726,7 +736,10 @@ fn check_jump(turn: &Turn, run: &Run) -> Result<usize, Outcome> {
     let keep = |field: &crate::replay::compare::Observation| {
         matches!(
             field.field.as_str(),
-            "movement.jump-held" | "movement.last-draw-jump"
+            "movement.jump-held"
+                | "movement.last-draw-jump"
+                | "movement.drawn-controls.held"
+                | "movement.drawn-controls.pressed"
         )
     };
     let expected = Vec::from_iter(

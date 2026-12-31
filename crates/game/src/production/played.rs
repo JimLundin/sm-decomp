@@ -1,5 +1,4 @@
 use self::room_video::RoomVideo;
-use player::movement::JumpButton;
 use session::progress::Progress;
 pub mod arrival;
 mod camera;
@@ -87,6 +86,8 @@ pub struct CameraFrame {
 pub struct Inputs {
     pub held: Buttons,
     pub pressed: Buttons,
+    #[serde(default)]
+    pub physical: Option<frame::PhysicalControls>,
     pub items: player::equipment::Equipment,
     pub parity: Parity,
     pub liquid: player::appearance::Liquid,
@@ -225,6 +226,9 @@ impl Outputs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Player(player::Unplayed<tilemap::MotionRefusal>),
+    ControlBinding(types::save_files::Control),
+    ControlActions,
+    MissingPhysicalControls,
     Blocks(tilemap::ScrollRefusal),
     ScrollPlayer(play::ScrollPlayerUnsupported),
     CameraRoom,
@@ -434,6 +438,7 @@ impl State {
             rules,
             sinks,
         } = work;
+        frame.inputs.validate_physical_controls()?;
         room_video.check_sprites(rules.sprites)?;
         self.station.validate_shaft_cursor(content)?;
         let passing = frame.passing;
@@ -609,9 +614,15 @@ impl State {
     fn commit_room(
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
-        DrawnRoom { mut room, doors }: DrawnRoom,
+        DrawnRoom { room, doors }: DrawnRoom,
         staged: StagedRoom<'_>,
     ) -> Result<CommittedRoom, Fault> {
+        let mut player = self.samus;
+        work.turn.inputs.commit_player_draw(
+            &mut player,
+            room.selected.movement,
+            &room.selected.player.report,
+        )?;
         let parts = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects = self.room_effects(staged.hearing, &room)?;
         if let Some(pending) = staged.uploads {
@@ -619,10 +630,8 @@ impl State {
         }
         let view = ::camera::ViewPosition(room.camera.position());
         self.prepare_play_picture(work, view, room.finish.shaken.front);
-        let selected = &mut room.selected;
-        let samus = &mut selected.player.report;
-        let jump = JumpButton::of(work.turn.inputs.held);
-        self.samus.played(selected.movement, samus, jump);
+        let selected = &room.selected;
+        self.samus = player;
         self.station.cover(selected.pad_cover);
         self.camera = room.camera;
         self.passage.carry_doors(parts.doors);
@@ -874,7 +883,7 @@ impl State {
 
     fn pass(&mut self, mut work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
         let candidates = self.passage_population(&work)?;
-        let drawn = self.draw_passage(&work, candidates);
+        let drawn = self.draw_passage(&work, candidates)?;
         let ShownPassage {
             ready,
             mut turn,
@@ -906,7 +915,7 @@ impl State {
         &self,
         work: &frame::RoomTurnFrame<'_>,
         candidates: PassageCandidates,
-    ) -> PassageDrawn {
+    ) -> Result<PassageDrawn, Fault> {
         let PassageCandidates {
             sounds,
             exports,
@@ -919,8 +928,8 @@ impl State {
             work.turn.passing.timing.work_begun,
             &exports.report,
         );
-        let draw = self.passage_samples(work, visit, &exports);
-        PassageDrawn {
+        let draw = self.passage_samples(work, visit, &exports)?;
+        Ok(PassageDrawn {
             turn: PassageTurn {
                 owners,
                 exports,
@@ -928,7 +937,7 @@ impl State {
             },
             heard: PassageHeard { sounds, visit },
             draw,
-        }
+        })
     }
 
     fn show_passage(
@@ -1100,9 +1109,9 @@ impl State {
         work: &frame::RoomTurnFrame<'_>,
         visit: play::JumpHistoryVisit,
         exports: &Exports,
-    ) -> PassageDraw {
+    ) -> Result<PassageDraw, Fault> {
         let mut drawn = play::passage_player(self.samus, exports);
-        passage::write_jump_history(&mut drawn, visit, JumpButton::of(work.turn.inputs.held));
+        work.turn.inputs.commit_passage_draw(&mut drawn, visit)?;
         let pad = play::passage_pad(&exports.report, self.station.pad_cover, |_| {
             self.station.pad(
                 &mut drawn.movement,
@@ -1111,7 +1120,7 @@ impl State {
             )
         });
         let hud = hud::out_of_play(&exports.report);
-        PassageDraw { drawn, pad, hud }
+        Ok(PassageDraw { drawn, pad, hud })
     }
 
     const fn population_cut<

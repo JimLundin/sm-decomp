@@ -171,6 +171,7 @@ pub(super) fn state_at_stage(doors: Vec<CeresDoor>, stage: Stage) -> State {
         room_tiles: super::ShaftBackground::Pending,
         samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
+            drawn_controls: player::controls::DrawnControls::default(),
             travelled: player::movement::TravelledDistances::default(),
             movement,
             appearance: player::appearance::Appearance::initialized(
@@ -279,9 +280,39 @@ pub(super) fn clock() -> frame::State {
 }
 
 pub(super) fn inputs(held: types::Buttons) -> Inputs {
+    physical_inputs(held, held)
+}
+
+fn physical_inputs(held: types::Buttons, pressed: types::Buttons) -> Inputs {
+    use types::ControllerButton as Pad;
+    use types::button;
+    let physical = |actions: types::Buttons| {
+        types::Set::from_fn(|key| {
+            [
+                (Pad::A, button::JUMP),
+                (Pad::B, button::RUN),
+                (Pad::X, button::SHOOT),
+                (Pad::L, button::AIM_DOWN),
+                (Pad::R, button::AIM_UP),
+                (Pad::Left, button::LEFT),
+                (Pad::Right, button::RIGHT),
+                (Pad::Up, button::UP),
+                (Pad::Down, button::DOWN),
+            ]
+            .into_iter()
+            .any(|(physical, action)| key == physical && actions.has_any(action))
+        })
+    };
     Inputs {
         held,
-        pressed: held,
+        pressed,
+        physical: Some(frame::PhysicalControls {
+            sample: player::controls::ControllerSample {
+                held: physical(held),
+                pressed: physical(pressed),
+            },
+            bindings: types::save_files::default_controls(),
+        }),
         items: Set::default().into(),
         parity: types::Parity::Even,
         liquid: player::appearance::Liquid::NONE,
@@ -913,10 +944,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
 
-    let input = Inputs {
-        pressed: Buttons::default(),
-        ..inputs(JUMP)
-    };
+    let input = physical_inputs(JUMP, Buttons::default());
     let _ = fixture.play(&input, &passing(), &content);
     assert_eq!(fixture.state.samus.last_draw_jump, JumpButton::Held);
     assert_eq!(fixture.state.samus.movement.jump_held.frames.0, 0);
@@ -1049,10 +1077,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
         before: FrameBefore::Settled,
     });
     let mut fixture = RoomFixture::new(clock(), room);
-    let input = Inputs {
-        pressed: Buttons::default(),
-        ..inputs(JUMP)
-    };
+    let input = physical_inputs(JUMP, Buttons::default());
     let _ = fixture.play(&input, &passing(), &content());
 
     let samus = &fixture.state.samus.movement;
@@ -2153,4 +2178,158 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
     check(clock_refusal.clone(), Fault::Hud);
     check(refusing_door_content(clean), door_fault);
     check(refusing_door_content(clock_refusal), Fault::Hud);
+}
+
+fn physical_cut(
+    game: &mut Production,
+    input: &Inputs,
+    passing: &Passing,
+    display: RoomDisplay,
+) -> Result<Bus, ProductionFault> {
+    let frame = Frame {
+        inputs: input,
+        passing,
+        hud: hud_frame(),
+    };
+    let cut = crate::production::RoomCut {
+        pictures: PictureSinks {
+            display,
+            ..PictureSinks::ENCODE
+        },
+        ..frame.into()
+    };
+    game.advance(SceneFrame::Played(cut).into())
+}
+
+fn restore_physical_draw(
+    game: &Production,
+    entry: &RoomAdmission,
+    expected: player::controls::ControllerSample,
+) -> Production {
+    let snapshot = RoomAdmission::into_room(game.clone()).unwrap();
+    let room_save = entry.save(&snapshot).unwrap();
+    let game_save = game.save().unwrap();
+    assert!(game_save == room_save);
+    let room = entry.restore(&game_save).unwrap();
+    let restored = game.restore_from(&room_save).unwrap();
+    let production = RoomAdmission::into_room(restored.clone()).unwrap();
+    for samus in [room.room.samus, production.room.samus] {
+        assert_eq!(samus.drawn_controls.sample.held, expected.held);
+        assert_eq!(samus.drawn_controls.sample.pressed, expected.pressed);
+        let mut remap = types::save_files::default_controls();
+        remap[types::save_files::Control::Shoot] =
+            types::save_files::Binding::Button(types::ControllerButton::A);
+        let read = samus
+            .drawn_controls
+            .shoot_actions(&player::controls::ControllerSample::default(), &remap)
+            .unwrap();
+        assert_eq!(
+            read.previous_pressed,
+            if expected.pressed.contains(types::ControllerButton::A) {
+                types::button::SHOOT
+            } else {
+                types::Buttons::default()
+            },
+        );
+    }
+    assert!(restored == *game && room == snapshot);
+    restored
+}
+
+#[test]
+fn physical_history_survives_held_publication_restore_and_release() {
+    use player::movement::JumpButton;
+    use rooms::doors::{FadeTime, Phase};
+    use types::ControllerButton::{A, Start};
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let start = with_doors(
+        state(Vec::new()),
+        doors_at(Phase::Brightening(FadeTime(14))),
+    );
+    let seed = quiet_snapshot(&start, &RoomVideo::default(), &Progress::default());
+    let mut input = physical_inputs(types::button::JUMP, types::button::JUMP);
+    let physical = input.physical.as_mut().unwrap();
+    physical.sample.held.insert(Start);
+    let first = physical.sample;
+    let next = physical_inputs(types::button::RIGHT, types::button::RIGHT);
+    let second = next.physical.unwrap().sample;
+    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        let mut game = entry.admit(seed.clone()).unwrap();
+        let mut direct = game.clone();
+        let original = game.save().unwrap();
+        let shown_before = seed.video.video.published.clone();
+        let held = held_passage();
+        let mut late = held.clone();
+        late.admitted.enemy_tiles = passage::EnemyTileTransfer::Published;
+        for _ in 0..2 {
+            assert_eq!(
+                physical_cut(&mut game, &input, &late, display).err(),
+                Some(ProductionFault::Unsupported(Unsupported::Played(
+                    Fault::DoorEnemyGraphics
+                ))),
+            );
+            assert!(game.save().unwrap() == original);
+            let _ = restore_physical_draw(&game, &entry, start.samus.drawn_controls.sample);
+        }
+        for (timing, entering, expected, jump) in [
+            (held, &input, first, JumpButton::Held),
+            (completing_passage(), &next, first, JumpButton::Held),
+            (passing(), &next, second, JumpButton::Up),
+        ] {
+            let expected_output = physical_cut(&mut direct, entering, &timing, display).unwrap();
+            let output = physical_cut(&mut game, entering, &timing, display).unwrap();
+            assert!(output == expected_output && game == direct);
+            if !timing.timing.is_publishing() {
+                let room = RoomAdmission::into_room(game.clone()).unwrap();
+                assert_eq!(room.video.video.published, shown_before);
+            }
+            game = restore_physical_draw(&game, &entry, expected);
+            let samus = RoomAdmission::into_room(game.clone()).unwrap().room.samus;
+            assert_eq!(samus.last_draw_jump, jump);
+            assert_eq!(samus.movement.jump_held.frames.0, 0);
+        }
+    }
+    assert!(first.pressed.contains(A) && !second.pressed.contains(A));
+}
+
+#[test]
+fn physical_history_refuses_missing_invalid_and_inconsistent_inputs_without_publication() {
+    use types::save_files::{Binding, Control, OpaqueValue};
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let seed = quiet_snapshot(
+        &state(Vec::new()),
+        &RoomVideo::default(),
+        &Progress::default(),
+    );
+    let mut game = entry.admit(seed).unwrap();
+    let before = game.save().unwrap();
+    let valid = inputs(types::button::JUMP);
+    let mut invalid = valid.clone();
+    invalid.physical.as_mut().unwrap().bindings[Control::Shoot] =
+        Binding::Unrecognized(OpaqueValue::Word(3));
+    for (input, expected) in [
+        (
+            Inputs {
+                physical: None,
+                ..valid.clone()
+            },
+            Fault::MissingPhysicalControls,
+        ),
+        (invalid, Fault::ControlBinding(Control::Shoot)),
+        (
+            Inputs {
+                pressed: types::Buttons::default(),
+                ..valid.clone()
+            },
+            Fault::ControlActions,
+        ),
+    ] {
+        assert_eq!(
+            physical_cut(&mut game, &input, &passing(), RoomDisplay::Encode).err(),
+            Some(ProductionFault::Unsupported(Unsupported::Played(expected))),
+        );
+        assert!(game.save().unwrap() == before);
+    }
+    let _ = physical_cut(&mut game, &valid, &passing(), RoomDisplay::Encode).unwrap();
+    let _ = restore_physical_draw(&game, &entry, valid.physical.unwrap().sample);
 }

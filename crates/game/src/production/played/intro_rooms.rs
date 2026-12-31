@@ -648,6 +648,8 @@ pub struct Scoped {
     pub carry: ActorCarry,
     pub turns: IntroTurnsState,
     last_draw_jump: player::movement::JumpButton,
+    #[serde(default)]
+    drawn_controls: player::controls::DrawnControls,
     travelled: player::movement::TravelledDistances,
     pub finished_frames: u16,
 }
@@ -737,6 +739,7 @@ impl Scoped {
                     carry,
                     turns,
                     last_draw_jump: samus.last_draw_jump,
+                    drawn_controls: samus.drawn_controls,
                     travelled: samus.travelled,
                     finished_frames,
                 },
@@ -772,6 +775,7 @@ impl Scoped {
             appearance: samus.appearance,
             figure: samus.figure,
             last_draw_jump: self.last_draw_jump,
+            drawn_controls: self.drawn_controls,
             travelled: self.travelled,
         }
     }
@@ -804,6 +808,7 @@ impl Scoped {
             Some(turn)
         };
         self.last_draw_jump = player.last_draw_jump;
+        self.drawn_controls = player.drawn_controls;
         self.travelled = player.travelled;
         Ok(ScopedTurn {
             turn,

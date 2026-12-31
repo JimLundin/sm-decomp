@@ -751,16 +751,6 @@ pub(super) struct Taken {
     uploads: TilesetId,
 }
 
-pub(super) fn write_jump_history(
-    drawn: &mut player::State,
-    visit: play::JumpHistoryVisit,
-    jump: player::movement::JumpButton,
-) {
-    if visit == play::JumpHistoryVisit::Offered {
-        drawn.passage_draw(jump);
-    }
-}
-
 pub(super) fn scene(
     samus: &player::movement::Samus,
     camera: &camera::Camera,

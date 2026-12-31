@@ -304,7 +304,15 @@ impl Production {
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let clock = self.state.frame_clock.ok_or(wrong)?;
         let progress = self.state.progress.as_ref().ok_or(wrong)?;
-        let inputs = station_inputs(actions, clock, progress)?;
+        let inputs = station_inputs(
+            actions,
+            played::frame::PhysicalControls {
+                sample: pad,
+                bindings: *controls,
+            },
+            clock,
+            progress,
+        )?;
         Ok(StationTurn {
             inputs,
             hud: HudFrame {
@@ -317,8 +325,66 @@ impl Production {
     }
 }
 
+impl played::Inputs {
+    pub(super) fn validate_physical_controls(&self) -> Result<(), played::Fault> {
+        let Some(physical) = &self.physical else {
+            return Ok(());
+        };
+        let actions = physical
+            .sample
+            .movement_actions(&physical.bindings)
+            .map_err(played::Fault::ControlBinding)?;
+        if actions.held != self.held || actions.pressed != self.pressed {
+            return Err(played::Fault::ControlActions);
+        }
+        Ok(())
+    }
+
+    pub(super) fn commit_player_draw(
+        &self,
+        state: &mut player::State,
+        movement: player::movement::Samus,
+        report: &player::PlayerReport,
+    ) -> Result<(), played::Fault> {
+        if let Some(physical) = &self.physical {
+            state
+                .played_controls(
+                    movement,
+                    report,
+                    player::ControlDraw {
+                        sample: physical.sample,
+                        bindings: &physical.bindings,
+                    },
+                )
+                .map_err(played::Fault::ControlBinding)
+        } else if report.outcome.is_some() {
+            Err(played::Fault::MissingPhysicalControls)
+        } else {
+            state.played(movement, report, state.last_draw_jump);
+            Ok(())
+        }
+    }
+
+    pub(super) fn commit_passage_draw(
+        &self,
+        state: &mut player::State,
+        visit: play::JumpHistoryVisit,
+    ) -> Result<(), played::Fault> {
+        if let Some(physical) = &self.physical {
+            visit
+                .draw_controls(state, physical.sample, &physical.bindings)
+                .map_err(played::Fault::ControlBinding)
+        } else if visit == play::JumpHistoryVisit::Offered {
+            Err(played::Fault::MissingPhysicalControls)
+        } else {
+            Ok(())
+        }
+    }
+}
+
 fn station_inputs(
     actions: player::controls::MovementActions,
+    physical: played::frame::PhysicalControls,
     clock: played::frame::State,
     progress: &session::progress::Progress,
 ) -> Result<played::Inputs, ProductionFault> {
@@ -326,6 +392,7 @@ fn station_inputs(
     Ok(played::Inputs {
         held: actions.held,
         pressed: actions.pressed,
+        physical: Some(physical),
         parity: played::frame::parity(clock.finished_frames),
         items,
         suit: items.suit(),

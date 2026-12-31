@@ -439,8 +439,19 @@ impl ArrivalFixture {
     ) -> Result<SelectedRun, Outcome> {
         let mut production = boot(&self.played, &self.opening_scenes, battery);
         let room = self.room_seed.as_ref().unwrap();
-        let input = room.inputs.at_seed(&self.native.wram).unwrap();
-        let hud = super::hud::frame(&room.hud, super::seed_controller(&self.native).unwrap());
+        let controller = super::seed_controller(&self.native)?;
+        let physical = super::samus::physical_controls(&self.native.wram, controller)?;
+        let actions = physical
+            .sample
+            .movement_actions(&physical.bindings)
+            .map_err(|_| data_failure(None, "saved arrival movement binding"))?;
+        let input = played::Inputs {
+            held: actions.held,
+            pressed: actions.pressed,
+            physical: Some(physical),
+            ..room.inputs.at_seed(&self.native.wram)?
+        };
+        let hud = super::hud::frame(&room.hud, controller);
         let first = passing(
             Readiness::StandardBackground,
             rooms::doors::PassageWork::Pending,

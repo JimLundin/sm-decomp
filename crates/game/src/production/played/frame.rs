@@ -127,6 +127,12 @@ pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::
     random
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PhysicalControls {
+    pub sample: player::controls::ControllerSample,
+    pub bindings: types::save_files::ControlBindings,
+}
+
 pub struct RoomTurnFrame<'a> {
     pub room_video: &'a mut RoomVideo,
     pub clock: &'a mut State,

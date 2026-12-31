@@ -52,8 +52,10 @@ pub(crate) mod witnesses;
 mod zebes;
 
 use super::compare::{CompareFault, Observation, ObservationLanes, compare};
+#[cfg(test)]
+use super::movement;
 use super::result::{Outcome, at};
-use super::{Sources, camera, data_failure, health_tail, movement, ordinary, read_lock};
+use super::{Sources, camera, data_failure, health_tail, ordinary, read_lock};
 use crate::source;
 use game::production::blackout::Blank;
 use game::production::{Production, played};
@@ -1896,9 +1898,15 @@ impl Run<'_> {
             .as_ref()
             .ok_or_else(|| data_failure(Some(turn.cut), "expected a scoped room"))?;
         let initial_state = held.inputs.for_turn(appearance, camera);
+        let physical = samus::physical_controls(&previous.wram, controller)?;
+        let actions = physical
+            .sample
+            .movement_actions(&physical.bindings)
+            .map_err(|_| data_failure(Some(turn.cut), "scoped movement binding"))?;
         let mut inputs = game::production::played::Inputs {
-            held: movement::pad(controller.held),
-            pressed: movement::pad(controller.pressed),
+            held: actions.held,
+            pressed: actions.pressed,
+            physical: Some(physical),
             parity: parity(self.view()?.clock.finished_frames),
             ..initial_state
         };

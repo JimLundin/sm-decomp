@@ -16,6 +16,9 @@ pub(crate) fn seed(wram: &[u8], content: &appearance::Content) -> Result<player:
     Ok(player::State {
         movement: movement::seed(wram)?,
         last_draw_jump: last_draw(wram)?,
+        drawn_controls: player::controls::DrawnControls {
+            sample: last_draw_pad(wram)?,
+        },
         travelled: player::movement::TravelledDistances {
             travels: crate::decode::directional_travel(wram)
                 .map_err(|_| crate::replay::data_failure(None, "seed travel observation"))?,
@@ -36,6 +39,67 @@ fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
     })
 }
 
+fn last_draw_pad(wram: &[u8]) -> Result<player::controls::ControllerSample, Outcome> {
+    Ok(super::platform::Controller {
+        held: super::word(
+            wram,
+            WramWord {
+                name: "Samus previous draw pad",
+                offset: 0x0dfe,
+            },
+        )?,
+        pressed: super::word(
+            wram,
+            WramWord {
+                name: "Samus previous draw new pad",
+                offset: 0x0e00,
+            },
+        )?,
+    }
+    .pad())
+}
+
+pub(crate) fn physical_controls(
+    wram: &[u8],
+    controller: super::platform::Controller,
+) -> Result<game::production::played::frame::PhysicalControls, Outcome> {
+    use types::save_files::{Binding, Control, OpaqueValue, default_controls};
+    let mut bindings = default_controls();
+    for (control, offset) in [
+        (Control::Shoot, 0x09b2),
+        (Control::Jump, 0x09b4),
+        (Control::Run, 0x09b6),
+        (Control::ItemCancel, 0x09b8),
+        (Control::ItemSelect, 0x09ba),
+        (Control::AimDown, 0x09bc),
+        (Control::AimUp, 0x09be),
+    ] {
+        let word = super::word(
+            wram,
+            WramWord {
+                name: "Samus control binding",
+                offset,
+            },
+        )?;
+        bindings[control] = game::exact::pad::bits()
+            .find_map(|(button, bit)| (bit == word).then_some(Binding::Button(button)))
+            .unwrap_or(Binding::Unrecognized(OpaqueValue::Word(word)));
+    }
+    Ok(game::production::played::frame::PhysicalControls {
+        sample: controller.pad(),
+        bindings,
+    })
+}
+
+fn draw_pad_observations(
+    sample: player::controls::ControllerSample,
+) -> Result<[Observation; 2], Outcome> {
+    Ok([
+        Observation::encoded("movement.drawn-controls.held", &sample.held)?,
+        Observation::encoded("movement.drawn-controls.pressed", &sample.pressed)?,
+    ])
+}
+
 fn last_draw_observation(jump: player::movement::JumpButton) -> Result<Observation, Outcome> {
     Observation::encoded("movement.last-draw-jump", &jump)
 }
@@ -49,6 +113,7 @@ pub(crate) fn expected(
     let vertical = observed_vertical(previous, wram, &seeded)?;
     let mut fields = parts(&seeded, vertical)?;
     fields.push(last_draw_observation(last_draw(wram)?)?);
+    fields.extend(draw_pad_observations(last_draw_pad(wram)?)?);
     fields.extend(movement::expected(wram, &movement::POSITION)?);
     let drawn = appearance::animation_owner(wram, content)?;
     fields.extend(appearance::initial(drawn.animation, content)?);
@@ -98,6 +163,7 @@ pub(crate) fn actual(
     let samus = &state.movement;
     let mut fields = parts(samus, samus.vertical)?;
     fields.push(last_draw_observation(state.last_draw_jump)?);
+    fields.extend(draw_pad_observations(state.drawn_controls.sample)?);
     let types::Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),

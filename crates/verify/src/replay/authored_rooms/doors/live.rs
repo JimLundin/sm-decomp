@@ -57,6 +57,7 @@ impl Scenario {
         let samus = approach.samus(motion);
         let player::State {
             last_draw_jump,
+            drawn_controls,
             travelled,
             ..
         } = state.samus;
@@ -69,6 +70,7 @@ impl Scenario {
                 },
                 appearance: player::appearance::Appearance::initialized(state.health.energy.whole),
                 last_draw_jump,
+                drawn_controls,
                 travelled,
             },
             ..state
@@ -396,6 +398,13 @@ fn authored_scenario(case: &DoorCase, play: crate::replay::played::AuthoredPlay)
     let input = Inputs {
         held: button::RIGHT,
         pressed: button::RIGHT,
+        physical: Some(frame::PhysicalControls {
+            sample: player::controls::ControllerSample {
+                held: types::set_of([types::ControllerButton::Right]),
+                pressed: types::set_of([types::ControllerButton::Right]),
+            },
+            bindings: types::save_files::default_controls(),
+        }),
         ..seed_input
     };
     let admitted = RoomAdmission::new(case.content(content, None), rules).unwrap();

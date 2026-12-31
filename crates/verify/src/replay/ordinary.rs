@@ -144,6 +144,7 @@ impl HeldTurn {
         Inputs {
             held: types::Buttons::default(),
             pressed: types::Buttons::default(),
+            physical: None,
             items: self.items.into(),
             parity: types::Parity::Even,
             liquid: player::appearance::Liquid::NONE,
