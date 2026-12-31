@@ -52,7 +52,8 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    input provenance and unproved dependencies. Integrated claims require actual selected producers.
 4. **Prove them.** Run each required case through its declared end, including the null control and
    available complete checkpoint continuations. Use role-authorised fault tooling to demonstrate
-   the exact first failing cut and field. Run `uv run --locked --project tools run played` to check every reviewed run, or append `ROW` or ROW/START-END to select runs.
+   the exact first failing cut and field. For affected played runs use
+   `uv run --locked --project tools run played ROW` or select a window with ROW/START-END.
    One test process checks each run's held cuts and stop against
    `scenarios/replay/movie-progress.toml`. The command names runs that differ and exits with an
    error. When your work moves
@@ -70,9 +71,9 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    witness whose code reads an item you changed, and the `game-boundary` and `mechanisms`
    suites. Run the played runs and the faults only when your change touches them. Report that
    head to the round gate. Take the gate's small findings in when you are resumed with them, run
-   the narrow checks they touch, and hand the head over: the full proof, with the complete
-   indexed replay baseline, the played runs and the full fault run, runs once at landing. When
-   `movie-progress.toml` moves, check its figures in the dashboard (`codebase-report`). Done when the
+   the narrow checks they touch, and hand the head over. Hosted PR CI proves the combined
+   head at [landing](../root/SKILL.md#landing). When `movie-progress.toml` moves,
+   check its figures in the dashboard (`codebase-report`). Done when the
    narrow checks and every affected case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing

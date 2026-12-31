@@ -1,5 +1,4 @@
 from fcntl import LOCK_EX, flock
-from json import dumps
 from sys import executable
 from typing import Final, Literal, final
 lazy from collections.abc import Iterable
@@ -10,26 +9,26 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, catching
 
+from sm_tools.core.ci.proof import PENDING, Target
 from sm_tools.core.lane.land import (
     PR_TRIES,
     LandingError,
     Proof,
-    RunListingError,
-    WorkflowRun,
     proving,
 )
 from sm_tools.core.lane.worktree import LANE_MAX, Limits
-from sm_tools.shell.application.lane.github import ci_run
+from sm_tools.shell.application.lane.github import pull_request
 from sm_tools.shell.interfaces.git import git
 from sm_tools.shell.interfaces.lane.land import (
     Landing,
     Revision,
+    advance_main,
+    checks_in,
     land,
     pick,
     remove_local,
 )
 from sm_tools.shell.interfaces.lane.worktree import BuildResources
-from tests.samples import FIXTURES
 
 
 def output(repo: Path, *arguments: str) -> str:
@@ -39,24 +38,9 @@ def output(repo: Path, *arguments: str) -> str:
 
 
 FIXTURE_LIMITS: Final = Limits(reserve=0, lane=0, most=LANE_MAX)
-NOTE: Final = "refs/notes/librarian-outcomes"
-RECORD: Final = FrozenList((
-    "git",
-    "notes",
-    f"--ref={NOTE}",
-    "add",
-    "-f",
-    "-m",
-    "a pass",
-))
-RECORDING: Final = FrozenList((
-    RECORD,
-    FrozenList(("git", "push", "-q", "origin", NOTE)),
-))
 FAIL: Final = FrozenList((executable, "-c", "raise SystemExit(3)"))
 FAILING: Final = FrozenList((FAIL,))
 NO_NOTES: Final = FrozenList((FrozenList((executable, "-c", "pass")),))
-STALE_HEAD: Final = "0" * 40
 SHRINKS: Final = "engine change -2 since 0123456789\n"
 GROWS: Final = "engine change +2 since 0123456789\n"
 
@@ -104,31 +88,22 @@ class FakeGitHub:
             return
         self.prs |= FrozenOrderedDict.of({branch: len(self.prs) + 1})
 
-    def pr_head(self, pr: int) -> str:
+    def ci(self, target: Target) -> str:
         if self.failures:
             self.failures -= 1
             message = "gh pr view: connection reset"
             raise LandingError(message=message)
         if self.stale:
             self.stale -= 1
-            return STALE_HEAD
-        branch = next(b for b, n in self.prs.items() if n == pr)
-        return output(self.repo, "rev-parse", f"origin/{branch}")
-
-    def ci(self, branch: str, *, head: str) -> WorkflowRun | None:
+            return PENDING
         if self.listing is not None:
-            return ci_run(self.listing, head=head)
-        pushed = output(self.repo, "rev-parse", f"origin/{branch}")
-        return (
-            WorkflowRun(
-                head=head,
-                status="completed",
-                conclusion=self.state,
-                event="pull_request",
-            )
-            if pushed == head and self.state != "pending"
-            else None
+            _ = pull_request(self.listing)
+        assert self.prs.get(target.branch or "") == target.number
+        assert (
+            output(self.repo, "rev-parse", f"origin/{target.branch}")
+            == target.head
         )
+        return self.state
 
     def comment(self, pr: int, *, body: str) -> None:
         assert body
@@ -142,7 +117,7 @@ class FakeGitHub:
 class Options:
     after: str | None = None
     dry_run: bool = False
-    checks: FrozenList[FrozenList[str]] = RECORDING
+    checks: FrozenList[FrozenList[str]] = NO_NOTES
     volume: str | LandingError = SHRINKS
 
 
@@ -250,20 +225,6 @@ def fixture(
     _ = output(repo, "push", "-q", "-u", "origin", "main")
     _ = output(repo, "fetch", "-q", "origin")
     return made
-
-
-def runs(*rows: WorkflowRun) -> str:
-    listing = FrozenList(
-        FrozenOrderedDict.of({
-            "headSha": row.head,
-            "databaseId": 17,
-            "status": row.status,
-            "conclusion": row.conclusion,
-            "event": row.event,
-        })
-        for row in rows
-    )
-    return dumps(listing, default=dict)
 
 
 def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
@@ -431,6 +392,40 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     assert moved_code == 3, moved_out
 
 
+def test_main_advancing_to_an_intermediate_commit_invalidates_the_push(
+    fixture: Fixture,
+) -> None:
+    lane = fixture.lane("lane/a", "main", "earlier.txt", "later.txt")
+    base = fixture.main_tip()
+    middle = output(lane, "rev-parse", "HEAD^")
+    head = output(lane, "rev-parse", "HEAD")
+    _ = output(fixture.origin, "update-ref", "refs/heads/main", middle, base)
+    assert output(fixture.repo, "rev-parse", "origin/main") == base
+    with pytest.raises(LandingError, match="main moved"):
+        advance_main(
+            fixture.repo,
+            target=Target(repository="repo/name", base=base, head=head),
+        )
+    assert fixture.main_tip() == middle
+
+
+def test_matching_remote_base_cannot_authorize_a_non_fast_forward(
+    fixture: Fixture,
+) -> None:
+    left = fixture.lane("lane/a", "main", "earlier.txt")
+    right = fixture.lane("lane/b", "main", "other.txt")
+    base = output(left, "rev-parse", "HEAD")
+    head = output(right, "rev-parse", "HEAD")
+    _ = output(left, "push", "-q", "origin", "HEAD:main")
+    assert output(fixture.repo, "rev-parse", "origin/main") == base
+    with pytest.raises(LandingError, match="main moved"):
+        advance_main(
+            fixture.repo,
+            target=Target(repository="repo/name", base=base, head=head),
+        )
+    assert fixture.main_tip() == base
+
+
 def test_after_builds_on_an_earlier_landing_and_waits_for_it(
     fixture: Fixture,
 ) -> None:
@@ -444,6 +439,7 @@ def test_after_builds_on_an_earlier_landing_and_waits_for_it(
     )
     assert (code, fixture.main_tip()) == (5, before), out
     assert f"waits for {earlier[:9]}" in out
+    assert not output(fixture.origin, "ls-remote", ".", "land/stacked")
     _ = output(fixture.repo, "push", "-q", "origin", f"{earlier}:main")
     landed, landed_out = fixture.run_land(
         "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
@@ -491,58 +487,6 @@ def test_a_landing_reaches_main_when_volume_reporting_fails(
     )
     assert code == 0, out
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
-
-
-def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
-    assert ci_run(runs(), head="h") is None
-    listing = runs(
-        WorkflowRun(
-            head="old",
-            status="completed",
-            conclusion="success",
-            event="pull_request",
-        ),
-        WorkflowRun(
-            head="h", status="completed", conclusion="success", event="push"
-        ),
-        WorkflowRun(
-            head="h", status="in_progress", conclusion="", event="pull_request"
-        ),
-        WorkflowRun(
-            head="h",
-            status="completed",
-            conclusion="success",
-            event="pull_request",
-        ),
-    )
-    assert ci_run(listing, head="h") == WorkflowRun(
-        head="h", status="in_progress", conclusion="", event="pull_request"
-    )
-
-
-@pytest.mark.parametrize(
-    "listing",
-    FrozenList((
-        '{"runs": []}',
-        '[{"headSha": "h"}]',
-        '[{"headSha": "h", "status": null, "conclusion": "", "event": "push"}]',
-    )),
-)
-def test_malformed_run_listings_are_refused(listing: str) -> None:
-    with pytest.raises(RunListingError):
-        _ = ci_run(listing, head="h")
-
-
-def test_rate_limit_page_is_refused_as_a_run_listing() -> None:
-    listing = (FIXTURES / "rate-limited.html").read_text(encoding="utf-8")
-    with pytest.raises(RunListingError):
-        _ = ci_run(listing, head="h")
-
-
-def test_a_bad_head_rejects_the_run_listing() -> None:
-    listing = '[{"headSha": 1, "status": "", "conclusion": "", "event": ""}]'
-    with pytest.raises(RunListingError):
-        _ = ci_run(listing, head="h")
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(
@@ -770,18 +714,18 @@ def test_cleanup_keeps_a_worktree_whose_checkout_changed(
     assert output(lane, "rev-parse", "HEAD") == current
 
 
-def test_the_checks_notes_are_pushed_before_the_pr_opens(
+def test_preflight_opens_the_pr_without_publishing_notes(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land("noted", ("lane/a",), github)
     assert code == 0, out
-    assert github.noted_before_pr == (True,)
-    assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
+    assert github.noted_before_pr == (False,)
+    assert f"PREFLIGHT {fixture.main_tip()[:9]} land/noted" in out
 
 
-def test_failed_note_publication_stops_before_pushing_landing_branch(
+def test_dirty_preflight_stops_before_pushing_landing_branch(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
@@ -790,10 +734,10 @@ def test_failed_note_publication_stops_before_pushing_landing_branch(
         "unpushed",
         ("lane/a",),
         github,
-        Options(checks=FrozenList((RECORD, FAIL))),
+        Options(checks=FrozenList((FrozenList(("touch", "untracked.txt")),))),
     )
     assert code == 1, out
-    assert "failed with status 3; no landing branch was pushed" in out
+    assert "expected clean land/unpushed" in out
     assert not output(fixture.origin, "ls-remote", ".", "land/unpushed")
     assert not github.noted_before_pr
 
@@ -812,14 +756,21 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
 
 
 @pytest.mark.parametrize("dry_run", FrozenList((False, True)))
-def test_landing_uses_the_same_required_checks_as_ci(
+def test_only_explicit_diagnostics_run_full_local_checks(
     tmp_path: Path,
     *,
     dry_run: bool,
 ) -> None:
     full = tmp_path / "standards"
-    proof = proving(str(full), "origin/main", dry_run=dry_run)
-    assert FrozenList(FrozenList(command) for command in proof.commands) == (
+    proof = (
+        proving(str(full), "origin/main")
+        if dry_run
+        else checks_in(
+            Revision(worktree=tmp_path, base="origin/main"), dry_run=False
+        )
+    )
+    focused = (
+        ("git", "diff", "--check", "origin/main", "HEAD"),
         (
             "uv",
             "run",
@@ -829,6 +780,8 @@ def test_landing_uses_the_same_required_checks_as_ci(
             "prereview",
             "origin/main",
         ),
+    )
+    diagnostic = (
         (
             "uv",
             "run",
@@ -848,6 +801,7 @@ def test_landing_uses_the_same_required_checks_as_ci(
             "ci-steps",
             "checks",
             str(full),
-            *(("--isolated",) if dry_run else ()),
+            "--isolated",
         ),
     )
+    assert proof.commands == ((*focused, *diagnostic) if dry_run else focused)

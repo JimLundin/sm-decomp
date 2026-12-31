@@ -54,7 +54,7 @@ A brief is the whole of what a fresh session knows. Write it like this:
 - **What is already ruled**, so the session builds on it.
 - **One step, a time limit and the push as the end** (outside the confined roles). A lane does one step
   of about 30 minutes: make the change, run the narrow checks it touches and prereview, push the
-  branch and hand back its head. The full proof runs once, at landing (MODEL §1 decision 39).
+  branch and hand back its head. Hosted PR CI proves the combined head (MODEL §1 decision 39).
   Each brief states a 30-minute check-in, the `SM_LANE_CHECK_IN` default after which `worktree
   status` marks a quiet lane `SILENT`. At the check-in the lane hands back what it has. Most of a
   longer lane's time goes to waiting on local replay tests, 4 to 10 minutes a run.
@@ -149,11 +149,11 @@ and branch when you start it. After each landing run `lane worktree prune`.
 
 ## Landing
 
-Land a branch as its lane handed it over: when `git merge-tree --write-tree origin/main BRANCH`
-is clean, the landing picks it onto `main`. Ask for a rebase only to resolve a conflict. Lanes
-hand over narrow-proved heads; the landing's runners on the combined tree are the one full proof,
-with the complete replay baseline, the played runs among its required witnesses and the full
-fault run.
+Check each lane's review and [focused checks](../lane/SKILL.md#prove-it) for the changed
+behaviour and affected callers at its exact head. Use that head when
+`git merge-tree --write-tree origin/main BRANCH` is clean. Ask for a rebase only to resolve
+a conflict. Check any new interactions or conflict resolutions and their callers locally
+before pushing. Leave the full proof to hosted PR CI (MODEL §1 decision 39).
 
 Before landing a round, complete
 [PROCESS step 11](../../../docs/behaviours/cleanroom/PROCESS.md#a-round):
@@ -167,7 +167,7 @@ its own commits, in an order where each applies onto the one before, sharing the
 A batch holds at most one round, or one group's stack of rounds with its lanes in order. Land a
 group's batch as its coordinator stages it, the whole stack or its ready prefix, not one step at
 a time, unless a step must go first for another group. Independent groups' batches land one
-after another, each one re-proof.
+after another, each with its own PR CI run.
 
 Land in the background, from the main checkout, with
 `uv run --locked --project tools lane land NAME LANE... --title TITLE --body-file BODY`.
@@ -177,9 +177,7 @@ deltas and its line change for the model, game and the tests apart
 before and after (the total `uv run --locked --project tools game-boundary origin/main` prints).
 The body records which milestone the work advances on a line `Milestone: N`, where N is the
 milestone number. A landing without an associated milestone can use `Milestone: none`.
-Line changes are informational (MODEL §1 decision 38). It lands on `main`
-only by fast-forward, onto a head whose recorded passes CI confirmed: CI runs only the units
-without a pass (MODEL §1 decision 39).
+Line changes are informational (MODEL §1 decision 38).
 
 1. It picks each lane's commits that origin/main lacks onto land/NAME, in a worktree at
    $TEMP/collab/land-NAME. At a conflict it stops with exit 2. Resolve the conflict there,
@@ -187,15 +185,20 @@ without a pass (MODEL §1 decision 39).
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
    It prints `volume` against the landing's base, including on a dry run.
-2. It runs prereview against the landing's base, then `ci-steps required` to run the source
-   guards and the fixture-backed replay, content, and fault checks. The pinned standards'
-   `checks run` reuses or records passes for the configured source checks and publishes
-   them, then `checks verify` verifies the proof. A dry run uses an isolated checkout and
-   notes remote for the standards run.
-3. It pushes land/NAME, opens its PR, and waits for CI at that head, polling through gh and
-   fetch failures until the timeout. CI verifies the source passes and runs the fixture
-   checks fresh. After CI passes, it fast-forwards `main` to the head. `tuner report gate`
-   reads the run's job times.
+2. It requires a clean checkout and runs `prereview` and `git diff --check` against
+   the landing's base. It then pushes land/NAME and opens its PR.
+   On the exact head of this same-repository PR, `checks` verifies matching source passes,
+   runs missing checks and verifies the results. In parallel, `replay` runs `ci-steps required`
+   for fresh guards, the indexed baseline, required witnesses, content and faults.
+3. Before fast-forwarding `main`, confirm review clearance and recheck the PR head and
+   current `main` base. Each workflow's newest run and latest attempt must match this PR,
+   head and base. Require successful `checks` and `replay` on the head and a successful
+   dashboard build and Rust comparison for the proposed merge. A missing, skipped, stale,
+   failed or cancelled required job blocks landing. A fork's source-only run cannot qualify.
+   If either revision changes, recheck the updated combination and its reviews.
+   The push requires the verified base to be an ancestor of the exact head. Its explicit
+   lease stops the push if `main` changes after the final fetch, even to another ancestor.
+   The push workflow can reuse the matching PR proof while still running main-only steps.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a
@@ -204,20 +207,23 @@ without a pass (MODEL §1 decision 39).
 
 It exits 0 when landed, 1 when a step fails, 2 at a conflict, 3 when `main` moved (land again
 under a new NAME), 4 when the CI run failed or was cancelled, and 5 when it timed out.
-`--dry-run` picks and checks, then names what a landing would remove, and pushes nothing.
-`--after SHA` stacks a landing on an earlier one whose head is SHA: it builds on SHA and lands
-only once SHA is on `main`.
+For a full local diagnostic only, use `lane land NAME LANE... --dry-run`. It prepares
+the landing and runs `ci-steps required` and `ci-steps checks --isolated` in addition
+to preflight. It lists planned removals, pushes nothing and cannot replace PR CI.
+`--after SHA` builds on a queued predecessor. It waits for `main` to reach that SHA
+before pushing the branch and opening the PR so CI records the correct base.
 
 When a batch's landing fails, at its checks before any push or in its CI run:
 
-- Find the failing change from the failing unit's log, which the runner's last line or the CI
-  run names. When the finding points at no single change, check a shorter prefix of the lanes
-  with `lane land --dry-run`. The changes before the
-  failing one are the green prefix; when it is the first, the prefix is empty and nothing lands.
+- Read the failed unit's log and reproduce the failure with a focused check at the failed
+  head before retrying. If the cause is unclear, test shorter prefixes to isolate it.
+  Use the full local diagnostic only if needed. The changes before the failing one form
+  the green prefix. If the first change fails, the prefix is empty and nothing lands.
 - Land the prefix's lanes under a new NAME. The old landing branch stays as it was pushed.
 - Send the failing change back to its lane. The changes after it haven't been proved without it:
   re-batch them onto the landed prefix in a later landing, with its own checks.
-- A cancelled run names no failing change: re-run it, then the same command again.
+- For a cancellation, join a newer matching attempt if one exists. Otherwise rerun only
+  if the PR head and base still match. Never rerun a superseded revision.
 
 The root removes an abandoned lane's worktree and branches itself.
 

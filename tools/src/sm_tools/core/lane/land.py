@@ -4,7 +4,6 @@ from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-from std.schema import keyed
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.ci.steps import REQUIRED, TOOLS
@@ -19,13 +18,9 @@ CACHES: Final = FrozenOrderedSet((
     ".venv",
     "uv.lock",
 ))
-PENDING: Final = "pending"
-SUCCESS: Final = "success"
 HEAD_PREFIX: Final = "branch refs/heads/"
 WORKTREE_PREFIX: Final = "worktree "
 IGNORED: Final = "!! "
-RUN_FIELDS: Final = "headSha,status,conclusion,event"
-LIBRARIAN_OUTCOMES: Final = "refs/notes/librarian-outcomes"
 PREREVIEW: Final = FrozenList((
     "uv",
     "run",
@@ -53,16 +48,6 @@ class LandingError(Exception):
 class RunListingError(LandingError):
     def __init__(self, message: str) -> None:
         super().__init__(message)
-
-
-@final
-@keyed(FrozenOrderedDict.of({"head": "headSha"}))
-@record(unknown="ignore")
-class WorkflowRun:
-    head: str
-    status: str
-    conclusion: str
-    event: str
 
 
 def held(status: str) -> str | None:
@@ -132,14 +117,18 @@ class Proof:
     commands: FrozenList[FrozenList[str]]
 
 
-def proving(standards: str, base: str, *, dry_run: bool) -> Proof:
-    modes = ("--isolated",) if dry_run else ()
-    checks = FrozenList((*TOOLS, "ci-steps", "checks", standards, *modes))
+def proving(standards: str | None, base: str) -> Proof:
+    local = FrozenList((
+        FrozenList(("git", "diff", "--check", base, "HEAD")),
+        FrozenList((*PREREVIEW, base)),
+    ))
+    if standards is None:
+        return Proof(commands=local)
     return Proof(
         commands=FrozenList((
-            FrozenList((*PREREVIEW, base)),
+            *local,
             FrozenList((*REQUIRED, standards)),
-            checks,
+            FrozenList((*TOOLS, "ci-steps", "checks", standards, "--isolated")),
         )),
     )
 
@@ -148,8 +137,5 @@ def failed_check(command: OrderedSequence[str], status: int) -> str:
     return f"{' '.join(command)} failed with status {status}; no landing branch was pushed"
 
 
-def landed_comment(notes: str, *, head: str) -> str:
-    return (
-        f"Landed on main as a fast-forward to `{head[:9]}`, its checks recorded"
-        f" in `{notes}`."
-    )
+def landed_comment(head: str) -> str:
+    return f"Landed on main as a fast-forward to `{head}` after PR CI passed."

@@ -17,19 +17,15 @@ from std.result import Err, Ok, catching
 lazy from checks.runtime.process import ProcessResult
 lazy from std.collections import OrderedSequence
 
+from sm_tools.core.ci.proof import PENDING, SUCCESS, Target
 from sm_tools.core.lane.land import (
-    LIBRARIAN_OUTCOMES,
-    PENDING,
     POLL_SECONDS,
     POLLS,
     PR_TRIES,
-    RUN_FIELDS,
-    SUCCESS,
     VOLUME,
     LandingError,
     Proof,
     RunListingError,
-    WorkflowRun,
     conflict,
     failed_check,
     held,
@@ -44,7 +40,12 @@ from sm_tools.shell.application.io import (
     file_task,
     is_directory,
 )
-from sm_tools.shell.application.lane.github import ci_run
+from sm_tools.shell.application.lane.github import (
+    REVIEW_QUERY,
+    PullRequest,
+    acceptance,
+    pull_request,
+)
 from sm_tools.shell.application.process import streamed, timed
 from sm_tools.shell.interfaces.git import git
 from sm_tools.shell.interfaces.lane.scratch import scratch
@@ -72,9 +73,7 @@ class GitHub(Protocol):
         body_file: Path,
     ) -> None: ...
 
-    def pr_head(self, pr: int) -> str: ...
-
-    def ci(self, branch: str, *, head: str) -> WorkflowRun | None: ...
+    def ci(self, target: Target) -> str: ...
 
     def comment(self, pr: int, *, body: str) -> None: ...
 
@@ -146,24 +145,31 @@ class Gh:
                 pass
 
     @staticmethod
-    def pr_head(pr: int) -> str:
-        return gh(
-            "pr", "view", str(pr), "--json", "headRefOid", "--jq", ".headRefOid"
-        ).strip()
+    def ci(target: Target) -> str:
+        owner, _, name = target.repository.partition("/")
 
-    @staticmethod
-    def ci(branch: str, *, head: str) -> WorkflowRun | None:
-        listing = gh(
-            "run",
-            "list",
-            "--branch",
-            branch,
-            "--workflow",
-            "ci.yml",
-            "--json",
-            RUN_FIELDS,
-        )
-        return ci_run(listing, head=head)
+        def review() -> PullRequest:
+            return pull_request(
+                gh(
+                    "api",
+                    "graphql",
+                    "-f",
+                    f"query={REVIEW_QUERY}",
+                    "-F",
+                    f"owner={owner}",
+                    "-F",
+                    f"name={name}",
+                    "-F",
+                    f"number={target.number}",
+                    "--jq",
+                    ".data.repository.pullRequest",
+                )
+            )
+
+        def read(path: str) -> bytes:
+            return gh("api", f"repos/{target.repository}/{path}").encode()
+
+        return acceptance(review, read, target=target)
 
     @staticmethod
     def comment(pr: int, *, body: str) -> None:
@@ -321,17 +327,30 @@ def pick_lane(worktree: Path, *, step: Picking) -> None:
         pick_one(worktree, commit=commit, lane=step.lane)
 
 
+def clean_head(landing: Landing) -> str:
+    tree = landing.worktree
+    if output(tree, "branch", "--show-current") != landing.branch or output(
+        tree, "status", "--porcelain"
+    ):
+        message = f"expected clean {landing.branch} in {tree}"
+        raise LandingError(message)
+    return output(tree, "rev-parse", "HEAD")
+
+
 def prove(
     landing: Landing,
     *,
     commands: OrderedSequence[OrderedSequence[str]],
 ) -> str:
+    head = clean_head(landing)
     for command in commands:
         status = streamed(*command, cwd=landing.worktree)
         if status != 0:
             raise LandingError(failed_check(command, status))
-    result = git(str(landing.worktree), "rev-parse", "HEAD")
-    return required(result)
+    if clean_head(landing) != head:
+        message = "landing head changed during local checks"
+        raise LandingError(message)
+    return head
 
 
 def engine_volume(revision: Revision) -> str:
@@ -370,82 +389,70 @@ def open_pr(
     raise LandingError(message)
 
 
-def ci_now(
-    landing: Landing,
-    *,
-    github: GitHub,
-    pr: int,
-    head: str,
-) -> WorkflowRun | None:
-    result = git(str(landing.repo), "fetch", "-q", "origin")
-    _ = required(result)
-    if (
-        landing.after
-        and git(
-            str(landing.repo),
-            "merge-base",
-            "--is-ancestor",
-            landing.after,
-            "origin/main",
-        ).returncode
+def require_base(repo: Path, *, expected: str, head: str) -> None:
+    current = output(repo, "rev-parse", "origin/main")
+    if current != expected or not holds(
+        repo,
+        "--no-replace-objects",
+        "merge-base",
+        "--is-ancestor",
+        expected,
+        head,
     ):
-        say(f"#{pr} waits for {landing.after[:9]} to land")
-        return None
-    if github.pr_head(pr) != head:
-        say(f"#{pr} waits for GitHub to show {head[:9]}")
-        return None
-    run = github.ci(landing.branch, head=head)
-    state = run.conclusion if run and run.status == "completed" else PENDING
-    say(f"#{pr} {head[:9]} ci={state}")
-    return run
+        message = "main moved; land again under a new name on the new main"
+        raise LandingError(message, 3)
 
 
-def polled_ci(
-    landing: Landing,
-    *,
-    github: GitHub,
-    pr: int,
-    head: str,
-) -> WorkflowRun | None:
-    status = catching(LandingError)(ci_now)(
-        landing, github=github, pr=pr, head=head
-    )
-    match status:
-        case Ok():
-            return status.value
-        case _:
-            pass
-    match error := status.error:
-        case RunListingError():
-            raise error
-        case _:
-            say(f"#{pr} is not ready: {error}")
-            return None
-
-
-def finished(run: WorkflowRun, *, head: str) -> None:
-    if run.conclusion != SUCCESS:
-        message = (
-            f"the CI run on {head[:9]} ended {run.conclusion}; read its log"
-        )
-        raise LandingError(message, 4)
+def wait_for_base(
+    landing: Landing, *, expected: str, head: str, wait: Callable[[], None]
+) -> None:
+    for _ in range(POLLS):
+        _ = output(landing.repo, "fetch", "-q", "origin")
+        current = output(landing.repo, "rev-parse", "origin/main")
+        if (
+            not landing.after
+            or current == expected
+            or not holds(
+                landing.repo, "merge-base", "--is-ancestor", current, expected
+            )
+        ):
+            require_base(landing.repo, expected=expected, head=head)
+            return
+        say(f"{landing.branch} waits for {expected[:9]} to land")
+        wait()
+    message = f"{landing.branch} timed out waiting for {expected[:9]}"
+    raise LandingError(message, 5)
 
 
 def wait_for_ci(
     landing: Landing,
     *,
     github: GitHub,
-    pr: int,
-    head: str,
+    target: Target,
     wait: Callable[[], None],
 ) -> None:
     for _ in range(POLLS):
-        run = polled_ci(landing, github=github, pr=pr, head=head)
-        if run and run.status == "completed" and run.conclusion != PENDING:
-            finished(run, head=head)
-            return
+        fetched = git(str(landing.repo), "fetch", "-q", "origin")
+        if fetched.returncode:
+            say(f"#{target.number} fetch failed: {fetched.stderr.strip()}")
+        else:
+            require_base(landing.repo, expected=target.base, head=target.head)
+            match catching(LandingError)(github.ci)(target):
+                case Ok(state) if state == SUCCESS:
+                    return
+                case Ok(state) if state == PENDING:
+                    say(
+                        f"#{target.number} waits for GitHub to show approval and checks on {target.head[:9]}"
+                    )
+                case Ok(state):
+                    message = f"#{target.number} cannot land {target.head[:9]}: {state}"
+                    raise LandingError(message, 4)
+                case Err(RunListingError() as invalid):
+                    raise invalid
+                case Err(error):
+                    say(f"#{target.number} is not ready: {error}")
         wait()
-    message = f"#{pr} timed out"
+    message = f"#{target.number} timed out"
     raise LandingError(message, 5)
 
 
@@ -571,27 +578,72 @@ def clean(landing: Landing, *, target: str, dry_run: bool) -> None:
             clean_remote(repo, branch=branch, target=target, dry_run=dry_run)
 
 
+def fast_forward(landing: Landing, *, target: Target) -> None:
+    _ = output(landing.repo, "fetch", "-q", "origin")
+    head = target.head
+    if (
+        clean_head(landing) != head
+        or tip(landing.repo, ref=f"refs/remotes/origin/{landing.branch}")
+        != head
+    ):
+        message = "landing branch moved during hosted verification"
+        raise LandingError(message, 3)
+    advance_main(landing.repo, target=target)
+
+
+def advance_main(repo: Path, *, target: Target) -> None:
+    require_base(repo, expected=target.base, head=target.head)
+    pushed = git(
+        str(repo),
+        "push",
+        "-q",
+        f"--force-with-lease=refs/heads/main:{target.base}",
+        "origin",
+        f"{target.head}:refs/heads/main",
+    )
+    if pushed.returncode and "stale info" in pushed.stderr:
+        message = "main moved during publication"
+        raise LandingError(message, 3)
+    _ = required(pushed)
+
+
 def merge(
     landing: Landing,
     *,
     github: GitHub,
     head: str,
-    body_file: Path,
+    expected: str,
     wait: Callable[[], None],
 ) -> None:
-    _ = output(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    body_file = landing.body
+    if body_file is None:
+        message = "no PR body for landing"
+        raise LandingError(message)
+    wait_for_base(landing, expected=expected, head=head, wait=wait)
+    if clean_head(landing) != head:
+        message = "landing head changed before publication"
+        raise LandingError(message, 3)
+    _ = output(
+        landing.worktree,
+        "push",
+        "-q",
+        "origin",
+        f"{head}:refs/heads/{landing.branch}",
+    )
     pr = open_pr(landing, github=github, body_file=body_file, wait=wait)
     say(f"#{pr} opened for {landing.branch}")
-    wait_for_ci(landing, github=github, pr=pr, head=head, wait=wait)
-    if not holds(
-        landing.repo, "merge-base", "--is-ancestor", "origin/main", head
-    ):
-        message = "main moved; land again under a new name on the new main"
-        raise LandingError(message, 3)
-    _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
+    target = Target(
+        repository="JimLundin/sm-decomp",
+        number=pr,
+        branch=landing.branch,
+        head=head,
+        base=expected,
+    )
+    wait_for_ci(landing, github=github, target=target, wait=wait)
+    fast_forward(landing, target=target)
     say(f"landed #{pr} at {head[:9]}")
     match comment := catching(LandingError)(github.comment)(
-        pr, body=landed_comment(LIBRARIAN_OUTCOMES, head=head)
+        pr, body=landed_comment(head)
     ):
         case Err():
             say(f"could not comment on #{pr}: {comment.error}")
@@ -620,27 +672,29 @@ def land(
     report_volume(revision, volume=volume)
     proof = checks(revision)
     head = prove(landing, commands=proof.commands)
-    say(f"CHECKED {head[:9]} {landing.branch}")
+    say(f"PREFLIGHT {head[:9]} {landing.branch}")
     match landing.body:
         case None:
             planned = f"push {landing.branch} at {head[:9]}"
             say(f"dry run: would {planned}, open its PR and land it")
             clean(landing, target=head, dry_run=True)
-        case body_file:
+        case _:
             merge(
                 landing,
                 github=github,
                 head=head,
-                body_file=body_file,
+                expected=revision.base,
                 wait=wait,
             )
             clean(landing, target=head, dry_run=False)
 
 
 def checks_in(revision: Revision, *, dry_run: bool) -> Proof:
+    if not dry_run:
+        return proving(None, revision.base)
     match standards(revision.worktree):
         case Path() as full:
-            return proving(str(full), revision.base, dry_run=dry_run)
+            return proving(str(full), revision.base)
         case None:
             message = "no standards checkout to run the checks with"
             raise LandingError(message)
@@ -663,7 +717,7 @@ class Arguments:
     after: Annotated[
         str | None,
         Help(
-            text="build on this landing head and land only once it is on main"
+            text="build on this landing head and publish only once it is on main"
         ),
     ] = None
     title: str | None = None
@@ -673,7 +727,7 @@ class Arguments:
         Flag(
             spelling="--dry-run",
             value="dry-run",
-            text="pick and check without pushing or landing",
+            text="run full local diagnostics with isolated source checks, without pushing or landing",
         ),
     ] = "land"
 

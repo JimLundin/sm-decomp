@@ -95,8 +95,8 @@ integrating on the step below as soon as that step compiles, without waiting for
 landing. When a lower step's code changes, each step above it rebases onto it (`git rebase
 --onto`) and runs its narrow checks again. The coordinator stages the whole stack, or its ready
 prefix, and the root lands it bottom-up as one batch, its lanes in order (`lane land NAME STEP...`),
-with one full proof. A single step lands alone only when another group needs it first.
-Independent groups' batches land one after another, each one re-proof. A coordinator runs each
+with one PR CI run. A single step lands alone only when another group needs it first.
+Independent groups' batches land in order, each with its own PR CI run. A coordinator runs each
 group and records its rulings in the group's section of the coordination log; the root keeps the
 barrier, launches the confined sessions, lands every stack, and rules across groups.
 
@@ -392,7 +392,7 @@ Each step names its owner, what it waits for, and its done-condition.
      ([lane](../../../.agents/skills/lane/SKILL.md#prove-it)): the relevant part or checks,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
      reads a changed item, and the played runs or faults only when the change touches them.
-     Landing verifies the full proof (step 11);
+     PR CI verifies the combined head (step 11);
    - the report gives `crates/game`'s net lines from `uv run --locked --project tools volume
      origin/main`, with a reason for each piece of wiring it adds, and names any conversion or
      second copy of state a shared type or a model output would remove (decision 38).
@@ -450,10 +450,11 @@ Each step names its owner, what it waits for, and its done-condition.
     The integration carries `movie-progress.toml` for any run it moved. The root reviews those
     figures in the dashboard (`codebase-report`). The round then lands like any other branch
     ([landing](../../../.agents/skills/root/SKILL.md#landing)), handed over as it is unless
-    `git merge-tree` finds a conflict with origin/main. The landing's runners on the combined tree
-    are the round's one full proof (decision 39): every unit and suite, the complete reviewed
-    baseline with its exact expected Unsupported boundaries and the played runs among its required
-    witnesses, and the full fault run. A landing that fails sends the failing change back
+    `git merge-tree` finds a conflict with origin/main. Check any integration changes and their
+    callers locally. Hosted PR CI supplies the full proof for the combined head
+    ([decision 39](MODEL.md#1-the-goal-and-what-is-exact)). The reviewed baseline must hold
+    every expected Unsupported boundary. Fast-forward only after review and matching CI pass.
+    A landing that fails sends the failing change back
     ([root](../../../.agents/skills/root/SKILL.md#landing)). The landing body gives the round's line
     change for the model, game's wiring and the tests apart, and a line `Milestone: N` naming the
     milestone the round lands in. Report line changes for context (MODEL §1 decision 38).
@@ -489,12 +490,10 @@ workflow cleanup and landing time runs beside the rounds at all times (Jim, 2026
 one item at a time, each on its own branch, and the root starts its next item as soon as one
 lands. Each item lands with independent review, like other work.
 
-**Parallel lanes don't share files.** A branch whose `git merge-tree --write-tree origin/main
-HEAD` is clean is handed over as it is: the landing picks it onto `main` and runs the full
-proof there. A lane rebases only to resolve a conflict. So before a lane
-starts, its brief lists the files it will change, and lanes running at once
-change disjoint files. Give shared files such as `tools/mutants.toml` one writer. The root collects
-other lanes'
+**Parallel lanes don't share files.** Hand over a cleanly applicable branch as it is.
+The root picks its commits onto the landing branch for PR CI (step 11). A lane rebases
+only to resolve a conflict. Before a lane starts, its brief lists the files it will change.
+Give shared files such as `tools/mutants.toml` one writer. The root collects other lanes'
 entries at landing. Record scope in each replay case and review its baseline with the index.
 
 Each owner's part of the played loop belongs to the lane that integrates that owner. The

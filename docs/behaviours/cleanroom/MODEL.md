@@ -55,8 +55,11 @@ behaviours.
     Borrow audio CPU timing until T1 supplies it. The sequencer is a separate stream.
 - **38** Review the app and everything it links for duplicate decisions, state, adapters and types.
     A mechanism brief names the copies it replaces. Report the net change with `volume REV`.
-- **39** Landing uses recorded source passes and freshly verified fixtures, baseline, witnesses,
-    content and faults. Nightly CI checks all reviewed played runs and the full Rust suite.
+- **39** Test changed behaviour and affected callers locally. Hosted PR CI supplies the full
+    landing proof once for the combined head. It verifies matching source passes, runs missing
+    checks and freshly checks guards, baseline, witnesses, content and faults. Fast-forward
+    `main` only to the reviewed head that passed CI. Nightly CI checks all reviewed played
+    runs and the full Rust suite.
 - **40** Check existing maintained tools before introducing one.
 - **41** Sessions follow dependencies and resources. Checkpoint active work before VM deallocation.
 - **42** A repair lane can reshape clean crates while preserving their behaviour, vectors and

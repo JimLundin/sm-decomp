@@ -26,14 +26,10 @@ record them in the affected domain's [research notes](../../../docs/behaviours/r
 
 ## Prove it
 
-Run prereview against the assigned base and the checks for the part you changed.
-
-```sh
-uv run --locked --project tools prereview BASE
-uv run --locked --project tools ci-steps part .
-uv run --locked --project tools ci-steps part tools
-uv run --locked --project tools ci-steps part dashboard
-```
+Run `uv run --locked --project tools prereview BASE` against the assigned base. Test the
+changed behaviour and affected callers locally, including across crates or tools. Run the
+relevant formatting, lint and role checks. Use `uv run --locked --project tools ci-steps part
+PART` when the change needs checks for a whole part (`.`, `tools` or `dashboard`).
 
 - Run affected crate tests, indexed replay cases and required witnesses by exact name. Changes
   to game or shared clean types also run `game-boundary BASE` and `mechanisms BASE`.
@@ -44,7 +40,8 @@ uv run --locked --project tools ci-steps part dashboard
   row, frame and field before attempting a second fix. Check the adapter before sending a
   spec gap to the observer or a model change to a confined implementer.
 - Review design changes with `design BASE`. Report informational engine line changes with
-  `volume BASE`. The landing runs the complete source and fixture-backed checks.
+  `volume BASE`. Record the tested head, checks and results for review. Leave the full
+  combined proof to [hosted PR CI](../root/SKILL.md#landing).
 
 ## Guardrails and traps
 

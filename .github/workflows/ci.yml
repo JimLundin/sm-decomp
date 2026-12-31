@@ -1,4 +1,8 @@
 name: CI
+run-name: >-
+  ${{ github.event_name == 'pull_request' &&
+      format('PR #{0} on {1} at {2}', github.event.pull_request.number,
+        github.event.pull_request.base.ref, github.event.pull_request.base.sha) || '' }}
 
 # The workflow's run steps call the repository tools (#1416). The checks job
 # verifies the configured source checks with Librarian, and runs checks with
@@ -83,31 +87,34 @@ jobs:
         with:
           deploy-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
           rom-key: ${{ secrets.SM_ROM_KEY }}
-      - name: Install the dashboard dependencies
-        run: npm ci --ignore-scripts --prefix dashboard
       - name: Find a passed pull request run of this commit
         id: proven
         if: github.event_name == 'push'
+        env:
+          PUSH_BASE: ${{ github.event.before }}
         run: uv run --project tools --locked ci-steps proven
+      - name: Install the dashboard dependencies
+        if: steps.proven.outputs.passed != 'true'
+        run: npm ci --ignore-scripts --prefix dashboard
       # The Rust rules key reads the locked dependency graph offline.
       - name: Fetch the locked Rust dependencies
-        if: github.event_name != 'schedule' && !inputs.nightly
+        if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         run: cargo fetch --locked
       - name: Find the units without a recorded pass
-        if: github.event_name != 'schedule' && !inputs.nightly
+        if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         id: verify
         run: uv run --project tools --locked ci-steps verify
       - uses: ./.github/actions/cargo-restore
         with:
           cache: checks
-      - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
-      - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
         uses: ./.github/actions/scc
       - name: Install Lua for the oracle protocol tests
-        if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+        if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends lua5.2

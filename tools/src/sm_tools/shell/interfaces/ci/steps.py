@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 from queue import SimpleQueue
-from subprocess import TimeoutExpired
+from subprocess import CalledProcessError, TimeoutExpired
 from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Callable
 
@@ -15,6 +15,7 @@ from std.schema import camel, keyed
 from tomli_w import dumps
 lazy from std.collections import OrderedMapping, OrderedSequence
 
+from sm_tools.core.ci.proof import CI, SUCCESS, Target
 from sm_tools.core.ci.replay_data import LOCK, PINS, WITNESS
 from sm_tools.core.ci.steps import (
     GUARDS,
@@ -33,6 +34,7 @@ from sm_tools.core.ci.steps import (
     verification,
 )
 from sm_tools.core.lane.worktree import GH_SECONDS
+from sm_tools.shell.application.ci_proof import qualify
 from sm_tools.shell.application.decoding import decoded, json_bytes, toml_bytes
 from sm_tools.shell.application.io import (
     current_directory,
@@ -667,15 +669,18 @@ def current() -> int:
 
 
 def proven() -> int:
-    query = "event=pull_request&status=success"
-    workflow = ".github/workflows/ci.yml"
-    runs = api(
-        f"actions/runs?head_sha={variable('GITHUB_SHA')}&{query}",
-        "--jq",
-        f'[.workflow_runs[] | select(.path == "{workflow}")] | length',
+    target = Target(
+        repository=variable("GITHUB_REPOSITORY"),
+        head=variable("GITHUB_SHA"),
+        base=variable("PUSH_BASE"),
     )
-    if runs.decode().strip() != "0":
-        appended("GITHUB_OUTPUT", "passed=true\n")
+    match catching(CalledProcessError, OSError)(qualify)(
+        api, target=target, workflow=CI
+    ):
+        case Ok(value=value) if value == SUCCESS:
+            appended("GITHUB_OUTPUT", "passed=true\n")
+        case _:
+            pass
     return 0
 
 

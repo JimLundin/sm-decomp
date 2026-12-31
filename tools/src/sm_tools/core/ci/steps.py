@@ -26,7 +26,7 @@ required: run the base-sensitive guards and the checks that read installed repla
 duplication: check for new Rust clones against BASE, default origin/main.
 summary: say how to reproduce the run.
 current: write current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
-proven: write passed=true to GITHUB_OUTPUT when a pull request run of this workflow already passed on GITHUB_SHA.
+proven: write passed=true for trusted PR checks and replay on GITHUB_SHA against PUSH_BASE.
 prune-caches: delete the cache family's caches on main created before the cache KEY."""
 VERIFY_ERROR: Final = (
     "::error::checks verify returned an incomplete or failed result"
@@ -217,4 +217,7 @@ def stale_caches(
 
 
 def reproduce(sha: str, run_id: str) -> str:
-    return f"Reproduce {sha} with gh run rerun {run_id} --failed"
+    return (
+        f"Confirm the head and base still match the run for {sha}. "
+        f"Retry all jobs together with gh run rerun {run_id}."
+    )

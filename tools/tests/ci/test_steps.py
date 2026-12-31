@@ -822,3 +822,61 @@ exit 1
     assert "Cannot fetch locked Rust dependencies" in done.stderr
     assert not (tmp_path / "scanned").exists()
     assert not (root / "delta.md").exists()
+
+
+@pytest.mark.parametrize(
+    ("reply", "accepted"),
+    FrozenList((
+        ("success", True),
+        ("skipped", False),
+        ("unavailable", False),
+        ("damaged", False),
+        ("missing-base", False),
+    )),
+)
+def test_main_only_reuses_a_successful_trusted_replay(
+    tmp_path: Path, reply: str, *, accepted: bool
+) -> None:
+    head = "a" * 40
+    base = "b" * 40
+    report = tmp_path / "output"
+    write_executable(
+        tmp_path / "gh",
+        f"""#!/bin/sh
+case "{reply}" in
+  unavailable) exit 1 ;;
+  damaged) echo 2; exit 0 ;;
+esac
+case "$2" in
+  'repos/o/r/actions/workflows/ci.yml/runs?head_sha={head}&event=pull_request&per_page=100')
+    echo '{{"total_count":1,"workflow_runs":[{{
+      "id":7,"run_attempt":2,"event":"pull_request","path":".github/workflows/ci.yml",
+      "repository":{{"id":1,"full_name":"o/r"}},"head_repository":{{"id":1,"full_name":"o/r"}},
+      "head_branch":"candidate","head_sha":"{head}","pull_requests":[],
+      "display_title":"PR #12 on main at {base}","status":"completed","conclusion":"success"
+    }}]}}' ;;
+  'repos/o/r/actions/runs/7/attempts/2/jobs?per_page=100')
+    echo '{{"total_count":2,"jobs":[
+      {{"name":"checks","run_id":7,"run_attempt":2,"head_sha":"{head}","status":"completed","conclusion":"success"}},
+      {{"name":"replay","run_id":7,"run_attempt":2,"head_sha":"{head}","status":"completed","conclusion":"{reply}"}}
+    ]}}' ;;
+  *) exit 3 ;;
+esac
+""",
+    )
+    done = command(
+        tmp_path,
+        "steps.proven()",
+        FrozenOrderedDict.of({
+            "GITHUB_OUTPUT": str(report),
+            "GITHUB_REPOSITORY": "o/r",
+            "GITHUB_SHA": head,
+            "PUSH_BASE": "" if reply == "missing-base" else base,
+            "PATH": pathsep.join((str(tmp_path), environ.get("PATH", ""))),
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    if accepted:
+        assert report.read_text(encoding="utf-8") == "passed=true\n"
+    else:
+        assert not report.exists()

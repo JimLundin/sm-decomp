@@ -1,4 +1,8 @@
 name: Rust source audit
+run-name: >-
+  ${{ github.event_name == 'pull_request' &&
+      format('PR #{0} on {1} at {2}', github.event.pull_request.number,
+        github.event.pull_request.base.ref, github.event.pull_request.base.sha) || '' }}
 
 # Run the audit on committed HEAD with STANDARDS set to the pinned checkout.
 # Use clean-room repair lanes for model changes. Once all findings are resolved,
