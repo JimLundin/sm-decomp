@@ -1,5 +1,4 @@
-mod playback;
-
+use app::playback;
 use game::production::Production;
 use std::io::Write;
 use std::path::{Path, PathBuf};

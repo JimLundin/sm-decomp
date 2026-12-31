@@ -1,7 +1,6 @@
 # Play the power-on prefix without a window
 
-After importing content, set `MOVIE` to the [movie](https://tasvideos.org/3653M).
-Keep recordings private. This example requests one cut beyond the playable prefix.
+After import, set `MOVIE` to the [movie](https://tasvideos.org/3653M). Keep inputs private.
 
 ```sh
 uv run --locked --project tools oracle movie-inputs "$MOVIE" movies/any.inputs --rom rom/sm.smc
@@ -13,8 +12,9 @@ mkdir -p scratch
 cargo run --locked -p app -- --headless movies/any.inputs scratch/boot.timing
 ```
 
-The movie starts at frame zero with one four-digit hexadecimal controller word per frame.
-Each line gives work (`finished` or `unfinished`) and input (`poll` or `hold`) from cut one.
-Work uses the previous sample. A hold keeps it. A poll at cut 18 reads frame 18.
-A missing requested sample stops with `EndOfInput`. Ending after 167 cuts succeeds.
-Cut 168 needs the driver's reply, so the player stops with `SoundDriverUpload`.
+Movies use one four-digit hex pad word per frame from zero. Timing starts at cut one.
+Work uses the prior sample. Each poll reads once (frame 18 first). A hold keeps the sample.
+`playback::Bindings` pairs each control with one pad bit. Defaults bind A, B, X, Y, L, R,
+Start, Select, Up, Down, Left and Right to themselves. Pass its `sampler` to `playback::run`.
+Unknown timing stops with `InvalidTiming`, missing input with `EndOfInput`. Cut 167 succeeds.
+Cut 168 stops before polling with `SoundDriverUpload` until the driver's reply is available.
