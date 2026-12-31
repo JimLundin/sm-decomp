@@ -343,9 +343,9 @@ struct BudgetRow {
 #[serde(untagged, deny_unknown_fields)]
 enum PictureRow {
     Command(PictureCommand),
+    #[serde(rename_all = "PascalCase")]
     Start {
-        #[serde(rename = "StartColourEffect")]
-        effect: ColourEffectRef,
+        start_colour_effect: ColourEffectRef,
     },
 }
 
@@ -375,7 +375,9 @@ impl PictureRow {
             Self::Command(PictureCommand::StopColourEffects) => {
                 PictureRequest::ColourEffect(Request::StopAll)
             }
-            Self::Start { effect } => PictureRequest::ColourEffect(Request::Start(effect)),
+            Self::Start {
+                start_colour_effect,
+            } => PictureRequest::ColourEffect(Request::Start(start_colour_effect)),
         }
     }
 }

@@ -130,10 +130,10 @@ impl State {
         self.flash = Colour::BLACK;
         self.brightness = ScreenLight::BLACK;
         StageEvents {
-            picture_requests: vec![
+            picture_requests: Vec::from([
                 PictureRequest::InstallFlightArt,
                 PictureRequest::ColourEffect(Request::StopAll),
-            ],
+            ]),
             music: FLIGHT_READY_MUSIC.to_vec(),
             ..StageEvents::NONE
         }
@@ -185,10 +185,10 @@ impl State {
             }),
         };
         StageEvents {
-            picture_requests: vec![
+            picture_requests: Vec::from([
                 PictureRequest::ColourEffect(Request::Start(turn.engine_accent)),
                 PictureRequest::ColourEffect(Request::Start(turn.navigation_light)),
-            ],
+            ]),
             ..StageEvents::NONE
         }
     }
