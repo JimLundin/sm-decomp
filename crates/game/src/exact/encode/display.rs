@@ -10,6 +10,7 @@ use rooms::landing_load::{
     self, BackgroundMode, Bg3Placement, ColourBlending, Display, DisplaySettings, LandingView,
     MosaicSize, ObjectSizes, Scanning, TileSize, WindowMask,
 };
+use rooms::shaft_entry::state::AffineView;
 use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 use scenes::zebes::{CinematicView, ZebesPublication};
 use types::{Pair, Px, Set, set_of};
@@ -52,6 +53,18 @@ impl FrontScrollSink {
                 .batch
                 .registers
                 .scroll_front(Scroll::from_pixels(pixels));
+        }
+    }
+
+    pub(crate) const fn publish_shaft(
+        self,
+        video: &mut Video,
+        affine: AffineView,
+        display: RoomDisplay,
+    ) {
+        if affine.is_on() && matches!((self, display), (Self::Encode, RoomDisplay::Encode)) {
+            let [front, ..] = video.batch.registers.scroll;
+            video.committed.scroll_front(front.latched());
         }
     }
 }

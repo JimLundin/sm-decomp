@@ -462,7 +462,13 @@ impl State {
         })?;
         if passing.timing.is_publishing() {
             room_video.publish_opening_bar(turn, &self.hud, &self.palette.current);
-            Self::published(room_video, content, sinks.display, output)
+            let published = Self::published(room_video, content, sinks.display, output)?;
+            sinks.front_scroll.publish_shaft(
+                &mut room_video.video,
+                self.passage.room.entry.view.room.affine,
+                sinks.display,
+            );
+            Ok(published)
         } else {
             Ok(output)
         }

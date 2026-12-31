@@ -190,11 +190,21 @@ fn check_rotating_ink(turn: &Turn, video: &Video) -> Result<(), Outcome> {
     let [native_scroll, ..] = native.scroll;
     let [actual_scroll, ..] = &mut displayed.scroll;
     *actual_scroll = native_scroll;
+    compare_affine_ink(turn, video, &native, &displayed)
+}
+
+fn compare_affine_ink(
+    turn: &Turn,
+    video: &Video,
+    native: &Registers,
+    displayed: &Registers,
+) -> Result<(), Outcome> {
+    let record = &turn.current;
     let colours = video.memory.cgram.map(|word| word.0);
     let expected = super::Art::new(&record.vram, &record.cgram);
     let actual = super::Art::new(video.memory.vram.as_slice(), &colours);
     for line in SHAFT_HUD_LINES.strict_add(1)..=super::HEIGHT {
-        check_rotating_line([&native, &displayed], [&expected, &actual], line, turn.cut)?;
+        check_rotating_line([native, displayed], [&expected, &actual], line, turn.cut)?;
     }
     Ok(())
 }
@@ -618,4 +628,53 @@ fn object_ink(
             Ok(([ink.x, ink.y], (colour, ink.priority)))
         })
         .collect()
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn continuous_arrival_publishes_shaft_scroll_with_its_picture() -> Result<(), Outcome> {
+    check_shaft_scroll_route("any-ceres-arrival", 4757)
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn abbreviated_hall_publishes_shaft_scroll_with_its_picture() -> Result<(), Outcome> {
+    check_shaft_scroll_route(HALL, 279)
+}
+
+fn check_shaft_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, previous) = fixture.start(row, 0)?;
+    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
+    for cut in 1..=first.strict_add(239) {
+        let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
+        if cut >= first {
+            let _ = turn.advance_checked(&mut run)?;
+            check_published_shaft_scroll(&turn, &run.view()?.video.video)?;
+        } else {
+            let _ = turn.fields(&mut run)?;
+        }
+        cursor.finish(turn.current);
+    }
+    Ok(())
+}
+
+fn check_published_shaft_scroll(turn: &Turn, video: &Video) -> Result<(), Outcome> {
+    assert_eq!(turn.place.row, "chain-any-0011-DF45");
+    let native = crate::ppu::registers(&turn.current.ppu);
+    let [shown, ..] = video.committed.scroll;
+    let [expected, ..] = native.scroll;
+    let [prepared, ..] = video.batch.registers.scroll;
+    if turn.place.local_cut == 239 {
+        use game::state::video::SCROLL_BITS;
+        let prepared_offset = [prepared.x & SCROLL_BITS, prepared.y & SCROLL_BITS];
+        assert_ne!(prepared_offset, [expected.x, expected.y]);
+    }
+    if shown != expected {
+        return Err(Outcome::Difference {
+            cut: turn.cut,
+            field: "room-video.shaft-published-scroll".into(),
+        });
+    }
+    compare_affine_ink(turn, video, &native, &video.committed)
 }
