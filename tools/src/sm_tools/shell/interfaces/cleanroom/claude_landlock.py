@@ -6,7 +6,7 @@ import os
 import sys
 
 if os.uname().machine != "x86_64" or ctypes.sizeof(ctypes.c_void_p) != 8:
-    raise SystemExit("Claude bearer confinement requires Linux x86-64")
+    raise SystemExit("Claude reviewer confinement requires Linux x86-64")
 
 libc = ctypes.CDLL(None, use_errno=True)
 
@@ -25,7 +25,7 @@ class Beneath(ctypes.Structure):
     _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int)]
 
 if syscall(create_ruleset, 0, 0, 1) < 1:
-    raise SystemExit("Claude bearer confinement requires Landlock ABI 1 or later")
+    raise SystemExit("Claude reviewer confinement requires Landlock ABI 1 or later")
 handled = ctypes.c_uint64(readable | write_file)
 rules = syscall(create_ruleset, ctypes.byref(handled), ctypes.sizeof(handled), 0)
 for path in ("/workspace", "/usr", "/etc", "/provider", "/rust", "/cargo", "/home"):
@@ -37,7 +37,7 @@ for path in ("/state", "/tmp", "/dev"):
     syscall(add_rule, rules, 1, ctypes.byref(Beneath(readable | write_file, fd)), 0)
     os.close(fd)
 if libc.prctl(38, 1, 0, 0, 0) != 0:
-    raise SystemExit("could not set no_new_privs for Claude bearer confinement")
+    raise SystemExit("could not set no_new_privs for Claude reviewer confinement")
 syscall(restrict_self, rules, 0)
 os.close(rules)
 os.closerange(3, os.sysconf("SC_OPEN_MAX"))

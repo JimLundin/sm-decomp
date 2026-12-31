@@ -186,11 +186,11 @@ in the operator's environment:
   no key, and model commands inherit neither the key nor the endpoint.
 - Claude Code review uses `SM_CLEANROOM_ANTHROPIC_BASE_URL` with exactly one of
   `SM_CLEANROOM_ANTHROPIC_API_KEY` or `SM_CLEANROOM_ANTHROPIC_AUTH_TOKEN`. Both modes
-  use restricted startup and the same read-only tools. API-key mode also uses `--bare`.
-  Native-token mode requires Linux x86_64 and native Landlock ABI 1 or later, in addition
-  to bubblewrap. It limits the tools to Read, Grep and Glob, restricts discovery and
-  background activity, and blocks process-file reads. The launcher stops if it cannot
-  establish these protections.
+  require Linux x86_64, Landlock ABI 1 or later and bubblewrap. Both use restricted
+  startup with Read, Grep and Glob. The launcher disables tool discovery and background
+  activity and blocks access to process files. Preflight verifies these file restrictions
+  and checks that the client recognizes each credential type using synthetic inputs.
+  The launcher stops if any check fails.
 
 Set the base URL authorized for the credential. The guarded launcher stops before opening
 a provider session if the credential or base URL is missing, the base URL is invalid, or

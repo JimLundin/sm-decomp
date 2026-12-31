@@ -46,7 +46,9 @@ from sm_tools.shell.interfaces.cleanroom.codex_projection import (
 )
 
 VERSION: Final = "2.1.357 (Claude Code)"
+GUARD: Final = ("/usr/bin/python3", "-I", "-c", LANDLOCK)
 COMMAND: Final = FrozenList((
+    *GUARD,
     CLAUDE,
     "-p",
     "--settings",
@@ -56,24 +58,13 @@ COMMAND: Final = FrozenList((
     "--no-session-persistence",
     "--tools",
     "Read,Grep,Glob",
-))
-TOKEN_ENV: Final = FrozenOrderedDict[str, str]((
-    ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"),
-    ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"),
-    ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
-    ("CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL", "1"),
-    ("SHELL", "/usr/bin/false"),
-    ("ENABLE_TOOL_SEARCH", "false"),
-))
-KEY_COMMAND: Final = FrozenList((*COMMAND, "--bare"))
-TOKEN_COMMAND: Final = FrozenList((
-    *COMMAND,
     "--disable-slash-commands",
     "--mcp-config",
     '{"mcpServers":{}}',
 ))
-TOKEN_GUARD: Final = ("/usr/bin/python3", "-I", "-c", LANDLOCK)
 VERIFY: Final = r"""
+import os
+from errno import EACCES, ENOENT
 from pathlib import Path
 
 parent = Path("/workspace")
@@ -98,83 +89,6 @@ for operation in (
     else:
         raise AssertionError("reviewer write succeeded")
 Path("/tmp/reviewer-artifact").write_text("synthetic artifact")
-"""
-
-
-def reviewer_env() -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict((
-        *TOOL_ENV.items(),
-        ("CLAUDE_CONFIG_DIR", "/state"),
-    ))
-
-
-def backend() -> Backend:
-    installed = installed_program("claude")
-    if installed is None:
-        message = f"install the verified {VERSION} native binary"
-        raise ValueError(message)
-    home = user_home()
-    return Backend(
-        native=resolved(Path(installed), strict=True),
-        rust=home
-        / ".rustup/toolchains/nightly-2026-11-25-x86_64-unknown-linux-gnu",
-        registry=home / ".cargo/registry",
-    )
-
-
-def verify_claude(runtime: Backend, settings: Path, *, scratch: Path) -> None:
-    fixture = scratch / "fixture"
-    ensure_directory(fixture)
-    projection = fixture_projection(fixture, writable=False)
-    isolated = namespace(
-        fixture, projection, settings=settings, backend=runtime, rules=None
-    )
-    arguments = (
-        *isolated,
-        "--unshare-net",
-        "--remount-ro",
-        "/",
-        *NAMESPACE_END,
-    )
-    env = reviewer_env()
-    version = timed(*arguments, *KEY_COMMAND, "--version", timeout=15, env=env)
-    if version.returncode or version.stdout.strip() != VERSION:
-        message = f"requires the verified {VERSION} and working bubblewrap"
-        raise ValueError(message)
-    check = timed(
-        *arguments, "/usr/bin/python3", "-c", VERIFY, timeout=15, env=env
-    )
-    if check.returncode:
-        message = f"synthetic Claude reviewer source confinement failed: {check.stderr.strip()}"
-        raise ValueError(message)
-
-
-def selected_claude_credentials() -> FrozenOrderedDict[str, str]:
-    supplied = FrozenOrderedDict[str, str | None](
-        (name, getenv(name))
-        for name in (CLAUDE_KEY, CLAUDE_ROUTE, CLAUDE_BEARER_ENV)
-    )
-    match result := claude_credentials(supplied):
-        case Err(message):
-            raise ValueError(message)
-        case _:
-            return result.value
-
-
-def verify_token(arguments: OrderedSequence[str]) -> None:
-    enclosure = (
-        *arguments,
-        "--unshare-net",
-        "--remount-ro",
-        "/",
-        *NAMESPACE_END,
-    )
-    env = reviewer_env() | TOKEN_ENV
-    probe = (
-        VERIFY
-        + r"""
-import os
-from errno import EACCES, ENOENT
 
 fd = os.open("/workspace", os.O_PATH | os.O_CLOEXEC)
 assert os.readlink(f"/proc/self/fd/{fd}") == "/workspace"
@@ -193,41 +107,88 @@ for path in (
         os.close(fd)
         raise AssertionError("process data or inherited descriptor was readable")
 """
+
+
+def reviewer_env() -> FrozenOrderedDict[str, str]:
+    return TOOL_ENV | FrozenOrderedDict[str, str]((
+        ("CLAUDE_CONFIG_DIR", "/state"),
+        ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"),
+        ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"),
+        ("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"),
+        ("CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL", "1"),
+        ("SHELL", "/usr/bin/false"),
+        ("ENABLE_TOOL_SEARCH", "false"),
+    ))
+
+
+def backend() -> Backend:
+    installed = installed_program("claude")
+    if installed is None:
+        message = f"install the verified {VERSION} native binary"
+        raise ValueError(message)
+    home = user_home()
+    return Backend(
+        native=resolved(Path(installed), strict=True),
+        rust=home
+        / ".rustup/toolchains/nightly-2026-11-25-x86_64-unknown-linux-gnu",
+        registry=home / ".cargo/registry",
     )
+
+
+def selected_claude_credentials() -> FrozenOrderedDict[str, str]:
+    supplied = FrozenOrderedDict[str, str | None](
+        (name, getenv(name))
+        for name in (CLAUDE_KEY, CLAUDE_ROUTE, CLAUDE_BEARER_ENV)
+    )
+    match result := claude_credentials(supplied):
+        case Err(message):
+            raise ValueError(message)
+        case _:
+            return result.value
+
+
+def verify_guard(arguments: OrderedSequence[str]) -> None:
+    enclosure = (
+        *arguments,
+        "--unshare-net",
+        "--remount-ro",
+        "/",
+        *NAMESPACE_END,
+    )
+    env = reviewer_env()
     access = timed(
         *enclosure,
-        *TOKEN_GUARD,
+        *GUARD,
         "/usr/bin/python3",
         "-c",
-        probe,
+        VERIFY,
         timeout=15,
         env=env,
     )
     if access.returncode:
-        message = "bearer-token reviewer requires Linux x86-64 and working Landlock source and process isolation"
+        message = "Claude reviewer requires Linux x86-64 and working Landlock source and process isolation"
         raise ValueError(message)
     version = timed(
         *enclosure,
-        *TOKEN_GUARD,
-        *TOKEN_COMMAND,
+        *COMMAND,
         "--version",
         timeout=15,
         env=env,
     )
     if version.returncode or version.stdout.strip() != VERSION:
-        message = "bearer-token reviewer flags are unavailable"
+        message = f"requires the verified {VERSION} and working reviewer flags"
         raise ValueError(message)
-    verify_token_status(FrozenList(enclosure), env=env)
+    verify_auth_status(FrozenList(enclosure), env=env)
 
 
-def verify_token_status(
+def verify_auth_status(
     enclosure: OrderedSequence[str],
     *,
     env: OrderedMapping[str, str],
 ) -> None:
     auth_status = (
         *enclosure,
-        *TOKEN_GUARD,
+        *GUARD,
         CLAUDE,
         "--restricted",
         "auth",
@@ -239,21 +200,25 @@ def verify_token_status(
             "Claude recognized unexpected credentials in the confined reviewer"
         )
         raise ValueError(message)
-    synthetic = FrozenOrderedDict[str, str]((
-        (BEARER_ENV, "synthetic-token"),
-        ("ANTHROPIC_BASE_URL", "https://gateway.example.invalid"),
-    ))
-    status = timed(
-        *auth_status,
-        timeout=15,
-        env=FrozenOrderedDict((*env.items(), *synthetic.items())),
-    )
-    if status.returncode or '"authMethod": "oauth_token"' not in status.stdout:
-        message = "installed Claude did not recognize a bearer token inside the confined reviewer"
-        raise ValueError(message)
+    for variable, method in (
+        (BEARER_ENV, "oauth_token"),
+        ("ANTHROPIC_API_KEY", "api_key"),
+    ):
+        synthetic = FrozenOrderedDict[str, str]((
+            *env.items(),
+            (variable, "synthetic-credential"),
+            ("ANTHROPIC_BASE_URL", "https://gateway.example.invalid"),
+        ))
+        status = timed(*auth_status, timeout=15, env=synthetic)
+        if (
+            status.returncode
+            or f'"authMethod": "{method}"' not in status.stdout
+        ):
+            message = f"confined Claude reviewer did not recognize {variable}"
+            raise ValueError(message)
 
 
-def verify_token_fixture(
+def verify_claude(
     runtime: Backend,
     settings: Path,
     *,
@@ -268,7 +233,7 @@ def verify_token_fixture(
     isolated = namespace(
         fixture, projection, settings=settings, backend=runtime, rules=None
     )
-    verify_token(isolated)
+    verify_guard(isolated)
 
 
 def run_reviewer(
@@ -283,30 +248,17 @@ def run_reviewer(
         settings = scratch / "settings.json"
         _ = file_task(settings.write_bytes, encoded)
         verify_claude(runtime, settings, scratch=scratch)
-        isolated = namespace(
-            worktree, projection, settings=settings, backend=runtime, rules=None
-        )
         if brief is None:
             return 0
         selected = selected_claude_credentials()
-        if BEARER_ENV in selected:
-            verify_token_fixture(runtime, settings, scratch=scratch)
-            arguments = (
-                *isolated,
-                "--remount-ro",
-                "/",
-                *NAMESPACE_END,
-            )
-            command = FrozenList((*TOKEN_GUARD, *TOKEN_COMMAND))
-            env = reviewer_env() | TOKEN_ENV | selected
-        else:
-            arguments = (*isolated, "--remount-ro", "/", *NAMESPACE_END)
-            command = KEY_COMMAND
-            env = reviewer_env() | selected
+        isolated = namespace(
+            worktree, projection, settings=settings, backend=runtime, rules=None
+        )
+        arguments = (*isolated, "--remount-ro", "/", *NAMESPACE_END)
         with file_task(brief.open, "rb") as payload:
             return foreground(
-                FrozenList((*arguments, *command)),
+                FrozenList((*arguments, *COMMAND)),
                 stdin=payload,
                 stderr=PIPE,
-                env=env,
+                env=reviewer_env() | selected,
             ).returncode

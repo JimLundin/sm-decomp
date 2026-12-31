@@ -355,26 +355,24 @@ def test_codex_projects_the_shared_role_policy(
         assert all(Path(item) in projection.read for item in VISIBLE)
 
 
-class ResponsesProvider(TypedDict, extra_items=TomlValue):
-    base_url: str
-    env_key: str
-    wire_api: str
-
-
 class CodexConfig(TypedDict, extra_items=TomlValue):
     model_provider: str
-    model_providers: FrozenOrderedDict[str, ResponsesProvider]
+    model_providers: FrozenOrderedDict[str, FrozenOrderedDict[str, str]]
 
 
 def test_codex_uses_the_dedicated_key_for_the_selected_endpoint() -> None:
     endpoint = "https://gateway.example.invalid/api/v1"
     projection = Projection(read=FrozenList(), write=FrozenList())
     text = config(projection, endpoint=endpoint)
-    parsed = decoded(Toml(CodexConfig).parse(text), "Codex config")
-    provider = parsed["model_providers"][parsed["model_provider"]]
-    assert provider["base_url"] == endpoint
-    assert provider["env_key"] == "OPENAI_API_KEY"
-    assert provider["wire_api"] == "responses"
+    match parsed := decoded(Toml(CodexConfig).parse(text), "Codex config"):
+        case {"model_provider": name, "model_providers": providers}:
+            provider = providers.get(name)
+            assert provider is not None
+            assert provider.get("base_url") == endpoint
+            assert provider.get("env_key") == "OPENAI_API_KEY"
+            assert provider.get("wire_api") == "responses"
+        case _:
+            raise AssertionError(parsed)
     assert "openai_base_url" not in text
 
 
@@ -474,9 +472,22 @@ def test_positional_claude_reviewer_emits_the_guarded_launcher(
     claude = tmp_path / "bin/claude"
     _ = claude.write_text(
         """#!/usr/bin/dash
-for argument do last="$argument"; done
-[ "$last" = "--version" ] || exit 97
-printf '%s\\n' '2.1.357 (Claude Code)'
+if [ "$*" = "--restricted auth status" ]; then
+    if [ -n "$ANTHROPIC_AUTH_TOKEN" ]; then
+        echo '{"authMethod": "oauth_token"}'
+    elif [ -n "$ANTHROPIC_API_KEY" ]; then
+        echo '{"authMethod": "api_key"}'
+    else
+        echo '{"authMethod": "none"}'
+        exit 1
+    fi
+    exit 0
+fi
+case " $* " in
+    *" --bare "*) exit 96 ;;
+    *" --tools Read,Grep,Glob "*" --version ") echo '2.1.357 (Claude Code)' ;;
+    *) exit 97 ;;
+esac
 """,
         encoding="utf-8",
     )
@@ -498,3 +509,14 @@ printf '%s\\n' '2.1.357 (Claude Code)'
     assert "Claude blind review uses read-only tools" in result.stdout
     assert "launch --provider claude reviewer" in result.stdout
     assert result.stdout.rstrip().endswith("--run")
+
+    _ = claude.write_text(
+        claude.read_text(encoding="utf-8").replace("api_key", "none"),
+        encoding="utf-8",
+    )
+    refused = invoke(
+        "reviewer", LANE, str(worktree), base, "unused", cwd=tmp_path / "parent"
+    )
+    assert refused.returncode == 1
+    assert "did not recognize ANTHROPIC_API_KEY" in refused.stdout
+    assert "Operator launch command" not in refused.stdout

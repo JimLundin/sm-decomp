@@ -312,9 +312,7 @@ def run_codex(
             if brief is not None
             else FrozenOrderedDict[str, str]()
         )
-        endpoint = (
-            selected["OPENAI_BASE_URL"] if brief is not None else PROBE_ENDPOINT
-        )
+        endpoint = selected.get("OPENAI_BASE_URL", PROBE_ENDPOINT)
         write_text(settings, config(projection, endpoint=endpoint))
         write_text(rules, command_rules(commands))
         envelope = namespace(
