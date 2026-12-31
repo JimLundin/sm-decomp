@@ -588,6 +588,7 @@ fn origin_checkpoint(
         (Checkpoints::Required, &Start::CacheCut { frame }) => {
             if matches!(actual, ActualReader::StandingBody)
                 || matches!(inputs, InputReader::MovementTouchdown(_))
+                || case.inputs == InputProvider::OrdinaryPowerLaunch
                 || case.inputs == InputProvider::ObservedProgressEvents
                 || (case.inputs == InputProvider::PrecedingCutMovement
                     && case

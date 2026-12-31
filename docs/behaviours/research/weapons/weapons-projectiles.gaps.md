@@ -98,10 +98,16 @@ The producer contrasts above remain open until they exercise the actual owners.
 
 ### Scoped launch demonstration
 
-The first demonstration ends at cut 157. It may borrow independently observed
-entering facts from cut 156, including cannon time and competing equipment.
-It must compute the shot using the admitted weapon turn and compare the
-result to cut 157. A supplied shot, successful admission inferred from the
-expected output, or missing input replaced with a default invalidates the
-demonstration. The live producers in the preceding table remain open.
-Contact through 166 belongs to the later #1981 stage.
+The indexed case `weapons/ordinary-power-launch` starts with a vacant pool at
+cut 156. Play admits one weapon visit, Projectiles spends the cooldown, HUD
+resolves item controls and the weapon owner computes the release and first
+movement. Only the comparison reads the recorded shot at cut 157. Restoring
+the entering checkpoint and supplying the same observed inputs gives the
+same shot state and outputs.
+
+The [entering observations](weapons-projectiles.decode.md#scoped-launch-at-the-first-ordinary-visit)
+supply cannon time, equipment activity and the other facts listed above. The
+checkpoint holds the shots. It does not establish persistence of the borrowed
+HUD, aim or controls. Constructed turns check a switch, a late HUD refusal
+and retry. Live firing, sound delivery, protection, drawing and door contact
+through cut 166 remain open.

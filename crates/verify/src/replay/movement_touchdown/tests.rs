@@ -42,6 +42,7 @@ fn touchdown_inputs(reader: InputReader) -> Option<Box<Inputs>> {
         | InputReader::Flashback(_)
         | InputReader::Playback(_)
         | InputReader::IntroMissiles(_)
+        | InputReader::Power(_)
         | InputReader::Discovery(_)
         | InputReader::LandingSite(_)
         | InputReader::SenderOffer(_)

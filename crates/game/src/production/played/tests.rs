@@ -224,7 +224,7 @@ fn full_health() -> player::health::State {
     }
 }
 
-fn blank_hud() -> hud::HudState {
+pub(in crate::production) fn blank_hud() -> hud::HudState {
     hud::HudState {
         countdown: hud::Countdown::Dormant,
         grid: hud::HudGrid::filled(hud::Tile::new(
@@ -676,7 +676,7 @@ fn clock_figures() -> data::assets::countdown::Figures {
     }
 }
 
-fn hud_pictures() -> HudPictures {
+pub(in crate::production) fn hud_pictures() -> HudPictures {
     let look = hud::Look::unflipped(hud::Picture::new(0).unwrap());
     let icon = repeat(repeat(look));
     HudPictures {

@@ -11,6 +11,8 @@ use data::assets::{projectile, samus};
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
+mod power;
+
 const NO_OFFSET: projectiles::Offset = projectiles::Offset { x: 0, y: 0 };
 
 fn content() -> PowerContent {

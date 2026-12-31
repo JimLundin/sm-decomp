@@ -194,6 +194,7 @@ fn unindexed(
         | index::InputProvider::NativeTouchdownInputs
         | index::InputProvider::PrecedingCutMovement
         | index::InputProvider::PrecedingCutCamera
+        | index::InputProvider::OrdinaryPowerLaunch
         | index::InputProvider::PrecedingWeaponsContact
         | index::InputProvider::ScopedShotDrawing
         | index::InputProvider::PrecedingCutAppearance

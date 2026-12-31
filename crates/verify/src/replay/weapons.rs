@@ -1,3 +1,5 @@
+pub(super) mod launch;
+
 use super::{compare::Observation, data_failure, result::Outcome};
 use collision::{ActorUpdates, ContactTime, Interactions};
 use data::assets;
@@ -66,8 +68,12 @@ impl Content {
 
     pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
-        let super::cartridge::ContentWithPlaces { assets, places } =
-            super::cartridge::with_places(&rom)?;
+        Self::from_import(super::cartridge::with_places(&rom)?)
+    }
+
+    fn from_import(
+        super::cartridge::ContentWithPlaces { assets, places }: super::cartridge::ContentWithPlaces,
+    ) -> Result<Self, Outcome> {
         let weapons = PowerContent::new(assets.projectiles)
             .map_err(|_| data_failure(None, "projectile content relation"))?;
         Ok(Self {
@@ -181,15 +187,19 @@ fn update_input(
             _ => projectiles::CannonClock::Stopped,
         },
         cannon: cannon_input(wram, content, words, pending)?,
-        inheritance: projectiles::Inheritance {
-            left: distance(wram, 0x0daa)?,
-            right: distance(wram, 0x0dae)?,
-            up: distance(wram, 0x0db2)?,
-            down: distance(wram, 0x0db6)?,
-            camera_vertical_fraction: projectiles::PixelFraction(word(wram, 0x0da8)?),
-        },
+        inheritance: inheritance(wram)?,
         camera: projectiles::ScreenOrigin(pair(wram, 0x0911, 0x0915)?),
         room: projectiles::RoomScreens(pair(wram, 0x07a9, 0x07ab)?),
+    })
+}
+
+fn inheritance(wram: &[u8]) -> Result<projectiles::Inheritance, Outcome> {
+    Ok(projectiles::Inheritance {
+        left: distance(wram, 0x0daa)?,
+        right: distance(wram, 0x0dae)?,
+        up: distance(wram, 0x0db2)?,
+        down: distance(wram, 0x0db6)?,
+        camera_vertical_fraction: projectiles::PixelFraction(word(wram, 0x0da8)?),
     })
 }
 
@@ -667,26 +677,30 @@ struct WeaponsState {
     slots: Vec<Slot>,
 }
 
-fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
+fn project_shots(state: &projectiles::State) -> Result<Observation, Outcome> {
     let slots = state
         .slots
         .values()
         .map(recorded_slot)
         .collect::<Vec<Slot>>();
+    Observation::encoded(
+        "weapons.state",
+        &WeaponsState {
+            cooldown: state.cooldown,
+            count: state.count,
+            slots,
+        },
+    )
+}
+
+fn project(state: &projectiles::State) -> Result<Vec<Observation>, Outcome> {
     let markers = state
         .slots
         .values()
         .map(consumed_marker)
         .collect::<Vec<projectiles::ShotConsumption>>();
     Ok(Vec::from([
-        Observation::encoded(
-            "weapons.state",
-            &WeaponsState {
-                cooldown: state.cooldown,
-                count: state.count,
-                slots,
-            },
-        )?,
+        project_shots(state)?,
         Observation::encoded("contact.consumed-markers", &markers)?,
     ]))
 }

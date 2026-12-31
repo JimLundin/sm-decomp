@@ -290,6 +290,17 @@ targets = [
 ]
 
 [[rule]]
+id = "weapons-projectiles/OrdinaryPowerAdmission"
+targets = [
+  { role = "model", path = "crates/clean/play/src/room_admission.rs" },
+  { role = "model", path = "crates/clean/play/src/running_population.rs" },
+  { role = "model", path = "crates/clean/hud/src/step.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems/power.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/weapons/launch.rs" },
+]
+
+[[rule]]
 id = "weapons-projectiles/ShotSpacing"
 targets = [
   { role = "model", path = "crates/clean/projectiles/src/lib.rs" },

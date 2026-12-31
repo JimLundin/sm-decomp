@@ -325,6 +325,13 @@ provider = "preceding-cut-independent-observations"
 fields = ["world.blocks", "world.interactive_roster", "world.observed_solid_geometry", "controller.held", "controller.pressed", "progress.equipment", "mode.cinematic", "clock.parity", "elevator.moving"]
 phase = "preceding-record-cut"
 
+[borrowed.ordinary-power-entry]
+readers = ["ordinary-power-launch"]
+dependency = "weapons.ordinary-entry"
+provider = "preceding-record-and-observed-ordinary-visit"
+fields = ["room.work", "room.lock", "room.pad", "player.authority", "mode.time_stopped", "controller.held", "controller.pressed", "controller.previous_held", "controller.previous_pressed", "file.bindings", "hud.state", "hud.stock", "pose.current", "pose.previous", "pose.facing", "pose.pending_aim", "muzzle.centre", "movement.directional_travel", "camera.origin", "camera.vertical_fraction", "world.blocks", "world.bts", "world.dimensions", "equipment.active_beams", "equipment.hyper", "equipment.charge", "equipment.grapple", "sound.permission"]
+phase = "preceding-record-cut"
+
 [borrowed.preceding-cannon-and-world]
 readers = ["preceding-weapons-contact"]
 dependency = "weapons.cannon-and-world"
@@ -809,6 +816,27 @@ limits = ["locked room-entry audio side and three ready, empty senders admitted"
 [[case.borrowed]]
 operation = "native-audio-frame"
 claim = "CPU producers, the CPU's frame timing and the audio clock outside case (T1)"
+
+[[case]]
+id = "weapons/ordinary-power-launch"
+description = "Launch the first ordinary Power shot and compare its first movement after early item controls."
+kind = "scoped"
+row = "chain-any-0003-DFD7"
+start = { source = "cache-cut", frame = 156 }
+end = { cut_inclusive = 157 }
+rules = ["weapons-projectiles/OrdinaryPowerAdmission", "weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", "weapons-projectiles/CannonOrigin", "weapons-projectiles/InheritedMotion", "weapons-projectiles/FlyingBeam"]
+profile = "reference"
+responsibilities = ["weapons"]
+content = "player-rom-import"
+inputs = "ordinary-power-launch"
+expectations = { provider = "pinned-record-cache", fields = ["weapons.state"], outputs = [] }
+checkpoints = "required"
+limits = ["one observed ordinary visit from a vacant pool", "the checkpoint carries the shots and the same entering facts are supplied again", "live player control, HUD completion, actor contacts, trail appearance, pictures and event consumers remain unproved"]
+
+[[case.borrowed]]
+operation = "ordinary-power-entry"
+claim = "entering context and opportunity observed independently of the shot result, with population and player callbacks held"
+
 [[case]]
 id = "weapons-contact/M0-four-searches"
 description = "Track the first power shot from firing to contact and compare which actor consumes it."

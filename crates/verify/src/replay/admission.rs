@@ -12,6 +12,7 @@ pub(crate) fn admit(
     sources: &Sources,
 ) -> Result<AdmittedCase, Outcome> {
     match case.inputs {
+        InputProvider::OrdinaryPowerLaunch => super::weapons::launch::admit(case, sources),
         InputProvider::Blackout => super::blackout::admit(case, operations, sources),
         InputProvider::ScopedIntroInputs => super::played::intro::indexed::admit(case, sources),
         InputProvider::IntroRoomJoin => super::intro_rooms::admit(case, sources),

@@ -67,7 +67,13 @@ pub struct QuietBeamWorld {
 }
 
 #[derive(Clone, Copy)]
-struct BeamTerrain<'a> {
+pub(super) struct BeamSetup<'a> {
+    pub content: &'a PowerContent,
+    pub rules: projectiles::Rules,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct BeamTerrain<'a> {
     grid: &'a QuietBeamWorld,
     largest: types::Pair<projectiles::Radius>,
     acceleration: projectiles::BeamSpeed,
@@ -172,7 +178,37 @@ impl QuietBeamWorld {
     }
 }
 
-impl BeamTerrain<'_> {
+impl<'a> BeamTerrain<'a> {
+    pub(super) fn admitted(
+        grid: &'a QuietBeamWorld,
+        room: projectiles::RoomScreens,
+        BeamSetup { content, rules }: BeamSetup<'_>,
+        state: &projectiles::State,
+    ) -> Result<Self, ProductionFault> {
+        content
+            .validate_state(state)
+            .map_err(ProductionFault::Weapons)?;
+        grid.validate_room(room)?;
+        let world = Self {
+            grid,
+            largest: content.largest_radius(),
+            acceleration: rules.acceleration,
+        };
+        world.check_shots(state)?;
+        Ok(world)
+    }
+
+    pub(super) fn validate(
+        &self,
+        content: &PowerContent,
+        state: &projectiles::State,
+    ) -> Result<(), ProductionFault> {
+        content
+            .validate_state(state)
+            .map_err(ProductionFault::Weapons)?;
+        self.check_shots(state)
+    }
+
     fn check_clearance(
         &self,
         centre: types::Pair<u16>,
@@ -328,23 +364,12 @@ fn update(
     rules: projectiles::Rules,
 ) -> Result<Vec<projectiles::Event>, ProductionFault> {
     let input = shot.input;
-    content
-        .validate_state(state)
-        .map_err(ProductionFault::Weapons)?;
-    shot.world.validate_room(input.room)?;
-    let mut world = BeamTerrain {
-        grid: shot.world,
-        largest: content.largest_radius(),
-        acceleration: rules.acceleration,
-    };
-    world.check_shots(state)?;
+    let mut world =
+        BeamTerrain::admitted(shot.world, input.room, BeamSetup { content, rules }, state)?;
     let events = projectiles::BeamTurn::new(input.clone(), content.model(), rules, &mut world)
         .update(state)
         .map_err(projectiles::ContactRefusal::into_reason)?;
-    content
-        .validate_state(state)
-        .map_err(ProductionFault::Weapons)?;
-    world.check_shots(state)?;
+    world.validate(content, state)?;
     Ok(events)
 }
 

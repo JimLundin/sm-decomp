@@ -39,7 +39,7 @@ fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
     })
 }
 
-fn last_draw_pad(wram: &[u8]) -> Result<player::controls::ControllerSample, Outcome> {
+pub(crate) fn last_draw_pad(wram: &[u8]) -> Result<player::controls::ControllerSample, Outcome> {
     Ok(super::platform::Controller {
         held: super::word(
             wram,

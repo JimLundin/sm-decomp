@@ -42,6 +42,7 @@ use content::Context;
 pub use content::MovementContent;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
+pub use systems::power;
 pub use systems::{
     AudioFrame, Bus, Content, FrameInput, MovementAudioWork, MovementFrame, ObservedAppearance,
     ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame,
@@ -97,6 +98,7 @@ pub enum Unsupported {
     BeamContinuation,
     BeamSpan,
     BeamDrawing,
+    Power(power::Refusal),
     Sprites(crate::production::sprite_budget::Refusal),
 }
 

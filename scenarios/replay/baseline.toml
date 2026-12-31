@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "e05a1e8c5d05f9e4fd95672d65d1a8feb606b3f798b3a438e967c3688e69ed74"
+index_sha256 = "8bb0be2350a4142e759090a6558cddad236d2cf470aecdcd49176e3a0398dd8c"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -70,6 +70,24 @@ replies = 258
 null_cuts = 2
 null_fields = 2686
 restorations = 65
+pending_boundaries = 0
+pending_restorations = 0
+
+[[case]]
+id = "weapons/ordinary-power-launch"
+claim = "behaviour"
+expected = { status = "pass" }
+observation_sha256 = "8136ad23be911991292e70f4a285421be345ea2ee3d81d21c23527719e4c39da"
+
+[case.counts]
+cuts = 1
+fields = 1
+outputs = 0
+publications = 0
+replies = 0
+null_cuts = 0
+null_fields = 0
+restorations = 1
 pending_boundaries = 0
 pending_restorations = 0
 

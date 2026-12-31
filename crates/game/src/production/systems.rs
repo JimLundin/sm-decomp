@@ -1,5 +1,6 @@
 use flow::modes::OpeningMusicState;
 pub(super) mod intro_timing;
+pub mod power;
 pub(crate) mod shaft_picture;
 use super::escape_departure;
 use super::played::front_end;
@@ -261,6 +262,7 @@ impl ProjectileContent {
 
 #[derive(Clone, Copy, Debug)]
 pub enum ProjectileFrame<'a> {
+    Power(&'a power::Input),
     Ordinary {
         shot: super::weapons::Opportunity<'a>,
         drawing: Option<super::weapons::FlyingDraw<'a>>,
@@ -295,6 +297,7 @@ impl<'a> From<ProjectileFrame<'a>> for super::FrameInput<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectileOutputs {
+    Power(Box<power::Output>),
     Contact(super::weapons::WeaponsOutputs),
     Drawing(Box<super::weapons::ShotDrawingOutputs>),
     IntroMissiles(Box<super::intro_missile_scope::Output>),
@@ -1324,6 +1327,9 @@ impl FrameWork<'_> {
         let content = self.content.projectiles.as_ref().ok_or(wrong)?;
         let rules = self.rules.projectiles;
         match (content, frame, self.world.mode.as_mut()) {
+            (ProjectileContent::Ordinary(ordinary), ProjectileFrame::Power(input), None) => input
+                .advance(state, ordinary, rules)
+                .map(ProjectileOutputs::Power),
             (
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },

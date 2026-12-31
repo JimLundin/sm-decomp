@@ -13,6 +13,7 @@ pub(crate) enum InputReader {
     Flashback(super::flashback::Inputs),
     Playback(CutTape<game::production::playback::Cut>),
     IntroMissiles(super::intro_missiles::Inputs),
+    Power(CutTape<game::production::power::Input>),
     Discovery(CutTape<game::production::played::discovery::Frame>),
     LandingSite(CutTape<game::production::played::landing_site::Work>),
     SenderOffer(Vec<sound::EffectWork>),
@@ -27,6 +28,7 @@ pub(crate) enum InputReader {
 }
 
 pub(crate) enum ExpectedReader {
+    Power(Box<super::weapons::launch::Expected>),
     RecordedCuts(CutTape<ExpectedCut>),
     SenderOffer(Vec<Observation>),
     MovementTouchdown(super::movement_touchdown::Expected),
@@ -47,6 +49,7 @@ pub(crate) enum ActualReader {
     Flashback,
     Playback,
     IntroMissiles,
+    Power,
     Discovery(super::discovery::Projection),
     LandingSite,
     SenderOffer(
@@ -182,6 +185,10 @@ impl InputReader {
             )),
             Self::Flashback(inputs) => inputs.advance(scene.production, cut),
             Self::IntroMissiles(inputs) => inputs.advance(scene.production, cut),
+            Self::Power(inputs) => scene
+                .production
+                .advance(game::production::ProjectileFrame::Power(inputs.at(cut)?).into())
+                .map_err(|error| super::production_failure(cut, error)),
             Self::MovementTouchdown(inputs) => inputs.advance(scene.production, cut),
             Self::SenderOffer(work) => super::sender_offer::advance(scene.production, work, cut),
             Self::NativeSearch(inputs) => inputs.advance(scene.production, cut),
@@ -391,6 +398,9 @@ impl ActualReader {
     ) -> Result<Vec<Observation>, Outcome> {
         let Projection { outputs, cut } = projection;
         match (self, inputs, outputs) {
+            (Self::Power, InputReader::Power(_), bus) => {
+                super::weapons::launch::actual(production, &bus, cut)
+            }
             (Self::IntroMissiles, InputReader::IntroMissiles(_), bus) => {
                 super::intro_missiles::actual_turn(production, bus, cut)
             }
@@ -430,6 +440,7 @@ impl ActualReader {
                 None,
             ),
             Self::Playback => super::playback::initial(production),
+            Self::Power => super::weapons::launch::held(production),
             Self::IntroMissiles => super::intro_missiles::actual(production, None),
             Self::Discovery(projection) => super::discovery::actual(production, projection, None),
             Self::StandingBody => super::blackout::standing::actual(
@@ -465,6 +476,7 @@ impl ActualReader {
             | Self::IntroRooms { .. }
             | Self::Flashback
             | Self::Playback
+            | Self::Power
             | Self::IntroMissiles
             | Self::Discovery(_)
             | Self::LandingSite
@@ -537,6 +549,7 @@ impl ExpectedReader {
         match self {
             Self::Audio(tape) => Some(tape),
             Self::RecordedCuts(_)
+            | Self::Power(_)
             | Self::SenderOffer(_)
             | Self::MovementTouchdown(_)
             | Self::NativeSearch(_)
@@ -547,6 +560,7 @@ impl ExpectedReader {
 
     pub(crate) fn read(&mut self, inputs: &InputReader, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
+            Self::Power(expected) => expected.read(cut).map(semantic_only),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),
             Self::SenderOffer(fields) => Ok(semantic_only(fields.clone())),
