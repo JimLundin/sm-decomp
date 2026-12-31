@@ -2088,7 +2088,6 @@ fn refusing_clock_content(base: Content) -> Content {
 }
 
 fn refusing_door_content(base: Content) -> Content {
-    // Keep the prepared loader intact so the ordinary door lookup loses the room.
     Content {
         rooms: Rooms {
             world: data::assets::world::World::default(),

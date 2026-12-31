@@ -284,7 +284,6 @@ fn assert_door_turns(output: &Outputs, blockers: usize) {
 #[test]
 fn reducing_the_sprite_budget_keeps_a_full_station_through_restore() {
     let near = opening_ends(DoorPlacement::NearSamus);
-    // A door still blocks on its final opening turn. All 32 are open on the next turn.
     let mut normal = escape_doors(128, 32, near);
     let mut small = escape_doors(16, 32, near);
     for blockers in [32, 0, 0] {
