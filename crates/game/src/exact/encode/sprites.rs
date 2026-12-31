@@ -43,6 +43,8 @@ impl RidleyBodySink {
 const HIGH_BYTE_LANES: usize = OAM_SPRITES / OAM_HIGH_BYTES;
 const HIGH_SLOT_BITS: usize = 2;
 const HIGH_SLOT_MASK: u8 = (1 << HIGH_SLOT_BITS) - 1;
+const OFFSCREEN_COLUMN: i16 = -255;
+const NEGATIVE_COLUMNS: u8 = 0x55;
 
 const fn high_slot_shift(index: usize) -> usize {
     (index % HIGH_BYTE_LANES).strict_mul(HIGH_SLOT_BITS)
@@ -120,8 +122,16 @@ impl NmiBatch {
 
     pub(crate) fn hide_sprite_tail(&mut self) {
         let end = usize::from(self.sprites.rules.slots.slots());
+        let [x, _] = OFFSCREEN_COLUMN.to_le_bytes();
         for entry in self.oam.low.iter_mut().skip(end) {
-            entry.hide();
+            *entry = OamEntry {
+                x,
+                y: HIDDEN_Y,
+                ..*entry
+            };
+        }
+        for high in self.oam.high.iter_mut().skip(end / HIGH_BYTE_LANES) {
+            *high = NEGATIVE_COLUMNS;
         }
     }
 
@@ -166,7 +176,7 @@ impl NmiBatch {
     ) -> Result<(), Refusal> {
         self.check_sprite_rules(contribution.rules)?;
         self.check_sprite_table()?;
-        check_placed(&contribution.writes)?;
+        check_placed(contribution.rules, &contribution.writes)?;
         let SlotsUsed(next_slots) = contribution.next;
         if reset.start > reset.end || reset.end > usize::from(self.sprites.rules.slots.slots()) {
             Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
@@ -280,7 +290,7 @@ fn check_frame(frame: &SpriteFrame) -> Result<(), Refusal> {
     match frame.refusal() {
         Some(_) => Err(Refusal::PastTheReach),
         None => {
-            check_placed(&frame.writes)?;
+            check_placed(frame.rules, &frame.writes)?;
             check_hidden(frame)
         }
     }
@@ -289,7 +299,9 @@ fn check_frame(frame: &SpriteFrame) -> Result<(), Refusal> {
 fn check_hidden(frame: &SpriteFrame) -> Result<(), Refusal> {
     match frame.hidden {
         Some(hidden) => {
-            if hidden.first > hidden.last || usize::from(hidden.last.get()) >= OAM_SPRITES {
+            if hidden.first > hidden.last
+                || !frame.rules.slots.contains(Placement::Slot(hidden.last))
+            {
                 Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
             } else {
                 Ok(())
@@ -299,10 +311,14 @@ fn check_hidden(frame: &SpriteFrame) -> Result<(), Refusal> {
     }
 }
 
-fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
+fn check_placed(rules: Rules, pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
     for piece in pieces {
-        Oam::check_destination(piece.placement, placed_high(piece))
-            .map_err(Refusal::Unencodable)?;
+        if rules.slots.contains(piece.placement) {
+            Oam::check_destination(piece.placement, placed_high(piece))
+        } else {
+            Err(Unencodable::OutsideTheTable)
+        }
+        .map_err(Refusal::Unencodable)?;
     }
     Ok(())
 }

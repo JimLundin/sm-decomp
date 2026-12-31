@@ -831,3 +831,42 @@ fn fewer_than_32_objects_can_still_exhaust_the_34_tiles_on_one_line() -> Result<
     assert_eq!(first_row.count(), 34);
     Ok(())
 }
+
+#[test]
+fn a_short_table_excludes_the_tail_even_when_tall_objects_wrap() -> Result<(), Outcome> {
+    use game::state::video::NmiBatch;
+    use render::budget::{Cursor, Rules, SlotsUsed, TableSize};
+
+    let mut batch = NmiBatch {
+        sprites: Cursor {
+            rules: Rules {
+                slots: TableSize::new(16).unwrap(),
+            },
+            used: SlotsUsed(16),
+        },
+        oam: Oam {
+            low: core::array::from_fn(|slot| OamEntry {
+                y: if slot < 16 { 80 } else { 240 },
+                ..OamEntry::default()
+            }),
+            high: [0xaa; game::state::video::OAM_HIGH_BYTES],
+        },
+        ..NmiBatch::default()
+    };
+    let before = oam_bytes(&batch.oam);
+    assert_ne!(SpritePicture::read(&before, 0x20)?.tiles(16..128).len(), 0);
+    batch.finalise_oam().unwrap();
+    let encoded = oam_bytes(&batch.oam);
+    let tail = packed_oam(&encoded, 16..128).unwrap();
+    let (entries, _) = tail.as_chunks::<5>();
+    for mode in 0..8 {
+        let shown = SpritePicture::read(&encoded, mode << 5)?;
+        for &entry in entries {
+            let sprite = Sprite::read(16, entry, mode << 5, SpriteRows::All).unwrap();
+            assert!(!sprite.is_competing(OVERSCAN_ROWS));
+        }
+        assert_eq!(shown.tiles(16..128).len(), 0, "size mode {mode}");
+        assert_ne!(shown.tiles(0..16).len(), 0, "size mode {mode}");
+    }
+    Ok(())
+}

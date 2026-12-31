@@ -742,3 +742,88 @@ fn whole_and_incremental_pictures_agree_on_a_short_table() {
         }
     }
 }
+
+fn small_batch() -> NmiBatch {
+    let mut target = batch(0);
+    target.begin_sprite_table(Rules {
+        slots: render::budget::TableSize::new(16).unwrap(),
+    });
+    target
+}
+
+#[test]
+fn a_relabelled_cleanup_cannot_hide_entries_beyond_the_selected_table() {
+    let mut target = small_batch();
+    let before = target.clone();
+    let planned = frame(
+        Rules::REFERENCE,
+        &BASE_COLOURS,
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        &[],
+    )
+    .unwrap();
+    let relabelled = sprite::SpriteFrame {
+        rules: target.sprites.rules,
+        ..planned
+    };
+    assert_eq!(
+        target.write_sprite_frame(&relabelled),
+        Err(super::Refusal::Unencodable(
+            super::Unencodable::OutsideTheTable
+        ))
+    );
+    assert_eq!(target, before);
+}
+
+fn foreign_piece(used: u16) -> sprite::SpriteContribution {
+    let figure = SpriteFigure::new(Vec::from([lone_large_piece()]), Vec::new()).unwrap();
+    let planned = contribution(
+        SpriteFrameInputs {
+            rules: Rules::REFERENCE,
+            sets: &BASE_COLOURS,
+        },
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        SlotsUsed(used),
+        &[lone_request(figure)],
+    )
+    .unwrap();
+    sprite::SpriteContribution {
+        rules: small_batch().sprites.rules,
+        next: SlotsUsed(1),
+        ..planned
+    }
+}
+
+#[test]
+fn a_relabelled_frame_cannot_write_the_first_excluded_slot() {
+    let mut target = small_batch();
+    let before = target.clone();
+    let part = foreign_piece(16);
+    let relabelled = sprite::SpriteFrame {
+        rules: part.rules,
+        hidden: None,
+        writes: part.writes,
+        outcomes: part.outcomes,
+    };
+    assert_eq!(
+        target.write_sprite_frame(&relabelled),
+        Err(super::Refusal::Unencodable(
+            super::Unencodable::OutsideTheTable
+        ))
+    );
+    assert_eq!(target, before);
+}
+
+#[test]
+fn a_relabelled_group_cannot_overwrite_the_second_size_setting() {
+    let mut target = small_batch();
+    let before = target.clone();
+    let group = foreign_piece(129);
+    assert_eq!(
+        target.write_sprite_group(&group, 0..4),
+        Err(super::Refusal::Unencodable(
+            super::Unencodable::OutsideTheTable
+        ))
+    );
+    assert_eq!(target, before);
+}

@@ -45,12 +45,24 @@ impl TableSize {
 
     #[must_use]
     pub const fn reach(self) -> u16 {
-        self.slots().strict_add(self.slots() / SLOTS_PER_SETTING)
+        self.slots().strict_add(self.settings())
+    }
+
+    const fn settings(self) -> u16 {
+        self.slots() / SLOTS_PER_SETTING
     }
 
     #[must_use]
     pub const fn can_reach_end(self, SlotsUsed(used): SlotsUsed, Pieces(pieces): Pieces) -> bool {
         used.saturating_add(pieces) >= self.slots()
+    }
+
+    #[must_use]
+    pub const fn contains(self, placement: Placement) -> bool {
+        match placement {
+            Placement::Slot(slot) => slot.get() < self.slots(),
+            Placement::Beyond(setting) => setting.get() < self.settings(),
+        }
     }
 
     pub(super) fn wrapped(self, cursor: u16) -> u16 {
