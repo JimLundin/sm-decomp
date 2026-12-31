@@ -79,6 +79,24 @@ describe(FrontierChart, () => {
   );
 });
 
+describe("a frontier that fell back", () => {
+  const fallen = decodeProject(
+    [
+      '{"commits":[]',
+      '"frontier":[{"date":"2026-11-24","frame":100},{"date":"2026-11-26","frame":95}]',
+      '"history":30,"movieFrames":20,"stretches":[]}',
+    ].join(","),
+  );
+
+  it.effect("says the latest frame and keeps the peak for the scale", () =>
+    Effect.map(fallen, (decoded) => {
+      const markup = renderToStaticMarkup(createElement(FrontierChart, { project: decoded }));
+      expect(markup).toContain("now 95.");
+      expect(markup).toContain('d="M0,150H0V0H600V7H600"');
+    }),
+  );
+});
+
 describe(CommitChart, () => {
   it.effect("draws a bar for each day with its count", () =>
     Effect.map(project, (decoded) => {
