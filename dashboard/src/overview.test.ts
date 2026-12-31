@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Overview } from "./overview.tsx";
 import type { Schema } from "effect";
 import { createElement } from "react";
+import { decodeProject } from "./project.ts";
 import { decodeReplay } from "./replay.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -10,8 +11,12 @@ const measurements =
   '"milestone":"Test milestone","milestoneFrames":5,"movieFrames":10,"reach":5,"reachPercent":"50.0%"';
 const noCredit = '"alone":null,"alonePercent":null,"borrowed":null,"masked":null';
 const pageFor = (stop: string, credit = noCredit): Effect.Effect<string, Schema.SchemaError> =>
-  decodeReplay(`{${measurements},${credit},"stop":${stop}}`).pipe(
-    Effect.map((replay) => renderToStaticMarkup(createElement(Overview, { replay }))),
+  Effect.flatMap(
+    decodeProject('{"commits":[],"frontier":[],"history":30,"movieFrames":10,"stretches":[]}'),
+    (project) =>
+      Effect.map(decodeReplay(`{${measurements},${credit},"stop":${stop}}`), (replay) =>
+        renderToStaticMarkup(createElement(Overview, { project, replay })),
+      ),
   );
 
 describe(Overview, () => {

@@ -20,7 +20,11 @@ from sm_tools.shell.application.repository.progress import (
     read_movie,
     read_progress,
 )
-from sm_tools.shell.interfaces.ci.codebase import snapshot
+from sm_tools.shell.interfaces.ci.codebase import (
+    HISTORY,
+    project,
+    snapshot,
+)
 from sm_tools.shell.interfaces.git import git
 from sm_tools.shell.interfaces.run_context import source_identity
 
@@ -560,3 +564,40 @@ def test_seeded_runs_alone_supply_neither_reach_nor_credit(
     assert (
         data.get("reach") is data.get("alone") is data.get("borrowed") is None
     )
+
+
+class Overview(TypedDict, closed=True):
+    movieFrames: int
+    stretches: FrozenList[FrozenOrderedDict[str, str | int]]
+    frontier: FrozenList[FrozenOrderedDict[str, str | int]]
+    history: int
+    commits: FrozenList[FrozenOrderedDict[str, str | int]]
+
+
+def test_the_project_page_joins_the_movie_the_stretches_and_the_history(
+    checkout: Path,
+) -> None:
+    document = project(checkout)
+    logged = git(str(checkout), "log", "-1", "--format=%cs")
+    today = logged.stdout.strip()
+    data = Json(Overview).parse(document)
+    assert isinstance(data, Ok)
+    assert data.value == FrozenOrderedDict.of({
+        "movieFrames": 9,
+        "stretches": FrozenList((
+            FrozenOrderedDict.of({
+                "name": "First",
+                "first": 1,
+                "last": 4,
+                "held": 4,
+                "issue": 1,
+            }),
+        )),
+        "frontier": FrozenList((
+            FrozenOrderedDict.of({"date": today, "frame": 5}),
+        )),
+        "history": HISTORY,
+        "commits": FrozenList((
+            FrozenOrderedDict.of({"date": today, "commits": 1}),
+        )),
+    })

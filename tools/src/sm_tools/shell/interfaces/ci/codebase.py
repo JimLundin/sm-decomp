@@ -3,15 +3,23 @@ from dataclasses import asdict
 from json import dumps
 from os import environ
 from pathlib import Path
-from typing import Annotated, final
+from typing import Annotated, Final, NotRequired, TypedDict, final
 
 import standards_cli.arguments
 from standards_cli.schema import Positional
+from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.result import Ok
+lazy from std.collections import OrderedSequence
 
-from sm_tools.core.ci.codebase import percent
-from sm_tools.shell.application.decoding import command_text
+from sm_tools.core.ci.codebase import (
+    commit_rows,
+    frontier_rows,
+    percent,
+    stretch_rows,
+)
+from sm_tools.shell.application.decoding import command_text, toml_bytes
 from sm_tools.shell.application.io import current_directory
 from sm_tools.shell.application.process import output, streamed
 from sm_tools.shell.application.repository.progress import (
@@ -20,6 +28,62 @@ from sm_tools.shell.application.repository.progress import (
 )
 from sm_tools.shell.interfaces.ci.played_evidence import read_credit
 from sm_tools.shell.interfaces.run_context import receipt_path
+
+HISTORY: Final = 30
+PROGRESS_FILES: Final = (
+    "scenarios/replay/played.toml",
+    "scenarios/replay/movie-progress.toml",
+)
+POWER_ON: Final = "power-on"
+
+
+class PastRun(TypedDict, extra_items=TomlValue):
+    held: NotRequired[int]
+    origin: NotRequired[str]
+    power_on: NotRequired[bool]
+
+
+class PastProgress(TypedDict, extra_items=TomlValue):
+    run: NotRequired[FrozenList[PastRun]]
+
+
+def _git(root: Path, *arguments: str) -> str:
+    return command_text(output("git", *arguments, cwd=root), "git", root=root)
+
+
+def _reached(document: str) -> int:
+    match toml_bytes(document, schema=PastProgress):
+        case Ok(progress):
+            return max(
+                (
+                    run.get("held", 0)
+                    for run in progress.get("run", FrozenList())
+                    if run.get("power_on") or run.get("origin") == POWER_ON
+                ),
+                default=0,
+            )
+        case _:
+            return 0
+
+
+def frontier(root: Path) -> OrderedSequence[tuple[str, int]]:
+    revisions = (
+        (name, *line.split())
+        for name in PROGRESS_FILES
+        for line in _git(
+            root,
+            "log",
+            "--reverse",
+            "--diff-filter=AM",
+            "--format=%H %cs",
+            "--",
+            name,
+        ).splitlines()
+    )
+    return FrozenList(
+        (day, _reached(_git(root, "show", f"{revision}:{name}")))
+        for name, revision, day in revisions
+    )
 
 
 def snapshot(root: Path, *, receipt: Path | None = None) -> str:
@@ -66,6 +130,23 @@ def snapshot(root: Path, *, receipt: Path | None = None) -> str:
     )
 
 
+def project(root: Path) -> str:
+    progress = read_progress(root)
+    movie = read_movie(root, progress.movie)
+    reach = progress.consecutive_frames or 0
+    days = _git(root, "log", f"--since={HISTORY} days ago", "--format=%cs")
+    return dumps(
+        FrozenOrderedDict.of({
+            "movieFrames": movie.get("frames"),
+            "stretches": stretch_rows(progress.stretches, reach=reach),
+            "frontier": frontier_rows(frontier(root)),
+            "history": HISTORY,
+            "commits": commit_rows(days),
+        }),
+        default=dict,
+    )
+
+
 @final
 @record
 class Arguments:
@@ -89,6 +170,7 @@ def main() -> int:
         "npm", "run", "build", "--", "--outDir", str(site), cwd=dashboard
     ):
         return status
-    destination = site / "replay.json"
-    _ = destination.write_text(replay + "\n", encoding="utf-8")
+    overview = project(root)
+    for name, document in (("replay.json", replay), ("project.json", overview)):
+        _ = (site / name).write_text(document + "\n", encoding="utf-8")
     return 0

@@ -234,3 +234,70 @@ details a {
 .scope nav a {
   margin-inline-start: 0;
 }
+.trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+.trends .trend {
+  margin: 0;
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow: visible;
+}
+.trend path {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.trend rect {
+  fill: var(--mint);
+}
+.movie,
+.trend {
+  margin: 18px 0;
+  padding: 19px 23px;
+  border: 1px solid var(--line);
+  background: #1a1a28;
+  box-shadow: inset 0 2px #2e2d42;
+}
+.movie progress {
+  --gauge: var(--mint);
+  margin-top: 12px;
+}
+.movie ol {
+  display: flex;
+  gap: 2px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.movie li {
+  flex-basis: 0;
+  min-width: 3px;
+  overflow: hidden;
+}
+.movie a {
+  display: block;
+  color: var(--muted);
+  text-decoration: none;
+}
+.movie .held {
+  display: block;
+  height: 22px;
+  background: var(--mint);
+  box-shadow: 100vw 0 var(--line);
+}
+.movie .name {
+  display: block;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
