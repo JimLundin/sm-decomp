@@ -110,9 +110,14 @@ fn terrain(
     let at = GridCell::try_from(last).map_err(|_| Fault::Asset(authored::Fault::Geometry))?;
     let world = MovementWorld::new(grid, exits, Vec::new())
         .map_err(|_| Fault::Asset(authored::Fault::Geometry))?;
-    match world.room().inside_sample(at) {
-        Ok(found) if found.cell == last => Ok(world),
-        Ok(_) | Err(_) => Err(Fault::Asset(authored::Fault::Geometry)),
+    let found = world
+        .room()
+        .inside_sample(at)
+        .map_err(|_| Fault::Asset(authored::Fault::Geometry))?;
+    if found.cell == last {
+        Ok(world)
+    } else {
+        Err(Fault::Asset(authored::Fault::Geometry))
     }
 }
 
