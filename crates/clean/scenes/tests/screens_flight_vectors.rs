@@ -25,7 +25,7 @@ use scenes::flight::state::{
     SpritePlacement, SpriteWrap, StarRush, TypedLetter, VortexLook, VortexSprite,
 };
 use scenes::flight::{
-    Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PictureRequest,
+    Appearance, Completion, DrawnSprite, Flight, FlightPictureRequest, FlightReport, FlightView,
     PlaneOverflow, RandomDraws, Rules, State, hands_on,
 };
 use serde::Deserialize;
@@ -339,46 +339,32 @@ struct BudgetRow {
     count: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(untagged, deny_unknown_fields)]
-enum PictureRow {
-    Command(PictureCommand),
-    #[serde(rename_all = "PascalCase")]
-    Start {
-        start_colour_effect: ColourEffectRef,
-    },
-}
+#[derive(Debug, PartialEq)]
+struct PictureRow(FlightPictureRequest);
 
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
-#[serde(try_from = "String")]
-enum PictureCommand {
-    InstallFlightArt,
-    StopColourEffects,
-}
-
-impl TryFrom<String> for PictureCommand {
-    type Error = String;
-
-    fn try_from(label: String) -> Result<Self, Self::Error> {
-        match label.as_str() {
-            "InstallFlightArt" => Ok(Self::InstallFlightArt),
-            "StopColourEffects" => Ok(Self::StopColourEffects),
-            _ => Err(label),
+impl<'de> Deserialize<'de> for PictureRow {
+    fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged, deny_unknown_fields)]
+        enum Notation {
+            Label(String),
+            #[serde(rename_all = "PascalCase")]
+            Start {
+                start_colour_effect: ColourEffectRef,
+            },
         }
-    }
-}
 
-impl PictureRow {
-    fn expected(self) -> PictureRequest {
-        match self {
-            Self::Command(PictureCommand::InstallFlightArt) => PictureRequest::InstallFlightArt,
-            Self::Command(PictureCommand::StopColourEffects) => {
-                PictureRequest::ColourEffect(Request::StopAll)
-            }
-            Self::Start {
+        let request = match Notation::deserialize(decoder)? {
+            Notation::Label(label) => match label.as_str() {
+                "InstallFlightArt" => FlightPictureRequest::InstallFlightArt,
+                "StopColourEffects" => FlightPictureRequest::ColourEffect(Request::StopAll),
+                _ => return Err(serde::de::Error::custom(label)),
+            },
+            Notation::Start {
                 start_colour_effect,
-            } => PictureRequest::ColourEffect(Request::Start(start_colour_effect)),
-        }
+            } => FlightPictureRequest::ColourEffect(Request::Start(start_colour_effect)),
+        };
+        Ok(Self(request))
     }
 }
 
@@ -387,8 +373,7 @@ fn check_picture_requests(vector: &Vector, report: &FlightReport) {
         .output
         .iter()
         .flat_map(|output| &output.picture_requests)
-        .copied()
-        .map(PictureRow::expected)
+        .map(|row| row.0)
         .collect();
     assert_eq!(report.picture_requests, expected, "{}", vector.id);
 }

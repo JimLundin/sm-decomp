@@ -20,13 +20,13 @@ use crate::flight::sprites::vortex_turn;
 use types::program::clip;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PictureRequest {
+pub enum FlightPictureRequest {
     InstallFlightArt,
     ColourEffect(Request),
 }
 
 pub(crate) struct StageEvents {
-    pub picture_requests: Vec<PictureRequest>,
+    pub picture_requests: Vec<FlightPictureRequest>,
     pub typed: Option<TypedLetter>,
     pub music: Vec<MusicRequest>,
     pub music_sample: Option<MusicReply>,
@@ -131,8 +131,8 @@ impl State {
         self.brightness = ScreenLight::BLACK;
         StageEvents {
             picture_requests: Vec::from([
-                PictureRequest::InstallFlightArt,
-                PictureRequest::ColourEffect(Request::StopAll),
+                FlightPictureRequest::InstallFlightArt,
+                FlightPictureRequest::ColourEffect(Request::StopAll),
             ]),
             music: FLIGHT_READY_MUSIC.to_vec(),
             ..StageEvents::NONE
@@ -186,8 +186,8 @@ impl State {
         };
         StageEvents {
             picture_requests: Vec::from([
-                PictureRequest::ColourEffect(Request::Start(turn.engine_accent)),
-                PictureRequest::ColourEffect(Request::Start(turn.navigation_light)),
+                FlightPictureRequest::ColourEffect(Request::Start(turn.engine_accent)),
+                FlightPictureRequest::ColourEffect(Request::Start(turn.navigation_light)),
             ]),
             ..StageEvents::NONE
         }
