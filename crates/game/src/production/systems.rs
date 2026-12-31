@@ -49,6 +49,7 @@ pub struct Content {
     pub audio: Option<Box<super::audio::Content>>,
     pub projectiles: Option<ProjectileContent>,
     pub scene: Option<SceneContent>,
+    pub authored: crate::content::authored::SelectedRoom,
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
