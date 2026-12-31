@@ -1,3 +1,5 @@
+pub mod boot;
+
 use super::{
     AdmissionFault, Production, ProductionFault, Rules, SceneContent, SceneFrame, SceneOutputs,
     Unsupported, played::front_end,

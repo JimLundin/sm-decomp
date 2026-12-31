@@ -1,3 +1,5 @@
+mod boot_playback;
+
 use super::{
     Answers, Content, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound, State,
     frame,

@@ -1,5 +1,5 @@
 use enum_map::EnumMap;
-use types::ControllerButton;
+use types::{ControllerButton, Set};
 
 #[must_use]
 pub const fn bit(button: ControllerButton) -> u16 {
@@ -21,6 +21,15 @@ pub const fn bit(button: ControllerButton) -> u16 {
 
 pub fn bits() -> enum_map::IntoIter<ControllerButton, u16> {
     EnumMap::from_fn(bit).into_iter()
+}
+
+#[must_use]
+pub fn decode(word: u16) -> Option<Set<ControllerButton>> {
+    let buttons = Set::from_fn(|button| word & bit(button) != 0);
+    let known = buttons
+        .members()
+        .fold(0, |value, button| value | bit(button));
+    if known == word { Some(buttons) } else { None }
 }
 
 pub(super) const fn single_button(value: u16) -> Option<ControllerButton> {

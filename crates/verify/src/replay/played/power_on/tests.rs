@@ -1671,4 +1671,58 @@ fn the_logo_compares_the_light_only_when_shown() {
     assert_ne!(observe(1), observe(2));
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
+    use game::production::boot::{Player, Poll, Stop, Timing};
+
+    let sources = crate::replay::played::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
+    let opened = super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&opened.content, opened.intro, &mut rows);
+    let mut game = opening.run.current().clone();
+    let mut player = Player::new(&mut game);
+    let mut controller = super::Controller::default();
+    let mut polls = 0;
+    for cut in 1..=167 {
+        let current = rows.record(cut).unwrap();
+        let timing = Timing {
+            work: super::cut_end(&current),
+            poll: if super::is_polled(&current) {
+                Poll::Read
+            } else {
+                Poll::Hold
+            },
+        };
+        let frame = player
+            .step(timing, || {
+                polls += 1;
+                game::exact::pad::decode(current.pad.0)
+            })
+            .unwrap();
+        controller = controller.read(&current);
+        assert_eq!(frame.pad, controller.pad(), "controller at {cut}");
+        let _ = opening.advance(current, cut);
+        assert!(
+            frame.game.state() == opening.run.current().state(),
+            "boot state at {cut}"
+        );
+    }
+    assert_eq!(polls, 150);
+    let next = rows.record(168).unwrap();
+    let request = Timing {
+        work: super::cut_end(&next),
+        poll: Poll::Hold,
+    };
+    assert_eq!(
+        player.step(request, || None).err(),
+        Some(Stop::SoundDriverUpload)
+    );
+    assert!(
+        game.state() == opening.run.current().state(),
+        "refused boot cut advanced"
+    );
+}
+
 mod encounter;
