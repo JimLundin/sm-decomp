@@ -40,7 +40,8 @@ The same visit supplies the physical controller sample to Player's
 histories. A held visit preserves both. A fresh brightening visit can write while
 hardware publication is pending and a brightening continuation can publish without a
 second write [C-controls-before-publication, C-controls-publication-only].
-The quieting and darkening draws supply both histories
+The brightening examples check the work grant with both draw reports. Game checks
+when the picture appears. The quieting and darkening draws supply both histories
 [R-controls-quieting, R-controls-darkening]. The changed jump binding during
 passage is outside these observations.
 The existing Player controller sample exchange carries the held and newly pressed sets.

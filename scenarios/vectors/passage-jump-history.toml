@@ -73,7 +73,7 @@ entries = ["PassageJumpHistory"]
 source = "constructed"
 phase = "Brightening"
 work_start = "Began"
-publication = "Held"
+# Game holds the picture on this visit. Play checks the new work grant.
 visit = "Offered"
 before = {jump_count = 3, held = ["A"], fresh = ["A"]}
 jump = "A"
@@ -87,7 +87,7 @@ entries = ["PassageJumpHistory"]
 source = "constructed"
 phase = "Brightening"
 work_start = "Continues"
-publication = "Published"
+# Game publishes the picture on this continuation. Play checks that history holds.
 visit = "Held"
 before = {jump_count = 3, held = ["A"], fresh = ["A"]}
 jump = "A"
@@ -99,7 +99,7 @@ after = {jump_count = 3, held = ["A"], fresh = ["A"]}
 id = "R-controls-quieting"
 entries = ["PassageJumpHistory"]
 source = "recorded"
-phase = "OtherPassage"
+phase = "Quieting"
 reported_draw = "Drawn"
 visit = "Offered"
 before = {jump_count = 0, held = ["B", "Right"], fresh = []}
@@ -112,7 +112,7 @@ after = {jump_count = 0, held = ["B", "Right", "L"], fresh = ["L"]}
 id = "R-controls-darkening"
 entries = ["PassageJumpHistory"]
 source = "recorded"
-phase = "OtherPassage"
+phase = "Darkening"
 reported_draw = "Drawn"
 visit = "Offered"
 before = {jump_count = 0, held = ["Left", "A"], fresh = ["A"]}
