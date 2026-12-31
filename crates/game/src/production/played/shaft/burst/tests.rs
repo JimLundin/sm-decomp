@@ -176,46 +176,57 @@ const fn placed(entry: crate::state::video::OamEntry) -> Placed {
     Placed::at(entry.x, entry.y, entry.tile)
 }
 
-fn smoke(x: u16) -> Burst {
-    Burst {
-        kind: BurstKind::Smoke,
-        centre: actors::shaft::picture::RoomPoint { x, y: 20 },
-    }
+fn arrive(shaft: &mut super::EscapeShaft, art: &super::BurstArt, x: u16, left: u16) {
+    use core::num::Wrapping;
+    let arrival = super::RumbleBurst {
+        particle: super::RumbleParticle::Smoke,
+        centre: Pair {
+            x: Wrapping(x),
+            y: Wrapping(20),
+        },
+        sound: sound::EffectOffer::usual(sound::CueId::ShaftExplosion),
+    };
+    let view = Pair {
+        x: Wrapping(left),
+        y: Wrapping(0),
+    };
+    shaft
+        .advance_effects(Some(arrival), view, Some(art))
+        .unwrap();
 }
 
 #[test]
-fn an_expired_burst_leaves_its_slot_for_the_next_arrival_through_restore() {
-    use actors::shaft::picture::{PreScrollView, RoomPoint};
+fn scrolling_one_burst_offscreen_leaves_its_slot_for_replacement_through_restore() {
+    use super::EscapeShaft;
+    use crate::production::shaft_entry::View;
     let art = crate::production::played::tests::plain_burst_art();
-    let mut slots = super::EffectSlots::default();
-    slots.accept(&[smoke(30), smoke(300), smoke(50)]);
-    let view = PreScrollView(RoomPoint { x: 0, y: 0 });
-    slots.advance(view, &art.clips);
-    let active = ShaftEffects {
-        slots,
-        art: Some(art.fingerprint),
-    };
+    let mut direct = EscapeShaft::place(&View::default()).unwrap();
+    arrive(&mut direct, &art, 30, 0);
+    arrive(&mut direct, &art, 5, 0);
     assert_eq!(
-        burst_positions(&active),
+        burst_positions(&direct.effects),
+        [position(16, 5), position(17, 30)]
+    );
+    arrive(&mut direct, &art, 50, 10);
+    assert_eq!(
+        burst_positions(&direct.effects),
         [position(15, 50), position(17, 30)]
     );
-    let saved = canonical::try_to_bytes(&active).unwrap();
-    let mut restored: ShaftEffects = canonical::from_bytes(&saved).unwrap();
-    assert_eq!(restored, active);
-    assert_eq!(restored.validate(Some(&art)), Ok(()));
-    let mut direct = active;
-    let filled = [position(15, 50), position(16, 70), position(17, 30)];
+    let saved = canonical::try_to_bytes(&direct.effects).unwrap();
+    let mut restored = EscapeShaft::place(&View::default()).unwrap();
+    restored.restore_effects(&saved, Some(&art)).unwrap();
+    assert_eq!(restored, direct);
     for resumed in [&mut restored, &mut direct] {
-        resumed.slots.accept(&[smoke(70)]);
-        assert_eq!(burst_positions(resumed), filled);
-        resumed.slots.advance(view, &art.clips);
+        arrive(resumed, &art, 70, 10);
+        assert_eq!(
+            burst_positions(&resumed.effects),
+            [position(15, 50), position(16, 70), position(17, 30)]
+        );
     }
     assert_eq!(restored, direct);
-    assert_eq!(burst_positions(&direct), filled);
-    assert_eq!(direct.validate(Some(&art)), Ok(()));
     assert_eq!(
-        canonical::try_to_bytes(&restored).unwrap(),
-        canonical::try_to_bytes(&direct).unwrap()
+        canonical::try_to_bytes(&restored.effects).unwrap(),
+        canonical::try_to_bytes(&direct.effects).unwrap()
     );
 }
 

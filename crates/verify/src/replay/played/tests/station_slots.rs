@@ -159,7 +159,7 @@ fn roster_turn(run: &mut Run, turn: &rows::Turn) -> Result<Outputs, Outcome> {
     match turn.cut {
         1271 if station.actors.ridley().is_some() => refuse_sound(run, turn, Fault::Sound(bad))?,
         241 if station.escape_shaft.is_some() => {
-            refuse_sound(run, turn, Fault::RoomSound(bad.into()))?
+            refuse_sound(run, turn, Fault::RoomSound(bad.into()))?;
         }
         _ => {}
     }
