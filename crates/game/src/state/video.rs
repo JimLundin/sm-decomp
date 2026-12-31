@@ -241,6 +241,10 @@ pub struct Registers {
 }
 
 impl Registers {
+    pub const fn set_objects(&mut self, objects: ObjectSelect) {
+        self.objects = objects;
+    }
+
     pub const fn set_front_scroll(&mut self, front: Scroll) {
         let [_, back, third, fourth] = self.scroll;
         self.scroll = [front, back, third, fourth];

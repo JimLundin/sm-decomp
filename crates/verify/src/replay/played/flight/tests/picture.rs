@@ -1,5 +1,6 @@
 use crate::replay::departure::ReceivingCut;
 use crate::replay::played;
+use crate::replay::played::room_video::picture::controls::{ObjectPixel, object_ink};
 use crate::replay::result::Outcome;
 use crate::replay::sprites::{SpritePicture, oam_bytes};
 use game::production::flight_admission;
@@ -46,16 +47,21 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
             current: &current,
             cut,
         };
-        check_picture(&run, input, observed);
-        let _ = run.step(input, observed, Some(cut - 1)).unwrap();
-        if matches!(cut, 116 | 117) {
-            check_crowded_object_pixels(&current, run.video().unwrap(), cut);
-        }
+        advance_picture(&mut run, input, observed);
         cursor.finish(current);
     }
 }
 
-fn check_crowded_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
+fn advance_picture(run: &mut Run, input: flight_admission::Cut, observed: ReceivingCut<'_>) {
+    check_picture(run, input, observed);
+    let cut = observed.cut;
+    let _ = run.step(input, observed, Some(cut.strict_sub(1))).unwrap();
+    if matches!(cut, 116 | 117) {
+        check_crowded_pixels(observed.current, run.video().unwrap(), cut);
+    }
+}
+
+fn check_crowded_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
     let expected = object_pixels(record, &record.oam, &native);
     let display = Registers {
@@ -63,7 +69,7 @@ fn check_crowded_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
         ..video.committed
     };
     let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &display);
-    assert!(!expected.is_empty(), "Flight object layer at cut {cut}");
+    assert_ne!(expected.len(), 0, "Flight object layer at cut {cut}");
     let first = expected
         .keys()
         .chain(actual.keys())
@@ -75,22 +81,9 @@ fn object_pixels(
     art: &FrameRecord,
     oam: &[u8],
     display: &Registers,
-) -> BTreeMap<[u8; 2], (u16, u8)> {
-    SpritePicture::published(oam, display)
-        .unwrap()
-        .ink(&art.vram)
-        .unwrap()
-        .into_iter()
-        .map(|ink| {
-            (
-                [ink.x, ink.y],
-                (
-                    art.cgram.get(ink.slot).copied().unwrap() & 0x7fff,
-                    ink.priority,
-                ),
-            )
-        })
-        .collect()
+) -> BTreeMap<[u8; 2], ObjectPixel> {
+    let picture = SpritePicture::published(oam, display).unwrap();
+    object_ink(&picture, &art.vram, &art.cgram).unwrap()
 }
 
 const fn work_start(previous: &FrameRecord) -> session::modes::WorkStart {

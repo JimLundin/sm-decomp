@@ -897,20 +897,20 @@ fn resumed_shaft_background_matches_every_recorded_cut() -> Result<(), Outcome> 
         let resumed = restore_discarded_shaft(&run, &turn)?;
         let _ = turn.fields(&mut run)?;
         if let Some(enabled) = resumed {
-            check_resumed_shaft_background(&run, &enabled, &turn)?;
+            check_resumed_shaft(&run, &enabled, &turn)?;
         }
         cursor.finish(turn.current);
     }
     Ok(())
 }
 
-fn check_resumed_shaft_background(live: &Run, resumed: &Run, turn: &Turn) -> Result<(), Outcome> {
+fn check_resumed_shaft(live: &Run, resumed: &Run, turn: &Turn) -> Result<(), Outcome> {
     use crate::replay::played::room_video::picture::controls;
     let right = resumed.view()?;
     if right.state != live.view()?.state {
         return Err(checkpoint_failure(turn.cut));
     }
-    controls::check_published_shaft_scroll(turn, &right.video.video)?;
+    controls::check_shaft_scroll(turn, &right.video.video)?;
     controls::check_shaft_objects(turn, &right.video.video)
 }
 

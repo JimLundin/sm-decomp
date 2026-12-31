@@ -121,9 +121,9 @@ fn admit_escape_objects(
             .copy_from_slice(words);
     }
     let objects = ObjectSelect(seed.ppu.obsel);
-    video.batch.registers.objects = objects;
-    video.committed.objects = objects;
-    video.published.objects = objects;
+    video.batch.registers.set_objects(objects);
+    video.committed.set_objects(objects);
+    video.published.set_objects(objects);
     Ok(())
 }
 

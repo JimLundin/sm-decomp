@@ -35,6 +35,7 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
+use crate::exact::encode::display::ShaftScroll;
 pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
 pub use crate::exact::encode::room::shaft::ShaftBackground;
 pub use crate::exact::encode::sprites::RidleyBodySink;
@@ -455,8 +456,12 @@ impl State {
         };
         sinks.front_scroll.carry_shaft(
             &mut room_video.video,
-            (sinks.display, self.passage.room.entry.view.room.affine),
-            (room_video.picture.prepared_front, passing.timing.publishes),
+            ShaftScroll {
+                display: sinks.display,
+                affine: self.passage.room.entry.view.room.affine,
+                pixels: room_video.picture.prepared_front,
+                publication: passing.timing.publishes,
+            },
         );
         Ok(result)
     }

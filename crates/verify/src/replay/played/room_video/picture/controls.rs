@@ -184,8 +184,7 @@ fn check_rotating_ink(turn: &Turn, video: &Video) -> Result<(), Outcome> {
     assert_eq!(video.committed.mode7.select.0 & 0x83, 0, "cut {}", turn.cut);
     let mut displayed = video.committed;
     let [native_scroll, ..] = native.scroll;
-    let [actual_scroll, ..] = &mut displayed.scroll;
-    *actual_scroll = native_scroll;
+    displayed.set_front_scroll(native_scroll);
     compare_affine_ink(turn, video, &native, &displayed)
 }
 
@@ -559,12 +558,12 @@ fn seeded_and_continuous_shaft_show_the_native_object_layer() -> Result<(), Outc
         ("chain-any-0006-E0B5", 1270, 2910),
         (HALL, 0, 279),
     ] {
-        check_shaft_object_route(&fixture, row, start, shaft)?;
+        check_object_route(&fixture, row, start, shaft)?;
     }
     Ok(())
 }
 
-fn check_shaft_object_route(
+fn check_object_route(
     fixture: &RoomFixture,
     row: &str,
     start: u64,
@@ -599,7 +598,7 @@ pub(in crate::replay::played) fn check_shaft_objects(
     let palette = video.memory.cgram.map(|word| word.0);
     let expected = object_ink(&native_picture, &record.vram, &record.cgram)?;
     let actual = object_ink(&published_picture, video.memory.vram.as_slice(), &palette)?;
-    assert!(!expected.is_empty());
+    assert_ne!(expected.len(), 0, "shaft object layer at cut {}", turn.cut);
     let first = expected
         .keys()
         .chain(actual.keys())
@@ -614,17 +613,28 @@ pub(in crate::replay::played) fn check_shaft_objects(
     Ok(())
 }
 
-fn object_ink(
+#[derive(PartialEq, Eq)]
+pub(in crate::replay::played) struct ObjectPixel {
+    colour: render::Colour,
+    priority: u8,
+}
+
+pub(in crate::replay::played) fn object_ink(
     picture: &SpritePicture,
     art: &[u16],
     colours: &[u16],
-) -> Result<std::collections::BTreeMap<[u8; 2], (render::Colour, u8)>, Outcome> {
+) -> Result<std::collections::BTreeMap<[u8; 2], ObjectPixel>, Outcome> {
     picture
         .ink(art)?
         .into_iter()
         .map(|ink| {
-            let colour = super::palette_colour(colours, ink.slot)?;
-            Ok(([ink.x, ink.y], (colour, ink.priority)))
+            Ok((
+                [ink.x, ink.y],
+                ObjectPixel {
+                    colour: super::palette_colour(colours, ink.slot)?,
+                    priority: ink.priority,
+                },
+            ))
         })
         .collect()
 }
@@ -632,16 +642,16 @@ fn object_ink(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn continuous_arrival_publishes_shaft_scroll_with_its_picture() -> Result<(), Outcome> {
-    check_shaft_scroll_route("any-ceres-arrival", 4757)
+    check_scroll_route("any-ceres-arrival", 4757)
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn abbreviated_hall_publishes_shaft_scroll_with_its_picture() -> Result<(), Outcome> {
-    check_shaft_scroll_route(HALL, 279)
+    check_scroll_route(HALL, 279)
 }
 
-fn check_shaft_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
+fn check_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
     let fixture = RoomFixture::load()?;
     let (mut run, mut rows, previous) = fixture.start(row, 0)?;
     let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
@@ -649,7 +659,7 @@ fn check_shaft_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
         let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
         if cut >= first {
             let _ = turn.advance_checked(&mut run)?;
-            check_published_shaft_scroll(&turn, &run.view()?.video.video)?;
+            check_shaft_scroll(&turn, &run.view()?.video.video)?;
         } else {
             let _ = turn.fields(&mut run)?;
         }
@@ -658,7 +668,7 @@ fn check_shaft_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
     Ok(())
 }
 
-pub(in crate::replay::played) fn check_published_shaft_scroll(
+pub(in crate::replay::played) fn check_shaft_scroll(
     turn: &Turn,
     video: &Video,
 ) -> Result<(), Outcome> {

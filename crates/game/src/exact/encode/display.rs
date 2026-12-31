@@ -46,6 +46,13 @@ pub enum FrontScrollSink {
     Discard,
 }
 
+pub(crate) struct ShaftScroll {
+    pub(crate) display: RoomDisplay,
+    pub(crate) affine: AffineView,
+    pub(crate) pixels: Pair<Px>,
+    pub(crate) publication: rooms::doors::PassagePublication,
+}
+
 impl FrontScrollSink {
     pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>) {
         if matches!(self, Self::Encode) {
@@ -59,8 +66,12 @@ impl FrontScrollSink {
     pub(crate) const fn carry_shaft(
         self,
         video: &mut Video,
-        (display, affine): (RoomDisplay, AffineView),
-        (pixels, publication): (Pair<Px>, rooms::doors::PassagePublication),
+        ShaftScroll {
+            display,
+            affine,
+            pixels,
+            publication,
+        }: ShaftScroll,
     ) {
         if !affine.is_on() {
             return;
