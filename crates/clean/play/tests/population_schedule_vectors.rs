@@ -1197,7 +1197,7 @@ struct WeaponSchedule {
     shot_hold_before: u16,
     shot_x_before: u32,
     shot_hold_after: u16,
-    shot_x_at_population: Option<u32>,
+    population_shot_x: Option<u32>,
     shot_x_after: Option<u32>,
     pending_at_population: Option<AimPublication>,
     pending_after: Option<AimPublication>,
@@ -1422,7 +1422,7 @@ impl WeaponSchedule {
             Admission::Held => observe(weapons),
         };
         let x = match self.population {
-            Admission::Admitted => self.shot_x_at_population.unwrap(),
+            Admission::Admitted => self.population_shot_x.unwrap(),
             Admission::Held => self.shot_x_after.unwrap(),
         };
         let aim = match self.population {

@@ -245,7 +245,7 @@ enum OptionClock {
 #[derive(Deserialize)]
 enum Refusal {
     None,
-    PadAndLock,
+    LockedPad,
     LivePassage,
 }
 
@@ -279,7 +279,7 @@ impl WeaponStep {
         };
         let expected = match self.refusal {
             Refusal::None => Ok(offer),
-            Refusal::PadAndLock => Err(WeaponRefusal::LockedPad),
+            Refusal::LockedPad => Err(WeaponRefusal::LockedPad),
             Refusal::LivePassage => Err(WeaponRefusal::LivePassage),
         };
         assert_eq!(actual, expected, "{id}");
