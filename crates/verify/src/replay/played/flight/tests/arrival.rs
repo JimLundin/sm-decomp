@@ -184,7 +184,7 @@ fn reload_pending(
     assert_eq!(&fresh.save().unwrap(), held, "pending room");
     Production::start(
         &fixture.content.assets,
-        game::production::played::front_end::Rules::REFERENCE,
+        game::production::played::front_end::OpeningRules::REFERENCE,
     )
     .unwrap()
     .restore_from(held)

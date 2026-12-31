@@ -34,14 +34,15 @@ impl OpeningReplay<'_> {
     fn play_cuts(&mut self, rows: &mut super::Rows, cuts: core::ops::RangeInclusive<u64>) {
         for cut in cuts {
             let current = rows.record(cut).unwrap();
-            self.advance(current, cut);
+            let _ = self.advance(current, cut);
         }
     }
 
-    fn advance(&mut self, current: oracle_record::FrameRecord, cut: u64) {
+    fn advance(&mut self, current: oracle_record::FrameRecord, cut: u64) -> super::front_end::Cut {
         let observed = ObservedCut::new(&self.previous, &current, cut);
-        let _ = self.run.step(observed, None).unwrap();
+        let input = self.run.step(observed, None).unwrap().input;
         self.settle(current);
+        input
     }
 
     fn settle(&mut self, current: oracle_record::FrameRecord) {
@@ -65,7 +66,7 @@ fn with_opening(
         world,
         SceneContent::FrontEnd(run.admitted.clone()),
         Rules {
-            front_end: Some(super::RULES),
+            front_end: Some(super::RULES.screens),
             ..Rules::default()
         },
     )
@@ -119,7 +120,7 @@ fn first_requested_nmi_begins_the_logo_fade() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&opening.previous, &current, cut);
         assert_eq!(observed.is_finished(), cut == FIRST_REQUESTED);
-        opening.advance(current, cut);
+        let _ = opening.advance(current, cut);
         let found = power_on(opening.run.state().unwrap());
         assert_ne!(found, None, "boot at cut {cut}");
         let boot = found.unwrap();
@@ -345,7 +346,7 @@ fn check_scoped_restoration(run: &super::Run) {
     let saved = live.save().unwrap();
     let scoped = with_opening(run, run.state().unwrap().clone(), live.world().frame_clock);
     let rules = Rules {
-        front_end: Some(super::RULES),
+        front_end: Some(super::RULES.screens),
         ..Rules::default()
     };
     assert_eq!(scoped.restore_from(&saved), Err(WrongScope));
@@ -386,7 +387,7 @@ fn check_battle_restore(run: &super::Run) {
         world,
         SceneContent::FrontEnd(run.admitted.clone()),
         Rules {
-            front_end: Some(super::RULES),
+            front_end: Some(super::RULES.screens),
             ..Rules::default()
         },
     );
@@ -515,7 +516,8 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
     let rules = Rules {
-        front_end: Some(super::RULES),
+        front_end: Some(super::RULES.screens),
+        flashback: encounter::one_hit(),
         ..Rules::default()
     };
     let mut trial =
@@ -523,6 +525,12 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     check_transfer_refusals(&mut trial, handoff, assets);
     let queue = trial.transport().cloned().unwrap();
     trial.enter_flight(handoff, assets).unwrap();
+    let active = Rules {
+        ceres_flight: Some(assets.rules()),
+        ..Rules::default()
+    };
+    let _ = Production::restore(&trial.save().unwrap(), trial.content().clone(), active)
+        .expect("flight no longer needs the opening encounter rules");
     assert_eq!(trial.transport(), Some(&queue));
     assert_ne!(
         trial.content().audio,
@@ -1557,7 +1565,7 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
         if matches!(cut, 2_388 | 2_389 | 2_394 | 2_426) {
             check_suit_tint(run, previous, &current, cut);
         }
-        opening.advance(current, cut);
+        let _ = opening.advance(current, cut);
     }
 }
 
@@ -1667,3 +1675,5 @@ fn the_logo_compares_the_light_only_when_shown() {
     assert_ne!(observe(0x80), observe(0x0f));
     assert_ne!(observe(1), observe(2));
 }
+
+mod encounter;

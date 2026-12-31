@@ -134,8 +134,9 @@ impl State<OpeningMusicState> {
             (Self::PowerOn(_), _) => Err(Fault::ModeEnd),
             (Self::Screens(screens), offered) => match (&mut screens.screen, offered) {
                 (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
-                    let report = scenes::title::end_frame(*state, turn.context.rules.title, frame)
-                        .map_err(|_| Fault::TitleLeft)?;
+                    let report =
+                        scenes::title::end_frame(*state, turn.context.rules.screens.title, frame)
+                            .map_err(|_| Fault::TitleLeft)?;
                     screens.show_title(report.state);
                     turn.output.title_drawn(frame, &report.music);
                     Ok(OpeningWorkReport::Title(report))
@@ -165,7 +166,7 @@ impl State<OpeningMusicState> {
     ) -> OpeningWorkReport {
         OpeningWorkReport::PowerOn(self.apply_boot(
             scenes::boot::step(
-                turn.context.rules.power_on,
+                turn.context.rules.screens.power_on,
                 boot,
                 PowerOnFrame {
                     work: completion,

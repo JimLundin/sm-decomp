@@ -87,6 +87,7 @@ played = [
     "replay::played::power_on::tests::power_on_resumes_after_opening_and_battle_setup",
     "replay::played::power_on::tests::discovery_plays_from_page_two_and_resumes_across_interruptions",
     "replay::played::power_on::tests::power_on_holds_flashback_protection",
+    "replay::played::power_on::tests::encounter::power_on_uses_the_selected_flashback_threshold",
     "replay::played::power_on::tests::fresh_cartridge_is_independent_of_the_recording",
     "replay::played::power_on::tests::flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes",
     "replay::flashback::expected::tests::first_flash_compares_exposed_obj_rgb",

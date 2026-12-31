@@ -1,6 +1,6 @@
 use super::{
-    Answers, Content, Fault, FileSelect, FileStart, FrameInput, FrameReport, FrameStep, Rules,
-    Screen, Screens, Session, State, frame,
+    Answers, Content, Fault, FileSelect, FileStart, FrameInput, FrameReport, FrameStep,
+    OpeningRules, Screen, Screens, Session, State, frame,
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
@@ -259,7 +259,7 @@ fn after_file_select(prior: &Screen, next: &Screen) -> Option<FrameOfWork> {
 pub struct CartridgeFrame<'a> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
-    pub rules: &'a Rules,
+    pub rules: &'a OpeningRules,
     pub content: &'a Content,
     pub intro: IntroCutTiming,
     pub format: &'a Format,
@@ -355,12 +355,11 @@ impl State<OpeningMusicState> {
                 work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..unfinished
             };
-            let session = Session {
-                rules: frame.rules,
-                content: frame.content,
-                intro_timing: frame.intro,
-            };
-            let _ = ahead.step_report(&mut FrameStep { clock, end: ending }, &session, answers)?;
+            let _ = ahead.step_report(
+                &mut FrameStep { clock, end: ending },
+                &frame.session(),
+                answers,
+            )?;
             Ok(after_screen(self, &ahead))
         } else {
             Ok(None)

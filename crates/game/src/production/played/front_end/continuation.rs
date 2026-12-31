@@ -1,5 +1,5 @@
 use super::{Actors, ActorsContent, PlayingIntro, Screen, Screens, State, frame};
-use super::{Cartridge, CartridgeFrame, ClockedReport, Content, Fault, FrameInput, Rules};
+use super::{Cartridge, CartridgeFrame, ClockedReport, Content, Fault, FrameInput, OpeningRules};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use flow::modes::{OpeningMusicState, SavedOpeningMusic};
@@ -26,7 +26,7 @@ pub struct Machine<'a> {
 #[derive(Clone, Copy)]
 pub struct CheckpointScope<'a> {
     pub content: &'a CheckpointContent,
-    pub rules: &'a Rules,
+    pub rules: &'a OpeningRules,
 }
 
 #[derive(Clone, Copy, Debug)]

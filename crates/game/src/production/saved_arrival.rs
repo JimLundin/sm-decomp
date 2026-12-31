@@ -92,9 +92,8 @@ impl Production {
             ..self.context.content.clone()
         };
         let rules = super::Rules {
-            front_end: None,
             played: Some(cut.rules.clone()),
-            ..self.context.rules.clone()
+            ..self.context.rules.after_opening()
         };
         systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;

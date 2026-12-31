@@ -16,7 +16,7 @@ use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use ::save_files::RunSnapshot;
 use flow::modes::OpeningMusicState;
-use front_end::{Cartridge, CheckpointContent, FrameInput, Rules};
+use front_end::{Cartridge, CheckpointContent, FrameInput, OpeningRules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::Production;
 use game::production::played::{discovery::CutEnd, frame, front_end};
@@ -29,6 +29,8 @@ use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
 
 struct TurnResult {
+    #[cfg(test)]
+    input: front_end::Cut,
     owner: front_end::Mode,
     journey: Option<flow::modes::HandOn<()>>,
     work: ModelWork,
@@ -44,7 +46,7 @@ const CLEARING: u64 = 3;
 const ENTRY_PORTS: [u8; 2] = [2, 3];
 const SIZE_PORT: u8 = 1;
 
-const RULES: Rules = Rules::REFERENCE;
+const RULES: OpeningRules = OpeningRules::REFERENCE;
 
 fn intro_timing(cuts: Option<&[scenes::intro::CutPermissions]>) -> flow::modes::IntroCutTiming {
     use flow::modes::IntroCutTiming;
@@ -650,19 +652,20 @@ impl Run<'_> {
         let report = self.advance(input, observed, checkpoint)?;
         self.compare_music(&report, observed, window)?;
         self.compare_intro_publication(&report, observed)?;
-        let front_end_work = ModelWork::FrontEnd {
-            turns_finished: work,
-            sound_requests: report.sounds.len(),
-        };
         self.compare_saves(observed, profile)?;
         if upload == DriverUpload::Ended {
             self.ended = Some(cut);
         }
         self.compare_after(&before, observed, &report)?;
         Ok(TurnResult {
+            #[cfg(test)]
+            input,
             owner: report.music.active,
             journey: report.ceres_flight,
-            work: front_end_work,
+            work: ModelWork::FrontEnd {
+                turns_finished: work,
+                sound_requests: report.sounds.len(),
+            },
         })
     }
 
@@ -1438,6 +1441,7 @@ impl Fields {
             screen: display(state.screen),
             finished_frames,
             hold: RULES
+                .screens
                 .power_on
                 .logo_hold_left(state.position)
                 .map(|scenes::boot::LogoHoldFrames(frames)| frames),

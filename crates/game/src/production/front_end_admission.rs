@@ -8,7 +8,7 @@ impl Production {
     pub fn power_on(
         battery: &::save_files::BatteryImage,
         content: front_end::CheckpointContent,
-        rules: front_end::Rules,
+        front_end::OpeningRules { screens, flashback }: front_end::OpeningRules,
     ) -> Result<Self, AdmissionFault> {
         Self::admit_scene_state(
             crate::State {
@@ -26,7 +26,8 @@ impl Production {
             },
             SceneContent::FrontEnd(Box::new(content)),
             Rules {
-                front_end: Some(rules),
+                front_end: Some(screens),
+                flashback,
                 ..Rules::default()
             },
         )

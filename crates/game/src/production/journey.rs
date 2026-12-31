@@ -130,7 +130,7 @@ impl Production {
 
     pub fn start(
         assets: &data::assets::Content,
-        rules: front_end::Rules,
+        rules: front_end::OpeningRules,
     ) -> Result<Self, LoadFault> {
         data::cache::verify_base(assets).map_err(LoadFault::Base)?;
         Self::start_admitted(assets, rules)
@@ -138,7 +138,7 @@ impl Production {
 
     pub fn load(file: &Path, look: Option<&Path>) -> Result<Self, LoadFault> {
         let assets = data::cache::load(file).map_err(LoadFault::Base)?;
-        let mut run = Self::start_admitted(&assets, front_end::Rules::REFERENCE)?;
+        let mut run = Self::start_admitted(&assets, front_end::OpeningRules::REFERENCE)?;
         if let Some(path) = look {
             let pack = data::cache::load_look(path).map_err(LoadFault::Pack)?;
             run.switch_look(Some(&pack)).map_err(LoadFault::Look)?;
@@ -148,7 +148,7 @@ impl Production {
 
     fn start_admitted(
         assets: &data::assets::Content,
-        rules: front_end::Rules,
+        rules: front_end::OpeningRules,
     ) -> Result<Self, LoadFault> {
         let PowerOnContent {
             opening,

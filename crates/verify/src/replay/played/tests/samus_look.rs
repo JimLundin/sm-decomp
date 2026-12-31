@@ -137,7 +137,11 @@ fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played:
         },
         ..reference
     };
-    let wrong_start = Production::start(&fixture.content.assets, wrong).unwrap();
+    let opening = production::played::front_end::OpeningRules {
+        screens: wrong,
+        ..production::played::front_end::OpeningRules::REFERENCE
+    };
+    let wrong_start = Production::start(&fixture.content.assets, opening).unwrap();
     let mut later = plain.restore_from(at(13_311)).unwrap();
     assert_ne!(later.blackout(), None);
     for cut in [13_311, 8506, 8315, 8314, 7512, 568] {

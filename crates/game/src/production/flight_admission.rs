@@ -363,9 +363,8 @@ impl super::Context {
 
     fn for_flight(&self, flight: &CheckpointContent) -> FlightScope {
         let rules = super::Rules {
-            front_end: None,
             ceres_flight: Some(flight.rules()),
-            ..self.rules.clone()
+            ..self.rules.after_opening()
         };
         let content = Content {
             scene: Some(SceneContent::CeresFlight(Box::new(flight.clone()))),

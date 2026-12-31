@@ -131,6 +131,7 @@ impl PlayingIntro {
         let mut recipient = Receiver {
             actors: &mut self.actors,
             assets: context.content,
+            flashback: context.rules.flashback,
             parity: cut.frame_count,
             pressed: work.pressed,
             fault: None,
@@ -140,7 +141,7 @@ impl PlayingIntro {
             cut,
             ScriptContext {
                 content: &context.content.intro,
-                rules: context.rules.intro,
+                rules: context.rules.screens.intro,
             },
         )
         .install(|request| recipient.install(request))
@@ -311,6 +312,7 @@ impl ScreenOutput {
 struct Receiver<'a> {
     actors: &'a mut Actors,
     assets: &'a Content,
+    flashback: scenes::flashback::Rules,
     parity: types::Parity,
     pressed: Set<ControllerButton>,
     fault: Option<intro::Fault>,
@@ -354,6 +356,7 @@ impl Receiver<'_> {
         });
         let fight = self.actors.fight_turn(
             FightWork {
+                rules: self.flashback,
                 participation,
                 dissolve: turn.scene.dissolve,
                 returning,

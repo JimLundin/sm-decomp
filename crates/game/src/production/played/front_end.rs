@@ -99,6 +99,19 @@ impl Rules {
     };
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpeningRules {
+    pub screens: Rules,
+    pub flashback: scenes::flashback::Rules,
+}
+
+impl OpeningRules {
+    pub const REFERENCE: Self = Self {
+        screens: Rules::REFERENCE,
+        flashback: scenes::flashback::Rules::REFERENCE,
+    };
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Content {
     pub music: sound::MusicBank,
@@ -185,7 +198,7 @@ impl State<OpeningMusicState> {
 
 #[derive(Clone, Copy)]
 pub struct Session<'a> {
-    pub rules: &'a Rules,
+    pub rules: &'a OpeningRules,
     pub content: &'a Content,
     pub intro_timing: flow::modes::IntroCutTiming,
 }

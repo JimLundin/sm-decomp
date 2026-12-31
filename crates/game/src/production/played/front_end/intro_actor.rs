@@ -59,6 +59,7 @@ pub struct Battle {
 
 #[derive(Clone, Copy)]
 pub(in crate::production) struct FightWork {
+    pub(in crate::production) rules: flashback::Rules,
     pub(in crate::production) participation: scenes::intro::SamusTurn,
     pub(in crate::production) dissolve: u16,
     pub(in crate::production) returning: flashback::ReturnDissolve,
@@ -141,7 +142,7 @@ impl Battle {
     ) -> flashback::Effects {
         scenes::flashback::beat(
             &mut self.encounter,
-            flashback::Rules::REFERENCE,
+            work.rules,
             flashback::EncounterTurn {
                 parity: work.encounter_parity,
                 dissolve: work.returning,

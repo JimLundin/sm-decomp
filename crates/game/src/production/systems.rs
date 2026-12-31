@@ -67,6 +67,16 @@ pub struct Rules {
     pub ceres_flight: Option<flight_admission::Rules>,
 }
 
+impl Rules {
+    pub(super) fn after_opening(&self) -> Self {
+        Self {
+            front_end: None,
+            flashback: flashback::Rules::REFERENCE,
+            ..self.clone()
+        }
+    }
+}
+
 impl Default for Rules {
     fn default() -> Self {
         Self {
@@ -686,7 +696,10 @@ fn advance_video_mode(
                 },
                 front_end::CheckpointScope {
                     content,
-                    rules: rules.front_end.as_ref().ok_or(MISSING)?,
+                    rules: &front_end::OpeningRules {
+                        screens: rules.front_end.ok_or(MISSING)?,
+                        flashback: rules.flashback,
+                    },
                 },
                 cut,
             )

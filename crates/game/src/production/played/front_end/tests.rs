@@ -452,7 +452,7 @@ fn step_with(
     let sounds = state.step(
         &mut step,
         &super::Session {
-            rules: &Rules::REFERENCE,
+            rules: &super::OpeningRules::REFERENCE,
             content: &content(),
             intro_timing: flow::modes::IntroCutTiming::Ordinary,
         },
@@ -863,7 +863,7 @@ impl OptionsRun {
             &super::CartridgeFrame {
                 end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
                 in_flight: pressed,
-                rules: &Rules::REFERENCE,
+                rules: &super::OpeningRules::REFERENCE,
                 content: &content(),
                 intro: flow::modes::IntroCutTiming::Ordinary,
                 format: &self.format,
@@ -1020,9 +1020,22 @@ fn power_on_production() -> crate::production::Production {
             format: crate::exact::save_files::Format::test_format(),
             scenes: content(),
         },
-        Rules::REFERENCE,
+        super::OpeningRules::REFERENCE,
     )
     .unwrap()
+}
+
+#[test]
+fn default_opening_keeps_the_original_checkpoint_rules() {
+    use crate::production::{self, Production};
+    let opening = power_on_production();
+    let original = production::Rules {
+        front_end: Some(Rules::REFERENCE),
+        ..production::Rules::default()
+    };
+    let saved = opening.save().unwrap();
+    let restored = Production::restore(&saved, opening.content().clone(), original).unwrap();
+    assert!(restored.eq(&opening), "default opening checkpoint");
 }
 
 #[track_caller]
