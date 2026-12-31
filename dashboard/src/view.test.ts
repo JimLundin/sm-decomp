@@ -1,8 +1,8 @@
 import { crumbs, read, write } from "./view.ts";
 import { describe, expect, it } from "@effect/vitest";
 
-const crates = { folder: "crates/", pick: "", scale: "weighted" };
-const game = { folder: "crates/game/", pick: "", scale: "weighted" };
+const crates = { folder: "crates/", pick: "", scale: "weighted" } as const;
+const game = { folder: "crates/game/", pick: "", scale: "weighted" } as const;
 
 describe(read, () => {
   it("reads the folder, the scale and the picked node from the hash", () => {

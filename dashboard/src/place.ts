@@ -77,7 +77,7 @@ const spotOf = (part: Part, frame: Frame): Spot => {
   const most = Math.max(one, ...frame.folded.parts.map((other) => other.score));
   const row = peers.indexOf(part) - (peers.length - one) / half;
   return {
-    cyclic: frame.ranks[part.name]?.cyclic ?? false,
+    cyclic: frame.ranks[part.name]?.shape === "cycle",
     faded: !touches(part.name, frame),
     href: write({ ...frame.view, pick: frame.view.pick === part.name ? "" : part.name }),
     left: pad + columnOf(part, frame) * columnWidth,
