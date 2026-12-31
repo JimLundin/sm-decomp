@@ -590,8 +590,8 @@ fn take_turn(
     trace: &OverlayTrace,
 ) -> PopulationFrame {
     let vent_content = crate::vent_fixture::vent_content();
-    let inputs = TurnInputs {
-        ridley: None,
+    let inputs = TurnInputs::<u8> {
+        head: super::population::HEAD,
         ridley_content: &ridley_content(&stand_in_content()),
         door_program: &trace.door_program,
         vent_content: &vent_content,
@@ -614,12 +614,13 @@ fn take_turn(
         rules: Rules::default(),
     };
     take_population_turn(
-        actors,
+        actors.schedule(),
         &SupplementaryActors::empty(),
         ScopedFrameStart::room(start),
-        inputs,
+        &inputs,
     )
     .unwrap()
+    .frame
 }
 
 struct ShownTurn {

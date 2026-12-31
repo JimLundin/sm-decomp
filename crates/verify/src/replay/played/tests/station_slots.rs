@@ -14,14 +14,14 @@ const SINGLE_OFFER: &str = "a single door offer on the first ordinary turn";
 #[ignore = "pinned record cache and player ROM"]
 fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
-        carry(row, 1157..=1271, live_station_turn);
+        carry(row, 1157..=1272, live_station_turn);
     }
 }
 
 fn live_station_turn(run: &Run, outputs: &Outputs, turn: &rows::Turn) -> Result<(), Outcome> {
     match turn.cut {
         1157 | 1158 => wall_slots(run, turn),
-        1270 | 1271 => warning_changes_head(run, outputs, turn),
+        1270..=1272 => warning_changes_head(run, outputs, turn),
         _ => Ok(()),
     }
 }
@@ -127,16 +127,82 @@ fn carry(
 
 fn roster_turn(run: &mut Run, turn: &rows::Turn) -> Result<Outputs, Outcome> {
     let restored = match turn.cut {
-        184 | 239..=241 | 247 | 1157 | 1158 | 1270 | 1271 => {
+        184 | 239..=241 | 247 | 1157 | 1158 | 1270..=1272 => {
             Some(run.restore_room(turn.cut.saturating_sub(1))?)
         }
         _ => None,
     };
+    if turn.cut == 1271 && run.view()?.state.station.actors.ridley().is_some() {
+        refuse_warning_turn(run, turn)?;
+    }
     let direct = turn.advance(run)?;
     if let Some(mut restored_state) = restored {
         turn.check_continuation(&mut restored_state, run, &direct)?;
+        assert_eq!(
+            run.view()?.clock.random,
+            restored_state.view()?.clock.random,
+            "random after continuation"
+        );
+        assert_eq!(
+            run.production.save().unwrap(),
+            restored_state.production.save().unwrap(),
+            "production continuation"
+        );
     }
     Ok(direct.outputs)
+}
+
+fn refuse_warning_turn(run: &mut Run, turn: &rows::Turn) -> Result<(), Outcome> {
+    use game::production::{ProductionFault, RoomCut, SceneFrame, Unsupported, played};
+    let initial = run.production.save().unwrap();
+    let mut witness = run.restore_room(turn.cut.saturating_sub(1))?;
+    let passing = wrong_reply(witness.room_work(turn)?);
+    let frame = played::Frame {
+        inputs: &run.room_inputs(turn, &run.view()?.state.passage.doors)?,
+        passing: &passing,
+        hud: crate::replay::played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller),
+    };
+    let cut = RoomCut {
+        frame,
+        pictures: played::PictureSinks::ENCODE,
+        language: Some(run.language),
+    };
+    let rejected = run.production.advance(SceneFrame::Played(cut).into());
+    let refused = Fault::Sound(sound::EffectRefusal::WrongQueue);
+    assert_eq!(
+        rejected.err(),
+        Some(ProductionFault::Unsupported(Unsupported::Played(refused))),
+        "refuse at the sound service after visiting the warning"
+    );
+    assert_eq!(
+        run.production.save().unwrap(),
+        initial,
+        "no partial candidate"
+    );
+    Ok(())
+}
+
+fn wrong_reply(
+    passing: game::production::played::passage::Passing,
+) -> game::production::played::passage::Passing {
+    use game::production::played::passage::{Admitted, PassageAudio, Passing, RoomSoundService};
+    use sound::{CueId, EffectService, Request};
+    let wrong = enum_map::EnumMap::from_array([
+        Request::Absent,
+        Request::Cue(CueId::Door),
+        Request::Absent,
+    ]);
+    let Passing { timing, admitted } = passing;
+    Passing {
+        timing,
+        admitted: Admitted {
+            audio: PassageAudio {
+                service: RoomSoundService::All(EffectService::Ordinary(wrong)),
+                ..admitted.audio
+            },
+            ..admitted
+        },
+    }
 }
 
 #[test]

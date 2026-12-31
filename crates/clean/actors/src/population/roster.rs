@@ -12,10 +12,12 @@ use crate::door::{CeresDoor, DoorProgram, Run};
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
+use crate::population::{ActorTurns, PopulationRefusal};
 use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
 use crate::shaft::rotation::ShaftRotation;
 use crate::slots::{self, Occupied, Placement, Slot, Slots, TurnOrder, Turned};
 use crate::vent::{MountedVent, Vent, VentTurn};
+use crate::warning::WarningTurnMode;
 use crate::warning::state::WarningState;
 
 const STATION_SLOTS: usize = 32;
@@ -123,12 +125,6 @@ pub struct FlybyRequests {
     pub push: Option<Push>,
     pub shake: Option<QuakeRequest>,
     pub body_colours: FlybyColourUpdate,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WarningGlowUpdate {
-    Keep,
-    Publish,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -313,7 +309,7 @@ struct TurnOffer<'a, F> {
     start: ContactStart,
     doors: DoorRules<'a>,
     address: &'a mut F,
-    status: TurnStatus,
+    status: Result<(), PopulationRefusal>,
     frame: ActorsFrame,
     free: FreeSlots,
 }
@@ -329,34 +325,34 @@ impl FreeSlots {
     }
 }
 
-enum TurnStatus {
-    Offering,
-    Refused,
-}
-
-impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>>
-    TurnOffer<'_, F>
+impl<
+    F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Result<ActorTurn, PopulationRefusal>,
+> TurnOffer<'_, F>
 {
     fn visit(&mut self, at: Slot, actor: &mut StationActor) -> Option<[StationActor; 2]> {
-        match self.status {
-            TurnStatus::Refused => None,
-            TurnStatus::Offering => match self.answer(at, actor) {
-                Some(turn) => self.frame.fold(turn, self.start.presence, &mut self.free),
-                None => {
-                    self.status = TurnStatus::Refused;
-                    None
-                }
-            },
+        self.status.ok()?;
+        match self.answer(at, actor) {
+            Ok(turn) => self.frame.fold(turn, self.start.presence, &mut self.free),
+            Err(reason) => {
+                self.status = Err(reason);
+                None
+            }
         }
     }
 
-    fn answer(&mut self, at: Slot, actor: &mut StationActor) -> Option<ActorTurn> {
+    fn answer(
+        &mut self,
+        at: Slot,
+        actor: &mut StationActor,
+    ) -> Result<ActorTurn, PopulationRefusal> {
         let StationActor::Room(RoomActor::Door(door)) = actor else {
             return (self.address)(at, actor, self.frame.random, self.frame.hit);
         };
         let inputs = self.frame.door_inputs(&self.start);
-        let run = door.advance(&inputs, &self.doors.rules, self.doors.program)?;
-        Some(ActorTurn::new(
+        let run = door
+            .advance(&inputs, &self.doors.rules, self.doors.program)
+            .ok_or(PopulationRefusal::Station)?;
+        Ok(ActorTurn::new(
             at,
             ActorAction::Door {
                 run,
@@ -628,12 +624,6 @@ impl StationActors {
     }
 
     #[must_use]
-    pub fn ridley_for_turn(&self) -> Option<&CeresRidley> {
-        self.ridley()
-            .filter(|ridley| !ridley.phase.is_warning_ready())
-    }
-
-    #[must_use]
     pub fn ridley_mut(&mut self) -> Option<&mut CeresRidley> {
         let HeadActor::Ridley(ridley) = self.head_mut()? else {
             return None;
@@ -659,11 +649,8 @@ impl StationActors {
 
     #[must_use]
     pub fn warning_for_turn(&self) -> Option<WarningState> {
-        let ready = self
-            .ridley()
-            .filter(|ridley| ridley.phase.is_warning_ready())
-            .map(|_| WarningState::ready());
-        self.warning().or(ready)
+        self.warning()
+            .or_else(|| self.ridley().and_then(warning_after))
     }
 
     #[must_use]
@@ -771,10 +758,13 @@ impl StationActors {
         Some(vent)
     }
 
-    fn advance_to_warning(&mut self) {
-        if let Some(head) = self.head_mut() {
+    #[must_use]
+    pub fn schedule(&self) -> ScheduledActors {
+        let mut candidate = self.clone();
+        if let Some(head) = candidate.head_mut() {
             head.warn_after_ridley();
         }
+        ScheduledActors(candidate)
     }
 
     #[must_use]
@@ -788,49 +778,83 @@ impl StationActors {
         door_rules: DoorRules<'_>,
         mut turn: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
     ) -> Option<StationTurn> {
-        self.take_turns(start, door_rules, |at, actor, random, _| {
-            turn(at, actor, random)
+        self.schedule()
+            .take_turns(start, door_rules, |at, actor, random, _| {
+                turn(at, actor, random).ok_or(PopulationRefusal::Station)
+            })
+            .ok()
+    }
+}
+
+pub struct ScheduledActors(StationActors);
+
+impl ScheduledActors {
+    #[must_use]
+    pub fn warning_mode(&self, mode: WarningTurnMode) -> Option<WarningTurnMode> {
+        self.0.warning().map(|_| mode)
+    }
+
+    pub(super) fn run<T>(
+        self,
+        start: &FrameStart,
+        turns: &mut ActorTurns<'_, T>,
+    ) -> Result<StationTurn, PopulationRefusal> {
+        let door_rules = DoorRules {
+            rules: turns.inputs.rules,
+            program: turns.inputs.door_program,
+        };
+        self.take_turns(start, door_rules, |at, actor, random, hit| match actor {
+            StationActor::Head(head) => turns.head(at, head, random),
+            StationActor::Room(room) => turns.room(at, room, hit).ok_or(PopulationRefusal::Station),
         })
     }
 
-    pub(super) fn take_turns(
-        &self,
+    fn take_turns(
+        self,
         start: &FrameStart,
         door_rules: DoorRules<'_>,
-        mut turn_actor: impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
-    ) -> Option<StationTurn> {
-        let mut candidate = self.clone();
-        candidate.advance_to_warning();
+        mut turn_actor: impl FnMut(
+            Slot,
+            &mut StationActor,
+            u16,
+            Option<FrameHit>,
+        ) -> Result<ActorTurn, PopulationRefusal>,
+    ) -> Result<StationTurn, PopulationRefusal> {
+        let Self(mut candidate) = self;
         let free = FreeSlots {
             count: candidate.slots.free(),
         };
         let mut offer = TurnOffer {
-            frame: ActorsFrame {
-                turns: Vec::new(),
-                shake: None,
-                hit: None,
-                blocking: self.blocking(&door_rules.rules, door_rules.program),
-                goal: None,
-                flyby: None,
-                progress: start.progress,
-                random: start.random,
-            },
+            frame: candidate.start_frame(start, &door_rules),
             start: ContactStart::read(start),
             doors: door_rules,
             address: &mut turn_actor,
-            status: TurnStatus::Offering,
+            status: Ok(()),
             free,
         };
         candidate.slots.take_turns(|at, mut actor| Turned {
             arrivals: offer.visit(at, &mut actor).into_iter().flatten().collect(),
             stays: Some(actor),
         });
-        match offer.status {
-            TurnStatus::Refused => None,
-            TurnStatus::Offering => Some(StationTurn {
-                actors: candidate,
-                frame: offer.frame,
-            }),
+        offer.status?;
+        Ok(StationTurn {
+            actors: candidate,
+            frame: offer.frame,
+        })
+    }
+}
+
+impl StationActors {
+    fn start_frame(&self, start: &FrameStart, doors: &DoorRules<'_>) -> ActorsFrame {
+        ActorsFrame {
+            turns: Vec::new(),
+            shake: None,
+            hit: None,
+            blocking: self.blocking(&doors.rules, doors.program),
+            goal: None,
+            flyby: None,
+            progress: start.progress,
+            random: start.random,
         }
     }
 
@@ -876,24 +900,19 @@ impl From<StationActors> for SavedRoster {
 
 impl HeadActor {
     const fn warn_after_ridley(&mut self) {
-        if let Some(warning) = warning_after(self) {
-            *self = warning;
+        if let Self::Ridley(last) = *self {
+            *self = match warning_after(&last) {
+                Some(state) => Self::Warning { state, last },
+                None => Self::Ridley(last),
+            };
         }
     }
 }
 
-const fn warning_after(head: &HeadActor) -> Option<HeadActor> {
-    match head {
-        &HeadActor::Ridley(last) => {
-            if last.phase.is_warning_ready() {
-                Some(HeadActor::Warning {
-                    state: WarningState::ready(),
-                    last,
-                })
-            } else {
-                None
-            }
-        }
-        HeadActor::Lights | HeadActor::Overlay(_) | HeadActor::Warning { .. } => None,
+const fn warning_after(last: &CeresRidley) -> Option<WarningState> {
+    if last.phase.is_warning_ready() {
+        Some(WarningState::ready())
+    } else {
+        None
     }
 }

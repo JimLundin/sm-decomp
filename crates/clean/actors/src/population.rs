@@ -2,6 +2,8 @@ mod admission;
 pub use admission::{ActorContent, ActorRestoreRefusal};
 pub mod contact;
 pub mod exchange;
+mod head;
+pub use head::{HeadInputs, HeadReport, PopulationRefusal, WarningVisit, run_ridley};
 pub mod inputs;
 pub mod placing;
 pub mod roster;
@@ -14,17 +16,16 @@ use types::ceres_shaft::ShaftView;
 use types::{Hitbox, Pair, Px};
 
 use crate::bosses::ridley::fight::picture::RoomLayerOrder;
-use crate::bosses::ridley::outcome::CeresDefeat;
 use crate::bosses::ridley::tail::TAIL_DAMAGE;
 use crate::bosses::ridley::waking::RidleyContent;
-use crate::bosses::ridley::{CeresRidley, PictureCry, RidleyRun};
+use crate::bosses::ridley::{PictureCry, RidleyFrame, RidleyRun, RidleySetup};
 use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::SamusTarget;
 use crate::population::roster::{
-    ActorAction, ActorTurn, ActorsFrame, DoorRules, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    PlacedWalls, RoomActor, SamusPresence, ShownColours, StationActor, StationActors, StationTurn,
-    WarningGlowUpdate,
+    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    PlacedWalls, RoomActor, SamusPresence, ScheduledActors, ShownColours, StationActors,
+    StationTurn,
 };
 use crate::population::rules::Rules;
 use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
@@ -32,7 +33,7 @@ use crate::shaft::lights::{Lights, LightsInputs};
 use crate::shaft::overlay::{OverlayModel, OverlayProgram, OverlayTurn, turn_shaft_overlay};
 use crate::slots::Slot;
 use crate::vent::{VentContent, VentSetup, VentSight, VentTurn};
-use crate::warning::state::WarningState;
+use crate::warning::WarningEffects;
 
 const PUFF_WORTH: u16 = 0;
 
@@ -58,15 +59,15 @@ impl ScopedFrameStart {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct TurnInputs<'a> {
-    pub ridley: Option<&'a RidleyRun>,
+#[derive(Clone, Copy)]
+pub struct TurnInputs<'a, T> {
+    pub head: HeadInputs,
     pub ridley_content: &'a RidleyContent,
     pub door_program: &'a DoorProgram,
     pub vent_content: &'a VentContent,
     pub overlay_program: &'a OverlayProgram,
     pub owners: PaletteOwners,
-    pub warning: Option<WarningTurn>,
+    pub warning: Option<WarningVisit<'a, T>>,
     pub lights: Option<LightsInputs<'a>>,
     pub camera: Pair<Px>,
     pub contact: Option<SamusTarget>,
@@ -75,12 +76,10 @@ pub struct TurnInputs<'a> {
     pub rules: Rules,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct WarningTurn {
-    pub state: WarningState,
-    pub defeat: Option<CeresDefeat>,
-    pub glow: WarningGlowUpdate,
-    pub sound: Option<EffectOffer>,
+#[derive(Debug, PartialEq, Eq)]
+pub struct PopulationTurn<'a, T> {
+    pub frame: PopulationFrame,
+    pub head: Option<HeadReport<'a, T>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,30 +92,23 @@ pub struct PopulationFrame {
     pub overlay: Option<OverlayTurn>,
 }
 
-#[must_use]
-pub fn take_population_turn(
-    actors: &StationActors,
+pub fn take_population_turn<'a, T>(
+    actors: ScheduledActors,
     supplementary: &SupplementaryActors,
     ScopedFrameStart { start, scope }: ScopedFrameStart,
-    inputs: TurnInputs<'_>,
-) -> Option<PopulationFrame> {
-    let turns = ActorTurns {
-        inputs: &inputs,
+    inputs: &'a TurnInputs<'a, T>,
+) -> Result<PopulationTurn<'a, T>, PopulationRefusal> {
+    let mut turns = ActorTurns {
+        inputs,
         presence: start.presence,
+        report: None,
     };
     let StationTurn {
         actors: updated_actors,
         frame: station,
-    } = actors.take_turns(
-        &start,
-        DoorRules {
-            rules: inputs.rules,
-            program: inputs.door_program,
-        },
-        |at, actor, _, hit| turns.answer(at, actor, hit),
-    )?;
+    } = actors.run(&start, &mut turns)?;
     let overlay = station.overlay();
-    let frame = PopulationFrame {
+    let station_frame = PopulationFrame {
         actors: updated_actors,
         blocking: station.blocking.clone(),
         sound_offers: collect_sound_offers(&station),
@@ -124,9 +116,13 @@ pub fn take_population_turn(
         supplementary: None,
         overlay,
     };
-    Some(match scope {
-        PopulationScope::Room => frame.with_room_turn(supplementary.turn(start.presence)),
-        PopulationScope::RidleyFlyby => frame,
+    let frame = match scope {
+        PopulationScope::Room => station_frame.with_room_turn(supplementary.turn(start.presence)),
+        PopulationScope::RidleyFlyby => station_frame,
+    };
+    Ok(PopulationTurn {
+        frame,
+        head: turns.report,
     })
 }
 
@@ -164,18 +160,14 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
     offers
 }
 
-struct ActorTurns<'a> {
-    inputs: &'a TurnInputs<'a>,
+struct ActorTurns<'a, T> {
+    inputs: &'a TurnInputs<'a, T>,
     presence: SamusPresence,
+    report: Option<HeadReport<'a, T>>,
 }
 
-impl ActorTurns<'_> {
-    fn answer(
-        &self,
-        at: Slot,
-        actor: &mut StationActor,
-        hit: Option<FrameHit>,
-    ) -> Option<ActorTurn> {
+impl<T> ActorTurns<'_, T> {
+    fn room(&self, at: Slot, actor: &mut RoomActor, hit: Option<FrameHit>) -> Option<ActorTurn> {
         let inputs = self.inputs;
         let contact = match (self.presence, hit) {
             (SamusPresence::InTheRoom, None) => inputs.contact.as_ref(),
@@ -186,13 +178,12 @@ impl ActorTurns<'_> {
             rules: inputs.rules,
         };
         match actor {
-            StationActor::Head(head) => head.turn(at, inputs),
-            StationActor::Room(RoomActor::Door(_)) => None,
-            StationActor::Room(RoomActor::Vent(vent)) => {
+            RoomActor::Door(_) => None,
+            RoomActor::Vent(vent) => {
                 let touch = vent.run(inputs.camera, contact, setup);
                 Some(vent_turn(at, VentTurn::Unmounted { touch }))
             }
-            StationActor::Room(RoomActor::MountedVent(mounted)) => {
+            RoomActor::MountedVent(mounted) => {
                 let sight = VentSight {
                     camera: inputs.camera,
                     view: inputs.view?,
@@ -202,65 +193,105 @@ impl ActorTurns<'_> {
             }
         }
     }
-}
 
-impl HeadActor {
-    fn turn(&mut self, at: Slot, inputs: &TurnInputs<'_>) -> Option<ActorTurn> {
-        let turn = match self {
-            Self::Lights => overlay_turn(
-                at,
-                OverlayTurn {
-                    figure: None,
-                    lights: Some(Lights::step(inputs.lights?, &inputs.rules)),
-                    burst: None,
-                    start_rotation: None,
-                },
-                inputs.drawn,
-            ),
-            Self::Overlay(overlay) => {
-                let out = turn_shaft_overlay(
-                    overlay,
-                    inputs.lights?,
-                    || inputs.drawn,
-                    OverlayModel {
-                        program: inputs.overlay_program,
-                        rules: inputs.rules,
-                    },
-                );
-                overlay_turn(at, out, inputs.drawn)
+    fn head(
+        &mut self,
+        at: Slot,
+        actor: &mut HeadActor,
+        random: u16,
+    ) -> Result<ActorTurn, PopulationRefusal> {
+        let inputs = self.inputs;
+        let turn = match actor {
+            HeadActor::Lights => inputs.lights_turn(at)?,
+            HeadActor::Overlay(overlay) => inputs.overlay_turn(at, overlay)?,
+            HeadActor::Ridley(ridley) => {
+                let run = ridley.run_in_slot(inputs, random)?;
+                let turn = ridley_turn(at, &run, inputs);
+                self.report = Some(HeadReport::Ridley(Box::new(run)));
+                turn
             }
-            Self::Ridley(_) => {
-                let run = inputs.ridley?;
-                *self = Self::Ridley(run.ridley);
-                ridley_turn(at, run, inputs)
-            }
-            Self::Warning { last, .. } => {
-                let ridley = *last;
-                self.warn(at, ridley, inputs.warning?)
+            HeadActor::Warning { state, .. } => {
+                let visit = inputs.warning.as_ref().ok_or(PopulationRefusal::Warning)?;
+                let effects = visit.step(state, inputs.head.finished);
+                let turn = warning_turn(at, &effects);
+                self.report = Some(HeadReport::Warning {
+                    state: *state,
+                    effects: Box::new(effects),
+                });
+                turn
             }
         };
-        Some(turn)
-    }
-
-    fn warn(&mut self, at: Slot, last: CeresRidley, warning: WarningTurn) -> ActorTurn {
-        *self = Self::Warning {
-            state: warning.state,
-            last,
-        };
-        warning_turn(at, warning)
+        Ok(turn)
     }
 }
 
-fn warning_turn(at: Slot, warning: WarningTurn) -> ActorTurn {
+impl<T> TurnInputs<'_, T> {
+    fn lights_turn(&self, at: Slot) -> Result<ActorTurn, PopulationRefusal> {
+        let lights = self.lights.ok_or(PopulationRefusal::Station)?;
+        let out = OverlayTurn {
+            figure: None,
+            lights: Some(Lights::step(lights, &self.rules)),
+            burst: None,
+            start_rotation: None,
+        };
+        Ok(overlay_turn(at, out, self.drawn))
+    }
+
+    fn overlay_turn(
+        &self,
+        at: Slot,
+        overlay: &mut crate::shaft::overlay::ShaftOverlay,
+    ) -> Result<ActorTurn, PopulationRefusal> {
+        let out = turn_shaft_overlay(
+            overlay,
+            self.lights.ok_or(PopulationRefusal::Station)?,
+            || self.drawn,
+            OverlayModel {
+                program: self.overlay_program,
+                rules: self.rules,
+            },
+        );
+        Ok(overlay_turn(at, out, self.drawn))
+    }
+}
+
+impl crate::bosses::ridley::CeresRidley {
+    fn run_in_slot<T>(
+        &mut self,
+        inputs: &TurnInputs<'_, T>,
+        random: u16,
+    ) -> Result<RidleyRun, PopulationRefusal> {
+        let frame = RidleyFrame {
+            random,
+            samus: inputs.contact,
+            fight: inputs.head.fight,
+            passage: inputs.head.passage,
+            finished: inputs.head.finished,
+            picture: inputs.head.picture,
+        };
+        let setup = RidleySetup {
+            content: inputs.ridley_content,
+            rules: inputs.rules,
+            door_program: inputs.door_program,
+        };
+        let run = run_ridley(*self, frame, setup)?;
+        *self = run.ridley;
+        Ok(run)
+    }
+}
+
+fn warning_turn<T>(at: Slot, effects: &WarningEffects<'_, T>) -> ActorTurn {
+    let glow = effects.picture.glow.is_some() || !effects.picture.colours.is_empty();
     ActorTurn {
         at,
         action: ActorAction::Warning {
-            defeat: warning.defeat,
-            sound: warning.sound,
+            defeat: effects.activation.map(|activation| activation.defeat),
+            sound: effects.stroke,
         },
-        colours: match warning.glow {
-            WarningGlowUpdate::Keep => Vec::new(),
-            WarningGlowUpdate::Publish => ::std::vec::Vec::from([ShownColours::Glow]),
+        colours: if glow {
+            ::std::vec::Vec::from([ShownColours::Glow])
+        } else {
+            Vec::new()
         },
         hit: None,
     }
@@ -296,7 +327,7 @@ impl PictureCues {
     }
 }
 
-fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn {
+fn ridley_turn<T>(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_, T>) -> ActorTurn {
     let colours = run.colour_runs(inputs.ridley_content, inputs.owners);
     let cues = PictureCues::from_run(run);
     ActorTurn {

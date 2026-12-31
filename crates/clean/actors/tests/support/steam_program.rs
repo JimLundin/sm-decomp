@@ -547,8 +547,8 @@ impl Room {
         let samus = turn_samus(row);
         let start = self.frame_start(samus.map(|player| player.position).unwrap_or(camera));
         let beacon = crate::beacon();
-        let inputs = TurnInputs {
-            ridley: None,
+        let inputs = TurnInputs::<u8> {
+            head: super::population::HEAD,
             ridley_content: &ridley_content(&stand_in_content()),
             door_program: &crate::door_fixture::reference(),
             vent_content: content,
@@ -568,12 +568,13 @@ impl Room {
             overlay,
             ..
         } = take_population_turn(
-            &self.actors,
+            self.actors.schedule(),
             &SupplementaryActors::empty(),
             ScopedFrameStart::room(start),
-            inputs,
+            &inputs,
         )
-        .unwrap();
+        .unwrap()
+        .frame;
         self.actors = actors;
         self.station = station.progress;
         assert_eq!(station.random, start.random);

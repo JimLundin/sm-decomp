@@ -97,10 +97,10 @@ name = "ceres-double-run"
 rule = "boss-ceres-ridley/Waiting"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        let frame = &population.station;"
-after = '''        let population = take_population_turn(
-            &population.actors, &station.supplementary, ScopedFrameStart { start, scope }, inputs,
-        ).ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+before = '''        let frame = &population.station;'''
+after = '''        let mut again = room.clone();
+        again.station.actors = population.actors;
+        let population = Population { state: &again, ..self }.population_turn(start, running, drawn)?.population;
         let frame = &population.station;'''
 case = "chain-any-0003-DFD7/0-41"
 
@@ -513,9 +513,15 @@ case = "chain-any-0003-DFD7/0-41"
 name = "played-ridley-flight-drops-his-speed"
 rule = "boss-ceres-ridley/Flies"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "    let run = ridley.run(\n"
-after = "    let ridley = if matches!(ridley.phase, RidleyPhase::InFlight(_)) { CeresRidley { speed: types::Pair { x: ridley.speed.x, y: core::num::Wrapping(0) }, ..ridley } } else { ridley };\n    let run = ridley.run(\n"
+file = "crates/game/src/production/played/station.rs"
+before = '''        let scheduled = self.state.station.actors.schedule();'''
+after = '''        let mut altered = self.state.station.actors.clone();
+        if let Some(ridley) = altered.ridley_mut()
+            && matches!(ridley.phase, actors::bosses::ridley::phase::RidleyPhase::InFlight(_))
+        {
+            ridley.speed.y = core::num::Wrapping(0);
+        }
+        let scheduled = altered.schedule();'''
 case = "chain-any-0006-E0B5/0-896"
 
 [[fault]]
@@ -1388,25 +1394,34 @@ case = "chain-any-0010-DF8D/0-86"
 name = "airborne-tail-hit-withheld"
 rule = "boss-ceres-ridley/TailHits"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"
-after = """
-    let mut run = run;
-    if run.ridley.flight_tail.is_some() {
-        run.hit = None;
-    }
-    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
+file = "crates/game/src/production/played/station.rs"
+before = '''        let frame = &population.station;'''
+after = '''        let mut population = population;
+        let mut ridley = ridley;
+        if let Some(run) = &mut ridley && run.ridley.flight_tail.is_some() && run.hit.is_some() {
+            run.hit = None;
+            population.station.hit = None;
+            population.station.turns.first_mut().unwrap().hit = None;
+        }
+        let frame = &population.station;'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
 name = "airborne-tail-swish-withheld"
 rule = "boss-ceres-ridley/TailSwishes"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"
-after = '''    let mut run = run;
-    run.sounds.retain(|offer| offer.cue != sound::CueId::TailSwish);
-    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {'''
+file = "crates/game/src/production/played/station.rs"
+before = '''        let frame = &population.station;'''
+after = '''        let mut population = population;
+        let mut ridley = ridley;
+        if let Some(run) = &mut ridley {
+            run.sounds.retain(|offer| offer.cue != sound::CueId::TailSwish);
+            population.sound_offers.turns.retain(|offer| offer.cue != sound::CueId::TailSwish);
+            if let actors::population::roster::ActorAction::Ridley { sounds, .. } = &mut population.station.turns.first_mut().unwrap().action {
+                sounds.retain(|offer| offer.cue != sound::CueId::TailSwish);
+            }
+        }
+        let frame = &population.station;'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -1617,14 +1632,19 @@ case = "any-power-on/0-2309"
 name = "retreat-handoff-keeps-hovering"
 rule = "boss-ceres-ridley/FliesOutOfReach"
 responsibility = "played"
-file = "crates/game/src/production/played/ridley.rs"
-before = "    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"
-after = """
-    let mut run = run;
-    if matches!(ridley.phase, RidleyPhase::InFlight(_)) && run.ridley.phase == RidleyPhase::Retreating {
-        run.ridley = ridley;
-    }
-    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {"""
+file = "crates/game/src/production/played/station.rs"
+before = '''        let frame = &population.station;'''
+after = '''        use actors::bosses::ridley::phase::RidleyPhase;
+        let mut population = population;
+        let mut ridley = ridley;
+        if let (Some(previous), Some(run)) = (station.actors.ridley(), &mut ridley)
+            && matches!(previous.phase, RidleyPhase::InFlight(_))
+            && run.ridley.phase == RidleyPhase::Retreating
+        {
+            run.ridley = *previous;
+            *population.actors.ridley_mut().unwrap() = *previous;
+        }
+        let frame = &population.station;'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]
@@ -3111,8 +3131,9 @@ name = "shaft-overlay-picture-hold-tripled"
 rule = "boss-ceres-ridley/OverlayPicture"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/played/station.rs"
-before = "let inputs = turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)?;"
-after = "let tripled = actors::shaft::overlay::OverlayProgram::new(actors::shaft::look::FigureId(1), types::program::Frames::of::<3>()); let inputs = TurnInputs { overlay_program: &tripled, ..turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)? };"
+before = '''        let inputs = self.turn_inputs(running, drawn)?;'''
+after = '''        let tripled = actors::shaft::overlay::OverlayProgram::new(actors::shaft::look::FigureId(1), types::program::Frames::of::<3>());
+        let inputs = TurnInputs { overlay_program: &tripled, ..self.turn_inputs(running, drawn)? };'''
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]

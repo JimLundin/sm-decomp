@@ -5,17 +5,18 @@ use actors::bosses::ridley::phase::RidleyPassage;
 use actors::bosses::ridley::{RidleyPlacing, RidleyRun};
 use actors::clock::Participation;
 use actors::door::CeresDoor;
-use actors::population::TurnInputs;
 use actors::population::contact::SamusTarget;
 use actors::population::roster::{
     ActorsFrame, FlybyRequests, FrameStart, SamusPresence, ShownColours, StationActors,
-    StationProgress, WarningGlowUpdate,
+    StationProgress,
 };
 use actors::population::stage::Stage;
+use actors::population::{HeadInputs, HeadReport, PopulationRefusal, PopulationTurn, TurnInputs};
 use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
 use actors::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population_turn};
+use data::assets::art::Tile;
 use effects::quake::QuakeDuration;
 use play::{
     ContactGeometry, FrameStartBlocking, OwnerCandidate, PlayerPresence, PopulationEncounter,
@@ -222,9 +223,21 @@ impl OwnerInputs {
     }
 }
 
-struct ContactDraw {
-    contact: Option<SamusTarget>,
-    drawn: u16,
+struct StationRun {
+    population: PopulationFrame,
+    ridley: Option<RidleyRun>,
+    warning: Option<warning::Output>,
+}
+
+impl From<PopulationRefusal> for Fault {
+    fn from(reason: PopulationRefusal) -> Self {
+        Self::Actor(match reason {
+            PopulationRefusal::Station => ActorFault::STATION_STATE,
+            PopulationRefusal::Attack => ActorFault::RIDLEY_ATTACKS,
+            PopulationRefusal::Retreat => ActorFault::RIDLEY_GIVES_UP,
+            PopulationRefusal::Warning => ActorFault::WARNING_STATE,
+        })
+    }
 }
 
 struct EnemyVisit {
@@ -473,80 +486,48 @@ impl super::State {
 }
 
 impl Population<'_> {
-    fn run_warning(
-        &self,
-        state: actors::warning::state::WarningState,
-        mode: actors::warning::WarningTurnMode,
-    ) -> Result<warning::Output, Fault> {
-        let room = self.state;
-        let loaded = self
-            .content
-            .warning
-            .as_ref()
-            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
-        warning::run(
-            state,
-            loaded,
-            warning::Turn {
-                sets: room.passage.room.owner_sets(self.content)?,
-                clock: self.clock,
-                mode,
-            },
-            room,
-        )
-    }
-
-    fn ridley_turn(
-        &self,
-        passage: RidleyPassage,
-        contact: Option<SamusTarget>,
-        random: shared_random::RandomSequence,
-    ) -> Result<Option<RidleyRun>, Fault> {
-        self.state
-            .station
-            .actors
-            .ridley_for_turn()
-            .map(|&ridley| {
-                ridley::run(
-                    ridley,
-                    actors::bosses::ridley::RidleyFrame {
-                        random: random.number.word(),
-                        samus: contact,
-                        fight: actors::bosses::ridley::flight::Fight {
-                            samus_energy: self.state.health.energy.whole.get(),
-                            hits_taken: 0,
-                        },
-                        passage,
-                        finished: actors::population::inputs::GameFrames(
-                            self.clock.finished_frames,
-                        ),
-                        picture:
-                            actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
-                    },
-                    self.content,
-                    self.rules,
-                )
-            })
-            .transpose()
-    }
-
     fn population_turn(
         &self,
         start: ScopedFrameStart,
-        inputs: TurnInputs<'_>,
-    ) -> Result<PopulationFrame, Fault> {
-        let station = &self.state.station;
-        take_population_turn(&station.actors, &station.supplementary, start, inputs)
-            .ok_or(Fault::Actor(ActorFault::STATION_STATE))
+        running: Running,
+        drawn: u16,
+    ) -> Result<StationRun, Fault> {
+        let scheduled = self.state.station.actors.schedule();
+        let supplementary = &self.state.station.supplementary;
+        let inputs = self.turn_inputs(running, drawn)?;
+        let mode = scheduled.warning_mode(running.warning_mode(self.timing));
+        warning::with_visit(self.content.warning.as_ref(), self.state, mode, |warning| {
+            self.translate(take_population_turn(
+                scheduled,
+                supplementary,
+                start,
+                &TurnInputs { warning, ..inputs },
+            )?)
+        })
     }
 
-    fn turn_warning(&self, running: Running) -> Result<Option<warning::Output>, Fault> {
-        self.state
-            .station
-            .actors
-            .warning_for_turn()
-            .map(|state| self.run_warning(state, running.warning_mode(self.timing)))
-            .transpose()
+    fn translate(&self, turn: PopulationTurn<'_, Tile>) -> Result<StationRun, Fault> {
+        let population = turn.frame;
+        match turn.head {
+            Some(HeadReport::Ridley(run)) => Ok(StationRun {
+                population,
+                ridley: Some(*run),
+                warning: None,
+            }),
+            Some(HeadReport::Warning { state, effects }) => {
+                let sets = self.state.passage.room.owner_sets(self.content)?;
+                Ok(StationRun {
+                    population,
+                    ridley: None,
+                    warning: Some(warning::publish(state, *effects, sets)?),
+                })
+            }
+            None => Ok(StationRun {
+                population,
+                ridley: None,
+                warning: None,
+            }),
+        }
     }
 
     fn frame_start(&self, position: Position, presence: SamusPresence, random: u16) -> FrameStart {
@@ -575,15 +556,17 @@ impl Population<'_> {
         let room = self.state;
         let station = &room.station;
         let passage = running.passage();
-        let start = self.frame_start(position, passage.samus, owners.random.number.word());
-        let ridley = self.ridley_turn(passage.ridley, running.contact, owners.random)?;
-        let warning = self.turn_warning(running)?;
-        let draw = ContactDraw {
-            contact: running.contact,
-            drawn: owners.random.number.next_draw().word(),
+        let opening = self.frame_start(position, passage.samus, owners.random.number.word());
+        let drawn = owners.random.number.next_draw().word();
+        let start = ScopedFrameStart {
+            start: opening,
+            scope,
         };
-        let inputs = turn_inputs(&self, ridley.as_ref(), warning.as_ref(), draw)?;
-        let population = self.population_turn(ScopedFrameStart { start, scope }, inputs)?;
+        let StationRun {
+            population,
+            ridley,
+            warning,
+        } = self.population_turn(start, running, drawn)?;
         let frame = &population.station;
         owners.resume_random(shared_random::RandomNumber(frame.random));
         let quake = followed_quake(room, frame);
@@ -617,45 +600,37 @@ impl Population<'_> {
     }
 }
 
-fn turn_inputs<'r>(
-    population: &'r Population<'_>,
-    ridley: Option<&'r RidleyRun>,
-    warning: Option<&warning::Output>,
-    ContactDraw { contact, drawn }: ContactDraw,
-) -> Result<TurnInputs<'r>, Fault> {
-    let room = population.state;
-    let content = population.content;
-    Ok(TurnInputs {
-        ridley,
-        ridley_content: &content.ridley,
-        door_program: &content.door_program,
-        vent_content: &content.vent_content,
-        overlay_program: &content.overlay_program,
-        owners: content.ceres_colours.owners,
-        warning: warning.map(warning_turn),
-        lights: room.shaft_lights(population.clock, content)?,
-        camera: room.vent_camera(),
-        contact,
-        view: room
-            .station
-            .escape_shaft
-            .as_ref()
-            .map(|shaft| shaft.rotation.view),
-        drawn,
-        rules: population.rules.ceres,
-    })
-}
-
-fn warning_turn(output: &warning::Output) -> actors::population::WarningTurn {
-    actors::population::WarningTurn {
-        state: output.state,
-        defeat: output.activation.map(|activation| activation.defeat),
-        glow: if output.colours.is_empty() {
-            WarningGlowUpdate::Keep
-        } else {
-            WarningGlowUpdate::Publish
-        },
-        sound: output.stroke,
+impl Population<'_> {
+    fn turn_inputs(&self, running: Running, drawn: u16) -> Result<TurnInputs<'_, Tile>, Fault> {
+        let room = self.state;
+        let content = self.content;
+        Ok(TurnInputs {
+            head: HeadInputs {
+                fight: actors::bosses::ridley::flight::Fight {
+                    samus_energy: room.health.energy.whole.get(),
+                    hits_taken: 0,
+                },
+                passage: running.passage().ridley,
+                finished: actors::population::inputs::GameFrames(self.clock.finished_frames),
+                picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
+            },
+            ridley_content: &content.ridley,
+            door_program: &content.door_program,
+            vent_content: &content.vent_content,
+            overlay_program: &content.overlay_program,
+            owners: content.ceres_colours.owners,
+            warning: None,
+            lights: room.shaft_lights(self.clock, content)?,
+            camera: room.vent_camera(),
+            contact: running.contact,
+            view: room
+                .station
+                .escape_shaft
+                .as_ref()
+                .map(|shaft| shaft.rotation.view),
+            drawn,
+            rules: self.rules.ceres,
+        })
     }
 }
 

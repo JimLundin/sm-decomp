@@ -1,53 +1,9 @@
-use super::{Content, Fault, Rules, station};
+use super::{Content, Fault, station};
 use crate::production::played::station::ActorFault;
 use actors::ColourRun;
-use actors::bosses::ridley::phase::RidleyPhase;
-use actors::bosses::ridley::{CeresRidley, RidleyRun, RidleySetup};
+use actors::bosses::ridley::RidleyRun;
 use actors::population::roster::FlybyRequests;
 use render::Palettes;
-
-pub(super) fn run(
-    ridley: CeresRidley,
-    frame: actors::bosses::ridley::RidleyFrame,
-    content: &Content,
-    rules: &Rules,
-) -> Result<RidleyRun, Fault> {
-    runs_in(&ridley.phase)?;
-    let run = ridley.run(
-        frame,
-        RidleySetup {
-            content: &content.ridley,
-            rules: rules.ceres,
-            door_program: &content.door_program,
-        },
-    );
-    if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
-        Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP))
-    } else {
-        Ok(run)
-    }
-}
-
-const fn runs_in(phase: &RidleyPhase) -> Result<(), Fault> {
-    match phase {
-        RidleyPhase::Attacking(_) => Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
-        RidleyPhase::FakeRetreat => Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP)),
-        RidleyPhase::Getaway(
-            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
-        ) => Err(Fault::Actor(ActorFault::WARNING_STATE)),
-        RidleyPhase::Getaway(_)
-        | RidleyPhase::Awake
-        | RidleyPhase::BodyFading { .. }
-        | RidleyPhase::EyeFading { .. }
-        | RidleyPhase::Holding
-        | RidleyPhase::Retreating
-        | RidleyPhase::CoastingAbove(_)
-        | RidleyPhase::InFlight(_)
-        | RidleyPhase::ReadyToRoar { .. }
-        | RidleyPhase::Roaring { .. }
-        | RidleyPhase::Waiting { .. } => Ok(()),
-    }
-}
 
 pub(super) fn show(
     run: &ColourRun<render::ColourBand>,

@@ -35,11 +35,11 @@ use actors::population::inputs::GameFrames;
 use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use actors::population::roster::{
     ActorTurn, FrameStart, HeadActor, PlacedWalls, RoomActor, RosterRefused, SamusPresence,
-    ShownColours, StationActor, StationActors, StationProgress, WarningGlowUpdate,
+    ShownColours, StationActor, StationActors, StationProgress,
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, Stage};
-use actors::population::{TurnInputs, WarningTurn};
+use actors::population::{HeadInputs, HeadReport, PopulationRefusal, TurnInputs, WarningVisit};
 use actors::shaft::lights::LightsInputs;
 use actors::shaft::overlay::{
     BurstPoint, BurstWait, OverlayFigure, OverlayProgram, RumbleParticle, RumbleTurns,
@@ -55,7 +55,7 @@ use actors::vent::{FirstPuffWait, MountedVent, Vent, VentContent, VentMount, Ven
 use actors::warning::picture::{
     PositionedGlyph, WarningColourPair, WarningContent, WarningForeground,
 };
-use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
+use actors::warning::state::{HeadingHold, WarningPhase, WarningState, WarningTypingProgress};
 use actors::warning::text::{WarningEnglishCell, WarningEnglishProgram, WarningTerminalRest};
 use actors::warning::{WarningInputs, WarningStroke, WarningTurnMode, step_warning};
 use actors::{
@@ -173,25 +173,23 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: Rules) -> Ri
 fn isolated_room_turn(
     actors: &StationActors,
     start: FrameStart,
-    inputs: TurnInputs,
+    inputs: TurnInputs<'_, u8>,
 ) -> Option<PopulationFrame> {
     take_population_turn(
-        actors,
+        actors.schedule(),
         &SupplementaryActors::empty(),
         ScopedFrameStart::room(start),
-        inputs,
+        &inputs,
     )
+    .ok()
+    .map(|turn| turn.frame)
 }
 
 fn advance(actors: &mut StationActors, start: FrameStart) -> PopulationFrame {
-    let content = content();
-    let rules = Rules::default();
-    let ridley = actors
-        .ridley_for_turn()
-        .map(|ridley| ridley_run(ridley, &content, rules));
-    let fixture = ShaftTurnContent::with_ridley(content);
+    let fixture = ShaftTurnContent::reference();
+    let words = fixture.words();
     let inputs = TurnInputs {
-        ridley: ridley.as_ref(),
+        warning: Some(visit(&words, &held_warning())),
         ..fixture.inputs(actors, start.progress.stage)
     };
     let frame = isolated_room_turn(actors, start, inputs).unwrap();
@@ -754,12 +752,13 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
     let content = ShaftTurnContent::reference();
     let run = |start, scope| {
         take_population_turn(
-            &placed.actors,
+            placed.actors.schedule(),
             &placed.supplementary,
             ScopedFrameStart { start, scope },
-            content.inputs(&placed.actors, Stage::Calm),
+            &content.inputs(&placed.actors, Stage::Calm),
         )
         .unwrap()
+        .frame
     };
 
     let room = run(ordinary, PopulationScope::Room);
@@ -833,23 +832,100 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
     ]))
     .unwrap();
     let content = ShaftTurnContent::reference();
-    let calm = content.inputs(&actors, Stage::Calm);
+    let words = content.words();
+    let inputs = TurnInputs {
+        warning: Some(visit(
+            &words,
+            &WarningInputs {
+                mode: WarningTurnMode::Playing,
+                ..held_warning()
+            },
+        )),
+        ..content.inputs(&actors, Stage::Calm)
+    };
+    let first = check_warning_boundary(&actors, &inputs, HeadingHold::FULL);
+    assert_eq!(turns(&first), ascending(3));
     let next = WarningState {
-        phase: actors::warning::state::WarningPhase::Escape,
+        phase: WarningPhase::Heading(HeadingHold::FULL),
         ..WarningState::ready()
     };
-    let inputs = TurnInputs {
-        warning: Some(WarningTurn {
-            state: next,
-            defeat: None,
-            glow: WarningGlowUpdate::Publish,
-            sound: None,
-        }),
-        ..calm
+    check_warning_roster(&first, &returned, next);
+    let _ = check_warning_boundary(&first.actors, &inputs, HeadingHold::FULL.spend().unwrap());
+}
+
+fn check_warning_boundary(
+    actors: &StationActors,
+    inputs: &TurnInputs<'_, u8>,
+    left: HeadingHold,
+) -> PopulationFrame {
+    let supplementary = SupplementaryActors::empty();
+    let start = ScopedFrameStart::room(in_the_room());
+    let play = |roster: &StationActors| {
+        take_population_turn(roster.schedule(), &supplementary, start, inputs).unwrap()
     };
-    let frame = isolated_room_turn(&actors, start(), inputs).unwrap();
-    assert_eq!(turns(&frame), ascending(3));
-    check_warning_roster(&frame, &returned, next);
+    let live = play(actors);
+    assert_eq!(
+        play(&restore(actors)),
+        live,
+        "live and restored head reports"
+    );
+    let state = live
+        .frame
+        .actors
+        .warning()
+        .expect("the warning took the slot");
+    assert_eq!(state.phase, WarningPhase::Heading(left), "one heading turn");
+    let effects = match live.head {
+        Some(HeadReport::Warning {
+            state: after,
+            effects,
+        }) if state == after => Some(effects),
+        _ => None,
+    }
+    .expect("the replacement reported its own turn");
+    check_heading_effects(&effects, left);
+    live.frame
+}
+
+fn check_heading_effects(effects: &actors::warning::WarningEffects<'_, u8>, left: HeadingHold) {
+    let first = left == HeadingHold::FULL;
+    assert_eq!(
+        effects.music.is_some(),
+        first,
+        "music only on the first turn"
+    );
+    assert_eq!(
+        effects.picture.colours.len(),
+        if first { 4 } else { 0 },
+        "first palette copies"
+    );
+}
+
+#[test]
+fn only_a_warning_requires_warning_content() {
+    let fixture = ShaftTurnContent::reference();
+    let mut live = coasting_roster(1);
+    return_flyby(&mut live);
+    let before = restore(&live);
+    let inputs = fixture.inputs(&live, Stage::Calm);
+    let denied = take_population_turn(
+        live.schedule(),
+        &SupplementaryActors::empty(),
+        ScopedFrameStart::room(start()),
+        &inputs,
+    );
+    assert_eq!(denied, Err(PopulationRefusal::Warning));
+    assert_eq!(live, before);
+}
+
+fn visit<'a>(words: &'a WarningContent<'a, u8>, waiting: &WarningInputs) -> WarningVisit<'a, u8> {
+    WarningVisit {
+        content: words,
+        mode: waiting.mode,
+        fade_steps: waiting.fade_steps,
+        language: waiting.language,
+        foreground: waiting.foreground,
+    }
 }
 
 fn check_warning_roster(frame: &PopulationFrame, returned: &CeresRidley, next: WarningState) {
@@ -1022,6 +1098,8 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
 }
 
 struct ShaftTurnContent {
+    english: WarningEnglishProgram,
+    glow: render::colour_effects::ColourEffect<render::ColourBand>,
     beacon: render::colour_effects::ColourEffect<render::ColourBand>,
     ridley: RidleyContent,
     vents: VentContent,
@@ -1032,12 +1110,14 @@ struct ShaftTurnContent {
 
 impl ShaftTurnContent {
     fn reference() -> Self {
-        Self::with_ridley(content())
-    }
-
-    fn with_ridley(ridley: RidleyContent) -> Self {
         Self {
-            ridley,
+            ridley: content(),
+            english: english_cell(),
+            glow: actors::warning::picture::heading_glow(
+                ActorOwner(7),
+                &std::array::repeat(std::array::repeat(Colour::BLACK)),
+            )
+            .unwrap(),
             beacon: render::colour_effects::ColourEffect::samples(
                 render::ColourBand::within_set(ActorOwner(7), 9, 6).unwrap(),
                 std::iter::repeat_n(Vec::from([Colour::BLACK; 6]), 8),
@@ -1051,20 +1131,33 @@ impl ShaftTurnContent {
         }
     }
 
-    fn inputs(&self, actors: &StationActors, stage: Stage) -> TurnInputs<'_> {
+    fn words(&self) -> WarningContent<'_, u8> {
+        WarningContent {
+            schedule: &[&[]],
+            heading: &[],
+            subtitle: None,
+            english: &self.english,
+            glow: &self.glow,
+        }
+    }
+
+    fn inputs(&self, actors: &StationActors, stage: Stage) -> TurnInputs<'_, u8> {
         TurnInputs {
-            ridley: None,
+            head: HeadInputs {
+                fight: Fight {
+                    samus_energy: 99,
+                    hits_taken: 0,
+                },
+                passage: RidleyPassage::Clear,
+                finished: GameFrames(1),
+                picture: FightPictureInputs::LEFT_UNHURT,
+            },
             ridley_content: &self.ridley,
             door_program: &self.doors,
             vent_content: &self.vents,
             overlay_program: &self.overlay,
             owners: colour_sets().owners,
-            warning: actors.warning_for_turn().map(|state| WarningTurn {
-                state,
-                defeat: None,
-                glow: WarningGlowUpdate::Keep,
-                sound: None,
-            }),
+            warning: None,
             lights: if actors.has_lights() {
                 Some(LightsInputs {
                     beacon: &self.beacon,
@@ -1086,7 +1179,7 @@ impl ShaftTurnContent {
         }
     }
 
-    fn escape_inputs(&self, actors: &StationActors) -> TurnInputs<'_> {
+    fn escape_inputs(&self, actors: &StationActors) -> TurnInputs<'_, u8> {
         self.inputs(actors, Stage::Escape)
     }
 }
@@ -1465,14 +1558,15 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
     let shaft = EffectOffer::usual(CueId::ShaftExplosion);
     let door = EffectOffer::usual(CueId::Door);
     let shutter = EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening);
-    let run = |population, supplementary, start| {
+    let run = |population: &StationActors, supplementary, start| {
         take_population_turn(
-            population,
+            population.schedule(),
             supplementary,
             ScopedFrameStart::room(start),
-            content.escape_inputs(population),
+            &content.escape_inputs(population),
         )
         .unwrap()
+        .frame
     };
     let room = run(&actors, &placed.supplementary, ordinary);
     assert_eq!(room.sound_offers.turns, [shaft, door, shutter]);
@@ -1565,13 +1659,7 @@ fn check_frame_offers(case: &RidleyOfferCase, with_baby: CeresRidley, run: &Ridl
         ..
     } = case;
     let cry = EffectOffer::usual(CueId::CeresBabyCry);
-    let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
-    let fixture = ShaftTurnContent::reference();
-    let inputs = TurnInputs {
-        ridley: Some(run),
-        ..fixture.inputs(&actors, Stage::Escape)
-    };
-    let frame = isolated_room_turn(&actors, start(), inputs).unwrap();
+    let frame = checked_ridley_turn(with_baby, run);
     let turn_cry = if opportunity == RoomLayerOrder::Before {
         Some(cry)
     } else {
@@ -1589,6 +1677,25 @@ fn check_frame_offers(case: &RidleyOfferCase, with_baby: CeresRidley, run: &Ridl
         None
     };
     assert_eq!(frame.sound_offers.picture.as_slice(), picture.as_slice());
+}
+
+fn checked_ridley_turn(with_baby: CeresRidley, run: &RidleyRun) -> PopulationFrame {
+    let actors = StationActors::new(roster(Some(head(&HeadActor::Ridley(with_baby))), 0)).unwrap();
+    let fixture = ShaftTurnContent::reference();
+    let inputs = fixture.inputs(&actors, Stage::Escape);
+    let taken = take_population_turn(
+        actors.schedule(),
+        &SupplementaryActors::empty(),
+        ScopedFrameStart::room(start()),
+        &inputs,
+    )
+    .unwrap();
+    assert_eq!(
+        taken.head,
+        Some(HeadReport::Ridley(Box::new(run.clone()))),
+        "the visited Ridley supplies the report"
+    );
+    taken.frame
 }
 
 #[test]
@@ -1660,23 +1767,30 @@ fn warning_roster(warning: WarningState) -> StationActors {
     .unwrap()
 }
 
-fn check_stroke_turn(actors: &StationActors, next: WarningState, stroke: Option<EffectOffer>) {
+fn check_stroke_turn(
+    actors: &StationActors,
+    next: WarningState,
+    mode: &WarningInputs,
+    stroke: Option<EffectOffer>,
+) -> StationActors {
     let content = ShaftTurnContent::reference();
+    let words = content.words();
     let turns = TurnInputs {
-        warning: Some(WarningTurn {
-            state: next,
-            defeat: None,
-            glow: WarningGlowUpdate::Keep,
-            sound: stroke,
-        }),
+        warning: Some(visit(&words, mode)),
         ..content.escape_inputs(actors)
     };
     let frame = isolated_room_turn(actors, start(), turns).unwrap();
-    assert_eq!(frame.actors.warning(), Some(next));
+    assert_eq!(
+        frame.actors.warning(),
+        Some(next),
+        "the visited warning advances"
+    );
     assert_eq!(
         frame.sound_offers.turns,
-        [EffectOffer::usual(CueId::WarningStroke)]
+        stroke.as_slice(),
+        "the warning offers once"
     );
+    frame.actors
 }
 
 fn held_warning() -> WarningInputs {
@@ -1703,23 +1817,14 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         ..WarningState::ready()
     };
     let actors = warning_roster(warning);
-    let english = english_cell();
-    let words = WarningContent::<u8> {
-        schedule: &[],
-        heading: &[],
-        subtitle: None,
-        english: &english,
-        glow: &actors::warning::picture::heading_glow(
-            ActorOwner(7),
-            &std::array::repeat(std::array::repeat(Colour::BLACK)),
-        )
-        .unwrap(),
-    };
+    let fixture = ShaftTurnContent::reference();
+    let words = fixture.words();
     let waiting = held_warning();
     let mut next = warning;
     let held = step_warning(&mut next, waiting, &words);
     assert_eq!(held.stroke, None);
     assert_eq!(next, warning);
+    let after_hold = check_stroke_turn(&actors, next, &waiting, held.stroke);
 
     let playing = WarningInputs {
         mode: WarningTurnMode::Playing,
@@ -1727,10 +1832,12 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
     };
     let typed = step_warning(&mut next, playing, &words);
     assert_eq!(typed.picture.text().count(), 1);
-    check_stroke_turn(&actors, next, typed.stroke);
+    assert_eq!(typed.stroke, Some(EffectOffer::usual(CueId::WarningStroke)));
+    let after_cell = check_stroke_turn(&after_hold, next, &playing, typed.stroke);
     let holding = step_warning(&mut next, playing, &words);
     assert_eq!(holding.stroke, None);
     assert_eq!(holding.picture.text().count(), 0);
+    let _ = check_stroke_turn(&after_cell, next, &playing, holding.stroke);
 }
 
 #[test]
@@ -1800,4 +1907,41 @@ fn restored_body_finishes_with_the_last_colours_music_and_tangibility_on_the_sam
             wait: RemainingTurns::FULL,
         })
     );
+}
+
+#[test]
+fn ridley_and_the_following_door_read_the_same_opening_random_word() {
+    let boss = CeresRidley {
+        phase: RidleyPhase::ReadyToRoar {
+            wait: RemainingTurns::FULL,
+        },
+        ..ridley()
+    };
+    let actors =
+        StationActors::new(Vec::from([head(&HeadActor::Ridley(boss)), ordinary_door()])).unwrap();
+    let fixture = ShaftTurnContent::reference();
+    let rules = fixture.rules;
+    for (random, curl, shake) in [
+        (0, boss.curl.get(), rules.strong),
+        (u16::MAX, 23, rules.small),
+    ] {
+        let opening = FrameStart {
+            random,
+            progress: StationProgress {
+                stage: Stage::Escape,
+                ..CALM
+            },
+            ..in_the_room()
+        };
+        let frame = isolated_room_turn(&actors, opening, fixture.escape_inputs(&actors)).unwrap();
+        assert_eq!(frame.actors.ridley().unwrap().curl.get(), curl);
+        assert_eq!(frame.station.random, random);
+        assert_eq!(
+            frame
+                .station
+                .shake
+                .map(|request| (request.by, request.start.shake)),
+            Some((slot(1), shake))
+        );
+    }
 }

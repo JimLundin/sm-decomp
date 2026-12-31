@@ -1,4 +1,3 @@
-use super::run;
 use crate::production::played::station::ActorFault;
 use crate::production::played::tests::{content, rules};
 use crate::production::played::{Content, Fault};
@@ -7,6 +6,7 @@ use actors::bosses::ridley::phase::{Attack, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::waking::RemainingTurns;
 use actors::bosses::ridley::waking::{Fades, RidleyContent};
 use actors::population::contact::SamusTarget;
+use actors::population::run_ridley;
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
 use render::Palettes;
@@ -86,7 +86,7 @@ fn ran_by(
         loader: crate::production::played::tests::ridley_versions(),
         ..base
     };
-    let run = run(
+    let run = run_ridley(
         ridley(phase),
         actors::bosses::ridley::RidleyFrame {
             random: 1,
@@ -99,8 +99,11 @@ fn ran_by(
             finished: actors::population::inputs::GameFrames(0),
             picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
         },
-        &content,
-        &rules(),
+        actors::bosses::ridley::RidleySetup {
+            content: &content.ridley,
+            rules: rules().ceres,
+            door_program: &content.door_program,
+        },
     )?;
     observe_shown(&run, &content, palette)
 }

@@ -3,11 +3,10 @@ use actors::population::ActorContent;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
-use actors::bosses::ridley::flight::Fight;
+use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::tail::flight::{FlightTail, SwishRuns};
 use actors::bosses::ridley::waking::RidleyContent;
-use actors::bosses::ridley::{CeresRidley, RidleySetup};
 use actors::door::{CeresDoor, DoorKind, DoorProgram};
 use actors::population::TurnInputs;
 use actors::population::roster::{FrameStart, SamusPresence, StationProgress};
@@ -26,7 +25,7 @@ use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{self, RidleyPhaseName, ShowRow};
 use crate::{
     Checks, HeadActor, PhaseRow, RoomActor, Rules, Stage, StationActor, StationActors,
-    door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
+    door_variant, door_vectors, phase, point, swing_pace, vent_fixture, wait,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -217,35 +216,29 @@ impl StationEffectVector {
     ) -> StationEffectObservation {
         let start = self.start();
         let rules = Rules::default();
-        let setup = RidleySetup {
-            content,
-            rules,
+        let inputs = TurnInputs::<u8> {
+            head: super::population::HEAD,
+            ridley_content: content,
             door_program: doors,
+            vent_content: &vent_fixture::vent_content(),
+            overlay_program: &OverlayProgram::new(FigureId(0), Frames::ONE),
+            owners: PALETTE_OWNERS,
+            warning: None,
+            lights: None,
+            camera: start.samus,
+            contact: None,
+            view: None,
+            drawn: 0,
+            rules,
         };
-        let boss_turn = actors
-            .ridley_for_turn()
-            .map(|ridley| ridley.run(frame(0, start.random, None, UNHURT), setup));
         let turn = take_population_turn(
-            actors,
+            actors.schedule(),
             &SupplementaryActors::empty(),
             ScopedFrameStart::room(start),
-            TurnInputs {
-                ridley: boss_turn.as_ref(),
-                ridley_content: content,
-                door_program: doors,
-                vent_content: &vent_fixture::vent_content(),
-                overlay_program: &OverlayProgram::new(FigureId(0), Frames::ONE),
-                owners: PALETTE_OWNERS,
-                warning: None,
-                lights: None,
-                camera: start.samus,
-                contact: None,
-                view: None,
-                drawn: 0,
-                rules,
-            },
+            &inputs,
         )
-        .unwrap();
+        .unwrap()
+        .frame;
         let offers = turn_offers(&turn);
         StationEffectObservation { turn, offers }
     }
@@ -263,11 +256,6 @@ impl StationEffectVector {
         }
     }
 }
-
-const UNHURT: Fight = Fight {
-    samus_energy: 99,
-    hits_taken: 0,
-};
 
 fn turn_offers(turn: &PopulationFrame) -> Vec<EffectOffer> {
     turn.sound_offers

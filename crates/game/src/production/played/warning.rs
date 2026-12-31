@@ -1,15 +1,15 @@
-use super::{Fault, frame};
+use super::Fault;
 use crate::production::played::station::ActorFault;
 use actors::bosses::ridley::outcome::AreaBoss;
 use actors::passage_fade::FadeSteps;
-use actors::population::inputs::GameFrames;
+use actors::population::WarningVisit;
 use actors::warning::picture::{
     PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningColourWrite, WarningContent,
     WarningForeground, WarningPalette, WarningSheet, WarningTextWrite, heading_glow,
 };
 use actors::warning::schedule::warning_schedule;
 use actors::warning::state::WarningState;
-use actors::warning::{EscapeActivation, WarningInputs, WarningTurnMode, step_warning};
+use actors::warning::{EscapeActivation, WarningTurnMode};
 use data::assets::actors::warning_owner;
 use data::assets::art::{BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
@@ -150,24 +150,25 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct Turn<'a> {
-    pub(super) sets: &'a OwnerSets,
-    pub(super) clock: frame::State,
-    pub(super) mode: WarningTurnMode,
+pub(super) fn with_visit<T>(
+    content: Option<&Content>,
+    room: &super::State,
+    mode: Option<WarningTurnMode>,
+    run: impl FnOnce(Option<WarningVisit<'_, Tile>>) -> Result<T, Fault>,
+) -> Result<T, Fault> {
+    let Some(visit_mode) = mode else {
+        return run(None);
+    };
+    let loaded = content.ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
+    loaded.with_model(|model| run(Some(visit(loaded, model, visit_mode, room)?)))
 }
 
-pub(super) fn run(
-    state: WarningState,
+fn visit<'a>(
     content: &Content,
-    turn: Turn<'_>,
+    model: &'a WarningContent<'a, Tile>,
+    mode: WarningTurnMode,
     room: &super::State,
-) -> Result<Output, Fault> {
-    let Turn {
-        clock: frame,
-        mode,
-        sets,
-    } = turn;
+) -> Result<WarningVisit<'a, Tile>, Fault> {
     let doors = &room.passage.doors;
     let fault = Fault::Actor(ActorFault::WARNING_STATE);
     let render::Palette(current) = &room.palette.current;
@@ -182,27 +183,16 @@ pub(super) fn run(
         palette_zero: colours(0).ok_or(fault)?,
         palette_one: colours(render::ROW_COLOURS).ok_or(fault)?,
     };
-    let inputs = WarningInputs {
+    Ok(WarningVisit {
+        content: model,
         mode,
-        finished: GameFrames(frame.finished_frames),
         fade_steps: FadeSteps::taken(passage_fade(doors).map_err(|_| fault)?),
         language: content.language,
         foreground,
-    };
-    content.with_model(|model| stepped(state, inputs, model, sets))
+    })
 }
 
-fn stepped(
-    mut state: WarningState,
-    inputs: WarningInputs,
-    model: &WarningContent<'_, Tile>,
-    sets: &OwnerSets,
-) -> Result<Output, Fault> {
-    let effects = step_warning(&mut state, inputs, model);
-    publish(state, effects, sets)
-}
-
-fn publish(
+pub(super) fn publish(
     state: WarningState,
     effects: actors::warning::WarningEffects<'_, Tile>,
     sets: &OwnerSets,

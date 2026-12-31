@@ -17,6 +17,16 @@ use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
 
+pub(crate) const HEAD: actors::population::HeadInputs = actors::population::HeadInputs {
+    fight: actors::bosses::ridley::flight::Fight {
+        samus_energy: 99,
+        hits_taken: 0,
+    },
+    passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
+    picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
+    finished: actors::population::inputs::GameFrames(0),
+};
+
 pub(crate) const PALETTE_OWNERS: PaletteOwners = PaletteOwners {
     doors: ActorOwner(0),
     his_door: ActorOwner(1),

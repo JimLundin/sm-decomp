@@ -1,4 +1,4 @@
-use super::{Output, show_glow, stepped};
+use super::{Output, publish, show_glow};
 use actors::passage_fade::FadeSteps;
 use actors::population::inputs::GameFrames;
 use actors::warning::picture::{
@@ -41,7 +41,9 @@ fn turn(state: WarningState, sets: &OwnerSets) -> Output {
         english: &english,
         glow: &glow,
     };
-    stepped(state, inputs(), &model, sets).unwrap()
+    let mut next = state;
+    let effects = actors::warning::step_warning(&mut next, inputs(), &model);
+    publish(next, effects, sets).unwrap()
 }
 
 fn inputs() -> WarningInputs {
