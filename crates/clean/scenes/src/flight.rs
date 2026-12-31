@@ -3,6 +3,7 @@ mod entry;
 mod frame;
 mod sprites;
 mod stages;
+pub use stages::PictureRequest;
 pub mod state;
 
 pub use crate::CINEMATIC_SPRITE_WINDOW;

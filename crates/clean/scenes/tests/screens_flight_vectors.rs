@@ -5,11 +5,13 @@ mod light_vectors;
 use core::fmt;
 use core::num::Wrapping;
 
+use effects::palette::Request;
 use enum_map::EnumMap;
 use light_vectors::{RulesRow, ScreenRow};
 use render::Colour;
 use render::SpriteSet;
 use render::budget::{self, Draw, Pieces, Placement, Placing, SlotIndex};
+use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
@@ -23,8 +25,8 @@ use scenes::flight::state::{
     SpritePlacement, SpriteWrap, StarRush, TypedLetter, VortexLook, VortexSprite,
 };
 use scenes::flight::{
-    Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
-    RandomDraws, Rules, State, hands_on,
+    Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PictureRequest,
+    PlaneOverflow, RandomDraws, Rules, State, hands_on,
 };
 use serde::Deserialize;
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
@@ -170,6 +172,8 @@ struct ReadyRow {
 #[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
+    engine_accent: ColourEffectRef,
+    navigation_light: ColourEffectRef,
     angle: PlaneAngle,
     plane: [i16; 2],
     sprites: TurnSpritesRow,
@@ -206,6 +210,8 @@ struct StepRow {
 #[derive(PartialEq, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OutputRow {
+    #[serde(default)]
+    picture_requests: Vec<PictureRow>,
     transform: Option<[i16; 4]>,
     scroll: Option<[i16; 2]>,
     typed: Option<Vec<TypedRow>>,
@@ -331,6 +337,58 @@ enum Parked {
 struct BudgetRow {
     placing: Placing,
     count: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum PictureRow {
+    Command(PictureCommand),
+    Start {
+        #[serde(rename = "StartColourEffect")]
+        effect: ColourEffectRef,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(try_from = "String")]
+enum PictureCommand {
+    InstallFlightArt,
+    StopColourEffects,
+}
+
+impl TryFrom<String> for PictureCommand {
+    type Error = String;
+
+    fn try_from(label: String) -> Result<Self, Self::Error> {
+        match label.as_str() {
+            "InstallFlightArt" => Ok(Self::InstallFlightArt),
+            "StopColourEffects" => Ok(Self::StopColourEffects),
+            _ => Err(label),
+        }
+    }
+}
+
+impl PictureRow {
+    fn expected(self) -> PictureRequest {
+        match self {
+            Self::Command(PictureCommand::InstallFlightArt) => PictureRequest::InstallFlightArt,
+            Self::Command(PictureCommand::StopColourEffects) => {
+                PictureRequest::ColourEffect(Request::StopAll)
+            }
+            Self::Start { effect } => PictureRequest::ColourEffect(Request::Start(effect)),
+        }
+    }
+}
+
+fn check_picture_requests(vector: &Vector, report: &FlightReport) {
+    let expected: Vec<_> = vector
+        .output
+        .iter()
+        .flat_map(|output| &output.picture_requests)
+        .copied()
+        .map(PictureRow::expected)
+        .collect();
+    assert_eq!(report.picture_requests, expected, "{}", vector.id);
 }
 
 fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
@@ -497,9 +555,13 @@ fn placement(&PlacementRow { x, y, drift, wrap }: &PlacementRow) -> SpritePlacem
     }
 }
 
+const UNUSED_LIGHT: ColourEffectRef = ColourEffectRef(0);
+
 fn turn(row: Option<&TurnRow>) -> SceneTurn {
     let Some(entry) = row else {
         return SceneTurn {
+            engine_accent: UNUSED_LIGHT,
+            navigation_light: UNUSED_LIGHT,
             angle: PlaneAngle::SQUARE,
             plane: Pair { x: 0, y: 0 },
             sprites: EnumMap::default(),
@@ -508,6 +570,8 @@ fn turn(row: Option<&TurnRow>) -> SceneTurn {
     };
     let sprites = &entry.sprites;
     SceneTurn {
+        engine_accent: entry.engine_accent,
+        navigation_light: entry.navigation_light,
         angle: entry.angle,
         plane: whole(entry.plane),
         sprites: EnumMap::from_fn(|kind| {
@@ -754,6 +818,7 @@ fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
     } else {
         Some(format!("state: expected {expected:?}, got {actual:?}"))
     };
+    check_picture_requests(vector, &report);
     let music_difference = music_difference(vector.output.as_ref(), &report.music);
     let output_differences = vector
         .output
@@ -1187,6 +1252,8 @@ fn display_scene() -> Scene {
             ..setup
         },
         turn: SceneTurn {
+            engine_accent: UNUSED_LIGHT,
+            navigation_light: UNUSED_LIGHT,
             angle: PlaneAngle(0x20),
             sprites: EnumMap::from_array([Some(station), None, None, None]),
             ..turn
@@ -1347,4 +1414,21 @@ fn station_keeps_the_imported_origin() {
     let station = reference.step(&mut state, &ready).unwrap();
     check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.plane.scroll, whole([0, 0]));
+}
+
+#[test]
+fn malformed_picture_requests_are_rejected() {
+    for request in [
+        r#""StopAll""#,
+        r#""StartColourEffect""#,
+        "{ StartColourEffect = -1 }",
+        "{ StartColourEffect = 65536 }",
+        r#"{ StartColourEffect = "4" }"#,
+        "{ StartColourEffect = 4, extra = 1 }",
+        "{ StopColourEffects = {} }",
+        "{ InstallFlightArt = 1 }",
+    ] {
+        let row = format!("picture_requests = [{request}]");
+        assert!(toml::from_str::<OutputRow>(&row).is_err(), "{row}");
+    }
 }

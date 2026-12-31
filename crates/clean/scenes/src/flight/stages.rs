@@ -1,5 +1,6 @@
 use crate::music::AFTER_ITS_SET;
 use core::num::Wrapping;
+use effects::palette::Request;
 use types::program::Program;
 use types::program::clip::Clip;
 
@@ -18,7 +19,14 @@ use crate::fade_rhythm::Rules;
 use crate::flight::sprites::vortex_turn;
 use types::program::clip;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureRequest {
+    InstallFlightArt,
+    ColourEffect(Request),
+}
+
 pub(crate) struct StageEvents {
+    pub picture_requests: Vec<PictureRequest>,
     pub typed: Option<TypedLetter>,
     pub music: Vec<MusicRequest>,
     pub music_sample: Option<MusicReply>,
@@ -26,6 +34,7 @@ pub(crate) struct StageEvents {
 
 impl StageEvents {
     const NONE: Self = Self {
+        picture_requests: Vec::new(),
         typed: None,
         music: Vec::new(),
         music_sample: None,
@@ -34,6 +43,7 @@ impl StageEvents {
     const fn typing(typed: Option<TypedLetter>) -> Self {
         Self {
             typed,
+            picture_requests: Vec::new(),
             music: Vec::new(),
             music_sample: None,
         }
@@ -98,10 +108,7 @@ impl State {
             }
             FlightStage::Starting => self.make_ready(&scene.setup),
             FlightStage::WaitingForMusic => self.appear(music),
-            FlightStage::RushingIn => {
-                self.rush_in(scene);
-                StageEvents::NONE
-            }
+            FlightStage::RushingIn => self.rush_in(scene),
             FlightStage::FadingOut => {
                 self.fade_out(rules);
                 StageEvents::NONE
@@ -123,9 +130,12 @@ impl State {
         self.flash = Colour::BLACK;
         self.brightness = ScreenLight::BLACK;
         StageEvents {
-            typed: None,
+            picture_requests: vec![
+                PictureRequest::InstallFlightArt,
+                PictureRequest::ColourEffect(Request::StopAll),
+            ],
             music: FLIGHT_READY_MUSIC.to_vec(),
-            music_sample: None,
+            ..StageEvents::NONE
         }
     }
 
@@ -140,19 +150,20 @@ impl State {
         }
     }
 
-    fn rush_in(&mut self, scene: &Scene) {
+    fn rush_in(&mut self, scene: &Scene) -> StageEvents {
         let pose = self.pose;
         if pose.zoom.get() >= TURN_ZOOM {
             self.pose = PlanePose {
                 zoom: pose.zoom.shifted(RUSH_ZOOM_STEP),
                 ..pose
             };
+            StageEvents::NONE
         } else {
-            self.turn_away(scene);
+            self.turn_away(scene)
         }
     }
 
-    fn turn_away(&mut self, scene: &Scene) {
+    fn turn_away(&mut self, scene: &Scene) -> StageEvents {
         let turn = &scene.turn;
         let scroll = self.pose.scroll;
         let pose = PlanePose::at(turn.angle, self.pose.zoom, turn.plane);
@@ -173,6 +184,13 @@ impl State {
                 cursor: vortex_turn(clip::START, &scene.vortex),
             }),
         };
+        StageEvents {
+            picture_requests: vec![
+                PictureRequest::ColourEffect(Request::Start(turn.engine_accent)),
+                PictureRequest::ColourEffect(Request::Start(turn.navigation_light)),
+            ],
+            ..StageEvents::NONE
+        }
     }
 
     fn fly_away(&mut self, scene: &Scene, rules: Rules) -> Option<TypedLetter> {

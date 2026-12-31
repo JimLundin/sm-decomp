@@ -8,7 +8,7 @@ use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, FlightPicture, drawn};
-use crate::flight::stages::StageEvents;
+use crate::flight::stages::{PictureRequest, StageEvents};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
@@ -61,6 +61,7 @@ pub struct FlightReport {
     pub random_draws: RandomDraws,
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
+    pub picture_requests: Vec<PictureRequest>,
     pub music: Vec<MusicRequest>,
     pub music_sample: Option<MusicReply>,
     pub completion: Completion,
@@ -96,6 +97,7 @@ impl Flight {
         let random_draws = random_draws(state.stage);
         let StageEvents {
             typed,
+            picture_requests,
             music: requests,
             music_sample,
         } = self.advance(&mut state, music);
@@ -114,6 +116,7 @@ impl Flight {
             random_draws,
             typed,
             brightness: state.brightness,
+            picture_requests,
             music: requests,
             music_sample,
             completion: if state.stage == FlightStage::Done {

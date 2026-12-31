@@ -140,6 +140,8 @@ pub struct SpritePlacement {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneTurn {
+    pub engine_accent: render::colour_effects::ColourEffectRef,
+    pub navigation_light: render::colour_effects::ColourEffectRef,
     pub angle: PlaneAngle,
     pub plane: WholePlace,
     pub sprites: EnumMap<Drifter, Option<SpritePlacement>>,
