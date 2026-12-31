@@ -78,6 +78,14 @@ pub(crate) fn room_picture(
         back,
         picture,
     } = seeded_picture(seed, room, stage)?;
+    if stage.has_ridley_fled()
+        && matches!(
+            room.id,
+            world::rooms::FALLING_TILE_ROOM | world::rooms::CERES_RIDLEY_ROOM
+        )
+    {
+        admit_escape_objects(seed, &mut video.video, room.id)?;
+    }
     let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
     let shown = &mut video.video;
     shown.memory.show_colours(colours.map(CgramWord));
@@ -88,6 +96,36 @@ pub(crate) fn room_picture(
         y: live_y,
     });
     video.show_picture(picture);
+    Ok(())
+}
+
+fn admit_escape_objects(
+    seed: &oracle_record::FrameRecord,
+    video: &mut game::state::video::Video,
+    room: rooms::loader::RoomId,
+) -> Result<(), Outcome> {
+    use game::state::video::ObjectSelect;
+
+    // An escape seed begins after the ordinary room graphics setup. Preserve
+    // the object selection through the subsequent passage into the shaft.
+    if room == world::rooms::FALLING_TILE_ROOM {
+        const OBJECT_PAGE: std::ops::Range<usize> = 0x6000..0x8000;
+        let words = seed
+            .vram
+            .get(OBJECT_PAGE)
+            .ok_or_else(|| data_failure(Some(seed.index), "escape seed object art"))?;
+        video
+            .memory
+            .vram
+            .as_mut_slice()
+            .get_mut(OBJECT_PAGE)
+            .ok_or_else(|| data_failure(Some(seed.index), "escape seed object destination"))?
+            .copy_from_slice(words);
+    }
+    let objects = ObjectSelect(seed.ppu.obsel);
+    video.batch.registers.objects = objects;
+    video.committed.objects = objects;
+    video.published.objects = objects;
     Ok(())
 }
 

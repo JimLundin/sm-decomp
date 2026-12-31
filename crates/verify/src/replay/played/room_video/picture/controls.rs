@@ -543,3 +543,79 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     assert_ne!(shown(&unchanged), shown(&actual));
     Ok(())
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn seeded_and_continuous_shaft_show_the_native_object_layer() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    for (row, start, shaft) in [
+        ("any-ceres-arrival", 0, 4757),
+        ("chain-any-0006-E0B5", 1270, 2910),
+        (HALL, 0, 279),
+    ] {
+        check_shaft_object_route(&fixture, row, start, shaft)?;
+    }
+    Ok(())
+}
+
+fn check_shaft_object_route(
+    fixture: &RoomFixture,
+    row: &str,
+    start: u64,
+    shaft: u64,
+) -> Result<(), Outcome> {
+    let (mut run, mut rows, previous) = fixture.start(row, start)?;
+    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
+    for cut in start.strict_add(1)..=shaft.strict_add(2) {
+        let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
+        if cut >= shaft {
+            let _ = turn.advance_checked(&mut run)?;
+            assert_eq!(turn.place.row, "chain-any-0011-DF45");
+            check_shaft_objects(&turn, &run.view()?.video.video)?;
+        } else {
+            let _ = turn.fields(&mut run)?;
+        }
+        cursor.finish(turn.current);
+    }
+    Ok(())
+}
+
+fn check_shaft_objects(turn: &Turn, video: &Video) -> Result<(), Outcome> {
+    use crate::replay::sprites::oam_bytes;
+    let record = &turn.current;
+    let native = crate::ppu::registers(&record.ppu);
+    let native_picture = SpritePicture::published(&record.oam, &native)?;
+    let published_picture =
+        SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?;
+    let palette = video.memory.cgram.map(|word| word.0);
+    let expected = object_ink(&native_picture, &record.vram, &record.cgram)?;
+    let actual = object_ink(&published_picture, video.memory.vram.as_slice(), &palette)?;
+    assert!(!expected.is_empty());
+    let first = expected
+        .keys()
+        .chain(actual.keys())
+        .filter(|point| expected.get(*point) != actual.get(*point))
+        .min();
+    if let Some([x, y]) = first {
+        return Err(Outcome::Difference {
+            cut: turn.cut,
+            field: format!("room-video.shaft-object-ink ({x}, {y})"),
+        });
+    }
+    Ok(())
+}
+
+fn object_ink(
+    picture: &SpritePicture,
+    art: &[u16],
+    colours: &[u16],
+) -> Result<std::collections::BTreeMap<[u8; 2], (render::Colour, u8)>, Outcome> {
+    picture
+        .ink(art)?
+        .into_iter()
+        .map(|ink| {
+            let colour = super::palette_colour(colours, ink.slot)?;
+            Ok(([ink.x, ink.y], (colour, ink.priority)))
+        })
+        .collect()
+}
