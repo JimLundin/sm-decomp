@@ -5761,12 +5761,16 @@ struct ControlsFixture {
 
 impl ControlsFixture {
     fn new(initial: &PhysicalButtons) -> Self {
+        Self::with_sample(initial.sample())
+    }
+
+    fn with_sample(sample: ControllerSample) -> Self {
         let mut state = player::State::appears(
             Pair { x: ZERO, y: ZERO },
             Facing::Right,
             types::WholeEnergy::new(99).unwrap(),
         );
-        state.drawn_controls.draw(initial.sample());
+        state.drawn_controls.draw(sample);
         Self {
             state,
             bindings: default_controls(),
@@ -5862,83 +5866,114 @@ fn cannon_controls_refuse_the_first_unsupported_movement_binding() {
     );
 }
 
-#[test]
-fn played_control_selection() {
-    let initial = PhysicalButtons {
-        held: vec![ControllerButton::Left],
-        fresh: vec![ControllerButton::Right],
+fn selected_control_fixture() -> ControlsFixture {
+    let initial = ControllerSample {
+        held: types::set_of([ControllerButton::Left]),
+        pressed: types::set_of([ControllerButton::Right]),
     };
-    let mut fixture = ControlsFixture::new(&initial);
-    fixture.bindings[Control::Jump] = Binding::Button(ControllerButton::A);
-    let sample = ControllerSample {
-        held: types::set_of([ControllerButton::A]),
-        pressed: types::set_of([ControllerButton::B]),
-    };
+    let mut fixture = ControlsFixture::with_sample(initial);
+    fixture.bind(Control::Jump, Binding::Button(ControllerButton::A));
+    fixture
+}
+
+fn elevator_control_report(state: &player::State) -> player::PlayerReport {
     let elevator = file()
         .vector
         .into_iter()
         .find(|vector| vector.id == "C-elevator")
         .unwrap();
     let moved = receipt(&elevator);
-    let mut report = fixture.state.held();
-    report.samus = moved.state;
-    let travelled = TravelledDistances {
-        travels: moved.outcome.travelled,
+    player::PlayerReport {
+        samus: moved.state,
+        outcome: Some(moved.outcome),
+        ..state.held()
+    }
+}
+
+impl ControlsFixture {
+    fn bind(&mut self, control: Control, binding: Binding) {
+        self.bindings[control] = binding;
+    }
+
+    fn check_control_draw(
+        &mut self,
+        report: &player::PlayerReport,
+        sample: ControllerSample,
+        invalid: &ControlBindings,
+    ) {
+        let before = self.state;
+        let selected = before.movement;
+        assert_ne!(selected, report.samus);
+        assert_eq!(
+            self.state.played_controls(
+                selected,
+                report,
+                player::ControlDraw {
+                    sample,
+                    bindings: invalid
+                },
+            ),
+            Err(Control::Run)
+        );
+        assert_eq!(self.state, before);
+
+        self.state
+            .played_controls(
+                selected,
+                report,
+                player::ControlDraw {
+                    sample,
+                    bindings: &self.bindings,
+                },
+            )
+            .unwrap();
+        assert_eq!(self.state.movement, selected);
+        assert_eq!(self.state.drawn_controls.sample, sample);
+        assert_eq!(self.state.last_draw_jump, JumpButton::Held);
+        let travelled = TravelledDistances {
+            travels: report.outcome.as_ref().unwrap().travelled,
+        };
+        assert_eq!(self.state.travelled, travelled);
+    }
+
+    fn check_held_controls(&mut self, selected: Samus, invalid: &ControlBindings) {
+        let after_draw = self.state;
+        let held = after_draw.held();
+        self.state
+            .played_controls(
+                selected,
+                &held,
+                player::ControlDraw {
+                    sample: ControllerSample::default(),
+                    bindings: invalid,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            self.state,
+            player::State {
+                movement: selected,
+                ..after_draw
+            }
+        );
+    }
+}
+
+#[test]
+fn played_control_selection() {
+    let mut fixture = selected_control_fixture();
+    let report = elevator_control_report(&fixture.state);
+    let sample = ControllerSample {
+        held: types::set_of([ControllerButton::A]),
+        pressed: types::set_of([ControllerButton::B]),
     };
-    report.outcome = Some(moved.outcome);
-    let selected = fixture.state.movement;
-    assert_ne!(selected, report.samus);
-
-    let mut invalid = fixture.bindings;
-    invalid[Control::Run] = Binding::Unrecognized(types::save_files::OpaqueValue::Word(0));
-    let before = fixture.state;
-    assert_eq!(
-        fixture.state.played_controls(
-            selected,
-            &report,
-            player::ControlDraw {
-                sample,
-                bindings: &invalid
-            },
-        ),
-        Err(Control::Run)
-    );
-    assert_eq!(fixture.state, before);
-
-    fixture
-        .state
-        .played_controls(
-            selected,
-            &report,
-            player::ControlDraw {
-                sample,
-                bindings: &fixture.bindings,
-            },
-        )
-        .unwrap();
-    assert_eq!(fixture.state.movement, selected);
-    assert_eq!(fixture.state.drawn_controls.sample, sample);
-    assert_eq!(fixture.state.last_draw_jump, JumpButton::Held);
-    assert_eq!(fixture.state.travelled, travelled);
-
-    let after_draw = fixture.state;
-    let held = after_draw.held();
-    fixture
-        .state
-        .played_controls(
-            report.samus,
-            &held,
-            player::ControlDraw {
-                sample: ControllerSample::default(),
-                bindings: &invalid,
-            },
-        )
-        .unwrap();
-    assert_eq!(
-        fixture.state,
-        player::State {
-            movement: report.samus,
-            ..after_draw
+    let invalid = ControlBindings::from_fn(|control| {
+        if control == Control::Run {
+            Binding::Unrecognized(types::save_files::OpaqueValue::Word(0))
+        } else {
+            fixture.bindings[control]
         }
-    );
+    });
+    fixture.check_control_draw(&report, sample, &invalid);
+    fixture.check_held_controls(report.samus, &invalid);
 }

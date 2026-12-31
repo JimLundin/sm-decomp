@@ -1304,12 +1304,41 @@ fn observe_population(
     quiet_population()
 }
 
+fn weapon_schedule_sound(bank: &sound::EffectBank) -> RoomSound {
+    RoomSound::new(sound::EffectSender::new(bank, sound::OfferCurrent::ENABLED))
+}
+
+fn scheduled_weapon_population<
+    F: FnOnce(
+        PopulationOffer,
+        &RunningWeapons,
+        &mut PopulationSample,
+    ) -> Result<PopulationReceipt<CarriedPopulation, NoDeferredDraws>, Infallible>,
+>(
+    admission: Admission,
+    receive: F,
+) -> ScheduledTurn<F> {
+    scheduled(admission, receive)
+}
+
 impl WeaponBefore {
     fn entering(&self, pending: FiringDirection) -> RunningWeapons {
         RunningWeapons {
             shots: self.state.state(),
             pending_aim: Some(pending),
         }
+    }
+
+    fn update(
+        &self,
+        input: UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<(), projectiles::ContactRefusal<UnexpectedContact>> {
+        let beam = self.content.power();
+        let [responses] = &self.world;
+        let mut world = WeaponWorld(responses.clone());
+        let _report = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world).update(shots)?;
+        Ok(())
     }
 }
 
@@ -1332,12 +1361,9 @@ impl WeaponSchedule {
     fn check_cut(&self, setup: &WeaponBefore, entering: &RunningWeapons) {
         let (visits, transcript) = channel();
         let cut = RunningCut {
-            population: scheduled(
-                self.population,
-                |_: PopulationOffer, weapons: &RunningWeapons, sample: &mut PopulationSample| {
-                    Ok::<_, Infallible>(observe_population(&visits, weapons, sample))
-                },
-            ),
+            population: scheduled_weapon_population(self.population, |_, weapons, sample| {
+                Ok::<_, Infallible>(observe_population(&visits, weapons, sample))
+            }),
             player: scheduled_player(Admission::Admitted, |_, _| {
                 visits.send(ScheduleVisit::Movement).unwrap();
                 Ok::<_, Infallible>(self.later_publication.heading())
@@ -1346,34 +1372,33 @@ impl WeaponSchedule {
             contact_geometry: ContactGeometry::Available,
         };
         let bank = shaft_bank();
-        let mut sound = RoomSound::new(sound::EffectSender::new(
-            &bank,
-            sound::OfferCurrent::ENABLED,
-        ));
-        let staged = match self.mode.offer(self.stopped) {
-            Some(offer) => entering
-                .visit(WeaponVisit {
-                    offer,
-                    input: setup.input.input(),
-                    receive: |input, shots: &mut projectiles::State| {
-                        visits.send(ScheduleVisit::Weapons).unwrap();
-                        let beam = setup.content.power();
-                        let [responses] = &setup.world;
-                        let mut world = WeaponWorld(responses.clone());
-                        let _report = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world)
-                            .update(shots)?;
-                        Ok::<_, projectiles::ContactRefusal<UnexpectedContact>>(())
-                    },
-                })
-                .map_err(RunningWeaponRefusal::Weapons),
-            None => Ok(entering.clone()),
-        };
-        let candidates = cut
-            .run_with_weapons(staged, PopulationSample::Held, &mut sound)
-            .unwrap();
+        let mut sound = weapon_schedule_sound(&bank);
+        let visit = WeaponVisit::new(
+            entering,
+            self.mode.offer(self.stopped),
+            || setup.input.input(),
+            |input, shots| {
+                visits.send(ScheduleVisit::Weapons).unwrap();
+                setup.update(input, shots)
+            },
+        );
+        let result: Result<_, RunningWeaponRefusal<_, _, _>> =
+            cut.run_with_weapons(visit, PopulationSample::Held, &mut sound);
+        self.check_trace(&transcript.try_iter().collect::<Vec<_>>());
+        self.check_publication(result.unwrap());
+    }
+
+    fn check_publication(
+        &self,
+        candidates: play::RunningWeaponCandidates<
+            PopulationSample,
+            CarriedPopulation,
+            NoDeferredDraws,
+            Option<FiringDirection>,
+        >,
+    ) {
         let mut weapons = candidates.weapons;
         self.check_observation(&weapons, candidates.running.inputs);
-        self.check_trace(&transcript.try_iter().collect::<Vec<_>>());
         weapons.publish_aim(candidates.running.player.flatten());
         let expected = self.later_pending.heading();
         assert_eq!(weapons.pending_aim, expected, "{}", self.id);
@@ -1420,6 +1445,8 @@ fn weapon_schedule_vectors() {
 impl WeaponReceiverRefusal {
     fn check(&self, setup: &WeaponBefore) {
         let id = &self.id;
+        let ScheduleBoundary::WeaponRefusal = self.returned;
+        let Absent::Absent = self.candidate;
         assert_eq!(self.entries, ["PrePopulationWeapons"]);
         assert_eq!(self.source, VectorSource::Constructed);
         let entering = setup.entering(self.pending);
@@ -1448,12 +1475,9 @@ impl WeaponReceiverRefusal {
         visits: &Sender<ScheduleVisit>,
     ) {
         let cut = RunningCut {
-            population: scheduled(
-                self.population,
-                |_: PopulationOffer, weapons: &RunningWeapons, sample: &mut PopulationSample| {
-                    Ok::<_, Infallible>(observe_population(visits, weapons, sample))
-                },
-            ),
+            population: scheduled_weapon_population(self.population, |_, weapons, sample| {
+                Ok::<_, Infallible>(observe_population(visits, weapons, sample))
+            }),
             player: scheduled_player(self.movement, |_, _| {
                 visits.send(ScheduleVisit::Movement).unwrap();
                 Ok::<_, Infallible>(ScheduleVisit::Movement)
@@ -1462,37 +1486,30 @@ impl WeaponReceiverRefusal {
             contact_geometry: ContactGeometry::Available,
         };
         let bank = shaft_bank();
-        let mut sound = RoomSound::new(sound::EffectSender::new(
-            &bank,
-            sound::OfferCurrent::ENABLED,
-        ));
-        let staged = entering.visit(WeaponVisit {
-            offer: WeaponOffer {
-                mode: self.mode,
-                clock: self.clock,
-            },
-            input: setup.input.input(),
-            receive: |input: UpdateInput, _: &mut projectiles::State| {
+        let mut sound = weapon_schedule_sound(&bank);
+        let offer = WeaponOffer {
+            mode: self.mode,
+            clock: self.clock,
+        };
+        let visit = WeaponVisit::new(
+            entering,
+            Some(offer),
+            || setup.input.input(),
+            |input, _| {
                 visits.send(ScheduleVisit::Weapons).unwrap();
-                assert_eq!(input.mode, self.mode);
-                assert_eq!(input.clock, self.clock);
-                assert_eq!(input.cannon.pending_aim, Some(self.pending));
-                Err(self.weapon_reply)
+                self.refuse(&input)
             },
-        });
-        let result = cut.run_with_weapons(
-            staged.map_err(RunningWeaponRefusal::Weapons),
-            PopulationSample::Held,
-            &mut sound,
         );
-        let ScheduleBoundary::WeaponRefusal = self.returned;
-        let Absent::Absent = self.candidate;
-        assert_eq!(
-            result,
-            Err(RunningWeaponRefusal::Weapons(self.weapon_reply)),
-            "{}",
-            self.id
-        );
+        let result = cut.run_with_weapons(visit, PopulationSample::Held, &mut sound);
+        let expected = Err(RunningWeaponRefusal::Weapons(self.weapon_reply));
+        assert_eq!(result, expected, "{}", self.id);
+    }
+
+    fn refuse(&self, input: &UpdateInput) -> Result<(), ReceiverReply> {
+        assert_eq!(input.mode, self.mode);
+        assert_eq!(input.clock, self.clock);
+        assert_eq!(input.cannon.pending_aim, Some(self.pending));
+        Err(self.weapon_reply)
     }
 }
 
