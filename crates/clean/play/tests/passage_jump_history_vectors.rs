@@ -213,22 +213,20 @@ impl ControlsVisit {
         match (&self.phase, self.work_start, self.reported_draw) {
             (ControlsPhase::Brightening, Some(work), None) => {
                 // Game owns picture publication. Brightening uses the work grant with either draw report.
-                [RoomDraw::Held, RoomDraw::Drawn]
-                    .map(|draw| JumpRoute { work, draw })
-                    .into()
+                Some(Vec::from(
+                    [RoomDraw::Held, RoomDraw::Drawn].map(|draw| JumpRoute { work, draw }),
+                ))
             }
             (ControlsPhase::Quieting | ControlsPhase::Darkening, None, Some(draw)) => {
                 // The classifier reads only the draw report in these phases.
-                Vec::from([JumpRoute {
+                Some(Vec::from([JumpRoute {
                     work: WorkStart::Continues,
                     draw,
-                }])
+                }]))
             }
-            _ => panic!(
-                "{}: brightening requires only work_start, quieting and darkening require only reported_draw",
-                self.id
-            ),
+            _ => None,
         }
+        .expect(&self.id)
     }
 
     fn entering(&self) -> player::State {
