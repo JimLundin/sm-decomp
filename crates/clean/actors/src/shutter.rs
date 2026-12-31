@@ -53,13 +53,16 @@ impl Shutter {
         }
     }
 
-    const fn turn(&mut self, presence: SamusPresence) -> Option<EffectOffer> {
+    fn turn(self, presence: SamusPresence, deferred: &mut Vec<EffectOffer>) -> Self {
         match (presence, self.state) {
             (SamusPresence::InTheRoom, ShutterState::Closed) => {
-                self.state = ShutterState::Open;
-                Some(DOOR_CLICK)
+                deferred.push(DOOR_CLICK);
+                Self {
+                    state: ShutterState::Open,
+                    ..self
+                }
             }
-            (SamusPresence::InTheRoom, ShutterState::Open) | (SamusPresence::InPassage, _) => None,
+            (SamusPresence::InTheRoom, ShutterState::Open) | (SamusPresence::InPassage, _) => self,
         }
     }
 }
@@ -97,10 +100,7 @@ impl ShutterSlots {
 
     pub(crate) fn turn(&mut self, presence: SamusPresence, deferred: &mut Vec<EffectOffer>) {
         let mut slots = self.slots();
-        slots.take_turns(|_, mut shutter| {
-            deferred.extend(shutter.turn(presence));
-            Turned::alone(Some(shutter))
-        });
+        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
         *self = Self::from(&slots);
     }
 
