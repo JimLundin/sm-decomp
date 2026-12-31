@@ -1,8 +1,8 @@
 # sm-decomp
 
 A Rust engine for Super Metroid. The first milestone covers power-on through Ceres.
+See the [plan for hardware independence](docs/behaviours/cleanroom/hardware-independence.plan.md).
 Listing needs no ROM. For replay, put the unheadered Japan/USA ROM at rom/sm.smc and fetch once.
-
 ```sh
 uv run --locked --project tools run list camera
 uv run --locked --project tools replay-data fetch

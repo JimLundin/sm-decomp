@@ -120,8 +120,9 @@ its types admit gives an answer. Checking is placed by what is checked:
 
 ## Load-bearing versus incidental
 
-Some details of the game are behaviour, and some are only how its hardware held the behaviour.
-The spec states the first kind; the second is yours to replace.
+Build a hardware-independent model. Ask what a player or another part of the game can
+distinguish, and on which frame. Keep that effect exact even when no device draws the
+picture or plays the sound. The spec names the effect and its owner.
 
 - **Load-bearing, kept exactly and stated:** a timer that wraps around, a borrow or carry
   between a value's whole and sub-unit parts (pixels and subpixels), and the order in which a
@@ -135,6 +136,13 @@ The spec states the first kind; the second is yours to replace.
   colour memory, a sprite table, a queue with numbered places, a stage counter for a routine
   spread over frames. Model the room's actors, a door's colours, the pieces a frame shows and
   the music the game asks for, with the order or limit the spec states as a rule.
+
+For example, a picture can be ready before it becomes visible. If the two can differ at a
+frame boundary and a later step needs both, keep both in the owner's state. Restoring that
+state must give the same next picture even if the caller skipped drawing the previous one.
+Likewise, muting playback leaves the sound queue and the replies other models read intact.
+Use the timing the spec supplies. A faster display or a slower audio device cannot advance
+the model.
 
 ## Names and docs
 

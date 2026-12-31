@@ -5,8 +5,10 @@ supersedes an earlier one where they conflict. Decision numbers remain stable fo
 
 ## 1. The goal, and what is exact
 
-Model each named behaviour of Super Metroid so the player can reproduce it exactly, adjust it,
-add it or remove it. The original game running in the emulator is the reference.
+Build a hardware-independent engine. By default it must reproduce each named behaviour of
+Super Metroid exactly, including quirks caused by the original hardware. The original game
+running in the emulator is the reference. The player can explicitly adjust, add or remove
+behaviours.
 
 - **1** Compare at frame cuts. Decision 45 defines acceptance.
 - **2** Establish a domain's model shape before extending its features.
@@ -79,12 +81,24 @@ add it or remove it. The original game running in the emulator is the reference.
 - **49** Establish data relationships on admission and retain them in the types of state,
     reports and test cases. Preserve independent observations.
     [Construction and ownership](DESIGN.md#construction-and-ownership)
+- **50** Give each observable hardware effect one owner in game terms. The simulation must
+    run without SNES data layouts, an emulator or any particular host device. Given the same
+    state, content, rules, inputs and timing, it must produce the same next state and timed
+    events with or without graphics, audio and save output.
 
 ## 2. Layers
 
 A clean model decides what happens, to whom and when, including draw order. Game supplies
 content, carries state and wires requests. Exact encoding lays out the bytes. The verifier
 selects and compares observations from those same production paths.
+
+The model owns what becomes visible or audible and when. If a later step reads a prepared
+picture, a sound reply or a resource limit, the model carries the fact that step needs.
+Importers and save codecs translate between external formats and the engine's own types.
+Renderers, mixers and exact encoders consume the model's decisions. No model reads back
+encoded output or relies on device speed to decide its next step.
+The [draft migration plan](hardware-independence.plan.md) describes how to reach this boundary
+while preserving the evidence in §6.
 
 Production admits one world and a selection of its systems. The selected frame
 takes borrowed inputs and commits its resulting world after the selected steps
