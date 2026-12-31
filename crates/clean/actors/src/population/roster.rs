@@ -9,10 +9,10 @@ use crate::bosses::ridley::getaway::progress::Push;
 use crate::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use crate::colour::ColourRun;
 use crate::door::{CeresDoor, DoorProgram, Run};
+use crate::population::head::PopulationRefusal;
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
-use crate::population::{ActorTurns, PopulationRefusal};
 use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
 use crate::shaft::rotation::ShaftRotation;
 use crate::slots::{self, Occupied, Placement, Slot, Slots, TurnOrder, Turned};
@@ -788,24 +788,40 @@ impl StationActors {
 
 pub struct ScheduledActors(StationActors);
 
+pub(super) enum ActorVisit<'a> {
+    Head {
+        actor: &'a mut HeadActor,
+        random: u16,
+    },
+    Room {
+        actor: &'a mut RoomActor,
+        hit: Option<FrameHit>,
+    },
+}
+
+impl StationActor {
+    fn visit(&mut self, random: u16, hit: Option<FrameHit>) -> ActorVisit<'_> {
+        match self {
+            Self::Head(actor) => ActorVisit::Head { actor, random },
+            Self::Room(actor) => ActorVisit::Room { actor, hit },
+        }
+    }
+}
+
 impl ScheduledActors {
     #[must_use]
     pub fn warning_mode(&self, mode: WarningTurnMode) -> Option<WarningTurnMode> {
         self.0.warning().map(|_| mode)
     }
 
-    pub(super) fn run<T>(
+    pub(super) fn run(
         self,
         start: &FrameStart,
-        turns: &mut ActorTurns<'_, T>,
+        doors: DoorRules<'_>,
+        mut visit: impl FnMut(Slot, ActorVisit<'_>) -> Result<ActorTurn, PopulationRefusal>,
     ) -> Result<StationTurn, PopulationRefusal> {
-        let door_rules = DoorRules {
-            rules: turns.inputs.rules,
-            program: turns.inputs.door_program,
-        };
-        self.take_turns(start, door_rules, |at, actor, random, hit| match actor {
-            StationActor::Head(head) => turns.head(at, head, random),
-            StationActor::Room(room) => turns.room(at, room, hit).ok_or(PopulationRefusal::Station),
+        self.take_turns(start, doors, |at, actor, random, hit| {
+            visit(at, actor.visit(random, hit))
         })
     }
 

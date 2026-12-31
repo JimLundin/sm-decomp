@@ -23,9 +23,9 @@ use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::SamusTarget;
 use crate::population::roster::{
-    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    PlacedWalls, RoomActor, SamusPresence, ScheduledActors, ShownColours, StationActors,
-    StationTurn,
+    ActorAction, ActorTurn, ActorVisit, ActorsFrame, DoorRules, FlybyRequests, FrameHit,
+    FrameStart, HeadActor, PlacedWalls, RoomActor, SamusPresence, ScheduledActors, ShownColours,
+    StationActors, StationTurn,
 };
 use crate::population::rules::Rules;
 use crate::population::supplementary::{SupplementaryActors, SupplementaryTurn};
@@ -106,7 +106,7 @@ pub fn take_population_turn<'a, T>(
     let StationTurn {
         actors: updated_actors,
         frame: station,
-    } = actors.run(&start, &mut turns)?;
+    } = turns.run(actors, &start)?;
     let overlay = station.overlay();
     let station_frame = PopulationFrame {
         actors: updated_actors,
@@ -167,6 +167,23 @@ struct ActorTurns<'a, T> {
 }
 
 impl<T> ActorTurns<'_, T> {
+    fn run(
+        &mut self,
+        actors: ScheduledActors,
+        start: &FrameStart,
+    ) -> Result<StationTurn, PopulationRefusal> {
+        let doors = DoorRules {
+            rules: self.inputs.rules,
+            program: self.inputs.door_program,
+        };
+        actors.run(start, doors, |at, visit| match visit {
+            ActorVisit::Head { actor, random } => self.head(at, actor, random),
+            ActorVisit::Room { actor, hit } => {
+                self.room(at, actor, hit).ok_or(PopulationRefusal::Station)
+            }
+        })
+    }
+
     fn room(&self, at: Slot, actor: &mut RoomActor, hit: Option<FrameHit>) -> Option<ActorTurn> {
         let inputs = self.inputs;
         let contact = match (self.presence, hit) {
