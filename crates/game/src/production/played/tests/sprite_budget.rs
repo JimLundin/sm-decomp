@@ -136,3 +136,14 @@ pub(in crate::production::played) fn with_station_start() -> crate::production::
         ..content
     }
 }
+
+pub(in crate::production::played) fn publish_arrival(journey: &mut Production) {
+    let frame = Frame {
+        inputs: &inputs(types::Buttons::default()),
+        passing: &passing(),
+        hud: hud_frame(),
+    };
+    let _ = journey
+        .advance(SceneFrame::Played(frame.into()).into())
+        .unwrap();
+}

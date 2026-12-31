@@ -334,7 +334,17 @@ fn the_arrival_handoff_starts_the_selected_room_sprite_budget() {
         budget::Cursor::start(sprites)
     );
     let saved = journey.save().unwrap();
-    assert_eq!(journey.restore_from(&saved).unwrap(), journey);
+    let mut restored = journey.restore_from(&saved).unwrap();
+    assert_eq!(restored, journey);
+    for live in [&mut journey, &mut restored] {
+        played::tests::sprite_budget::publish_arrival(live);
+        let video = live.video().unwrap();
+        assert_eq!(video.batch.sprites.rules, sprites);
+        assert_eq!(video.memory.oam, video.batch.oam);
+        assert_eq!(video.memory.oam.low.get(32).unwrap().x, 1);
+        assert_eq!(video.memory.oam.high.get(8), Some(&0x55));
+    }
+    assert_eq!(restored, journey);
 }
 
 #[test]
