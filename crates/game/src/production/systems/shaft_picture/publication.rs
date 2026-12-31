@@ -1,7 +1,7 @@
 use super::{Content, Fault, NmiBatch, ShaftPictureSink};
 use crate::production::blackout::{self, Platform};
 use crate::production::played::{PictureSinks, RoomDisplay};
-use crate::state::video::{Oam, SamusTileHalves, SamusTileUploads, StandingStrips, Video};
+use crate::state::video::{Oam, SAMUS_TILE_HALVES, SamusTileUploads, StandingStrips, Video};
 use data::assets::art::TileSheet;
 use data::assets::samus::{TileStrip, TileUpload};
 use render::budget::{Cursor, Rules};
@@ -19,7 +19,7 @@ pub(crate) struct Deferred {
     shown: Option<Oam>,
     prepared: Option<Prepared>,
     standing: StandingStrips,
-    art: SamusTileHalves<TileUpload>,
+    art: [Option<TileUpload>; SAMUS_TILE_HALVES],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

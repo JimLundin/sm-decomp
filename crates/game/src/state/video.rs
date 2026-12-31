@@ -11,6 +11,7 @@ pub const VRAM_WORDS: usize = 0x8000;
 pub const CGRAM_COLOURS: usize = 256;
 pub const OAM_SPRITES: usize = 128;
 pub const OAM_HIGH_BYTES: usize = OAM_SPRITES / 4;
+pub(crate) const SAMUS_TILE_HALVES: usize = 2;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CgramWord(pub u16);
@@ -425,8 +426,6 @@ pub struct SamusTileUploads {
     pub top: Option<TilesId>,
     pub bottom: Option<TilesId>,
 }
-
-pub(crate) type SamusTileHalves<T> = [Option<T>; 2];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TilemapPart {
