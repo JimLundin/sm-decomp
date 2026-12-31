@@ -245,7 +245,7 @@ mode update. Their helper observation operations do not prescribe public model f
   using the spent spacing. A world refusal during muzzle contact or flight preserves the
   entering candidate state and publishes no effects.
 - checked: constructed for the component flight and spacing rules (W-whole-flight-2, W-cooling).
-  The ordinary-power-launch exchange cases await owner execution.
+  The `ordinary_power_launch` exchange cases await owner execution.
 
 Play supplies the existing offer and Projectiles reads its cannon clock. HUD supplies
 its full selection and control result. The adapter supplies the entering pose and
