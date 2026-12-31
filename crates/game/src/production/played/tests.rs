@@ -2244,13 +2244,45 @@ fn physical_history_survives_held_publication_restore_and_release() {
     use rooms::doors::{FadeTime, Phase};
     let entry = RoomAdmission::new(content(), rules()).unwrap();
     let start = with_doors(
-        state(Vec::new()),
-        doors_at(Phase::Brightening(FadeTime(14))),
+        with_running_clock(state(Vec::new())),
+        doors_at(Phase::Brightening(FadeTime(13))),
     );
-    let seed = quiet_snapshot(&start, &RoomVideo::default(), &Progress::default());
+    let initial = quiet_snapshot(&start, &RoomVideo::default(), &Progress::default());
     for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        let seed = prepare_clock_picture(&entry, &initial, display);
         check_physical_passage(&entry, &seed, display);
     }
+}
+
+fn prepare_clock_picture(
+    entry: &RoomAdmission,
+    initial: &RoomSnapshot,
+    display: RoomDisplay,
+) -> RoomSnapshot {
+    let mut game = entry.admit(initial.clone()).unwrap();
+    let ready = passing();
+    let held = Passing {
+        timing: Timing {
+            publishes: rooms::doors::PassagePublication::Held,
+            ..ready.timing
+        },
+        ..ready
+    };
+    let _ = physical_cut(
+        &mut game,
+        &inputs(types::Buttons::default()),
+        &held,
+        display,
+    )
+    .unwrap();
+    let seed = RoomAdmission::into_room(game).unwrap();
+    assert_eq!(
+        seed.room.passage.doors,
+        doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14))),
+    );
+    let picture = &seed.video.clock_picture;
+    assert_ne!(picture.prepared, picture.published);
+    seed
 }
 
 struct DrawCheck<'a> {
@@ -2258,6 +2290,13 @@ struct DrawCheck<'a> {
     input: &'a Inputs,
     sample: player::controls::ControllerSample,
     jump: player::movement::JumpButton,
+    picture: DrawPicture,
+}
+
+enum DrawPicture {
+    Hold,
+    Release,
+    Ordinary,
 }
 
 fn check_physical_passage(entry: &RoomAdmission, seed: &RoomSnapshot, display: RoomDisplay) {
@@ -2275,7 +2314,7 @@ fn check_physical_passage(entry: &RoomAdmission, seed: &RoomSnapshot, display: R
     };
     passage.refuse(&mut game, &input);
     for visit in passage_visits(&input, &next) {
-        game = passage.draw(game, &mut direct, visit);
+        game = passage.draw(game, &mut direct, &visit);
     }
 }
 
@@ -2289,18 +2328,21 @@ fn passage_visits<'a>(input: &'a Inputs, next: &'a Inputs) -> [DrawCheck<'a>; 3]
             input,
             sample: first,
             jump: JumpButton::Held,
+            picture: DrawPicture::Hold,
         },
         DrawCheck {
             timing: completing_passage(),
             input: next,
             sample: first,
             jump: JumpButton::Held,
+            picture: DrawPicture::Release,
         },
         DrawCheck {
             timing: passing(),
             input: next,
             sample: second,
             jump: JumpButton::Up,
+            picture: DrawPicture::Ordinary,
         },
     ]
 }
@@ -2316,32 +2358,65 @@ impl PassageCheck<'_> {
         &self,
         mut game: Production,
         direct: &mut Production,
-        DrawCheck {
+        visit: &DrawCheck<'_>,
+    ) -> Production {
+        let DrawCheck {
             timing,
             input,
             sample,
             jump,
-        }: DrawCheck<'_>,
-    ) -> Production {
-        let expected_output = physical_cut(direct, input, &timing, self.display).unwrap();
-        let output = physical_cut(&mut game, input, &timing, self.display).unwrap();
+            ..
+        } = visit;
+        let before = RoomAdmission::into_room(game.clone()).unwrap();
+        let expected_output = physical_cut(direct, input, timing, self.display).unwrap();
+        let output = physical_cut(&mut game, input, timing, self.display).unwrap();
         assert!(output.eq(&expected_output), "retry output differs");
         assert!(game.eq(direct), "retry production differs");
         let room = RoomAdmission::into_room(game.clone()).unwrap();
-        if !timing.timing.is_publishing() {
-            assert_eq!(
-                room.video.video.published, self.seed.video.video.published,
-                "held visit changed the published registers"
-            );
-        }
-        let restored = restore_physical_draw(&game, self.entry, sample);
+        self.clock(&before, &room, visit);
+        let restored = restore_physical_draw(&game, self.entry, *sample);
         let samus = RoomAdmission::into_room(restored.clone())
             .unwrap()
             .room
             .samus;
-        assert_eq!(samus.last_draw_jump, jump);
+        assert_eq!(samus.last_draw_jump, *jump);
         assert_eq!(samus.movement.jump_held.frames.0, 0);
         restored
+    }
+
+    fn clock(&self, before: &RoomSnapshot, room: &RoomSnapshot, visit: &DrawCheck<'_>) {
+        match visit.picture {
+            DrawPicture::Hold => {
+                assert_eq!(room.video.video.published, self.seed.video.video.published);
+                assert_eq!(room.video.clock_picture, before.video.clock_picture);
+            }
+            DrawPicture::Release => {
+                self.suppress(before, visit.input, &visit.timing);
+                assert_eq!(
+                    room.video.clock_picture.published,
+                    before.video.clock_picture.prepared
+                );
+            }
+            DrawPicture::Ordinary => {}
+        }
+    }
+
+    fn suppress(&self, before: &RoomSnapshot, input: &Inputs, release: &Passing) {
+        let mut held = self.entry.admit(before.clone()).unwrap();
+        let suppressed = Passing {
+            timing: Timing {
+                publishes: rooms::doors::PassagePublication::Held,
+                ..release.timing
+            },
+            ..release.clone()
+        };
+        let _ = physical_cut(&mut held, input, &suppressed, self.display).unwrap();
+        let after = RoomAdmission::into_room(held).unwrap();
+        assert_eq!(after.video.clock_picture, before.video.clock_picture);
+        assert_eq!(
+            after.room.samus.drawn_controls,
+            before.room.samus.drawn_controls
+        );
     }
 
     fn refuse(&self, game: &mut Production, input: &Inputs) {
