@@ -1,5 +1,6 @@
-import { CodeMap } from "./code-map.tsx";
+import { CommitChart } from "./commit-chart.tsx";
 import { CurrentStop } from "./current-stop.tsx";
+import { FrontierChart } from "./frontier-chart.tsx";
 import { MovieBar } from "./movie-bar.tsx";
 import type { Project } from "./project.ts";
 import type { ReactElement } from "react";
@@ -42,7 +43,10 @@ export const Overview = ({ replay, project }: Props): ReactElement => (
     </section>
     <ReplayMetrics replay={replay} />
     <MovieBar project={project} />
-    <CodeMap project={project} />
+    <div className="trends">
+      <FrontierChart project={project} />
+      <CommitChart project={project} />
+    </div>
     <CurrentStop stop={replay.stop} />
     <RunScope replay={replay} />
     <footer>

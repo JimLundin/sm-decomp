@@ -234,8 +234,33 @@ details a {
 .scope nav a {
   margin-inline-start: 0;
 }
+.trends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin: 18px 0;
+}
+.trends .trend {
+  margin: 0;
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow: visible;
+}
+.trend path {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.trend rect {
+  fill: var(--mint);
+}
 .movie,
-.code-map {
+.trend {
   margin: 18px 0;
   padding: 19px 23px;
   border: 1px solid var(--line);
@@ -275,37 +300,4 @@ details a {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-}
-.code-map nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0;
-}
-.code-map nav a {
-  padding: 2px 10px;
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-.code-map svg {
-  display: block;
-  width: 100%;
-}
-.code-map svg a:any-link rect {
-  cursor: pointer;
-}
-.code-map .source {
-  fill: var(--mint);
-}
-.code-map .tests {
-  fill: var(--amber);
-}
-.code-map text {
-  fill: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
-  pointer-events: none;
 }

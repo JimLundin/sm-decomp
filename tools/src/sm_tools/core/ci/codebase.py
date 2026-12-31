@@ -1,15 +1,11 @@
 from itertools import groupby
-from typing import Final
-lazy from pathlib import PurePosixPath
 
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 lazy from sm_tools.core.repository.data import Stretch
-lazy from sm_tools.core.repository.files import File
 
 type Row = FrozenOrderedDict[str, str | int | bool]
-RUST: Final = "Rust"
 
 
 def percent(frames: int, *, total: int) -> str:
@@ -48,20 +44,18 @@ def changes(log: str) -> OrderedMapping[str, int]:
     )
 
 
-def code_map(
-    files: OrderedMapping[PurePosixPath, File],
-    *,
-    changed: OrderedMapping[str, int],
+def frontier_rows(
+    reached: OrderedSequence[tuple[str, int]],
 ) -> OrderedSequence[Row]:
+    days = FrozenOrderedDict(reached)
     return FrozenList(
-        FrozenOrderedDict.of({
-            "path": path.as_posix(),
-            "lines": file.counts.code,
-            "tests": file.role == "test",
-            "changes": changed.get(path.as_posix(), 0),
-        })
-        for path, file in files.items()
-        if file.language == RUST
-        and file.crate is not None
-        and file.counts is not None
+        FrozenOrderedDict.of({"date": date, "frame": frame})
+        for date, frame in days.items()
+    )
+
+
+def commit_rows(log: str) -> OrderedSequence[Row]:
+    return FrozenList(
+        FrozenOrderedDict.of({"date": date, "commits": count})
+        for date, count in changes(log).items()
     )

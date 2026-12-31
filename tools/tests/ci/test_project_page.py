@@ -1,11 +1,12 @@
-from pathlib import PurePosixPath
-
-from standards_rust.rules.cargo import Package
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.codebase import changes, code_map, stretch_rows
+from sm_tools.core.ci.codebase import (
+    changes,
+    commit_rows,
+    frontier_rows,
+    stretch_rows,
+)
 from sm_tools.core.repository.data import Stretch
-from sm_tools.core.repository.files import Counts, tagged
 
 
 def row(**fields: str | int | bool) -> FrozenOrderedDict[str, str | int | bool]:
@@ -37,25 +38,25 @@ def test_changes_count_the_commits_that_name_each_file() -> None:
     assert not changes("")
 
 
-def test_the_code_map_holds_measured_rust_files_of_the_crates() -> None:
-    counts = Counts(lines=12, code=9, comments=2, blanks=1)
-    measurements = FrozenOrderedDict.of({
-        "crates/game/src/lib.rs": ("Rust", counts),
-        "crates/game/src/tests.rs": ("Rust", counts),
-        "crates/game/Cargo.toml": ("TOML", counts),
-        "tools/build.rs": ("Rust", counts),
-    })
-    names = FrozenList((*measurements, "crates/game/src/unmeasured.rs"))
-    game = Package(name="game", path=PurePosixPath("crates/game"))
-    found = tagged(
-        names,
-        measurements=measurements,
-        packages=FrozenList((game,)),
-        test_targets=FrozenList(),
+def test_the_frontier_keeps_the_last_frame_reached_each_day() -> None:
+    reached = FrozenList((
+        ("2026-11-24", 270),
+        ("2026-11-25", 300),
+        ("2026-11-25", 2219),
+        ("2026-11-27", 2219),
+    ))
+    assert frontier_rows(reached) == (
+        row(date="2026-11-24", frame=270),
+        row(date="2026-11-25", frame=2219),
+        row(date="2026-11-27", frame=2219),
     )
-    files = FrozenOrderedDict(found)
-    changed = FrozenOrderedDict.of({"crates/game/src/lib.rs": 4})
-    assert code_map(files, changed=changed) == (
-        row(path="crates/game/src/lib.rs", lines=9, tests=False, changes=4),
-        row(path="crates/game/src/tests.rs", lines=9, tests=True, changes=0),
+    assert not frontier_rows(FrozenList())
+
+
+def test_commits_are_counted_by_day_in_date_order() -> None:
+    log = "2026-12-02\n2026-12-01\n2026-12-02\n"
+    assert commit_rows(log) == (
+        row(date="2026-12-01", commits=1),
+        row(date="2026-12-02", commits=2),
     )
+    assert not commit_rows("")

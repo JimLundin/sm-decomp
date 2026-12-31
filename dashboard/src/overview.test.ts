@@ -12,7 +12,7 @@ const measurements =
 const noCredit = '"alone":null,"alonePercent":null,"borrowed":null,"masked":null';
 const pageFor = (stop: string, credit = noCredit): Effect.Effect<string, Schema.SchemaError> =>
   Effect.flatMap(
-    decodeProject('{"files":[],"movieFrames":10,"stretches":[],"window":7}'),
+    decodeProject('{"commits":[],"frontier":[],"history":30,"movieFrames":10,"stretches":[]}'),
     (project) =>
       Effect.map(decodeReplay(`{${measurements},${credit},"stop":${stop}}`), (replay) =>
         renderToStaticMarkup(createElement(Overview, { project, replay })),

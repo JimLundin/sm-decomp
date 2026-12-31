@@ -9,22 +9,18 @@ const stretch = Schema.Struct({
   last: count,
   name: Schema.String,
 });
-const sourceFile = Schema.Struct({
-  changes: count,
-  lines: count,
-  path: Schema.String,
-  tests: Schema.Boolean,
-});
+const reached = Schema.Struct({ date: Schema.String, frame: count });
+const landed = Schema.Struct({ commits: count, date: Schema.String });
 const overview = Schema.Struct({
-  files: Schema.Array(sourceFile),
+  commits: Schema.Array(landed),
+  frontier: Schema.Array(reached),
+  history: count,
   movieFrames: count,
   stretches: Schema.Array(stretch),
-  window: count,
 });
 type Project = typeof overview.Type;
 type Stretch = typeof stretch.Type;
-type SourceFile = typeof sourceFile.Type;
 const decodeProject = Schema.decodeUnknownEffect(Schema.fromJsonString(overview));
 
-export type { Project, SourceFile, Stretch };
+export type { Project, Stretch };
 export { decodeProject };
