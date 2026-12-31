@@ -95,7 +95,8 @@ def native_codex() -> Path:
     if not is_file(native.parent.parent / "codex-resources/bwrap"):
         message = "Codex native sandbox resources are missing"
         raise ValueError(message)
-    if installed_program(str(native.with_name(TOOL_HOST))) is None:
+    host = native.with_name(TOOL_HOST)
+    if installed_program(str(host)) is None:
         message = f"install the executable {TOOL_HOST} next to {VERSION}"
         raise ValueError(message)
     return native
