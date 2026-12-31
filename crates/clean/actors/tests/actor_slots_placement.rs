@@ -51,3 +51,16 @@ fn arrivals_that_run_out_leave_the_rest_free() {
         assert_eq!(pool.places(), &after, "{placement:?}");
     }
 }
+
+#[test]
+fn an_arrival_in_a_later_empty_slot_waits_for_the_next_pass() {
+    use actors::slots::Turned;
+    let mut pool = Slots::restored(family(Placement::LowestFree), [Some(1_u8), None, Some(3)]);
+    pool.take_turns(|_, age| Turned {
+        stays: Some(age.strict_add(1)),
+        arrivals: if age == 1 { Vec::from([0]) } else { Vec::new() },
+    });
+    assert_eq!(pool.places(), &[Some(2), Some(0), Some(4)]);
+    pool.take_turns(|_, age| Turned::alone(Some(age.strict_add(1))));
+    assert_eq!(pool.places(), &[Some(3), Some(1), Some(5)]);
+}

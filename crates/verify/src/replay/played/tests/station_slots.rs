@@ -78,32 +78,54 @@ fn cleared_population(outputs: &Outputs, turn: &rows::Turn) -> Result<(), Outcom
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn mounted_vent_offers_distinguish_skipped_from_held() {
-    carry("chain-any-0010-DF8D", 1..=241, vent_turn);
-}
-
-fn vent_turn(run: &Run, outputs: &Outputs, turn: &rows::Turn) -> Result<(), Outcome> {
-    match turn.cut {
-        239 | 241 => {
-            assert_ne!(run.view()?.state.station.escape_shaft, None);
-            assert_ne!(
-                outputs.station.actor_pass, None,
-                "outputs.station.actor_pass must not be None"
-            );
-            crate::replay::played::shaft_native::indexed::check_vent_offers(turn, &outputs.station)
+    let mut held = None;
+    carry("chain-any-0010-DF8D", 1..=241, |run, outputs, turn| {
+        let station = &run.view()?.state.station;
+        match turn.cut {
+            239 => {
+                assert_ne!(station.escape_shaft, None, "the shaft is active");
+                held = Some(station.actors.clone());
+                vent_turn(&station.actors, outputs, turn)
+            }
+            240 => {
+                assert_ne!(station.escape_shaft, None, "the shaft remains active");
+                assert_eq!(outputs.station.actor_pass, None, "held turn");
+                assert_eq!(Some(&station.actors), held.as_ref(), "held occupants");
+                Ok(())
+            }
+            241 => {
+                assert_ne!(station.escape_shaft, None, "shaft resumed");
+                vent_turn(held.as_ref().unwrap(), outputs, turn)
+            }
+            _ => Ok(()),
         }
-        240 => held_vents(outputs, turn.cut),
-        _ => Ok(()),
-    }
+    });
 }
 
-fn held_vents(outputs: &Outputs, cut: u64) -> Result<(), Outcome> {
-    match outputs.station.actor_pass {
-        Some(_) => Err(Outcome::Difference {
-            cut,
-            field: "ceres.station.held-vent-offers".into(),
-        }),
-        None => Ok(()),
+fn vent_turn(actors: &StationActors, outputs: &Outputs, turn: &rows::Turn) -> Result<(), Outcome> {
+    let pass = outputs.station.actor_pass.as_ref().expect("eligible turn");
+    let slots = actors
+        .occupied()
+        .map(|entry| entry.slot)
+        .collect::<Vec<_>>();
+    assert!(slots.len() > 1, "multiple occupants");
+    assert_eq!(
+        pass.turns.iter().map(|visit| visit.at).collect::<Vec<_>>(),
+        slots,
+        "exactly one visit per occupied slot at {}",
+        turn.cut
+    );
+    if turn.cut == 241 {
+        let draws = pass
+            .turns
+            .iter()
+            .filter_map(actors::population::roster::ActorTurn::drew)
+            .collect::<Vec<_>>();
+        assert_eq!(draws, [pass.random], "one committed draw");
+        let burst = sound::EffectOffer::usual(sound::CueId::ShaftExplosion);
+        assert_eq!(pass.sounds().collect::<Vec<_>>(), [burst], "one burst");
     }
+    crate::replay::played::shaft_native::indexed::check_vent_offers(turn, &outputs.station)
 }
 
 fn carry(
@@ -132,8 +154,14 @@ fn roster_turn(run: &mut Run, turn: &rows::Turn) -> Result<Outputs, Outcome> {
         }
         _ => None,
     };
-    if turn.cut == 1271 && run.view()?.state.station.actors.ridley().is_some() {
-        refuse_warning_turn(run, turn)?;
+    let station = &run.view()?.state.station;
+    let bad = sound::EffectRefusal::WrongQueue;
+    match turn.cut {
+        1271 if station.actors.ridley().is_some() => refuse_sound(run, turn, Fault::Sound(bad))?,
+        241 if station.escape_shaft.is_some() => {
+            refuse_sound(run, turn, Fault::RoomSound(bad.into()))?
+        }
+        _ => {}
     }
     let direct = turn.advance(run)?;
     if let Some(mut restored_state) = restored {
@@ -152,7 +180,7 @@ fn roster_turn(run: &mut Run, turn: &rows::Turn) -> Result<Outputs, Outcome> {
     Ok(direct.outputs)
 }
 
-fn refuse_warning_turn(run: &mut Run, turn: &rows::Turn) -> Result<(), Outcome> {
+fn refuse_sound(run: &mut Run, turn: &rows::Turn, refused: Fault) -> Result<(), Outcome> {
     use game::production::{ProductionFault, RoomCut, SceneFrame, Unsupported, played};
     let initial = run.production.save().unwrap();
     let mut witness = run.restore_room(turn.cut.saturating_sub(1))?;
@@ -168,11 +196,11 @@ fn refuse_warning_turn(run: &mut Run, turn: &rows::Turn) -> Result<(), Outcome> 
         language: Some(run.language),
     };
     let rejected = run.production.advance(SceneFrame::Played(cut).into());
-    let refused = Fault::Sound(sound::EffectRefusal::WrongQueue);
     assert_eq!(
         rejected.err(),
         Some(ProductionFault::Unsupported(Unsupported::Played(refused))),
-        "refuse at the sound service after visiting the warning"
+        "refuse at the sound service after the actor pass at {}",
+        turn.cut
     );
     assert_eq!(
         run.production.save().unwrap(),

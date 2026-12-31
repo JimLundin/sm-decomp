@@ -1245,6 +1245,17 @@ fn the_overlay_burst_changes_the_following_door_shake() {
     assert_ne!(rumble.overlay.unwrap().burst, None, "a burst starts");
 }
 
+const fn steam_target() -> SamusTarget {
+    SamusTarget {
+        position: PLACE,
+        body: Pair {
+            x: Wrapping(1),
+            y: Wrapping(1),
+        },
+        protection: 0,
+    }
+}
+
 #[test]
 fn the_first_steam_touch_wins_in_slot_order() {
     let actors = StationActors::new(Vec::from([
@@ -1260,14 +1271,7 @@ fn the_first_steam_touch_wins_in_slot_order() {
     let content = ShaftTurnContent::reference();
     let calm = content.inputs(&actors, Stage::Calm);
     let inputs = TurnInputs {
-        contact: Some(SamusTarget {
-            position: PLACE,
-            body: Pair {
-                x: Wrapping(1),
-                y: Wrapping(1),
-            },
-            protection: 0,
-        }),
+        contact: Some(steam_target()),
         ..calm
     };
     let frame = isolated_room_turn(&actors, start, inputs).unwrap();
@@ -1943,4 +1947,116 @@ fn ridley_and_the_following_door_read_the_same_opening_random_word() {
             Some((slot(1), shake))
         );
     }
+}
+
+#[test]
+fn a_mixed_escape_turn_consumes_the_draw_before_the_door_and_keeps_first_contact() {
+    let fixture = ShaftTurnContent::reference();
+    let shutter = placed_shutter(&fixture.doors);
+    let actors = mixed_shaft(&fixture.doors);
+    let saved = restore(&actors);
+    let run = |roster: &StationActors| mixed_escape_turn(roster, shutter.supplementary, &fixture);
+    let direct = run(&actors);
+    assert_eq!(run(&saved), direct);
+    assert_eq!(direct.station.random, 0x100);
+    assert_eq!(
+        direct
+            .station
+            .shake
+            .map(|shake| (shake.by, shake.start.shake)),
+        Some((slot(1), fixture.rules.small))
+    );
+    assert_eq!(turns(&direct), ascending(4));
+    assert_eq!(direct.station.hit.map(|touch| touch.by), Some(slot(2)));
+    assert_eq!(
+        direct
+            .station
+            .turns
+            .get(3)
+            .unwrap()
+            .vent()
+            .and_then(VentTurn::touch),
+        None
+    );
+    assert_eq!(
+        direct
+            .actors
+            .vents()
+            .map(|vent| vent.phase)
+            .collect::<Vec<_>>(),
+        [VentPhase::AwaitingFirstPuff(FirstPuffWait::new(1).unwrap()); 2]
+    );
+    check_mixed_start(&actors, shutter.supplementary, &fixture, &direct);
+}
+
+fn mixed_shaft(doors: &DoorProgram) -> StationActors {
+    let shaft = rumbling_shaft(doors);
+    let vent = StationActor::Room(RoomActor::Vent(VENT));
+    StationActors::new(
+        shaft
+            .occupied()
+            .map(|entry| entry.occupant.clone())
+            .chain([vent.clone(), vent])
+            .collect(),
+    )
+    .unwrap()
+}
+
+fn mixed_escape_turn(
+    actors: &StationActors,
+    supplementary: SupplementaryActors,
+    fixture: &ShaftTurnContent,
+) -> PopulationFrame {
+    let inputs = TurnInputs {
+        drawn: 0x100,
+        contact: Some(steam_target()),
+        ..fixture.escape_inputs(actors)
+    };
+    let ordinary = FrameStart {
+        progress: StationProgress {
+            stage: Stage::Escape,
+            ..CALM
+        },
+        ..in_the_room()
+    };
+    take_population_turn(
+        actors.schedule(),
+        &supplementary,
+        ScopedFrameStart::room(ordinary),
+        &inputs,
+    )
+    .unwrap()
+    .frame
+}
+
+fn check_mixed_start(
+    actors: &StationActors,
+    supplementary: SupplementaryActors,
+    fixture: &ShaftTurnContent,
+    room: &PopulationFrame,
+) {
+    let expected: Vec<_> = actors
+        .blocking(&fixture.rules, &fixture.doors)
+        .into_iter()
+        .chain(supplementary.blocking())
+        .collect();
+    assert_eq!(expected.len(), 2, "both barriers at frame start");
+    assert_eq!(
+        room.blocking, expected,
+        "blocking is captured before opening"
+    );
+    assert_eq!(
+        room.supplementary.as_ref().unwrap().blocking(),
+        [],
+        "the shutter opened"
+    );
+    assert_eq!(
+        room.sound_offers.turns,
+        [
+            EffectOffer::usual(CueId::ShaftExplosion),
+            EffectOffer::usual(CueId::Door),
+            EffectOffer::new(CueId::Door, EffectOccasion::ShutterOpening),
+        ],
+        "slot offers precede supplementary offers"
+    );
 }

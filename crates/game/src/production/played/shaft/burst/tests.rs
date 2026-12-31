@@ -175,3 +175,66 @@ impl Placed {
 const fn placed(entry: crate::state::video::OamEntry) -> Placed {
     Placed::at(entry.x, entry.y, entry.tile)
 }
+
+fn smoke(x: u16) -> Burst {
+    Burst {
+        kind: BurstKind::Smoke,
+        centre: actors::shaft::picture::RoomPoint { x, y: 20 },
+    }
+}
+
+#[test]
+fn an_expired_burst_leaves_its_slot_for_the_next_arrival_through_restore() {
+    use actors::shaft::picture::{PreScrollView, RoomPoint};
+    let art = crate::production::played::tests::plain_burst_art();
+    let mut slots = super::EffectSlots::default();
+    slots.accept(&[smoke(30), smoke(300), smoke(50)]);
+    let view = PreScrollView(RoomPoint { x: 0, y: 0 });
+    slots.advance(view, &art.clips);
+    let active = ShaftEffects {
+        slots,
+        art: Some(art.fingerprint),
+    };
+    assert_eq!(
+        burst_positions(&active),
+        [position(15, 50), position(17, 30)]
+    );
+    let saved = canonical::try_to_bytes(&active).unwrap();
+    let mut restored: ShaftEffects = canonical::from_bytes(&saved).unwrap();
+    assert_eq!(restored, active);
+    assert_eq!(restored.validate(Some(&art)), Ok(()));
+    let mut direct = active;
+    let filled = [position(15, 50), position(16, 70), position(17, 30)];
+    for resumed in [&mut restored, &mut direct] {
+        resumed.slots.accept(&[smoke(70)]);
+        assert_eq!(burst_positions(resumed), filled);
+        resumed.slots.advance(view, &art.clips);
+    }
+    assert_eq!(restored, direct);
+    assert_eq!(burst_positions(&direct), filled);
+    assert_eq!(direct.validate(Some(&art)), Ok(()));
+    assert_eq!(
+        canonical::try_to_bytes(&restored).unwrap(),
+        canonical::try_to_bytes(&direct).unwrap()
+    );
+}
+
+fn burst_positions(active: &ShaftEffects) -> Vec<BurstPosition> {
+    active
+        .slots()
+        .places()
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, occupant)| Some(position(slot, occupant.as_ref()?.burst.centre.x)))
+        .collect()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct BurstPosition {
+    slot: usize,
+    x: u16,
+}
+
+const fn position(slot: usize, x: u16) -> BurstPosition {
+    BurstPosition { slot, x }
+}
