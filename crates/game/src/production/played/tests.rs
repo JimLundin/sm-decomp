@@ -1399,6 +1399,87 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
     );
 }
 
+fn held_arrival(entry: &RoomAdmission) -> RoomSnapshot {
+    use crate::production::{ArrivalSeed, flight_admission::ArrivalCarry};
+    use render::light::ScreenLight;
+
+    let initial = state(Vec::new());
+    let seed = ArrivalSeed {
+        arrival: ArrivalCarry {
+            play_time: initial.play_time,
+            language: types::options::Language::English,
+            health: initial.health,
+            quake: initial.quake,
+            enemy_staging: Some(super::room_video::EnemyStaging::Cleared),
+        },
+        light: ScreenLight::FULL,
+        colours: initial.palette,
+        displayed: &render::Palette::BLACK,
+    };
+    let game = entry.seed_arrival(seed, clock()).unwrap();
+    let mut snapshot = RoomAdmission::into_room(game).unwrap();
+    snapshot.video.clock_picture.prepared.push([1, 2, 3, 4, 0]);
+    snapshot.video.clock_picture.published.push([5, 6, 7, 8, 1]);
+    assert_eq!(
+        snapshot.video.published_light.replace(ScreenLight::BLACK),
+        Some(ScreenLight::FULL)
+    );
+    snapshot
+}
+
+#[test]
+fn a_fresh_receiver_preserves_the_arrival_clock_through_retry() {
+    use render::light::ScreenLight;
+
+    let fresh = || RoomAdmission::new(sprite_budget::with_station_start(), rules()).unwrap();
+    let creator = fresh();
+    let snapshot = held_arrival(&creator);
+    let mut direct = creator.admit(snapshot.clone()).unwrap();
+    let saved = direct.save().unwrap();
+    assert_eq!(creator.save(&snapshot).unwrap(), saved);
+    drop(creator);
+
+    let receiver = fresh();
+    let restored = receiver.restore(&saved).unwrap();
+    assert_eq!(restored.video.clock_picture, snapshot.video.clock_picture);
+    assert_eq!(restored.video.published_light, Some(ScreenLight::BLACK));
+    assert_eq!(
+        crate::exact::light::read(&restored.video.video.committed),
+        Some(ScreenLight::FULL)
+    );
+    assert_eq!(restored, snapshot);
+    let mut resumed = receiver.admit(restored).unwrap();
+    assert_eq!(resumed, direct);
+    assert_eq!(resumed.save().unwrap(), saved);
+
+    check_arrival_retry(&mut resumed, &mut direct, &saved);
+}
+
+fn check_arrival_retry(
+    resumed: &mut Production,
+    direct: &mut Production,
+    saved: &crate::production::SavedProduction,
+) {
+    let inconsistent = Inputs {
+        held: types::button::SHOOT,
+        ..inputs(types::Buttons::default())
+    };
+    for _ in 0..2 {
+        assert_eq!(
+            physical_cut(resumed, &inconsistent, &passing(), RoomDisplay::Encode).err(),
+            Some(ProductionFault::Unsupported(Unsupported::Played(
+                Fault::ControlActions
+            )))
+        );
+        assert_eq!(resumed, direct);
+        assert_eq!(&resumed.save().unwrap(), saved);
+    }
+    let expected = advance_clock_turn(direct).unwrap();
+    assert_eq!(advance_clock_turn(resumed).unwrap(), expected);
+    assert_eq!(resumed, direct);
+    assert_eq!(resumed.save().unwrap(), direct.save().unwrap());
+}
+
 fn approaching_shutter(base: &player::State) -> player::State {
     let movement = base.movement;
     let prior_pose = movement.pose;
