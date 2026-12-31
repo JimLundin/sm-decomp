@@ -53,20 +53,16 @@ impl Shutter {
         }
     }
 
-    const fn opening(self, presence: SamusPresence) -> Option<EffectOffer> {
+    fn turn(self, presence: SamusPresence, deferred: &mut Vec<EffectOffer>) -> Self {
         match (presence, self.state) {
-            (SamusPresence::InTheRoom, ShutterState::Closed) => Some(DOOR_CLICK),
-            (SamusPresence::InTheRoom, ShutterState::Open) | (SamusPresence::InPassage, _) => None,
-        }
-    }
-
-    const fn turn(self, presence: SamusPresence) -> Self {
-        match self.opening(presence) {
-            Some(_) => Self {
-                state: ShutterState::Open,
-                ..self
-            },
-            None => self,
+            (SamusPresence::InTheRoom, ShutterState::Closed) => {
+                deferred.push(DOOR_CLICK);
+                Self {
+                    state: ShutterState::Open,
+                    ..self
+                }
+            }
+            (SamusPresence::InTheRoom, ShutterState::Open) | (SamusPresence::InPassage, _) => self,
         }
     }
 }
@@ -82,10 +78,6 @@ impl ShutterSlots {
         Self {
             places: [None; SHUTTER_SLOTS],
         }
-    }
-
-    pub(crate) fn admit(centres: Vec<Pair<Px>>) -> Result<Self, ActorContentError> {
-        Self::holding(centres.into_iter().map(Shutter::placed).collect())
     }
 
     fn holding(occupants: Vec<Shutter>) -> Result<Self, ActorContentError> {
@@ -106,16 +98,10 @@ impl ShutterSlots {
         self.occupants().filter_map(Shutter::hitbox).collect()
     }
 
-    pub(crate) fn clicks(self, presence: SamusPresence) -> Vec<EffectOffer> {
-        self.occupants()
-            .filter_map(|shutter| shutter.opening(presence))
-            .collect()
-    }
-
-    pub(crate) fn turn(self, presence: SamusPresence) -> Self {
+    pub(crate) fn turn(&mut self, presence: SamusPresence, deferred: &mut Vec<EffectOffer>) {
         let mut slots = self.slots();
-        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence))));
-        Self::from(&slots)
+        slots.take_turns(|_, shutter| Turned::alone(Some(shutter.turn(presence, deferred))));
+        *self = Self::from(&slots);
     }
 
     const fn slots(self) -> Slots<Shutter, SHUTTER_SLOTS> {

@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use sound::EffectOffer;
 use types::Hitbox;
 
-use crate::population::exchange::{ActorFamily, Population};
 use crate::population::roster::SamusPresence;
 use crate::shutter::{Shutter, ShutterSlots};
 
@@ -31,15 +30,9 @@ impl SupplementaryActors {
         }
     }
 
-    pub(super) fn admit(population: &Population) -> Option<Self> {
-        let centres = population
-            .entries
-            .iter()
-            .filter(|entry| entry.family == ActorFamily::Shutter)
-            .map(|entry| entry.place)
-            .collect();
+    pub(super) fn admit(shutters: Vec<Shutter>) -> Option<Self> {
         Some(Self {
-            shutters: ShutterSlots::admit(centres).ok()?,
+            shutters: ShutterSlots::try_from(shutters).ok()?,
         })
     }
 
@@ -64,14 +57,12 @@ impl SupplementaryActors {
             SamusPresence::InTheRoom => self.blocking(),
             SamusPresence::InPassage => Vec::new(),
         };
-        let deferred = self.shutters.clicks(presence);
-        let candidate = Self {
-            shutters: self.shutters.turn(presence),
-        };
-        SupplementaryTurn {
-            candidate,
+        let mut turn = SupplementaryTurn {
+            candidate: *self,
             blocking,
-            deferred,
-        }
+            deferred: Vec::new(),
+        };
+        turn.candidate.shutters.turn(presence, &mut turn.deferred);
+        turn
     }
 }

@@ -14,6 +14,7 @@ use crate::population::roster::{
 use crate::population::stage::{ColourSet, DoorColours, DoorOwner, Stage};
 use crate::population::supplementary::SupplementaryActors;
 use crate::shaft::overlay::{OverlayPlacement, place_shaft_overlay};
+use crate::shutter::Shutter;
 use crate::vent::puff::VentFacing;
 use crate::vent::{MountedVent, Vent, VentMount};
 
@@ -50,6 +51,7 @@ struct Placing {
     random: RandomSequence,
     draws: u16,
     roster: Vec<StationActor>,
+    shutters: Vec<Shutter>,
     ridley: Option<RidleyPlacing>,
     shaft_placement: Option<OverlayPlacement>,
     colours: Vec<ColourRun<ColourOwner>>,
@@ -70,6 +72,7 @@ pub fn answer_population(
         },
         draws: 0,
         roster: Vec::new(),
+        shutters: Vec::new(),
         ridley: None,
         shaft_placement: None,
         colours: Vec::new(),
@@ -80,7 +83,7 @@ pub fn answer_population(
     }
     let placement = PopulationPlacement {
         actors: StationActors::new(placing.roster).ok()?,
-        supplementary: SupplementaryActors::admit(population)?,
+        supplementary: SupplementaryActors::admit(placing.shutters)?,
         station: placing.station,
         ridley: placing.ridley,
         shaft_placement: placing.shaft_placement,
@@ -116,7 +119,8 @@ impl Placing {
             ActorFamily::ShaftOverlay => self.shaft(place, sets),
             ActorFamily::Vent(mount) => self.vent(mount, place)?,
             ActorFamily::Ridley => self.ridley(sets),
-            ActorFamily::Shutter | ActorFamily::Other { .. } => {}
+            ActorFamily::Shutter => self.shutters.push(Shutter::placed(place)),
+            ActorFamily::Other { .. } => {}
         }
         Ok(())
     }

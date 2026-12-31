@@ -1,6 +1,7 @@
 use super::{Actors, ActorsContent, Content};
 use crate::production::played::intro::{self, State};
 use crate::production::systems::intro_timing::TimedWork;
+use scenes::intro::{HandOn, UnsupportedLanguage, enter};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlayingIntro {
@@ -25,12 +26,16 @@ impl PlayingIntro {
         self.pending.is_some()
     }
 
-    pub(in crate::production) fn begin(scene: State, entry: &scenes::intro::HandOn) -> Self {
-        Self {
-            scene,
-            actors: Actors::waiting(&entry.profile, entry.settings),
+    pub(in crate::production) fn begin(entry: &HandOn) -> Result<Self, UnsupportedLanguage> {
+        let entered = enter::<core::convert::Infallible>(entry)?;
+        Ok(Self {
+            scene: State {
+                intro: entered.timing.scene,
+                colours: render::Palette::BLACK,
+            },
+            actors: Actors::waiting(entered.samus, &entry.profile),
             pending: None,
-        }
+        })
     }
 }
 

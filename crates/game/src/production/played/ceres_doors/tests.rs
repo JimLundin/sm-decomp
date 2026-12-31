@@ -103,39 +103,72 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 }
 
 #[test]
-fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
-    use actors::population::stage::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
-    use effects::quake::{
-        QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder,
-    };
-    let start = |strength, layers| ShakeStart {
-        shake: Shake {
-            strength,
-            length: 4,
-        },
-        layers,
-        motion: ShakeMotion::Diagonal,
-    };
-    let size = QuakeSize::new(3).expect("a 3 px size");
-    assert_eq!(size.pixels(), 3);
-    assert_eq!(
-        super::order(start(3, ShakeLayers::Back)),
-        Ok(ShakeOrder::Start {
-            kind: QuakeKind {
-                reach: QuakeReach::Back,
-                size,
-                direction: QuakeDirection::Diagonal,
-            },
-            frames: QuakeDuration(4),
-        }),
-        "a 3 px shake starts"
+fn door_shake_sizes_keep_their_rules_identity_and_resume_at_the_next_offset() {
+    use crate::production::RoomAdmission;
+    use crate::production::played::room_video::RoomVideo;
+    use session::progress::Progress;
+
+    let room = state_at_stage(
+        Vec::from([opening_ends(DoorPlacement::NearSamus)]),
+        Stage::Escape,
     );
-    for strength in [0, 4, 256] {
+    let initial = snapshot(&room, &RoomVideo::default(), clock(), &Progress::default());
+    for pixels in [1, 2, 3] {
+        let settings = small_shake_rules(pixels);
         assert_eq!(
-            super::order(start(strength, ShakeLayers::Whole)),
-            Err(Fault::Quake)
+            canonical::try_identity_bytes(&settings.ceres.small).unwrap(),
+            canonical::try_identity_bytes(&[u16::from(pixels), 4]).unwrap()
         );
+        let entry = RoomAdmission::new(content(), settings).unwrap();
+        let mut live = entry.admit(initial.clone()).unwrap();
+        let first = advance_quake(&mut live);
+        let step = i16::from(pixels);
+        assert_eq!(first.back, Pair { x: step, y: step });
+        assert_eq!(first.front, first.back);
+        let saved = live.save().unwrap();
+        let held = entry.restore(&saved).unwrap().room.quake;
+        assert_eq!(held.remaining().0, 3);
+        assert_eq!(held.phase, room.quake.phase.advanced());
+        let mut restored = live.restore_from(&saved).unwrap();
+        let next = advance_quake(&mut live);
+        assert_eq!(next.back, Pair { x: -step, y: -step });
+        assert_eq!(next, advance_quake(&mut restored));
+        assert_eq!(live.save().unwrap(), restored.save().unwrap());
     }
+}
+
+fn small_shake_rules(pixels: u8) -> crate::production::played::Rules {
+    let base = rules();
+    crate::production::played::Rules {
+        ceres: actors::population::rules::Rules {
+            strong_below: 0,
+            small: actors::population::stage::Shake {
+                strength: types::quake::QuakeSize::new(pixels).unwrap(),
+                length: 4,
+            },
+            ..base.ceres
+        },
+        ..base
+    }
+}
+
+fn advance_quake(run: &mut crate::production::Production) -> effects::quake::Effects {
+    use crate::production::played::Frame;
+    use crate::production::{SceneFrame, SceneOutputs};
+
+    let frame = Frame {
+        inputs: &inputs(types::Buttons::default()),
+        passing: &passing(),
+        hud: hud_frame(),
+    };
+    run.advance(SceneFrame::Played(frame.into()).into())
+        .unwrap()
+        .scene
+        .and_then(SceneOutputs::played)
+        .unwrap()
+        .room
+        .quake
+        .unwrap()
 }
 
 #[test]

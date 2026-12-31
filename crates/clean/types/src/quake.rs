@@ -19,6 +19,7 @@ bounded_quantity! {
 }
 
 impl QuakeSize {
+    pub const SMALL: Self = Self(Bounded::LOWEST);
     pub const LARGE: Self = Self(Bounded::HIGHEST);
 
     #[must_use]

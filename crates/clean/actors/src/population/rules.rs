@@ -13,11 +13,11 @@ use crate::shaft::pad::wait::PadWait;
 const REACH: u16 = 48;
 const STRONG_BELOW: u16 = 128;
 const SMALL: Shake = Shake {
-    strength: 1,
+    strength: types::quake::QuakeSize::SMALL,
     length: 2,
 };
 const STRONG: Shake = Shake {
-    strength: 3,
+    strength: types::quake::QuakeSize::LARGE,
     length: 4,
 };
 const PAD_WAIT_FRAMES: u16 = 60;

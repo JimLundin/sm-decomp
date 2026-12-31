@@ -42,7 +42,7 @@ const PULLS_TO_TURN: Speed = Wrapping(2);
 const SHAKING_SPEED: u16 = 640;
 const WALL_SHAKE: ShakeStart = ShakeStart {
     shake: Shake {
-        strength: 3,
+        strength: types::quake::QuakeSize::LARGE,
         length: 12,
     },
     layers: ShakeLayers::Back,

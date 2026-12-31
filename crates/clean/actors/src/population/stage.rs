@@ -1,5 +1,6 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
+use types::quake::QuakeSize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stage {
@@ -43,9 +44,25 @@ pub struct DoorColours {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(into = "ShakeIdentity")]
 pub struct Shake {
-    pub strength: u16,
+    pub strength: QuakeSize,
     pub length: u16,
+}
+
+#[derive(Serialize)]
+struct ShakeIdentity {
+    strength: u16,
+    length: u16,
+}
+
+impl From<Shake> for ShakeIdentity {
+    fn from(shake: Shake) -> Self {
+        Self {
+            strength: u16::from(shake.strength.pixels()),
+            length: shake.length,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

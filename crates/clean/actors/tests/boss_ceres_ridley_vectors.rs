@@ -544,14 +544,14 @@ struct After {
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct SizeRow {
-    pixels: u16,
+    pixels: QuakeSize,
     frames: u16,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct ShakeRow {
-    pixels: u16,
+    pixels: QuakeSize,
     frames: u16,
     layers: LayersName,
 }
@@ -690,6 +690,16 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
     match colours {
         ColourSet::Calm => ColoursName::Calm,
         ColourSet::Escape => ColoursName::Escape,
+    }
+}
+
+#[test]
+fn door_rules_reject_each_invalid_shake_before_selection() {
+    for setting in ["small", "strong"] {
+        for pixels in [0, 4, 256] {
+            let input = format!("{setting} = {{ pixels = {pixels}, frames = 4 }}");
+            assert!(toml::from_str::<RulesRow>(&input).is_err(), "{input}");
+        }
     }
 }
 
@@ -1213,7 +1223,7 @@ const fn bound_name(bound: Bound) -> BoundName {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct FlightShakeRow {
-    pixels: u16,
+    pixels: QuakeSize,
     frames: u16,
 }
 
@@ -3941,7 +3951,7 @@ struct OwnTurnRow {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct ShakeStartRow {
-    pixels: u16,
+    pixels: QuakeSize,
     frames: u16,
     layers: LayersName,
     motion: MotionName,
@@ -4195,8 +4205,7 @@ fn flyby_requests(row: FlybyRow) -> FlybyRequests {
                     LayersName::Back => QuakeReach::Back,
                     LayersName::Whole => QuakeReach::Whole,
                 },
-                size: QuakeSize::new(u8::try_from(shake.pixels).expect("a shake of a few pixels"))
-                    .expect("a shake of 1 to 3 px"),
+                size: shake.pixels,
                 direction: match shake.motion {
                     MotionName::Diagonal => QuakeDirection::Diagonal,
                     MotionName::Sideways => QuakeDirection::Sideways,

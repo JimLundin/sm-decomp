@@ -342,12 +342,6 @@ pub enum CannonClock {
     Running,
     Stopped,
 }
-impl CannonClock {
-    #[must_use]
-    pub const fn is_running(self) -> bool {
-        matches!(self, Self::Running)
-    }
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomScreens(pub Pair<u16>);
 #[derive(Clone, Debug)]
@@ -538,6 +532,11 @@ pub enum ContactResponse {
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContactRefusal<R> {
+    Launch {
+        slot: ShotSlot,
+        centre: Pair<u16>,
+        reason: R,
+    },
     Cell {
         contact: Contact,
         ordinal: u16,
@@ -553,13 +552,23 @@ pub enum ContactRefusal<R> {
 impl<R> ContactRefusal<R> {
     pub fn into_reason(self) -> R {
         match self {
-            Self::Cell { reason, .. } | Self::Point { reason, .. } => reason,
+            Self::Launch { reason, .. }
+            | Self::Cell { reason, .. }
+            | Self::Point { reason, .. } => reason,
         }
     }
 }
 
 pub trait World: Clone {
     type Refusal;
+
+    fn check_launch(
+        &self,
+        _centre: Pair<u16>,
+        _velocity: Pair<BeamSpeed>,
+    ) -> Result<(), Self::Refusal> {
+        Ok(())
+    }
 
     fn contact_cell(
         &mut self,
