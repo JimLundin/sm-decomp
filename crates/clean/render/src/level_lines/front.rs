@@ -71,10 +71,10 @@ pub struct FrontPreparation {
 }
 
 impl FrontPreparation {
-    pub(crate) fn prepared(self, alignment: FrontAlignment) -> Pair<Px> {
+    pub(crate) fn prepared(self, FrontAlignment(offset): FrontAlignment) -> Pair<Px> {
         Pair {
-            x: self.view.x.pixel() + alignment.0.x,
-            y: self.view.y.pixel() + alignment.0.y,
+            x: self.view.x.pixel() + offset.x,
+            y: self.view.y.pixel() + offset.y,
         }
         .shifted(self.shake)
     }

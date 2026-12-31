@@ -40,7 +40,7 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     use render::level_lines::ShaftAnchor;
     use rooms::doors::PassagePublication::Held;
 
-    let absent = shaft_entry_view(state(Vec::new()));
+    let room = shaft_entry_view(state(Vec::new()));
     let mut absent_video = super::room_video::RoomVideo::default();
     let prior = Scroll { x: 7, y: 9 };
     absent_video.show_picture(render::level_lines::BackgroundPicture {
@@ -49,12 +49,11 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
         ..absent_video.picture
     });
     absent_video.video.batch.registers.set_back_scroll(prior);
-    let quiet = absent.clone();
     let mut quiet_video = absent_video.clone();
 
-    let unchanged = absent.prepare_back_scroll(&mut absent_video, None);
+    let unchanged = room.prepare_back_scroll(&mut absent_video, None);
     absent_video.back_scroll(unchanged, Held);
-    let changed = quiet.prepare_back_scroll(
+    let changed = room.prepare_back_scroll(
         &mut quiet_video,
         Some(Effects {
             front: NO_OFFSET,
