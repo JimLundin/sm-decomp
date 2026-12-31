@@ -659,7 +659,10 @@ fn check_shaft_scroll_route(row: &str, first: u64) -> Result<(), Outcome> {
     Ok(())
 }
 
-fn check_published_shaft_scroll(turn: &Turn, video: &Video) -> Result<(), Outcome> {
+pub(in crate::replay::played) fn check_published_shaft_scroll(
+    turn: &Turn,
+    video: &Video,
+) -> Result<(), Outcome> {
     assert_eq!(turn.place.row, "chain-any-0011-DF45");
     let native = crate::ppu::registers(&turn.current.ppu);
     let [shown, ..] = video.committed.scroll;

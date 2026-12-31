@@ -56,15 +56,23 @@ impl FrontScrollSink {
         }
     }
 
-    pub(crate) const fn publish_shaft(
+    pub(crate) const fn carry_shaft(
         self,
         video: &mut Video,
-        affine: AffineView,
-        display: RoomDisplay,
+        (display, affine): (RoomDisplay, AffineView),
+        (pixels, publication): (Pair<Px>, rooms::doors::PassagePublication),
     ) {
-        if affine.is_on() && matches!((self, display), (Self::Encode, RoomDisplay::Encode)) {
-            let [front, ..] = video.batch.registers.scroll;
-            video.committed.scroll_front(front.latched());
+        if !affine.is_on() {
+            return;
+        }
+        if publication.should_publish() {
+            video
+                .published
+                .scroll_front(Scroll::from_pixels(pixels).latched());
+        }
+        if matches!((self, display), (Self::Encode, RoomDisplay::Encode)) {
+            let [front, ..] = video.published.scroll;
+            video.committed.scroll_front(front);
         }
     }
 }

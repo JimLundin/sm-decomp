@@ -5,7 +5,7 @@ use crate::replay::played::ReplayStop;
 #[cfg(test)]
 use crate::replay::played::rows::{Playback, Replay};
 
-mod picture;
+pub(super) mod picture;
 mod witnesses;
 #[cfg(test)]
 use crate::replay::sprites::{oam_bytes, packed_oam};

@@ -460,18 +460,18 @@ impl State {
         sinks.display.receive((), || {
             self.prepare_station(room_video, &output.station, content)
         })?;
-        if passing.timing.is_publishing() {
+        let result = if passing.timing.is_publishing() {
             room_video.publish_opening_bar(turn, &self.hud, &self.palette.current);
-            let published = Self::published(room_video, content, sinks.display, output)?;
-            sinks.front_scroll.publish_shaft(
-                &mut room_video.video,
-                self.passage.room.entry.view.room.affine,
-                sinks.display,
-            );
-            Ok(published)
+            Self::published(room_video, content, sinks.display, output)?
         } else {
-            Ok(output)
-        }
+            output
+        };
+        sinks.front_scroll.carry_shaft(
+            &mut room_video.video,
+            (sinks.display, self.passage.room.entry.view.room.affine),
+            (room_video.picture.prepared_front, passing.timing.publishes),
+        );
+        Ok(result)
     }
 
     fn published(

@@ -881,3 +881,52 @@ fn report_pair(cut: u64, place: RowLocation<&str>, error: &Outcome) {
         place.row, place.local_cut
     ));
 }
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn resumed_shaft_background_matches_every_recorded_cut() -> Result<(), Outcome> {
+    const FIRST: u64 = 4757;
+    let fixture = tests::RoomFixture::load()?;
+    let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
+    let mut cursor = crate::replay::played::RoomTurnCursor::seeded(previous)?;
+    for cut in 1..=FIRST.strict_add(239) {
+        let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
+        if cut == FIRST {
+            run.pair_gameplay(Witness::new(&run, cut.strict_sub(1), None)?);
+        }
+        let resumed = restore_discarded_shaft(&run, &turn)?;
+        let _ = turn.fields(&mut run)?;
+        if let Some(enabled) = resumed {
+            check_resumed_shaft_background(&run, &enabled, &turn)?;
+        }
+        cursor.finish(turn.current);
+    }
+    Ok(())
+}
+
+fn check_resumed_shaft_background(live: &Run, resumed: &Run, turn: &Turn) -> Result<(), Outcome> {
+    let right = resumed.view()?;
+    if right.state != live.view()?.state {
+        return Err(checkpoint_failure(turn.cut));
+    }
+    crate::replay::played::room_video::picture::controls::check_published_shaft_scroll(
+        turn,
+        &right.video.video,
+    )
+}
+
+fn restore_discarded_shaft<'a>(run: &Run<'a>, turn: &Turn) -> Result<Option<Run<'a>>, Outcome> {
+    let Some(pair) = &run.paired_gameplay else {
+        return Ok(None);
+    };
+    let prior = turn.cut.strict_sub(1);
+    let mut resumed = run.restore_room(prior)?;
+    resumed.replace_production(crate::replay::played::restored_production(
+        &pair.right,
+        prior,
+    )?);
+    let doors = resumed.view()?.state.passage.doors.clone();
+    let passing = resumed.room_work(turn)?;
+    let _ = resumed.room_output(turn, &doors, &passing)?;
+    Ok(Some(resumed))
+}

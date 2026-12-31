@@ -659,4 +659,4 @@ fn tiled_object_colour(
 }
 
 #[cfg(test)]
-mod controls;
+pub(in crate::replay::played) mod controls;
