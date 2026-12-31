@@ -638,7 +638,9 @@ fn check_resumed_front(turn: &Turn, run: &Run) -> Result<(), Outcome> {
         &pair.right,
         222,
     )?);
-    let _ = turn.advance(&mut resumed)?;
+    let doors = resumed.view()?.state.passage.doors.clone();
+    let passing = resumed.room_work(turn)?;
+    let _ = resumed.room_output(turn, &doors, &passing)?;
     let picture = resumed.view()?.video;
     let expected = crate::replay::played::seed::front_scroll(&turn.current)?;
     let prepared = picture.picture.prepared_front;

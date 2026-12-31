@@ -15,13 +15,14 @@ const SKIP: PictureSinks = PictureSinks {
     ridley_body: RidleyBodySink::Discard,
 };
 
+#[derive(Clone, Copy)]
 struct Previous {
     offset: i16,
     pictures: PictureSinks,
 }
 
 impl Previous {
-    fn before_departure(&self, content: &Content, rules: &Rules) -> RoomSnapshot {
+    fn before_departure(self, content: &Content, rules: &Rules) -> RoomSnapshot {
         let mut room = state(Vec::new());
         let view = ViewPosition(room.camera.position());
         let mut video = RoomVideo::default();
@@ -47,8 +48,8 @@ impl Previous {
                 y: 0,
             },
         );
-        let room = with_doors(room, departing(content));
-        quiet_snapshot(&room, &video, &progress)
+        let ready = with_doors(room, departing(content));
+        quiet_snapshot(&ready, &video, &progress)
     }
 }
 
@@ -84,7 +85,7 @@ struct Passage {
 
 #[derive(Debug, PartialEq, Eq)]
 struct Turn {
-    room: super::State,
+    room: Box<super::State>,
     picture: BackgroundPicture,
     lines: Vec<FrontLine>,
 }
@@ -127,7 +128,7 @@ impl Passage {
         assert_eq!(before.video.picture, after.video.picture);
         assert_eq!(before.room.exposure, after.room.exposure);
         let turn = Turn {
-            room: after.room.clone(),
+            room: Box::new(after.room.clone()),
             picture: after.video.picture,
             lines,
         };
@@ -173,28 +174,32 @@ fn slide(previous: Previous, departure: PictureSinks, resume: Resume) -> [Turn; 
 
 #[test]
 fn departure_keeps_shaken_scroll_and_lines_across_skips_and_restore() {
-    let encode = PictureSinks::ENCODE;
     for offset in [0, 2] {
-        let baseline = slide(
-            Previous {
-                offset,
-                pictures: encode,
-            },
-            encode,
-            Resume::Live,
-        );
-        for resume in [Resume::Live, Resume::FromSave] {
-            for (pictures, departure) in [
-                (encode, encode),
-                (SKIP, encode),
-                (encode, SKIP),
-                (SKIP, SKIP),
-            ] {
-                assert_eq!(
-                    slide(Previous { offset, pictures }, departure, resume),
-                    baseline
-                );
-            }
+        compare_presentations(offset);
+    }
+}
+
+fn compare_presentations(offset: i16) {
+    let encode = PictureSinks::ENCODE;
+    let baseline = slide(
+        Previous {
+            offset,
+            pictures: encode,
+        },
+        encode,
+        Resume::Live,
+    );
+    for resume in [Resume::Live, Resume::FromSave] {
+        for [pictures, departure] in [
+            [encode, encode],
+            [SKIP, encode],
+            [encode, SKIP],
+            [SKIP, SKIP],
+        ] {
+            assert_eq!(
+                slide(Previous { offset, pictures }, departure, resume),
+                baseline
+            );
         }
     }
 }

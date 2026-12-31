@@ -1294,6 +1294,12 @@ fn return_hall_scrolls_live_bg1() {
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
+fn horizontal_departure_exposes_the_recorded_front_columns() {
+    assert_bg1("chain-any-0009-DFD7", 221, 286);
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
 fn earlier_return_rooms_bg1() {
     assert_bg1("chain-any-0007-E06B", 0, 1078);
 }

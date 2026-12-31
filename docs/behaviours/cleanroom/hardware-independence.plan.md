@@ -27,28 +27,30 @@ Changing devices must never select a different rule or relax a limit.
 
 ## 1. Follow one value through a room transition
 
-Start with [door alignment](../world/world-background-picture.md#slidekeepsthefrontaligned).
-Today [the passage](../../../crates/game/src/production/played/room_bg1.rs) reads the
-previously prepared front scroll from a staged display register. A shake can make that
-value differ from the camera position. Skipping display work can skip the update itself.
+[Door alignment](../world/world-background-picture.md#slidekeepsthefrontaligned) depends
+on the previous prepared front scroll. A shake can make that value differ from the camera.
+[The picture model](../../../crates/clean/render/src/level_lines/picture.rs) carries both
+scrolls and the alignment. [The passage](../../../crates/game/src/production/played/room_bg1.rs)
+advances that state before the encoder can discard the picture.
+
+Use this transition as a check on later migrations.
 
 1. Trace preparation, publication and the next read. Record which value each reader needs
    and when it changes. Include a departure after a shake and a restore during the slide.
-2. Update the picture spec and have
-   [the picture model](../../../crates/clean/render/src/level_lines/picture.rs) carry the
-   prior front scroll alongside the alignment it already owns. Advance the picture even
-   when the caller discards output. Give the encoder the resulting scroll.
-3. Remove the register read. Compare front alignment and exposed lines with output enabled,
-   discarded and resumed. Use `P-prior-shaken-scroll` and `P-restore-live` from the
+2. Compare front alignment and exposed lines with output enabled, discarded and resumed.
+   Keep `P-prior-shaken-scroll` and `P-restore-live` in the
    [picture vectors](../../../scenarios/vectors/world-background-picture.toml).
+   The [constructed departure](../../../crates/game/src/production/played/tests/front_scroll.rs)
+   must detect substituting the camera for the prior scroll.
+3. Check [departure and resumed scroll](../../../crates/verify/src/replay/played/shaft_native/indexed/paired.rs)
+   against the recording. Compare the [front columns](../../../crates/verify/src/replay/played/room_video.rs)
+   separately with encoding enabled.
 
-Check the back layer separately. In the
-[world-background-picture/shaft-slide-scroll case](../../../scenarios/replay/index.toml),
-cut 171 holds the old scroll. Cut 172 publishes the prepared scroll while the frame
-is still unfinished. The comparison must still catch the
+The [world-background-picture/shaft-slide-scroll case](../../../scenarios/replay/index.toml)
+covers the back layer only. Cut 171 holds the old scroll. Cut 172 publishes the prepared
+scroll while the frame is still unfinished. The comparison borrows the publication
+opportunity and must still catch the
 [`published-room-back-scroll-shifts` fault](../../../tools/mutants.toml).
-This case borrows the publication opportunity and covers the back layer only. Add a
-production comparison that would catch using the camera in place of the prior front scroll.
 
 ## 2. Move the remaining presentation decisions into their owners
 

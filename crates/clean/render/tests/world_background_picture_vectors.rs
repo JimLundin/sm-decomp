@@ -202,19 +202,17 @@ fn prepared_back(cut: &Cut, at: &str) -> Option<Pair<Px>> {
 
 fn run_cut(id: &str, number: usize, carried: BackgroundPicture, cut: &Cut) -> BackgroundPicture {
     let at = format!("{id} cut {number}");
-    let carried = BackgroundPicture {
-        prepared_front: cut
-            .departure
-            .as_ref()
-            .map_or(carried.prepared_front, |departure| {
-                pixels(departure.prior_front_scroll)
-            }),
+    let prior = BackgroundPicture {
+        prepared_front: match &cut.departure {
+            Some(departure) => pixels(departure.prior_front_scroll),
+            None => carried.prepared_front,
+        },
         ..carried
     };
     let mut picture = if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
-        restored(&carried)
+        restored(&prior)
     } else {
-        carried
+        prior
     };
     let request = picture.step(&picture_cut(cut));
     if let Some(alignment) = cut.after_alignment {
