@@ -57,8 +57,6 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
 
 fn check_crowded_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
-    // Borrow the recorded object bank and art to compare placement and overlap
-    // separately from Flight's object bank, tile and palette publication.
     let expected = object_pixels(record, &record.oam, &native);
     let display = Registers {
         objects: native.objects,

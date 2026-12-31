@@ -106,8 +106,6 @@ fn admit_escape_objects(
 ) -> Result<(), Outcome> {
     use game::state::video::ObjectSelect;
 
-    // An escape seed begins after the ordinary room graphics setup. Preserve
-    // the object selection through the subsequent passage into the shaft.
     if room == world::rooms::FALLING_TILE_ROOM {
         const OBJECT_PAGE: std::ops::Range<usize> = 0x6000..0x8000;
         let words = seed
