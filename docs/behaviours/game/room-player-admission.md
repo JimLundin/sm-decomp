@@ -8,13 +8,13 @@ Area crate: `play`.
 
 Mechanisms: none
 
-**Weapon exchange.** The missing `play::WeaponWork` request has four forms. Absent
+**Weapon exchange.** The `play::WeaponWork` request has four forms. Absent
 means no weapon request. Preparation carries the room's preparation visit. Play carries
 `session::modes::WorkStart` for the granted room work. LivePassage requests an advance
 of live shots during Passage. RoomWork and its caller supply this one request. Play
 separately reads `play::RoomLock`, `play::PadHold`, `types::Facing` and
 `projectiles::CannonClock`. The result is an optional `types::weapons::UpdateMode`
-with its clock, or a missing `play::WeaponRefusal` result.
+with its clock, or a `play::WeaponRefusal` result.
 
 This entry admits the existing ordinary player and contact readers, and
 the pad opportunity during passage. It starts only after Flow has asked

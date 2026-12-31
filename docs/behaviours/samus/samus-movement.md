@@ -371,7 +371,7 @@ place at a room's start is world-intro-rooms', written after the stand.
   C-controls-current-fresh-released).
 
 Player retains the two physical `types::Set<types::ControllerButton>` fields in its
-controller sample. The missing retained shape is `player::controls::DrawnControls`.
+controller sample. The sample lives in `player::controls::DrawnControls`.
 A caller starting mid-play supplies both sets from the last draw. In the constructed
 sequences the starting history is explicitly empty. The reader uses
 `types::save_files::ControlBindings` under BoundActions. Projectiles receives the
