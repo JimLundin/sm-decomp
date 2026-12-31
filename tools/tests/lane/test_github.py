@@ -11,7 +11,7 @@ from sm_tools.shell.application.lane.github import (
     pull_request,
     readiness,
 )
-from tests.ci.test_proof import BASE, FULL, HEAD, LAND, VALID, jobs, listing
+from tests.ci.proof import BASE, FULL, HEAD, LAND, VALID, jobs, listing
 from tests.samples import FIXTURES
 
 OPEN: Final = f"""
@@ -61,7 +61,8 @@ AUDITED: Final = listing(workflow=AUDIT)
     )),
 )
 def test_require_an_open_reviewed_pr_on_the_right_refs(
-    body: str, expected: str
+    body: str,
+    expected: str,
 ) -> None:
     assert readiness(pull_request(body), LAND) == expected
 
@@ -100,7 +101,9 @@ def test_rate_limit_page_is_refused_as_a_review() -> None:
     )),
 )
 def test_acceptance_rechecks_review_after_both_workflows(
-    last: str, audit: bytes, expected: str
+    last: str,
+    audit: bytes,
+    expected: str,
 ) -> None:
     reviews = iter((OPEN, last))
     results = iter((VALID, FULL, VALID, AUDITED, audit, AUDITED))
@@ -108,8 +111,8 @@ def test_acceptance_rechecks_review_after_both_workflows(
     def review() -> PullRequest:
         return pull_request(next(reviews))
 
-    def read(path: str) -> bytes:
-        assert path.startswith("actions/")
+    def read(endpoint: str) -> bytes:
+        assert endpoint.startswith("actions/")
         return next(results)
 
     assert acceptance(review, read, target=LAND) == expected

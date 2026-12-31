@@ -117,27 +117,32 @@ def cleared(pr: PullRequest) -> bool:
         or any(review.state == "CHANGES_REQUESTED" for review in reviews.nodes)
     ):
         return False
-    if pr.review_decision is None:
-        return True
+    return pr.review_decision is None or approved(pr)
+
+
+def approved(pr: PullRequest) -> bool:
     return pr.review_decision == "APPROVED" and any(
         review.state == "APPROVED"
         and review.commit is not None
         and review.commit.oid == pr.head_ref_oid
-        for review in reviews.nodes
+        for review in pr.latest_reviews.nodes
+    )
+
+
+def matches(pr: PullRequest, target: Target) -> bool:
+    return (
+        pr.state == "OPEN"
+        and pr.number == target.number
+        and pr.base_ref_name == "main"
+        and pr.base_ref_oid == target.base
+        and pr.head_ref_name == target.branch
     )
 
 
 def readiness(pr: PullRequest, target: Target) -> str:
     if (
-        pr.state != "OPEN"
-        or pr.number != target.number
-        or pr.base_ref_name != "main"
-        or pr.base_ref_oid != target.base
-        or pr.head_ref_name != target.branch
-    ):
-        return FAILURE
-    if (
-        pr.base_repository != pr.head_repository
+        not matches(pr, target)
+        or pr.base_repository != pr.head_repository
         or pr.head_repository.name_with_owner != target.repository
         or pr.mergeable == "CONFLICTING"
     ):

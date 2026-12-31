@@ -1,5 +1,5 @@
-import re
 from operator import attrgetter
+from re import fullmatch
 from typing import final
 lazy from collections.abc import Callable
 
@@ -38,9 +38,12 @@ class Jobs:
 
 
 def qualify(
-    read: Callable[[str], bytes], *, target: Target, workflow: str
+    read: Callable[[str], bytes],
+    *,
+    target: Target,
+    workflow: str,
 ) -> str:
-    if workflow not in {CI, AUDIT} or not re.fullmatch(
+    if workflow not in {CI, AUDIT} or not fullmatch(
         r"[0-9a-f]{40}", target.head
     ):
         return FAILURE

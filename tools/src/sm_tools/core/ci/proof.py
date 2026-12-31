@@ -1,5 +1,5 @@
-import re
 from pathlib import PurePosixPath
+from re import fullmatch
 from typing import Final, final
 
 from std.collections import FrozenList
@@ -65,7 +65,7 @@ class Job:
 
 
 def linked(run: Run, target: Target) -> bool:
-    title = re.fullmatch(
+    title = fullmatch(
         r"PR #([1-9][0-9]*) on main at ([a-f0-9]{40})", run.display_title
     )
     if title is None or title[2] != target.base or not run.head_branch:
@@ -117,7 +117,11 @@ def job_result(jobs: OrderedSequence[Job], *, run: Run, name: str) -> str:
 
 
 def coverage(
-    jobs: OrderedSequence[Job], *, run: Run, workflow: str, target: Target
+    jobs: OrderedSequence[Job],
+    *,
+    run: Run,
+    workflow: str,
+    target: Target,
 ) -> str:
     if workflow == AUDIT:
         return job_result(jobs, run=run, name="rust-comparison")

@@ -835,7 +835,10 @@ exit 1
     )),
 )
 def test_main_only_reuses_a_successful_trusted_replay(
-    tmp_path: Path, reply: str, *, accepted: bool
+    tmp_path: Path,
+    reply: str,
+    *,
+    accepted: bool,
 ) -> None:
     head = "a" * 40
     base = "b" * 40

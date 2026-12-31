@@ -1,9 +1,8 @@
 from dataclasses import replace
-from json import dumps
 from typing import Final
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList
 
 from sm_tools.core.ci.proof import (
     AUDIT,
@@ -15,78 +14,11 @@ from sm_tools.core.ci.proof import (
 )
 from sm_tools.core.ci.steps import reproduce
 from sm_tools.shell.application.ci_proof import qualify
+from tests.ci.proof import FULL, HEAD, LAND, REPORT, VALID, jobs, listing
 
-HEAD: Final = "a" * 40
-BASE: Final = "b" * 40
-LAND: Final = Target(
-    repository="repo/name", head=HEAD, base=BASE, number=21, branch="lane"
-)
 MAIN: Final = replace(LAND, number=None, branch=None)
 LIST: Final = f"actions/workflows/ci.yml/runs?head_sha={HEAD}&event=pull_request&per_page=100"
 JOBS: Final = "actions/runs/57/attempts/2/jobs?per_page=100"
-
-
-def listing(
-    *,
-    workflow: str = CI,
-    source: str = "repo/name",
-    base: str = BASE,
-    number: int = 21,
-    attempt: int = 2,
-) -> bytes:
-    return dumps(
-        FrozenOrderedDict.of({
-            "total_count": 1,
-            "workflow_runs": (
-                FrozenOrderedDict.of({
-                    "id": 57,
-                    "event": "pull_request",
-                    "path": f".github/workflows/{workflow}",
-                    "run_attempt": attempt,
-                    "status": "completed",
-                    "conclusion": SUCCESS,
-                    "repository": FrozenOrderedDict.of({
-                        "id": 1,
-                        "full_name": "repo/name",
-                    }),
-                    "head_repository": FrozenOrderedDict.of({
-                        "id": 1,
-                        "full_name": source,
-                    }),
-                    "head_branch": "lane",
-                    "head_sha": HEAD,
-                    "display_title": f"PR #{number} on main at {base}",
-                    "pull_requests": FrozenList[int](),
-                }),
-            ),
-        }),
-        default=dict,
-    ).encode()
-
-
-def jobs(*names: str) -> bytes:
-    return dumps(
-        FrozenOrderedDict.of({
-            "total_count": len(names),
-            "jobs": FrozenList(
-                FrozenOrderedDict.of({
-                    "name": name,
-                    "status": "completed",
-                    "conclusion": SUCCESS,
-                    "run_id": 57,
-                    "run_attempt": 2,
-                    "head_sha": HEAD,
-                })
-                for name in names
-            ),
-        }),
-        default=dict,
-    ).encode()
-
-
-VALID: Final = listing()
-REPORT: Final = "codebase-report / build"
-FULL: Final = jobs("checks", "replay", REPORT)
 
 
 def proof(
@@ -128,7 +60,8 @@ def proof(
     )),
 )
 def test_every_landing_job_must_pass_in_one_attempt(
-    batch: bytes, expected: str
+    batch: bytes,
+    expected: str,
 ) -> None:
     assert proof(batch=batch) == expected
 
@@ -175,7 +108,8 @@ def test_newer_run_supersedes_a_successful_run() -> None:
     pending = VALID.replace(b"completed", b"in_progress").replace(
         b'"success"', b"null"
     )
-    previous = VALID.partition(b"[")[2][:-2].replace(b'"id": 57', b'"id": 49')
+    _, _, array = VALID.partition(b"[")
+    previous = array.removesuffix(b"]}").replace(b'"id": 57', b'"id": 49')
     both = pending.replace(b'"total_count": 1', b'"total_count": 2').replace(
         b'"workflow_runs": [', b'"workflow_runs": [' + previous + b","
     )

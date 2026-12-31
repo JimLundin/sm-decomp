@@ -166,8 +166,8 @@ class Gh:
                 )
             )
 
-        def read(path: str) -> bytes:
-            return gh("api", f"repos/{target.repository}/{path}").encode()
+        def read(endpoint: str) -> bytes:
+            return gh("api", f"repos/{target.repository}/{endpoint}").encode()
 
         return acceptance(review, read, target=target)
 
@@ -404,7 +404,11 @@ def require_base(repo: Path, *, expected: str, head: str) -> None:
 
 
 def wait_for_base(
-    landing: Landing, *, expected: str, head: str, wait: Callable[[], None]
+    landing: Landing,
+    *,
+    expected: str,
+    head: str,
+    wait: Callable[[], None],
 ) -> None:
     for _ in range(POLLS):
         _ = output(landing.repo, "fetch", "-q", "origin")
@@ -437,7 +441,7 @@ def wait_for_ci(
             say(f"#{target.number} fetch failed: {fetched.stderr.strip()}")
         else:
             require_base(landing.repo, expected=target.base, head=target.head)
-            match catching(LandingError)(github.ci)(target):
+            match result := catching(LandingError)(github.ci)(target):
                 case Ok(state) if state == SUCCESS:
                     return
                 case Ok(state) if state == PENDING:
@@ -449,8 +453,8 @@ def wait_for_ci(
                     raise LandingError(message, 4)
                 case Err(RunListingError() as invalid):
                     raise invalid
-                case Err(error):
-                    say(f"#{target.number} is not ready: {error}")
+                case _:
+                    say(f"#{target.number} is not ready: {result.error}")
         wait()
     message = f"#{target.number} timed out"
     raise LandingError(message, 5)
