@@ -4251,10 +4251,10 @@ fn check_visit_refusal(input: UpdateInput) {
     let mut world = ScriptedWorld::default();
     let before = world.clone();
     let turn = BeamTurn::new(input, &beam, Rules::REFERENCE, &mut world);
-    assert!(matches!(
-        turn.space_ordinary_power(&mut state),
-        Err(crate::PowerRefusal::UnsupportedVisit)
-    ));
+    assert_eq!(
+        turn.space_ordinary_power(&mut state).err(),
+        Some(crate::PowerRefusal::UnsupportedVisit)
+    );
     assert_eq!(state, entering);
     assert_eq!(world, before);
 }
