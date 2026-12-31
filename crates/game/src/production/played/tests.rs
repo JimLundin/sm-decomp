@@ -1978,7 +1978,7 @@ fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
     }
 }
 
-fn loading_with_clock(base: State) -> State {
+fn with_running_clock(base: State) -> State {
     let countdown = hud::Countdown::Begun(hud::BegunCountdown {
         time_left: hud::TimeLeft::new(0, 32, 0).unwrap(),
         age: hud::CountdownAge::BEGUN,
@@ -1992,10 +1992,7 @@ fn loading_with_clock(base: State) -> State {
         countdown,
         ..base.hud
     };
-    with_doors(
-        State { hud, ..base },
-        doors_at(rooms::doors::Phase::BUILDING),
-    )
+    State { hud, ..base }
 }
 
 fn load_held(room: &mut State, video: &mut RoomVideo, content: &Content) {
@@ -2034,7 +2031,10 @@ fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() 
         content: original,
     } = supplementary_fixture(None);
     let content = clock_destination(original, base.passage.room.id);
-    let mut room = loading_with_clock(base);
+    let mut room = with_doors(
+        with_running_clock(base),
+        doors_at(rooms::doors::Phase::BUILDING),
+    );
     let picture = room
         .hud
         .countdown
@@ -2054,4 +2054,75 @@ fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() 
     assert_eq!(video.clock_picture.prepared, destination_clock);
     video.install_clock(None, PassagePublication::Publishes);
     assert_eq!(video.clock_picture.published, destination_clock);
+}
+
+#[test]
+fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
+    use crate::production::room_loading::LoadFault;
+    use crate::production::{Production, ProductionFault, RoomAdmission, SceneFrame, Unsupported};
+
+    let mut room = with_running_clock(state(Vec::new()));
+    room.hold_whole_energy(types::WholeEnergy::new(29).unwrap());
+    let id = room.passage.room.id;
+    let snapshot = RoomSnapshot {
+        room,
+        video: Box::default(),
+        cartridge: None,
+        clock: clock(),
+        progress: Progress::default(),
+    };
+    let clean = content();
+    let clean_entry = RoomAdmission::new(clean.clone(), rules()).unwrap();
+    let mut control = clean_entry.admit(snapshot.clone()).unwrap();
+    let turn = Frame {
+        inputs: &inputs(types::Buttons::default()),
+        passing: &passing(),
+        hud: hud_frame(),
+    };
+    let advance = |game: &mut Production| game.advance(SceneFrame::Played(turn.into()).into());
+    let direct = advance(&mut control).unwrap();
+    let outcome = direct.scene.clone().unwrap().played().unwrap();
+    assert!(
+        outcome
+            .room
+            .effects
+            .iter()
+            .any(|offer| offer.cue == sound::CueId::LowEnergyWarning)
+    );
+    let published = RoomAdmission::into_room(control.clone()).unwrap().video;
+    assert!(!published.clock_picture.published.is_empty());
+
+    for (bad_clock, missing_room, fault) in [
+        (true, false, Fault::Hud),
+        (false, true, Fault::Load(LoadFault::NotInWorld(id))),
+        (true, true, Fault::Hud),
+    ] {
+        let mut content = clean.clone();
+        if bad_clock {
+            content.clock_figures.frame.entries = Vec::from_iter(std::iter::repeat_n(
+                data::spritemap::SpritemapEntry::default(),
+                65_536,
+            ));
+        }
+        if missing_room {
+            // Keep the prepared loader intact so only the door lookup loses the room.
+            content.rooms.world = data::assets::world::World::default();
+        }
+        let mut game = RoomAdmission::new(content, rules())
+            .unwrap()
+            .admit(snapshot.clone())
+            .unwrap();
+        let before = game.state().clone();
+        assert_eq!(
+            advance(&mut game),
+            Err(ProductionFault::Unsupported(Unsupported::Played(fault))),
+            "bad clock: {bad_clock}, missing room: {missing_room}"
+        );
+        assert_eq!(game.state(), &before);
+
+        // Repair the fixture content while retaining the state from the refused turn.
+        game.context = control.context.clone();
+        assert_eq!(advance(&mut game).unwrap(), direct);
+        assert_eq!(game, control);
+    }
 }
