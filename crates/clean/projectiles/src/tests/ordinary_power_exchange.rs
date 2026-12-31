@@ -63,22 +63,19 @@ fn expected_steps(label: &str) -> Vec<Step> {
     decode_steps(label).expect("unknown exchange step")
 }
 fn decode_steps(label: &str) -> Option<Vec<Step>> {
-    Some(match label {
-        "Controls:None" => Vec::from([Step::Controls(Selection::None)]),
-        "Controls:OneShotMissiles" => Vec::from([Step::Controls(Selection::OneShot(MISSILES))]),
-        "Refused" => Vec::from([Step::Refused]),
-        other => match other.split_once(':') {
-            Some(("Spacing", frames)) => {
-                Vec::from([Step::Spacing(frames.parse().expect("invalid spacing"))])
-            }
-            Some(("Launch", slot)) => Vec::from([
-                Step::Launch,
-                Step::Cell(slot.parse().expect("invalid slot")),
-            ]),
-            Some(("Flight", slot)) => Vec::from([Step::Cell(slot.parse().expect("invalid slot"))]),
-            _ => return None,
+    match label {
+        "Controls:None" => Some(Vec::from([Step::Controls(Selection::None)])),
+        "Controls:OneShotMissiles" => {
+            Some(Vec::from([Step::Controls(Selection::OneShot(MISSILES))]))
+        }
+        "Refused" => Some(Vec::from([Step::Refused])),
+        other => match other.split_once(':')? {
+            ("Spacing", frames) => Some(Vec::from([Step::Spacing(frames.parse().ok()?)])),
+            ("Launch", slot) => Some(Vec::from([Step::Launch, Step::Cell(slot.parse().ok()?)])),
+            ("Flight", slot) => Some(Vec::from([Step::Cell(slot.parse().ok()?)])),
+            _ => None,
         },
-    })
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FlightResponse {
@@ -523,17 +520,21 @@ fn check_published(case: &Case, published: &Published) {
         weapons,
         frame,
     } = published;
-    if let Some(id) = &case.expected_weapon {
-        assert_eq!(case.expected_slots, None, "conflicting expectations");
-        let expected = fixture(id).after;
-        assert_eq!(state_value(state), expected.state, "{}", case.id);
-        assert_eq!(*weapons, expected.events, "{}", case.id);
-        assert_eq!(*contacts, expected.contacts, "{}", case.id);
-    } else if let Some(slots) = &case.expected_slots {
-        check_slots(case, published, slots);
-    } else {
-        assert_eq!(weapons.as_slice(), []);
-        assert_eq!(contacts.as_slice(), []);
+    match &case.expected_weapon {
+        Some(id) => {
+            assert_eq!(case.expected_slots, None, "conflicting expectations");
+            let expected = fixture(id).after;
+            assert_eq!(state_value(state), expected.state, "{}", case.id);
+            assert_eq!(*weapons, expected.events, "{}", case.id);
+            assert_eq!(*contacts, expected.contacts, "{}", case.id);
+        }
+        None => match &case.expected_slots {
+            Some(slots) => check_slots(case, published, slots),
+            None => {
+                assert_eq!(weapons.as_slice(), []);
+                assert_eq!(contacts.as_slice(), []);
+            }
+        },
     }
     check_counters(case, state);
     check_hud(case, hud, frame.as_ref());
