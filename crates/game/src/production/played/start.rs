@@ -35,13 +35,10 @@ impl State {
         let scenes::arrival::NewGameBegun {
             state: arrival_state,
             start: handed_on,
-        } = scenes::arrival::new_game_begins(brightness, colours.target.clone(), &content.start);
+        } = scenes::arrival::new_game_begins(brightness, colours.target, &content.start);
         Self::start_at(
             StartRoom {
-                palettes: Palettes {
-                    current: colours.current,
-                    target: handed_on.goal.clone(),
-                },
+                current: colours.current,
                 hud: hud::HudState::before_new_file(),
                 energy: arrival.health.energy.whole,
                 arrival: arrival_state,
@@ -63,7 +60,25 @@ impl State {
         content: &super::Content,
         progress: &session::progress::Progress,
     ) -> Result<StartedRoom, Fault> {
-        let mut started = load_start(content, progress, &initial, clock.random)?;
+        let visit = super::passage::Visit {
+            content,
+            progress,
+            carry: rooms::loader::LoadCarry {
+                palettes: Palettes {
+                    current: initial.current.clone(),
+                    target: initial.start.goal.clone(),
+                },
+                random: clock.random,
+            },
+        };
+        let mut started = visit.load(
+            rooms::loader::RoomLoad::Start {
+                request: rooms::RoomLoadRequest::Named(initial.destination),
+                preface: rooms::landing_load::LoadPhase::Ready,
+            },
+            super::passage::Leaving::default(),
+            actors::population::stage::Stage::Calm,
+        )?;
         started
             .room
             .entry
@@ -130,35 +145,6 @@ fn calm_station(placed: actors::PopulationPlacement) -> super::station::State {
     }
 }
 
-fn load_start(
-    content: &super::Content,
-    progress: &session::progress::Progress,
-    initial: &StartRoom,
-    random: shared_random::RandomSequence,
-) -> Result<super::passage::LoadedRoom, Fault> {
-    let turn = rooms::loader::LoadTurn {
-        load: rooms::loader::RoomLoad::Start {
-            request: rooms::RoomLoadRequest::Named(initial.destination),
-            preface: rooms::landing_load::LoadPhase::Ready,
-        },
-        content: &content.loader,
-        run: progress,
-    };
-    super::passage::load(
-        &turn,
-        super::passage::Leaving::default(),
-        super::passage::Carry {
-            palettes: initial.palettes.clone(),
-            random,
-        },
-        super::passage::Placing {
-            ceres_colours: &content.ceres_colours,
-            door_program: &content.door_program,
-            stage: actors::population::stage::Stage::Calm,
-        },
-    )
-}
-
 fn staged_video(
     content: &super::Content,
     started: &super::passage::LoadedRoom,
@@ -175,7 +161,7 @@ fn staged_video(
 }
 
 struct StartRoom {
-    palettes: Palettes,
+    current: render::Palette,
     hud: hud::HudState,
     energy: types::WholeEnergy,
     arrival: scenes::arrival::state::ArrivalState,
@@ -222,10 +208,7 @@ impl State {
         } = saved;
         Self::start_at(
             StartRoom {
-                palettes: Palettes {
-                    current,
-                    target: entry.start.goal.clone(),
-                },
+                current,
                 hud,
                 energy,
                 arrival: entry.state,
