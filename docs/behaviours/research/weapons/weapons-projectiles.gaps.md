@@ -73,3 +73,25 @@ constructed or restored occupied zero-hold state. See the
 
 The comparison retains presence and firing direction. It omits the high publication marker
 of the original writer.
+
+## Played production input at the ordinary Power boundary
+
+The scoped comparison and checked ordinary-power recipe above have their own entry
+points. The played Game route still needs production owners for the inputs at
+`chain-any-0003-DFD7` 156 → 157.
+
+| Input | Owner and timing | Distinguishing evidence |
+| --- | --- | --- |
+| Offer and clock | Play admits the entering visit before population. The caller supplies independent cannon time. Projectiles spends spacing once before ordinary HUD controls. | The ordinary clock runs down after release. A live body at nonzero cooldown distinguishes ShotsOnly from an omitted visit. The empty Ceres lock cannot distinguish them. |
+| Power eligibility | HUD resolves entering controls once using entering facing and stock. Dispatch reads the resulting selection and one-shot mode together with actual equipment, charge, grapple and pose eligibility. Later HUD work uses that same selection result. | The recorded release has unchanged selection. A changed selection and a competing action need constructed contrasts before widening admission. |
+| Muzzle and view | Player supplies entering centre and applied pose history. Checked pose content supplies the current muzzle and earlier heading for fallback. Camera supplies its pre-follow view and retained vertical fraction. | The entering standing muzzle gives Y 393. Substituting the previous moving descriptor gives Y 390. The witness has a static camera and zero vertical fraction, so camera timing needs a separate contrast. |
+| Inherited travel | Player carries four directional receipts from prior movement. A successful visit spends them before later movement publishes replacements. | Rightward inheritance contributes 768 speed units at launch. The opposing fraction used by the rightward calculation is zero. Centre displacement and the new turn's travel both miss this contribution. |
+| Carried state | Projectiles owns cooldown and complete slots. Player carries aim and both raw draw samples. The offered visit clears pending aim even without launch. The logical draw writes physical history independently. | The saved fresh Shoot appears after the 157 draw, then is read with Shoot released on the next visit. An empty draw and an omitted draw must differ across restore and a changed binding. |
+
+Read the entering inputs independently and compare the committed cuts through 166
+from one seed. Keep the door consumption at 160 and removal at 161 as receiver
+comparisons until the contact owner supplies its production event. Require exact
+checkpoint continuation and a late refusal followed by retry against an
+uninterrupted control. Compare the first differing input before comparing the shot.
+The existing schedule vectors exercise the offer with supplied weapon context.
+The producer contrasts above remain open until they exercise the actual owners.
