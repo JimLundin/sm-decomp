@@ -7,9 +7,8 @@ use data::assets::actors::BASE_COLOURS;
 use data::assets::countdown::Figures;
 use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
-use render::SpriteSet;
 use render::budget::SlotsUsed;
-use render::sprite::{SpriteFrameInputs, SpritePiece};
+use render::sprite::SpriteFrameInputs;
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 
@@ -50,25 +49,15 @@ pub(super) fn draw(
     let CountdownContribution::Placed(placed) = planned else {
         return Err(Fault::Timer);
     };
-    let layout = picture.layout(&art.pieces()).ok_or(Fault::Timer)?;
-    let colours = BASE_COLOURS
-        .sprite(layout.colours)
-        .map_err(|owner| Fault::Sprites(Refusal::NoOwnerSet(owner)))?;
     batch
         .write_sprite_group(&placed, 0..placed.writes.len())
         .map_err(Fault::Sprites)?;
-    Ok(layout
-        .figures
+    Ok(placed
+        .writes
         .iter()
-        .flat_map(|part| art.of(part.figure).pieces())
-        .map(|piece| timer_sprite(piece, colours))
+        .map(|write| TimerSprite(attributes(write.look).word()))
         .collect())
 }
 
-fn timer_sprite(piece: &SpritePiece, colours: SpriteSet) -> TimerSprite {
-    let look = data::spritemap::SpriteAttributes {
-        palette: colours.get(),
-        ..attributes(piece.look)
-    };
-    TimerSprite(look.word())
-}
+#[cfg(test)]
+mod tests;
