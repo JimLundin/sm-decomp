@@ -2131,13 +2131,7 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
     let direct = advance_clock_turn(&mut control).unwrap();
     assert_clock_publication(&control, &direct);
 
-    let clock_refusal = refusing_clock_content(clean.clone());
-    let door_fault = Fault::Load(LoadFault::NotInWorld(snapshot.room.passage.room.id));
-    for (content, fault) in [
-        (clock_refusal.clone(), Fault::Hud),
-        (refusing_door_content(clean), door_fault),
-        (refusing_door_content(clock_refusal), Fault::Hud),
-    ] {
+    let check = |content, fault| {
         let mut game = RoomAdmission::new(content, rules())
             .unwrap()
             .admit(snapshot.clone())
@@ -2154,5 +2148,10 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
         };
         assert_eq!(advance_clock_turn(&mut retry).unwrap(), direct);
         assert_eq!(retry, control);
-    }
+    };
+    let clock_refusal = refusing_clock_content(clean.clone());
+    let door_fault = Fault::Load(LoadFault::NotInWorld(snapshot.room.passage.room.id));
+    check(clock_refusal.clone(), Fault::Hud);
+    check(refusing_door_content(clean), door_fault);
+    check(refusing_door_content(clock_refusal), Fault::Hud);
 }
