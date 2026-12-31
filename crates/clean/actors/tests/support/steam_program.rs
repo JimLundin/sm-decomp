@@ -1,3 +1,5 @@
+use crate::support::admission::Programs;
+use actors::population::ActorContent;
 use core::num::NonZeroU8;
 
 use actors::bosses::ridley::outcome::RidleyOutcome;
@@ -426,16 +428,11 @@ impl Room {
             actors
         );
         assert_eq!(
-            actors.filter(|admitted| admitted.can_restore_vents(programs)),
-            actors
-        );
-        assert_eq!(
-            actors.filter(|admitted| admitted.is_overlay_admitted(&reference_overlay_program())),
-            actors
-        );
-        assert_eq!(
-            actors.filter(|admitted| admitted.can_restore_doors(&crate::door_fixture::reference())),
-            actors
+            saved.actors.admit(&ActorContent {
+                vents: programs,
+                ..Programs::reference().content()
+            }),
+            Ok(())
         );
         assert_eq!(saved, before);
         self.actors = saved.actors;
@@ -903,7 +900,13 @@ impl InvalidRestore {
         let actors =
             StationActors::new(Vec::from([StationActor::Room(RoomActor::Vent(vent))])).unwrap();
         let saved: StationActors = toml::from_str(&toml::to_string(&actors).unwrap()).unwrap();
-        if saved.can_restore_vents(programs) && self.is_pictured(programs, cursor) {
+        saved
+            .admit(&ActorContent {
+                vents: programs,
+                ..Programs::reference().content()
+            })
+            .ok()?;
+        if self.is_pictured(programs, cursor) {
             Some(self)
         } else {
             None

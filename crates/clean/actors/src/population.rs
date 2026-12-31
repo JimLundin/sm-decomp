@@ -1,3 +1,5 @@
+mod admission;
+pub use admission::{ActorContent, ActorRestoreRefusal};
 pub mod contact;
 pub mod exchange;
 pub mod inputs;

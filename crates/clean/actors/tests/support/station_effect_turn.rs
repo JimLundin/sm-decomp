@@ -1,3 +1,5 @@
+use crate::support::admission::Programs;
+use actors::population::ActorContent;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
@@ -174,17 +176,14 @@ impl StationEffectVector {
         let saved = toml::to_string(&roster).unwrap();
         let restored: StationActors = toml::from_str(&saved).unwrap();
         assert_eq!(restored, roster, "{}: roster round trip", self.id);
-        let admitted = Some(&restored);
         assert_eq!(
-            admitted.filter(|actors| actors.has_restorable_ridley(content)),
-            admitted,
-            "{}: Ridley restore",
-            self.id
-        );
-        assert_eq!(
-            admitted.filter(|actors| actors.can_restore_doors(doors)),
-            admitted,
-            "{}: door restore",
+            restored.admit(&ActorContent {
+                doors,
+                ridley: content,
+                ..Programs::reference().content()
+            }),
+            Ok(()),
+            "{}: roster restore",
             self.id
         );
         restored

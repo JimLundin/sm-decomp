@@ -1,3 +1,4 @@
+use crate::support::admission::Programs;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::clock::ActorClock;
 use actors::door::phase::Phase;
@@ -9,6 +10,7 @@ use actors::population::roster::{
 };
 use actors::population::rules::Rules;
 use actors::population::stage::{ColourSet, DoorOwner, Stage};
+use actors::population::{ActorContent, ActorRestoreRefusal};
 use actors::shaft::lights::LightsInputs;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::overlay::{
@@ -355,11 +357,7 @@ impl OverlayProgramVector {
 impl OverlayTrace {
     fn admitted_before(&self, prior: &OverlayRow, id: &str) -> StationActors {
         let saved = round_trip(&roster(prior.saved(self.anchor).unwrap()));
-        assert_eq!(
-            Some(&saved).filter(|kept| kept.is_overlay_admitted(&self.program)),
-            Some(&saved),
-            "{id}: before"
-        );
+        assert_eq!(admit_overlay(&saved, &self.program), Ok(()), "{id}: before");
         saved
     }
 
@@ -408,8 +406,8 @@ fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) 
         Ok(overlay) => {
             let saved = round_trip(&roster(overlay));
             assert_eq!(
-                Some(&saved).filter(|kept| kept.is_overlay_admitted(program)),
-                None,
+                admit_overlay(&saved, program),
+                Err(ActorRestoreRefusal::Overlay),
                 "{overlay:?}"
             );
         }
@@ -426,10 +424,7 @@ fn step(
         Operation::Place => {
             let placed = place(row, trace);
             let saved = round_trip(&placed);
-            assert_eq!(
-                Some(&saved).filter(|kept| kept.is_overlay_admitted(&trace.program)),
-                Some(&saved)
-            );
+            assert_eq!(admit_overlay(&saved, &trace.program), Ok(()));
             let _ = actors.replace(placed);
             None
         }
@@ -437,10 +432,7 @@ fn step(
         Operation::Turn => {
             let live = actors.as_ref().unwrap();
             let restored = round_trip(live);
-            assert_eq!(
-                Some(&restored).filter(|kept| kept.is_overlay_admitted(&trace.program)),
-                Some(&restored)
-            );
+            assert_eq!(admit_overlay(&restored, &trace.program), Ok(()));
             let actual = turn(row, live, trace);
             let replay = turn(row, &restored, trace);
             assert_eq!(actual, replay);
@@ -448,6 +440,16 @@ fn step(
             Some(actual.observation)
         }
     }
+}
+
+fn admit_overlay(
+    actors: &StationActors,
+    overlay: &OverlayProgram,
+) -> Result<(), ActorRestoreRefusal> {
+    actors.admit(&ActorContent {
+        overlay,
+        ..Programs::reference().content()
+    })
 }
 
 fn roster(overlay: ShaftOverlay) -> StationActors {
@@ -682,8 +684,8 @@ fn check_shaken_refused(program: &OverlayProgram, placed: ShaftOverlay) {
     };
     let shaken = round_trip(&roster(overlay));
     assert_eq!(
-        Some(&shaken).filter(|kept| kept.is_overlay_admitted(program)),
-        None
+        admit_overlay(&shaken, program),
+        Err(ActorRestoreRefusal::Overlay)
     );
 }
 
@@ -693,10 +695,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     let placed = actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
     check_shaken_refused(&program, placed);
     let mut actors = round_trip(&roster(continued(placed)));
-    assert_eq!(
-        Some(&actors).filter(|saved| saved.is_overlay_admitted(&program)),
-        Some(&actors)
-    );
+    assert_eq!(admit_overlay(&actors, &program), Ok(()));
     let offer = actors::shaft::overlay::turn_shaft_overlay(
         actors.overlay_mut().unwrap(),
         LightsInputs {
@@ -714,10 +713,7 @@ fn only_fresh_admission_requires_the_full_placement_clock() {
     assert_ne!(offer.figure, None, "offer.figure must not be None");
     let restored = round_trip(&actors);
     assert_eq!(restored.overlay().unwrap().clock, ActorClock::PLACED);
-    assert_eq!(
-        Some(&restored).filter(|kept| kept.is_overlay_admitted(&program)),
-        Some(&restored)
-    );
+    assert_eq!(admit_overlay(&restored, &program), Ok(()));
 }
 
 fn continued(placed: ShaftOverlay) -> ShaftOverlay {

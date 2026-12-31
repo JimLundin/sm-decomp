@@ -1,3 +1,4 @@
+use crate::support::admission::Programs;
 use crate::support::population::{PALETTE_OWNERS, sprite_sets};
 use actors::bosses::ridley::fight::picture::FightPictureStage;
 use actors::bosses::ridley::outcome::RidleyOutcome;
@@ -14,6 +15,7 @@ use actors::population::inputs::Inputs;
 use actors::population::roster::{
     DoorRules, FrameStart, SamusPresence, StationProgress, StationTurn,
 };
+use actors::population::{ActorContent, ActorRestoreRefusal};
 use collision::DoorContact;
 use core::num::NonZeroU16;
 use render::budget;
@@ -994,8 +996,11 @@ impl InvalidRestore {
         });
         let saved = toml::from_str::<StationActors>(&toml::to_string(&roster).unwrap()).unwrap();
         assert_eq!(
-            Some(&saved).filter(|actors| actors.can_restore_doors(program)),
-            None,
+            saved.admit(&ActorContent {
+                doors: program,
+                ..Programs::reference().content()
+            }),
+            Err(ActorRestoreRefusal::Door(actors::slots::Slot::FIRST)),
             "admitted {self:?}"
         );
     }
@@ -1082,8 +1087,11 @@ fn round_trip(door: CeresDoor, program: &DoorProgram) -> StationActors {
     let saved = toml::to_string(&roster(door)).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
     assert_eq!(
-        Some(&restored).filter(|actors| actors.can_restore_doors(program)),
-        Some(&restored)
+        restored.admit(&ActorContent {
+            doors: program,
+            ..Programs::reference().content()
+        }),
+        Ok(())
     );
     assert_eq!(restored.doors().next(), Some(&door));
     restored

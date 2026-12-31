@@ -402,6 +402,7 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
     crate::content::loader::loader_content(rooms, flashbacks).unwrap()
 }
 
+mod actor_restore;
 #[path = "../../../../clean/actors/tests/door_fixture/mod.rs"]
 mod door_fixture;
 mod front_scroll;

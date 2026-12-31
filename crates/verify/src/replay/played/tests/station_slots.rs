@@ -5,7 +5,7 @@ use crate::replay::{ceres, result::Outcome, ridley_warning_native};
 use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
-use game::production::played::{Fault, Outputs, station::ActorFault};
+use game::production::played::{Fault, Outputs};
 
 const CARRIED: &str = "carried Ceres station comparisons";
 const SINGLE_OFFER: &str = "a single door offer on the first ordinary turn";
@@ -570,8 +570,8 @@ fn refused_positions(
         set_warning_typing(&mut changed.room.station.actors, progress);
         assert_eq!(
             run.played.admit(changed).err(),
-            Some(AdmissionFault::Played(Fault::Actor(
-                ActorFault::WARNING_STATE
+            Some(AdmissionFault::Played(Fault::ActorRestore(
+                actors::population::ActorRestoreRefusal::WarningPhase
             )))
         );
     }

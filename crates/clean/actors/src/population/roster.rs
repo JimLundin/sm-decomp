@@ -7,16 +7,14 @@ use crate::bosses::ridley::colours::RidleyColours;
 use crate::bosses::ridley::flyby::{FlybyColourUpdate, QuakeRequest};
 use crate::bosses::ridley::getaway::progress::Push;
 use crate::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
-use crate::bosses::ridley::waking::RidleyContent;
 use crate::colour::ColourRun;
 use crate::door::{CeresDoor, DoorProgram, Run};
 use crate::population::inputs::Inputs;
 use crate::population::rules::Rules;
 use crate::population::stage::{DoorColours, ShakeStart, Stage};
-use crate::shaft::overlay::{OverlayProgram, OverlayTurn, ShaftOverlay};
+use crate::shaft::overlay::{OverlayTurn, ShaftOverlay};
 use crate::shaft::rotation::ShaftRotation;
 use crate::slots::{self, Occupied, Placement, Slot, Slots, TurnOrder, Turned};
-use crate::vent::program::VentPrograms;
 use crate::vent::{MountedVent, Vent, VentTurn};
 use crate::warning::state::WarningState;
 
@@ -721,17 +719,36 @@ impl StationActors {
     }
 
     pub fn doors(&self) -> impl DoubleEndedIterator<Item = &CeresDoor> {
-        self.room_actors().filter_map(|actor| match actor {
-            RoomActor::Door(door) => Some(door),
-            RoomActor::Vent(_) | RoomActor::MountedVent(_) => None,
-        })
+        self.door_slots().map(|entry| entry.occupant)
+    }
+
+    pub(super) fn door_slots(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, CeresDoor>> {
+        self.occupied()
+            .filter_map(|Occupied { slot, occupant }| match occupant {
+                StationActor::Room(RoomActor::Door(door)) => Some(Occupied {
+                    slot,
+                    occupant: door,
+                }),
+                StationActor::Head(_)
+                | StationActor::Room(RoomActor::Vent(_) | RoomActor::MountedVent(_)) => None,
+            })
     }
 
     pub fn vents(&self) -> impl DoubleEndedIterator<Item = &Vent> {
-        self.room_actors().filter_map(|actor| match actor {
-            RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }) => Some(vent),
-            RoomActor::Door(_) => None,
-        })
+        self.vent_slots().map(|entry| entry.occupant)
+    }
+
+    pub(super) fn vent_slots(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, Vent>> {
+        self.occupied()
+            .filter_map(|Occupied { slot, occupant }| match occupant {
+                StationActor::Room(
+                    RoomActor::Vent(vent) | RoomActor::MountedVent(MountedVent { vent, .. }),
+                ) => Some(Occupied {
+                    slot,
+                    occupant: vent,
+                }),
+                StationActor::Head(_) | StationActor::Room(RoomActor::Door(_)) => None,
+            })
     }
 
     pub fn mounted_vents(&self) -> impl DoubleEndedIterator<Item = Occupied<'_, MountedVent>> {
@@ -763,31 +780,6 @@ impl StationActors {
     #[must_use]
     pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
         blocking(self.doors(), rules, program)
-    }
-
-    #[must_use]
-    pub fn can_restore_doors(&self, program: &DoorProgram) -> bool {
-        self.doors()
-            .all(|door| program.can_admit(door.variant, door.cursor))
-    }
-
-    #[must_use]
-    pub fn can_restore_vents(&self, programs: &VentPrograms) -> bool {
-        self.vents().all(|vent| vent.restore(programs).is_some())
-    }
-
-    #[must_use]
-    pub fn is_overlay_admitted(&self, program: &OverlayProgram) -> bool {
-        self.overlay()
-            .into_iter()
-            .all(|overlay| overlay.is_admitted_by(program))
-    }
-
-    #[must_use]
-    pub fn has_restorable_ridley(&self, content: &RidleyContent) -> bool {
-        self.last_ridley()
-            .into_iter()
-            .all(|ridley| ridley.restore(content).is_some())
     }
 
     pub fn take_turns_with(

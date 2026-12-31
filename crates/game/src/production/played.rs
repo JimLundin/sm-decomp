@@ -246,6 +246,7 @@ pub enum Fault {
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
     Actor(station::ActorFault),
+    ActorRestore(actors::population::ActorRestoreRefusal),
     ArrivalGraphics,
     DoorEnemyGraphics,
     NewGame,

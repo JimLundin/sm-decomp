@@ -54,11 +54,10 @@ impl Content {
         })
     }
 
-    pub(crate) fn can_accept(&self, state: WarningState) -> bool {
-        self.with_model(|model| model.can_accept(state))
-    }
-
-    fn with_model<T>(&self, use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T) -> T {
+    pub(in crate::production) fn with_model<T>(
+        &self,
+        use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T,
+    ) -> T {
         let sprites = self
             .art
             .sprites

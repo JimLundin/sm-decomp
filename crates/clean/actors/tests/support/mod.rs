@@ -1,3 +1,4 @@
+pub(crate) mod admission;
 pub(crate) mod effects;
 pub(crate) mod elevator_pad_program;
 pub(crate) mod fade;

@@ -1,5 +1,7 @@
+use crate::support::admission::Programs;
 use actors::bosses::ridley::RidleySetup;
 use actors::bosses::ridley::waking::RemainingTurns;
+use actors::population::ActorContent;
 use core::num::Wrapping;
 use vector_file::NonEmpty;
 
@@ -741,11 +743,13 @@ pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option
     .unwrap();
     let saved = toml::to_string(&roster).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
-    if restored.has_restorable_ridley(content) {
-        restored.ridley().copied()
-    } else {
-        None
-    }
+    restored
+        .admit(&ActorContent {
+            ridley: content,
+            ..Programs::reference().content()
+        })
+        .ok()?;
+    restored.ridley().copied()
 }
 
 pub(crate) fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidley {

@@ -809,7 +809,6 @@ pub(super) fn validate(
         .map_err(Fault::Sound)
         .map_err(AdmissionFault::Played)?;
     if video.video.is_valid_image() {
-        warning_admitted(state, content)?;
         station_admitted(state, content)
     } else {
         Err(AdmissionFault::Played(Fault::VideoMemory))
@@ -854,42 +853,45 @@ fn room_geometry(
     }
 }
 
-fn warning_admitted(
-    state: &played::State,
+fn admit_roster(
+    station: &played::station::State,
     content: &played::Content,
-) -> Result<(), AdmissionFault> {
-    match state.station.actors.warning() {
-        Some(warning) => {
-            if matches!(content.warning.as_ref(), Some(art) if art.can_accept(warning)) {
-                Ok(())
-            } else {
-                Err(AdmissionFault::Played(played::Fault::Actor(
-                    ActorFault::WARNING_STATE,
-                )))
-            }
-        }
-        None => Ok(()),
-    }
+    warning: Option<&actors::warning::picture::WarningContent<'_, data::assets::art::Tile>>,
+) -> Result<(), actors::population::ActorRestoreRefusal> {
+    station.actors.admit(&actors::population::ActorContent {
+        doors: &content.door_program,
+        vents: &content.vent_content.programs,
+        overlay: &content.overlay_program,
+        ridley: &content.ridley,
+        warning,
+    })
 }
 
 fn station_admitted(
     state: &played::State,
     content: &played::Content,
 ) -> Result<(), AdmissionFault> {
-    let actors = &state.station.actors;
-    if !state.station.is_shaft_consistent()
-        || !actors.can_restore_doors(&content.door_program)
-        || !actors.can_restore_vents(&content.vent_content.programs)
-        || !actors.is_overlay_admitted(&content.overlay_program)
-        || !actors.has_restorable_ridley(&content.ridley)
-        || !state.station.pad_cover.is_admitted_by(&content.pad_program)
-    {
-        Err(AdmissionFault::Played(played::Fault::Actor(
-            ActorFault::STATION_STATE,
-        )))
-    } else {
-        station_shaft(state, content)
+    use actors::population::ActorRestoreRefusal;
+    let station = &state.station;
+    let result = match station.actors.warning().and(content.warning.as_ref()) {
+        Some(art) => art.with_model(|model| admit_roster(station, content, Some(model))),
+        None => admit_roster(station, content, None),
+    };
+    let invalid = AdmissionFault::Played(played::Fault::Actor(ActorFault::STATION_STATE));
+    let warning_refused = matches!(
+        result,
+        Err(ActorRestoreRefusal::MissingWarningContent | ActorRestoreRefusal::WarningPhase)
+    );
+    if !warning_refused && !station.is_shaft_consistent() {
+        return Err(invalid);
     }
+    result
+        .map_err(played::Fault::ActorRestore)
+        .map_err(AdmissionFault::Played)?;
+    if !station.pad_cover.is_admitted_by(&content.pad_program) {
+        return Err(invalid);
+    }
+    station_shaft(state, content)
 }
 
 fn station_shaft(state: &played::State, content: &played::Content) -> Result<(), AdmissionFault> {
