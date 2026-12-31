@@ -33,3 +33,156 @@ id = "C-passage-held"
 entries = ["RoomPlayerAdmission"]
 projectiles = "Held"
 pad_visit = "Carried"
+
+[[weapon_opportunity]]
+id = "C-weapon-pad"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Open"
+pad_hold = "Holding"
+screen_facing = "Screen"
+work = "PlayBegan"
+stopped = "Running"
+mode = "None"
+offered_clock = "None"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-lock"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Locked"
+screen_facing = "Right"
+pad_hold = "Released"
+work = "PlayBegan"
+stopped = "Running"
+mode = "ShotsOnly"
+offered_clock = "Running"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-running"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Open"
+screen_facing = "Right"
+pad_hold = "Released"
+work = "PlayBegan"
+stopped = "Running"
+mode = "WithCannon"
+offered_clock = "Running"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-stopped"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Open"
+screen_facing = "Right"
+pad_hold = "Released"
+work = "PlayBegan"
+stopped = "Stopped"
+mode = "WithCannon"
+offered_clock = "Stopped"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-no-work"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Locked"
+screen_facing = "Right"
+pad_hold = "Holding"
+work = "Absent"
+stopped = "Stopped"
+mode = "None"
+offered_clock = "None"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-screen"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Open"
+pad_hold = "Released"
+screen_facing = "Screen"
+work = "PlayBegan"
+stopped = "Stopped"
+mode = "ShotsOnly"
+offered_clock = "Stopped"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-both"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+lock = "Locked"
+screen_facing = "Right"
+pad_hold = "Holding"
+work = "PlayBegan"
+stopped = "Running"
+mode = "None"
+offered_clock = "None"
+refusal = "PadAndLock"
+
+[[weapon_opportunity]]
+id = "C-weapon-live-passage"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+work = "LivePassage"
+lock = "Open"
+screen_facing = "Right"
+pad_hold = "Released"
+stopped = "Running"
+mode = "None"
+offered_clock = "None"
+refusal = "LivePassage"
+
+[[weapon_opportunity]]
+id = "C-weapon-preparation"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+work = "Preparation"
+lock = "Locked"
+pad_hold = "Holding"
+screen_facing = "Screen"
+stopped = "Stopped"
+mode = "None"
+offered_clock = "None"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-passage-no-grant"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+work = "Absent"
+lock = "Open"
+pad_hold = "Released"
+screen_facing = "Right"
+stopped = "Running"
+mode = "None"
+offered_clock = "None"
+refusal = "None"
+
+[[weapon_opportunity]]
+id = "C-weapon-lock-continuation"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+work = "PlayContinues"
+lock = "Locked"
+pad_hold = "Released"
+screen_facing = "Screen"
+stopped = "Running"
+mode = "None"
+offered_clock = "None"
+refusal = "None"
+
+[[weapon_work_sequence]]
+id = "C-weapon-lock-on-next-grant"
+entries = ["WeaponOpportunity"]
+source = "constructed"
+steps = [
+  {work = "PlayBegan", lock = "Open", pad_hold = "Released", screen_facing = "Right", stopped = "Running", mode = "WithCannon", offered_clock = "Running", refusal = "None"},
+  {work = "PlayBegan", lock = "Locked", pad_hold = "Released", screen_facing = "Right", stopped = "Running", mode = "ShotsOnly", offered_clock = "Running", refusal = "None"},
+  {work = "PlayContinues", lock = "Locked", pad_hold = "Released", screen_facing = "Right", stopped = "Running", mode = "None", offered_clock = "None", refusal = "None"},
+]

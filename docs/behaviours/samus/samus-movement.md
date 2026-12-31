@@ -92,7 +92,7 @@ that may stand in for it (`WordwiseTopSpeed`'s `Exact`). Where `params` name a t
 ---
 
 **Controller exchange.** The player reads the intro's returned
-`types::save_files::ControlBindings` and a `player::controls::ControllerSample` (add in Player).
+`types::save_files::ControlBindings` and a `player::controls::ControllerSample`.
 Each sample carries
 two `types::Set<types::ControllerButton>` values, held and newly pressed. Each may be any
 subset of the twelve buttons. The player
@@ -347,6 +347,42 @@ place at a room's start is world-intro-rooms', written after the stand.
   unsupported input. [C-bound-refuse, C-bound-mixed, C-bound-items-refuse]
 - checked: constructed (the bound action cases).
 
+### DrawnControls
+
+- kind: mechanic
+- summary: the next cannon can distinguish a fresh press at the previous draw from a held button.
+- switch: none
+- Logical player draw visit after the cannon and pose updates → remember the physical
+  held and newly pressed sets separately.
+  The same visit supplies Jumping's held sample [R-controls-launch, R-controls-after-launch].
+- No draw visit → keep both sets. An admitted draw with an empty newly pressed set replaces
+  the old newly pressed set with empty [C-controls-missed-draw, C-controls-empty-draw].
+- At the next cannon visit, map the retained physical fresh set through the current file's
+  shoot binding. Current held and current fresh remain separate samples.
+  Read the carried history before the current draw can replace it
+  [C-controls-remapped, C-controls-released, C-controls-held-is-not-fresh,
+  C-controls-current-fresh-released].
+- Checkpoint the carried controls. Restore through the supported Player State
+  representation and compare both physical sets before the next reader or writer
+  [C-controls-restored, C-controls-remap-after-skip, C-controls-remap-after-empty].
+- checked: oracle (R-controls-launch, R-controls-after-launch); constructed (C-controls-missed-draw,
+  C-controls-empty-draw, C-controls-remapped, C-controls-released, C-controls-restored,
+  C-controls-remap-after-skip, C-controls-remap-after-empty, C-controls-held-is-not-fresh,
+  C-controls-current-fresh-released).
+
+Player retains the two physical `types::Set<types::ControllerButton>` fields in its
+controller sample. The missing retained shape is `player::controls::DrawnControls`.
+A caller starting mid-play supplies both sets from the last draw. In the constructed
+sequences the starting history is explicitly empty. The reader uses
+`types::save_files::ControlBindings` under BoundActions. Projectiles receives the
+separate `projectiles::ShootButton` and `projectiles::ShootPress` inputs under
+[HoldingShoot](../weapons/weapons-projectiles.md#holdingshoot)
+and [ShotSpacing](../weapons/weapons-projectiles.md#shotspacing). The three supplied
+fields of `projectiles::CannonInput` are `shoot`, `new_press` and `previous_new_press`.
+Apply BoundActions' independent sample and refusal rules before supplying them.
+The draw visit in passage is owned by
+[PassageJumpHistory](../game/passage-jump-history.md#passagejumphistory).
+
 ## 2. Her pose as the player sees it
 
 | Part | Values |
@@ -379,6 +415,7 @@ ends, `AnimationEnds`), upright while `StandingUp`.
 The ball `Still` is the ball at rest. While her body grows or shrinks, she moves as
 `SpeedBuildsAndBrakes` says. The frame a crouch or a morph starts, she is lowered
 (`ShrinkingLowersSamus`); the frame a taller pose starts, pose fit places her (`PoseFitAfterMoves`).
+
 
 ### HowSheIsDrawn
 - kind: output.
@@ -640,10 +677,9 @@ axis. These are named choices, not angles rounded to a movement direction.
   C-aim-moonwalk-jump].
 - Any other ordinary pose change, or ordinary selection keeps the same pose → no publication
   [C-aim-jump-held, C-aim-jump-released, C-aim-same-pose].
-- This output is a fresh publication, not retained State. The caller keeps an earlier pending
-  aim when no new heading is published; its ordinary interval clears pending aim after the
-  cannon pass, before her pose changes this frame. It can save and restore that pending aim as
-  any optional FiringDirection. W1 consumes it only on an available attempt (`CannonOrigin`).
+- This output publishes only a new heading. The caller retains pending aim across save and
+  restore as an optional FiringDirection. The interval lifetime and ordering are in
+  [PrePopulationWeapons](../game/population-schedule.md#prepopulationweapons).
 - The heading comes from pose content, not her horizontal speed or the new turn's facing.
   Moonwalking faces the way she walks while her gun points back, so its content heading matters.
 - checked: oracle (M0:80 to 81, pending at 81 and absent at 82);

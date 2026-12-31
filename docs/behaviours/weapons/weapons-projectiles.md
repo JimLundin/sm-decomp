@@ -164,16 +164,12 @@ starts from the last committed turn. A read-only world can share its terrain acr
 Draw list: her shots' pictures are rows of [the sprite draw list](../game/sprite-draw-list.md), in
 `SamusShots` and `Bursts`.
 
-The caller retains controls pressed this frame at the drawing phase after this frame's cannon and
-pose changes; the following cannon reads that retained value as `previous_new_press` through
-its configured shoot control. It is distinct from held-button history. A control-restoration
-path restores that saved history, and a skipped history writer retains it.
+[DrawnControls](../samus/samus-movement.md#drawncontrols) supplies
+`previous_new_press` from the retained draw sample through the configured shoot control.
 
-The ordinary cannon interval and the elevator/locked ShotsOnly interval clear caller-held
-pending aim after W1, even when no shot was attempted or available. Movement's later
-`TransitionFiringAim` publication supplies the next interval's pending heading. An interval without W1
- neither updates W1 nor performs this clear. An available attempt consumes pending aim
-at `CannonOrigin` before the interval clear.
+[PrePopulationWeapons](../game/population-schedule.md#prepopulationweapons)
+owns the interval clear. An available attempt consumes pending aim at
+`CannonOrigin` before that clear.
 
 In WithCannon, cooldown changes before firing. Firing happens before existing and newly spawned
 shots update.

@@ -8608,3 +8608,130 @@ bindings = [{ control = "ItemCancel", binding = { Unrecognized = { Word = 111 } 
 held = []
 pressed = []
 expected = { Refused = "Jump" }
+
+[[drawn_controls]]
+id = "R-controls-launch"
+entries = ["DrawnControls"]
+source = "recorded"
+before = {held = ["L"], fresh = ["L"]}
+draw = "Drawn"
+held = ["B", "Left", "X"]
+fresh = ["B", "Left", "X"]
+after = {held = ["B", "Left", "X"], fresh = ["B", "Left", "X"]}
+shoot = "X"
+reader = {held = "Held", fresh = "New", prior_fresh = "None"}
+
+[[drawn_controls]]
+id = "R-controls-after-launch"
+entries = ["DrawnControls"]
+source = "recorded"
+before = {held = ["B", "Left", "X"], fresh = ["B", "Left", "X"]}
+draw = "Drawn"
+held = ["B", "Right"]
+fresh = ["Right"]
+after = {held = ["B", "Right"], fresh = ["Right"]}
+shoot = "X"
+reader = {held = "Up", fresh = "None", prior_fresh = "New"}
+
+[[drawn_controls]]
+id = "C-controls-missed-draw"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = ["A", "B"], fresh = ["A"]}
+draw = "Skipped"
+held = ["A"]
+fresh = []
+after = {held = ["A", "B"], fresh = ["A"]}
+
+[[drawn_controls]]
+id = "C-controls-empty-draw"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = ["A", "B"], fresh = ["A"]}
+draw = "Drawn"
+held = ["A"]
+fresh = []
+after = {held = ["A"], fresh = []}
+
+[[drawn_controls]]
+id = "C-controls-remapped"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = ["A", "B"], fresh = ["A"]}
+draw = "Drawn"
+held = ["A"]
+fresh = []
+after = {held = ["A"], fresh = []}
+shoot = "A"
+reader = {held = "Held", fresh = "None", prior_fresh = "New"}
+previous_binding = "X"
+
+[[drawn_controls]]
+id = "C-controls-released"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = ["A", "B"], fresh = ["A"]}
+draw = "Drawn"
+held = []
+fresh = []
+after = {held = [], fresh = []}
+shoot = "A"
+reader = {held = "Up", fresh = "None", prior_fresh = "New"}
+
+[[drawn_controls]]
+id = "C-controls-restored"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = ["A", "B"], fresh = ["A"]}
+draw = "Drawn"
+held = ["A"]
+fresh = []
+after = {held = ["A"], fresh = []}
+shoot = "A"
+reader = {held = "Held", fresh = "None", prior_fresh = "New"}
+restore = "Restore"
+checkpoint = {held = ["A", "B"], fresh = ["A"]}
+
+[[drawn_controls_sequence]]
+id = "C-controls-remap-after-skip"
+entries = ["DrawnControls"]
+source = "constructed"
+initial = {held = [], fresh = []}
+steps = [
+  {shoot = "X", held = ["A", "B"], fresh = ["A"], draw = "Drawn", after = {held = ["A", "B"], fresh = ["A"]}},
+  {shoot = "X", held = ["A"], fresh = [], draw = "Skipped", after = {held = ["A", "B"], fresh = ["A"]}},
+  {shoot = "A", held = ["A"], fresh = [], checkpoint = {held = ["A", "B"], fresh = ["A"]}, reader = {held = "Held", fresh = "None", prior_fresh = "New"}, draw = "Skipped", after = {held = ["A", "B"], fresh = ["A"]}},
+]
+
+[[drawn_controls_sequence]]
+id = "C-controls-remap-after-empty"
+entries = ["DrawnControls"]
+source = "constructed"
+initial = {held = [], fresh = []}
+steps = [
+  {shoot = "X", held = ["A", "B"], fresh = ["A"], draw = "Drawn", after = {held = ["A", "B"], fresh = ["A"]}},
+  {shoot = "X", held = ["A"], fresh = [], draw = "Drawn", after = {held = ["A"], fresh = []}},
+  {shoot = "A", held = ["A"], fresh = [], checkpoint = {held = ["A"], fresh = []}, reader = {held = "Held", fresh = "None", prior_fresh = "None"}, draw = "Skipped", after = {held = ["A"], fresh = []}},
+]
+
+[[drawn_controls_sequence]]
+id = "C-controls-held-is-not-fresh"
+entries = ["DrawnControls"]
+source = "constructed"
+initial = {held = [], fresh = []}
+steps = [
+  {shoot = "X", held = ["A", "B"], fresh = ["A"], draw = "Drawn", after = {held = ["A", "B"], fresh = ["A"]}},
+  {shoot = "B", held = ["B"], fresh = [], checkpoint = {held = ["A", "B"], fresh = ["A"]}, reader = {held = "Held", fresh = "None", prior_fresh = "None"}, draw = "Drawn", after = {held = ["B"], fresh = []}},
+]
+
+[[drawn_controls]]
+id = "C-controls-current-fresh-released"
+entries = ["DrawnControls"]
+source = "constructed"
+before = {held = [], fresh = []}
+draw = "Skipped"
+held = []
+fresh = ["A"]
+after = {held = [], fresh = []}
+shoot = "A"
+reader = {held = "Up", fresh = "New", prior_fresh = "None"}

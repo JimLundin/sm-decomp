@@ -181,3 +181,139 @@ reported_enemies = "Admits"
 refused = "Export"
 trace = ["PopulationBeforeExport", "Export"]
 returned = []
+
+[[weapon_before_population]]
+id = "C-held-weapon-before-population"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "None"
+stopped = "Running"
+pending = "UpFacingRight"
+population = "Admitted"
+cooldown_before = 15
+cooldown_after = 15
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 2
+shot_x_at_population = 7278592
+pending_at_population = "UpFacingRight"
+visits = ["Population"]
+later_publication = "Absent"
+pending_after_movement = "UpFacingRight"
+
+[[weapon_before_population]]
+id = "C-locked-weapon-before-population"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "ShotsOnly"
+stopped = "Running"
+pending = "UpFacingRight"
+population = "Admitted"
+cooldown_before = 15
+cooldown_after = 15
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 1
+shot_x_at_population = 7548928
+pending_at_population = "Absent"
+visits = ["Weapons", "Population"]
+later_publication = "Absent"
+pending_after_movement = "Absent"
+
+[[weapon_before_population]]
+id = "C-weapon-before-population"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "WithCannon"
+stopped = "Running"
+pending = "UpFacingRight"
+population = "Admitted"
+cooldown_before = 15
+cooldown_after = 14
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 1
+shot_x_at_population = 7548928
+pending_at_population = "Absent"
+visits = ["Weapons", "Population"]
+later_publication = "DownRight"
+pending_after_movement = "DownRight"
+
+[[weapon_before_population]]
+id = "C-stopped-weapon-before-population"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "WithCannon"
+stopped = "Stopped"
+pending = "UpFacingRight"
+population = "Admitted"
+cooldown_before = 15
+cooldown_after = 32
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 2
+shot_x_at_population = 7278592
+pending_at_population = "Absent"
+visits = ["Weapons", "Population"]
+later_publication = "Absent"
+pending_after_movement = "Absent"
+
+[[weapon_before_population]]
+id = "C-weapon-without-population"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "WithCannon"
+stopped = "Running"
+pending = "UpFacingRight"
+population = "Held"
+cooldown_before = 15
+cooldown_after = 14
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 1
+shot_x_after = 7548928
+pending_after = "Absent"
+visits = ["Weapons"]
+later_publication = "Absent"
+pending_after_movement = "Absent"
+
+[[weapon_before_population]]
+id = "C-locked-stopped-weapon"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "ShotsOnly"
+stopped = "Stopped"
+pending = "UpFacingRight"
+population = "Admitted"
+cooldown_before = 15
+cooldown_after = 15
+shot_hold_before = 2
+shot_x_before = 7278592
+shot_hold_after = 1
+shot_x_at_population = 7548928
+pending_at_population = "Absent"
+visits = ["Weapons", "Population"]
+later_publication = "Absent"
+pending_after_movement = "Absent"
+
+[weapon_setup]
+# All weapon_before_population cases share this invented input.
+before = { "state" = { "cooldown" = 15, "count" = 1, "slots" = [{ "phase" = "Flying", "consumed" = "Available", "body" = { "heading" = "Right", "position" = [7278592, 13238272], "speed" = [1040, 0], "radius" = [3, 2], "damage" = 12, "trail" = 3, "clip" = { PowerBeam = { Flight = "Right" } }, "remaining" = 2, "next" = 1, "picture" = 1, "appearance" = { PowerBeam = 0 } } }, { "phase" = "Free", "retained_fraction" = [0, 0], "body" = { "trail" = 0 } }, { "phase" = "Free", "retained_fraction" = [0, 0], "body" = { "trail" = 0 } }, { "phase" = "Free", "retained_fraction" = [0, 0], "body" = { "trail" = 0 } }, { "phase" = "Free", "retained_fraction" = [0, 0], "body" = { "trail" = 0 } }] }, "input" = { "camera" = [0, 0], "room_screens" = [4, 4], "cannon" = { "shoot" = "Up", "new_press" = "None", "aim" = { Aimed = "Right" }, "centre" = [100, 200], "offset" = [7, 5], "moving_offset" = [11, 9], "lift" = 3 }, "inheritance" = {} }, "content" = { "damage" = 12, "clips" = [{ "id" = { PowerBeam = { Flight = "Right" } }, "clip" = { "frames" = [{ "hold" = 2, "picture" = 1, "radius" = [3, 2], "appearance" = { PowerBeam = 0 } }, { "hold" = 5, "picture" = 2, "radius" = [4, 1], "appearance" = { PowerBeam = 1 } }], "ending" = { RepeatFrom = 0 } } }, { "id" = { PowerBeam = "Impact" }, "clip" = { "frames" = [{ "hold" = 3, "picture" = 3, "radius" = [5, 5] }], "ending" = "Remove" } }] }, "world" = [["Passes"]] }
+
+[[weapon_receiver_refusal]]
+id = "C-weapon-receiver-refuses"
+entries = ["PrePopulationWeapons"]
+source = "constructed"
+mode = "WithCannon"
+clock = "Running"
+pending = "UpFacingRight"
+population = "Admitted"
+movement = "Admitted"
+weapon_reply = "Refused"
+visits = ["Weapons"]
+returned = "WeaponRefusal"
+candidate = "Absent"
+pending_after = "UpFacingRight"
+cooldown_after = 15
+shot_hold_after = 2
+shot_x_after = 7278592

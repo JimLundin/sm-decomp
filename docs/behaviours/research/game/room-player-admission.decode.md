@@ -167,3 +167,29 @@ saved and altered entries must retain their normal validations and
 the declared supplied readings. Retire the two combined arguments from
 the fresh replay's borrowed list when that path stops reading them.
 Keep them on every otherwise unchanged seeded route.
+
+## WeaponOpportunity
+
+The ordinary room reaches the entering player update before actor work. The
+held arrival pad uses the no-op update in the arrival fade and opening pad
+cuts. The Ceres shaft enters its locked update on 164→165 in
+`chain-any-0011-DF45`. The original locked update advances shots directly.
+Normal screen-facing update also bypasses the cannon clock and item controls.
+Stopped, side-facing normal update reaches the cannon clock and the item
+controls, then skips ordinary shot work while still stopped.
+`xray-scan-9a44` 92→93 independently shows the stopped clock becoming 32.
+These adjacent cases enter with empty pools. They provide no sensitive live
+Power comparison. The source mapping is in the restricted [weapons
+decode](../weapons/weapons-projectiles.decode.md#ordinary-cannon-caller-lifetime).
+
+The existing native doorway watch excludes both the weapon visit and the
+ordinary movement visit at `chain-any-0003-DFD7` 182→183, while draw and
+actor work still run. This observation does not admit weapon choices for
+other passage paths. There is no live Power witness for the pad, elevator,
+stopped Ceres, or passage, no simultaneous pad and elevator lock witness,
+and no production restoration or refusal claim.
+
+The locked continuation example is constructed. It combines the observed
+persistent shaft lock with the existing work/publication distinction in
+RoomWork to reject duplicate grants. No existing record proves a live
+locked Power shot across that boundary.

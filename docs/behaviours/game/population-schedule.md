@@ -8,6 +8,11 @@ Area crate: `play`.
 
 Mechanisms: none
 
+**Weapon exchange.** An offered `types::weapons::UpdateMode` and
+`projectiles::CannonClock` precede the population opportunity. The weapon owner receives
+`projectiles::CannonInput` and owns `projectiles::State`. The entering pending
+`types::weapons::FiringDirection` comes from Player.
+
 ## Entries
 
 ### RunningPopulation
@@ -86,3 +91,51 @@ reads it. [RoomSoundWork](shot-audio-order.md#roomsoundwork) places early actor
 offers before the player's motion results and preserves the sound of a late
 actor picture at that picture. Turning the shaft picture writer off still
 leaves the admitted logical actor draw opportunity in place.
+
+### PrePopulationWeapons
+
+- kind: timing
+- summary: an admitted ordinary weapon visit precedes the room population.
+- switch: none
+- [WeaponOpportunity](room-player-admission.md#weaponopportunity) offers a visit →
+  give Projectiles its entering inputs before the population takes its turn. Clear the
+  entering pending firing direction after the weapon visit, even when there was no
+  available attempt. This includes ShotsOnly and stopped WithCannon. The later pose
+  update can publish a new direction for the following weapon visit
+  [C-weapon-before-population, C-locked-weapon-before-population,
+  C-stopped-weapon-before-population, C-weapon-without-population,
+  C-locked-stopped-weapon].
+- Projectiles refuses an admitted visit → return that refusal before population or movement.
+  Return no candidate and preserve the entering pending direction. Use Projectiles'
+  [world refusal rule](../weapons/weapons-projectiles.md#order-that-matters) for the weapon
+  candidate. This adds no rollback for the rest of the room [C-weapon-receiver-refuses].
+- No weapon visit → keep the carried weapon state and pending direction. Existing
+  population and movement admissions still apply on their own terms
+  [C-held-weapon-before-population].
+- checked: constructed.
+
+An admitted weapon visit runs once even when the population is held. A stopped
+WithCannon still visits its owner once.
+
+Use the optional WeaponOpportunity offer and `Option<types::weapons::FiringDirection>`
+from [TransitionFiringAim](../samus/samus-movement.md#transitionfiringaim).
+Projectiles owns [ShotSpacing](../weapons/weapons-projectiles.md#shotspacing) and its
+update state. This order grants no target, hit, HUD, audio, or passage weapon visit.
+
+The constructed comparisons use the shared invented Power setup in the vector file.
+Use that setup as the receiver's entering state, content and world answers. Overlay
+only each case's offered mode, clock and pending direction. The common shoot input
+is released. The schedule invokes Projectiles' `BeamTurn` for each admitted visit.
+Sample slot zero's position in 1/65536 px units, clip hold and cooldown in updates,
+and the retained pending direction at the population visit. When the population is
+held, sample the same fields at the end of the schedule. Count the weapon and
+population visits independently of those state comparisons, including stopped time.
+The later Player publication replaces the retained heading when present. If movement
+publishes nothing, preserve the result of the weapon admission
+[C-weapon-before-population, C-held-weapon-before-population].
+
+For the refused example use a receiver stand-in that refuses its first offered visit with
+the given owner refusal. Give the population and movement both due visits. Compare the
+attempted weapon visit, absence of a candidate, and the retained pending direction
+and weapon state. The stand-in checks the scheduling boundary independently of a world
+failure and requires no projectile simulation.

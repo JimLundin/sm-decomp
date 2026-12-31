@@ -66,3 +66,57 @@ phase = "OtherPassage"
 work_start = "Began"
 reported_draw = "Held"
 visit = "Held"
+
+[[controls_visit]]
+id = "C-controls-before-publication"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Began"
+publication = "Held"
+visit = "Offered"
+before = {jump_count = 3, held = ["A"], fresh = ["A"]}
+jump = "A"
+held = ["A", "B"]
+fresh = ["B"]
+after = {jump_count = 4, held = ["A", "B"], fresh = ["B"]}
+
+[[controls_visit]]
+id = "C-controls-publication-only"
+entries = ["PassageJumpHistory"]
+source = "constructed"
+phase = "Brightening"
+work_start = "Continues"
+publication = "Published"
+visit = "Held"
+before = {jump_count = 3, held = ["A"], fresh = ["A"]}
+jump = "A"
+held = ["A", "B"]
+fresh = ["B"]
+after = {jump_count = 3, held = ["A"], fresh = ["A"]}
+
+[[controls_visit]]
+id = "R-controls-quieting"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "OtherPassage"
+reported_draw = "Drawn"
+visit = "Offered"
+before = {jump_count = 0, held = ["B", "Right"], fresh = []}
+jump = "A"
+held = ["B", "Right", "L"]
+fresh = ["L"]
+after = {jump_count = 0, held = ["B", "Right", "L"], fresh = ["L"]}
+
+[[controls_visit]]
+id = "R-controls-darkening"
+entries = ["PassageJumpHistory"]
+source = "recorded"
+phase = "OtherPassage"
+reported_draw = "Drawn"
+visit = "Offered"
+before = {jump_count = 0, held = ["Left", "A"], fresh = ["A"]}
+jump = "A"
+held = ["Left", "A"]
+fresh = []
+after = {jump_count = 1, held = ["Left", "A"], fresh = []}

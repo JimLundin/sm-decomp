@@ -1988,3 +1988,35 @@ compares `intro-actor.push-hold` and the pose and centre across cuts 2387 and 23
 indirectly through the later recoil motion. The contact vector compares those fields directly.
 [Health's reference evidence](samus-health.decode.md#ringprotection) gives the consumer comparison
 counts for both holds and direction.
+
+## DrawnControls
+
+The same logical Samus drawing call updates the jump duration and copies the
+current physical held and newly pressed controls separately, even with empty
+fresh input. The cannon reads saved fresh through the current file's live
+shoot binding. See the restricted weapons decode's Ordinary cannon caller lifetime.
+
+At `chain-any-0003-DFD7` 157 the draw retains the entering B, Left and X
+as both held and fresh. At 158 the entering shoot binding still maps X,
+which is absent from both current sets and present in the saved fresh set.
+The shot launched at 157 also had current fresh X, so its outcome alone
+cannot distinguish saved history. The control receipt at 158 can.
+
+The independent observer check reads actual current physical sets and seeds
+each span once. It carries both histories using independently located
+draw visits. It agrees on 10/10 transitions and 20/20 fields across M0
+cuts 156 to 158, M0 cuts 182 to 184 and the interrupted darkening cuts 194 to 200 in
+`chain-any-0009-DFD7`. Holding each admission's initial history agrees on
+3/10 transitions and 7/20 fields. Changed binding and scratch restoration
+are constructed. No existing recording changes its shoot binding across
+these visits, and scratch restoration establishes no production codec proof.
+
+The continuous constructed controls sequences start with empty saved
+sets and record A fresh with A and B held under the shoot binding X.
+Missing and empty draws admit different retained fresh sets at the
+restored A-bound reader. The separate B-bound reader has B held now
+and in the saved held set, but absent from both fresh sets. Reading
+saved held in place of saved fresh changes that receipt.
+
+R-controls-launch uses cut 157 and R-controls-after-launch uses cut 158
+in the row above. Their digital control sets and retained history are measured.
