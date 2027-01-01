@@ -3118,8 +3118,7 @@ admitted family content and rule identity. The Actors owner compares the effecti
 family participation choice when admitting a completed-turn restore. An omitted choice
 resolves to the same identity as explicit `ProcessOffScreen`. A valid different choice
 refuses with `DoorParticipationMismatch`. An unknown choice refuses at admission with
-`UnsupportedDoorParticipation`. Both variants belong to a missing `actors::DoorParticipationRefusal`
-type.
+`UnsupportedDoorParticipation`. Both are variants of `actors::DoorParticipationRefusal`.
 A refusal preserves the installed population, protection, door holds and rule identity
 [C-door-state-restored].
 
@@ -3128,8 +3127,8 @@ A refusal preserves the installed population, protection, door holds and rule id
 | Input | Type | Read by |
 | --- | --- | --- |
 | ordinary population grant and entering view | the scheduled population opportunity and the starting camera `types::Position`, from [Population Schedule](../game/population-schedule.md#runningpopulation) | `DoorParticipation` |
-| door participation and bypasses | missing `actors::DoorParticipationPolicy` and entering selection facts, fixed at admission for the turn. Room-wide and frozen participation require their own admitted producers | `DoorParticipation` |
-| current contact facts | `collision::ActorUpdates`, `collision::Interactions` and two independent `collision::ContactTime` values at the visit, supplied by the room caller and carried unchanged by Play to Actors. The weapon owner holds the current `projectiles::State` | `DoorContactVisit` |
+| door participation and bypasses | `actors::DoorParticipationPolicy` and entering selection facts, fixed at admission for the turn. Room-wide and frozen participation require their own admitted producers | `DoorParticipation` |
+| current contact facts | `collision::ContactFacts` holds `collision::ActorUpdates`, `collision::Interactions` and two independent `collision::ContactTime` values at the visit, supplied by the room caller and carried unchanged by Play to Actors. The weapon owner holds the current `projectiles::State` | `DoorContactVisit` |
 | the shake's frames left | frames, 0 to 65,535, as the frame starts, before any actor's turn (R3) | `ShakesInOrder` |
 | the random number | 16-bit: the frame's number as the actors start their turns (G2) | `BurstDrawsFirst` |
 | the stage and Ridley beaten | `Stage` and `bool`, as the frame starts (P1) | `StageAsLeft` |
@@ -3151,8 +3150,8 @@ The frames of the passage around that call show none of the actors (world-doors'
 | Output | Type | Read by |
 | --- | --- | --- |
 | the turns' results | in turn order, one per actor that took a turn: its slot ordinal, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
-| ordinary door selection | missing `actors::PopulationSelection`, returned to Actors through the generic [`play::PreparedPopulation`](../game/population-schedule.md#population-turn-exchange) port | `ActorsTakeTurns` |
-| door opportunities | missing `actors::DoorContactReceipt` in visit order. Each contains `actors::slots::Slot`, occurrence (zero-based visit ordinal in 0 through 31 within this pass, bounded by Ceres slot capacity), `collision::ContactConditions`, `collision::DoorContact` and optional `projectiles::ShotSlot` | Actors collects the weapon replies here and returns its receipts as owner results carried opaquely by Play |
+| ordinary door selection | `actors::PopulationSelection`, returned to Actors through the generic [`play::PreparedPopulation`](../game/population-schedule.md#population-turn-exchange) port | `ActorsTakeTurns` |
+| door opportunities | `actors::DoorContactReceipt` in visit order. Each contains `actors::slots::Slot`, occurrence (zero-based visit ordinal in 0 through 31 within this pass, bounded by Ceres slot capacity), `collision::ContactConditions`, `collision::DoorContact` and optional `projectiles::ShotSlot` | Actors collects the weapon replies here and returns its receipts as owner results carried opaquely by Play |
 | effect offers | ordered `sound::EffectOffer` values from this population turn | Sound |
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the slot ordinal of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the slot ordinal of the actor it came from | samus-health and samus-movement, the same frame |
@@ -3937,6 +3936,14 @@ order here is in the vectors' `after` tables.
     `elevator_reached`, `turn_shaft`)
   - `ShaftTilts` (`ShaftRotation`, `TiltDirection`, `TiltSample`, `TiltTrack`, `turn_shaft`,
     `turn_shaft_rotation`)
+- [src/clock.rs](../../../crates/clean/actors/src/clock.rs)
+  - `DoorParticipation` and `VentInView` share `is_in_window`.
+- [src/population/participation.rs](../../../crates/clean/actors/src/population/participation.rs)
+  - `DoorParticipation` (`DoorParticipationPolicy::is_selected`, `ContactPopulation::prepare`,
+    `ContactPopulation::restore`)
+  - `DoorContactVisit` (`PopulationSelection::visit`, `DoorState::meet`, `DoorContactReceipt`)
+- [src/population/roster.rs](../../../crates/clean/actors/src/population/roster.rs)
+  - `ActorsTakeTurns` (`StationActors::schedule`, `ScheduledActors::take_turns`)
 - [src/vent.rs](../../../crates/clean/actors/src/vent.rs)
   - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `VentDrawOffset`,
     `projected_vent_offset`)

@@ -91,12 +91,13 @@ deferred owner payload. The population chooses its actors, their order,
 and their contributions.
 
 For the ordinary visit, preparation receives the player and camera start
-`types::Position` values and the population grant. The missing generic receiving
+`types::Position` values and the population grant. The generic receiving
 port is `play::PreparedPopulation`. Actors returns `actors::PopulationSelection`
 through this port after applying due occupant replacement and choosing membership.
 Play carries the value unchanged across weapon work and returns it to Actors for
 the population visit along with the current `projectiles::State`. The Play caller
-supplies the current `collision::ActorUpdates`, `collision::Interactions` and two
+supplies `collision::ContactFacts` with the current `collision::ActorUpdates`,
+`collision::Interactions` and two
 independent `collision::ContactTime` values for Samus and the population. Play
 forwards them unchanged, separately from player geometry and `projectiles::CannonClock`.
 Actors combines them with current actor membership, protection and shape for Collision,
@@ -195,3 +196,9 @@ the given owner refusal. Give the population and movement both due visits. Compa
 attempted weapon visit, absence of a candidate, and the retained pending direction
 and weapon state. The stand-in checks the scheduling boundary independently of a world
 failure and requires no projectile simulation.
+
+## Source references
+
+- [Play's running population](../../../crates/clean/play/src/running_population.rs)
+  implements `RunningPopulation` with `PreparedPopulation` and `RunningCut::run_prepared`.
+  `WeaponVisit::stage` applies `PrePopulationWeapons` before the prepared visit.
