@@ -18,17 +18,6 @@ pub struct Tileset {
     pub block_source: BlockSource,
 }
 
-impl Default for Tileset {
-    fn default() -> Self {
-        Self {
-            sheet: TileSheet::default(),
-            looks: Vec::new(),
-            palettes: PaletteSet::default(),
-            block_source: BlockSource::Own,
-        }
-    }
-}
-
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockSource {
     Own,

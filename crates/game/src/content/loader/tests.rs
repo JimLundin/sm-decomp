@@ -22,7 +22,7 @@ const fn seen_colour(position: usize) -> render::Colour {
 
 #[test]
 fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
-    use super::{Actors, SamusPalettes, samus_colours};
+    use super::{SamusPalettes, samus_colours};
     use data::assets::samus::palettes::BeamPalette;
     use render::{RowColours, SeenColours};
     use types::Beam;
@@ -39,7 +39,7 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
             }]),
             ..SamusPalettes::default()
         };
-        let samus = samus_colours(&palettes, &Actors::default()).unwrap();
+        let samus = samus_colours(&palettes, &crate::content::fixtures::actors()).unwrap();
         for equipped in [wave, beam_loadout] {
             assert_eq!(samus.beam(&equipped), Some(&expected));
         }
@@ -49,7 +49,7 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
 
 #[test]
 fn charge_cannot_add_a_second_row_for_a_beam_combination() {
-    use super::{Actors, ContentFault, DuplicateBeamPalette, SamusPalettes, samus_colours};
+    use super::{ContentFault, DuplicateBeamPalette, SamusPalettes, samus_colours};
     use data::assets::samus::palettes::BeamPalette;
     use types::Beam;
 
@@ -66,7 +66,7 @@ fn charge_cannot_add_a_second_row_for_a_beam_combination() {
         ..SamusPalettes::default()
     };
     assert_eq!(
-        samus_colours(&palettes, &Actors::default()),
+        samus_colours(&palettes, &crate::content::fixtures::actors()),
         Err(ContentFault::BeamPalette(DuplicateBeamPalette(wave)))
     );
 }

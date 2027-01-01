@@ -683,7 +683,7 @@ fn smaller_grid(content: super::Content, id: rooms::loader::RoomId) -> super::Co
             Tile(std::array::repeat(std::array::repeat(1))),
             192,
         ))),
-        ..data::assets::tilesets::Tileset::default()
+        ..crate::content::fixtures::tileset()
     });
     super::Content {
         loader: plans.prepare(),

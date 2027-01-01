@@ -4,6 +4,15 @@ use super::{
 };
 use crate::assets::art::{Cell, PaletteRow, TileRef};
 
+fn blank_tileset() -> Tileset {
+    Tileset {
+        sheet: super::TileSheet::default(),
+        looks: Vec::new(),
+        palettes: super::PaletteSet::default(),
+        block_source: BlockSource::Own,
+    }
+}
+
 fn look(source: u16, block: u16) -> BlockLook {
     let cell = Cell {
         tile: TileRef((source << 12) | block),
@@ -16,7 +25,7 @@ fn tilesets() -> Tilesets {
     let own = |block_source| Tileset {
         looks: (0..0x300).map(|block| look(2, block)).collect(),
         block_source,
-        ..Tileset::default()
+        ..blank_tileset()
     };
     Tilesets {
         shared: SharedElements {
@@ -66,7 +75,7 @@ fn tileset_and_cell_encodings_round_trip_named_fields() {
         assert_eq!(canonical::from_bytes(&bytes), Ok(cell));
         let tileset = Tileset {
             block_source,
-            ..Tileset::default()
+            ..blank_tileset()
         };
         let encoded_tileset = canonical::try_to_bytes(&tileset).unwrap();
         assert_eq!(canonical::from_bytes(&encoded_tileset), Ok(tileset));
@@ -78,11 +87,11 @@ fn a_sparse_tileset_table_uses_its_keys_and_refuses_repeated_keys_on_load() {
     use types::keyed::{Row, Table};
     let row = || Row {
         key: CERES_ESCAPE,
-        value: Tileset::default(),
+        value: blank_tileset(),
     };
     let sets = Table::new(Vec::from([row()])).unwrap();
     assert_eq!(sets.get(BRINSTAR), None);
-    assert_eq!(sets.get(CERES_ESCAPE), Some(&Tileset::default()));
+    assert_eq!(sets.get(CERES_ESCAPE), Some(&blank_tileset()));
     let repeated = Vec::from([row(), row()]);
     let bytes = canonical::try_to_bytes(&repeated).unwrap();
     assert_eq!(
@@ -101,7 +110,7 @@ fn cartridge_tilesets_require_every_original_key_and_no_others() {
     let extra = rooms::loader::TilesetId(700);
     let rows = |key| Row {
         key,
-        value: Tileset::default(),
+        value: blank_tileset(),
     };
     let sets = Table::new(
         super::TILESETS

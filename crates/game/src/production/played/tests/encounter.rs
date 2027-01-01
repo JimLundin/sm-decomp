@@ -71,7 +71,7 @@ fn encounter_content() -> Content {
         world: warning_world(&original.rooms.world),
         tilesets: super::fixture_tilesets(data::assets::tilesets::Tileset {
             palettes: rows.to_vec().into(),
-            ..Default::default()
+            ..crate::content::fixtures::tileset()
         }),
         ..original.rooms
     };

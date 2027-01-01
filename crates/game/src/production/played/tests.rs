@@ -489,7 +489,7 @@ fn rooms() -> Rooms {
         world: world(),
         starts: data::assets::start::Starts::default(),
         tilesets: data::assets::tilesets::Tilesets::default(),
-        actors: data::assets::actors::Actors::default(),
+        actors: crate::content::fixtures::actors(),
         samus: data::assets::samus::palettes::SamusPalettes::default(),
         slopes: data::level::slope::Slopes::default(),
         reactions: data::blocks::Reactions::default(),
@@ -2087,7 +2087,7 @@ fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
     });
     let rooms = Rooms {
         world,
-        tilesets: fixture_tilesets(data::assets::tilesets::Tileset::default()),
+        tilesets: fixture_tilesets(crate::content::fixtures::tileset()),
         ..content.rooms
     };
     Content {

@@ -153,7 +153,12 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
         sets: types::keyed::Table::new(Vec::from([
             types::keyed::Row {
                 key: BRINSTAR,
-                value: Tileset::default(),
+                value: Tileset {
+                    sheet: TileSheet::default(),
+                    looks: Vec::new(),
+                    palettes: PaletteSet::default(),
+                    block_source: BlockSource::Own,
+                },
             },
             types::keyed::Row {
                 key: CERES,
