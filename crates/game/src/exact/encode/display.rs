@@ -402,9 +402,12 @@ impl Registers {
     }
 
     pub(crate) const fn enable_gunship_flash(&mut self) {
-        const BACKGROUND_OBJECTS_AND_BACKDROP: u8 = 0x31;
-        self.colour_math.select = ColourMathSelect(0);
-        self.colour_math.layers = ColourMathLayers(BACKGROUND_OBJECTS_AND_BACKDROP);
+        const FLASH_LAYERS: u8 = 0x31;
+        self.colour_math = ColourMath {
+            select: ColourMathSelect(0),
+            layers: ColourMathLayers(FLASH_LAYERS),
+            fixed: self.colour_math.fixed,
+        };
     }
 
     fn show_flight_background(&mut self, background: &BackgroundRegisters) {
