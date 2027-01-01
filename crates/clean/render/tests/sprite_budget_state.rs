@@ -1,34 +1,48 @@
 use render::budget::{Cursor, InvalidCursor};
 use render::budget::{Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, draw, picture_draws};
 
-#[test]
-fn the_slots_used_save_and_restore() {
-    restore_success(128, 133);
-    restore_refusal(128, 200);
-    restore_success(1024, 200);
-    restore_success(1024, 1088);
-    restore_refusal(1024, 1089);
+#[derive(Debug)]
+enum SetupError {
+    Budget,
+    Restore,
+    Decode,
+    Encode,
+    RoundTrip,
 }
 
-fn restore_success(size: u16, raw: u16) {
+#[test]
+fn the_slots_used_save_and_restore() -> Result<(), SetupError> {
+    restore_success(128, 133)?;
+    restore_refusal(128, 200)?;
+    restore_success(1024, 200)?;
+    restore_success(1024, 1088)?;
+    restore_refusal(1024, 1089)?;
+    Ok(())
+}
+
+fn restore_success(size: u16, raw: u16) -> Result<(), SetupError> {
     let rules = Rules {
-        slots: TableSize::new(size).unwrap(),
+        slots: TableSize::new(size).ok_or(SetupError::Budget)?,
     };
     let direct = Cursor::restore(rules, raw);
     let saved = format!("used = {raw}\n[rules]\nslots = {size}");
     let decoded = toml::from_str::<Cursor>(&saved);
-    let cursor = direct.unwrap();
+    let cursor = direct.map_err(|_| SetupError::Restore)?;
     assert_eq!(cursor.rules(), rules);
     assert_eq!(cursor.used().count(), raw);
     assert_eq!(SlotsUsed::restore(rules, raw), Ok(cursor.used()));
-    assert_eq!(decoded.unwrap(), cursor);
-    let text = toml::to_string(&cursor).unwrap();
-    assert_eq!(toml::from_str::<Cursor>(&text).unwrap(), cursor);
+    assert_eq!(decoded.map_err(|_| SetupError::Decode)?, cursor);
+    let text = toml::to_string(&cursor).map_err(|_| SetupError::Encode)?;
+    assert_eq!(
+        toml::from_str::<Cursor>(&text).map_err(|_| SetupError::RoundTrip)?,
+        cursor
+    );
+    Ok(())
 }
 
-fn restore_refusal(size: u16, raw: u16) {
+fn restore_refusal(size: u16, raw: u16) -> Result<(), SetupError> {
     let rules = Rules {
-        slots: TableSize::new(size).unwrap(),
+        slots: TableSize::new(size).ok_or(SetupError::Budget)?,
     };
     let direct = Cursor::restore(rules, raw);
     let saved = format!("used = {raw}\n[rules]\nslots = {size}");
@@ -36,6 +50,7 @@ fn restore_refusal(size: u16, raw: u16) {
     assert_eq!(direct, Err(InvalidCursor { raw }));
     assert_eq!(SlotsUsed::restore(rules, raw), Err(InvalidCursor { raw }));
     assert_eq!(decoded.ok(), None);
+    Ok(())
 }
 
 #[test]
