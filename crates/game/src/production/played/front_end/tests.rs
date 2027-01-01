@@ -1226,3 +1226,79 @@ fn a_restored_first_write_finishes_even_after_the_binding_becomes_unencodable() 
     );
     assert_eq!(resumed, complete);
 }
+
+#[test]
+fn mixed_opening_commits_progress_only_with_a_complete_cut() {
+    use crate::production::{self, Production, ProductionFault, SceneFrame, System, Unsupported};
+    let live = power_on_production();
+    let snapshot = &live.opening().unwrap().snapshot;
+    let state = snapshot.handoff(crate::ModeState::FrontEnd(snapshot.front.clone()));
+    let mut mixed = Production::admit_world(
+        crate::State {
+            progress: Some(session::progress::Progress::default()),
+            ..state
+        },
+        set_of([System::Scene, System::Progress]),
+        live.checkpoint_content(),
+        live.full_context().rules,
+    )
+    .unwrap();
+    let before = mixed.save().unwrap();
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    assert_eq!(
+        mixed.advance(reports.as_slice().into()),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert_eq!(mixed.save().unwrap(), before);
+    let mut resumed = mixed.restore_from(&before).unwrap();
+    let cut = super::Cut {
+        end: finished(),
+        in_flight: Set::default(),
+        intro: flow::modes::IntroCutTiming::Ordinary,
+    };
+    let input = production::FrameInput {
+        progress: Some(&reports),
+        scene: Some(SceneFrame::FrontEnd(cut)),
+        ..production::FrameInput::default()
+    };
+    let turn = mixed.advance(input).unwrap();
+    assert_eq!(resumed.advance(input), Ok(turn));
+    assert_eq!(resumed.progress().unwrap().zebetites.get(), 1);
+    assert_ne!(resumed.front_end(), live.front_end());
+    assert_eq!(resumed.save().unwrap(), mixed.save().unwrap());
+}
+
+#[test]
+fn equal_opening_states_can_have_different_checkpoint_rules() {
+    use crate::production::{AdmissionFault, Production};
+    use scenes::flashback::{self, ContactRules, HitThreshold};
+    let original = power_on_production();
+    let opening = original.opening().unwrap();
+    let reference = flashback::Rules::REFERENCE;
+    let changed = super::OpeningRules {
+        screens: opening.rules.screens,
+        flashback: flashback::Rules {
+            contact: ContactRules {
+                hits: HitThreshold::new(1).unwrap(),
+                ..reference.contact
+            },
+            ..reference
+        },
+    };
+    let alternate = Production::start_files(
+        (*opening.snapshot.cartridge).clone(),
+        (*opening.content).clone(),
+        changed,
+    )
+    .unwrap();
+    assert!(
+        original.has_same_state(&alternate),
+        "opening state changed with the rules"
+    );
+    assert_eq!(
+        original.restore_from(&alternate.save().unwrap()),
+        Err(AdmissionFault::RulesChanged)
+    );
+}

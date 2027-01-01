@@ -967,7 +967,7 @@ fn is_selected_only(selection: Selection, turn: System) -> bool {
 }
 
 impl<'a> FrameInput<'a> {
-    fn require_separate(self) -> Result<(), ProductionFault> {
+    const fn require_separate(self) -> Result<(), ProductionFault> {
         match self.movement_audio {
             MovementAudioWork::Separate { .. } => Ok(()),
             MovementAudioWork::Touchdown(_) => Err(ProductionFault::WrongScope),
@@ -994,6 +994,13 @@ impl Admitted {
         if selection == scene_selection() && matches!(world.mode, Some(ModeState::FrontEnd(_))) {
             return super::front_end_admission::scope::Snapshot::from_scene(*world)?.admit(context);
         }
+        Self::from_systems(world, selection)
+    }
+
+    fn from_systems(
+        world: Box<State<OpeningMusicState>>,
+        selection: Selection,
+    ) -> Result<Self, AdmissionFault> {
         let appearance_only = is_selected_only(selection, System::Appearance);
         let camera_only = is_selected_only(selection, System::Camera);
         if !appearance_only && !camera_only && !is_selected_only(selection, System::Progress) {
@@ -1546,8 +1553,11 @@ impl super::Production {
 
     #[must_use]
     pub fn has_same_state(&self, other: &Self) -> bool {
-        match (self.room_scope(), other.room_scope()) {
-            (Some(left), Some(right)) => {
+        match (&self.admitted, &other.admitted) {
+            (Admitted::FrontEnd(left), Admitted::FrontEnd(right)) => {
+                left.snapshot == right.snapshot
+            }
+            (Admitted::Played(left), Admitted::Played(right)) => {
                 left.snapshot == right.snapshot
                     && left.carried == right.carried
                     && self.projectiles() == other.projectiles()
@@ -1560,20 +1570,28 @@ impl super::Production {
         saved: &super::SavedProduction,
         context: &mut super::Context,
     ) -> Result<Admitted, AdmissionFault> {
+        if saved.selection == scene_selection() {
+            if let Some(SceneContent::FrontEnd(opening)) = &context.content.scene {
+                return super::front_end_admission::scope::Snapshot::restore(
+                    &saved.state,
+                    opening,
+                )?
+                .admit(context);
+            }
+            if matches!(context.content.scene, Some(SceneContent::Played(_))) {
+                return super::scope::RoomState::decode(&saved.state)
+                    .map_err(AdmissionFault::Checkpoint)?
+                    .admit(context);
+            }
+        }
+        Self::restore_systems(saved, context)
+    }
+
+    fn restore_systems(
+        saved: &super::SavedProduction,
+        context: &mut super::Context,
+    ) -> Result<Admitted, AdmissionFault> {
         let super::Context { content, rules, .. } = context;
-        if saved.selection == scene_selection()
-            && let Some(SceneContent::FrontEnd(opening)) = &content.scene
-        {
-            return super::front_end_admission::scope::Snapshot::restore(&saved.state, opening)?
-                .admit(context);
-        }
-        if saved.selection == scene_selection()
-            && matches!(content.scene, Some(SceneContent::Played(_)))
-        {
-            return super::scope::RoomState::decode(&saved.state)
-                .map_err(AdmissionFault::Checkpoint)?
-                .admit(context);
-        }
         if is_selected_only(saved.selection, System::Appearance) {
             saved.require_scoped()?;
             let _ = content

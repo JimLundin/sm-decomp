@@ -33,7 +33,7 @@ impl Snapshot<OpeningMusicState> {
     ) -> Result<Self, AdmissionFault> {
         let State {
             mode: Some(ModeState::FrontEnd(front)),
-            video,
+            video: picture,
             cartridge: Some(cartridge),
             frame_clock: clock,
             progress,
@@ -47,7 +47,7 @@ impl Snapshot<OpeningMusicState> {
         else {
             return Err(AdmissionFault::WrongScope);
         };
-        let video = video
+        let video = picture
             .and_then(VideoState::into_platform)
             .ok_or(AdmissionFault::FrontEnd(
                 front_end::Fault::CheckpointContent,
@@ -89,10 +89,10 @@ impl Snapshot<OpeningMusicState> {
 
     pub(in crate::production) fn admit(
         self,
-        context: &mut Context,
+        inputs: &mut Context,
     ) -> Result<Admitted, AdmissionFault> {
         let (Some(SceneContent::FrontEnd(content)), Some(screens)) =
-            (context.content.scene.take(), context.rules.front_end.take())
+            (inputs.content.scene.take(), inputs.rules.front_end.take())
         else {
             return Err(AdmissionFault::WrongScope);
         };
@@ -107,7 +107,7 @@ impl Snapshot<OpeningMusicState> {
             content: Arc::from(content),
             rules: front_end::OpeningRules {
                 screens,
-                flashback: context.rules.flashback,
+                flashback: inputs.rules.flashback,
             },
         })))
     }

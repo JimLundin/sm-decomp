@@ -229,7 +229,8 @@ impl Production {
         let mut context = self.context.clone();
         if let Some(scope) = self.room_scope() {
             context.install_room(scope);
-        } else if let Some(opening) = self.opening() {
+        }
+        if let Some(opening) = self.opening() {
             let _ = context
                 .content
                 .scene
@@ -244,7 +245,8 @@ impl Production {
         let mut content = self.context.content.clone();
         if let Some(scope) = self.room_scope() {
             content.install_room(scope);
-        } else if let Some(opening) = self.opening() {
+        }
+        if let Some(opening) = self.opening() {
             let _ = content
                 .scene
                 .insert(SceneContent::FrontEnd(Box::new((*opening.content).clone())));
