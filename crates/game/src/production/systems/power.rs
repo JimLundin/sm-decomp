@@ -56,8 +56,6 @@ pub struct Input {
     pub room: projectiles::RoomScreens,
     pub world: QuietBeamWorld,
     pub sender: sound::EffectSender,
-    #[cfg(test)]
-    pub(in crate::production) probe: std::sync::mpsc::Sender<Step>,
 }
 
 #[derive(Clone, Debug)]
@@ -74,15 +72,6 @@ pub struct Output {
     pub pending_aim: Option<FiringDirection>,
     pub selection: hud::Selection,
     pub completed: Option<(Box<hud::HudState>, hud::FrameOutputs)>,
-}
-
-#[cfg(test)]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate::production) enum Step {
-    Offer,
-    Spacing(projectiles::ShotCooldown),
-    Controls(hud::Selection),
-    Staged(Box<RunningWeapons>, Vec<projectiles::Event>),
 }
 
 struct Candidate<'a> {
@@ -145,8 +134,6 @@ impl Input {
             lock: self.lock,
             pad: self.pad,
         };
-        #[cfg(test)]
-        let _ = self.probe.send(Step::Offer);
         let offer = admission
             .weapon_opportunity(play::WeaponWork::Play(self.start), self.facing, self.clock)
             .map_err(|reason| refused(Refusal::Opportunity(reason)))?;
@@ -176,11 +163,7 @@ impl Input {
                 )
                 .space_ordinary_power(shots)
                 .map_err(power_fault)?;
-                #[cfg(test)]
-                let _ = self.probe.send(Step::Spacing(turn.cooldown()));
                 let frame = hud.begin_play_frame(hud::ItemControls::Ran, self.controls()?);
-                #[cfg(test)]
-                let _ = self.probe.send(Step::Controls(frame.selection()));
                 let events = turn
                     .continue_power(projectiles::PowerAdmission {
                         selection: frame.selection(),
@@ -231,10 +214,6 @@ impl Input {
             events,
         } = self.stage(state, BeamSetup { content, rules }, &mut hud)?;
         let selection = frame.selection();
-        #[cfg(test)]
-        let _ = self
-            .probe
-            .send(Step::Staged(Box::new(weapons.clone()), events.clone()));
         let completed = match &self.later {
             Some(later) => {
                 let report = frame
@@ -262,3 +241,6 @@ impl Input {
         }))
     }
 }
+
+#[cfg(test)]
+mod tests;

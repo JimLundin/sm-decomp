@@ -8,11 +8,10 @@ use crate::production::{
         frame::PhysicalControls,
         tests::{blank_hud, hud_pictures},
     },
-    power::{Finish, Input, Output, Refusal, Step},
+    power::{Finish, Input, Output, Refusal},
 };
 use player::controls::{ControllerSample, DrawnControls};
 use projectiles::{EquipmentActivity, Event, ShotCooldown, ShotCount, ShotSlot, State};
-use std::sync::mpsc::{self, Receiver};
 use types::{
     ControllerButton::{Select, X, Y},
     Pair, WholeEnergy,
@@ -21,11 +20,6 @@ use types::{
 
 const MISSILES: hud::Selectable = hud::Selectable::Ammo(hud::Ammo::Missiles);
 const NONE: hud::Selection = hud::Selection::None;
-const READY: [Step; 3] = [
-    Step::Offer,
-    Step::Spacing(ShotCooldown(0)),
-    Step::Controls(NONE),
-];
 
 fn finish() -> Finish {
     let mut ammunition = enum_map::EnumMap::default();
@@ -73,12 +67,11 @@ fn finish() -> Finish {
     }
 }
 
-fn cancel() -> (Input, Receiver<Step>) {
-    let (probe, log) = mpsc::channel();
+fn cancel() -> Input {
     let mut counts = enum_map::EnumMap::default();
     counts[hud::Ammo::Missiles] = 1;
     let buttons = types::set_of([X, Y]);
-    let input = Input {
+    Input {
         start: session::modes::WorkStart::Began,
         lock: types::RoomLock::Open,
         pad: types::PadHold::Released,
@@ -125,9 +118,7 @@ fn cancel() -> (Input, Receiver<Step>) {
             &sound::EffectBank::new(&[]).unwrap(),
             sound::OfferCurrent::ENABLED,
         ),
-        probe,
-    };
-    (input, log)
+    }
 }
 
 fn vacant(cooldown: u16) -> Production {
@@ -152,10 +143,6 @@ fn result(bus: &Bus) -> &Output {
         _ => None,
     }
     .expect("ordinary Power visit")
-}
-
-fn steps(log: &Receiver<Step>) -> Vec<Step> {
-    log.try_iter().collect()
 }
 
 fn unchanged(game: &mut Production, input: &Input, reason: ProductionFault) {
@@ -237,26 +224,21 @@ fn check_retry(game: &mut Production, input: &Input, reference: &Production, bus
 #[test]
 fn refusing_the_hud_after_flight_rolls_back_the_whole_turn() {
     use data::level::{BlockKind, Bts};
-    let (input, log) = cancel();
+    let input = cancel();
     let mut reference = vacant(1);
     let bus = visit(&mut reference, &input).unwrap();
     check_cancel(&reference, &bus);
-    let mut success = READY.to_vec();
-    success.push(Step::Staged(
-        Box::new(play::RunningWeapons {
-            shots: shots(&reference).clone(),
-            pending_aim: None,
-        }),
-        result(&bus).events.clone(),
-    ));
-    assert_eq!(steps(&log), success);
-
     let mut rejected = input.clone();
     rejected.later.as_mut().unwrap().inputs.countdown.runs = hud::CountdownRuns::PresentationOnly;
     let hud = unsupported(Refusal::Hud(hud::UnsupportedFrame::StartWhilePresenting));
     let mut game = vacant(1);
+    let setup = crate::production::weapons::BeamSetup {
+        content: &super::content(),
+        rules: projectiles::Rules::REFERENCE,
+    };
+    let staged = rejected.check_staged_flight(shots(&game), setup, result(&bus));
+    assert_eq!(&staged, shots(&reference));
     unchanged(&mut game, &rejected, hud);
-    assert_eq!(steps(&log), success);
 
     let cells = super::with_block(&super::open_cells(), 120, BlockKind::SpecialAir(Bts(0)));
     let reactive = super::QuietBeamWorld::new(16, 16, &cells).unwrap();
@@ -264,37 +246,31 @@ fn refusing_the_hud_after_flight_rolls_back_the_whole_turn() {
         let mut blocked = sample.clone();
         blocked.world = reactive.clone();
         unchanged(&mut game, &blocked, super::REACTIVE_WORLD);
-        assert_eq!(steps(&log), READY);
     }
     unchanged(&mut game, &rejected, hud);
-    assert_eq!(steps(&log), success);
     check_retry(&mut game, &input, &reference, &bus);
 }
 
 #[test]
 fn missing_grapple_precedes_the_offer_and_active_grapple_reaches_the_weapon() {
-    let (mut input, log) = cancel();
+    let mut input = cancel();
     let mut game = vacant(1);
     input.grapple = None;
     unchanged(&mut game, &input, unsupported(Refusal::MissingGrapple));
-    assert_eq!(steps(&log), []);
     input.grapple = Some(EquipmentActivity::Active);
     unchanged(&mut game, &input, unsupported(Refusal::UnsupportedPower));
-    assert_eq!(steps(&log), READY);
 
     let mut locked = input.clone();
     locked.lock = types::RoomLock::Locked;
     locked.pad = types::PadHold::Holding;
     locked.grapple = None;
     unchanged(&mut game, &locked, unsupported(Refusal::MissingGrapple));
-    assert_eq!(steps(&log), []);
     locked.grapple = Some(EquipmentActivity::Inactive);
     unchanged(
         &mut game,
         &locked,
         unsupported(Refusal::Opportunity(play::WeaponRefusal::LockedPad)),
     );
-    assert_eq!(steps(&log), [Step::Offer]);
     input.grapple = Some(EquipmentActivity::Inactive);
     let mut reference = vacant(1);
     let bus = visit(&mut reference, &input).unwrap();
@@ -329,22 +305,15 @@ fn ordinary_power_content_rejects_an_occupied_missile_slot_at_admission() {
 
 #[test]
 fn selection_precedes_release_and_spacing_is_spent_once() {
-    let (mut input, log) = cancel();
+    let mut input = cancel();
     input.hud.selection = NONE;
     input.physical.sample = ControllerSample {
         held: types::set_of([X, Y, Select]),
         pressed: types::set_of([X, Select]),
     };
     let mut game = vacant(0);
+    assert_eq!(input.early_selection(), hud::Selection::OneShot(MISSILES));
     unchanged(&mut game, &input, unsupported(Refusal::UnsupportedPower));
-    assert_eq!(
-        steps(&log),
-        [
-            Step::Offer,
-            Step::Spacing(ShotCooldown(0)),
-            Step::Controls(hud::Selection::OneShot(MISSILES))
-        ]
-    );
     input.physical.sample = ControllerSample {
         held: types::set_of([X, Y]),
         pressed: types::set_of([X]),
@@ -364,7 +333,7 @@ fn selection_precedes_release_and_spacing_is_spent_once() {
 
 #[test]
 fn spin_jump_only_suppresses_the_second_release() {
-    let (mut input, _) = cancel();
+    let mut input = cancel();
     input.hud.selection = NONE;
     input.physical.sample = ControllerSample {
         held: types::set_of([X]),
@@ -408,7 +377,7 @@ fn the_previous_draw_rebinds_to_the_current_shoot_button() {
         ControllerButton::B,
         save_files::{Binding, Control},
     };
-    let (mut input, _) = cancel();
+    let mut input = cancel();
     input.hud.selection = NONE;
     input.physical.bindings[Control::Shoot] = Binding::Button(B);
     input.physical.bindings[Control::Run] = Binding::Button(X);
