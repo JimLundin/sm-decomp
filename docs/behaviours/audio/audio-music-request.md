@@ -111,9 +111,9 @@ the label of a local selection in the reply's current set.
 | `opening_first` | `captivity` | 1 | intro `OpeningUnfolds` |
 | `opening_second` | `galaxy_at_peace` | 1 | intro `OpeningUnfolds` |
 | `intro_pages` | `pages_theme` | 1 | intro `PageOneIsMadeReady` |
-| `ceres` | `station_theme` | 1 | flight `FlightIsMadeReady`, Ridley `BodyFadesIn` |
+| `ceres` | `station_theme` | 1 | flight `FlightIsMadeReady`, Ridley `BodyFadesIn`, authored Ridley [`WarningArt`](../boss/boss-ceres-ridley.md#warningart) |
 | `ceres` | `arrival` | 2 | the Ceres arrival |
-| `ceres` | `escape` | 3 | explosion `StationPictureArrives`, Ridley `WarningArt` |
+| `ceres` | `escape` | 3 | explosion `StationPictureArrives`, reference Ridley `WarningArt` |
 | `ceres` | `time_up` | 4 | the station's explosion after time runs out |
 
 The shared pieces are `fanfare`, `item_fanfare`, `elevator` and `before_the_statues`.
@@ -342,6 +342,7 @@ and independent admission. The senders keep their own scene rules and refer here
 | passage `ArrivingMusic` | the first `Music` work that finds none waiting | the room’s `Track(t)` if the track and set comparison differs, or its `Silence`, (8, KeepAtSeven) | `Landing` reads whether pending, the set and track | [world-doors.toml music-ready, music-track-same, music-track-no-set, music-silence, music-track-none] |
 | Ridley `BodyFadesIn` | he turns tangible | `Track(station_theme)` Usual | none | [boss-ceres-ridley.toml F-body-last] |
 | Ridley `WarningArt` | the warning's final art run | `Track(escape)` Usual | none | [boss-ceres-ridley.toml WX-heading] |
+| Authored Ridley [`WarningArt`](../boss/boss-ceres-ridley.md#warningart) | the warning's final art run | selected Ceres track Usual, such as `Track(station_theme)` | none | [WX-authored-music](../../../scenarios/vectors/boss-ceres-ridley.toml) |
 
 For room-track matching, the room's named or positional track supplies its resolved
 choice. The passage compares its room set and that choice with the reply as in

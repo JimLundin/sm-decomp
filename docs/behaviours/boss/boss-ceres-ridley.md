@@ -2343,7 +2343,8 @@ Cells: `x` and `y` denote `dx` and `dy`; `u` is the quotient above.
 
 ## Part 4c-4, the self-destruct warning
 
-The room returns in `WarningReady`. The following ordinary run begins the warning.
+The room returns in `WarningReady`. [WarningTakesHisPlace](#warningtakeshisplace) selects
+the ordinary run on which the warning begins.
 The warning owns its words and colours and the single start of the escape. Its owner
 is `actors::warning`. The imported English lettering and Japanese subtitle delay
 follow
@@ -2359,8 +2360,9 @@ heading hold ends. The room supplies the current foreground colours and checked 
 [the music request](../audio/audio-music-request.md#the-senders-rows) and `sound::MusicRequest`.
 The stroke comparison ends at the producer's `actors::warning::WarningStroke` offer.
 [Run progress](../run/run-progress.md) receives `session::progress::Report::Defeated` for the Ceres
-MainBoss. Room loading reads it as Ridley defeated. [The countdown](../interface/interface-hud.md)
-receives `hud::StartTime` at one minute and owns its wait, ticks, display and place.
+MainBoss in the reference rules. Room loading reads the selected progress key as Ridley defeated.
+[The countdown](../interface/interface-hud.md) receives `hud::StartTime` and owns its wait,
+ticks, display and place.
 `LockedIn`, `GetawayWalls` and `EscapeShakes` consume `actors::population::stage::Stage`.
 [Door passage](../world/world-doors.md) owns the change of room and showing the stopped countdown
 in transit. Drawing applies `actors::warning::picture::WarningPictureUpdates` over the
@@ -2382,7 +2384,7 @@ existing room layers. Samus continues her ordinary play.
 | current language | English or Japanese subtitle enabled | WarningHeading |
 | qualified run and glow conditions | ordinary room run and passage activity are booleans. The fade's steps taken are 0 to 14 (`FadeStepsTaken`): a palette fade is active while they are over 0. The count is in finished frames, wrapping at 65,536 | all entries, WarningGlow |
 | warning content | immutable checked art schedule, heading cells, English lettering and Japanese subtitle programs, sixteen ordered glow palettes | WarningArt, WarningHeading, WarningTyping, WarningGlow |
-| escape start | stage `Escape`, Ceres boss defeat, countdown start at 1:00.00 | doors, walls, quake, run progress, countdown |
+| escape start | stage `Escape`, Ceres boss defeat, countdown start at the selected time (1:00.00 under the reference rules) | doors, walls, quake, run progress, countdown |
 
 The caller can set, read and restore the phase and its progress, the glow, and the
 current picture. A fresh room starts at glow look zero. The art schedule loads
@@ -2461,8 +2463,8 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 - kind: mechanic
 - summary: restore the colours and load the art used by the warning and clock.
-- params: none
-- switch: Fixed
+- params: `music`, the Ceres track `escape` (reference) or `station_theme`.
+- switch: **Parameter**, the track offered on the last art run.
 - `WarningReady` on a run → copy slots 1 and 3 from foreground palette 0 into
   the same slots of the heading’s tile set (6 in the station). Copy slots 1 and 3 from
   foreground palette 1 into the same slots of the English text’s set (5 in the station).
@@ -2474,7 +2476,8 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - An art run with further runs in the schedule → `SettingArt` with the count
   just reached [WX-first, WX-art, WX-overlap].
 - The final art run → place the heading, enter `Heading` with 128 runs left and make the
-  `WarningArt` music offer [WX-heading, WX-one-art-run].
+  `WarningArt` track offer with the usual music delay [WX-heading, WX-one-art-run,
+  WX-authored-music].
   [Music sender rows](../audio/audio-music-request.md#the-senders-rows).
 - checked: oracle (WX1 through WX14), with constructed art in vectors.
 
@@ -2549,11 +2552,16 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 - kind: mechanic
 - summary: once the warning finishes, the escape begins on the next run.
-- params: none
-- switch: Fixed
+- params: `countdown_seconds`, a whole-second integer from 0 through 5999, default 60.
+  The bound is the HUD start-time range from 0:00 through 99:59.
+- switch: **Parameter**, the initial countdown time and the shared encounter progress key.
 - An ordinary run starting in `EscapeReady` → enter `Escape`, set the station
-  stage to `Escape`, report the Ceres boss defeat and start the countdown at
-  one minute [WX-start].
+  stage to `Escape`, report defeat at the selected [progress key](#populationstage) and start
+  the countdown at `(countdown_seconds div 60, countdown_seconds mod 60)` minutes and
+  seconds [WX-start, WX-authored-countdown, WX-authored-zero, WX-authored-limit,
+  WX-authored-progress]. Zero issues a start at 0:00. The HUD applies its ordinary
+  [start](../interface/interface-hud.md#countdownbegins), wait and expiry rules.
+  Run Progress receives the [defeat report](../run/run-progress.md#bossesdefeated).
 - An ordinary run starting in `Escape` → keep `Escape` and issue no new start
   or defeat [WX-escape].
 - A cut without an ordinary room run → retain warning phase and progress and
@@ -2563,8 +2571,9 @@ and art remain present. The room load owns disposal of the previous room's pictu
 
 ### Order that matters
 
-The last flyby run leaves `WarningReady` and the room picture intact. Loading
-starts on the next ordinary run. The heading appears and the music is offered
+The last flyby run leaves `WarningReady` and the room picture intact. The reference warning
+starts loading on the next ordinary run. The delayed replacement starts loading one eligible
+turn later. The heading appears and the music is offered
 on the last art run. The hold and glow start on the following ordinary run.
 Leaving the heading arms the first English cell for the following ordinary run in
 both languages. Read the language on that heading expiry. The armed subtitle keeps its
@@ -2575,12 +2584,50 @@ letter update. `WarningGlow` uses the phase at the start of the run.
 
 `EscapeReady` still has stage `Getaway`. On the following ordinary run the
 stage reaches the room actors and quake before they finish. The defeat and
-one-minute start reach progress and the countdown in that same frame. Ordinary
+countdown start reach progress and the countdown in that same frame. Ordinary
 play ticks the countdown by its own rules. Play that requests a passage still
 runs the clock on the request cut. The passage keeps the clock state and owns
 when to show it. It can omit the clock sprites on its first step and draw the
 held time on the next step, as it does for this room. The warning
 stays in `Escape` until the room is replaced.
+
+### EncounterAdmission
+
+- kind: mechanic
+- summary: select checked rules for the encounter before it begins.
+- params: none.
+- switch: none.
+
+The reference encounter uses immutable defaults. A caller may supply authored encounter rules
+before admitting an encounter. Keep the selected rules through held passes, restore, escape
+activation and later population placement in the same run. The reference rules are used when
+no override is supplied. A warning definition uses the existing warning art, heading, text and
+glow inputs and existing phase flow. [WarningSchedule](#warningschedule) checks the ordered
+sprite and foreground art. Definition names are unique within the supplied encounter. The
+shipped reference definition is immutable. Constructed paired fixtures supply their own common
+art inputs when exercising the same selection.
+
+The caller supplies the same admitted rules and content at restore, including the same resolved
+definition identity. Saved encounter state carries replacement progress. Restore checks it against
+those rules and the restored head.
+
+- A fresh preplay candidate uses the only supported trigger, `WarningReady` at the existing
+  head slot, one of the two replacement timings, names a supplied Warning definition, and
+  selects a supported Ceres track (`escape`
+  or `station_theme`), and supplies a countdown and progress key in range → admit it when
+  the slot and references are available.
+- A missing or incompatible definition, duplicate name, unavailable head slot for the
+  replacement, unsupported trigger or successor family, immediate replacement cycle, absent
+  named track in the admitted set, or value outside the countdown or progress-key boundary
+  → refuse the candidate with the validation reason before publication. Validate prospective
+  rules independently of any live checkpoint. Keep any existing live run with its previous
+  rules, resolved definition, replacement, art, countdown and progress state
+  [E-authored-rejections].
+- Admission accepts only the existing Ridley-to-Warning replacement. A Warning has no
+  replacement on admission or its first turn, so there is no immediate chain to follow.
+  The final art turn may offer music and place the heading. Only the existing
+  `EscapeReady` turn starts the countdown and reports defeat.
+- checked: constructed (E-authored-rejections, S-authored-successor).
 
 ### Supported boundary
 
@@ -3232,13 +3279,28 @@ frame the actors don't run.
 ### WarningTakesHisPlace
 - kind: mechanic.
 - summary: once his flyby has returned the room, the warning takes his place at the head.
-- params: none.
-- switch: Fixed.
-- At the head, Ridley, his getaway `WarningReady` as the frame starts (`GetawayPass`) → the
-  warning replaces him in occupied slot 0 in place, before the advancing pass selects its
-  eligible occupants. The replacement preserves the rest of the roster. The warning takes
-  that slot's turn from `WarningReady` (part 4c-4) and publishes its first output on that
-  turn. A held pass leaves the roster and output as they stood [S-warning-head, S-escape-start]
+- params: trigger `WarningReady`, replacement timing `WhenReady` or `NextEligibleTurn`,
+  and the name of a supplied warning definition. Reference timing is `WhenReady` and the
+  reference successor resolves to the reference warning definition.
+- switch: **Parameter**, the replacement timing and named warning successor.
+- At the head, Ridley, his getaway `WarningReady` as the advancing pass starts
+  (`GetawayPass`), and the replacement is due → the selected warning replaces him in
+  occupied slot 0 in place, before the pass selects its eligible occupants. The replacement
+  preserves the rest of the roster. The warning takes that slot's turn from `WarningReady`
+  (part 4c-4) and publishes its first output on that turn [S-warning-head,
+  S-authored-successor].
+- The same ready head on its first eligible turn under `NextEligibleTurn` → retain him
+  ready for one more eligible turn, then replace him at the start of that next eligible
+  turn. On the extra turn he leaves the returned room picture, stage and progress as they
+  stood, and the other occupants take their ordinary turns [S-authored-timing].
+- A held pass → leave replacement progress, the roster and output as they stood [S-authored-timing,
+  S-escape-start].
+- A saved head Ridley ready under the same `WarningReady` trigger and `NextEligibleTurn`
+  rule → restore his wait progress of 0 before or 1 after the extra turn. The due turn still
+  replaces him before occupant selection [E-authored-timing-restore].
+- An out-of-range waited value, or waited progress supplied for any other head, phase, trigger
+  or timing → refuse the checkpoint before any visit or publication [E-restore-rejections].
+  Replacement or room exit discards the progress.
 - At the head, the warning → it takes the turn [S-escape-start]
 - checked: oracle (his room from the flyby's end to the escape's start,
   `chain-any-0006-E0B5`); constructed.
@@ -3368,8 +3430,18 @@ colours takes no colours from content.
 ### PopulationStage
 - kind: mechanic.
 - summary: the stage each entry reads is the station's, until a placed Ridley sets his.
-- params: none.
-- switch: Fixed.
+- params: `progress_key`, a pair of `types::Area` and
+  `types::BossKind`. The admitted encounter keys are Ceres/MainBoss
+  (reference) and Ceres/MiniBoss. The second key exercises the existing per-kind progress
+  distinction in the same area. This encounter does not select another area's progress.
+- switch: **Parameter**, the key read for Ridley's defeated outcome.
+- Given a new population or a later return → read the same key that `WarningEnds` writes.
+  Publish `actors::bosses::ridley::outcome::RidleyOutcome` in
+  `actors::population::roster::StationProgress`, including in a room without a Ridley
+  occupant. Placement and [LockedIn](#lockedin) read that outcome. Rooms'
+  [RoomLoadSetsUp](../world/world-room-loader.md#roomloadsetsup) reads it from the
+  placement snapshot for haze. Other keys retain their own values
+  [P-authored-progress-marked, P-authored-progress-other, E-progress-door].
 - An entry before any placed Ridley in the population's order → it reads the station's stage
   as the run gives it [P-door-escape, P-overlay-escape]
 - An entry after a Ridley placed in this population → it reads the stage his placing sets,

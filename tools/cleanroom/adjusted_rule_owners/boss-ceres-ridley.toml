@@ -1,3 +1,8 @@
+# The door continuation consumes a named warning result. Keep it in the
+# complete suite and probe each adjusted case through the direct test.
+[probe]
+test = "every_vector_passes"
+
 # Reviewed ownership of vector-format rule subtrees by Parameter entry.
 # Remove the whole subtree to restore reference semantics at the vector adapter.
 [owners]
@@ -30,3 +35,12 @@ pace = ["BodyFadesIn"]
 tail_reach = ["TailHits"]
 # VentRests: docs/behaviours/boss/boss-ceres-ridley.md#ventrests
 steam_rest = ["VentRests"]
+# WarningTakesHisPlace: docs/behaviours/boss/boss-ceres-ridley.md#warningtakeshisplace
+replacement_timing = ["WarningTakesHisPlace"]
+successor = ["WarningTakesHisPlace"]
+# WarningArt: docs/behaviours/boss/boss-ceres-ridley.md#warningart
+music = ["WarningArt"]
+# WarningEnds: docs/behaviours/boss/boss-ceres-ridley.md#warningends
+countdown_seconds = ["WarningEnds"]
+# PopulationStage: docs/behaviours/boss/boss-ceres-ridley.md#populationstage
+progress_key = ["WarningEnds", "PopulationStage"]

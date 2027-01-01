@@ -8652,3 +8652,189 @@ reports = [
   ["Door", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
 after_queues = { Contact = ["Door", "Door"] }
+
+# Constructed encounter choices. The rules table overrides only the fields named.
+# warning_definitions supplies extra named Warning definitions for that encounter.
+# music_track distinguishes an authored music offer from the implicit reference
+# escape track. defeat_area distinguishes the area of an authored defeat.
+# placement exercises population with progress keys marked in the run. Any
+# omitted key is undefeated.
+# encounter carries the same roster and the counted ready opportunity
+# across cuts. A held cut has no replacement output. An extra
+# definition supplies sprite and foreground batches with the common fixture
+# heading, text and glow inputs. WarningSchedule joins the last sprite and
+# first foreground batches. The paired control names its own constructed
+# definition. The shipped reference definition keeps its original art.
+# encounter_rejections exercises admission separately from adjusted vectors.
+# Validate the fresh preplay control and each one-fault candidate independently
+# of the live checkpoint. Check the named reason and compare the retained live
+# rules, definition, checkpoint and effects before and after refusal.
+
+[[vector]]
+id = "WX-authored-music"
+entries = ["WarningArt"]
+rules = { music = "station_theme" }
+warning = { phase = "SettingArt", glow = 4, loaded = 2 }
+finished = 4
+art = [["SpriteA"], ["SpriteB", "BackgroundA"], ["DoorA"]]
+warning_after = { phase = "Heading", glow = 4, left = 128 }
+warning_effects = { art = ["DoorA"], heading = "Written", music_delay = 8, music_track = "station_theme" }
+
+[[vector]]
+id = "WX-authored-countdown"
+entries = ["WarningEnds"]
+rules = { countdown_seconds = 45 }
+warning = { phase = "EscapeReady", glow = 6 }
+finished = 4
+warning_after = { phase = "Escape", glow = 7 }
+warning_effects = { stage = "Escape", defeat = "MainBoss", countdown = [0, 45], glow_palette = 7 }
+
+[[vector]]
+id = "WX-authored-zero"
+entries = ["WarningEnds"]
+rules = { countdown_seconds = 0 }
+warning = { phase = "EscapeReady", glow = 6 }
+finished = 4
+warning_after = { phase = "Escape", glow = 7 }
+warning_effects = { stage = "Escape", defeat = "MainBoss", countdown = [0, 0], glow_palette = 7 }
+
+[[vector]]
+id = "WX-authored-limit"
+entries = ["WarningEnds"]
+rules = { countdown_seconds = 5999 }
+warning = { phase = "EscapeReady", glow = 6 }
+finished = 4
+warning_after = { phase = "Escape", glow = 7 }
+warning_effects = { stage = "Escape", defeat = "MainBoss", countdown = [99, 59], glow_palette = 7 }
+
+[[vector]]
+id = "WX-authored-progress"
+entries = ["WarningEnds"]
+rules = { progress_key = ["Ceres", "MiniBoss"] }
+warning = { phase = "EscapeReady", glow = 6 }
+finished = 4
+warning_after = { phase = "Escape", glow = 7 }
+warning_effects = { stage = "Escape", defeat = "MiniBoss", defeat_area = "Ceres", countdown = [1, 0], glow_palette = 7 }
+
+[[vector]]
+id = "P-authored-progress-marked"
+entries = ["PopulationStage", "PopulationPlaced"]
+rules = { progress_key = ["Ceres", "MiniBoss"] }
+[vector.placement]
+stage = "Escape"
+progress = [["Ceres", "MiniBoss"]]
+random = 19
+population = [{ ridley = "Ridley" }, { door = "RidleyDoor" }]
+after = { support = "Supported", placed = [{ actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Escape", reply = [{ over = "Doors", colours = "Escape" }], held = ["Door"] }
+
+[[vector]]
+id = "P-authored-progress-other"
+entries = ["PopulationStage", "PopulationPlaced"]
+rules = { progress_key = ["Ceres", "MiniBoss"] }
+[vector.placement]
+stage = "Escape"
+progress = [["Ceres", "MainBoss"]]
+random = 19
+population = [{ ridley = "Ridley" }, { door = "RidleyDoor" }]
+after = { support = "Supported", placed = [{ actor = "Ridley", phase = "Holding" }, { actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ over = "Baby", colours = "RoomContent" }, { over = "HisDoor", colours = "RoomContent" }, { over = "Doors", colours = "Black" }, { over = "HisDoor", colours = "Calm" }], held = ["Ridley", "Door"] }
+
+[[vector]]
+id = "S-authored-timing"
+entries = ["WarningTakesHisPlace"]
+rules = { replacement_timing = "NextEligibleTurn" }
+[vector.encounter]
+before = { stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 2, occupants = ["Ridley", "Door"], head = "WarningReady" }
+steps = [
+  { op = "Runs", occupants = ["Ridley", "Door"], waited = 1, turns = [0, 1], head = "WarningReady", stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 1 },
+]
+
+[[encounter_restore]]
+id = "E-authored-timing-restore"
+entries = ["WarningTakesHisPlace"]
+rules = { replacement_timing = "NextEligibleTurn" }
+before = { stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 2, occupants = ["Ridley", "Door"], head = "WarningReady", waited = 0 }
+steps = [
+  { op = "Restore", occupants = ["Ridley", "Door"], waited = 0, turns = [], stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 2 },
+  { op = "Held", occupants = ["Ridley", "Door"], waited = 0, turns = [], stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 2 },
+  { op = "Runs", occupants = ["Ridley", "Door"], waited = 1, turns = [0, 1], head = "WarningReady", stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 1 },
+  { op = "Held", occupants = ["Ridley", "Door"], waited = 1, turns = [], stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 1 },
+  { op = "Restore", occupants = ["Ridley", "Door"], waited = 1, turns = [], stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 1 },
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], successor = "ReferenceWarning", art_loads = 1, stage = "Getaway", outcome = "Undefeated", door_wait = 2 },
+]
+
+[[vector]]
+id = "S-authored-successor"
+entries = ["WarningTakesHisPlace", "EncounterAdmission"]
+rules = { successor = "ShortNotice" }
+[vector.encounter]
+warning_definitions = [
+  { name = "ShortNotice", family = "Warning", sprite_batches = ["SpriteB"], foreground_batches = ["BackgroundA", "DoorA"] },
+  { name = "LongNotice", family = "Warning", sprite_batches = ["SpriteA", "SpriteB"], foreground_batches = ["BackgroundA", "DoorA"] },
+]
+control_successor = "LongNotice"
+before = { stage = "Getaway", occupants = ["Ridley", "Door"], head = "WarningReady" }
+steps = [
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], successor = "ShortNotice", art_loads = 1, art = ["SpriteB", "BackgroundA"] },
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], art_loads = 2, art = ["DoorA"], heading = "Written", music_track = "escape", music_delay = 8 },
+]
+control_steps = [
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], successor = "LongNotice", art_loads = 1, art = ["SpriteA"] },
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], art_loads = 2, art = ["SpriteB", "BackgroundA"] },
+  { op = "Runs", occupants = ["Warning", "Door"], turns = [0, 1], art_loads = 3, art = ["DoorA"], heading = "Written", music_track = "escape", music_delay = 8 },
+]
+
+[[encounter_rejections]]
+id = "E-authored-rejections"
+entries = ["EncounterAdmission"]
+admitted = { replacement_timing = "NextEligibleTurn", successor = "ShortNotice", music = "station_theme", countdown_seconds = 45, progress_key = ["Ceres", "MiniBoss"] }
+warning_definitions = [{ name = "ShortNotice", family = "Warning", sprite_batches = ["SpriteB"], foreground_batches = ["BackgroundA"] }]
+before = { stage = "Getaway", outcome = "Undefeated", picture = "Returned", door_wait = 1, occupants = ["Ridley", "Door"], head = "WarningReady", waited = 1, countdown = "Dormant" }
+candidate_context = "FreshPreplay"
+candidate = { replacement_timing = "WhenReady", music = "escape", countdown_seconds = 60, progress_key = ["Ceres", "MainBoss"] }
+accepted = { successor = "ReferenceWarning", effects = [] }
+after = { preserve_admitted_rules = "Preserved", preserve_resolved_definition = "Preserved", preserve_checkpoint = "Preserved", effects = [] }
+reject = [
+  { reason = "UnsupportedTrigger", rules = { trigger = "RoomEntry" } },
+  { reason = "UnsupportedTiming", rules = { replacement_timing = "Immediately" } },
+  { reason = "MissingDefinition", rules = { successor = "MissingWarning" } },
+  { reason = "UnsupportedFamily", rules = { successor = "AnotherActor" }, warning_definitions = [{ name = "AnotherActor", family = "Door", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }] },
+  { reason = "ImmediateCycle", rules = { successor = "Loop" }, warning_definitions = [{ name = "Loop", family = "Warning", immediate_successor = "Loop", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }] },
+  { reason = "ImmediateCycle", rules = { successor = "A" }, warning_definitions = [{ name = "A", family = "Warning", immediate_successor = "B", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }, { name = "B", family = "Warning", immediate_successor = "A", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }] },
+  { reason = "DuplicateDefinition", rules = { successor = "Repeated" }, warning_definitions = [{ name = "Repeated", family = "Warning", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }, { name = "Repeated", family = "Warning", sprite_batches = ["SpriteA"], foreground_batches = ["BackgroundA"] }] },
+  { reason = "IncompatibleArt", rules = { successor = "NoArt" }, warning_definitions = [{ name = "NoArt", family = "Warning", sprite_batches = [], foreground_batches = ["BackgroundA"] }] },
+  { reason = "UnsupportedSlot", rules = { slot = 1 } },
+  { reason = "UnavailableHeadSlot", unavailable = "HeadSlot" },
+  { reason = "UnsupportedMusic", rules = { music = "opening_theme" } },
+  { reason = "UnavailableMusic", rules = { music = "station_theme" }, unavailable = "station_theme" },
+  { reason = "InvalidCountdown", rules = { countdown_seconds = -1 } },
+  { reason = "InvalidCountdown", rules = { countdown_seconds = 6000 } },
+  { reason = "InvalidCountdown", rules = { countdown_seconds = 45.5 } },
+  { reason = "UnsupportedProgressKey", rules = { progress_key = ["Ceres", "Torizo"] } },
+]
+
+[[encounter_restore_rejections]]
+id = "E-restore-rejections"
+entries = ["WarningTakesHisPlace"]
+rules = { replacement_timing = "NextEligibleTurn" }
+ready = { occupant = "Ridley", head = "WarningReady", waited = 1 }
+reject = [
+  { waited = -1 },
+  { waited = 2 },
+  { occupant = "Warning" },
+  { head = "Holding" },
+  { replacement_timing = "WhenReady" },
+  { trigger = "RoomEntry" },
+]
+after = { preserve_checkpoint = "Preserved", effects = [] }
+
+# Read the actual authored defeat from WX-authored-progress. The two door
+# cuts share their roster, stage and initial lock; only the marked key differs.
+[[encounter_progress]]
+id = "E-progress-door"
+entries = ["PopulationStage", "LockedIn"]
+from = "WX-authored-progress"
+before = { stage = "Calm", occupants = ["Door"], door_kind = "RidleyDoor", door_phase = "Locked", door_wait = 1 }
+cases = [
+  { marked = "FromReport", outcome = "Defeated", door_phase = "Closed", door_wait = 2 },
+  { marked = "ReferenceOnly", outcome = "Undefeated", door_phase = "Locked", door_wait = 2 },
+]
