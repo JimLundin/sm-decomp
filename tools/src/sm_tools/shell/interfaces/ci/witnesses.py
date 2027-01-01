@@ -52,7 +52,9 @@ from sm_tools.shell.application.repository_data import read
 from sm_tools.shell.interfaces.console import measured
 from sm_tools.shell.interfaces.run_context import execute
 
-POWER_ON_RESTORE: Final = "replay::played::tests::every_any_power_on_cut_resumes"
+POWER_ON_RESTORE: Final = (
+    "replay::played::tests::every_any_power_on_cut_resumes"
+)
 MANIFEST: Final = "required-witnesses.toml"
 SEVERITY: Final = FrozenList[Outcome](("incomplete", "failed"))
 
