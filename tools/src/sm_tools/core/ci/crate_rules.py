@@ -20,6 +20,7 @@ from sm_tools.core.faults.check_mutants import (
     after_fences,
     outside_fences,
 )
+from sm_tools.core.repository.cargo_graph import closure
 from sm_tools.core.repository.rust import (
     COMMENTS,
     RUST,
@@ -27,7 +28,7 @@ from sm_tools.core.repository.rust import (
     TEST_ATTRIBUTES,
     holds_tests,
 )
-lazy from sm_tools.core.repository.cargo_graph import Graph
+lazy from sm_tools.core.repository.cargo_graph import Graph, Resolved
 
 ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("data", "game", "app"))
 ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("game", "app"))
@@ -40,6 +41,16 @@ ASSETS: Final = "crates/data/src/assets/"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
+REGISTRY_LEDGER: Final = "tools/ledgers/engine-registry-dependencies.toml"
+PROTECTED_CRATES: Final = FrozenOrderedSet((
+    "canonical",
+    "data",
+    "game",
+    "verify",
+))
+DEPENDENCY_KINDS: Final = FrozenOrderedSet[str](("normal", "build", "dev"))
+CRATES_IO: Final = "registry+https://github.com/rust-lang/crates.io-index"
+APP_ROOT: Final = PurePosixPath("crates/app")
 LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
 TYPED: Final = FrozenOrderedSet((
     "parameter",
@@ -722,6 +733,44 @@ def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
         for node in graph.nodes.values()
         if node.id in members
     )
+
+
+def unapproved_dependency(
+    package: Resolved,
+    *,
+    graph: Graph,
+    approved: OrderedMapping[str, str],
+) -> bool:
+    if package.id in graph.members:
+        path = package.path
+        return package.name == "app" or (
+            path is not None and PurePosixPath(path).is_relative_to(APP_ROOT)
+        )
+    return package.source != CRATES_IO or package.name not in approved
+
+
+def front_end_findings(
+    graph: Graph,
+    *,
+    approved: OrderedMapping[str, str],
+) -> Iterator[Finding]:
+    for root in graph.nodes.values():
+        if root.id not in graph.members or root.name not in PROTECTED_CRATES:
+            continue
+        path = PurePosixPath(root.path or f"crates/{root.name}") / "Cargo.toml"
+        dependencies = closure(
+            graph, names=FrozenOrderedSet((root.name,)), kinds=DEPENDENCY_KINDS
+        )
+        yield from (
+            Finding(
+                path=path,
+                line=0,
+                rule="front-end dependency boundary",
+                detail=f"{root.name} reaches unapproved package {package.id}",
+            )
+            for package in dependencies
+            if unapproved_dependency(package, graph=graph, approved=approved)
+        )
 
 
 def inventory_findings(

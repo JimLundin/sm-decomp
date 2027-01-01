@@ -16,6 +16,7 @@ class Resolved:
     id: CargoPackageId
     name: str
     version: str
+    source: str | None
     path: CargoPath | None
     features: FrozenList[str]
     edges: FrozenOrderedDict[CargoPackageId, FrozenOrderedSet[str]]

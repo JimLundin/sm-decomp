@@ -176,6 +176,7 @@ paths = [
     "Cargo.toml",
     "Cargo.lock",
     "tools/ledgers/crate-dependencies.toml",
+    "tools/ledgers/engine-registry-dependencies.toml",
     "crates",
     "scenarios/replay",
     "scenarios/vectors",
