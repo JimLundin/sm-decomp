@@ -955,17 +955,57 @@ fn advance_escape(
     }
 }
 
-pub(super) enum Scope<'a> {
-    Progress(ProgressScope<'a>),
-    Remaining(&'a mut super::Production),
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Admitted {
+    Progress(Box<State<OpeningMusicState>>),
+    Remaining {
+        world: Box<State<OpeningMusicState>>,
+        selection: Selection,
+    },
 }
 
-impl<'a> Scope<'a> {
-    pub(super) fn bind(run: &'a mut super::Production) -> Result<Self, ProductionFault> {
-        if run.is_progress_only() {
-            ProgressScope::bind(&mut run.state, &run.context.rules).map(Self::Progress)
+impl Admitted {
+    pub(super) fn new(
+        world: Box<State<OpeningMusicState>>,
+        selection: Selection,
+        journey: Option<&super::journey::Journey>,
+    ) -> Self {
+        if selection == types::set_of([System::Progress])
+            && journey.is_none()
+            && FrameWork::selected(selection)
+                .turns()
+                .eq([System::Progress])
+        {
+            Self::Progress(world)
         } else {
-            Ok(Self::Remaining(run))
+            Self::Remaining { world, selection }
+        }
+    }
+
+    pub(super) fn selection(&self) -> Selection {
+        match self {
+            Self::Progress(_) => types::set_of([System::Progress]),
+            Self::Remaining { selection, .. } => *selection,
+        }
+    }
+
+    pub(super) const fn world(&self) -> &State<OpeningMusicState> {
+        match self {
+            Self::Progress(world) | Self::Remaining { world, .. } => world,
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn remaining_world_mut(&mut self) -> Option<&mut State<OpeningMusicState>> {
+        match self {
+            Self::Progress(_) => None,
+            Self::Remaining { world, .. } => Some(world),
+        }
+    }
+
+    pub(super) fn into_world(self) -> Box<State<OpeningMusicState>> {
+        match self {
+            Self::Progress(world) | Self::Remaining { world, .. } => world,
         }
     }
 }
@@ -976,7 +1016,7 @@ pub(super) struct ProgressScope<'a> {
 }
 
 impl<'a> ProgressScope<'a> {
-    fn bind(
+    pub(super) fn bind(
         world: &'a mut State<OpeningMusicState>,
         rules: &'a Rules,
     ) -> Result<Self, ProductionFault> {
@@ -1431,15 +1471,6 @@ impl FrameWork<'_> {
 }
 
 impl super::Production {
-    fn is_progress_only(&self) -> bool {
-        let selection = self.selection();
-        selection.contains(System::Progress)
-            && self.journey.is_none()
-            && FrameWork::selected(selection)
-                .turns()
-                .eq([System::Progress])
-    }
-
     pub(super) fn admit_known_scene(
         world: State<OpeningMusicState>,
         context: super::Context,
@@ -1447,8 +1478,7 @@ impl super::Production {
         let selection = scene_selection();
         validate(&world, selection, &context.content, &context.rules)?;
         Ok(Self {
-            state: Box::new(world),
-            selection,
+            admitted: Admitted::new(Box::new(world), selection, None),
             context: Box::new(context),
             journey: None,
         })

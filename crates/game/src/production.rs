@@ -145,27 +145,17 @@ struct StationTurn {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
     journey: Option<journey::Journey>,
-    state: Box<State<OpeningMusicState>>,
-    selection: Selection,
+    admitted: systems::Admitted,
     context: Box<Context>,
 }
 
 impl Production {
-    const fn selection(&self) -> Selection {
-        self.selection
+    fn selection(&self) -> Selection {
+        self.admitted.selection()
     }
 
     pub fn commit(&mut self, next: Self) {
-        let Self {
-            journey,
-            state,
-            selection,
-            context,
-        } = next;
-        self.journey = journey;
-        self.state = state;
-        self.selection = selection;
-        self.context = context;
+        *self = next;
     }
 
     pub fn admit(
@@ -177,8 +167,7 @@ impl Production {
         systems::validate(&state, selection, &content, &rules)?;
         let identity = Identity::new(&content, &rules)?;
         Ok(Self {
-            state,
-            selection,
+            admitted: systems::Admitted::new(state, selection, None),
             journey: None,
             context: Box::new(Context {
                 content,
@@ -259,7 +248,7 @@ impl Production {
 
     #[must_use]
     pub const fn state(&self) -> &State<OpeningMusicState> {
-        &self.state
+        self.admitted.world()
     }
 
     #[must_use]
@@ -291,8 +280,7 @@ impl Production {
         saved.require_scoped()?;
         let state = Self::restore_state(saved, &content, &rules)?;
         Ok(Self {
-            state,
-            selection: saved.selection,
+            admitted: systems::Admitted::new(state, saved.selection, None),
             journey: None,
             context: Box::new(Context {
                 content,

@@ -120,9 +120,9 @@ impl Production {
             Some(run) => run.context()?,
             None => self.context.clone(),
         };
+        let world = Self::restore_admitted(saved, &context, self.selection())?;
         Ok(Self {
-            state: Self::restore_admitted(saved, &context, self.selection())?,
-            selection: saved.selection,
+            admitted: systems::Admitted::new(world, saved.selection, journey.as_ref()),
             context,
             journey,
         })
@@ -210,21 +210,29 @@ impl Production {
     }
 
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
-        match systems::Scope::bind(self)? {
-            systems::Scope::Progress(progress) => progress.advance(active_input),
-            systems::Scope::Remaining(run) => run.advance_selected(active_input),
+        let Context { content, rules, .. } = self.context.as_ref();
+        match &mut self.admitted {
+            systems::Admitted::Progress(world) => {
+                systems::ProgressScope::bind(world, rules)?.advance(active_input)
+            }
+            systems::Admitted::Remaining { world, selection } => {
+                let mut candidate = world.clone();
+                let bus = systems::FrameWork::systems(&mut candidate, content, rules)
+                    .advance(*selection, active_input)?;
+                let previous = systems::Admitted::Remaining {
+                    world: std::mem::replace(world, candidate),
+                    selection: *selection,
+                };
+                self.finish_selected(bus, previous)
+            }
         }
     }
 
-    fn advance_selected(
+    fn finish_selected(
         &mut self,
-        active_input: super::FrameInput,
+        mut bus: Bus,
+        previous: systems::Admitted,
     ) -> Result<Bus, ProductionFault> {
-        let mut state = self.state.clone();
-        let Context { content, rules, .. } = self.context.as_ref();
-        let mut bus = systems::FrameWork::systems(&mut state, content, rules)
-            .advance(self.selection(), active_input)?;
-        let previous = std::mem::replace(&mut self.state, state);
         let journey = self.journey.take();
         let next = match &journey {
             Some(run) => self.finish_scene(run, bus.scene.as_ref()),
@@ -238,7 +246,7 @@ impl Production {
             }
             Err(fault) => {
                 self.journey = journey;
-                self.state = previous;
+                self.admitted = previous;
                 Err(fault)
             }
         }

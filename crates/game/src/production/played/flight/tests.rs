@@ -204,12 +204,14 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
         let effect = ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap();
         let _ = effects.insert(reference, effect);
     }
-    let art = data::assets::flight::Art {
-        letters: station_cells(),
+    let mut art = data::assets::flight::Art {
+        letters: std::collections::BTreeMap::new(),
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
         effects,
     };
+    let cell = data::assets::art::Cell::from_tilemap_word(0xad33);
+    let _ = art.letters.insert('Q', cell);
     data::assets::flight::CeresFlight { scene, art }
 }
 
@@ -550,11 +552,6 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
     assert_eq!(resumed.video(), live.video());
 }
 
-fn station_cells() -> std::collections::BTreeMap<char, data::assets::art::Cell> {
-    let cell = data::assets::art::Cell::from_tilemap_word(0xad33);
-    std::iter::once('Q').map(|letter| (letter, cell)).collect()
-}
-
 fn begin_label(
     steps: Vec<Step<types::program::clip::Clip<Keystroke>>>,
 ) -> crate::production::Production {
@@ -589,8 +586,8 @@ fn begin_label(
 }
 
 fn dirty_station_map(run: &mut crate::production::Production) {
-    let video = run
-        .state
+    let world = run.admitted.remaining_world_mut().unwrap();
+    let video = world
         .video
         .as_mut()
         .and_then(crate::VideoState::platform_mut)

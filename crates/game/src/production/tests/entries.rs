@@ -126,3 +126,26 @@ fn progress_view_reflects_stored_state_even_when_audio_alone_runs() {
         }
     }
 }
+
+#[test]
+fn progress_turn_ownership_survives_commit_and_both_restore_paths() {
+    use super::fixtures;
+    let mut receiver =
+        fixtures::admit_audio(fixtures::transport(), fixtures::audio_content()).unwrap();
+    let audio = receiver.clone();
+    let run = progress_production();
+    let saved = run.save().unwrap();
+    receiver.commit(run);
+    let fresh = Production::restore(&saved, Content::default(), Rules::default()).unwrap();
+    let local = receiver.restore_from(&saved).unwrap();
+    for turn in [&receiver, &fresh, &local] {
+        assert_eq!(turn.clone().admitted.remaining_world_mut(), None);
+        assert_eq!(turn.save().unwrap(), saved);
+    }
+    receiver.commit(audio.clone());
+    assert_eq!(
+        receiver.admitted.remaining_world_mut().as_deref(),
+        Some(audio.state())
+    );
+    assert_eq!(receiver, audio);
+}

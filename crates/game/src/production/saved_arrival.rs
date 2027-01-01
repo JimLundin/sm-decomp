@@ -114,9 +114,8 @@ impl Production {
             .advance(selection, played_input)?
             .for_saved_arrival(arrival.station)?;
         self.commit(Self {
-            state: arrived,
+            admitted: systems::Admitted::new(arrived, selection, None),
             journey: None,
-            selection,
             context: Box::new(Context {
                 content,
                 rules,

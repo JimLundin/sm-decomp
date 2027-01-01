@@ -178,17 +178,12 @@ impl RoomAdmission {
         )
     }
 
-    pub fn into_power_room(
-        mut production: Production,
-    ) -> Result<PowerRoomSnapshot, AdmissionFault> {
+    pub fn into_power_room(production: Production) -> Result<PowerRoomSnapshot, AdmissionFault> {
         systems::check_scope(production.selection(), systems::scene_selection())?;
-        let shots = production
-            .state
-            .projectiles
-            .take()
-            .ok_or(AdmissionFault::WrongScope)?;
+        let mut world = production.admitted.into_world();
+        let shots = world.projectiles.take().ok_or(AdmissionFault::WrongScope)?;
         Ok(PowerRoomSnapshot {
-            room: Self::into_room(production)?,
+            room: room_snapshot(*world)?,
             shots,
         })
     }
@@ -229,7 +224,6 @@ impl RoomAdmission {
     }
 
     pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
-        use crate::VideoState;
         let Some(SceneContent::CeresFlight(content)) = &flight.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
         };
@@ -245,10 +239,8 @@ impl RoomAdmission {
                 .ok_or(AdmissionFault::WrongScope)?,
             target: state.goal.colours(),
         };
-        let mut clock = flight
-            .state()
-            .frame_clock
-            .ok_or(AdmissionFault::WrongScope)?;
+        let current = flight.state();
+        let mut clock = current.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             self.sources(),
             played::start::NewGame {
@@ -259,16 +251,15 @@ impl RoomAdmission {
             &mut clock,
         )
         .map_err(AdmissionFault::Played)?;
-        let mut world = flight.state.clone();
+        let mut world = Box::new(current.clone());
         let platform = world
             .video
             .take()
-            .and_then(VideoState::into_platform)
+            .and_then(crate::VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
         video.install_arrival_image(platform, brightness, self.rules.sprites);
         world.arrived(room, video, clock);
-        let next = self.admit_arrived(world, flight)?;
-        flight.commit(next);
+        flight.commit(self.admit_arrived(world, flight)?);
         Ok(())
     }
 
@@ -290,7 +281,7 @@ impl RoomAdmission {
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
-        room_snapshot(*production.state)
+        room_snapshot(*production.admitted.into_world())
     }
 
     pub(super) fn context(&self) -> Context {
