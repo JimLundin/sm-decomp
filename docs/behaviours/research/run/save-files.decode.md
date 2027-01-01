@@ -266,3 +266,46 @@ outside the save owner that is part of the caller's candidate publication.
 The baseline reproduction, exact-layout comparison, both Rust formats, indexed
 replay and planted runtime faults belong to the implementation and integration
 proof.
+
+## Interrupted saves and independent storage
+
+The [storage task](https://github.com/JimLundin/sm-decomp/issues/1990)
+uses the existing ReadSlot and WriteFile sources above and the two original
+save cuts. The original codec supplies the arbitrary image round trip. Keep
+the slot words, both physical pairs, malformed and unknown values, spare
+words, diagnostic observations and byte comparisons at that boundary.
+Inspect all original bytes on success and refusal, including the unchanged
+copies at the first milestone. No new masks or waits are proposed.
+
+Constructed probes of the typed refusal stack cover three slots, a hand-on
+arrival and a direct escape save. A pending checkpoint always completes the
+captured save. A mount of just the partial image cannot complete anything.
+In 108 trials varying a retained check and a new capture, 36 such mounts
+load the capture and 72 start fresh. Two additional cases accept changed
+energy offset by changed item count. Of 48 trials with old, matching,
+cleared, unrelated and malformed copies, the following choice loads 12
+saved runs and 12 cleared runs, and makes 24 fresh starts. Boot changes
+four of the menu results by clearing A before the menu sees it.
+
+The 96 edit examples and 24 paired histories exercise a constructed map
+with a repeated position and another position omitted. Equal visible maps,
+checks and progress need not give equal future checks after one edit. A
+retained contribution outside the map balances the earlier occurrence in
+one arm. A change to the visible position replaces both occurrences and
+leaves the other contribution intact. In 36 further trials the position
+changes from 5 to 9 and back to 5. With a spare check for the original 5,
+all 12 unchanged live histories load the reverted save. All 12 histories
+that loaded 9 first start fresh. Both ordinary checks for 9 reject either
+revert in the other 12 trials. Every pending checkpoint finishes normally.
+
+These are constructed cases, with no claim about repeated cells in the
+original content or the gameplay path to each damaged file. The vector
+values use a separate invented rule. They specify the matching relations,
+including which edits preserve them. Measure actual native operation after
+dropping the originating receiver and before restoring or reopening. Compare
+the next owner calls with original operation and with output omitted. Count
+all uses of the original projection, encoding, decoding, image construction
+and diagnostic paths. Native operation must use none of them. Check the
+completed controls separately with changed live values on both sides of
+restore, pending choices and the original battery comparisons. The device
+and whole-machine persistence proofs remain separate.

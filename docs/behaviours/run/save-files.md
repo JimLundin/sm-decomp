@@ -2,21 +2,19 @@
 
 Mechanisms: types::play_time
 
-The cartridge remembers three files, the last file chosen and whether the game has
+Storage remembers three files, the last file chosen and whether the game has
 been completed. Choosing a file starts a run or resumes one. The game records a
 restart point at the Ceres arrival and again at the escape.
 [Vectors](../../../scenarios/vectors/save-files.toml).
 
 ## Header
 
-**Scope.** The `save_files` area crate owns the cartridge check and startup file
+**Scope.** The `save_files` area crate owns the startup file
 reads, file selection, starting a fresh file, both automatic saves through the
-flight to Zebes, and the frame of
-work in which each of these happens on the way from file select to Ceres. The cartridge
-needs a live owner. The existing battery image codec already represents the three
-records, both checksum copies and the remaining bytes.
+flight to Zebes, and the frame of work in which each happens.
+The original format and native storage use this same owner.
 
-**Reads.** Boot requests the cartridge check and startup read. For each frame
+**Reads.** Boot requests the startup reads. The original adapter performs its cartridge check. For each frame
 of work of file select: its stage and load step as the frame begins, and the
 file it reports chosen in that frame, if any. For each frame of work of the
 options menu: the settings after it. From the flight to Ceres: its last frame
@@ -25,14 +23,15 @@ settings and controls. At an automatic save, the scene gives the restart point
 and the live owners supply equipment and persistent progress, current energy and
 ammunition, the selected weapon, settings and controls, explored maps, and play time.
 
-**Reports.** The complete battery image, the startup demo count, the menu's
+**Reports.** The startup demo count, the menu's
 initial cursor and file summaries, and the active slot and start data. Fresh and
 resumed data go to the live owners that supply the next save. Each file summary
 reports whether the slot held a file and, on success, its energy capacity, energy
 and play time. How the chosen file begins, which the options menu reads as it
 begins.
 
-**Leaves to others.** This owner decides the frame of work in which file
+**Leaves to others.** The original adapter supplies battery images, diagnostics
+and exact copies on request. This owner decides the frame of work in which file
 select's inspection, the choice and its load, and the arrival save happen, from
 the screens' reports above. The blackout requests the escape save itself. The
 live owners run gameplay after receiving start data. Cartridge bus timing, CPU
@@ -47,58 +46,75 @@ Cells: quantities and readers at the save boundary.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
-| cartridge | `Cartridge` with three `SlotRecord` values, `RememberedSelection`, `CompletionMark` and `RetainedCartridgeData` | BootFiles, MenuFiles, ChooseFile, WriteFile, output |
-| slot record | `EncodedRun`, 814 unsigned 16-bit words, and two independent `CheckPair` values, each two unsigned 16-bit words | ReadSlot, WriteFile, output |
-| remembered selection | two unsigned 16-bit words, including unrecognized values | MenuFiles, ChooseFile, output |
-| completion mark | `save_files::CompletionMark`, 12 opaque bytes | BootFiles, output |
-| retained cartridge data | 3,260 opaque bytes and four spare unsigned 16-bit words | output |
+| stored files | three typed slot records, remembered selection and completion status | BootFiles, MenuFiles, ChooseFile, WriteFile, output |
+| slot record | stored run and its check value, with two independent retained checks | ReadSlot, WriteFile, output |
+| check value | a persistent value shared by all contents the same complete check accepts | ReadSlot, EncodeRun, WriteFile |
+| retained check | a check value or a malformed copy that accepts nothing | ReadSlot, WriteFile |
+| remembered selection | one of the three slots or unusable | MenuFiles, ChooseFile |
+| completion status | completed or otherwise | BootFiles |
+| stored history | retained contributions to future checks, including those an edit replaces | ReadSlot, ChooseFile, EncodeRun |
 | active slot | optional `FileSlot`, one of the three labelled slots | ChooseFile, WriteFile, scene handoffs |
 | run data | `RunSnapshot` with `PlayerProfile`, `Progress`, `EnumMap<Area, ExploredCells>`, `RestartPoint` and `RetainedRunData` | ReadSlot, ChooseFile, WriteFile, options and gameplay owners |
 | working profile | `PlayerProfile` with retained profile values, carried from the last successful read or current run | BootFiles, MenuFiles, ChooseFile |
-| file read result | `ReadResult`, copied `EncodedRun` plus either a decoded run or empty with the default location | BootFiles, MenuFiles, ChooseFile, output at the exact boundary |
-| inspected menu | a completed `MenuFiles` result for this cartridge session | ChooseFile |
+| file read result | `ReadResult`, copied stored contents plus either a decoded run or empty with the default location | BootFiles, MenuFiles, ChooseFile, output at the exact boundary |
+| inspected menu | a completed `MenuFiles` result for this session, retaining its valid set and cursor | ChooseFile |
 | restart point | `RestartPoint` with a destination (`Intro`, `CeresArrival`, `ZebesFlight`, `InPlay`, or an unrecognized value), an area and an unsigned 16-bit station number | ChooseFile, WriteFile, options and the next scene |
 | demo count | `DemoCount`, three or four sets | the title screen |
-| pending choice | optional selected slot and prior working profile, with the selection words published | ChooseFile |
-| pending write | optional selected slot and the new pair, with the captured payload published | WriteFile, output |
+| pending choice | optional selected slot and prior working profile, with the selection published | ChooseFile |
+| pending write | optional selected slot and the captured check value, with the new contents published | WriteFile, output |
 | how the file begins | optional `FileBegins`, the same shared type the options menu reads in `OptionsBegins` and `OptionsLeave`: `Intro`, `Escape`, `CeresArrival` or `InPlay`; none when the destination is unrecognized | output (the options menu) |
 
 State can be carried, inspected and restored, including the pending actions.
 No write updates a different slot, the spare check words or the retained
-battery bytes. Start with the cartridge supplied at power-on and advance it
+battery bytes. Start with storage admitted at power-on and advance it
 with requests and live owner values.
 
 ### The exact format boundary
 
-Bindings use `types::save_files::Binding`. A refused encoding carries the
-button as a typed value for the save writer and both frame routes to report.
+Save Files makes the same decisions with original, native or disabled save
+output. The storage rules supply typed records at admission, the cleared
+record, and a pure projection of a captured run into stored values. A
+projection can refuse a typed button. It receives the run with its restart
+and history. It receives no desired outcome or verdict about an old check.
+Save Files decides whether either retained copy accepts the contents. Neither
+a device request nor a read of its output is needed to take a turn.
 
-The model depends on a supplied `SaveFormat`. It has three responsibilities.
+Two stored runs have the same check value exactly when the same complete
+check accepts them. Different contents can have the same value. An existing
+check can reject the present contents and accept a later capture. Carry each
+value through save and restore independently of the receiver that produced
+it. A reference to a table in that receiver would lose a later comparison.
 
-1. Supply the fixed completed and incomplete marks as exact byte values. The
-   model compares the current mark byte for byte and can assign the incomplete
-   mark. The supplied marks are distinct. The model carries all other mark values through a read.
-2. Encode a complete `RunSnapshot` into all 814 words of an `EncodedRun`, or
-   return the typed refusal in `EncodeRun`.
-   Decode those words back into a typed snapshot. An unrecognized field remains
-   representable as an opaque encoded value, with its exact width and contents.
-   The format supplies any pass-through values needed to preserve it when other
-   fields change. Decode also exposes the stored area, station and destination
-   independently. For unsupported destinations the caller receives the
-   unrecognized route and decides which scenes it can start. The checksum
-   validates words even when a field has no recognized meaning.
-3. Map between the 8,192-byte image and the complete `Cartridge`, including
-   the spare words and untouched bytes. The exact adapter uses this conversion
-   at its input and output edges. The model operates on the typed values and
-   requests encoding at capture. Round trips of an arbitrary battery image
-   preserve each byte. For edited snapshots, all words covered by the checksum
-   come from the format's output, including route, location and opaque values.
+The original adapter admits arbitrary battery images and preserves every
+byte on a round trip. A slot holds 814 unsigned 16-bit words. Its check value
+is their sum modulo 65,536. A complete check holds a value and 65,535 minus
+that value. Other pairs that lack this relation are malformed. The original
+adapter preserves both physical copies, the remembered words, the 12-byte
+completion mark, four spare words and all 3,260 untouched bytes. It supplies
+the complete 8,192-byte image when requested. The native path needs none of
+these layouts. Equivalent admitted records and rules must give the same
+read and write results on both paths.
 
-The actual format is supplied at integration. Its explored-map projection
-comes from the exact edge. The clean model tests use the invented format
-in the vectors. That format assigns its own byte positions and codes. The
-adapter must prove the real mark, the full typed payload encoding, the
-six-area projection, and lossless battery bytes with independent observations.
+The original completed mark must match exactly. Keep an unrecognized mark
+through a successful boot. When every boot read fails assign the fixed incomplete mark,
+even if the previous mark already meant incomplete. Preserve an invalid
+remembered choice until confirmation writes the new slot and its check.
+Report the pre-clear copy to the original adapter even on an unsuccessful read.
+
+A value used only to reproduce bytes stays with the adapter. Keep the effect
+of every value that can affect a future read, including on an edited capture.
+Retain unrecognized bindings, destinations and locations. The remembered
+map expands onto blank maps in order. If one position occurs more than once,
+the last value supplies its visible cells. An unchanged position keeps each
+previous contribution. An edit from the last loaded value replaces every
+contribution for that position. Saving alone leaves the live run's comparison
+values in place. Choosing a successfully stored run supplies its own values
+for later edits. A current total cannot determine what an edit replaces.
+
+Bindings use `types::save_files::Binding`. A refused projection carries the
+button as a typed value for the writer and both frame routes to report.
+Independent observations must verify each default check, mapped and omitted
+cells, exact marks, typed rejections and unchanged bytes.
 
 The player profile includes equipment owned and in use, control bindings,
 settings, energy and capacity, reserves, ammunition and capacities, the
@@ -117,22 +133,25 @@ format order. The explored cells of Ceres stay empty on expansion.
 
 The caller identifies an admitted request and tells the model how far it
 finished. For a choice, the two milestones are `SelectionWritten` and
-`ChoiceLoaded`. Start by storing the selection words and slot, with the
+`ChoiceLoaded`. Start by storing the selection and active slot, with the
 working profile retained for the load. On `ChoiceLoaded`, read the selected
 slot as it was left by the menu scan, apply its result and clear the pending
 choice. A finished request may reach both milestones in the same frame. The
 active run becomes available only on `ChoiceLoaded`.
 
 For a save the milestones are `PayloadWritten` and `ChecksWritten`. Capture
-once and request encoding once. On success, publish the selected payload and
-retain its checksum with the pending slot. On `ChecksWritten`, publish both
-pairs and clear the pending
-write. A finished request may reach both milestones in the same frame. Resume
-a pending action with its completion input. No new choice, read or save runs
-between these milestones. Restoring a checkpoint after the first milestone
-carries the complete image, the pending action and the prior data needed at its
-completion. Caller values supplied for a later capture have no effect on a
-pending save. The platform owns finer staging progress within each milestone.
+and project once. On success publish the chosen contents, preserving both
+previous checks. Keep the chosen slot and the new check value pending. On
+completion publish the saved value in both copies and clear the action.
+A request may finish both milestones in one frame. Conflicting new requests
+cannot advance a pending choice or write. The platform owns finer staging.
+
+A checkpoint includes the persistent records, working and active values,
+inspection and pending action. Restore it into a fresh receiver to finish
+that action once. Reopening only the persistent records starts a new session
+with no pending work, chosen slot, live run or inspection. A read then tests
+the published contents against the checks still present. Neither action
+can consult the previous receiver or an external table of check values.
 
 ## Rules
 
@@ -142,15 +161,17 @@ pending save. The platform owns finer staging progress within each milestone.
 - summary: accept either complete matching checksum pair, or clear the damaged file.
 - params: none
 - switch: fixed
-- Either complete pair matches → return the copied payload and its decoded
-  run. Keep both original pairs in the cartridge. Compute
-  `sum = sum(words) mod 65536` and `complement = 65535 - sum`. A pair passes
-  only if both values match [C-primary, C-mirror, C-opaque-encoding].
-- Neither pair matches → report empty, with Crateria and station zero.
-  Return the original payload in the read receipt and clear the cartridge's
-  payload. Preserve both pairs and the existing working profile and maps.
-  The original copied payload remains available in the receipt after the clear
+- Either complete copy accepts the stored value → return the copied contents
+  and their run. Keep both retained checks. Never combine halves of separate
+  checks [C-primary, C-mirror, C-opaque-encoding, C-whole-checks].
+- Neither copy accepts → report empty, with Crateria and station zero.
+  Return the original contents in the receipt and clear only the slot's
+  contents. Preserve both pairs and the existing working profile and maps.
+  The original adapter keeps the pre-clear copy for exact comparison
   [R-boot, R-menu, C-split-check, C-stale-check, C-failed-copy].
+- Read again after clearing → test the cleared contents against both saved
+  checks. A successful read loads the cleared run, even when the menu found
+  no file. Ordinary rereads preserve the inspected menu result [C-cleared-check].
 - checked: oracle (R-boot, R-menu). Matching and stale checks are constructed.
 
 ### BootFiles
@@ -159,6 +180,8 @@ pending save. The platform owns finer staging progress within each milestone.
 - summary: check the cartridge and find out how many demos are available.
 - params: none
 - switch: fixed
+- Boot or a new mount → reset menu inspection. Complete a new menu scan
+  before choosing a slot [C-cleared-check, C-whole-checks].
 - Valid cartridge layout → restore the original cartridge bytes when the check
   finishes. The diagnostic can temporarily clear the image and write its test
   pattern. Its interrupted progress is a platform input [R-boot, C-boot-stops].
@@ -178,7 +201,8 @@ pending save. The platform owns finer staging progress within each milestone.
 - File menu loads → read all three slots and return their summaries. Carry
   each successful decoded working profile into the next read. A failed
   read keeps that profile. Use the
-  remembered slot for the initial cursor if `0 <= slot <= 2` and
+  admitted selection for the initial cursor. On original import, accept the
+  remembered slot if `0 <= slot <= 2` and
   `(slot & selection_check) == 0`. Otherwise begin at A
   [R-menu, C-cursor-weak, C-cursor-overlap, C-cursor-range, C-fresh-keeps-profile].
 - checked: oracle (R-menu). A remembered choice is constructed.
@@ -190,7 +214,8 @@ pending save. The platform owns finer staging progress within each milestone.
 - params: none
 - switch: fixed
 - Player confirms a slot after a completed menu scan → at
-  `SelectionWritten` set the active slot and record the slot number
+  `SelectionWritten` set the active slot and remember the choice.
+  The original adapter records the slot number
   (A is 0, B is 1, C is 2) and its 16-bit bitwise complement. Retain the
   prior working profile and publish the run at `ChoiceLoaded`
   [R-choice, C-select-mirror, C-select-resumes].
@@ -227,11 +252,20 @@ pending save. The platform owns finer staging progress within each milestone.
 - switch: fixed
 - A direction or action is bound to typed Start → report that Start cannot
   be encoded, with a typed error and no payload [C-encode-start].
-- All bindings can be stored → return the complete payload with the existing
-  layout. A binding carried as an unrecognized word keeps that exact word,
+- All bindings can be stored → return the projected run and its check value.
+  The original adapter reproduces the complete payload in its existing layout.
+  A binding carried as an unrecognized word keeps that exact word,
   including a raw word for Start [C-encode-bindings]. `ReadSlot` covers reading
   a payload with unrecognized data [C-opaque-encoding].
-- checked: constructed (C-encode-start, C-encode-bindings).
+- Different stored contents with equal contributions → either accepts the
+  same check [C-different-same-check, C-capture-history].
+- An edit replaces part of a loaded run → keep the remaining contributions
+  even when the two visible runs and entering totals agree [C-equal-before-edit].
+- Change a position, save, then restore its earlier visible value → compare
+  with the value last loaded. Loading the intermediate file changes that
+  comparison [C-revert-after-save, C-revert-both-new].
+- checked: constructed (C-encode-start, C-encode-bindings, C-capture-history,
+  C-equal-before-edit, C-revert-after-save, C-revert-both-new).
 
 ### WriteFile
 
@@ -246,7 +280,7 @@ pending save. The platform owns finer staging progress within each milestone.
   destination and the current area and station. Publish the active slot's
   payload and then its checks [R-escape, C-save-C].
 - A direct write request → check for a pending action, then for an active
-  slot, then request encoding. Use the supplied live run. A direct write
+  slot, then request projection. Use the supplied live run. A direct write
   needs no separate run in the owner. Report the first refusal in that order,
   including a typed encoding failure from `EncodeRun`
   [C-write-refuses-start, C-write-refusal-order].
@@ -259,10 +293,14 @@ pending save. The platform owns finer staging progress within each milestone.
   result, state and image as a fresh request with the corrected input
   [C-write-refuses-start, C-frame-refuses-start, C-game-write-order].
 - A write already reached `PayloadWritten` → completion publishes the saved
-  pair into both copies, including after restoration. The present profile
+  check value into both copies, including after restoration. The present profile
   can contain a binding that would fail a new capture. With the same live
   profile after completion, the result state and image match a one-shot
   write of the captured run [C-write-resumes-unencodable, C-save-resumes].
+- Reopen the slot after publishing only its contents → keep both old
+  checks. Either can accept the new contents. Resume only from a checkpoint.
+  Changing the live run before or after restore cannot change completion
+  [C-retained-check, C-cleared-check, C-whole-checks, C-revert-after-save].
 - checked: oracle (R-arrival, R-escape). The typed refusal, precedence,
   corrected retries and completion with an unencodable profile are constructed.
 
@@ -317,7 +355,7 @@ pending save. The platform owns finer staging progress within each milestone.
 - The arrival begun other than by the flight's hand-on (a file that begins at the arrival at
   Ceres) → no save [C-arrival-from-file].
 - For a new hand-on save → require a started run, then no pending action,
-  then an active slot, then a successful encoding. Report the first refusal
+  then an active slot, then a successful projection. Report the first refusal
   through the frame call. Game's cartridge frame preserves this order for
   new saves and keeps its existing refusal representation
   [C-frame-refusal-order, C-frame-refuses-start].
@@ -353,7 +391,7 @@ receipt carries the read payload and default location, with the previous
 working profile and maps still in use. Choosing a slot after inspection uses
 the latest working profile and reads the selected slot again.
 
-The boot check restores the battery before the startup reads can clear damaged
+The original boot check restores the battery before the startup reads can clear damaged
 files. The file menu reads the three slots in menu order. A failed read preserves
 both checks, so the next read may accept the cleared payload if one retained pair
 matches zero. The menu scan must finish before a choice. A failed read of an uninspected
@@ -362,7 +400,7 @@ this path. The slot choice is visible
 on the cartridge before the active run is ready. Options can change the active
 run before the flight to Ceres captures it.
 
-Each automatic save publishes its payload before the check pairs. Both saves in
+Each automatic save publishes its contents before the checks. Both saves in
 the movie have an interrupted cut with the new payload and the preceding checks.
 The next requested cut has both new check pairs. Reach the Landing Site handoff
 with the escape save intact. Starting that room sets the runtime location to
