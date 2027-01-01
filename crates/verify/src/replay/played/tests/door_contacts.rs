@@ -94,7 +94,7 @@ fn execute(
         door_contacts: Some(contacts::Policy::admit(policy).unwrap()),
         ..Rules::default()
     };
-    let fresh = Production::restore(&before, run.production.content().clone(), rules).unwrap();
+    let fresh = Production::restore(&before, run.production.checkpoint_content(), rules).unwrap();
     let request = SceneFrame::DoorContacts(input);
     let output = run.production.advance(request.into()).unwrap();
     for mut copy in [admitted, fresh] {

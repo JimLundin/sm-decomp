@@ -87,6 +87,64 @@ fn progress_checkpoint_contains_only_the_selected_payload() {
     }
 }
 
+fn repeated_location(progress: &session::progress::Progress) -> canonical::CheckpointBytes {
+    use enum_map::EnumMap;
+    use session::progress::{DoorId, Inventory, LocationId, MapStatus, Remembered, ZebetiteCount};
+    use types::{Area, BossKind, Event, Set, StationId};
+
+    #[derive(serde::Serialize)]
+    struct RepeatedLocation<'a> {
+        inventory: &'a Inventory,
+        events: &'a Set<Event>,
+        zebetites: ZebetiteCount,
+        defeated: &'a EnumMap<Area, Set<BossKind>>,
+        emptied: Vec<LocationId>,
+        opened: &'a Remembered<DoorId>,
+        maps: &'a EnumMap<Area, MapStatus>,
+        stations: &'a EnumMap<Area, std::collections::BTreeSet<StationId>>,
+        items_placed: core::num::Wrapping<u16>,
+    }
+
+    canonical::try_to_bytes(&RepeatedLocation {
+        inventory: &progress.inventory,
+        events: &progress.events,
+        zebetites: progress.zebetites,
+        defeated: &progress.defeated,
+        emptied: Vec::from([LocationId(7), LocationId(7)]),
+        opened: &progress.opened,
+        maps: &progress.maps,
+        stations: &progress.stations,
+        items_placed: progress.items_placed,
+    })
+    .unwrap()
+}
+
+#[test]
+fn a_repeated_location_refuses_restore_without_changing_live_progress() {
+    use session::progress::{Progress, Report};
+
+    let mut run = progress_production();
+    let reports = [Report::ZebetiteDestroyed];
+    let _ = run.advance(reports.as_slice().into()).unwrap();
+    let before = run.save().unwrap();
+    let progress = run.progress().unwrap();
+    let candidate = super::super::SavedProduction {
+        state: repeated_location(progress),
+        ..before.clone()
+    };
+    assert_eq!(
+        run.restore_from(&candidate),
+        Err(super::AdmissionFault::Checkpoint(
+            canonical::DecodeError::NonCanonical {
+                type_name: std::any::type_name::<Box<Progress>>(),
+            }
+        ))
+    );
+    assert_eq!(run.save().unwrap(), before);
+    let _ = run.advance(reports.as_slice().into()).unwrap();
+    assert_eq!(run.progress().unwrap().zebetites.get(), 2);
+}
+
 #[test]
 fn missing_audio_after_progress_rolls_back_the_whole_turn() {
     use super::fixtures;

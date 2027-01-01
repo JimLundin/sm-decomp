@@ -52,7 +52,7 @@ fn checked_warning_imports_from_the_cartridge() {
         97
     );
     assert_eq!(art.foreground.len(), 8);
-    let (end, rows) = art.english.cells.steps().split_last().unwrap();
+    let (end, rows) = art.english.cells().steps().split_last().unwrap();
     assert!(*end == Step::End, "the English cells do not end");
     assert_eq!(rows.len(), 58);
     let mut printed = 0;
@@ -65,7 +65,7 @@ fn checked_warning_imports_from_the_cartridge() {
         }
     }
     assert_eq!(printed, 54);
-    assert_eq!(art.english.terminal_rest.get(), 2);
+    assert_eq!(art.english.terminal_rest().get(), 2);
     assert_eq!(art.subtitle.start().hold.get(), 32);
 
     let dest = crate::rom::test_offset(RomAddress::new(BANK, SPRITE_LIST.wrapping_add(5)));
@@ -157,7 +157,7 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
             .map(|(column, symbol)| first_row_letter(column, symbol)),
     );
     let english = program(read, letters.clone(), 4).unwrap();
-    let steps = english.cells.steps();
+    let steps = english.cells().steps();
     assert_eq!(
         Vec::from_iter(steps.iter().map(english_step)),
         [
@@ -170,7 +170,7 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     );
     let holds = Vec::from_iter(steps.iter().filter_map(shown).map(|timed| timed.hold.get()));
     assert_eq!(holds.get(1..), Some([5, 5].as_slice()));
-    assert_eq!(english.terminal_rest.get(), 4);
+    assert_eq!(english.terminal_rest().get(), 4);
     check_unpaced(read, letters);
 }
 
@@ -182,4 +182,49 @@ fn check_unpaced(read: Reader<'_>, letters: Vec<Letter>) {
             why: Why::Range,
         })
     );
+}
+
+#[test]
+fn warning_import_requires_timed_cells_inside_the_plane() {
+    let read = Reader::new(Lorom::new(&[]), "invented warning");
+    for letters in [Vec::new(), Vec::from([first_row_letter(32, None)])] {
+        assert_eq!(program(read, letters, 0), Err(read.refused(Why::Layout)));
+    }
+    let admitted = program(read, Vec::from([first_row_letter(31, None)]), 0).unwrap();
+    let wire = canonical::try_to_bytes(&admitted).unwrap();
+    assert_eq!(canonical::from_bytes(&wire), Ok(admitted));
+}
+
+#[derive(serde::Serialize)]
+struct WarningRows {
+    cells: types::program::Program<types::program::clip::Clip<WarningEnglishCell>>,
+    terminal_rest: actors::warning::text::WarningTerminalRest,
+}
+
+#[test]
+fn warning_bytes_must_describe_a_timed_program() {
+    use actors::warning::text::{WarningEnglishProgram, WarningTerminalRest};
+    use types::program::{Frames, Program, clip};
+    let show = |x| {
+        clip::show(
+            WarningEnglishCell::Blank(types::Pair { x, y: 1 }),
+            Frames::ONE,
+        )
+    };
+    for steps in [
+        Vec::from([Step::End]),
+        Vec::from([show(0)]),
+        Vec::from([show(32), Step::End]),
+        Vec::from([show(1), Step::End, Step::End]),
+    ] {
+        let rows = WarningRows {
+            cells: Program(steps),
+            terminal_rest: WarningTerminalRest::new(0).unwrap(),
+        };
+        let bytes = canonical::try_to_bytes(&rows).unwrap();
+        assert_eq!(
+            canonical::from_bytes::<WarningEnglishProgram>(&bytes),
+            Err(canonical::DecodeError::Refused)
+        );
+    }
 }

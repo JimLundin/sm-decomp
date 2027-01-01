@@ -1,10 +1,10 @@
-use super::{Fault, Input, State, advance, power_on};
-use crate::exact::save_files::{Format, Unencodable};
+use super::{Cartridge, Fault, Input, advance};
+use crate::exact::save_files::{BatteryImage, EncodedRun, Format, IMAGE_BYTES, Unencodable};
 use ::save_files::{
-    BatteryImage, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MenuInspection, PendingAction,
-    PlayerProfile, RestartPoint, RunSnapshot, SaveFilesState, Stored, StoredArea,
+    CheckValue, Destination, MenuInspection, PendingAction, PlayerProfile, RestartPoint,
+    RunSnapshot, SaveFilesState, Stored, StoredArea,
 };
-use save_files::{SaveCut, SaveFormat, WriteStage};
+use save_files::{SaveCut, WriteStage};
 use types::file_select::Slot;
 use types::save_files::{Binding, Control, OpaqueValue};
 use types::supplies::{Ammo, Selectable};
@@ -13,15 +13,13 @@ use types::{Area, ControllerButton, StationId};
 #[test]
 fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     let format = Format::test_format();
-    let mut state = SaveFilesState {
-        active: Some(Slot::First),
-        ..power_on(&format, &BatteryImage::zeroed())
-    };
+    let mut state = Cartridge::power_on(&format, &BatteryImage::zeroed());
+    state.state.activate(Slot::First);
     let decoded = format.decode(&EncodedRun::zeroed());
-    let write = |files: &mut SaveFilesState, snapshot: &RunSnapshot| {
+    let write = |files: &mut Cartridge, snapshot: &RunSnapshot| {
         let _ = advance(
             files,
-            &format,
+            format.rules(),
             Input::Write {
                 cut: SaveCut::CeresEscape {
                     area: Area::Ceres,
@@ -61,18 +59,23 @@ fn shooting_with(run: &RunSnapshot, button: ControllerButton) -> RunSnapshot {
     }
 }
 
-fn inspected_files(format: &Format) -> SaveFilesState {
+fn inspected_files(format: &Format) -> Cartridge {
     let image = BatteryImage::new(
         (0..IMAGE_BYTES)
             .map(|index| (index.wrapping_mul(53) ^ (index >> 4)).to_le_bytes()[0])
             .collect(),
     )
     .unwrap();
-    SaveFilesState {
-        menu: MenuInspection::Inspected,
-        active: Some(Slot::Second),
-        ..power_on(format, &image)
-    }
+    let mut files = Cartridge::power_on(format, &image);
+    files.state.commit(SaveFilesState {
+        menu: MenuInspection::Inspected {
+            valid: types::Set::default(),
+            cursor: Slot::Second,
+        },
+        ..files.state.clone()
+    });
+    files.state.activate(Slot::Second);
+    files
 }
 
 const fn unrecognized_restart(restart: RestartPoint) -> RestartPoint {
@@ -84,13 +87,14 @@ const fn unrecognized_restart(restart: RestartPoint) -> RestartPoint {
 }
 
 fn modelled(
-    files: &SaveFilesState,
+    files: &Cartridge,
     run: RunSnapshot,
     pending: PendingAction,
-    weapon: Stored<Option<Selectable>>,
-) -> Box<State> {
+    weapon: Option<Stored<Selectable>>,
+) -> Box<Cartridge> {
     let prior_profile = run.profile;
-    Box::new(State::new(SaveFilesState {
+    let mut model = files.clone();
+    model.state.commit(SaveFilesState {
         run: Some(RunSnapshot {
             profile: PlayerProfile {
                 weapon,
@@ -99,8 +103,9 @@ fn modelled(
             ..run
         }),
         pending,
-        ..files.clone()
-    }))
+        ..files.state.clone()
+    });
+    Box::new(model)
 }
 
 #[test]
@@ -113,27 +118,81 @@ fn checkpoint_wire_preserves_the_save_state() {
         ..decoded
     };
     for (pending, weapon) in [
-        (PendingAction::Idle, Stored::Known(None)),
+        (PendingAction::Idle, None),
         (
             PendingAction::Choice(Slot::Second),
-            Stored::Known(Some(Selectable::Ammo(Ammo::Missiles))),
+            Some(Stored::Known(Selectable::Ammo(Ammo::Missiles))),
         ),
         (
             PendingAction::Write {
                 slot: Slot::Second,
-                pair: CheckPair {
-                    sum: 0x9876,
-                    complement: 0x6789,
-                },
+                check: CheckValue(0x9876),
             },
-            Stored::Unrecognized(OpaqueValue::Word(0x8134)),
+            Some(Stored::Unrecognized(OpaqueValue::Word(0x8134))),
         ),
     ] {
         let model = modelled(&files, restarted.clone(), pending, weapon);
         let bytes = canonical::try_to_bytes(&model).unwrap();
         assert_eq!(
-            canonical::from_bytes::<Box<crate::production::save_files::State>>(&bytes).unwrap(),
+            canonical::from_bytes::<Box<Cartridge>>(&bytes).unwrap(),
             model
         );
+    }
+}
+
+#[test]
+fn confirming_the_remembered_slot_replaces_a_weak_selection() {
+    use save_files::ChoiceStage;
+    let format = Format::test_format();
+    let mut weak = BatteryImage::zeroed();
+    let selection = weak.as_mut_slice().get_mut(8172..8176).unwrap();
+    selection.copy_from_slice(&[1, 0, 0, 0]);
+    let mut files = Cartridge::power_on(&format, &weak);
+    assert_eq!(files.state.cartridge.selection, Some(Slot::Second));
+    assert_eq!(files.image(&format), Some(weak.clone()));
+    let _ = advance(&mut files, format.rules(), Input::Menu).unwrap();
+    assert_eq!(files.image(&format), Some(weak.clone()));
+    let _ = advance(
+        &mut files,
+        format.rules(),
+        Input::Choose(Slot::Second, ChoiceStage::SelectionWritten),
+    )
+    .unwrap();
+    weak.as_mut_slice()
+        .get_mut(8172..8176)
+        .unwrap()
+        .copy_from_slice(&[1, 0, 254, 255]);
+    assert_eq!(files.image(&format), Some(weak));
+}
+
+#[test]
+fn a_native_pending_write_restores_and_finishes_without_an_image() {
+    use save_files::StorageRules;
+    let format = Format::test_format();
+    let rules = format.rules();
+    let mut files = inspected_files(&format);
+    let run = shooting_with(&rules.cleared().run, ControllerButton::Y);
+    let mut native = Cartridge::from_saved_state(files.state.clone());
+    let write = Input::Write {
+        cut: SaveCut::CeresArrival,
+        run: &run,
+        live_map: &run.maps[Area::Ceres],
+        stage: WriteStage::PayloadWritten,
+    };
+    for input in [
+        write,
+        Input::Hold,
+        Input::Menu,
+        Input::FinishWrite,
+        Input::FinishWrite,
+        Input::Menu,
+    ] {
+        let before = canonical::try_to_bytes(&native).unwrap();
+        let mut resumed: Cartridge = canonical::from_bytes(&before).unwrap();
+        let expected = advance(&mut files, rules, input);
+        assert_eq!(advance(&mut resumed, rules, input), expected);
+        assert_eq!(resumed.state, files.state);
+        assert_eq!(resumed.image(&format), None);
+        native = resumed;
     }
 }

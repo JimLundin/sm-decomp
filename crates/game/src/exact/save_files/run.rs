@@ -1,8 +1,10 @@
+mod projection;
 use ::save_files::{
-    ContentFlags, Destination, EncodedRun, Gear, MoveDirection, PlayerProfile, Progress,
+    ContentFlags, Destination, Gear, MapContribution, MoveDirection, PlayerProfile, Progress,
     RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use enum_map::{Enum, EnumMap};
+pub use projection::Rules;
 use types::options::{Language, Settings, SpecialSetting};
 use types::save_files::{Binding, Control, OpaqueValue};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
@@ -14,7 +16,7 @@ use types::{
 use data::room::{EVENTS, EventFlag};
 use data::save_files::PACKED_BYTES;
 
-use super::Format;
+use super::{EncodedRun, Format};
 use crate::exact::pad;
 
 const PROFILE: usize = 48;
@@ -277,7 +279,11 @@ fn binding_words(profile: &PlayerProfile) -> Result<BindingWords, Unencodable> {
 }
 
 pub fn writable(profile: &PlayerProfile) -> Result<(), Unencodable> {
-    let _ = binding_words(profile)?;
+    for &binding in profile.directions.values().chain(profile.controls.values()) {
+        if binding == Binding::Button(UNSAVED_BUTTON) {
+            return Err(Unencodable(UNSAVED_BUTTON));
+        }
+    }
     Ok(())
 }
 
@@ -320,6 +326,23 @@ fn read_stock(raw: &[u16], words: &StockWords) -> Stock {
     }
 }
 
+fn profile_history() -> impl Iterator<Item = usize> {
+    (28..34).chain(36..PROFILE)
+}
+fn weapon(weapon_word: u16) -> Option<Stored<Selectable>> {
+    match WEAPONS.get(usize::from(weapon_word)) {
+        Some(&value) => value.map(Stored::Known),
+        None => Some(Stored::Unrecognized(OpaqueValue::Word(weapon_word))),
+    }
+}
+
+fn stored_area(value: u16) -> StoredArea {
+    match AREAS.get(usize::from(value)) {
+        Some(&area) => StoredArea::Known(area),
+        None => StoredArea::Unrecognized(OpaqueValue::Word(value)),
+    }
+}
+
 fn decode_profile(raw: &[u16]) -> PlayerProfile {
     let weapon_word = read(raw, 24);
     PlayerProfile {
@@ -341,14 +364,11 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
         reserve_mode: reserve_mode(read(raw, RESERVE_MODE)),
         spare_supply_word: read(raw, SPARE_SUPPLY),
         ammunition: EnumMap::from_fn(|kind| read_stock(raw, &ammo(kind))),
-        weapon: match WEAPONS.get(usize::from(weapon_word)) {
-            Some(&value) => Stored::Known(value),
-            None => Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
-        },
-        play_time: play_time(raw),
+        weapon: weapon(weapon_word),
+        play_time: clock_at(raw, 28),
         placement_disabled: read(raw, 34),
         startup_word: read(raw, 35),
-        retained: RetainedWords(raw.to_vec()),
+        retained: RetainedWords(profile_history().map(|i| read(raw, i)).collect()),
     }
 }
 
@@ -359,12 +379,12 @@ fn clock_part<Part: TryFrom<u8>>(word: u16, zero: Part) -> Part {
         .unwrap_or(zero)
 }
 
-fn play_time(raw: &[u16]) -> PlayTime {
+fn clock_at(raw: &[u16], start: usize) -> PlayTime {
     PlayTime {
-        frames: clock_part(read(raw, 28), PlayFrames::ZERO),
-        seconds: clock_part(read(raw, 29), PlaySeconds::ZERO),
-        minutes: clock_part(read(raw, 30), PlayMinutes::ZERO),
-        hours: clock_part(read(raw, 31), PlayHours::ZERO),
+        frames: clock_part(read(raw, start.wrapping_add(0)), PlayFrames::ZERO),
+        seconds: clock_part(read(raw, start.wrapping_add(1)), PlaySeconds::ZERO),
+        minutes: clock_part(read(raw, start.wrapping_add(2)), PlayMinutes::ZERO),
+        hours: clock_part(read(raw, start.wrapping_add(3)), PlayHours::ZERO),
     }
 }
 
@@ -428,18 +448,34 @@ fn profile_words(profile: &PlayerProfile, bindings: &BindingWords) -> [u16; PROF
     words
 }
 
-fn write_profile(profile: &PlayerProfile, bindings: &BindingWords, raw: &mut [u16]) {
-    copy_prefix(raw, profile.retained.words());
-    write_gear(raw, 0, &profile.in_use);
-    write_gear(raw, 1, &profile.owned);
-    copy_prefix(raw.get_mut(4..).unwrap_or_default(), &bindings.directions);
-    let reserve_mode = match profile.reserve_mode {
-        Stored::Unrecognized(value) => word(value),
+fn reserve_mode_value(value: Stored<ReserveMode>) -> u16 {
+    match value {
+        Stored::Unrecognized(opaque) => word(opaque),
         Stored::Known(ReserveMode::NoTank) => 0,
         Stored::Known(ReserveMode::Automatic) => 1,
         Stored::Known(ReserveMode::Manual) => 2,
-    };
-    write(raw, RESERVE_MODE, reserve_mode);
+    }
+}
+fn weapon_value(value: Option<Stored<Selectable>>) -> u16 {
+    match value {
+        Some(Stored::Unrecognized(opaque)) => word(opaque),
+        None => 0,
+        Some(Stored::Known(Selectable::Ammo(Ammo::Missiles))) => 1,
+        Some(Stored::Known(Selectable::Ammo(Ammo::SuperMissiles))) => 2,
+        Some(Stored::Known(Selectable::Ammo(Ammo::PowerBombs))) => 3,
+        Some(Stored::Known(Selectable::GrappleBeam)) => 4,
+        Some(Stored::Known(Selectable::XRayScope)) => 5,
+    }
+}
+fn write_profile(profile: &PlayerProfile, bindings: &BindingWords, raw: &mut [u16]) {
+    for (index, i) in profile_history().enumerate() {
+        write(raw, i, read(profile.retained.words(), index));
+    }
+    write_gear(raw, 0, &profile.in_use);
+    write_gear(raw, 1, &profile.owned);
+    copy_prefix(raw.get_mut(4..).unwrap_or_default(), &bindings.directions);
+
+    write(raw, RESERVE_MODE, reserve_mode_value(profile.reserve_mode));
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
     copy_prefix(raw.get_mut(8..).unwrap_or_default(), &bindings.controls);
     write_stock(raw, &ENERGY, profile.energy);
@@ -447,22 +483,14 @@ fn write_profile(profile: &PlayerProfile, bindings: &BindingWords, raw: &mut [u1
     for (kind, &values) in &profile.ammunition {
         write_stock(raw, &ammo(kind), values);
     }
-    let weapon = match profile.weapon {
-        Stored::Unrecognized(value) => word(value),
-        Stored::Known(None) => 0,
-        Stored::Known(Some(Selectable::Ammo(Ammo::Missiles))) => 1,
-        Stored::Known(Some(Selectable::Ammo(Ammo::SuperMissiles))) => 2,
-        Stored::Known(Some(Selectable::Ammo(Ammo::PowerBombs))) => 3,
-        Stored::Known(Some(Selectable::GrappleBeam)) => 4,
-        Stored::Known(Some(Selectable::XRayScope)) => 5,
-    };
-    write(raw, 24, weapon);
+
+    write(raw, 24, weapon_value(profile.weapon));
     encode_play_settings(profile, raw);
 }
 
 fn encode_play_settings(profile: &PlayerProfile, raw: &mut [u16]) {
     let clock = profile.play_time;
-    let old = play_time(raw);
+    let old = clock_at(raw, 28);
     write_clock(raw, 28, clock.frames.get(), old.frames.get());
     write_clock(raw, 29, clock.seconds.get(), old.seconds.get());
     write_clock(raw, 30, clock.minutes.get(), old.minutes.get());
@@ -586,7 +614,20 @@ fn area_bytes(raw: &[u8], first: usize) -> Vec<u8> {
         .collect()
 }
 
-fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
+fn progress_history() -> impl Iterator<Item = usize> {
+    (0..16).chain(208..216).chain(230..PROGRESS_BYTES)
+}
+fn historical_byte(raw: &[u8], index: usize) -> u16 {
+    let value = byte_at(raw, index);
+    if (8..15).contains(&index) {
+        return u16::from(value) & unnamed_mask(&BOSSES);
+    }
+    EVENTS
+        .into_iter()
+        .filter(|flag| usize::from(flag.bit / 8) == index)
+        .fold(u16::from(value), |left, flag| left & !(1 << (flag.bit % 8)))
+}
+fn decode_progress(raw: &[u8], item_count: u16) -> Progress {
     let events = EVENTS
         .into_iter()
         .filter(|&EventFlag { bit, .. }| byte_at(raw, usize::from(bit / 8)) & (1 << (bit % 8)) != 0)
@@ -612,16 +653,18 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
         stations: content(&stations),
         elevators: content(&elevators),
         maps_collected,
-        pass_through: RetainedWords(raw.iter().chain(packed).copied().map(u16::from).collect()),
+        pass_through: RetainedWords(
+            progress_history()
+                .map(|index| historical_byte(raw, index))
+                .collect(),
+        ),
     }
 }
 
-fn low_bytes(words: &[u16]) -> Vec<u8> {
-    words.iter().copied().map(low_byte).collect()
-}
-
 fn encode_progress(progress: &Progress, raw: &mut [u8]) {
-    crate::exact::copy_prefix(raw, &low_bytes(progress.pass_through.words()));
+    for (index, i) in progress_history().enumerate() {
+        write(raw, i, low_byte(read(progress.pass_through.words(), index)));
+    }
     for EventFlag { bit, event } in EVENTS {
         write_progress_event(progress, raw, bit, event);
     }
@@ -738,17 +781,20 @@ impl Format {
         }
         RunSnapshot {
             profile: decode_profile(window(words, 0..PROFILE)),
-            progress: decode_progress(window(&bytes, PROGRESS), read(words, 173), map),
+            progress: decode_progress(window(&bytes, PROGRESS), read(words, 173)),
             maps,
+            history: self
+                .rules()
+                .positions()
+                .enumerate()
+                .map(|(i, part)| MapContribution {
+                    value: byte_at(map, i),
+                    ..part
+                })
+                .collect(),
             restart: RestartPoint {
                 destination: restart_destination(read(words, 170)),
-                area: {
-                    let value = read(words, 172);
-                    match AREAS.get(usize::from(value)) {
-                        Some(&area) => StoredArea::Known(area),
-                        None => StoredArea::Unrecognized(OpaqueValue::Word(value)),
-                    }
-                },
+                area: stored_area(read(words, 172)),
                 station: StationId(read(words, 171)),
             },
             tail: RetainedWords(
@@ -764,15 +810,11 @@ impl Format {
 
     fn packed_maps(&self, run: &RunSnapshot) -> Vec<u8> {
         let old_values: Vec<u8> = run
-            .progress
-            .pass_through
-            .words()
+            .history
             .iter()
-            .skip(PROGRESS.len())
-            .copied()
+            .map(|entry| entry.value)
             .chain(std::iter::repeat(0))
             .take(self.0.projection.iter().map(Vec::len).sum())
-            .map(low_byte)
             .collect();
         let mut old = old_values.iter();
         MAP_AREAS
@@ -794,7 +836,7 @@ impl Format {
         write(words, 171, station);
         write(words, 172, area_word(run.restart.area));
         write(words, 173, run.progress.item_count);
-        let mut pairs = [BLANK_WORD; ::save_files::PAYLOAD_WORDS];
+        let mut pairs = [BLANK_WORD; super::PAYLOAD_WORDS];
         for (pair, word) in pairs.iter_mut().zip(words.iter()) {
             *pair = word.to_le_bytes();
         }
@@ -857,7 +899,7 @@ pub fn profile_from_bytes(bytes: &[u8; PROFILE_BYTES]) -> PlayerProfile {
 
 #[must_use]
 pub fn progress_from_bytes(bytes: &[u8; PROGRESS_BYTES], item_count: u16) -> Progress {
-    decode_progress(bytes, item_count, &[])
+    decode_progress(bytes, item_count)
 }
 
 pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Unencodable> {

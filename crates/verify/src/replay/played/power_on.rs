@@ -481,7 +481,12 @@ pub(crate) fn compare_battery(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if cartridge.image(format).as_slice() == record.sram.as_slice() {
+    if cartridge
+        .image(format)
+        .as_ref()
+        .map(game::exact::save_files::BatteryImage::as_slice)
+        == Some(record.sram.as_slice())
+    {
         Ok(())
     } else {
         Err(Outcome::Difference {

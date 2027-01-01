@@ -3066,7 +3066,7 @@ and burst/light outputs on those boundaries.
 **LEGACY** The queued rib updates expose both source locations as well as tile
 pixels. The [importer](../../../../crates/import/src/ridley_ribs.rs) rejects relocated
 strips and a closing pair that disagrees with the opening pair. Keep the stock
-descriptors in the [DMA layout](../../../../crates/data/src/dma.rs) while those queue
+descriptors in the [DMA layout](../../../../crates/import/src/dma.rs) while those queue
 receipts remain under comparison.
 
 The [getaway encoder](../../../../crates/game/src/exact/encode/ridley.rs) carries pending

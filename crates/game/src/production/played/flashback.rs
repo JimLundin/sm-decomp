@@ -1,7 +1,7 @@
-use crate::intent::{PiecePlacement, PieceRows, SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use data::spritemap::Spritemap;
 use render::Palette;
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use scenes::flashback::{Art, BurstSize, FightDrawing};
 pub use scenes::flashback::{
     Effects, EncounterState, EncounterTurn, FightCue, FlashRow, ReturnDissolve, RingKnockback,
@@ -9,16 +9,37 @@ pub use scenes::flashback::{
 };
 use types::{Pair, Px};
 
-#[must_use]
-pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> SpriteDraw {
-    let mut draw = SpriteDraw::default();
-    for picture in scenes::flashback::pictures(state, &content.scene) {
-        let clip = art_clip(picture.art, content);
-        if let Some(map) = data::assets::flashback::picture(clip, picture.image) {
-            place(&mut draw, map, picture, camera);
-        }
-    }
-    draw
+use crate::production::sprite_budget::Refusal;
+
+pub fn draw(
+    state: &EncounterState,
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Result<Vec<SpriteDrawRequest>, Refusal> {
+    let pictures = scenes::flashback::pictures(state, &content.scene);
+    requests(&pictures, content, camera)
+}
+
+fn requests(
+    pictures: &[FightDrawing],
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Result<Vec<SpriteDrawRequest>, Refusal> {
+    let selected = pictures
+        .iter()
+        .filter_map(|picture| drawing(*picture, content, camera));
+    let requests = selected.collect::<Result<Vec<_>, _>>()?;
+    crate::exact::sprites::requests::mapped_run(requests)
+}
+
+fn drawing(
+    picture: FightDrawing,
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Option<Result<SpriteDrawRequest, Refusal>> {
+    let clip = art_clip(picture.art, content);
+    let map = data::assets::flashback::picture(clip, picture.image)?;
+    Some(place(map, picture, camera).ok_or(Refusal::Pieces))
 }
 
 const fn art_clip(art: Art, content: &Scene) -> &[Spritemap] {
@@ -32,7 +53,7 @@ const fn art_clip(art: Art, content: &Scene) -> &[Spritemap] {
     }
 }
 
-fn place(draw: &mut SpriteDraw, map: &Spritemap, picture: FightDrawing, camera: Pair<Px>) {
+fn place(map: &Spritemap, picture: FightDrawing, camera: Pair<Px>) -> Option<SpriteDrawRequest> {
     let Pair {
         x: core::num::Wrapping(camera_x),
         y: core::num::Wrapping(camera_y),
@@ -42,17 +63,33 @@ fn place(draw: &mut SpriteDraw, map: &Spritemap, picture: FightDrawing, camera: 
         y: core::num::Wrapping(y),
     } = picture.at;
     let scenes::flashback::ImagePalette(palette) = picture.palette;
-    draw.place_pieces(
-        map,
-        PiecePlacement {
-            origin: Pair {
-                x: on_screen(x, camera_x),
-                y: on_screen(y, camera_y),
-            },
-            palette_bits: palette,
-        },
-        PieceRows::Mapped,
-    );
+    let pieces = map.entries.iter().map(|entry| recoloured(*entry, palette));
+    let figure = SpriteFigure::new(pieces.collect::<Option<Vec<_>>>()?, Vec::new())?;
+    let origin = Pair {
+        x: x.wrapping_sub(camera_x).cast_signed(),
+        y: y.wrapping_sub(camera_y).cast_signed(),
+    };
+    Some(SpriteDrawRequest::unclipped(
+        SpriteLayer::SceneObjects,
+        figure,
+        origin,
+        render::budget::Placing::Wrapping,
+    ))
+}
+
+fn recoloured(
+    entry: data::spritemap::SpritemapEntry,
+    palette: u8,
+) -> Option<render::sprite::SpritePiece> {
+    let attributes = data::spritemap::SpriteAttributes {
+        palette: entry.attributes.palette | palette,
+        ..entry.attributes
+    };
+    data::spritemap::SpritemapEntry {
+        attributes,
+        ..entry
+    }
+    .wrapping_piece()
 }
 
 pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
@@ -75,7 +112,7 @@ pub struct Cut<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Publication {
     pub effects: Option<Effects>,
-    pub draw: Option<SpriteDraw>,
+    pub draw: Option<Vec<SpriteDrawRequest>>,
     pub background_y: Option<RoomBackgroundY>,
 }
 
@@ -84,7 +121,7 @@ pub(in crate::production) fn advance(
     content: &Scene,
     rules: Rules,
     cut: Cut<'_>,
-) -> Publication {
+) -> Result<Publication, Refusal> {
     let effects = match cut.phase {
         Phase::Start(y) => {
             state.admit_start(y);
@@ -98,11 +135,14 @@ pub(in crate::production) fn advance(
         )),
         Phase::Held => None,
     };
-    Publication {
+    Ok(Publication {
         effects,
-        draw: cut.drawing.map(|camera| draw(state, content, camera)),
+        draw: cut
+            .drawing
+            .map(|camera| draw(state, content, camera))
+            .transpose()?,
         background_y: cut.drawing.map(|_| state.background_y),
-    }
+    })
 }
 
 #[cfg(test)]

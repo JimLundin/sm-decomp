@@ -35,13 +35,14 @@ fn sheet(ink: u8) -> SheetPatch {
 }
 
 fn drawing(ink: u8) -> Art {
-    let english = WarningEnglishProgram {
-        cells: Program(Vec::from([
+    let english = WarningEnglishProgram::new(
+        Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(Pair { x: 0, y: 0 }), Frames::ONE),
             Step::End,
         ])),
-        terminal_rest: WarningTerminalRest::new(0).unwrap(),
-    };
+        WarningTerminalRest::new(0).unwrap(),
+    )
+    .unwrap();
     Art {
         sprites: repeat(sheet(ink)),
         foreground: repeat(ForegroundPatch {
@@ -64,16 +65,16 @@ fn art(ink: u8) -> warning::Content {
 
 fn encounter_content() -> Content {
     let original = content();
-    let mut rooms = data::assets::Rooms {
-        world: warning_world(&original.rooms.world),
-        ..original.rooms
-    };
     let black = render::RowColours(repeat(render::Colour::BLACK));
     let render::TileColours(rows) = render::TileColours(repeat(black));
-    rooms.tilesets.sets.push(data::assets::tilesets::Tileset {
-        palettes: rows.to_vec().into(),
-        ..Default::default()
-    });
+    let mut rooms = data::assets::Rooms {
+        world: warning_world(&original.rooms.world),
+        tilesets: super::fixture_tilesets(data::assets::tilesets::Tileset {
+            palettes: rows.to_vec().into(),
+            ..crate::content::fixtures::tileset()
+        }),
+        ..original.rooms
+    };
     rooms
         .samus
         .beams
@@ -713,10 +714,7 @@ fn with_glyph(art: Art, tile: u16) -> Art {
     };
     let cells = Program(Vec::from([clip::show(letter, Frames::ONE), Step::End]));
     Art {
-        english: WarningEnglishProgram {
-            cells,
-            ..art.english
-        },
+        english: WarningEnglishProgram::new(cells, art.english.terminal_rest()).unwrap(),
         ..art
     }
 }

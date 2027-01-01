@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Records, IDs and platform types, with ROM readers for retained formats"
+description = "Records, IDs and platform types for game content"
 
 # Named, so cargo loads the workspace in a confined session, which sees no src/ here.
 [lib]
@@ -20,19 +20,14 @@ projectiles = { path = "../clean/projectiles" }
 render = { path = "../clean/render" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }
-save_files = { path = "../clean/save_files" }
 session = { path = "../clean/session" }
 scenes = { path = "../clean/scenes" }
 sound = { path = "../clean/sound" }
 tilemap = { path = "../clean/tilemap" }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde-big-array.workspace = true
-directories.workspace = true
 sha2.workspace = true
 serde_bytes.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
 
 [lints]
 workspace = true

@@ -8,7 +8,7 @@ mod picture;
 use super::save_files;
 use crate::exact::encode::display;
 use crate::exact::save_files::Format;
-use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
+use crate::state::video::{StandingStrips, Video, VramTransfer};
 use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
@@ -19,7 +19,7 @@ pub use live_room::{
     Blank, LiveInputs, LiveRoom, LiveWork, RoomCut, RoomDeparture, RoomEntry, RoomMachine,
     RoomScreen, TransferFault, Transferred,
 };
-pub use picture::Platform;
+pub use picture::{Platform, Tables};
 use render::light::ScreenLight;
 use scenes::blackout::{
     BlackoutCut, CarriedOwners, ElevatorReach, PassSprite, PreparedPicture, Reach, RoomOpportunity,
@@ -64,6 +64,9 @@ impl Owners {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub owners: crate::production::blackout::Owners,
+    pub sprites: picture::Tables,
+    pub cursor: render::budget::Cursor,
+    pub colours: crate::exact::encode::staged::Staged<render::Palette, render::Palette>,
     pub platform: Option<Platform>,
     pub hud: Option<LockedHud>,
 }
@@ -153,7 +156,7 @@ pub struct Dispatch {
     pub run: DepartureHandoff,
     pub colours: render::Palette,
     pub health: player::health::State,
-    pub oam: Oam,
+    pub sprites: render::sprite::SpriteTable,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -170,7 +173,7 @@ pub enum Fault {
     Timer,
     Hud,
     OrdinaryHud,
-    HudInput(crate::production::played::UnproducedInput),
+    HudInput(crate::production::hud::UnproducedInput),
     Picture,
     StandingPicture,
     StandingPose,
@@ -220,7 +223,7 @@ impl State {
             || is_retired(s.phase)
                 && !is_prepared(&s.pass)
                 && s.published.light != ScreenLight::BLACK
-            || !Video::has_valid_image(video)
+            || !self.sprites.has_valid_image(video, self.cursor)
         {
             Err(Fault::State)
         } else {
@@ -251,6 +254,27 @@ impl State {
         Ok(output)
     }
 
+    pub fn resume_suspended(
+        &mut self,
+        (cartridge, clock): (&mut Cartridge, &mut frame::State),
+        cut: Cut,
+        content: &Content,
+    ) -> Result<Vec<Request>, Fault> {
+        let mut state = self.clone();
+        let mut saved = cartridge.clone();
+        let mut step = Step {
+            state: &mut state,
+            video: None,
+            cartridge: &mut saved,
+            clock: *clock,
+        };
+        let output = step.advance(cut, content, None)?;
+        clock.commit(step.clock);
+        *self = state;
+        cartridge.commit(saved);
+        Ok(output.requests)
+    }
+
     pub(super) fn step(
         &mut self,
         MachineWork {
@@ -263,11 +287,11 @@ impl State {
     ) -> Result<Output, Fault> {
         let mut step = Step {
             state: self,
-            video,
+            video: Some(video),
             cartridge,
             clock: *clock,
         };
-        let output = step.advance(cut, content, supplies);
+        let output = step.advance(cut, content, Some(supplies));
         clock.commit(step.clock);
         output
     }
@@ -275,7 +299,7 @@ impl State {
 
 struct Step<'a> {
     state: &'a mut State,
-    video: &'a mut Video,
+    video: Option<&'a mut Video>,
     cartridge: &'a mut Cartridge,
     clock: frame::State,
 }
@@ -301,19 +325,16 @@ impl Step<'_> {
         &mut self,
         cut: Cut,
         content: &Content,
-        supplies: Supplies,
+        supplies: Option<Supplies>,
     ) -> Result<Output, Fault> {
         let requests = match cut.work {
-            Work::Fresh(_) => self.begin(cut, content, supplies)?,
+            Work::Fresh(_) => self.begin(cut, content, supplies.ok_or(Fault::State)?)?,
             Work::Interrupted => self.part(BlackoutCut::Continue, cut)?,
             Work::VerticalEnded => self.part(BlackoutCut::VerticalIntervalEnded, cut)?,
             Work::SaveCompleted => self.part(BlackoutCut::SaveCompleted, cut)?,
         };
         let dispatch = self.fulfill_all(&requests, content)?;
-        crate::exact::light::write(
-            &mut self.video.batch.registers,
-            self.state.owners.scene.light,
-        );
+        display::blackout_light(self.video.as_deref_mut(), self.state.owners.scene.light);
         let PublishedVideo { standing, regular } = self.publish(cut, content)?;
         Ok(Output {
             requests,
@@ -350,15 +371,15 @@ impl Step<'_> {
         let o = &mut self.state.owners;
         match request {
             Request::PrepareSpriteOnly => {
-                display::blackout_sprites_only(self.video);
+                display::stage_blackout_sprites(self.video.as_deref_mut());
                 Ok(None)
             }
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
                 self.capture_escape_save(&content.format).map(|()| None)
             }
             Request::FinishSaveWrite => save_files::advance(
-                &mut self.cartridge.state,
-                &content.format,
+                self.cartridge,
+                content.format.rules(),
                 save_files::Input::FinishWrite,
             )
             .map(|_| None)
@@ -373,7 +394,7 @@ impl Step<'_> {
                 *countdown = Countdown::Dormant;
                 Ok(None)
             }
-            Request::DispatchExplosion(run) => self.dispatch(run).map(Some),
+            Request::DispatchExplosion(run) => Ok(Some(self.dispatch(run))),
             Request::RoomPass(_)
             | Request::LockStanding
             | Request::DisableShaftInterrupts
@@ -387,8 +408,8 @@ impl Step<'_> {
         let SaveLocation { area, station } = o.location;
         let capture = escape_capture(&o.run, o.health.energy.whole);
         let _ = save_files::advance(
-            &mut self.cartridge.state,
-            format,
+            self.cartridge,
+            format.rules(),
             save_files::Input::Write {
                 cut: ::save_files::SaveCut::CeresEscape { area, station },
                 run: &capture,
@@ -400,14 +421,13 @@ impl Step<'_> {
         Ok(())
     }
 
-    fn dispatch(&self, run: &DepartureHandoff) -> Result<Box<Dispatch>, Fault> {
-        Ok(Box::new(Dispatch {
+    fn dispatch(&self, run: &DepartureHandoff) -> Box<Dispatch> {
+        Box::new(Dispatch {
             run: run.clone(),
-            colours: crate::exact::encode::colours::read_palette(&self.video.memory.cgram)
-                .ok_or(Fault::Picture)?,
+            colours: self.state.colours.published.clone(),
             health: self.state.owners.health,
-            oam: self.video.memory.oam,
-        }))
+            sprites: self.state.sprites.published.clone(),
+        })
     }
 
     fn scene_cut(&mut self, part: BlackoutCut) -> Vec<Request> {
@@ -462,6 +482,18 @@ impl Step<'_> {
         Ok(requests)
     }
 
+    fn draw_countdown(
+        &mut self,
+        content: &Content,
+        timer: CountdownPicture,
+    ) -> Result<Vec<scenes::blackout::TimerSprite>, Fault> {
+        picture::draw(
+            &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
+            (&mut self.state.sprites.prepared, &mut self.state.cursor),
+            &content.figures,
+            timer,
+        )
+    }
     fn room(
         &mut self,
         pass: &RoomPass,
@@ -481,12 +513,11 @@ impl Step<'_> {
             .iter()
             .try_fold(PassPictures::NONE, |prepared, sprite| match sprite {
                 PassSprite::Countdown => {
-                    picture::draw(&mut self.video.batch, &content.figures, timer).map(
-                        |timer_sprites| PassPictures {
+                    self.draw_countdown(content, timer)
+                        .map(|timer_sprites| PassPictures {
                             timer: PreparedPicture { timer_sprites },
                             ..prepared
-                        },
-                    )
+                        })
                 }
                 PassSprite::StandingPicture => {
                     self.standing(cut.standing, content)
@@ -521,9 +552,11 @@ impl Step<'_> {
         content: &Content,
     ) -> Result<CountdownPicture, Fault> {
         match (&pass.work, self.state.hud.as_mut(), &content.hud) {
-            (RoomWork::Locked(bar), Some(hud), Some(assets)) => {
-                hud.prepare(assets, bar, &mut self.video.batch)
-            }
+            (RoomWork::Locked(bar), Some(hud), Some(assets)) => hud.prepare(
+                assets,
+                bar,
+                &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
+            ),
             (work, None, None) => self.countdown(pass, work),
             _ => Err(Fault::Hud),
         }
@@ -561,7 +594,12 @@ impl Step<'_> {
             return Ok(None);
         };
         let frame = standing.ok_or(Fault::StandingPicture)?;
-        body::prepare(&mut self.video.batch, frame, art)?;
+        body::prepare(
+            &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
+            (&mut self.state.sprites.prepared, &mut self.state.cursor),
+            frame,
+            art,
+        )?;
         Ok(Some(frame))
     }
 
@@ -574,15 +612,25 @@ impl Step<'_> {
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(PublishedVideo::default());
         }
-        self.video
-            .publish_blackout_display()
+        self.state.colours.install(None, cut.publication);
+        self.state
+            .sprites
+            .publish(&mut self.state.cursor)
             .map_err(Fault::Sprites)?;
-        let standing = self
-            .video
-            .publish_standing_strips(content.standing.as_ref())?;
-        let regular = self.video.process_vram_writes();
-        if let Some(platform) = self.state.platform.take() {
-            platform.publish(self.video)?;
+        let pending_platform = self.state.platform.take();
+        let Some(video) = self.video.as_deref_mut() else {
+            return Ok(PublishedVideo::default());
+        };
+        video.batch.stage_oam(&crate::exact::sprites::table::encode(
+            &self.state.sprites.published,
+            &video.batch.oam,
+        ));
+        video.batch.stage_palette(&self.state.colours.prepared);
+        video.publish_blackout_display().map_err(Fault::Sprites)?;
+        let standing = video.publish_standing_strips(content.standing.as_ref())?;
+        let regular = video.process_vram_writes();
+        if let Some(platform) = pending_platform {
+            platform.publish(video)?;
         }
         Ok(PublishedVideo { standing, regular })
     }

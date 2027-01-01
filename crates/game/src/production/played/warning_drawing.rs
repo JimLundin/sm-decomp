@@ -19,41 +19,39 @@ pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(),
 const ENGLISH: std::ops::Range<usize> = 81..84;
 const HEADING: std::ops::Range<usize> = 97..100;
 
+type TextColourRows = [[Colour; 3]; 2];
+
 #[derive(Debug, PartialEq, Eq)]
-pub struct TextColours {
-    live: [[Colour; 3]; 2],
-    published: [[Colour; 3]; 2],
-}
+pub struct TextColours(crate::exact::encode::staged::Staged<TextColourRows, TextColourRows>);
 
 impl Default for TextColours {
     fn default() -> Self {
-        Self {
-            live: std::array::repeat(std::array::repeat(Colour::BLACK)),
-            published: std::array::repeat(std::array::repeat(Colour::BLACK)),
-        }
+        let black = std::array::repeat(std::array::repeat(Colour::BLACK));
+        Self(crate::exact::encode::staged::Staged {
+            prepared: black,
+            published: black,
+        })
     }
 }
 
 impl TextColours {
     pub fn advance(&mut self, palette: &Palettes, timing: Timing) -> Result<(), Fault> {
-        self.live = [
+        let rows = [
             row(palette, ENGLISH).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
             row(palette, HEADING).ok_or(Fault::Actor(ActorFault::WARNING_STATE))?,
         ];
-        if timing.is_publishing() {
-            self.published = self.live;
-        }
+        self.0.install(Some(rows), timing.publishes);
         Ok(())
     }
 
     #[must_use]
-    pub const fn live(&self) -> [[Colour; 3]; 2] {
-        self.live
+    pub const fn live(&self) -> TextColourRows {
+        self.0.prepared
     }
 
     #[must_use]
-    pub const fn published(&self) -> [[Colour; 3]; 2] {
-        self.published
+    pub const fn published(&self) -> TextColourRows {
+        self.0.published
     }
 }
 

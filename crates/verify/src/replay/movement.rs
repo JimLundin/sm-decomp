@@ -660,7 +660,7 @@ fn sized_level_cells(
     let level = level_blocks(wram, width, height)?;
     let room = import::room::decode(
         content.rom.lorom(),
-        data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
+        import::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
     )
     .map_err(|_| data_failure(None, "room door content"))?;
     let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)

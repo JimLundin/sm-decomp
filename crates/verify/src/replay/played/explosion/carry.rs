@@ -181,12 +181,21 @@ fn check_maps(
     }
 }
 
+fn initial_sprites(
+    station: &game::production::played::explosion::State,
+) -> game::state::video::Oam {
+    game::exact::sprites::table::encode(
+        &station.model.carried.sprites,
+        &game::state::video::Oam::default(),
+    )
+}
+
 pub(super) fn origin(
     station: game::production::played::explosion::State,
     record: &FrameRecord,
 ) -> Result<game::State<OpeningMusicState>, Outcome> {
     let RecordedRoom { placement, shadow } = room(record)?;
-    let sprites = station.model.carried.sprites;
+    let sprites = initial_sprites(&station);
     let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);
     let carry = Carry {
         room: placement.room,

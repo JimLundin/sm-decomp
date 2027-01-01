@@ -1,10 +1,10 @@
 use data::assets::samus::JumpDustArt;
 use player::appearance::{DustPlacement, MissingHalfHeight};
-use render::budget::Placing;
+use render::sprite::SpriteLayer;
 use types::{Pair, Px};
 
 use super::super::{Content, Fault};
-use crate::{intent::SpriteDraw, state::video::NmiBatch};
+use render::sprite::SpriteDrawRequest;
 
 pub(super) fn advance(
     samus: Option<&mut player::PlayerReport>,
@@ -23,34 +23,26 @@ pub(super) fn advance(
     Ok(player.draw_kick_dust(drawing))
 }
 
-pub(crate) fn append(
-    batch: &mut NmiBatch,
+pub(crate) fn request(
     placement: DustPlacement,
     art: Option<&JumpDustArt>,
-) -> Result<(), Fault> {
-    match placement {
-        DustPlacement::None => (),
-        DustPlacement::HorizontalOnly { left } => {
-            batch.write_puff_x(left).map_err(Fault::Sprites)?;
-        }
-        DustPlacement::SmallSprite { left, top, look } => {
-            let attributes = art
-                .map(|sheet| sheet.attributes(look))
-                .ok_or(Fault::DustArt)?;
-            let mut draw = SpriteDraw::default();
-            draw.lone(
-                Pair {
-                    x: i32::from(left),
-                    y: i32::from(top),
-                },
-                attributes,
-            );
-            batch
-                .draw_sprites(Placing::Wrapping, &draw)
-                .map_err(Fault::Sprites)?;
-        }
-    }
-    Ok(())
+) -> Result<Option<SpriteDrawRequest>, Fault> {
+    let DustPlacement::SmallSprite { left, top, look } = placement else {
+        return Ok(None);
+    };
+    let attributes = art
+        .map(|sheet| sheet.attributes(look))
+        .ok_or(Fault::DustArt)?;
+    let request = crate::exact::sprites::requests::lone(
+        SpriteLayer::Effects,
+        Pair {
+            x: i16::from(left),
+            y: i16::from(top),
+        },
+        attributes,
+    )
+    .ok_or(Fault::DustArt)?;
+    Ok(Some(request))
 }
 
 #[cfg(test)]

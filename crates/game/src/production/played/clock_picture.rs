@@ -3,19 +3,23 @@ use hud::CountdownPicture;
 use render::OwnerSets;
 use render::budget::{Rules, SlotsUsed};
 use render::sprite::SpriteFrameInputs;
+#[cfg(test)]
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use super::Fault;
-use crate::exact::encode::sprites::{ClockSprite, clock};
+use crate::exact::encode::sprites::planned_clock;
 use crate::production::hud::countdown_art;
 use crate::production::sprite_budget::Refusal;
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct ClockPicture {
-    pub prepared: Vec<ClockSprite>,
-    pub published: Vec<ClockSprite>,
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockPiece {
+    pub place: render::sprite::SpriteDecodedPlace,
+    pub mode: render::budget::Placing,
+    pub look: render::sprite::SpriteLook,
 }
+
+pub type ClockPicture = crate::exact::encode::staged::Staged<Vec<ClockPiece>, Vec<ClockPiece>>;
 
 impl ClockPicture {
     pub(super) fn draw(
@@ -23,7 +27,7 @@ impl ClockPicture {
         picture: CountdownPicture,
         sets: &OwnerSets,
         rules: Rules,
-    ) -> Result<Option<Vec<ClockSprite>>, Fault> {
+    ) -> Result<Option<Vec<ClockPiece>>, Fault> {
         let contribution = picture
             .sprite_contribution(
                 || countdown_art(figures),
@@ -36,20 +40,7 @@ impl ClockPicture {
                     .map(Fault::Sprites)
                     .unwrap_or(Fault::Hud)
             })?;
-        clock(contribution).map_err(Fault::Sprites)
-    }
-
-    pub(super) fn install(
-        &mut self,
-        drawn: Option<Vec<ClockSprite>>,
-        publication: PassagePublication,
-    ) {
-        if let Some(prepared) = drawn {
-            self.prepared = prepared;
-        }
-        if publication.should_publish() {
-            self.publish();
-        }
+        planned_clock(contribution).map_err(Fault::Sprites)
     }
 
     #[cfg(test)]
@@ -63,11 +54,7 @@ impl ClockPicture {
         self.install(drawn, PassagePublication::Held);
         Ok(())
     }
-
-    fn publish(&mut self) {
-        self.published.clone_from(&self.prepared);
-    }
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -6,14 +6,21 @@ pub fn palette(&Palette(colours): &Palette) -> [CgramWord; PALETTE_SLOTS] {
     colours.map(|colour| CgramWord(colour.bits()))
 }
 
-pub(crate) fn stage_palette(video: &mut Video, prepared: &Palette, published: Option<&Palette>) {
+pub(crate) fn stage_palette(
+    video: &mut Video,
+    super::staged::Staged {
+        prepared,
+        published,
+    }: super::staged::Staged<&Palette, Option<&Palette>>,
+) {
     video.batch.stage_cgram(&palette(prepared));
     if let Some(visible) = published {
         video.memory.show_colours(palette(visible));
     }
 }
 
-pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
+#[must_use]
+pub fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
     let colours: Vec<Colour> = words
         .iter()
         .map(|&CgramWord(bits)| Colour::new(bits))

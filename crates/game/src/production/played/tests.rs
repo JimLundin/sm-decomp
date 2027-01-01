@@ -489,7 +489,7 @@ fn rooms() -> Rooms {
         world: world(),
         starts: data::assets::start::Starts::default(),
         tilesets: data::assets::tilesets::Tilesets::default(),
-        actors: data::assets::actors::Actors::default(),
+        actors: crate::content::fixtures::actors(),
         samus: data::assets::samus::palettes::SamusPalettes::default(),
         slopes: data::level::slope::Slopes::default(),
         reactions: data::blocks::Reactions::default(),
@@ -1206,12 +1206,10 @@ fn station_run(
     entry: &crate::production::RoomAdmission,
     controls: types::save_files::ControlBindings,
 ) -> crate::production::Production {
-    use save_files::{EncodedRun, SaveFormat};
+    use crate::exact::save_files::EncodedRun;
     let format = &entry.content().cartridge_format;
-    let powered = crate::production::save_files::power_on(
-        format,
-        &crate::production::save_files::fresh_battery(),
-    );
+    let mut cartridge =
+        front_end::Cartridge::power_on(format, &crate::production::save_files::fresh_battery());
     let decoded = format.decode(&EncodedRun::zeroed());
     let profile = decoded.profile;
     let restart = decoded.restart;
@@ -1226,11 +1224,8 @@ fn station_run(
         },
         ..decoded
     };
-    let cartridge = front_end::Cartridge::from_saved_state(save_files::SaveFilesState {
-        active: Some(types::file_select::Slot::First),
-        run: Some(file),
-        ..powered
-    });
+    cartridge.state.activate(types::file_select::Slot::First);
+    cartridge.state.hold_run(file);
     let room = falling();
     entry
         .admit(RoomSnapshot {
@@ -1348,8 +1343,8 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
 
     let mut video = super::room_video::RoomVideo::default();
     video.show_clock(super::clock_picture::ClockPicture {
-        prepared: ::std::vec::Vec::from([[1, 2, 3, 4, 0]]),
-        published: ::std::vec::Vec::from([[5, 6, 7, 8, 1]]),
+        prepared: super::clock_picture::tests::sample(1),
+        published: super::clock_picture::tests::sample(2),
     });
     let world = crate::State {
         mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
@@ -1424,8 +1419,12 @@ fn held_arrival(entry: &RoomAdmission) -> RoomSnapshot {
     };
     let game = entry.seed_arrival(seed, clock()).unwrap();
     let mut snapshot = RoomAdmission::into_room(game).unwrap();
-    snapshot.video.clock_picture.prepared.push([1, 2, 3, 4, 0]);
-    snapshot.video.clock_picture.published.push([5, 6, 7, 8, 1]);
+    snapshot
+        .video
+        .show_clock(super::clock_picture::ClockPicture {
+            prepared: super::clock_picture::tests::sample(1),
+            published: super::clock_picture::tests::sample(2),
+        });
     assert_eq!(
         snapshot.video.published_light.replace(ScreenLight::BLACK),
         Some(ScreenLight::FULL)
@@ -2060,6 +2059,14 @@ fn clock_world(
     .unwrap()
 }
 
+fn fixture_tilesets(value: data::assets::tilesets::Tileset) -> data::assets::tilesets::Tilesets {
+    let key = data::assets::tilesets::BRINSTAR;
+    data::assets::tilesets::Tilesets {
+        sets: types::keyed::Table::new(Vec::from([types::keyed::Row { key, value }])).unwrap(),
+        ..Default::default()
+    }
+}
+
 fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
     use rooms::loader::{ConditionalVersion, VersionPlan};
     let condition = session::progress::Condition::EnteredBy(types::DoorwayId(0));
@@ -2078,14 +2085,11 @@ fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
             ..usual
         },
     });
-    let mut rooms = Rooms {
+    let rooms = Rooms {
         world,
+        tilesets: fixture_tilesets(crate::content::fixtures::tileset()),
         ..content.rooms
     };
-    rooms
-        .tilesets
-        .sets
-        .push(data::assets::tilesets::Tileset::default());
     Content {
         rooms,
         loader: plans.prepare(),
@@ -2242,7 +2246,7 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
         .unwrap()
         .admit(snapshot.clone())
         .unwrap();
-    let clean_context = control.context.clone();
+    let clean_entry = RoomAdmission::new(clean.clone(), rules()).unwrap();
     let direct = advance_clock_turn(&mut control).unwrap();
     assert_clock_publication(&control, &direct);
 
@@ -2251,16 +2255,15 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
             .unwrap()
             .admit(snapshot.clone())
             .unwrap();
-        let before = game.composed().unwrap().clone();
+        let before = game.clone();
         assert_eq!(
             advance_clock_turn(&mut game),
             Err(ProductionFault::Unsupported(Unsupported::Played(fault)))
         );
-        assert_eq!(game.composed().unwrap(), &before);
-        let mut retry = Production {
-            context: clean_context.clone(),
-            ..game
-        };
+        assert_eq!(game, before);
+        let mut retry = clean_entry
+            .admit(RoomAdmission::into_room(game).unwrap())
+            .unwrap();
         assert_eq!(advance_clock_turn(&mut retry).unwrap(), direct);
         assert_eq!(retry, control);
     };

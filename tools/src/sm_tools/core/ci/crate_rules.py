@@ -9,7 +9,7 @@ lazy from re import Pattern
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from tree_sitter import Node, Parser
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from sm_tools.core.ci import named_cases
 from sm_tools.core.ci.video_write import writes
@@ -20,6 +20,7 @@ from sm_tools.core.faults.check_mutants import (
     after_fences,
     outside_fences,
 )
+from sm_tools.core.repository.cargo_graph import closure
 from sm_tools.core.repository.rust import (
     COMMENTS,
     RUST,
@@ -27,7 +28,7 @@ from sm_tools.core.repository.rust import (
     TEST_ATTRIBUTES,
     holds_tests,
 )
-lazy from sm_tools.core.repository.cargo_graph import Graph
+lazy from sm_tools.core.repository.cargo_graph import Graph, Resolved
 
 ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("data", "game", "app"))
 ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("game", "app"))
@@ -40,6 +41,17 @@ ASSETS: Final = "crates/data/src/assets/"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
+REGISTRY_LEDGER: Final = "tools/ledgers/engine-registry-dependencies.toml"
+PROTECTED_CRATES: Final = FrozenOrderedSet((
+    "canonical",
+    "data",
+    "game",
+    "verify",
+))
+DEPENDENCY_KINDS: Final = FrozenOrderedSet[str](("normal", "build", "dev"))
+BUILD_KINDS: Final = FrozenOrderedSet[str](("normal", "build"))
+CRATES_IO: Final = "registry+https://github.com/rust-lang/crates.io-index"
+APP_ROOT: Final = PurePosixPath("crates/app")
 LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
 TYPED: Final = FrozenOrderedSet((
     "parameter",
@@ -722,6 +734,88 @@ def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
         for node in graph.nodes.values()
         if node.id in members
     )
+
+
+@final
+@record
+class RegistryScope:
+    roots: FrozenList[str]
+    packages: FrozenOrderedDict[str, str]
+    tests: FrozenList[str] = FrozenList()
+    via: str | None = None
+
+
+def unapproved_registry(
+    package: Resolved,
+    *,
+    root: str,
+    dependencies: OrderedSequence[Resolved],
+    building: OrderedSet[str],
+    approved: OrderedMapping[str, RegistryScope],
+) -> bool:
+    scope = approved.get(package.name)
+    return (
+        package.source != CRATES_IO
+        or scope is None
+        or (
+            root not in scope.roots
+            and (root not in scope.tests or package.id in building)
+            and (
+                scope.via is None
+                or any(
+                    parent.name != scope.via or parent.source != CRATES_IO
+                    for parent in dependencies
+                    if package.id in parent.edges
+                )
+            )
+        )
+    )
+
+
+def app_package(package: Resolved) -> bool:
+    return package.name == "app" or (
+        package.path is not None
+        and PurePosixPath(package.path).is_relative_to(APP_ROOT)
+    )
+
+
+def front_end_findings(
+    graph: Graph,
+    *,
+    approved: OrderedMapping[str, RegistryScope],
+) -> Iterator[Finding]:
+    for root in graph.nodes.values():
+        if root.id not in graph.members or root.name not in PROTECTED_CRATES:
+            continue
+        path = PurePosixPath(root.path or f"crates/{root.name}") / "Cargo.toml"
+        names = FrozenOrderedSet((root.name,))
+        dependencies = FrozenList(
+            closure(graph, names=names, kinds=DEPENDENCY_KINDS)
+        )
+        building = FrozenOrderedSet[str](
+            package.id
+            for package in closure(graph, names=names, kinds=BUILD_KINDS)
+        )
+        yield from (
+            Finding(
+                path=path,
+                line=0,
+                rule="front-end dependency boundary",
+                detail=f"{root.name} reaches unapproved package {package.id}",
+            )
+            for package in dependencies
+            if (
+                app_package(package)
+                if package.id in graph.members
+                else unapproved_registry(
+                    package,
+                    root=root.name,
+                    dependencies=dependencies,
+                    building=building,
+                    approved=approved,
+                )
+            )
+        )
 
 
 def inventory_findings(

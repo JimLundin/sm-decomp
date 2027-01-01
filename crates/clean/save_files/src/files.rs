@@ -2,7 +2,7 @@ use crate::state::{PendingAction, SaveFilesState};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SaveFiles<F> {
-    pub format: F,
+    pub rules: F,
     pub state: SaveFilesState,
 }
 
@@ -19,8 +19,8 @@ pub enum Refusal {
 
 impl<F> SaveFiles<F> {
     #[must_use]
-    pub const fn new(format: F, state: SaveFilesState) -> Self {
-        Self { format, state }
+    pub const fn new(rules: F, state: SaveFilesState) -> Self {
+        Self { rules, state }
     }
 
     pub(crate) const fn admit(&self) -> Result<(), Refusal> {

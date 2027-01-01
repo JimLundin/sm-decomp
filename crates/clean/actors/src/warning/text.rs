@@ -39,19 +39,51 @@ impl WarningTerminalRest {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "WarningEnglishRows")]
 pub struct WarningEnglishProgram {
-    pub cells: Program<Clip<WarningEnglishCell>>,
-    pub terminal_rest: WarningTerminalRest,
+    cells: Program<Clip<WarningEnglishCell>>,
+    terminal_rest: WarningTerminalRest,
+}
+
+#[derive(Deserialize)]
+struct WarningEnglishRows {
+    cells: Program<Clip<WarningEnglishCell>>,
+    terminal_rest: WarningTerminalRest,
+}
+
+impl TryFrom<WarningEnglishRows> for WarningEnglishProgram {
+    type Error = ActorContentError;
+
+    fn try_from(rows: WarningEnglishRows) -> Result<Self, Self::Error> {
+        Self::new(rows.cells, rows.terminal_rest)
+    }
 }
 
 impl WarningEnglishProgram {
+    pub fn new(
+        cells: Program<Clip<WarningEnglishCell>>,
+        terminal_rest: WarningTerminalRest,
+    ) -> Result<Self, ActorContentError> {
+        match cells.steps().split_last() {
+            Some((Step::End, shows @ [_, ..])) if shows.iter().all(Self::is_within_plane) => {
+                Ok(Self {
+                    cells,
+                    terminal_rest,
+                })
+            }
+            _ => Err(ActorContentError::WarningEnglish),
+        }
+    }
+
     #[must_use]
-    pub fn is_admissible(&self) -> bool {
-        matches!(
-            self.cells.steps().split_last(),
-            Some((Step::End, shows @ [_, ..])) if shows.iter().all(Self::is_within_plane)
-        )
+    pub const fn cells(&self) -> &Program<Clip<WarningEnglishCell>> {
+        &self.cells
+    }
+
+    #[must_use]
+    pub const fn terminal_rest(&self) -> WarningTerminalRest {
+        self.terminal_rest
     }
 
     const fn is_within_plane(step: &Step<Clip<WarningEnglishCell>>) -> bool {

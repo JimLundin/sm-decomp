@@ -1,7 +1,8 @@
 use super::super::State;
 use super::super::tests::{clock, content, hud_frame, inputs, passing, rules, state};
-use super::{HudFrame, UnproducedInput};
+use super::HudFrame;
 use crate::production::blackout::tests::ordinary;
+use crate::production::hud::UnproducedInput;
 use crate::production::played::room_video::RoomVideo;
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
@@ -127,7 +128,7 @@ fn post_move(played: &State, after: &player::movement::Samus) -> super::PostMove
 }
 
 fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
-    super::hud_inputs(
+    super::hud_frame(
         played,
         super::HudTurn {
             clock: clock(),
@@ -136,6 +137,7 @@ fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameIn
             after: post_move(played, after),
         },
     )
+    .inputs()
 }
 
 #[test]

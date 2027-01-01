@@ -112,14 +112,7 @@ pub(super) fn advance(
 }
 
 fn sender(game: &Production) -> &SenderCheckpoint {
-    &game
-        .composed()
-        .unwrap()
-        .mode
-        .as_ref()
-        .and_then(crate::ModeState::played)
-        .expect("expected continued room play")
-        .sender
+    &game.played().expect("expected continued room play").sender
 }
 
 #[derive(Clone, Copy)]
@@ -324,7 +317,7 @@ fn discarding_display_preserves_room_turn_and_queued_sound() {
         };
         assert_eq!(expected, skipped);
         assert_eq!(sender(&encoded), sender(&discarded));
-        assert_eq!(encoded.mode(), discarded.mode());
+        assert_eq!(encoded.played(), discarded.played());
     }
 }
 

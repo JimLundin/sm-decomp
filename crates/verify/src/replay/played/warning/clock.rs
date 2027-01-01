@@ -153,7 +153,7 @@ impl ClockScene {
         &self,
         phase: Drawing,
         image: &[u8],
-        result: &[[u8; 5]],
+        result: &[played::clock_picture::ClockPiece],
     ) -> Result<ClockObservations, Outcome> {
         let pieces = packed(image)?;
         let slots = attributed(&pieces, self.area);
@@ -278,13 +278,19 @@ struct ComposedClock {
     slots: Vec<usize>,
 }
 
+fn planned(piece: played::clock_picture::ClockPiece) -> Piece {
+    let game::exact::sprites::ClockEntry { entry, obj_bits } =
+        game::exact::sprites::clock_entry(piece);
+    Piece { entry, obj_bits }
+}
+
 fn compose(
     mut context: Vec<Piece>,
     original: &[usize],
-    result: &[[u8; 5]],
+    result: &[played::clock_picture::ClockPiece],
 ) -> Result<ComposedClock, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
-    let mut pieces = result.iter().copied().map(Piece::from_packed);
+    let mut pieces = result.iter().copied().map(planned);
     for &slot in original {
         *context.get_mut(slot).ok_or_else(bad)? = pieces.next().unwrap_or(HIDDEN);
     }

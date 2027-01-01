@@ -1,72 +1,89 @@
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::blackout::Fault;
 use crate::state::video::{NmiBatch, StandingStrips};
 use data::assets::samus::{
     TileStrip,
     body::{Standing, StandingStripId},
 };
-use data::spritemap::{SpriteAttributes, SpriteSize};
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpritePiece};
+
 use player::appearance::BodyObject;
 use player::appearance::{BodyRow, ElevatorBody, ScreenPoint};
 use render::budget;
 use render::sprite::SpriteLayer;
 use types::Pair;
 
-pub(crate) fn queue(
-    batch: &mut NmiBatch,
+pub(crate) struct StandingRequest {
+    pub request: SpriteDrawRequest,
+    pub strips: StandingStrips,
+}
+
+pub(crate) fn request(
     body: &ElevatorBody<&StandingStripId>,
     art: &Standing,
+) -> Result<StandingRequest, Fault> {
+    let figure = SpriteFigure::new(
+        body.placements.iter().map(standing_piece).collect(),
+        Vec::new(),
+    )
+    .ok_or(Fault::StandingPicture)?;
+    let strips = standing_strips(body);
+    if !strips.has_matching_upload(art) {
+        return Err(Fault::StandingPicture);
+    }
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::HeldSamus,
+        figure,
+        Pair { x: 0, y: 0 },
+        budget::Placing::Wrapping,
+    );
+    Ok(StandingRequest { request, strips })
+}
+
+pub(crate) fn queue(
+    batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
+    cursor: &mut render::budget::Cursor,
+    StandingRequest { request, strips }: StandingRequest,
 ) -> Result<(), Fault> {
-    let budget::SlotsUsed(used) = batch.sprites.used;
-    let start = usize::from(used);
-    let end = start.saturating_add(body.placements.len());
-    let draw = SpriteDraw {
-        pieces: body.placements.iter().map(standing_piece).collect(),
-    };
-    let strips = StandingStrips {
+    let count = request.figure.count();
+    if batch.is_overflowing(count) {
+        return Err(Fault::StandingPicture);
+    }
+    let start = usize::from(batch.sprites.used.0);
+    let end = start.saturating_add(usize::from(count.0));
+    let group = batch
+        .plan_sprite_layer(
+            &data::assets::actors::BASE_COLOURS,
+            SpriteLayer::HeldSamus,
+            &[request],
+        )
+        .map_err(Fault::Sprites)?;
+    super::sprites::table::stage(batch, (table, cursor), &group, start..end)
+        .map_err(Fault::Sprites)?;
+    batch.queue_standing_strips(strips);
+    Ok(())
+}
+
+fn standing_strips(body: &ElevatorBody<&StandingStripId>) -> StandingStrips {
+    StandingStrips {
         upper_first: body.strips[BodyRow::UpperFirst].copied(),
         upper_second: body.strips[BodyRow::UpperSecond].copied(),
         lower_first: body.strips[BodyRow::LowerFirst].copied(),
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
-    };
-    if batch.is_overflowing(&draw) || !strips.has_matching_upload(art) {
-        Err(Fault::StandingPicture)
-    } else {
-        let group = batch
-            .plan_sprite_draw(&draw, budget::Placing::Wrapping, SpriteLayer::HeldSamus)
-            .map_err(Fault::Sprites)?;
-        batch
-            .write_sprite_group(&group, start..end)
-            .map_err(Fault::Sprites)?;
-        batch.stage_standing_strips(strips);
-        Ok(())
     }
 }
 
 const fn standing_piece(piece: &BodyObject<ScreenPoint>) -> SpritePiece {
     let ScreenPoint(at) = piece.position;
-    let style = piece.style;
     SpritePiece {
-        at: Pair {
-            x: low_pixels(at.x),
-            y: low_pixels(at.y),
-        },
-        look: SpriteAttributes {
-            tile: style.picture.get(),
-            palette: style.colour_row.get(),
-            priority: style.priority.get(),
-            flip: style.flip,
-        },
-        placing: Placing::Mapped(match style.size {
-            render::sprite::SpriteSize::Small => SpriteSize::Small,
-            render::sprite::SpriteSize::Large => SpriteSize::Large,
-        }),
+        offset: render::piece::PieceOffset::from_plane(low_pixels(at.x), low_pixels(at.y)),
+        look: piece.style,
     }
 }
 
-const fn low_pixels(pixels: i64) -> i32 {
-    let [a, b, c, d, ..] = pixels.to_le_bytes();
-    i32::from_le_bytes([a, b, c, d])
+const fn low_pixels(pixels: i64) -> i16 {
+    let [a, b, ..] = pixels.to_le_bytes();
+    i16::from_le_bytes([a, b])
 }
 
 pub(crate) struct StandingUploads<T> {
@@ -74,12 +91,6 @@ pub(crate) struct StandingUploads<T> {
     pub upper_second: Option<T>,
     pub lower_first: T,
     pub lower_second: Option<T>,
-}
-
-impl NmiBatch {
-    const fn stage_standing_strips(&mut self, strips: StandingStrips) {
-        self.standing_strips = strips;
-    }
 }
 
 impl StandingStrips {

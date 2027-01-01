@@ -3,7 +3,7 @@ use types::options::Settings;
 
 use crate::choice::{ChoiceProgress, ChoiceStage, StartData};
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
+use crate::format::StorageRules;
 use crate::menu::MenuReport;
 use crate::state::PendingAction;
 use crate::write::WriteStage;
@@ -47,7 +47,7 @@ pub enum SaveWork {
     Saved,
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn frame_of_work(&mut self, frame: FrameOfWork) -> Result<SaveWork, Refusal> {
         self.run_frame(frame, SaveFrameEnd::Finished)
     }

@@ -9,15 +9,12 @@ impl super::State {
         timing: Timing,
         display: super::RoomDisplay,
     ) {
-        let current = &self.palette.current;
-        room_video.publish_room_palette(current, timing.publishes);
-        display.stage(|| {
-            colours::stage_palette(
-                &mut room_video.video,
-                current,
-                room_video.published_palette.as_ref(),
-            );
-        });
+        let colours = crate::exact::encode::staged::Staged::retaining(
+            &self.palette.current,
+            &mut room_video.published_palette,
+            timing.publishes,
+        );
+        display.stage(|| colours::stage_palette(&mut room_video.video, colours));
     }
 }
 

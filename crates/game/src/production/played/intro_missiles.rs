@@ -1,4 +1,3 @@
-use crate::intent::SpriteDraw;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, Oam};
 use crate::weapons_projectiles_bridge::{
@@ -288,7 +287,7 @@ pub fn draw_twice(
     state: &mut projectiles::State,
     view: projectiles::ScreenOrigin,
     content: &Content,
-) -> Result<[SpriteDraw; projectiles::INTRO_PRESENTATIONS], Fault> {
+) -> Result<[Vec<render::sprite::SpriteDrawRequest>; projectiles::INTRO_PRESENTATIONS], Fault> {
     let mut next = state.clone();
     let presentation = projectiles::intro_presentation(&mut next, view, &content.model.missile);
     let first = draw(presentation.first, content)?;
@@ -297,26 +296,37 @@ pub fn draw_twice(
     Ok([first, second])
 }
 
-fn draw(pictures: projectiles::IntroPictures, content: &Content) -> Result<SpriteDraw, Fault> {
+fn draw(
+    pictures: projectiles::IntroPictures,
+    content: &Content,
+) -> Result<Vec<render::sprite::SpriteDrawRequest>, Fault> {
     let mut draw = draw_pictures(&content.art.sheet, &pictures.missiles)?;
     for puff in pictures.exhaust {
         let projectiles::PictureId(picture) = puff.picture;
         let index = usize::from(picture);
         let frame = content.art.exhaust.get(index).ok_or(Fault::Picture)?;
-        draw.lone(screen_point(puff.screen), frame.look);
+        draw.push(
+            crate::exact::sprites::requests::lone(
+                SpriteLayer::SamusShots,
+                screen_point(puff.screen),
+                frame.look,
+            )
+            .ok_or(Fault::Picture)?,
+        );
     }
     Ok(draw)
 }
 
 pub fn prepare_sprite_visits(
-    visits: &[SpriteDraw],
+    visits: &[Vec<render::sprite::SpriteDrawRequest>],
     rules: render::budget::Rules,
 ) -> Result<Oam, Refusal> {
     let mut batch = NmiBatch {
         sprites: render::budget::Cursor::start(rules),
         ..NmiBatch::default()
     };
-    batch.append_archived_visits(visits, SpriteLayer::SamusShots)?;
-    batch.finalise_oam()?;
+    let requests = visits.iter().flatten().cloned().collect::<Vec<_>>();
+    let order = render::sprite::SpriteFrameOrder::only(SpriteLayer::SamusShots);
+    let _ = batch.compose_frame(&data::assets::actors::BASE_COLOURS, &order, &requests)?;
     Ok(batch.oam)
 }

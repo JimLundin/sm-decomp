@@ -38,8 +38,8 @@ const BLACK_LOOK: [Colour; 3] = [BLACK; 3];
 const GLOW: [[Colour; 3]; WARNING_GLOW_LOOKS] = [BLACK_LOOK; WARNING_GLOW_LOOKS];
 
 fn english() -> WarningEnglishProgram {
-    WarningEnglishProgram {
-        cells: Program(Vec::from([
+    WarningEnglishProgram::new(
+        Program(Vec::from([
             clip::show(
                 WarningEnglishCell::Letter {
                     glyph: LETTER,
@@ -49,8 +49,9 @@ fn english() -> WarningEnglishProgram {
             ),
             Step::End,
         ])),
-        terminal_rest: TERMINAL_REST,
-    }
+        TERMINAL_REST,
+    )
+    .unwrap()
 }
 
 fn glow() -> render::colour_effects::ColourEffect<render::ColourBand> {
@@ -87,12 +88,65 @@ fn refused(content: &WarningContent<'_, u8>, phases: &[WarningPhase]) -> Vec<War
         .collect()
 }
 
-fn admitted(programs: &[WarningEnglishProgram]) -> Vec<WarningEnglishProgram> {
-    programs
-        .iter()
-        .filter(|program| program.is_admissible())
-        .cloned()
-        .collect()
+type Cells = Program<clip::Clip<WarningEnglishCell>>;
+
+#[derive(serde::Serialize)]
+struct SavedEnglish<'a> {
+    cells: &'a Cells,
+    terminal_rest: u16,
+}
+
+fn saved(cells: &Cells, terminal_rest: u16) -> String {
+    toml::to_string(&SavedEnglish {
+        cells,
+        terminal_rest,
+    })
+    .unwrap()
+}
+
+fn check_refusal(cells: &Cells) -> Option<WarningEnglishProgram> {
+    let result = WarningEnglishProgram::new(cells.clone(), TERMINAL_REST);
+    assert_eq!(
+        result,
+        Err(actors::refusal::ActorContentError::WarningEnglish)
+    );
+    assert_eq!(
+        toml::from_str::<WarningEnglishProgram>(&saved(cells, TERMINAL_REST.get())).ok(),
+        None
+    );
+    result.ok()
+}
+
+fn admitted(programs: &[Cells]) -> Vec<WarningEnglishProgram> {
+    programs.iter().filter_map(check_refusal).collect()
+}
+
+fn round_trip(program: &WarningEnglishProgram) -> WarningEnglishProgram {
+    let input = saved(program.cells(), program.terminal_rest().get());
+    assert_eq!(toml::to_string(program).unwrap(), input);
+    toml::from_str(&input).unwrap()
+}
+
+#[test]
+fn english_saved_plane_edges_and_rest_limits() {
+    for show in [Pair { x: 0, y: 0 }, Pair { x: 31, y: 31 }]
+        .into_iter()
+        .flat_map(plane_shows)
+    {
+        let cells = Program(Vec::from([clip::show(show, Frames::ONE), Step::End]));
+        for rest in [0, 65_534] {
+            let program =
+                WarningEnglishProgram::new(cells.clone(), WarningTerminalRest::new(rest).unwrap())
+                    .unwrap();
+            let loaded = round_trip(&program);
+            assert_eq!(loaded.cells(), &cells);
+            assert_eq!(loaded.terminal_rest().get(), rest);
+        }
+        assert_eq!(
+            toml::from_str::<WarningEnglishProgram>(&saved(&cells, 65_535)).ok(),
+            None
+        );
+    }
 }
 
 const fn running(cursor: Cursor) -> WarningPhase {
@@ -247,8 +301,8 @@ fn accepts_saved_early_end_rest_only_with_a_subtitle_and_within_the_terminal_res
 
 #[test]
 fn english_admission_accepts_altered_lettering_and_timing() {
-    let authored = WarningEnglishProgram {
-        cells: Program(Vec::from([
+    let authored = WarningEnglishProgram::new(
+        Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(Pair { x: 0, y: 0 }), Frames::ONE),
             clip::show(
                 WarningEnglishCell::Letter {
@@ -262,10 +316,11 @@ fn english_admission_accepts_altered_lettering_and_timing() {
             ),
             Step::End,
         ])),
-        terminal_rest: WarningTerminalRest::new(0).unwrap(),
-    };
+        WarningTerminalRest::new(0).unwrap(),
+    )
+    .unwrap();
     let programs = [english(), authored];
-    assert_eq!(admitted(&programs), programs);
+    assert_eq!(programs.each_ref().map(round_trip), programs);
 }
 
 #[test]
@@ -287,10 +342,7 @@ fn english_admission_requires_shows_followed_by_one_end() {
             Step::End,
         ]),
     ]
-    .map(|steps| WarningEnglishProgram {
-        cells: Program(steps),
-        terminal_rest: TERMINAL_REST,
-    });
+    .map(Program);
     assert_eq!(admitted(&programs), []);
 }
 
@@ -306,13 +358,10 @@ const fn plane_shows(cell: Pair<u16>) -> [WarningEnglishCell; 2] {
 
 #[test]
 fn english_admission_checks_the_plane_position_for_letters_and_blanks() {
-    let programs: Vec<WarningEnglishProgram> = [Pair { x: 32, y: 31 }, Pair { x: 31, y: 32 }]
+    let programs: Vec<Cells> = [Pair { x: 32, y: 31 }, Pair { x: 31, y: 32 }]
         .into_iter()
         .flat_map(plane_shows)
-        .map(|show| WarningEnglishProgram {
-            cells: Program(Vec::from([clip::show(show, Frames::ONE), Step::End])),
-            terminal_rest: TERMINAL_REST,
-        })
+        .map(|show| Program(Vec::from([clip::show(show, Frames::ONE), Step::End])))
         .collect();
     assert_eq!(admitted(&programs), []);
 }
@@ -320,10 +369,11 @@ fn english_admission_checks_the_plane_position_for_letters_and_blanks() {
 #[test]
 fn warning_content_serialization_includes_program_timing() {
     let english = english();
-    let changed = WarningEnglishProgram {
-        cells: english.cells.clone(),
-        terminal_rest: WarningTerminalRest::new(0).unwrap(),
-    };
+    let changed = WarningEnglishProgram::new(
+        english.cells().clone(),
+        WarningTerminalRest::new(0).unwrap(),
+    )
+    .unwrap();
     assert_ne!(
         toml::to_string(&english).unwrap(),
         toml::to_string(&changed).unwrap()

@@ -2,9 +2,10 @@ use super::{
     FrameTiles, GRAPHICS_BANKS, POSE_COUNT, PoseId, SamusTiles, TileDefinition, decode_definition,
     load,
 };
+use crate::dma::{Graphics, GraphicsBank};
+use crate::rom::RomAddress;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::tiles::TileDefinitionId;
-use data::dma::{Graphics, GraphicsBank, GraphicsRef};
 
 #[test]
 fn a_definition_is_a_long_source_and_two_sizes() {
@@ -12,7 +13,7 @@ fn a_definition_is_a_long_source_and_two_sizes() {
     assert_eq!(
         definition,
         TileDefinition {
-            source: GraphicsRef {
+            source: RomAddress {
                 bank: 0x9C,
                 offset: 0xE100
             },
@@ -22,7 +23,7 @@ fn a_definition_is_a_long_source_and_two_sizes() {
     );
     assert_eq!(
         definition.second_source(),
-        GraphicsRef {
+        RomAddress {
             bank: 0x9C,
             offset: 0xE1C0
         }
@@ -35,13 +36,13 @@ fn graphics_resolve_within_a_loaded_bank() {
         bank: 0x9E,
         bytes: Vec::from([1, 2, 3, 4]),
     }]));
-    let at = |offset| GraphicsRef { bank: 0x9E, offset };
+    let at = |offset| RomAddress { bank: 0x9E, offset };
     assert_eq!(graphics.bytes(at(0x8001), 2), Some([2, 3].as_slice()));
     assert_eq!(graphics.bytes(at(0x8003), 2), None);
     assert_eq!(graphics.bytes(at(0x7FFF), 1), None);
     assert_eq!(
         graphics.bytes(
-            GraphicsRef {
+            RomAddress {
                 bank: 0x9D,
                 offset: 0x8000
             },
@@ -179,7 +180,7 @@ fn frame_definitions(tiles: &SamusTiles, pose: u16, frame: u16) -> FrameDefiniti
 
 const fn tile(bank: u8, offset: u16, first: u16, second: u16) -> TileDefinition {
     TileDefinition {
-        source: GraphicsRef { bank, offset },
+        source: RomAddress { bank, offset },
         first,
         second,
     }

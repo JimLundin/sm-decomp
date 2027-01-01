@@ -1,3 +1,4 @@
+use super::departure::CinematicRules;
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
 use render::colour_effects::ColourEffectsState;
@@ -9,10 +10,10 @@ use types::NamedStart;
 use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
-use data::spritemap::Spritemap;
-use render::OwnerSets;
+
 use render::budget::Placing;
 use render::piece::PieceOffset;
+use render::sprite::SpriteFrameOrder;
 use render::sprite::{SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use types::Pair;
 
@@ -50,21 +51,6 @@ impl Flow {
     }
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
-    pub sprites: render::budget::Rules,
-    pub scene: scenes::zebes::Rules,
-    pub effects: effects::palette::Rules,
-}
-
-impl Rules {
-    pub const REFERENCE: Self = Self {
-        sprites: render::budget::Rules::REFERENCE,
-        scene: scenes::zebes::Rules::PLANET_REFERENCE,
-        effects: effects::palette::Rules::REFERENCE,
-    };
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
     pub palette: render::Palette,
@@ -80,7 +66,7 @@ impl Colours {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Frame {
-    pub rules: Rules,
+    pub rules: CinematicRules,
     pub cut: Cut,
     pub capacity: types::WholeEnergy,
 }
@@ -143,7 +129,7 @@ impl State {
         self.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Zebes, rules: Rules) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Zebes, rules: CinematicRules) -> Result<(), Fault> {
         self.flow.landing()?;
         if matches!(self.flow, Flow::Loading(_)) == (self.scene.stage == ZebesStage::Complete) {
             effects::palette::check_state(
@@ -244,13 +230,17 @@ impl State {
             sprites: render::budget::Cursor::start(sprites),
             ..NmiBatch::default()
         };
-        batch.clear_high_oam();
         let sets = report.picture.sprite_owners().ok_or(Fault::Sprite)?;
-        for &intent in &report.picture.sprites {
-            let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
-            append_picture(&mut batch, &sets, map, intent)?;
-        }
-        batch.finalise_oam().map_err(Fault::Sprites)?;
+        let requests = report
+            .picture
+            .sprites
+            .iter()
+            .map(|&intent| picture_request(content, intent))
+            .collect::<Result<Vec<_>, _>>()?;
+        let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
+        let _ = batch
+            .compose_frame(&sets, &order, &requests)
+            .map_err(Fault::Sprites)?;
         self.oam = batch.oam;
         Ok(())
     }
@@ -266,12 +256,11 @@ fn placed_piece(
     Some(render::sprite::SpritePiece { offset, ..piece })
 }
 
-fn append_picture(
-    batch: &mut NmiBatch,
-    sets: &OwnerSets,
-    map: &Spritemap,
+fn picture_request(
+    content: &Zebes,
     intent: scenes::zebes::SpriteDraw,
-) -> Result<(), Fault> {
+) -> Result<SpriteDrawRequest, Fault> {
+    let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
     let pieces = map.entries.iter().map(|&entry| placed_piece(entry, intent));
     let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
         .ok_or(Fault::Sprite)?;
@@ -284,9 +273,7 @@ fn append_picture(
             Placing::Wrapping,
         )
     };
-    batch
-        .append_sprite_request(sets, &request)
-        .map_err(Fault::Sprites)
+    Ok(request)
 }
 
 fn install_pages(

@@ -49,10 +49,9 @@ fn every_registered_doorway_and_tileset_has_one_place() {
         );
     }
     assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.count());
-    for id in tilesets::TILESETS.ids() {
-        let label = tilesets::TILESETS.name(id).unwrap();
+    for id in tilesets::TILESETS {
         let index = tileset_index(id);
-        assert_ne!(index, None, "{label}");
+        assert_ne!(index, None, "{id:?}");
         assert_eq!(
             TILESETS
                 .iter()
@@ -61,7 +60,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), tilesets::TILESETS.count());
+    assert_eq!(TILESETS.len(), tilesets::TILESETS.len());
 }
 
 #[test]
@@ -254,10 +253,13 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
 }
 
-fn escape(version: &Version) -> Option<&str> {
-    tilesets::TILESETS
-        .name(version.tileset)
-        .and_then(|name| name.strip_suffix(", escape"))
+fn escape_tileset(version: &Version) -> Option<rooms::loader::TilesetId> {
+    match version.tileset {
+        tilesets::CERES_ESCAPE
+        | tilesets::CERES_ELEVATOR_ESCAPE
+        | tilesets::CERES_RIDLEY_ESCAPE => Some(version.tileset),
+        _ => None,
+    }
 }
 
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
@@ -352,8 +354,8 @@ fn each_room_holds_what_the_decoder_reads() {
         check_versions(cartridge.lorom(), id, room, &decoded);
         if room.place.area == data::room::Area::Ceres {
             let first = room.conditional.first().expect("a conditional state");
-            assert_ne!(escape(&first.version), None, "{id:?}");
-            assert_eq!(escape(&room.default), None, "{id:?}");
+            assert_ne!(escape_tileset(&first.version), None, "{id:?}");
+            assert_eq!(escape_tileset(&room.default), None, "{id:?}");
         }
         check_conditions(id, room, &decoded);
     }
@@ -828,7 +830,7 @@ fn check_passage_tiles(
 
 fn morph_gated_room(synthetic: &SyntheticEnemyRead, address: u16) -> room::Room {
     room::Room {
-        key: data::room::RoomKey::from_room_pointer(address),
+        key: crate::room::RoomKey::from_room_pointer(address),
         index: 0,
         area: data::room::Area::Ceres,
         map_position: data::room::MapPosition::default(),

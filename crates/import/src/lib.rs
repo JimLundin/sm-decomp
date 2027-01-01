@@ -8,6 +8,7 @@ mod compression;
 mod content;
 pub mod countdown;
 pub mod discovery;
+pub mod dma;
 pub mod enemy;
 pub mod explosion;
 mod figure;

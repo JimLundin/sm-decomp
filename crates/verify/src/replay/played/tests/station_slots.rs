@@ -885,16 +885,12 @@ fn warning_content_needs_timed_english_cells_before_end() {
         None,
         "Content::new(art.clone(), Language::English) must not be None"
     );
-    let ended = data::assets::ridley_warning::Art {
-        english: actors::warning::text::WarningEnglishProgram {
-            cells: types::program::Program(Vec::from([types::program::Step::End])),
-            ..art.english.clone()
-        },
-        ..art
-    };
+    let ended = actors::warning::text::WarningEnglishProgram::new(
+        types::program::Program(Vec::from([types::program::Step::End])),
+        art.english.terminal_rest(),
+    );
     assert_eq!(
-        Content::new(ended, Language::English),
-        None,
-        "Content::new(art, Language::English) must be None"
+        ended,
+        Err(actors::refusal::ActorContentError::WarningEnglish)
     );
 }

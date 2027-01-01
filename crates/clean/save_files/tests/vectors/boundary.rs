@@ -367,7 +367,7 @@ pub(crate) fn validate(vectors: &NonEmpty<Vector>) -> Result<(), Failure> {
     let legacy = distinct(
         vectors
             .iter()
-            .filter(|v| !matches!(v.action, Action::Boundary(_)))
+            .filter(|v| !matches!(v.action, Action::Storage(_) | Action::Boundary(_)))
             .map(|v| &v.id)
             .collect(),
     );
@@ -376,7 +376,9 @@ pub(crate) fn validate(vectors: &NonEmpty<Vector>) -> Result<(), Failure> {
         .iter()
         .filter_map(|v| match &v.action {
             Action::Boundary(group) => Some(group.cases()),
-            Action::Work(_) | Action::Single(..) | Action::Observed { .. } => None,
+            Action::Storage(_) | Action::Work(_) | Action::Single(..) | Action::Observed { .. } => {
+                None
+            }
         })
         .collect::<Result<Vec<_>, Failure>>()?;
     let families = groups
@@ -506,8 +508,8 @@ impl Input {
 }
 fn compare(owner: &Owner, expected: &SaveFilesState) {
     assert_eq!(
-        owner.format.image(&owner.state.cartridge),
-        owner.format.image(&expected.cartridge)
+        Fixture::image(&setup().render(owner.rules, &owner.state.cartridge)),
+        Fixture::image(&setup().render(owner.rules, &expected.cartridge))
     );
     assert_eq!(&owner.state, expected);
 }
@@ -530,12 +532,12 @@ fn replace_record(
         ..state
     }
 }
-fn committed(state: SaveFilesState, record: SlotRecord, pair: CheckPair) -> SaveFilesState {
+fn committed(state: SaveFilesState, record: SlotRecord, pair: CheckValue) -> SaveFilesState {
     replace_record(
         state,
         &SlotRecord {
-            primary: pair,
-            mirror: pair,
+            primary: RetainedCheck::Complete(pair),
+            mirror: RetainedCheck::Complete(pair),
             ..record
         },
         PendingAction::Idle,
@@ -548,16 +550,20 @@ fn published(state: SaveFilesState, input: Input, end: End) -> Result<SaveFilesS
         .iter()
         .copied()
         .fold(0u16, u16::wrapping_add);
-    let pair = CheckPair {
-        sum,
-        complement: !sum,
-    };
+    let pair = CheckValue(sum);
     let record = SlotRecord {
-        payload,
+        payload: Fixture::admit(&payload),
         ..state.cartridge.slots[SLOT].clone()
     };
     Ok(match end {
-        First => replace_record(state, &record, PendingAction::Write { slot: SLOT, pair }),
+        First => replace_record(
+            state,
+            &record,
+            PendingAction::Write {
+                slot: SLOT,
+                check: pair,
+            },
+        ),
         Finished => committed(state, record, pair),
     })
 }
@@ -598,8 +604,9 @@ fn prepare(base: &Owner, pending: Option<Pending>) -> Result<Owner, Failure> {
         }
         _ => {}
     }
-    let saved = restored(&owner);
-    compare(&saved, &owner.state);
+    let expected = owner.state.clone();
+    let saved = restored(owner);
+    compare(&saved, &expected);
     Ok(saved)
 }
 
@@ -664,14 +671,18 @@ impl Case {
         if self.run.is_none() && self.route != Direct {
             state.hold_run(run.clone());
         }
-        Ok(SaveFiles::new(owner.format, state))
+        Ok(SaveFiles::new(owner.rules, state))
     }
     fn check_encode(self, row: &Row, base: &Owner, run: &RunSnapshot) -> Result<(), Failure> {
         let expected = match row.payload.ok_or(Failure::MissingPayload)? {
             Payload::Full => Ok(self.input.payload(fixture::INTRO, fixture::CRATERIA)?),
             Payload::Absent => Err(ControllerButton::Start),
         };
-        assert_eq!(base.format.encode(run), expected);
+        assert_eq!(base.rules.encode(run), expected);
+        assert_eq!(
+            base.rules.project(run),
+            expected.map(|words| Fixture::admit(&words))
+        );
         Ok(())
     }
     fn execute(self, row: &Row, base: &Owner) -> Result<(), Failure> {
@@ -688,7 +699,7 @@ impl Case {
         assert_eq!(self.invoke(&mut owner, &run)?, row.result.writer_result()?);
         let expected = match row.state.ok_or(Failure::MissingState)? {
             State::Preserved => before,
-            State::ChoiceCompleted => loaded_choice(base, before),
+            State::ChoiceCompleted => loaded_choice(before),
             State::StoredPairCommitted => {
                 check_fresh(base, valid, &run, &owner)?;
                 published(before, Valid, Finished)?
@@ -698,7 +709,7 @@ impl Case {
         if row.retry.is_none() {
             return Ok(());
         }
-        let mut fresh = SaveFiles::new(base.format, expected);
+        let mut fresh = SaveFiles::new(base.rules, expected);
         if self.route != Direct {
             owner.state.hold_run(valid.clone());
             fresh.state.hold_run(valid.clone());
@@ -721,8 +732,8 @@ impl Outcome {
         })
     }
 }
-fn loaded_choice(base: &Owner, state: SaveFilesState) -> SaveFilesState {
-    let loaded = base.format.decode(&state.cartridge.slots[SLOT].payload);
+fn loaded_choice(state: SaveFilesState) -> SaveFilesState {
+    let loaded = state.cartridge.slots[SLOT].payload.run.clone();
     SaveFilesState {
         working: WorkingRun {
             profile: loaded.profile.clone(),
@@ -779,7 +790,7 @@ impl Group {
 fn started(setup: &Setup) -> Result<Owner, Failure> {
     let mut base = SaveFiles::new(Fixture::Bindings, setup.owner().state);
     base.state.activate(SLOT);
-    let valid = base.format.decode(&run_words(
+    let valid = Fixture::decode(&run_words(
         setup.run.as_ref().ok_or(Failure::MissingSetupRun)?,
     ));
     base.state.hold_run(Valid.apply(valid));
@@ -797,41 +808,46 @@ fn pending_frame_end_is_independent_of_scene() -> Result<(), Failure> {
             .ok_or(Failure::MissingPendingRun)?;
         entering.state.hold_run(Start(Field::Up).apply(run));
         if pending == Write {
-            let pair = CheckPair {
-                sum: 1234,
-                complement: !1234,
-            };
+            let pair = CheckValue(1234);
             let record = entering.state.cartridge.slots[SLOT].clone();
             let expected = committed(entering.state.clone(), record, pair);
             let saved = SaveFiles::new(
-                entering.format,
+                entering.rules,
                 SaveFilesState {
-                    pending: PendingAction::Write { slot: SLOT, pair },
+                    pending: PendingAction::Write {
+                        slot: SLOT,
+                        check: pair,
+                    },
                     ..entering.state
                 },
             );
-            check_scenes(&saved, &expected);
+            check_scenes(saved, &expected);
         } else {
             let mut expected = entering.clone();
             let _ = expected
                 .continue_choice()
                 .map_err(|_| Failure::ChoiceContinuationRefused)?;
-            check_scenes(&entering, &expected.state);
+            check_scenes(entering, &expected.state);
         }
     }
     Ok(())
 }
-fn check_scenes(entering: &Owner, expected: &SaveFilesState) {
+fn check_scenes(entering: Owner, expected: &SaveFilesState) {
+    let text = toml::to_string(&entering.state).unwrap();
+    let prior = entering.state.clone();
+    let rules = entering.rules;
+    drop(entering);
     for frame in [
         FrameOfWork::Flight(FlightFrame::HandsOn),
         FrameOfWork::Arrival,
     ] {
-        let mut owner = restored(entering);
+        let mut owner = SaveFiles::new(rules, toml::from_str(&text).unwrap());
+        compare(&owner, &prior);
         assert_eq!(
             owner.end_frame(frame, SaveFrameEnd::FirstMilestone),
             Ok(SaveWork::Nothing)
         );
-        compare(&owner, &entering.state);
+        compare(&owner, &prior);
         assert_eq!(
             owner.end_frame(frame, SaveFrameEnd::Finished),
             Ok(SaveWork::Nothing)

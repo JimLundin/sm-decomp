@@ -1,28 +1,16 @@
 use crate::state::{
-    CheckPair, EncodedRun, MenuInspection, RunSnapshot, SaveFilesState, WorkingRun,
+    MenuInspection, RetainedCheck, RunSnapshot, SaveFilesState, StoredRun, WorkingRun,
 };
-use types::bounded::add_words;
+
 use types::file_select::Slot;
 use types::supplies::Stock;
 use types::{Area, PlayTime, StationId};
 
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
+use crate::format::StorageRules;
 
 pub const EMPTY_FILE_AREA: Area = Area::Crateria;
 pub const EMPTY_FILE_STATION: StationId = StationId(0);
-
-#[must_use]
-pub fn integrity_pair(payload: &EncodedRun) -> CheckPair {
-    let sum = payload
-        .as_slice()
-        .iter()
-        .fold(0_u16, |sum, &word| add_words(sum, word).value.get());
-    CheckPair {
-        sum,
-        complement: u16::MAX.strict_sub(sum),
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReadOutcome {
@@ -33,7 +21,7 @@ pub enum ReadOutcome {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadReceipt {
     pub slot: Slot,
-    pub copied: EncodedRun,
+    pub copied: StoredRun,
     pub outcome: ReadOutcome,
 }
 
@@ -74,7 +62,7 @@ impl SaveFilesState {
     }
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn read_slot(&mut self, slot: Slot) -> Result<ReadReceipt, Refusal> {
         self.admit()?;
         Ok(self.read(slot))
@@ -82,14 +70,14 @@ impl<F: SaveFormat> SaveFiles<F> {
 
     pub(crate) fn read(&mut self, slot: Slot) -> ReadReceipt {
         let record = &mut self.state.cartridge.slots[slot];
-        let expected = integrity_pair(&record.payload);
+        let expected = RetainedCheck::Complete(record.payload.check);
         let copied = record.payload.clone();
         let outcome = if record.primary == expected || record.mirror == expected {
-            let run = self.format.decode(&copied);
+            let run = copied.run.clone();
             self.state.keep_working(&run);
             ReadOutcome::Decoded(Box::new(run))
         } else {
-            record.store_payload(EncodedRun::zeroed());
+            record.store_payload(self.rules.cleared());
             ReadOutcome::Empty {
                 area: EMPTY_FILE_AREA,
                 station: EMPTY_FILE_STATION,

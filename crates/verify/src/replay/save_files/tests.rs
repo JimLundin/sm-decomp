@@ -1,5 +1,4 @@
-use ::save_files::EncodedRun;
-use ::save_files::SaveFormat;
+use game::exact::save_files::EncodedRun;
 use game::exact::save_files::Format;
 use import::rom::RomAddress;
 use types::Area;
@@ -80,35 +79,42 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
 #[ignore = "pinned record cache and player ROM"]
 fn boot_memory_test_writes_the_battery_the_record_holds() {
     use game::exact::save_files::BootProgress::{Clearing, ClearingFiles, Restoring, Testing};
-    use game::production::save_files::{Input, advance, power_on};
+    use game::production::played::front_end::Cartridge;
+    use game::production::save_files::{Input, advance};
 
     let sources = crate::replay::played::tests::sources();
     let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let format = Format(crate::replay::cartridge::from_rom(&rom).unwrap().save);
     let mut cache = crate::replay::row_cache(&sources, "any-power-on", 271).unwrap();
-    let mut state = power_on(&format, &battery(&mut cache, 0));
+    let mut state = Cartridge::power_on(&format, &battery(&mut cache, 0));
     for (cut, input) in [
-        (262, Input::Hold),
-        (263, Input::InspectBoot(Clearing(2347))),
-        (264, Input::InspectBoot(Testing(2463))),
-        (265, Input::InspectBoot(Testing(0))),
-        (266, Input::InspectBoot(Restoring(3880))),
-        (267, Input::InspectBoot(Restoring(1044))),
-        (268, Input::InspectBoot(ClearingFiles(151))),
-        (269, Input::InspectBoot(ClearingFiles(964))),
-        (270, Input::InspectBoot(ClearingFiles(1777))),
-        (271, Input::Boot),
+        (262, None),
+        (263, Some(Clearing(2347))),
+        (264, Some(Testing(2463))),
+        (265, Some(Testing(0))),
+        (266, Some(Restoring(3880))),
+        (267, Some(Restoring(1044))),
+        (268, Some(ClearingFiles(151))),
+        (269, Some(ClearingFiles(964))),
+        (270, Some(ClearingFiles(1777))),
+        (271, None),
     ] {
-        let output = advance(&mut state, &format, input).unwrap();
+        let work = if cut == 271 { Input::Boot } else { Input::Hold };
+        let _ = advance(&mut state, format.rules(), work).unwrap();
+        let image = state.image(&format).unwrap();
+        let output = match input {
+            Some(progress) => progress.image(image),
+            None => image,
+        };
         assert_eq!(
-            output.image,
+            output,
             battery(&mut cache, cut),
             "save-files.battery differs at cut {cut}"
         );
     }
 }
 
-fn battery(cache: &mut crate::cache::Cache, cut: u64) -> ::save_files::BatteryImage {
+fn battery(cache: &mut crate::cache::Cache, cut: u64) -> game::exact::save_files::BatteryImage {
     let record = crate::replay::readers::record(cache, cut).unwrap();
-    ::save_files::BatteryImage::new(record.sram).unwrap()
+    game::exact::save_files::BatteryImage::new(record.sram).unwrap()
 }

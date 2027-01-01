@@ -61,6 +61,7 @@ pub fn capture(
         maps: selected.maps.clone(),
         restart: selected.restart,
         tail: selected.tail.clone(),
+        history: selected.history.clone(),
     };
 
     let live_map = explored(&room.hud).to_bitmap().to_vec();
@@ -94,7 +95,7 @@ fn captured_profile(
         },
         reserve_mode: Stored::Known(supplies.reserve.mode),
         ammunition: supplies.ammunition,
-        weapon: Stored::Known(room.hud.selection.item()),
+        weapon: room.hud.selection.item().map(Stored::Known),
         play_time: room.play_time,
         ..selected.clone()
     }

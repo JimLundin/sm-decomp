@@ -133,6 +133,7 @@ def resolved_of(
                     id=node.get("id"),
                     name=package.get("name"),
                     version=package.get("version", ""),
+                    source=package.get("source"),
                     path=local_path(package, root=root),
                     features=features,
                     edges=FrozenOrderedDict(

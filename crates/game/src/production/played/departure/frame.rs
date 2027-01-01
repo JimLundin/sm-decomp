@@ -13,23 +13,10 @@ use scenes::zebes::HandOn;
 
 impl Rules {
     pub(in crate::production) fn check_sprites(self, video: Option<&Video>) -> Result<(), Fault> {
-        if self.station.sprites == self.flight.sprites
-            && matches!(video, Some(image) if image.has_sprite_rules(self.station.sprites))
-        {
+        if matches!(video, Some(image) if image.has_sprite_rules(self.sprites)) {
             Ok(())
         } else {
             Err(Fault::Intake)
-        }
-    }
-
-    pub(in crate::production) fn check_capacity(self) -> Result<(), Fault> {
-        let carried = self.station.effects.places;
-        if carried == self.flight.effects.places {
-            Ok(())
-        } else {
-            Err(Fault::Flight(zebes::Fault::ColourEffect(
-                effects::palette::Unsupported::WrongPlaceCount(usize::from(carried.get())),
-            )))
         }
     }
 }
@@ -39,12 +26,11 @@ pub(super) fn check_station(
     content: &Content,
     rules: Rules,
 ) -> Result<(), Fault> {
-    rules.check_capacity()?;
     if station.model.scene.stage == ExplosionStage::Complete {
         effects::palette::check_state(
             &station.model.places,
             &content.flight.art.effects,
-            rules.flight.effects,
+            rules.effects,
         )
         .map_err(zebes::Fault::ColourEffect)
         .map_err(Fault::Flight)
@@ -67,7 +53,10 @@ impl Run {
             | landing_site::Work::Drain => LoaderWork::Continue,
         };
         let mut departure = self.departure;
-        let taken = take_loader_cut::<player::health::State, Oam>(&mut departure, offered);
+        let taken = take_loader_cut::<player::health::State, render::sprite::SpriteTable>(
+            &mut departure,
+            offered,
+        );
         let destination = match (taken, departure.scene) {
             (CutTaken::LoaderOpens(entry), _) => Ok(entry.start),
             (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => {
@@ -159,7 +148,7 @@ impl Run {
         let entry = step.scheduled.flight_entry().ok_or(Fault::Timing)?;
         let mut flight = flight(entry.clone());
         flight
-            .validate(&step.content.flight, step.rules.flight)
+            .validate(&step.content.flight, step.rules.flight())
             .map_err(Fault::Flight)?;
         let out = flight
             .advance(screen, &step.content.flight, step.flight)
@@ -173,7 +162,7 @@ impl Run {
 struct SceneStep<'s> {
     content: &'s Content,
     rules: Rules,
-    scheduled: &'s ScheduledCut<player::health::State, Oam>,
+    scheduled: &'s ScheduledCut<player::health::State, render::sprite::SpriteTable>,
     opening: Option<StationDisplay>,
     cut: &'s explosion::Cut,
     flight: zebes::Frame,
@@ -184,7 +173,7 @@ impl Scene {
         &self,
         clock: frame::State,
         content: &Content,
-    ) -> Result<SceneObservation<player::health::State, Oam>, Fault> {
+    ) -> Result<SceneObservation<player::health::State, render::sprite::SpriteTable>, Fault> {
         Ok(match self {
             Self::Station(station) => SceneObservation::Station(
                 station
@@ -212,7 +201,7 @@ fn station_cut(
         .advance(
             explosion::StationScope {
                 content: &step.content.station,
-                rules: step.rules.station,
+                rules: step.rules.station(),
             },
             clock,
             step.cut,
@@ -237,7 +226,7 @@ const fn cut_end(cut: &explosion::Cut) -> CutEnd {
 
 const fn zebes_frame(rules: Rules, end: CutEnd, capacity: types::WholeEnergy) -> zebes::Frame {
     zebes::Frame {
-        rules: rules.flight,
+        rules: rules.flight(),
         cut: match end {
             CutEnd::Finished => zebes::Cut::Finished,
             CutEnd::Unfinished => zebes::Cut::BorrowedLag,
@@ -297,7 +286,9 @@ const fn require_flight_start(out: &zebes::Output) -> Result<(), Fault> {
     }
 }
 
-pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State {
+pub(super) fn flight(
+    start: HandOn<player::health::State, render::sprite::SpriteTable>,
+) -> zebes::State {
     zebes::State::start(
         zebes::SceneSeed {
             health: start.health,
@@ -305,7 +296,7 @@ pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State 
                 palette: *start.palette,
                 effects: start.places,
             },
-            oam: start.sprites,
+            oam: crate::exact::sprites::table::encode(&start.sprites, &Oam::default()),
             subtitles: start.subtitles,
         },
         start.destination,

@@ -221,7 +221,10 @@ pub(super) fn play(
     Ok(rows.report(span.report_seed(SEED_HELD), held, stop))
 }
 
-pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(
+pub(crate) fn restored<
+    T: serde::Serialize + PartialEq,
+    Saved: serde::de::DeserializeOwned + serde::Serialize,
+>(
     original: &T,
     cut: u64,
     owner: &str,
@@ -266,6 +269,8 @@ pub(super) fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
             effects: initial_effects(),
             opening: music_request::seed(seed, flow::modes::Mode::FlightToCeres)?,
             arrival: super::start::arrival(&seed.wram)?,
+            palette: render::Palette::BLACK,
+            sprites: None,
             goal: flight_admission::RoomGoal::Seeded(Box::new(super::colours::goal(&seed.wram)?)),
         },
         frame,

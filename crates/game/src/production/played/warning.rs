@@ -33,7 +33,7 @@ pub struct Content {
 impl Content {
     #[must_use]
     pub fn new(art: Art, language: Language) -> Option<Self> {
-        if language == Language::English && art.english.is_admissible() {
+        if language == Language::English {
             Self::admitted(art, language)
         } else {
             None

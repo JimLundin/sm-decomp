@@ -102,7 +102,7 @@ pub(crate) fn actual(
     let colours = flash_colours(output, projection)?;
     let drawn = output
         .draw
-        .as_ref()
+        .as_deref()
         .map(expected::draw)
         .transpose()
         .map_err(|refusal| super::sprite_refusal(cut, refusal))?;

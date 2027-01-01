@@ -226,26 +226,9 @@ pub struct CeresDoorColours {
     pub escape: [Colour; VISIBLE_ROW_COLOURS],
 }
 
-impl Default for CeresDoorColours {
-    fn default() -> Self {
-        Self {
-            calm: std::array::repeat(Colour::BLACK),
-            escape: std::array::repeat(Colour::BLACK),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BeaconColours {
     pub sets: [[Colour; Self::SHADES]; Self::STEPS],
-}
-
-impl Default for BeaconColours {
-    fn default() -> Self {
-        Self {
-            sets: std::array::repeat(std::array::repeat(Colour::BLACK)),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
@@ -289,43 +272,12 @@ pub struct CeresRidleyColours {
     pub getaway: Getaway,
 }
 
-impl Default for CeresRidleyColours {
-    fn default() -> Self {
-        Self {
-            door: RowColours::BLACK,
-            baby: RowColours::BLACK,
-            rest: std::array::repeat(Colour::BLACK),
-            glow1: std::array::repeat(Colour::BLACK),
-            glow2: std::array::repeat(Colour::BLACK),
-            glow3: std::array::repeat(Colour::BLACK),
-            eye_steps: Vec::new(),
-            body_sets: Vec::new(),
-            getaway: Getaway::default(),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Getaway {
     pub left_wall: types::Pair<types::Px>,
     pub right_wall: types::Pair<types::Px>,
     pub body_colours: [Colour; 15],
     pub wall_colours: [Colour; 8],
-}
-
-impl Default for Getaway {
-    fn default() -> Self {
-        let unset = types::Pair {
-            x: types::Px::default(),
-            y: types::Px::default(),
-        };
-        Self {
-            left_wall: unset,
-            right_wall: unset,
-            body_colours: std::array::repeat(Colour::BLACK),
-            wall_colours: std::array::repeat(Colour::BLACK),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -338,21 +290,6 @@ pub struct Actors {
     pub ceres_ridley: CeresRidleyColours,
     pub ceres_tail_worth: u16,
     pub ceres_door_radius: types::Radius,
-}
-
-impl Default for Actors {
-    fn default() -> Self {
-        Self {
-            species: Vec::new(),
-            common: RowColours::BLACK,
-            flash: RowColours::BLACK,
-            ceres_doors: CeresDoorColours::default(),
-            beacon: BeaconColours::default(),
-            ceres_ridley: CeresRidleyColours::default(),
-            ceres_tail_worth: 0,
-            ceres_door_radius: actors::door::REFERENCE_DOOR_RADIUS,
-        }
-    }
 }
 
 impl Actors {

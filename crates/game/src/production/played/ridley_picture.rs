@@ -1,3 +1,4 @@
+use crate::exact::sprites::requests::span;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
 use actors::bosses::ridley::picture::{BodyView, RidleyPictureContent};
@@ -7,7 +8,7 @@ use effects::quake::QuakeDuration;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn, SideDraws};
 use actors::population::roster::{RoomActor, StationActors};
 use render::OwnerSets;
-use render::sprite::{SpriteDrawRequest, SpriteRequestIndex};
+use render::sprite::{SpriteDrawRequest, SpriteFrameOrder, SpriteLayer, SpriteRequestIndex};
 use types::{Pair, Parts, Position, Px};
 
 use super::{Content, Fault, State, station::Enemies};
@@ -27,33 +28,17 @@ fn pixels(view: Position) -> Pair<Px> {
     }
 }
 
-fn write_all(
-    batch: &mut NmiBatch,
-    sets: &OwnerSets,
-    draws: &SideDraws,
-) -> Result<Option<Range<usize>>, Fault> {
-    let written = draws
-        .requests()
-        .iter()
-        .map(|draw| appended(batch, sets, draw))
-        .collect::<Result<Vec<Range<usize>>, Fault>>()?;
-    Ok(written
-        .into_iter()
-        .enumerate()
-        .rfind(|&(index, _)| draws.is_attached_door(SpriteRequestIndex(index)))
-        .map(|(_, slots)| slots))
+fn body_request(group: &player::appearance::BodyDraw) -> Result<SpriteDrawRequest, Fault> {
+    let drawing = group.sprite_group().ok_or(Fault::Sprites(
+        crate::production::sprite_budget::Refusal::Pieces,
+    ))?;
+    Ok(drawing.request())
 }
 
-fn appended(
-    batch: &mut NmiBatch,
-    sets: &OwnerSets,
-    draw: &SpriteDrawRequest,
-) -> Result<Range<usize>, Fault> {
-    let start = batch.sprites.used;
-    batch
-        .append_sprite_request(sets, draw)
-        .map_err(Fault::Sprites)?;
-    Ok(batch.sprite_slots_from(start))
+fn door_index(draws: &SideDraws, base: usize) -> Option<usize> {
+    (0..draws.requests().len())
+        .rfind(|&index| draws.is_attached_door(SpriteRequestIndex(index)))
+        .map(|index| base.saturating_add(index))
 }
 
 #[derive(Default)]
@@ -114,15 +99,6 @@ fn his_picture(
         body: drawing.ridley,
         baby: drawing.baby,
     }
-}
-
-fn append_body(
-    batch: &mut NmiBatch,
-    figure: &[player::appearance::BodyDraw],
-) -> Result<Range<usize>, Fault> {
-    let start = batch.sprites.used;
-    batch.append_body(figure).map_err(Fault::Sprites)?;
-    Ok(batch.sprite_slots_from(start))
 }
 
 impl State {
@@ -205,24 +181,48 @@ impl State {
         if sampled.is_none() && samus.is_none() {
             return Ok(Spans::default());
         }
-        room_video.prepare_ordinary_sprites(|batch| {
-            Self::encode_ordinary_sprites(batch, samus, sampled.unwrap_or_default(), sets)
+        room_video.prepare_ordinary_sprites(|batch, table| {
+            Self::encode_ordinary_sprites((batch, table), samus, sampled.unwrap_or_default(), sets)
         })
     }
 
     fn encode_ordinary_sprites(
-        batch: &mut NmiBatch,
+        (batch, table): (&mut NmiBatch, &mut render::sprite::SpriteTable),
         samus: Option<&[player::appearance::BodyDraw]>,
         OrdinaryActorDraws { early, body, late }: OrdinaryActorDraws,
         sets: &OwnerSets,
     ) -> Result<Spans, Fault> {
-        let early_door = write_all(batch, sets, &early)?;
-        let visible = samus.map(|figure| append_body(batch, figure)).transpose()?;
-        batch.append_requests(sets, &body).map_err(Fault::Sprites)?;
-        let late_door = write_all(batch, sets, &late)?;
+        let early_door = door_index(&early, 0);
+        let start = early.requests().len();
+        let player = samus
+            .into_iter()
+            .flatten()
+            .map(body_request)
+            .collect::<Result<Vec<_>, _>>()?;
+        let visible = start..start.saturating_add(player.len());
+        let layers = [SpriteLayer::ActorsDuringTurns, SpriteLayer::Samus]
+            .into_iter()
+            .chain(body.first().map(|request| request.layer))
+            .chain([SpriteLayer::ActorsLast]);
+        let order = SpriteFrameOrder::new(layers.collect())
+            .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?;
+        let door = door_index(&late, visible.end.saturating_add(body.len())).or(early_door);
+        let requests = early
+            .into_requests()
+            .into_iter()
+            .chain(player)
+            .chain(body)
+            .chain(late.into_requests())
+            .collect::<Vec<_>>();
+        let frame = render::sprite::frame(batch.sprites.rules, sets, &order, &requests)
+            .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
+            .map_err(Fault::Sprites)?;
+        crate::exact::sprites::table::apply(table, &frame, None).map_err(Fault::Sprites)?;
+        batch.reserve_sprites(frame.next);
+        batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
         Ok(Spans {
-            samus: visible,
-            door: late_door.or(early_door),
+            samus: samus.map(|_| span(&frame, visible)),
+            door: door.map(|index| span(&frame, index..index.saturating_add(1))),
         })
     }
 }

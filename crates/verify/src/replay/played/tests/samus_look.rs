@@ -99,8 +99,8 @@ fn installations(assets: &data::assets::Content) -> Installations {
     };
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     Installations {
-        plain: Production::load(&base, None).unwrap(),
-        mounted: Production::load(&base, Some(&look)).unwrap(),
+        plain: crate::replay::tests::installed_production(&base, None).unwrap(),
+        mounted: crate::replay::tests::installed_production(&base, Some(&look)).unwrap(),
         pack,
     }
 }
@@ -164,13 +164,7 @@ fn check_restore_order(
 }
 
 fn shown(run: &Production) -> player::appearance::MountedFrame {
-    use game::production::SceneContent;
-    let room = run
-        .content()
-        .scene
-        .as_ref()
-        .and_then(SceneContent::played)
-        .expect("not in the station");
+    let room = run.played_content().expect("not in the station");
     let current = run.station().unwrap().content();
     assert!(room == current, "the station plays the scene's content");
     current.appearance.frame(look(CROUCHING)).unwrap().clone()

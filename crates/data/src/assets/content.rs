@@ -104,7 +104,6 @@ pub enum InvalidContent {
     StandingStrip(samus::body::StandingStripId),
     Reaction,
     Save,
-    Warning,
     ShaftOverlay,
     ShaftOverlayTiles,
     ShaftEffects,
@@ -146,7 +145,6 @@ impl Content {
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
         check_save(&self.save)?;
-        check_warning(&self.ceres.warning)?;
         self.ceres
             .graphics
             .shaft
@@ -189,7 +187,7 @@ impl Rooms {
         self.validate_start_places()?;
         check_reactions(&self.reactions)?;
         self.tilesets
-            .validate_registry()
+            .check_cartridge_keys()
             .map_err(InvalidContent::Tileset)?;
         self.actors
             .validate_registry()
@@ -246,7 +244,7 @@ impl Rooms {
         version: &world::Version,
     ) -> Result<(), InvalidContent> {
         check_geometry(room, index, version)?;
-        if matches!(self.tilesets.get(version.tileset), Some(set) if set.id == version.tileset) {
+        if self.tilesets.get(version.tileset).is_some() {
             self.validate_species(version)
         } else {
             Err(InvalidContent::Tileset(version.tileset))
@@ -285,14 +283,6 @@ fn check_save(save: &save_files::Layout) -> Result<(), InvalidContent> {
         Err(InvalidContent::Save)
     } else {
         Ok(())
-    }
-}
-
-fn check_warning(warning: &ridley_warning::Art) -> Result<(), InvalidContent> {
-    if warning.english.is_admissible() {
-        Ok(())
-    } else {
-        Err(InvalidContent::Warning)
     }
 }
 

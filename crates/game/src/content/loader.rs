@@ -192,7 +192,7 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
         .tilesets
         .sets
         .iter()
-        .filter_map(|tileset| Some((tileset.id, tileset_colours(tileset)?)))
+        .filter_map(|row| Some((row.key, tileset_colours(&row.value)?)))
         .collect()
 }
 

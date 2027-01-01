@@ -1,7 +1,6 @@
 use self::played::intro_rooms;
 use self::played::zebes;
 use crate::State;
-use crate::exact::checkpoint;
 use crate::exact::checkpoint_identity::{ContentDigest, Identity, RulesDigest};
 use flow::modes::OpeningMusicState;
 
@@ -23,6 +22,7 @@ pub mod played;
 pub mod ridley;
 mod room_admission;
 pub mod room_loading;
+use room_admission::scope;
 pub use room_admission::{
     ArrivalSeed, PowerRoomSnapshot, RoomAdmission, RoomCut, RoomOutput, RoomSnapshot,
     ShaftAdmissionFault,
@@ -122,21 +122,6 @@ pub struct SavedProduction {
     identity: Identity,
 }
 
-impl SavedProduction {
-    pub(crate) fn for_scene(
-        world: &State<OpeningMusicState>,
-        identity: Identity,
-    ) -> Result<Self, canonical::EncodeError> {
-        let selection = systems::scene_selection();
-        Ok(Self {
-            state: checkpoint::save_world(world)?,
-            file: None,
-            selection,
-            identity,
-        })
-    }
-}
-
 struct StationTurn {
     inputs: played::Inputs,
     hud: played::HudFrame,
@@ -166,20 +151,12 @@ impl Production {
     ) -> Result<Self, AdmissionFault> {
         systems::validate(&state, selection, &content, &rules)?;
         let identity = Identity::new(&content, &rules)?;
-        Ok(Self {
-            admitted: systems::Admitted::new(state, selection)?,
-            journey: None,
-            context: Box::new(Context {
-                content,
-                rules,
-                identity,
-            }),
-        })
-    }
-
-    #[must_use]
-    pub fn video(&self) -> Option<&crate::state::video::Video> {
-        self.video_state().map(crate::VideoState::image)
+        Context {
+            content,
+            rules,
+            identity,
+        }
+        .admit_validated(state, selection)
     }
 
     #[must_use]
@@ -231,29 +208,19 @@ impl Production {
     }
 
     #[must_use]
-    pub fn battery(&self) -> Option<::save_files::BatteryImage> {
+    pub fn battery(&self) -> Option<crate::exact::save_files::BatteryImage> {
         let cartridge = self.cartridge()?;
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
             return self
                 .scoped_blackout()
-                .map(|_| cartridge.image(&content.format));
+                .and_then(|_| cartridge.image(&content.format));
         }
         let SceneContent::Escape(content) = scene else {
             return None;
         };
         let _ = self.escape()?;
-        Some(cartridge.image(&content.shaft.format))
-    }
-
-    #[must_use]
-    pub fn cartridge(&self) -> Option<&played::front_end::Cartridge> {
-        self.composed()?.cartridge.as_deref()
-    }
-
-    #[must_use]
-    pub fn frame_clock(&self) -> Option<played::frame::State> {
-        self.composed()?.frame_clock
+        cartridge.image(&content.shaft.format)
     }
 
     #[must_use]
@@ -262,28 +229,8 @@ impl Production {
     }
 
     #[must_use]
-    pub fn movement(&self) -> Option<&player::movement::Samus> {
-        self.composed()?.movement.as_ref()
-    }
-
-    #[must_use]
-    pub fn camera(&self) -> Option<&camera::Camera> {
-        self.composed()?.camera.as_ref()
-    }
-
-    #[must_use]
-    pub fn appearance(&self) -> Option<&player::appearance::Appearance> {
-        self.composed()?.appearance.as_ref()
-    }
-
-    #[must_use]
     pub fn figure(&self) -> Option<player::appearance::Figure> {
         self.composed()?.figure
-    }
-
-    #[must_use]
-    pub fn projectiles(&self) -> Option<&projectiles::State> {
-        self.composed()?.projectiles.as_deref()
     }
 
     #[must_use]
@@ -294,11 +241,6 @@ impl Production {
     #[must_use]
     pub fn content(&self) -> &Content {
         &self.context.content
-    }
-
-    #[must_use]
-    pub fn transport(&self) -> Option<&sound::State> {
-        self.composed()?.audio.as_deref()
     }
 
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
@@ -318,27 +260,28 @@ impl Production {
         saved.identity.check_content(ContentDigest::of(&content)?)?;
         saved.identity.check_rules(RulesDigest::of(&rules)?)?;
         saved.require_scoped()?;
-        let admitted = Self::restore_state(saved, &content, &rules)?;
+        let mut inputs = Box::new(Context {
+            content,
+            rules,
+            identity: saved.identity,
+        });
+        let admitted = Self::restore_state(saved, &mut inputs)?;
         Ok(Self {
             admitted,
             journey: None,
-            context: Box::new(Context {
-                content,
-                rules,
-                identity: saved.identity,
-            }),
+            context: inputs,
         })
     }
 
     fn restore_admitted(
         saved: &SavedProduction,
-        context: &Context,
+        context: &mut Context,
         selection: Selection,
     ) -> Result<systems::Admitted, AdmissionFault> {
         let identity = context.identity;
         saved.identity.check_content(identity.content)?;
         saved.identity.check_rules(identity.rules)?;
         systems::check_scope(saved.selection, selection)?;
-        Self::restore_state(saved, &context.content, &context.rules)
+        Self::restore_state(saved, context)
     }
 }

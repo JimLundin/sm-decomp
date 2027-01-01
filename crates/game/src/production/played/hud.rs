@@ -1,12 +1,11 @@
 use super::{Content, Fault, Rules};
 use crate::content::encounter::Sources;
-use crate::production::{contacts::ControlsTurn, ridley};
+use crate::production::hud::{ControlsTurn, Frame, FrameFault, mini_map};
+use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
-use core::num::Wrapping;
 use hud::{
-    ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameInputs,
-    FrameOutputs, ItemButtons, MiniMapInputs, MovedBy, NewArea, PassageInputs, StartTime,
-    StockAtStart,
+    ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameOutputs,
+    ItemButtons, ItemControlInputs, NewArea, PassageInputs, StartTime, StockAtStart,
 };
 use types::{Pair, Parts};
 
@@ -16,29 +15,6 @@ pub struct HudFrame {
     pub stock_at_start: StockAtStart,
     pub map_collected: hud::AreaMap,
     pub countdown: CountdownRuns,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UnproducedInput {
-    Drop,
-    GrappleBeam,
-}
-
-pub(in crate::production) fn unproduced(
-    stock_at_start: StockAtStart,
-    outputs: &FrameOutputs,
-) -> Option<UnproducedInput> {
-    let grapple_equipped = stock_at_start.has(hud::Selectable::GrappleBeam);
-    match outputs.selection_after_controls {
-        hud::Selection::Item(_) | hud::Selection::OneShot(_) => Some(UnproducedInput::Drop),
-        hud::Selection::None => {
-            if grapple_equipped {
-                Some(UnproducedInput::GrappleBeam)
-            } else {
-                None
-            }
-        }
-    }
 }
 
 pub(super) const fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
@@ -116,11 +92,12 @@ impl super::State {
             },
             map: &content.map,
         };
-        let outputs = controls.finish(hud_content, &hud_inputs(self, turn))?;
-        if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
-            return Err(Fault::HudInput(input));
-        }
-        Ok(outputs)
+        controls
+            .finish(hud_content, hud_frame(self, turn))
+            .map_err(|fault| match fault {
+                FrameFault::Countdown => Fault::Hud,
+                FrameFault::Input(input) => Fault::HudInput(input),
+            })
     }
 
     #[must_use]
@@ -195,39 +172,38 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> PassageInputs {
     }
 }
 
-fn hud_inputs(
-    state: &super::State,
-    HudTurn {
+fn hud_frame(state: &super::State, turn: HudTurn) -> Frame {
+    let HudTurn {
         clock,
         supplies,
         hud,
-        after:
-            PostMoveHud {
-                pose,
-                unfitted_position: after_moves,
-                energy,
-                countdown_start,
-            },
-    }: HudTurn,
-) -> FrameInputs {
+        after,
+    } = turn;
     let ItemButtons { select, cancel } = hud.buttons;
-    FrameInputs {
-        frame: clock.count,
-        stock_at_start: hud.stock_at_start,
-        moved_by: moved_by(state),
-        controls: Controls {
-            select,
-            cancel,
-            facing: state.samus.movement.pose.facing,
+    let countdown_start = after.countdown_start;
+    Frame {
+        count: clock.count,
+        item_controls: ItemControlInputs {
+            stock: hud.stock_at_start,
+            moved_by: moved_by(state),
+            controls: Controls {
+                select,
+                cancel,
+                facing: state.samus.movement.pose.facing,
+            },
         },
-        mini_map: mini_map(state, &hud, after_moves),
-        mother_brain_falls: hud::MotherBrainFall::NoFall,
-        energy,
+        mini_map: mini_map(
+            hud::MiniMapTurn::Runs,
+            Pair {
+                x: after.unfitted_position.x.pixel(),
+                y: after.unfitted_position.y.pixel(),
+            },
+            state.passage.map_room,
+            hud.map_collected,
+        ),
+        energy: after.energy,
         supplies,
-        collected: None,
-        click_context: ClickContext::Action(pose.action),
-        dropped_before_bar: Dropped::Nothing,
-        dropped_after_bar: Dropped::Nothing,
+        click_context: ClickContext::Action(after.pose.action),
         countdown: CountdownInputs {
             runs: hud.countdown,
             start: countdown_start,
@@ -236,24 +212,8 @@ fn hud_inputs(
     }
 }
 
-pub(in crate::production) const fn moved_by(state: &super::State) -> MovedBy {
-    if state.is_elevator_locked() {
-        MovedBy::Elevator
-    } else {
-        MovedBy::Player
-    }
-}
-
-fn mini_map(state: &super::State, hud: &HudFrame, after_moves: types::Position) -> MiniMapInputs {
-    let Wrapping(x) = after_moves.x.pixel();
-    let Wrapping(y) = after_moves.y.pixel();
-    MiniMapInputs {
-        runs: hud::MiniMapTurn::Runs,
-        turned_on: hud::MiniMapWake::Unchanged,
-        position: Pair { x, y },
-        room: state.passage.map_room,
-        map_collected: hud.map_collected,
-    }
+pub(in crate::production) const fn moved_by(state: &super::State) -> hud::MovedBy {
+    crate::production::hud::moved_by(state.elevator_lock().room_lock())
 }
 
 #[cfg(test)]

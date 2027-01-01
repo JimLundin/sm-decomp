@@ -84,7 +84,43 @@ pub(crate) fn blank_image(size: usize, patches: &[TestPatch]) -> Vec<u8> {
 
 const BANK_BYTES: usize = 0x8000;
 
-pub use data::address::RomAddress;
+#[derive(
+    serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Deserialize,
+)]
+pub struct RomAddress {
+    pub bank: u8,
+    pub offset: u16,
+}
+
+impl RomAddress {
+    #[must_use]
+    pub const fn new(bank: u8, offset: u16) -> Self {
+        Self { bank, offset }
+    }
+
+    #[must_use]
+    pub fn long(self) -> u32 {
+        (u32::from(self.bank) << 16) | u32::from(self.offset)
+    }
+
+    #[must_use]
+    pub fn advance(self, count: usize) -> Option<Self> {
+        let offset = u16::try_from(count)
+            .ok()
+            .and_then(|length| self.offset.checked_add(length))?;
+        Some(Self { offset, ..self })
+    }
+}
 
 pub(crate) const fn address_from_long([low, high, bank]: [u8; 3]) -> RomAddress {
     RomAddress::new(bank, u16::from_le_bytes([low, high]))
@@ -117,7 +153,11 @@ impl core::fmt::Debug for Rom {
 
 impl Rom {
     pub const SIZE: usize = 0x30_0000;
-    pub const SHA256: [u8; 32] = data::cache::ROM_SHA256;
+    pub const SHA256: [u8; 32] = [
+        0x12, 0xb7, 0x7c, 0x4b, 0xc9, 0xc1, 0x83, 0x2c, 0xee, 0x88, 0x81, 0x24, 0x46, 0x59, 0x06,
+        0x5e, 0xe1, 0xd8, 0x4c, 0x70, 0xc3, 0xd2, 0x9e, 0x6e, 0xaf, 0x92, 0xe6, 0x79, 0x8c, 0xc2,
+        0xca, 0x72,
+    ];
 
     pub fn new(image: Vec<u8>) -> Result<Self, RomError> {
         if image.len() == Self::SIZE {

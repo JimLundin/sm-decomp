@@ -1,9 +1,7 @@
-use super::{
-    Burst, BurstKind, ContentFingerprint, Fault, Frames, NmiBatch, Pair, Placing, ShaftEffects,
-    Spritemap, burst_picture,
-};
+use super::{Burst, BurstKind, Fault, Frames, Pair, ShaftEffects, Spritemap, burst_picture};
 use crate::exact::sprites::HIDDEN_Y;
 use crate::production::played::station::ActorFault;
+use crate::state::video::NmiBatch;
 use data::spritemap::SpriteSize;
 
 fn pool(burst: Burst, waiting: types::program::Cursor) -> actors::effect::EffectPlaces {
@@ -37,7 +35,6 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     };
     let saved = ShaftEffects {
         slots: pool(burst, waiting).into(),
-        art: Some(art.fingerprint),
     };
     let restored: ShaftEffects =
         canonical::from_bytes(&canonical::try_to_bytes(&saved).unwrap()).unwrap();
@@ -45,16 +42,9 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
     assert_eq!(restored.validate(Some(&art)), Ok(()));
     let wrong_art = Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT);
     assert_eq!(restored.validate(None), Err(wrong_art));
-    let foreign = ShaftEffects {
-        art: Some(ContentFingerprint(art.fingerprint.0 ^ 1)),
-        ..restored
-    };
-    assert_eq!(foreign.validate(Some(&art)), Err(wrong_art));
-
     for cursor in stale_cursors() {
         let stale = ShaftEffects {
             slots: pool(burst, cursor).into(),
-            art: saved.art,
         };
         assert_eq!(
             stale.validate(Some(&art)),
@@ -124,16 +114,15 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
     let picture = two_piece_picture();
     let mut batch = NmiBatch::default();
     batch.reserve_sprites(SlotsUsed(1));
+    let first = burst_picture(&picture, Pair { x: 0, y: -2 }).unwrap();
+    assert_eq!(first.layer, render::sprite::SpriteLayer::ActorShotsAhead);
     batch
-        .draw_sprites(
-            Placing::Wrapping,
-            &burst_picture(&picture, Pair { x: 0, y: -2 }),
-        )
+        .append_sprite_request(&data::assets::actors::BASE_COLOURS, &first)
         .unwrap();
     batch
-        .draw_sprites(
-            Placing::Wrapping,
-            &burst_picture(&picture, Pair { x: 0, y: 254 }),
+        .append_sprite_request(
+            &data::assets::actors::BASE_COLOURS,
+            &burst_picture(&picture, Pair { x: 0, y: 254 }).unwrap(),
         )
         .unwrap();
     assert_eq!(

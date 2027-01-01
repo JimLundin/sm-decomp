@@ -1,7 +1,8 @@
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
-use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState, Stored, WorkingRun};
+use ::save_files::{RunSnapshot, Stored, WorkingRun};
 use data::assets::shaft::PlatformTile;
+use game::exact::save_files::BatteryImage;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
@@ -12,7 +13,7 @@ use game::state::video::{
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
-use save_files::SaveFormat;
+
 use scenes::blackout::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, OrdinaryHudInputs,
     PreparedPicture, RoomName, ShaftStage, StatusBarStock, TimerActivity, TimerCentiseconds,
@@ -76,18 +77,18 @@ fn start_files(
     format: &Format,
     capture: &Capture,
     slot: Slot,
-) -> Result<SaveFilesState, Outcome> {
+) -> Result<Cartridge, Outcome> {
     let battery = BatteryImage::new(r.sram.clone()).ok_or_else(|| start_fault(r))?;
-    let powered = production::save_files::power_on(format, &battery);
-    Ok(SaveFilesState {
+    let mut files = Cartridge::power_on(format, &battery);
+    files.state.commit(save_files::SaveFilesState {
         active: Some(slot),
-        pending: PendingAction::Idle,
         working: WorkingRun {
             profile: capture.profile.clone(),
             maps: capture.maps.clone(),
         },
-        ..powered
-    })
+        ..files.state.clone()
+    });
+    Ok(files)
 }
 
 fn suspended_picture(
@@ -189,17 +190,39 @@ fn start_scene(
     })
 }
 
+fn admitted_tables(
+    r: &FrameRecord,
+    video: &Video,
+) -> Result<game::production::blackout::Tables, Outcome> {
+    use game::exact::sprites::table::admit;
+    let rules = video.batch.sprites.rules;
+    Ok(game::production::blackout::Tables {
+        prepared: admit(rules, &video.batch.oam).map_err(|_| video_origin_failure(r))?,
+        published: admit(rules, &video.memory.oam).map_err(|_| video_origin_failure(r))?,
+    })
+}
+
+fn recorded_colours(
+    r: &FrameRecord,
+    video: &Video,
+) -> Result<game::exact::encode::staged::Staged<render::Palette, render::Palette>, Outcome> {
+    use game::exact::encode::colours::read_palette;
+    Ok(game::exact::encode::staged::Staged {
+        prepared: read_palette(&video.batch.cgram).ok_or_else(|| video_origin_failure(r))?,
+        published: read_palette(&video.memory.cgram).ok_or_else(|| video_origin_failure(r))?,
+    })
+}
+
 pub(crate) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
 ) -> Result<StartOwners, Outcome> {
-    let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(|| start_fault(r))?;
     let slot = active_slot(r)?;
     let files = start_files(r, format, &capture, slot)?;
-    let decoded = format.decode(&files.cartridge.slots[slot].payload);
+    let decoded = files.state.cartridge.slots[slot].payload.run.clone();
     let run = RunSnapshot {
         profile: capture.profile,
         progress: capture.progress,
@@ -209,13 +232,16 @@ pub(crate) fn read(
     let StartPicture { video, platform } = start_picture(r, rom, entry)?;
     let scene = start_scene(r, &video, entry)?;
     let state = State {
+        colours: recorded_colours(r, &video)?,
+        cursor: video.batch.sprites,
+        sprites: admitted_tables(r, &video)?,
         owners: Owners {
             scene,
-            countdown: hud::countdown_origin(ram)?,
+            countdown: hud::countdown_origin(&r.wram)?,
             run,
             live_map: capture.live_map,
             location: capture.location,
-            health: health_tail::decode(ram, Some(r.index))?,
+            health: health_tail::decode(&r.wram, Some(r.index))?,
         },
         platform,
         hud: None,
@@ -223,8 +249,8 @@ pub(crate) fn read(
     Ok(StartOwners {
         state,
         video: Box::new(video),
-        cartridge: Box::new(Cartridge::from_saved_state(files)),
-        clock: crate::replay::played::frame::seed(ram)?,
+        cartridge: Box::new(files),
+        clock: crate::replay::played::frame::seed(&r.wram)?,
     })
 }
 
@@ -234,7 +260,7 @@ pub(crate) struct EntryHud {
 }
 
 pub(crate) fn entry_hud(r: &FrameRecord) -> Result<EntryHud, Outcome> {
-    let room = data::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
+    let room = import::room::RoomKey::from_room_pointer(word(&r.wram, 0x079b)?);
     let name = import::world::id(room)
         .and_then(|id| data::assets::world::rooms::ROOMS.name(id))
         .ok_or_else(|| data_failure(Some(r.index), "blackout stock and room name"))?;

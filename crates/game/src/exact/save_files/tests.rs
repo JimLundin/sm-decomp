@@ -1,4 +1,4 @@
-use super::{BatteryImage, BootProgress, EncodedRun, Format, SaveFormat, explored_cells};
+use super::{BatteryImage, BootProgress, EncodedRun, Format, explored_cells};
 use ::save_files::RunSnapshot;
 use enum_map::EnumMap;
 use types::Area;
@@ -8,14 +8,14 @@ use types::save_files::ExploredCells;
 fn opaque_payload_and_battery_round_trip() {
     let format = Format::test_format();
     let image = BatteryImage::new(
-        (0..::save_files::IMAGE_BYTES)
+        (0..super::IMAGE_BYTES)
             .map(|i| (i.wrapping_mul(7) ^ (i >> 4)).to_le_bytes()[0])
             .collect(),
     )
     .unwrap();
     assert_eq!(format.image(&format.cartridge(&image)), image);
     let payload = EncodedRun::new(
-        (0..u16::try_from(::save_files::PAYLOAD_WORDS).unwrap())
+        (0..u16::try_from(super::PAYLOAD_WORDS).unwrap())
             .map(|word| word.wrapping_mul(9187).wrapping_add(39))
             .collect(),
     )
@@ -60,6 +60,7 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
         progress,
         restart,
         tail,
+        history,
         ..
     } = format.decode(&EncodedRun::zeroed());
     let run = RunSnapshot {
@@ -68,6 +69,7 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
         maps: EnumMap::from_fn(marked_cells),
         restart,
         tail,
+        history,
     };
     let payload = format.encode(&run).unwrap();
     assert_eq!(
@@ -80,25 +82,34 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
     assert_eq!(decoded.maps[Area::Ceres].as_slice().get(47), Some(&0));
 }
 
+const EXPECTED_MISSILES: types::supplies::Stock = types::supplies::Stock {
+    count: u16::MAX,
+    capacity: 10,
+};
+
 #[test]
 fn recognized_and_opaque_supply_words_round_trip() {
     use ::save_files::Stored;
     use types::save_files::OpaqueValue;
-    use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
+    use types::supplies::{Ammo, ReserveMode, Selectable};
 
     let format = Format::test_format();
     let mut payload = EncodedRun::zeroed();
+
     for (weapon, selected) in [
-        (0, Stored::Known(None)),
-        (1, Stored::Known(Some(Selectable::Ammo(Ammo::Missiles)))),
+        (0, None),
+        (1, Some(Stored::Known(Selectable::Ammo(Ammo::Missiles)))),
         (
             2,
-            Stored::Known(Some(Selectable::Ammo(Ammo::SuperMissiles))),
+            Some(Stored::Known(Selectable::Ammo(Ammo::SuperMissiles))),
         ),
-        (3, Stored::Known(Some(Selectable::Ammo(Ammo::PowerBombs)))),
-        (4, Stored::Known(Some(Selectable::GrappleBeam))),
-        (5, Stored::Known(Some(Selectable::XRayScope))),
-        (u16::MAX, Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
+        (3, Some(Stored::Known(Selectable::Ammo(Ammo::PowerBombs)))),
+        (4, Some(Stored::Known(Selectable::GrappleBeam))),
+        (5, Some(Stored::Known(Selectable::XRayScope))),
+        (
+            u16::MAX,
+            Some(Stored::Unrecognized(OpaqueValue::Word(u16::MAX))),
+        ),
     ] {
         for (mode, reserve_mode) in [
             (0, Stored::Known(ReserveMode::NoTank)),
@@ -110,13 +121,7 @@ fn recognized_and_opaque_supply_words_round_trip() {
             let run = format.decode(&payload);
             assert_eq!(run.profile.weapon, selected);
             assert_eq!(run.profile.reserve_mode, reserve_mode);
-            assert_eq!(
-                run.profile.ammunition[Ammo::Missiles],
-                Stock {
-                    count: u16::MAX,
-                    capacity: 10,
-                }
-            );
+            assert_eq!(run.profile.ammunition[Ammo::Missiles], EXPECTED_MISSILES);
             assert_eq!(format.encode(&run).unwrap(), payload);
         }
     }
@@ -192,7 +197,7 @@ impl RestartWords {
 #[test]
 fn boot_testing_patterns_only_the_remaining_words() {
     let initial =
-        BatteryImage::new(std::iter::repeat_n(0x55, ::save_files::IMAGE_BYTES).collect()).unwrap();
+        BatteryImage::new(std::iter::repeat_n(0x55, super::IMAGE_BYTES).collect()).unwrap();
     let full: Vec<u8> = (0_u16..4096).rev().flat_map(u16::to_le_bytes).collect();
     assert_eq!(
         BootProgress::Testing(0).image(initial.clone()).as_slice(),
@@ -215,7 +220,7 @@ fn boot_testing_patterns_only_the_remaining_words() {
 #[test]
 fn boot_restoring_patterns_only_the_prefix() {
     let initial =
-        BatteryImage::new(std::iter::repeat_n(0x55, ::save_files::IMAGE_BYTES).collect()).unwrap();
+        BatteryImage::new(std::iter::repeat_n(0x55, super::IMAGE_BYTES).collect()).unwrap();
     let full: Vec<u8> = (0_u16..4096).rev().flat_map(u16::to_le_bytes).collect();
     assert_eq!(
         BootProgress::Restoring(4096)
@@ -316,5 +321,41 @@ fn typed_start_is_refused_while_its_opaque_word_is_preserved() {
             ..run.clone()
         };
         assert_eq!(format.encode(&invalid), Err(ControllerButton::Start));
+    }
+}
+
+#[test]
+fn saved_runs_match_the_cartridge_after_map_and_profile_edits() {
+    use save_files::{CheckValue, StorageRules};
+    let format = Format::test_format();
+    let rules = format.rules();
+    let cleared = rules.cleared();
+    assert_eq!(cleared.run, format.decode(&EncodedRun::zeroed()));
+    assert_eq!(cleared.check, CheckValue(0));
+    let payload = EncodedRun::new(
+        (0..u16::try_from(super::PAYLOAD_WORDS).unwrap())
+            .map(|word| word.wrapping_mul(137).wrapping_add(0xf125))
+            .collect(),
+    )
+    .unwrap();
+    let original = format.decode(&payload);
+    let edited = RunSnapshot {
+        maps: EnumMap::from_fn(marked_cells),
+        profile: save_files::PlayerProfile {
+            play_time: save_files::NO_PLAY_TIME,
+            settings: types::options::Settings::default(),
+            ..original.profile.clone()
+        },
+        ..original.clone()
+    };
+    for run in [original, edited] {
+        let expected = format.encode(&run).unwrap();
+        let stored = rules.project(&run).unwrap();
+        assert_eq!(
+            stored.check,
+            CheckValue(super::integrity_pair(&expected).sum)
+        );
+        assert_eq!(stored.run, format.decode(&expected));
+        assert_eq!(rules.project(&stored.run).unwrap(), stored);
     }
 }

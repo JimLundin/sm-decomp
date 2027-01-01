@@ -542,10 +542,7 @@ fn program(
         .map(|letter| cells.cell(read, letter))
         .chain([Ok(Step::End)])
         .collect::<Result<Vec<Step<clip::Clip<WarningEnglishCell>>>, Refused>>()?;
-    Ok(WarningEnglishProgram {
-        cells: Program(steps),
-        terminal_rest,
-    })
+    WarningEnglishProgram::new(Program(steps), terminal_rest).map_err(|_| read.refused(Why::Layout))
 }
 
 struct EnglishCells {

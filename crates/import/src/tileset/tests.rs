@@ -91,17 +91,18 @@ fn every_registered_tileset_imports_from_the_rom() {
     let world = crate::world::import(cartridge.lorom(), &crate::world::LOADED).unwrap();
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));
-    assert_eq!(tilesets.sets.len(), TILESETS.count());
+    assert_eq!(tilesets.sets.len(), TILESETS.len());
     assert_eq!(
         tilesets
             .sets
             .iter()
-            .map(|tileset| tileset.id)
+            .map(|row| row.key)
             .collect::<Vec<TilesetId>>(),
-        TILESETS.ids()
+        TILESETS
     );
-    for tileset in &tilesets.sets {
-        let id = tileset.id;
+    for row in tilesets.sets.iter() {
+        let id = row.key;
+        let tileset = &row.value;
         assert_ne!(tileset.sheet.0.len(), 0, "{id:?}");
         assert_ne!(tileset.palettes.rows().next(), None, "{id:?}");
         let expected = if id == BRINSTAR {
@@ -111,6 +112,10 @@ fn every_registered_tileset_imports_from_the_rom() {
         };
         assert_eq!(tileset.block_source, expected, "{id:?}");
     }
+    check_imported_blocks(&tilesets);
+}
+
+fn check_imported_blocks(tilesets: &Tilesets) {
     for number in 0..0x400 {
         assert_ne!(
             tilesets.block(BRINSTAR, number),
@@ -127,11 +132,24 @@ fn every_registered_tileset_imports_from_the_rom() {
     );
 }
 
-#[test]
-fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
+fn single_block_tileset(look: BlockLook, tile: Tile) -> Tileset {
+    Tileset {
+        sheet: TileSheet(Vec::from([tile])),
+        looks: Vec::from([look]),
+        palettes: PaletteSet::from(Vec::from([[0; ROW_COLOURS]])),
+        block_source: BlockSource::Own,
+    }
+}
+
+fn marked_tile() -> Tile {
     let blank = [0; 8];
     let marked = [0, 0, 0, 0, 0, 15, 0, 0];
-    let tile = Tile([blank, blank, marked, blank, blank, blank, blank, blank]);
+    Tile([blank, blank, marked, blank, blank, blank, blank, blank])
+}
+
+#[test]
+fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
+    let tile = marked_tile();
     let cell = Cell {
         tile: TileRef(0x3ff),
         palette: PaletteRow(7),
@@ -145,16 +163,22 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
         shared: SharedElements {
             looks: Vec::from([look]),
         },
-        sets: Vec::from([
-            Tileset::default(),
-            Tileset {
-                id: CERES,
-                sheet: TileSheet(Vec::from([tile, Tile::default()])),
-                looks: Vec::from([BlockLook::default(), look]),
-                palettes: PaletteSet::from(Vec::from([palette])),
-                block_source: BlockSource::SharedThenOwn,
+        sets: types::keyed::Table::new(Vec::from([
+            types::keyed::Row {
+                key: BRINSTAR,
+                value: single_block_tileset(look, Tile::default()),
             },
-        ]),
+            types::keyed::Row {
+                key: CERES,
+                value: Tileset {
+                    sheet: TileSheet(Vec::from([tile, Tile::default()])),
+                    looks: Vec::from([BlockLook::default(), look]),
+                    palettes: PaletteSet::from(Vec::from([palette])),
+                    block_source: BlockSource::SharedThenOwn,
+                },
+            },
+        ]))
+        .unwrap(),
     };
     let encoding = canonical::try_to_bytes(&tilesets).unwrap();
     assert_eq!(canonical::from_bytes(&encoding), Ok(tilesets));

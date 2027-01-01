@@ -3,13 +3,14 @@ use hud::{
     CountdownArt, CountdownContribution, CountdownPicture, CountdownRefusal, Digit, Figure, Flip,
     Pair, PicturePlace, TimeLeft,
 };
-use render::budget::{Pieces, Placement, Rules, SlotsUsed};
+use render::budget::{Pieces, Placement, Placing, Rules, SlotsUsed};
 use render::piece::PieceOffset;
 use render::sprite::{
-    PlanePosition, SpriteFigure, SpriteFrameInputs, SpriteLook, SpritePicture, SpritePiece,
-    SpritePriority, SpriteRequestOutcome, SpriteSize,
+    PlanePosition, SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteFrameInputs,
+    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePiece, SpritePriority,
+    SpriteRequestOutcome, SpriteSize, contribution,
 };
-use render::{OwnerSets, SpriteSet};
+use render::{ColourOwner, OwnerSets, SpriteSet};
 use serde::Deserialize;
 use vector_file::NonEmpty;
 
@@ -614,4 +615,140 @@ fn incomplete_countdown_cases_are_refused() {
             "{bad}"
         );
     }
+}
+
+fn shown_picture() -> CountdownPicture {
+    CountdownPicture::Shown {
+        place: PicturePlace::new(Pair { x: 128, y: 80 }).unwrap(),
+        time: TimeLeft::new(12, 34, 56).unwrap(),
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct MissingArt;
+
+struct ArtCounter {
+    reads: u8,
+}
+
+impl ArtCounter {
+    fn lookup(&mut self) -> Result<CountdownArt, MissingArt> {
+        self.reads = self.reads.strict_add(1);
+        Err(MissingArt)
+    }
+}
+
+#[test]
+fn requests_read_art_once_unless_kept() {
+    for (picture, expected_reads) in [
+        (CountdownPicture::Kept, 0),
+        (CountdownPicture::Absent, 1),
+        (shown_picture(), 1),
+    ] {
+        let mut counter = ArtCounter { reads: 0 };
+        let result = picture.sprite_requests(|| counter.lookup());
+        assert_eq!(counter.reads, expected_reads);
+        let expected = match picture {
+            CountdownPicture::Kept => Ok(None),
+            CountdownPicture::Absent | CountdownPicture::Shown { .. } => {
+                Err(CountdownRefusal::Art(MissingArt))
+            }
+        };
+        assert_eq!(result, expected);
+    }
+    let absent = CountdownPicture::Absent.sprite_requests(|| Content::OnePieceEach.resolve());
+    assert_eq!(absent.unwrap(), Some(Vec::new()));
+}
+
+#[test]
+fn requests_refuse_excess_total_before_placement() {
+    let art = Content::Counts {
+        time: usize::from(u16::MAX),
+        digits: EnumMap::from_fn(|_| 1),
+    }
+    .resolve()
+    .unwrap();
+    let result = shown_picture().sprite_requests(|| Ok::<_, MissingArt>(&art));
+    assert_eq!(result, Err(CountdownRefusal::TooManyPieces));
+}
+
+fn expected_request(x: i16, figure: SpriteFigure) -> SpriteDrawRequest {
+    SpriteDrawRequest {
+        colours: SpriteColours::Owner(ColourOwner::Common),
+        ..SpriteDrawRequest::unclipped(
+            SpriteLayer::Countdown,
+            figure,
+            Pair { x, y: 80 },
+            Placing::Capped,
+        )
+    }
+}
+
+struct ExpectedRow {
+    x: i16,
+    number: u16,
+}
+
+impl ExpectedRow {
+    fn request(self) -> SpriteDrawRequest {
+        let piece = plain_piece(SpritePicture::new(self.number).unwrap());
+        let figure = SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap();
+        expected_request(self.x, figure)
+    }
+}
+
+#[test]
+fn requests_keep_the_word_and_each_digit_in_layout_order() {
+    let art = Content::OnePieceEach.resolve().unwrap();
+    let requests = shown_picture()
+        .sprite_requests(|| Ok::<_, MissingArt>(&art))
+        .unwrap()
+        .unwrap();
+    let expected = [
+        ExpectedRow { x: 128, number: 10 },
+        ExpectedRow { x: 100, number: 1 },
+        ExpectedRow { x: 108, number: 2 },
+        ExpectedRow { x: 124, number: 3 },
+        ExpectedRow { x: 132, number: 4 },
+        ExpectedRow { x: 148, number: 5 },
+        ExpectedRow { x: 156, number: 6 },
+    ];
+    assert_eq!(requests, Vec::from(expected.map(ExpectedRow::request)));
+    compare_placement(&art, &requests);
+}
+
+fn compare_placement(art: &CountdownArt, requests: &[SpriteDrawRequest]) {
+    let sets = OwnerSets {
+        common: SpriteSet::of::<3>(),
+        ..REFERENCE_SETS
+    };
+    let inputs = SpriteFrameInputs {
+        rules: RULES,
+        sets: &sets,
+    };
+    let order = SpriteFrameOrder::only(SpriteLayer::Countdown);
+    for from in [SlotsUsed(3), SlotsUsed(RULES.slots.slots().strict_sub(2))] {
+        let expected = contribution(inputs, &order, from, requests).unwrap();
+        let actual = shown_picture().sprite_contribution(|| Ok::<_, MissingArt>(art), inputs, from);
+        assert_eq!(actual, Ok(CountdownContribution::Placed(expected)));
+    }
+}
+
+#[test]
+fn empty_figures_still_make_seven_requests_and_a_placed_contribution() {
+    let art = CountdownArt {
+        time: SpriteFigure::EMPTY,
+        digits: EnumMap::from_fn(no_digit_art),
+    };
+    let requests = shown_picture()
+        .sprite_requests(|| Ok::<_, MissingArt>(&art))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        requests,
+        Vec::from(
+            [128, 100, 108, 124, 132, 148, 156].map(|x| expected_request(x, SpriteFigure::EMPTY))
+        )
+    );
+    compare_placement(&art, &requests);
 }

@@ -823,8 +823,13 @@ impl Departure<OpeningMusicState> {
         journey: game::production::played::flight::Journey,
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
-        let restored = super::flight::restored::<_, Departure<flow::modes::SavedOpeningMusic>>(
-            &self,
+        let restored = self.restore_flight(cut)?;
+        restored.resumed_flight(journey, cut)
+    }
+
+    fn restore_flight(&self, cut: u64) -> Result<Self, Outcome> {
+        super::flight::restored::<_, Departure<flow::modes::SavedOpeningMusic>>(
+            self,
             cut,
             "intro departure checkpoint",
             |saved| {
@@ -840,7 +845,14 @@ impl Departure<OpeningMusicState> {
                     input: saved.input,
                 })
             },
-        )?;
+        )
+    }
+    fn resumed_flight(
+        self,
+        journey: game::production::played::flight::Journey,
+        cut: u64,
+    ) -> Result<super::flight::Continuation, Outcome> {
+        let restored = self;
         let resumed = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
             .filter(|&after| after == journey)
             .ok_or(Outcome::CheckpointFailure { cut })?;
@@ -849,6 +861,8 @@ impl Departure<OpeningMusicState> {
                 journey: resumed,
                 effects: super::flight::initial_effects(),
                 arrival: restored.arrival,
+                palette: render::Palette::BLACK,
+                sprites: None,
                 goal: game::production::flight_admission::RoomGoal::Seeded(restored.goal),
                 opening: restored.intro.opening,
             },

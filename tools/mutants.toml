@@ -3,9 +3,9 @@
 
 
 [runtime_callers]
-"crates/game/src/exact/encode/display.rs" = ["begin_ceres_flight"]
+"crates/game/src/exact/encode/display.rs" = ["begin_ceres_flight", "blackout_light"]
 "crates/game/src/exact/encode/plane.rs" = ["write"]
-"crates/game/src/exact/encode/light.rs" = ["write", "publish", "publish_arrival", "write_for_display", "encode_live_blackout"]
+"crates/game/src/exact/encode/light.rs" = ["write", "publish", "publish_arrival", "encode_live_blackout"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_after_hit"]
 "crates/game/src/production/played/frame.rs" = ["after", "advance"]
 "crates/game/src/production/played/station.rs" = ["finish_flyby"]
@@ -55,8 +55,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(self, turn)'''
-after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(self, turn).frame.0.wrapping_add(8)), ..hud_inputs(self, turn) }'''
+before = '''count: clock.count,'''
+after = '''count: hud::FrameCount(clock.count.0.wrapping_add(8)),'''
 case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
@@ -308,8 +308,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(self, turn)'''
-after = '''&hud_inputs(self, HudTurn { after: PostMoveHud { energy: self.health.energy.whole, ..turn.after }, ..turn })'''
+before = '''hud_frame(self, turn)'''
+after = '''hud_frame(self, HudTurn { after: PostMoveHud { energy: self.health.energy.whole, ..turn.after }, ..turn })'''
 case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
@@ -467,8 +467,8 @@ name = "played-hud-frame-count-late"
 rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "frame: clock.count,"
-after = "frame: hud::FrameCount(clock.count.0.wrapping_add(1)),"
+before = "count: clock.count,"
+after = "count: hud::FrameCount(clock.count.0.wrapping_add(1)),"
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
@@ -476,8 +476,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "&hud_inputs(self, turn)"
-after = "&hud_inputs(self, HudTurn { after: PostMoveHud { energy: turn.after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..turn.after }, ..turn })"
+before = "hud_frame(self, turn)"
+after = "hud_frame(self, HudTurn { after: PostMoveHud { energy: turn.after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..turn.after }, ..turn })"
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
@@ -503,7 +503,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, work.rules
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
                     start: player.early_map_position,
-                    presence: play::PlayerPresence::Ordinary(if self.is_elevator_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
+                    presence: play::PlayerPresence::Ordinary(if self.elevator_lock().is_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
                 },
             },
             &mut inputs,
@@ -1306,9 +1306,8 @@ responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.write_file(cut, live, stage)?;'''
 after = '''owner.write_file(cut, live, stage)?;
-    if let Some(slot) = owner.state.active
-        && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
-        *route = 0;
+    if let Some(slot) = owner.state.active {
+        owner.state.cartridge.slots[slot].payload.run.restart.destination = ::save_files::Destination::Intro;
     }'''
 case = "any-power-on/0-15196"
 
@@ -1327,7 +1326,7 @@ rule = "weapons-projectiles/CinematicMissilePictures"
 responsibility = "weapons"
 file = "crates/game/src/production/played/intro_missiles.rs"
 before = '''Ok([first, second])'''
-after = '''Ok([first, { let _ = second; SpriteDraw::default() }])'''
+after = '''Ok([first, { let _ = second; Vec::new() }])'''
 case = "weapons/intro-ordinary-missiles"
 
 [[fault]]
@@ -1921,9 +1920,9 @@ name = "played-ceres-arrival-save-waits-for-finished-cut"
 rule = "save-files/ArrivalSaves"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = '''        if let SaveWork::Inspected(report) = &work {'''
+before = '''        if let SaveWork::SelectionWritten | SaveWork::Started(_) = &work {'''
 after = '''        if work == SaveWork::PayloadWritten { return Ok(SaveWork::Nothing); }
-        if let SaveWork::Inspected(report) = &work {'''
+        if let SaveWork::SelectionWritten | SaveWork::Started(_) = &work {'''
 case = "any-power-on/0-8315"
 
 [[fault]]
@@ -2038,7 +2037,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = "        if !cut.publication.should_publish() {"
-after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.as_deref_mut().ok_or(Fault::State)?.commit_registers(); }
         if !cut.publication.should_publish() {'''
 case = "blackout/elevator-through-dispatch"
 
@@ -2446,7 +2445,7 @@ before = '''        if !cut.publication.should_publish() {
             return Ok(PublishedVideo::default());
         }'''
 after = '''        if !cut.publication.should_publish() {
-            let standing = self.video.publish_standing_strips(content.standing.as_ref())?;
+            let standing = self.video.as_deref_mut().ok_or(Fault::State)?.publish_standing_strips(content.standing.as_ref())?;
             return Ok(PublishedVideo { standing, regular: Vec::new() });
         }'''
 case = "appearance/elevator-standing-picture"
@@ -2456,13 +2455,11 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let standing = self
-            .video
-            .publish_standing_strips(content.standing.as_ref())?;'''
+before = '''        let standing = video.publish_standing_strips(content.standing.as_ref())?;'''
 after = '''        let standing = if matches!(cut.work, Work::SaveCompleted) {
             StandingStrips::default()
         } else {
-            self.video.publish_standing_strips(content.standing.as_ref())?
+            video.publish_standing_strips(content.standing.as_ref())?
         };'''
 case = "appearance/elevator-standing-suspended"
 
@@ -2471,13 +2468,11 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let standing = self
-            .video
-            .publish_standing_strips(content.standing.as_ref())?;'''
-after = '''        let standing = self.video.batch.standing_strips;
-        self.video.batch.standing_strips.lower_second = None;
-        self.video.publish_standing_strips(content.standing.as_ref())?;
-        self.video.batch.standing_strips = standing;'''
+before = '''        let standing = video.publish_standing_strips(content.standing.as_ref())?;'''
+after = '''        let standing = video.batch.standing_strips;
+        video.batch.standing_strips.lower_second = None;
+        video.publish_standing_strips(content.standing.as_ref())?;
+        video.batch.standing_strips = standing;'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]
@@ -2486,7 +2481,7 @@ responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = '''        let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 after = '''        if !cut.publication.should_publish() {
-            self.video.batch.vram.clear();
+            self.video.as_deref_mut().ok_or(Fault::State)?.batch.vram.clear();
         }
         let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 case = "any-power-on/0-15196"
@@ -2496,12 +2491,12 @@ case = "any-power-on/0-15196"
 name = "hud-locked-shaft-drains-without-publishing"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let regular = self.video.process_vram_writes();'''
+before = '''        let regular = video.process_vram_writes();'''
 after = '''        let regular = if matches!(cut.work, Work::SaveCompleted) {
-            self.video.batch.vram.clear();
+            video.batch.vram.clear();
             Vec::new()
         } else {
-            self.video.process_vram_writes()
+            video.process_vram_writes()
         };'''
 case = "any-power-on/0-15196"
 
@@ -2689,7 +2684,8 @@ name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
 file = "crates/game/src/production/systems/shaft_picture.rs"
-before = "dust::append(batch, dust, content.jump_dust_art.as_ref())?;"
+before = """self.requests
+                    .extend(dust::request(dust, content.jump_dust_art.as_ref())?);"""
 after = "let _ = dust;"
 case = "chain-any-0010-DF8D/0-518"
 
@@ -2711,9 +2707,15 @@ case = "chain-any-0010-DF8D/0-518"
 [[fault]]
 name = "played-flight-piece-row-moves"
 responsibility = "played"
-file = "crates/game/src/exact/encode/sprites.rs"
-before = "            let entry = low_entry(x, row, look);"
-after = "            let entry = low_entry(x, row.wrapping_add(1), look);"
+file = "crates/game/src/production/flight_admission.rs"
+before = "        table::apply(&mut picture, frame, None)?;"
+after = '''        let mut shifted = frame.clone();
+        for write in &mut shifted.writes {
+            if let render::sprite::SpriteDecodedPlace::Point(point) = &mut write.decoded {
+                point.y = point.y.wrapping_add(1);
+            }
+        }
+        table::apply(&mut picture, &shifted, None)?;'''
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -2732,9 +2734,17 @@ case = "any-fly-to-ceres/0-802"
 name = "sprite-budget-finish-hides-nothing"
 rule = "sprite-budget/LeftoverSlotsShowNothing"
 responsibility = "shaft-picture"
-file = "crates/game/src/production/sprite_budget.rs"
-before = "        self.hide_unused_sprites(cleanup);"
-after = "        let _ = cleanup;"
+file = "crates/game/src/production/played/room_video.rs"
+before = '''        self.video.batch.finalise_oam().map_err(Fault::Sprites)?;
+        self.video.upload_oam();'''
+after = '''        let cursor = self.video.batch.sprites;
+        let start = usize::from(cursor.used.count());
+        let end = usize::from(cursor.rules.slots.slots());
+        self.video.batch.finalise_oam().map_err(Fault::Sprites)?;
+        for slot in start..end {
+            self.video.batch.oam.low[slot].y = self.video.memory.oam.low[slot].y;
+        }
+        self.video.upload_oam();'''
 case = "enemy-interactions/shaft-actor-picture"
 
 [[fault]]
@@ -2877,10 +2887,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { hold, .. }) = art.english.cells.0.first_mut() {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { hold, .. }) = cells.0.first_mut() {
             *hold = types::program::Frames::of::<2>();
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2890,10 +2902,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = art.english.cells.0.first_mut() {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = cells.0.first_mut() {
             *stroke = actors::warning::text::WarningStroke::Offered;
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2903,10 +2917,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { glyph, .. }, .. }) = art.english.cells.0.get_mut(22) {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { glyph, .. }, .. }) = cells.0.get_mut(22) {
             glyph.cell.x = glyph.cell.x.saturating_add(1);
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2916,11 +2932,11 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
+after = '''        let mut cells = art.english.cells().clone();
         use actors::warning::text::WarningEnglishCell::{Blank, Letter};
         use types::program::Step::Show;
-        if let Some(Show { shows: Letter { glyph, .. }, .. }) = art.english.cells.0.first().cloned() {
-            for cell in &mut art.english.cells.0 {
+        if let Some(Show { shows: Letter { glyph, .. }, .. }) = cells.0.first().cloned() {
+            for cell in &mut cells.0 {
                 if let Show { shows: shows @ Blank(_), .. } = cell
                     && let Blank(position) = *shows
                 {
@@ -2929,6 +2945,8 @@ after = '''        let mut art = art;
                 }
             }
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2944,10 +2962,21 @@ case = "ridley/alternate-warning"
 [[fault]]
 name = "ceres-samus-restarts-sprite-table"
 responsibility = "ceres"
-file = "crates/game/src/exact/encode/sprites.rs"
-before = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {'''
-after = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
-        self.restart_sprites();'''
+file = "crates/game/src/production/played/ridley_picture.rs"
+before = '''        Ok(Spans {
+            samus: samus.map(|_| span(&frame, visible)),'''
+after = '''        let mut drawn = samus.map(|_| span(&frame, visible.clone()));
+        if let Some(range) = &mut drawn {
+            let restarted = render::sprite::frame(batch.sprites.rules, sets, &order, &requests[start..])
+                .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
+                .map_err(Fault::Sprites)?;
+            crate::exact::sprites::table::apply(table, &restarted, None).map_err(Fault::Sprites)?;
+            batch.reserve_sprites(restarted.next);
+            batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
+            range.end = span(&restarted, 0..visible.len()).end;
+        }
+        Ok(Spans {
+            samus: drawn,'''
 case = "ridley/ordinary-picture"
 
 [[fault]]
@@ -2971,9 +3000,9 @@ case = "blackout/elevator-through-dispatch"
 name = "published-room-back-scroll-shifts"
 rule = "world-background-picture/ShaftBackgroundTravels"
 responsibility = "camera"
-file = "crates/game/src/production/played/room_video.rs"
-before = "            self.video.publish_back_scroll(publishable);"
-after = "            self.video.publish_back_scroll(publishable);\n            self.video.committed.scroll[1].x ^= 1;"
+file = "crates/game/src/exact/encode/display.rs"
+before = "        video.publish_back_scroll(*published);"
+after = "        video.publish_back_scroll(*published);\n        video.committed.scroll[1].x ^= 1;"
 case = "world-background-picture/shaft-slide-scroll"
 
 [[fault]]
@@ -2990,13 +3019,8 @@ name = "zebes-sprites-not-appended"
 rule = "screens-zebes/PlanetAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
-before = """    batch
-        .append_sprite_request(sets, &request)
-        .map_err(Fault::Sprites)
-}"""
-after = """    let _ = (batch, sets, request);
-    Ok(())
-}"""
+before = ".compose_frame(&sets, &order, &requests)"
+after = ".compose_frame(&sets, &order, { let _ = &requests; &[] })"
 case = "chain-any-0011-DF45/1004-2123"
 
 [[fault]]

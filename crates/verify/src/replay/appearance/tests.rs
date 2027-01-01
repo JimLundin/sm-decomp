@@ -124,8 +124,8 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     std::fs::write(&base, data::cache::encode(&assets).unwrap().as_slice()).unwrap();
     let pack = standing_pack();
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
-    let plain = Production::load(&base, None).unwrap();
-    let mounted = Production::load(&base, Some(&look)).unwrap();
+    let plain = crate::replay::tests::installed_production(&base, None).unwrap();
+    let mounted = crate::replay::tests::installed_production(&base, Some(&look)).unwrap();
     let plain_content = plain.station().unwrap().content();
     let mounted_content = mounted.station().unwrap().content();
     assert_unmodified(plain_content, &assets);
@@ -199,7 +199,7 @@ fn reject_control_step(base: &std::path::Path, look: &std::path::Path, pack: &Pa
     let control = with_replacements(pack, [installed_control.clone()]);
     std::fs::write(look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
     assert_eq!(
-        Production::load(base, Some(look)).err(),
+        crate::replay::tests::installed_production(base, Some(look)).err(),
         Some(game::content::LoadFault::Look(Fault::ControlStep(
             installed_control.target
         )))
@@ -218,7 +218,7 @@ fn reject_changed_holds(base: &std::path::Path, look: &std::path::Path, pack: &P
         );
         std::fs::write(look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
         assert_eq!(
-            Production::load(base, Some(look)).err(),
+            crate::replay::tests::installed_production(base, Some(look)).err(),
             Some(game::content::LoadFault::Look(Fault::ChangedHold(
                 change.target.clone()
             )))

@@ -36,10 +36,11 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
+pub use super::hud::UnproducedInput;
 pub use crate::exact::encode::display::RoomDisplay;
 use crate::exact::encode::display::ShaftScroll;
 pub use crate::exact::encode::room::shaft::ShaftBackground;
-pub use hud::{HudFrame, UnproducedInput};
+pub use hud::HudFrame;
 
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
@@ -273,14 +274,6 @@ struct PreparedCandidate {
     uploads: Option<crate::state::video::SamusTileUploads>,
 }
 
-impl crate::state::video::NmiBatch {
-    fn sprite_slots_from(&self, previous: render::budget::SlotsUsed) -> std::ops::Range<usize> {
-        let render::budget::SlotsUsed(start) = previous;
-        let render::budget::SlotsUsed(end) = self.sprites.used;
-        usize::from(start)..usize::from(end)
-    }
-}
-
 #[derive(Default)]
 struct BodyPictures {
     ordinary: Option<Vec<player::appearance::BodyDraw>>,
@@ -318,7 +311,7 @@ struct PreparedPlay {
 
 struct ChosenDoors {
     doors: frame::OrdinaryDoors,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
 }
 
 struct RoomHearing<'a> {
@@ -328,7 +321,7 @@ struct RoomHearing<'a> {
 
 struct StagedRoom<'a> {
     hearing: RoomHearing<'a>,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     uploads: Option<crate::state::video::SamusTileUploads>,
     random: shared_random::RandomSequence,
 }
@@ -562,7 +555,7 @@ impl State {
         contacts: Option<&mut contacts::Work<'_>>,
     ) -> Result<PreparedPlay, Fault> {
         let mut state = self.hud.clone();
-        let mut controls = Some(contacts::ControlsTurn::Late(&mut state));
+        let mut controls = Some(super::hud::ControlsTurn::Late(&mut state));
         let candidates = self.run_room_turn(
             work,
             sound,
@@ -699,7 +692,7 @@ impl State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
         room: RoomTurnDrawn,
-        clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+        clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     ) -> Result<SettledRoom, Fault> {
         let RoomTurnDrawn {
             mut selected,
@@ -820,10 +813,6 @@ impl State {
             return actors::shaft::picture::ElevatorAtStart::Unlocked;
         };
         shaft.locked
-    }
-
-    const fn is_elevator_locked(&self) -> bool {
-        self.elevator_lock().is_locked()
     }
 
     const fn room_player_admission(&self) -> play::RoomPlayerAdmission {
@@ -1257,7 +1246,7 @@ struct ShownPassage {
     ready: Option<passage::PassageArrival>,
     turn: PassageTurn,
     effects: RoomEffects,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     out_of_play: ::hud::PassageInputs,
 }
 
@@ -1269,7 +1258,7 @@ struct PlacedPassage {
 struct PassageEnd {
     exports: Exports,
     owners: station::OwnerInputs,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     out_of_play: ::hud::PassageInputs,
 }
 

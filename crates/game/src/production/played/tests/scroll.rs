@@ -246,12 +246,7 @@ fn advance(game: &mut Production, blocks: Run) -> Outputs {
 }
 
 fn current(game: &Production) -> &State {
-    game.composed()
-        .unwrap()
-        .mode
-        .as_ref()
-        .and_then(crate::ModeState::played)
-        .expect("room play")
+    game.played().expect("room play")
 }
 
 fn check(game: &Production, third: ScreenKind, corner: Position, reservations: usize) {
@@ -286,7 +281,7 @@ fn smaller(game: Production, kind: ScreenKind, top: u16) {
 }
 
 fn touched_corner(game: &Production) -> Pair<i32> {
-    use crate::intent::on_screen;
+    use crate::exact::sprites::requests::on_screen;
     let front = game.video().unwrap().batch.registers.scroll[0];
     Pair {
         x: on_screen(112, front.x),
@@ -678,20 +673,19 @@ fn smaller_grid(content: super::Content, id: rooms::loader::RoomId) -> super::Co
             ..plan
         },
     );
-    let mut prepared = super::Content {
+    let tilesets = super::fixture_tilesets(data::assets::tilesets::Tileset {
+        sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
+            Tile(std::array::repeat(std::array::repeat(1))),
+            192,
+        ))),
+        ..crate::content::fixtures::tileset()
+    });
+    super::Content {
         loader: plans.prepare(),
+        rooms: data::assets::Rooms {
+            tilesets,
+            ..content.rooms
+        },
         ..content
-    };
-    prepared
-        .rooms
-        .tilesets
-        .sets
-        .push(data::assets::tilesets::Tileset {
-            sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
-                Tile(std::array::repeat(std::array::repeat(1))),
-                192,
-            ))),
-            ..data::assets::tilesets::Tileset::default()
-        });
-    prepared
+    }
 }

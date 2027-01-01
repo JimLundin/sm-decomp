@@ -308,7 +308,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
-    let battery = ::save_files::BatteryImage::new(native.sram.clone()).unwrap();
+    let battery = game::exact::save_files::BatteryImage::new(native.sram.clone()).unwrap();
     let arrival = ArrivalFixture {
         room_seed: borrowed.room,
         native,
@@ -355,10 +355,10 @@ fn check_reloaded_control(
 
 fn saved_control(
     format: &game::exact::save_files::Format,
-    battery: &::save_files::BatteryImage,
+    battery: &game::exact::save_files::BatteryImage,
     slot: types::file_select::Slot,
     invented: ::save_files::RunSnapshot,
-) -> ::save_files::BatteryImage {
+) -> game::exact::save_files::BatteryImage {
     let mut writer = front_end::Cartridge::power_on(format, battery);
     writer.state.activate(slot);
     writer.state.hold_run(invented);
@@ -369,7 +369,7 @@ fn saved_control(
             scenes::cut::CutEnd::Finished,
         )
         .unwrap();
-    writer.image(format)
+    writer.image(format).unwrap()
 }
 
 fn invented_control(original: ::save_files::RunSnapshot) -> ::save_files::RunSnapshot {
@@ -472,7 +472,7 @@ impl ArrivalFixture {
     fn exercise(
         &self,
         standard_bg3: &[u16],
-        battery: &::save_files::BatteryImage,
+        battery: &game::exact::save_files::BatteryImage,
         language: LanguageChoice,
     ) -> Result<SelectedRun, Outcome> {
         let mut production = boot(&self.played, &self.opening_scenes, battery);
@@ -515,7 +515,7 @@ struct SelectedRun {
 struct Selected {
     run: SelectedRun,
     expected: ::save_files::RunSnapshot,
-    battery: ::save_files::BatteryImage,
+    battery: game::exact::save_files::BatteryImage,
     inherited_video: Box<Video>,
     language: LanguageChoice,
 }
@@ -523,7 +523,7 @@ struct Selected {
 fn boot(
     content: &played::Content,
     opening_scenes: &scenes::intro::IntroContent,
-    battery: &::save_files::BatteryImage,
+    battery: &game::exact::save_files::BatteryImage,
 ) -> Production {
     let mut video = Video::default();
     tests::write_words(&mut video.memory.vram, 0x7fff, &[0xbeef]);
@@ -564,7 +564,7 @@ fn boot(
 fn selected(
     production: &Production,
     content: &played::Content,
-    battery: &::save_files::BatteryImage,
+    battery: &game::exact::save_files::BatteryImage,
     language: LanguageChoice,
 ) -> Result<Selected, Outcome> {
     let ReportedArrival {
@@ -574,7 +574,9 @@ fn selected(
     let slot = cartridge(production).state.active.unwrap();
     let decoded = decoded_slot(content, battery, slot)?;
     assert!(start.run == decoded, "saved payload at the Options report");
-    let battery_image = cartridge(production).image(&content.cartridge_format);
+    let battery_image = cartridge(production)
+        .image(&content.cartridge_format)
+        .unwrap();
     check_options_report(production, &start, &decoded, language);
     let original = *decoded;
     let expected = with_settings(&original, start.settings);
@@ -646,11 +648,11 @@ fn check_options_report(
 
 fn decoded_slot(
     content: &played::Content,
-    battery: &::save_files::BatteryImage,
+    battery: &game::exact::save_files::BatteryImage,
     slot: types::file_select::Slot,
 ) -> Result<Box<::save_files::RunSnapshot>, Outcome> {
     let reading = ::save_files::SaveFiles::new(
-        content.cartridge_format.clone(),
+        content.cartridge_format.rules(),
         front_end::Cartridge::power_on(&content.cartridge_format, battery).state,
     )
     .read_slot(slot)
@@ -682,7 +684,7 @@ fn with_settings(
 fn assert_duplicate_battery(
     production: &Production,
     content: &played::Content,
-    battery_image: &::save_files::BatteryImage,
+    battery_image: &game::exact::save_files::BatteryImage,
 ) {
     let mut duplicate = cartridge(production).clone();
     duplicate
@@ -693,7 +695,7 @@ fn assert_duplicate_battery(
         )
         .unwrap();
     assert!(
-        &duplicate.image(&content.cartridge_format) == battery_image,
+        &duplicate.image(&content.cartridge_format).unwrap() == battery_image,
         "the duplicate fixture has the same battery image"
     );
     tests::diagnostic("SAVED ARRIVAL duplicate control has identical battery image");
@@ -893,7 +895,10 @@ fn assert_idle_cartridge(
         "saved pending cartridge work at {cut}"
     );
     assert!(
-        cartridge(production).image(&content.cartridge_format) == saved.battery,
+        cartridge(production)
+            .image(&content.cartridge_format)
+            .unwrap()
+            == saved.battery,
         "saved battery at {cut}"
     );
 }

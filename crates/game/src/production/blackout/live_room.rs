@@ -187,19 +187,17 @@ impl LiveRoom {
 
     pub fn into_blackout(
         self,
-        RoomDeparture {
-            room,
-            room_video,
-            progress,
-        }: RoomDeparture<'_>,
+        departure: RoomDeparture<'_>,
         cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<Transferred, TransferFault> {
         if self.is_awaiting_blank() && self.standing.is_some() {
-            let location = SaveLocation {
-                area: room.passage.room.area,
-                station: room.passage.station,
-            };
+            let RoomDeparture {
+                room,
+                room_video,
+                progress,
+            } = departure;
+            let location = shaft_location(room);
             let capture = cartridge
                 .capture_shaft_save(room, progress, location)
                 .map_err(TransferFault::Cartridge)?;
@@ -212,6 +210,9 @@ impl LiveRoom {
                     location: capture.location,
                     health: room.health,
                 },
+                colours: departing_colours(room, room_video)?,
+                cursor: room_video.video.batch.sprites,
+                sprites: departing_sprites(room_video)?,
                 platform: room_video.pending_platform(),
                 hud: Some(hud),
             };
@@ -223,6 +224,33 @@ impl LiveRoom {
             Err(TransferFault::Phase)
         }
     }
+}
+
+const fn shaft_location(room: &played::State) -> SaveLocation {
+    SaveLocation {
+        area: room.passage.room.area,
+        station: room.passage.station,
+    }
+}
+
+fn departing_sprites(video: &mut RoomVideo) -> Result<super::Tables, TransferFault> {
+    video
+        .sprite_tables
+        .take()
+        .ok_or(TransferFault::MissingSprites)
+}
+
+fn departing_colours(
+    room: &played::State,
+    video: &RoomVideo,
+) -> Result<crate::exact::encode::staged::Staged<render::Palette, render::Palette>, TransferFault> {
+    Ok(crate::exact::encode::staged::Staged {
+        prepared: room.palette.current.clone(),
+        published: video
+            .published_palette
+            .clone()
+            .ok_or(TransferFault::MissingPalette)?,
+    })
 }
 
 impl LiveRoom {
@@ -240,14 +268,16 @@ impl LiveRoom {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransferFault {
+    MissingPalette,
+    MissingSprites,
     Phase,
     Cartridge(front_end::Fault),
 }
 
-fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
+fn sprites(entries: &[played::clock_picture::ClockPiece]) -> Vec<TimerSprite> {
     entries
         .iter()
-        .map(|&[_, _, tile, attributes, _]| TimerSprite(u16::from_le_bytes([tile, attributes])))
+        .map(|piece| TimerSprite(crate::exact::sprites::attributes(piece.look).word()))
         .collect()
 }
 
@@ -325,7 +355,7 @@ impl RoomPublication {
         crate::exact::encode::light::encode_live_blackout(
             &mut room_video.video,
             crate::exact::encode::light::StagedLight {
-                batched: self.scene.light,
+                prepared: self.scene.light,
                 published: self.scene.published.light,
             },
             self.cut.display,

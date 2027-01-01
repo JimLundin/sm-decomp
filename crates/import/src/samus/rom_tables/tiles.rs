@@ -4,9 +4,9 @@ use super::frame_end;
 use super::records::Poses;
 use super::records::animation::{AnimationDelays, DelayList};
 use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, definition_at_pointer};
+use crate::dma::{Graphics, GraphicsBank};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
-use data::dma::{Graphics, GraphicsBank, GraphicsRef};
 use data::pose::PoseId;
 
 const BANK_BYTES: usize = 0x8000;
@@ -71,7 +71,7 @@ const fn decode_definition(bytes: [u8; DEFINITION_BYTES]) -> TileDefinition {
         second_high,
     ] = bytes;
     TileDefinition {
-        source: GraphicsRef {
+        source: RomAddress {
             bank,
             offset: u16::from_le_bytes([low, high]),
         },

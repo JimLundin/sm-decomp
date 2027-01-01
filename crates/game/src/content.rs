@@ -8,6 +8,8 @@ use types::{Area, Pair, options::Language};
 
 pub mod authored;
 pub mod encounter;
+#[cfg(test)]
+pub(crate) mod fixtures;
 pub mod loader;
 mod power_on;
 pub(crate) use power_on::{NewGameContent, PowerOnContent};

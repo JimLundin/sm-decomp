@@ -57,7 +57,6 @@ use super::movement;
 use super::result::{Outcome, at};
 use super::{Sources, camera, data_failure, health_tail, ordinary, read_lock};
 use crate::source;
-use game::VideoState;
 use game::production::blackout::Blank;
 use game::production::{Production, played};
 use oracle_record::FrameRecord;
@@ -851,19 +850,14 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
-    let (Some(state), Some(VideoState::Room(video)), Some(clock), Some(progress)) = (
-        production.played(),
-        production.video_state(),
-        production.frame_clock(),
-        production.progress(),
-    ) else {
-        return Err(data_failure(None, "expected an admitted room"));
-    };
+    let snapshot = production
+        .room_snapshot()
+        .ok_or_else(|| data_failure(None, "expected an admitted room"))?;
     Ok(Room {
-        state,
-        clock,
-        video,
-        progress,
+        state: &snapshot.room,
+        clock: snapshot.clock,
+        video: &snapshot.video,
+        progress: &snapshot.progress,
     })
 }
 
@@ -1189,7 +1183,22 @@ fn seeded_video(
         room_video.restore_video(admitted);
     }
     seed::room_picture(seed, &mut room_video, room, station.stage)?;
+    let tables = seed_tables(&room_video.video)?;
+    let _ = room_video.sprite_tables.insert(tables);
     Ok(Box::new(room_video))
+}
+
+fn seed_tables(
+    video: &game::state::video::Video,
+) -> Result<game::production::blackout::Tables, Outcome> {
+    use game::exact::sprites::table::admit;
+    let rules = video.batch.sprites.rules;
+    let read =
+        |oam| admit(rules, oam).map_err(|why| seed_contents_failure(played::Fault::Sprites(why)));
+    Ok(game::production::blackout::Tables {
+        prepared: read(&video.batch.oam)?,
+        published: read(&video.memory.oam)?,
+    })
 }
 
 struct SeededParts {

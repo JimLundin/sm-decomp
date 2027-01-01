@@ -28,15 +28,15 @@ struct SpriteColours {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Picture {
     colours: Option<SpriteColours>,
-    encounter: crate::intent::SpriteDraw,
+    encounter: Vec<render::sprite::SpriteDrawRequest>,
     discovery: Option<crate::production::played::discovery::Publication>,
-    weapons: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
+    weapons: [Vec<render::sprite::SpriteDrawRequest>; projectiles::INTRO_PRESENTATIONS],
 }
 
 #[derive(Default)]
 struct FightDraws {
-    encounter: crate::intent::SpriteDraw,
-    weapons: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
+    encounter: Vec<render::sprite::SpriteDrawRequest>,
+    weapons: [Vec<render::sprite::SpriteDrawRequest>; projectiles::INTRO_PRESENTATIONS],
 }
 
 impl PlayingIntro {

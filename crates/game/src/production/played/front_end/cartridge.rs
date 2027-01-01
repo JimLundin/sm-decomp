@@ -2,9 +2,9 @@ use super::{
     Answers, Content, Fault, FileSelect, FileStart, FrameInput, FrameReport, FrameStep,
     OpeningRules, Screen, Screens, Session, State, frame,
 };
-use crate::exact::save_files::{Format, Unencodable};
-use crate::production::save_files::{Input, Receipt, advance, image, power_on};
-use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
+use crate::exact::save_files::{BatteryImage, Format, Original, Unencodable};
+use crate::production::save_files::{Input, Receipt, advance};
+use ::save_files::{MenuInspection, PendingAction, RunSnapshot, SaveFilesState};
 use flow::modes::IntroCutTiming;
 use flow::modes::OpeningMusicState;
 use save_files::{
@@ -26,8 +26,7 @@ pub struct CartridgeWork {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Cartridge {
     pub state: SaveFilesState,
-    files: Set<Slot>,
-    cursor: Option<Slot>,
+    pub(crate) original: Option<Original>,
 }
 
 impl Cartridge {
@@ -37,22 +36,24 @@ impl Cartridge {
 
     #[must_use]
     pub fn power_on(format: &Format, battery: &BatteryImage) -> Self {
-        Self::from_saved_state(power_on(format, battery))
+        let admitted = format.admit(battery);
+        Self {
+            state: admitted.state,
+            original: Some(admitted.original),
+        }
     }
 
     #[must_use]
-    pub fn from_saved_state(state: SaveFilesState) -> Self {
+    pub const fn from_saved_state(state: SaveFilesState) -> Self {
         Self {
             state,
-            files: Set::default(),
-            cursor: None,
+            original: None,
         }
     }
 
     pub fn boot(&mut self, format: &Format) -> Result<BootReport, Fault> {
-        let Receipt::Boot(report) = advance(&mut self.state, format, Input::Boot)
-            .map(|output| output.receipt)
-            .map_err(Fault::Cartridge)?
+        let Receipt::Boot(report) =
+            advance(self, format.rules(), Input::Boot).map_err(Fault::Cartridge)?
         else {
             return Err(Fault::CartridgeReceipt);
         };
@@ -60,8 +61,8 @@ impl Cartridge {
     }
 
     #[must_use]
-    pub fn image(&self, format: &Format) -> BatteryImage {
-        image(format, &self.state)
+    pub fn image(&self, format: &Format) -> Option<BatteryImage> {
+        self.original.as_ref()?.image(format, &self.state.cartridge)
     }
 
     #[must_use]
@@ -71,7 +72,7 @@ impl Cartridge {
 
     pub(in crate::production) fn new_file(&self) -> Option<&RunSnapshot> {
         let &save_files::SaveFilesState {
-            menu: save_files::MenuInspection::Inspected,
+            menu: MenuInspection::Inspected { valid, .. },
             active: Some(slot),
             pending: PendingAction::Idle,
             ..
@@ -80,7 +81,7 @@ impl Cartridge {
             return None;
         };
         self.started().filter(|run| {
-            !self.files.contains(slot) && run.restart.destination == save_files::Destination::Intro
+            !valid.contains(slot) && run.restart.destination == save_files::Destination::Intro
         })
     }
 
@@ -145,15 +146,14 @@ impl Cartridge {
         frame: FrameOfWork,
         cut: CutEnd,
     ) -> Result<SaveWork, Fault> {
-        let mut owner = SaveFiles::new(format.clone(), self.state.clone());
+        let mut owner = SaveFiles::new(format.rules(), self.state.clone());
         let end = match cut {
             CutEnd::Unfinished => SaveFrameEnd::FirstMilestone,
             CutEnd::Finished => SaveFrameEnd::Finished,
         };
         let work = owner.end_frame(frame, end).map_err(cartridge_fault)?;
-        if let SaveWork::Inspected(report) = &work {
-            self.files = report.valid_files();
-            self.cursor = Some(report.cursor);
+        if let SaveWork::SelectionWritten | SaveWork::Started(_) = &work {
+            Original::selected(&mut self.original);
         }
         self.state = owner.state;
         Ok(work)
@@ -278,10 +278,7 @@ impl CartridgeFrame<'_> {
 
 fn answers(save: &Cartridge, pending_buttons: Set<ControllerButton>) -> Answers {
     Answers {
-        save: scenes::file_select::SaveMemory {
-            files: save.files,
-            last_chosen: save.cursor,
-        },
+        save: super::schedule::menu_memory(save.state.menu),
         pending_buttons,
         file: save.file_start(),
     }

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use game::intent::on_screen;
+use game::exact::sprites::requests::on_screen;
 use game::production::played::shaft::burst_picture;
 use game::state::video::NmiBatch;
 use import::rom::Rom;
@@ -37,7 +37,7 @@ fn first_smoke(rom_path: &std::path::Path, origin: Pair<i32>) -> NmiBatch {
     let mut batch = NmiBatch::default();
     let picture = burst_picture(&art.smoke.first().expect("a smoke picture").sprites, origin);
     batch
-        .draw_sprites(render::budget::Placing::Wrapping, &picture)
+        .append_sprite_request(&data::assets::actors::BASE_COLOURS, &picture.unwrap())
         .unwrap();
     batch
 }

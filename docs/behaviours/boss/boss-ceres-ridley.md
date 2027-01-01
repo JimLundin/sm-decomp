@@ -3972,7 +3972,8 @@ order here is in the vectors' `after` tables.
 - [src/warning/text.rs](../../../crates/clean/actors/src/warning/text.rs)
   - `WarningHeading` (`PositionedGlyph`, `WarningSubtitle`)
   - `WarningTyping` (`PositionedGlyph`, `WarningEnglishCell`, `WarningEnglishProgram`,
-    `WarningEnglishProgram::is_admissible`, `WarningStroke`, `WarningTerminalRest`)
+    `WarningEnglishProgram::new`, `WarningEnglishProgram::cells`,
+    `WarningEnglishProgram::terminal_rest`, `WarningStroke`, `WarningTerminalRest`)
 - [clean/actors/src/bosses/ridley/fight.rs](../../../crates/clean/actors/src/bosses/ridley/fight.rs)
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)

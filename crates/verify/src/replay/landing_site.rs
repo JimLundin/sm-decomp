@@ -28,7 +28,7 @@ pub(crate) fn placement(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
     let samus = [word(record, 0x0af6)?, word(record, 0x0afa)?];
     let bad = || data_failure(Some(record.index), "departure room placement");
     let room_id =
-        import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
+        import::world::id(import::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
     Ok(RecordedRoom {
         placement: Placement {
             room: room_id,

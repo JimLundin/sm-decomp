@@ -1,20 +1,5 @@
-use crate::address::RomAddress;
+use crate::rom::RomAddress;
 use serde::{Deserialize, Serialize};
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct GraphicsRef {
-    pub bank: u8,
-    pub offset: u16,
-}
-
-impl From<RomAddress> for GraphicsRef {
-    fn from(address: RomAddress) -> Self {
-        Self {
-            bank: address.bank,
-            offset: address.offset,
-        }
-    }
-}
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct GraphicsBank {
@@ -36,7 +21,7 @@ impl Graphics {
     }
 
     #[must_use]
-    pub fn bytes(&self, from: GraphicsRef, count: usize) -> Option<&[u8]> {
+    pub fn bytes(&self, from: RomAddress, count: usize) -> Option<&[u8]> {
         let GraphicsBank { bytes, .. } = self.banks.iter().find(|bank| bank.bank == from.bank)?;
         let start = usize::from(from.offset.checked_sub(ROM_HALF)?);
         bytes.get(start..start.checked_add(count)?)
@@ -45,6 +30,6 @@ impl Graphics {
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct RomWords {
-    pub from: GraphicsRef,
+    pub from: RomAddress,
     pub words: u16,
 }

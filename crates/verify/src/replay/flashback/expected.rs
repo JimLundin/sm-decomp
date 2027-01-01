@@ -5,13 +5,12 @@ use core::num::Wrapping;
 use game::production::sprite_budget::Refusal;
 use game::{
     exact::sprites::HIDDEN_Y,
-    intent::SpriteDraw,
     production::played::flashback::{Effects, FightCue, RingKnockback, ShotId},
     state::video::NmiBatch,
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use render::budget::Placing;
+
 use scenes::flashback::{
     Brain, BrainPhase, BurstPlace, DrawRank, EncounterState, FlashBeats, FlashContents,
     FlashbackBurst, PairSchedule, PendingStart, PriorHits, Ring, RingPair, RingPath,
@@ -853,10 +852,10 @@ pub(crate) fn background(y: Option<i16>) -> Result<Observation, Outcome> {
     Observation::encoded("flashback.bg1-y", &y)
 }
 
-pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
+pub(crate) fn draw(draw: &[render::sprite::SpriteDrawRequest]) -> Result<Vec<u8>, Refusal> {
     let mut batch = NmiBatch::default();
-    batch.draw_sprites(Placing::Wrapping, draw)?;
-    batch.finalise_oam()?;
+    let order = render::sprite::SpriteFrameOrder::only(render::sprite::SpriteLayer::SceneObjects);
+    let _ = batch.compose_frame(&data::assets::actors::BASE_COLOURS, &order, draw)?;
     let entries = batch
         .oam
         .low

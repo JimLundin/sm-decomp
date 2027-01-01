@@ -1,46 +1,23 @@
-use super::{Envelope, Fault, IMPORTER_REVISION, Key, MAGIC, decode};
+use super::{Envelope, Fault, MAGIC, decode, file_name};
 
-fn envelope(magic: [u8; 8], key: Key) -> Envelope {
-    Envelope {
-        magic,
-        key,
-        payload: Vec::from([7, 3]).into(),
-    }
-}
-
-fn refused(candidate: &Envelope) -> Option<Fault> {
-    decode(&canonical::try_to_bytes(candidate).unwrap()).err()
+#[test]
+fn a_new_payload_prefix_selects_a_new_cache() {
+    let mut digest = [0; 32];
+    let old = file_name(digest);
+    digest[0] = 1;
+    assert_ne!(file_name(digest), old);
+    assert_eq!(file_name(digest), "0100000000000000.sm-content");
 }
 
 #[test]
-fn invalid_headers_and_corrupt_payloads_have_distinct_errors() {
-    assert_eq!(
-        refused(&envelope([0; 8], Key::current())),
-        Some(Fault::Format)
-    );
-    let foreign_rom = Key {
-        rom: [0; 32],
-        ..Key::current()
+fn magic_then_digest_are_checked_before_decoding_content() {
+    let refused = |magic| {
+        let candidate = Envelope {
+            magic,
+            payload: Vec::from([7, 3]).into(),
+        };
+        decode(&canonical::try_to_bytes(&candidate).unwrap()).err()
     };
-    assert_eq!(refused(&envelope(MAGIC, foreign_rom)), Some(Fault::Rom));
-    let foreign_schema = Key {
-        schema: [0; 32],
-        ..Key::current()
-    };
-    assert_eq!(
-        refused(&envelope(MAGIC, foreign_schema)),
-        Some(Fault::Schema)
-    );
-    let foreign_importer = Key {
-        importer: IMPORTER_REVISION ^ 1,
-        ..Key::current()
-    };
-    assert_eq!(
-        refused(&envelope(MAGIC, foreign_importer)),
-        Some(Fault::Importer)
-    );
-    assert_eq!(
-        refused(&envelope(MAGIC, Key::current())),
-        Some(Fault::Fingerprint)
-    );
+    assert_eq!(refused([0; 8]), Some(Fault::Format));
+    assert_eq!(refused(MAGIC), Some(Fault::Fingerprint));
 }

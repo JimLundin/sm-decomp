@@ -10,6 +10,21 @@ use flow::modes::{
 use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
 
+pub(super) fn menu_memory(menu: save_files::MenuInspection) -> scenes::file_select::SaveMemory {
+    match menu {
+        save_files::MenuInspection::Uninspected => scenes::file_select::SaveMemory {
+            files: types::Set::default(),
+            last_chosen: None,
+        },
+        save_files::MenuInspection::Inspected { valid, cursor } => {
+            scenes::file_select::SaveMemory {
+                files: valid,
+                last_chosen: Some(cursor),
+            }
+        }
+    }
+}
+
 impl FrameStep {
     const fn advance_clock(&mut self, clock: frame::State) {
         self.clock = Some(clock);

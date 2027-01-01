@@ -10,6 +10,8 @@ pub enum ActorContentError {
     TailMark,
     #[error("invalid remaining turns")]
     RemainingTurns,
+    #[error("invalid warning English program")]
+    WarningEnglish,
     #[error("invalid warning subtitle program")]
     WarningSubtitle,
     #[error("invalid baby program")]

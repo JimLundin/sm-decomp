@@ -1,8 +1,7 @@
 use super::EscapeShaft;
-use crate::intent::{PiecePlacement, PieceRows, ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
-use crate::state::video::NmiBatch;
+
 use actors::shaft::overlay::{RumbleBurst, RumbleParticle};
 use actors::{
     effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots},
@@ -10,12 +9,10 @@ use actors::{
         Displacement, DrawView, FigureId, FigureRequest, PreScrollView, ShaftPictureOrder,
     },
 };
-use data::assets::{
-    fingerprint::ContentFingerprint,
-    room_effects::{Picture, ShaftBurst},
-};
+use data::assets::room_effects::{Picture, ShaftBurst};
 use data::spritemap::Spritemap;
 use render::budget::Placing;
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
 
@@ -23,29 +20,17 @@ use types::{Pair, Px, program::Frames};
 pub struct BurstArt {
     art: ShaftBurst,
     clips: EffectClips,
-    fingerprint: ContentFingerprint,
-}
-
-#[derive(Serialize)]
-struct BurstArtWire<'art> {
-    art: &'art ShaftBurst,
-    fingerprint: &'art ContentFingerprint,
 }
 
 impl Serialize for BurstArt {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        BurstArtWire {
-            art: &self.art,
-            fingerprint: &self.fingerprint,
-        }
-        .serialize(serializer)
+        self.art.serialize(serializer)
     }
 }
 
 #[derive(Debug)]
 pub enum BurstArtEncoding {
     SmokeLength,
-    Fingerprint,
 }
 
 impl BurstArt {
@@ -58,16 +43,10 @@ impl BurstArt {
             effect_clip(0, smoke, smoke_rest),
             effect_clip(explosion_start, explosion, explosion_rest),
         ]);
-        let fingerprint =
-            ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding::Fingerprint)?;
-        Ok(Self {
-            art,
-            clips,
-            fingerprint,
-        })
+        Ok(Self { art, clips })
     }
 
-    pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
+    pub fn request(&self, figure: FigureRequest) -> Result<SpriteDrawRequest, Fault> {
         match figure.order {
             ShaftPictureOrder::Effect(_) => Ok(()),
             ShaftPictureOrder::Countdown
@@ -89,24 +68,42 @@ impl BurstArt {
             x: i32::from(figure.origin.x),
             y: i32::from(figure.origin.y),
         };
-        batch
-            .draw_sprites(Placing::Wrapping, &burst_picture(&picture.sprites, origin))
-            .map_err(Fault::Sprites)
+        burst_picture(&picture.sprites, origin).ok_or(Fault::Sprites(
+            crate::production::sprite_budget::Refusal::Pieces,
+        ))
     }
 }
 
 #[must_use]
-pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
-    let mut draw = SpriteDraw::default();
-    draw.place_pieces(
-        picture,
-        PiecePlacement {
-            origin,
-            palette_bits: 0,
-        },
-        PieceRows::HiddenBurst,
-    );
-    draw
+pub fn burst_picture(picture: &Spritemap, origin: Pair<i32>) -> Option<SpriteDrawRequest> {
+    let pieces = picture
+        .entries
+        .iter()
+        .map(|entry| burst_piece(*entry, origin));
+    let figure = SpriteFigure::new(pieces.collect::<Option<Vec<_>>>()?, Vec::new())?;
+    Some(SpriteDrawRequest::unclipped(
+        SpriteLayer::ActorShotsAhead,
+        figure,
+        Pair { x: 0, y: 0 },
+        Placing::Wrapping,
+    ))
+}
+
+fn burst_piece(
+    entry: data::spritemap::SpritemapEntry,
+    origin: Pair<i32>,
+) -> Option<render::sprite::SpritePiece> {
+    let x = origin.x.wrapping_add(i32::from(entry.x));
+    let row = origin.y.wrapping_add(i32::from(entry.y.cast_signed()));
+    let [low, high, ..] = x.to_le_bytes();
+    let [y, ..] =
+        FigureRequest::burst_piece_row(row, crate::exact::sprites::HIDDEN_Y).to_le_bytes();
+    data::spritemap::SpritemapEntry {
+        x: i16::from_le_bytes([low, high]),
+        y,
+        ..entry
+    }
+    .wrapping_piece()
 }
 
 fn effect_clip(next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
@@ -136,7 +133,6 @@ fn effect_show(figure: u16, picture: &Picture) -> EffectShow {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShaftEffects {
     slots: EffectSlots,
-    art: Option<ContentFingerprint>,
 }
 
 impl ShaftEffects {
@@ -145,23 +141,14 @@ impl ShaftEffects {
         &self.slots
     }
 
-    const fn adopt_art(&mut self, art: ContentFingerprint) {
-        self.art = Some(art);
-    }
-
     fn has_no_bursts(&self) -> bool {
         self.slots().places().iter().all(Option::is_none)
     }
 
     pub(in crate::production) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
-        match (self.art, art) {
-            (None, _) if self.has_no_bursts() => Ok(()),
-            (Some(expected), Some(supplied))
-                if expected == supplied.fingerprint
-                    && self.slots.is_admitted_by(&supplied.clips) =>
-            {
-                Ok(())
-            }
+        match art {
+            None if self.has_no_bursts() => Ok(()),
+            Some(supplied) if self.slots.is_admitted_by(&supplied.clips) => Ok(()),
             _ => Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT)),
         }
     }
@@ -179,7 +166,6 @@ impl EscapeShaft {
             return Ok(());
         }
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
-        self.effects.adopt_art(effects.fingerprint);
         let arriving = arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,

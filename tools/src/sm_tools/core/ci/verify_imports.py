@@ -23,6 +23,8 @@ ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "room::decode",
     "room::Door",
     "room::Room",
+    "room::RoomKey",
+    "dma::RomWords",
     "spritemap::load",
     "countdown::platform_tiles",
     "countdown::indirect_hdma_start",

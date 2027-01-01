@@ -127,7 +127,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     );
     assert_eq!(production.save().unwrap(), saved);
     let _ = production.advance(camera_frame(frame)).unwrap();
-    let first = production.composed().unwrap().camera.unwrap();
+    let first = *production.camera().unwrap();
     assert_eq!(first.position(), camera.position());
     assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
@@ -135,8 +135,8 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     let lowered = quarter_lower(frame);
     let expected = production.advance(camera_frame(lowered)).unwrap();
     assert_eq!(restored.advance(camera_frame(lowered)), Ok(expected));
-    assert_eq!(restored.composed().unwrap(), production.composed().unwrap());
-    let held = restored.composed().unwrap().camera.unwrap();
+    assert_eq!(restored, production);
+    let held = *restored.camera().unwrap();
     assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
 }
 
@@ -335,7 +335,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         player::PlayerSoundOffers::NONE
     );
     let saved = production.save().unwrap();
-    let held = production.composed().unwrap().appearance.unwrap();
+    let held = production.appearance().unwrap();
     assert_eq!(
         held.animation.progress.time_left(),
         player::appearance::Frames(2)
@@ -347,8 +347,8 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         let expected = production.advance(appearance_frame(&frame)).unwrap();
         assert_eq!(restored.advance(appearance_frame(&frame)), Ok(expected));
     }
-    assert_eq!(restored.composed().unwrap(), production.composed().unwrap());
-    let appearance = restored.composed().unwrap().appearance.unwrap();
+    assert_eq!(restored, production);
+    let appearance = restored.appearance().unwrap();
     assert_eq!(
         appearance.animation.progress.step(),
         player::appearance::Step::SECOND
@@ -407,7 +407,8 @@ fn admit_three_systems(
         State {
             camera: Some(camera),
             progress: Some(session::progress::Progress::default()),
-            ..appearance.composed().unwrap().clone()
+            appearance: appearance.appearance().copied(),
+            ..State::default()
         },
         types::set_of([System::Appearance, System::Camera, System::Progress]),
         content,
@@ -440,5 +441,109 @@ fn assert_committed_together(world: &State<OpeningMusicState>) {
     assert_eq!(
         world.appearance.unwrap().animation.progress.time_left(),
         player::appearance::Frames(2)
+    );
+}
+
+#[test]
+fn camera_checkpoint_carries_only_its_selected_state() {
+    let seed = State {
+        camera: Some(camera_seed()),
+        ..State::default()
+    };
+    let old = crate::exact::checkpoint::save_world(&seed).unwrap();
+    let run = Production::admit_world(
+        seed,
+        types::set_of([System::Camera]),
+        Content::default(),
+        Rules::default(),
+    )
+    .unwrap();
+    let saved = run.save().unwrap();
+    assert_eq!(run.composed(), None);
+    assert_eq!(
+        saved.state,
+        canonical::try_to_bytes(run.camera().unwrap()).unwrap()
+    );
+    assert_eq!(run.restore_from(&saved).unwrap(), run);
+    let retired = super::super::SavedProduction {
+        state: old,
+        ..saved
+    };
+    let local = run.restore_from(&retired);
+    let fresh = Production::restore(&retired, Content::default(), Rules::default());
+    assert_eq!(local, fresh);
+    assert_eq!(local.ok(), None);
+}
+
+#[test]
+fn camera_and_progress_commit_together_only_when_both_inputs_arrive() {
+    let seed = State {
+        camera: Some(camera_seed()),
+        progress: Some(session::progress::Progress::default()),
+        ..State::default()
+    };
+    let admit = |selection| {
+        Production::admit_world(
+            seed.clone(),
+            selection,
+            Content::default(),
+            Rules::default(),
+        )
+    };
+    assert_eq!(
+        admit(types::set_of([System::Camera])),
+        Err(AdmissionFault::WrongScope)
+    );
+    let mut run = admit(types::set_of([System::Camera, System::Progress])).unwrap();
+    let before = run.save().unwrap();
+    let room = camera_room();
+    let input = camera_frame(stopped_camera(camera_seed(), &room));
+    assert_eq!(run.advance(input), Err(missing_input(System::Progress)));
+    assert_eq!(run.save().unwrap(), before);
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    let retry = FrameInput {
+        progress: Some(&reports),
+        ..input
+    };
+    let mut fresh = Production::restore(&before, Content::default(), Rules::default()).unwrap();
+    let output = run.advance(retry).unwrap();
+    assert_eq!(fresh.advance(retry), Ok(output));
+    assert_eq!(run, fresh);
+    assert_ne!(run.camera(), seed.camera.as_ref());
+    assert_ne!(run.progress(), seed.progress.as_ref());
+}
+
+#[test]
+fn appearance_checkpoint_replaces_the_world_and_rejects_unrelated_state() {
+    let AnimationFixture {
+        production,
+        content,
+        rules,
+        ..
+    } = animation();
+    let saved = production.save().unwrap();
+    let state = production.appearance().copied().unwrap();
+    assert_eq!(production.composed(), None);
+    assert_eq!(saved.state, canonical::try_to_bytes(&state).unwrap());
+    assert_eq!(production.restore_from(&saved).unwrap(), production);
+    let old = State {
+        appearance: Some(state),
+        ..State::default()
+    };
+    let retired = super::super::SavedProduction {
+        state: crate::exact::checkpoint::save_world(&old).unwrap(),
+        ..saved
+    };
+    let local = production.restore_from(&retired);
+    let fresh = Production::restore(&retired, content.clone(), rules.clone());
+    assert_eq!(local, fresh);
+    assert_eq!(local.ok(), None);
+    let mixed = State {
+        camera: Some(camera_seed()),
+        ..old
+    };
+    assert_eq!(
+        Production::admit_world(mixed, types::set_of([System::Appearance]), content, rules),
+        Err(AdmissionFault::WrongScope)
     );
 }

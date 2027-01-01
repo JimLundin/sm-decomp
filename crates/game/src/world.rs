@@ -117,14 +117,8 @@ impl VideoState {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn room_mut(&mut self) -> Option<&mut RoomVideo> {
-        match self {
-            Self::Room(room) => Some(room),
-            Self::Platform(..) => None,
-        }
-    }
-
-    pub(crate) fn into_room(self) -> Option<Box<RoomVideo>> {
         match self {
             Self::Room(room) => Some(room),
             Self::Platform(..) => None,

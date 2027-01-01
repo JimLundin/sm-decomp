@@ -5,5 +5,6 @@ pub mod plane;
 pub mod ridley;
 pub(crate) mod room;
 pub mod sprites;
+pub mod staged;
 pub(crate) mod standing;
 pub mod tiles;

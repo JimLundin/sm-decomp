@@ -48,12 +48,20 @@ pub fn try_identity_bytes<T: Serialize + ?Sized>(value: &T) -> Result<IdentityBy
         .map_err(|cause| EncodeError { cause })
 }
 
-pub fn from_bytes<T: DeserializeOwned>(bytes: &CheckpointBytes) -> Result<T, DecodeError> {
-    decode::from_bytes(bytes.as_slice())
+pub fn from_bytes<T: DeserializeOwned + Serialize>(
+    bytes: &CheckpointBytes,
+) -> Result<T, DecodeError> {
+    from_raw_bytes(bytes.as_slice())
 }
 
-pub fn from_raw_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
-    decode::from_bytes(bytes)
+pub fn from_raw_bytes<T: DeserializeOwned + Serialize>(bytes: &[u8]) -> Result<T, DecodeError> {
+    let value = decode::from_bytes(bytes)?;
+    match try_to_bytes(&value) {
+        Ok(encoded) if encoded.as_slice() == bytes => Ok(value),
+        _ => Err(DecodeError::NonCanonical {
+            type_name: std::any::type_name::<T>(),
+        }),
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -72,6 +80,8 @@ pub enum DecodeError {
     UnknownVariant { type_name: &'static str, tag: u8 },
     #[error("{0} bytes after the value")]
     TrailingBytes(usize),
+    #[error("the bytes are not the canonical encoding of {type_name}")]
+    NonCanonical { type_name: &'static str },
     #[error("the type refused the bytes")]
     Refused,
 }

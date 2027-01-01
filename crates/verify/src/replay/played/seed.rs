@@ -1,16 +1,18 @@
 use super::word;
 use crate::replay::{data_failure, movement, ordinary, progress, result::Outcome};
 use crate::source;
-use ::save_files::{BatteryImage, SaveFilesState};
-use data::{assets::world, room::RoomKey};
+use data::assets::world;
+use game::exact::save_files::BatteryImage;
+use game::production::played::front_end::Cartridge;
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
 use import::rom::RomAddress;
+use import::room::RoomKey;
 use rooms::doors::ItemVisibility;
 
 pub(crate) struct Battery {
     format: Format,
-    state: SaveFilesState,
+    state: Cartridge,
 }
 
 impl Battery {
@@ -21,7 +23,7 @@ impl Battery {
         let bad = || data_failure(None, "played cartridge seed");
         let format = Format(layout);
         let image = BatteryImage::new(record.sram.clone()).ok_or_else(bad)?;
-        let state = save_files::power_on(&format, &image);
+        let state = Cartridge::power_on(&format, &image);
         Ok(Self { format, state })
     }
 
@@ -30,16 +32,13 @@ impl Battery {
         record: &oracle_record::FrameRecord,
         cut: u64,
     ) -> Result<(), Outcome> {
-        let output = save_files::advance(&mut self.state, &self.format, save_files::Input::Hold)
-            .map_err(|_| data_failure(Some(cut), "played cartridge hold"))?;
-        if output.image.as_slice() == record.sram.as_slice() {
-            Ok(())
-        } else {
-            Err(Outcome::Difference {
-                cut,
-                field: "save-files.battery".into(),
-            })
-        }
+        let _ = save_files::advance(
+            &mut self.state,
+            self.format.rules(),
+            save_files::Input::Hold,
+        )
+        .map_err(|_| data_failure(Some(cut), "played cartridge hold"))?;
+        super::power_on::compare_battery(&self.state, &self.format, record, cut)
     }
 }
 

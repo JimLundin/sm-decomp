@@ -4,7 +4,7 @@ use flow::modes::OpeningMusicState;
 use super::played::{self, front_end};
 use super::{
     Bus, FrameInput, Production, ProductionFault, RoomOutput, SceneContent, SceneFrame,
-    SceneOutputs, System, Unsupported, systems,
+    SceneOutputs, System, Unsupported,
 };
 use crate::content::encounter::Sources;
 use crate::{ModeState, VideoState};
@@ -95,7 +95,7 @@ impl Production {
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
-        let mut arrived = arrival.state;
+        let arrived = arrival.state;
         let selection = self.selection();
         let context = self
             .context
@@ -104,20 +104,15 @@ impl Production {
                 self.context.rules.departure,
             )
             .map_err(|_| wrong)?;
-        systems::validate(&arrived, selection, &context.content, &context.rules)
-            .map_err(|_| wrong)?;
+        let mut next = context.admit(arrived, selection).map_err(|_| wrong)?;
         let played_input = FrameInput {
             scene: Some(SceneFrame::Played(cut.frame.into())),
             ..input
         };
-        let bus = systems::FrameWork::systems(&mut arrived, &context.content, &context.rules)
-            .advance(selection, played_input)?
+        let bus = next
+            .advance(played_input)?
             .for_saved_arrival(arrival.station)?;
-        self.commit(Self {
-            admitted: systems::Admitted::new(arrived, selection).map_err(|_| wrong)?,
-            journey: None,
-            context: Box::new(context),
-        });
+        self.commit(next);
         Ok(bus)
     }
 }
@@ -154,6 +149,7 @@ fn effective_run(start: &scenes::arrival::SavedStart) -> ::save_files::RunSnapsh
         maps: selected.maps.clone(),
         restart: selected.restart,
         tail: selected.tail.clone(),
+        history: selected.history.clone(),
     }
 }
 

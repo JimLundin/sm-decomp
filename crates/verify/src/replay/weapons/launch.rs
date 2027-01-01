@@ -12,13 +12,13 @@ use crate::replay::{
     row_cache,
 };
 use crate::source;
+use game::exact::save_files::{BatteryImage, integrity_pair, selection_of};
 use game::production::{
     self, Bus, Production, ProjectileContent, ProjectileOutputs, System,
     played::frame::PhysicalControls, power::Input,
 };
 use oracle_record::FrameRecord;
 use projectiles::EquipmentActivity;
-use save_files::SaveFormat;
 
 const ORIGIN: u64 = 156;
 const LAUNCH: u64 = 157;
@@ -159,13 +159,13 @@ fn controls(
 ) -> Result<Player, Outcome> {
     use types::file_select::Slot;
     let wram = &origin.wram;
-    let image = save_files::BatteryImage::new(origin.sram.clone())
+    let image = BatteryImage::new(origin.sram.clone())
         .ok_or_else(|| data_failure(Some(ORIGIN), "ordinary shot battery"))?;
     let cartridge = format.cartridge(&image);
     let file = &cartridge.slots[Slot::First];
-    let check = save_files::integrity_pair(&file.payload);
+    let check = integrity_pair(&file.payload);
     let controller = platform::Controller::seeded(wram)?;
-    if cartridge.selection != save_files::selection_of(Slot::First)
+    if cartridge.selection != selection_of(Slot::First)
         || word(wram, 0x0952)? != cartridge.selection.slot_word
         || file.primary != check
         || file.mirror != check

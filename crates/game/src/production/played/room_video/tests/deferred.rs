@@ -1,4 +1,4 @@
-use super::{RoomVideo, move_first_sprite, restore};
+use super::{RoomVideo, restore};
 use crate::production::played::{Content, RoomDisplay, State, tests};
 use crate::state::video::{SamusTileUploads, StandingStrips};
 use data::assets::art::{TILE_SIDE, Tile, TileSheet};
@@ -53,11 +53,13 @@ fn content() -> Content {
 
 fn draw(
     batch: &mut crate::state::video::NmiBatch,
-    x: u8,
     art: TilesId,
+    sink: RoomDisplay,
+    table: &render::sprite::SpriteTable,
 ) -> Result<Option<super::Platform>, super::Fault> {
     batch.check_sprite_table().map_err(super::Fault::Sprites)?;
-    move_first_sprite(batch, x);
+
+    sink.stage(|| batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam)));
     batch.reserve_sprites(SlotsUsed(1));
     if art == TilesId(1) {
         batch.queue_standing_strips(StandingStrips {
@@ -71,13 +73,17 @@ fn draw(
 }
 
 fn prepare(room: &mut RoomVideo, sink: RoomDisplay, x: u8, art: TilesId) {
+    let mut history = room.next_tables().unwrap();
+    history.prepared.horizontal(SlotsUsed::NONE, x).unwrap();
+    history.prepared.finish(SlotsUsed(1)).unwrap();
     room.sprite_pending
         .prepare(
             sink,
             (&mut room.video.batch, &mut room.pending_platform),
-            |batch| draw(batch, x, art),
+            |batch| draw(batch, art, sink, &history.prepared),
         )
         .unwrap();
+    let _ = room.sprite_tables.insert(history);
     room.video.batch.queue_samus_tiles(SamusTileUploads {
         top: Some(art),
         bottom: Some(art),
@@ -85,10 +91,21 @@ fn prepare(room: &mut RoomVideo, sink: RoomDisplay, x: u8, art: TilesId) {
 }
 
 fn show(room: &mut RoomVideo, content: &Content) {
+    room.publish_deferred_shaft(content).unwrap();
     State::publish_sprites(room, content).unwrap();
     let _ = room
         .publish_room(content.standing.as_ref(), RoomDisplay::Encode)
         .unwrap();
+}
+
+#[test]
+fn an_empty_discard_resumes_before_the_first_draw() {
+    let fresh = RoomVideo::default();
+    let mut hidden = fresh.clone();
+    hidden.route_shaft_sprites(Some(RoomDisplay::Discard));
+    let mut resumed = restore(hidden);
+    resumed.route_shaft_sprites(Some(RoomDisplay::Encode));
+    assert_eq!(resumed, fresh);
 }
 
 #[test]

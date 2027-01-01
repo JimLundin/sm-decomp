@@ -1,12 +1,11 @@
+use super::departure::CinematicRules;
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
-use render::Palette;
-use render::colour_effects::ColourEffectsState;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
-use scenes::explosion::state::{ExplosionStage, ExplosionState, MapDrawing};
+use scenes::explosion::state::{ExplosionStage, MapDrawing};
 use scenes::explosion::{
     Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
@@ -16,8 +15,7 @@ use sound::MusicReply;
 use types::NamedStart;
 use types::Pair;
 
-use crate::exact::checkpoint::station::{SavedState, StoredStation};
-use crate::state::video::{NmiBatch, Oam};
+use render::sprite::SpriteTable;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cut {
@@ -37,25 +35,9 @@ impl CutWork<'_> {
     };
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
-    pub scene: scenes::explosion::Rules,
-    pub effects: effects::palette::Rules,
-    pub sprites: render::budget::Rules,
-}
-
-impl Rules {
-    pub const REFERENCE: Self = Self {
-        scene: scenes::explosion::Rules::SPACE_REFERENCE,
-        effects: effects::palette::Rules::REFERENCE,
-        sprites: render::budget::Rules::REFERENCE,
-    };
-}
-
-#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(from = "SavedState<StoredStation<ExplosionState, Oam, Palette, ColourEffectsState>>")]
+#[derive(serde::Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub model: StationState<player::health::State, Oam>,
+    pub model: StationState<player::health::State, SpriteTable>,
 }
 
 pub struct AffinePlane {
@@ -75,7 +57,7 @@ pub enum Pages {
 
 pub(crate) struct StationScope<'a> {
     pub content: &'a Station,
-    pub rules: Rules,
+    pub rules: CinematicRules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,7 +132,9 @@ impl State {
         self.model.carried.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Station, rules: CinematicRules) -> Result<(), Fault> {
+        crate::exact::sprites::table::check_rules(&self.model.carried.sprites, rules.sprites)
+            .map_err(Fault::Sprites)?;
         if self.model.carried.destination == NamedStart::LandingSite {
             self.model
                 .validate_bursts(Some(&content.scene.tracks))
@@ -268,16 +252,8 @@ impl State {
     }
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
-        let mut batch = NmiBatch {
-            oam: self.model.carried.sprites,
-            sprites: render::budget::Cursor::start(sprite_frame.rules),
-            ..NmiBatch::default()
-        };
-        batch
-            .prepare_sprite_frame(sprite_frame)
-            .map_err(Fault::Sprites)?;
-        self.model.carried.show_sprites(batch.oam);
-        Ok(())
+        crate::exact::sprites::table::apply(&mut self.model.carried.sprites, sprite_frame, None)
+            .map_err(Fault::Sprites)
     }
 }
 

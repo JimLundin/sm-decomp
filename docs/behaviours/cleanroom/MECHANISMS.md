@@ -121,6 +121,7 @@ bounded_end_steps! {
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `render::level_lines` | room lines entering view, their placement in the front picture, and the shaft's prepared back scroll | a line gives its axis, first room block and edge distance, grouped by service view. Picture inputs give the destination form, passage offer and back preparation | world-level-exposure, world-background-picture |
 | `types::contact_box_offsets` | signed left, top, right and bottom offsets in a figure, with ordered bounds and point boxes allowed | which boxes belong to a figure, their order and the reactions they trigger | sprite-draw-list, boss-ceres-ridley |
+| `types::keyed` | an immutable table with one row per supplied key and no repeats | name the key and value for each row, with any required keys checked at admission | tilesets |
 | `types::motion` | the completed movement, including placement, travel relative to facing and ascent | Movement reports the turn. Camera reads it when following Samus | samus-movement, world-camera |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks, world-room-loader |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
@@ -219,7 +220,7 @@ The population owns placement and turn order.
 | `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
 | `actors::population` | ordered entries, admission and the single placement reply, room replacement, and turn order across the station and supplementary rosters | world-room-loader, boss-ceres-ridley, actor-shutter |
 | `actors::shutter` | the constructed Shutter family’s placement, blocking and opening turn | actor-shutter |
-| `actors::refusal` | `ActorContentError`, why a family's content is refused: a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's subtitle | boss-ceres-ridley |
+| `actors::refusal` | `ActorContentError` reports why a family refuses content such as a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's English text or subtitle | boss-ceres-ridley |
 | `collision::overlap` | the contact rules for full and wrapped radius sums and for four placed edges | contact, boss-ceres-ridley, samus-movement |
 
 ## Domain modules

@@ -144,7 +144,7 @@ fn check_clock_mutations(
         .memory
         .show_colours(flipped_colour(&unused.video.memory.cgram, 208, 1));
     flip_word(&mut unused.video.memory.vram, 0x100, 1);
-    unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
+    insert_hidden_piece(&mut unused);
     check(&unused)?;
 
     let mut coloured = live.clone();
@@ -164,22 +164,38 @@ fn check_clock_mutations(
     Ok(())
 }
 
-fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
-    let mut misplaced = live.clone();
-    let first_byte = misplaced
+fn insert_hidden_piece(unused: &mut played::room_video::RoomVideo) {
+    let original = *unused
         .clock_picture
         .published
-        .first_mut()
-        .and_then(|sprite| sprite.first_mut())
-        .expect("a published clock sprite");
-    *first_byte ^= 1;
+        .first()
+        .expect("published clock");
+    let hidden = played::clock_picture::ClockPiece {
+        place: render::sprite::SpriteDecodedPlace::Parked,
+        ..original
+    };
+    unused.clock_picture.published.insert(0, hidden);
+}
+
+fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
+    let mut misplaced = live.clone();
+    let first = misplaced.clock_picture.published.remove(0);
+    let point = first.place.point().expect("visible clock piece");
+    let shifted = played::clock_picture::ClockPiece {
+        place: render::sprite::SpriteDecodedPlace::Point(types::Pair {
+            x: point.x ^ 1,
+            ..point
+        }),
+        ..first
+    };
+    misplaced.clock_picture.published.insert(0, shifted);
     misplaced
 }
 
 fn resumed_turn(
     resumed: &mut crate::replay::played::Run,
     turn: &crate::replay::played::rows::Turn,
-    pending: &[[u8; 5]],
+    pending: &[played::clock_picture::ClockPiece],
 ) -> Result<(), Outcome> {
     let _ = turn.advance_checked(resumed)?;
     match turn.cut {
@@ -192,7 +208,7 @@ fn resumed_turn(
 fn check_stale_publication(
     resumed: &crate::replay::played::Run,
     turn: &crate::replay::played::rows::Turn,
-    pending: &[[u8; 5]],
+    pending: &[played::clock_picture::ClockPiece],
 ) -> Result<(), Outcome> {
     let current_countdown = begun(&turn.current)?;
     let mut stale = resumed.view()?.video.clone();

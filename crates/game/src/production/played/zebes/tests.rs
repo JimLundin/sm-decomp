@@ -1,4 +1,4 @@
-use super::Rules;
+use super::super::departure::Rules;
 use super::{Colours, Cut, Flow, Frame, SceneSeed, State};
 use crate::production::played::frame::Screen;
 use crate::state::video::{Oam, Video};
@@ -114,7 +114,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
     let restored: State =
         canonical::from_bytes(&canonical::try_to_bytes(&flight).unwrap()).unwrap();
     for mut live in [flight, restored] {
-        assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
+        assert_eq!(live.validate(&content, Rules::REFERENCE.flight()), Ok(()));
         let out = finish_flight_frame(&mut live, &content, capacity);
         assert_ne!(
             out.scene.requests.handoff, None,
@@ -122,7 +122,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         );
         assert_eq!(live.flow, Flow::Loading(NamedStart::LandingSite));
         assert_eq!(live.health, health.refilled(capacity));
-        assert_eq!(live.validate(&content, Rules::REFERENCE), Ok(()));
+        assert_eq!(live.validate(&content, Rules::REFERENCE.flight()), Ok(()));
     }
 }
 
@@ -135,7 +135,7 @@ fn finish_flight_frame(live: &mut State, content: &Zebes, capacity: WholeEnergy)
         },
         content,
         Frame {
-            rules: Rules::REFERENCE,
+            rules: Rules::REFERENCE.flight(),
             cut: Cut::Finished,
             capacity,
         },
@@ -264,7 +264,6 @@ fn one_entry_map() -> data::spritemap::Spritemap {
 
 #[test]
 fn the_station_budget_reaches_the_flight_encoder() {
-    use crate::production::played::departure;
     use render::budget::TableSize;
     let mut flight = depleted_flight();
     let key = SpritePictureRef(41);
@@ -273,12 +272,12 @@ fn the_station_budget_reaches_the_flight_encoder() {
     let sprites = render::budget::Rules {
         slots: TableSize::new(256).unwrap(),
     };
-    let rules = departure::Rules::REFERENCE.with_sprites(sprites);
-    assert_eq!(rules.station.sprites, sprites);
+    let rules = Rules::REFERENCE.with_sprites(sprites);
+    assert_eq!(rules.station().sprites, sprites);
     let before = flight.clone();
     let limit = crate::exact::sprites::Unencodable::OutsideTheTable;
     assert_eq!(
-        flight.draw(&content, &report, rules.flight.sprites),
+        flight.draw(&content, &report, rules.flight().sprites),
         Err(super::Fault::Sprites(
             crate::production::sprite_budget::Refusal::Unencodable(limit)
         ))

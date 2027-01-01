@@ -57,9 +57,20 @@ fn whole_pixels(at: Position) -> Pair<i32> {
 
 pub(crate) fn prepare(
     batch: &mut NmiBatch,
+    (table, cursor): (
+        &mut render::sprite::SpriteTable,
+        &mut render::budget::Cursor,
+    ),
     frame: StandingFrame,
     art: &Standing,
 ) -> Result<(), Fault> {
+    crate::exact::encode::standing::queue(batch, table, cursor, request(frame, art)?)
+}
+
+pub(crate) fn request(
+    frame: StandingFrame,
+    art: &Standing,
+) -> Result<crate::exact::encode::standing::StandingRequest, Fault> {
     let body = elevator_standing_picture(
         ElevatorDrawing::Locked {
             pose: frame.pose,
@@ -73,5 +84,5 @@ pub(crate) fn prepare(
         ElevatorPictureError::MissingArt(_) => Fault::StandingArt,
     })?
     .ok_or(Fault::StandingPicture)?;
-    crate::exact::encode::standing::queue(batch, &body, art)
+    crate::exact::encode::standing::request(&body, art)
 }

@@ -5,7 +5,7 @@ use types::file_select::Slot;
 use crate::state::{DemoCount, MenuInspection};
 
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
+use crate::format::StorageRules;
 use crate::read::ReadReceipt;
 use crate::selection::MENU_ORDER;
 
@@ -15,7 +15,7 @@ pub struct BootReport {
     pub demos: DemoCount,
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn boot_files(&mut self) -> Result<BootReport, Refusal> {
         self.admit()?;
         self.state.note_menu(MenuInspection::Uninspected);
@@ -30,7 +30,7 @@ impl<F: SaveFormat> SaveFiles<F> {
             ControlFlow::Continue(inspected) => {
                 self.state
                     .cartridge
-                    .record_mark(self.format.incomplete_mark());
+                    .record_mark(crate::state::Completion::Incomplete);
                 Ok(BootReport {
                     inspected,
                     demos: DemoCount::Three,
@@ -53,7 +53,7 @@ impl<F: SaveFormat> SaveFiles<F> {
     }
 
     fn demos_by_mark(&self) -> DemoCount {
-        if self.state.cartridge.mark == self.format.completed_mark() {
+        if self.state.cartridge.mark == crate::state::Completion::Completed {
             DemoCount::Four
         } else {
             DemoCount::Three

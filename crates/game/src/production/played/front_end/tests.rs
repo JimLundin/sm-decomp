@@ -24,7 +24,8 @@ fn begins(file: Option<FileBegins>) -> Answers {
 }
 
 fn selected_run(destination: Destination) -> RunSnapshot {
-    use ::save_files::{EncodedRun, Gear, SaveFormat};
+    use crate::exact::save_files::EncodedRun;
+    use ::save_files::Gear;
     use types::supplies::Stock;
     let format = crate::exact::save_files::Format::test_format();
     let run = format.decode(&EncodedRun::zeroed());
@@ -779,9 +780,9 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
 }
 
 fn ceres_arrival_cartridge(format: &crate::exact::save_files::Format) -> super::Cartridge {
-    use ::save_files::{BatteryImage, EncodedRun};
-    use save_files::SaveFormat;
-    let seed = crate::production::save_files::power_on(format, &BatteryImage::zeroed());
+    use crate::exact::save_files::{BatteryImage, EncodedRun};
+
+    let mut cartridge = super::Cartridge::power_on(format, &BatteryImage::zeroed());
     let decoded = format.decode(&EncodedRun::zeroed());
     let restart = decoded.restart;
     let run = RunSnapshot {
@@ -791,10 +792,8 @@ fn ceres_arrival_cartridge(format: &crate::exact::save_files::Format) -> super::
         },
         ..decoded
     };
-    super::Cartridge::from_saved_state(::save_files::SaveFilesState {
-        run: Some(run),
-        ..seed
-    })
+    cartridge.state.hold_run(run);
+    cartridge
 }
 
 #[test]
@@ -842,14 +841,13 @@ struct OptionsRun {
 
 impl OptionsRun {
     fn new(clock: Option<frame::State>, menu: scenes::options::OptionsState) -> Self {
-        use ::save_files::{BatteryImage, EncodedRun};
-        use save_files::SaveFormat;
+        use crate::exact::save_files::{BatteryImage, EncodedRun};
+
         let format = crate::exact::save_files::Format::test_format();
-        let seed = crate::production::save_files::power_on(&format, &BatteryImage::zeroed());
-        let cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
-            run: Some(format.decode(&EncodedRun::zeroed())),
-            ..seed
-        });
+        let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
+        cartridge
+            .state
+            .hold_run(format.decode(&EncodedRun::zeroed()));
         Self {
             state: in_options(menu),
             cartridge,
@@ -925,14 +923,14 @@ fn rebound_after_refusal(
     hands_on: save_files::FrameOfWork,
 ) -> super::Cartridge {
     use crate::exact::save_files::Unencodable;
-    use ::save_files::{BatteryImage, EncodedRun};
-    use save_files::SaveFormat;
+    use crate::exact::save_files::{BatteryImage, EncodedRun};
+
     let run = format.decode(&EncodedRun::zeroed());
-    let mut cartridge = super::Cartridge::from_saved_state(::save_files::SaveFilesState {
-        active: Some(Slot::First),
-        run: Some(shooting_with(run.clone(), ControllerButton::Start)),
-        ..crate::production::save_files::power_on(format, &BatteryImage::zeroed())
-    });
+    let mut cartridge = super::Cartridge::power_on(format, &BatteryImage::zeroed());
+    cartridge.state.activate(Slot::First);
+    cartridge
+        .state
+        .hold_run(shooting_with(run.clone(), ControllerButton::Start));
     let before = cartridge.clone();
     assert_eq!(
         cartridge.frame_end(format, hands_on, scenes::cut::CutEnd::Finished),
@@ -941,11 +939,10 @@ fn rebound_after_refusal(
         ))
     );
     assert_eq!(cartridge, before, "a refused save changes nothing");
-    let refused = cartridge.state;
-    super::Cartridge::from_saved_state(::save_files::SaveFilesState {
-        run: Some(shooting_with(run, ControllerButton::X)),
-        ..refused
-    })
+    cartridge
+        .state
+        .hold_run(shooting_with(run, ControllerButton::X));
+    cartridge
 }
 
 #[test]
@@ -1017,7 +1014,7 @@ fn options_cannot_release_a_wrong_or_unblanked_arrival() {
 
 fn power_on_production() -> crate::production::Production {
     crate::production::Production::power_on(
-        &::save_files::BatteryImage::zeroed(),
+        &crate::exact::save_files::BatteryImage::zeroed(),
         super::CheckpointContent {
             format: crate::exact::save_files::Format::test_format(),
             scenes: content(),

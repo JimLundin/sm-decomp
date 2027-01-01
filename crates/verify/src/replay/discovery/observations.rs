@@ -666,7 +666,7 @@ fn composed(
     };
     let mut batch = NmiBatch::default();
     batch
-        .write_sprite_frame(&draw)
+        .publish_frame(&draw)
         .map_err(|refusal| super::super::sprite_refusal(None, refusal))?;
     Ok(Some(batch))
 }

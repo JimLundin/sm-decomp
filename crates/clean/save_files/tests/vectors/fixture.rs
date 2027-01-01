@@ -1,11 +1,14 @@
+use super::image::{
+    BatteryImage, CheckPair, CompletionMark, EncodedRun, ImageData, ImageSlot, MARK_BYTES,
+    PAYLOAD_WORDS, RETAINED_BYTES, RememberedSelection, RetainedBytes, RetainedCartridgeData,
+    SPARE_WORDS,
+};
 use enum_map::{Enum, EnumMap};
 use save_files::MoveDirection;
-use save_files::SaveFormat;
 use save_files::{
-    BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
-    Gear, MARK_BYTES, NO_PLAY_TIME, PAYLOAD_WORDS, PlayerProfile, Progress, RememberedSelection,
-    RestartPoint, RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS,
-    SlotRecord, Stored, StoredArea, UnnamedParts, blank_maps,
+    CheckValue, ContentFlags, Destination, Gear, NO_PLAY_TIME, PlayerProfile, Progress,
+    RestartPoint, RetainedWords, RunSnapshot, StorageRules, Stored, StoredArea, StoredRun,
+    UnnamedParts, blank_maps,
 };
 use types::file_select::Slot;
 use types::options::{Language, Settings, SpecialSetting};
@@ -234,14 +237,19 @@ struct PayloadWords {
     map: u16,
     tail: u16,
     settings: u16,
+    shoot: u16,
+    up: u16,
 }
 
 fn payload_words(payload: &EncodedRun) -> PayloadWords {
-    let words: [u16; PAYLOAD_WORDS] = payload
+    let words: &[u16; PAYLOAD_WORDS] = payload
         .as_slice()
         .try_into()
         .expect("a complete save payload");
-    let [
+    unpack(words)
+}
+fn unpack(words: &[u16; PAYLOAD_WORDS]) -> PayloadWords {
+    let &[
         energy,
         capacity,
         destination,
@@ -256,6 +264,8 @@ fn payload_words(payload: &EncodedRun) -> PayloadWords {
         map,
         tail,
         settings,
+        shoot,
+        up,
         ..,
     ] = words;
     PayloadWords {
@@ -273,6 +283,8 @@ fn payload_words(payload: &EncodedRun) -> PayloadWords {
         map,
         tail,
         settings,
+        shoot,
+        up,
     }
 }
 
@@ -294,8 +306,20 @@ fn profile_of(words: &PayloadWords) -> PlayerProfile {
     PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
-        controls: EnumMap::from_fn(unbound_control),
-        directions: EnumMap::from_fn(unbound_direction),
+        controls: EnumMap::from_fn(|c| {
+            if c == Control::Shoot {
+                Binding::Unrecognized(OpaqueValue::Word(words.shoot))
+            } else {
+                unbound_control(c)
+            }
+        }),
+        directions: EnumMap::from_fn(|d| {
+            if d == MoveDirection::Up {
+                Binding::Unrecognized(OpaqueValue::Word(words.up))
+            } else {
+                unbound_direction(d)
+            }
+        }),
         settings: settings_of(words.settings),
         energy: Stock {
             count: words.energy,
@@ -305,7 +329,7 @@ fn profile_of(words: &PayloadWords) -> PlayerProfile {
         reserve_mode: Stored::Unrecognized(OpaqueValue::Word(0)),
         spare_supply_word: 0,
         ammunition: EnumMap::from_fn(no_supply),
-        weapon: Stored::Known(Some(Selectable::GrappleBeam)),
+        weapon: Some(Stored::Known(Selectable::GrappleBeam)),
         play_time: NO_PLAY_TIME,
         placement_disabled: words.placement_disabled,
         startup_word: words.startup_word,
@@ -356,16 +380,22 @@ fn kept_map(area: Area, blank: ExploredCells, byte: u8) -> ExploredCells {
     }
 }
 
-impl SaveFormat for Fixture {
-    fn completed_mark(&self) -> CompletionMark {
-        mark_of(COMPLETED)
+impl StorageRules for Fixture {
+    fn cleared(&self) -> StoredRun {
+        Self::admit(&EncodedRun::zeroed())
     }
-
-    fn incomplete_mark(&self) -> CompletionMark {
-        mark_of(INCOMPLETE)
+    fn project(&self, run: &RunSnapshot) -> Result<StoredRun, types::ControllerButton> {
+        self.encode(run).map(|words| Self::admit(&words))
     }
-
-    fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
+}
+impl Fixture {
+    pub(crate) fn admit(words: &EncodedRun) -> StoredRun {
+        StoredRun {
+            run: Self::decode(words),
+            check: CheckValue(words.as_slice().iter().copied().fold(0, u16::wrapping_add)),
+        }
+    }
+    pub(crate) fn encode(self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
         const SHOOT: usize = SETTINGS.strict_add(1);
         const UP: usize = SHOOT.strict_add(1);
         const PREFIX_WORDS: usize = UP.strict_add(1);
@@ -373,8 +403,8 @@ impl SaveFormat for Fixture {
         let profile = &run.profile;
         check_buttons(profile)?;
         let StationId(station) = run.restart.station;
-        let shoot = binding_word(*self, profile.controls[Control::Shoot])?;
-        let up = binding_word(*self, profile.directions[MoveDirection::Up])?;
+        let shoot = binding_word(self, profile.controls[Control::Shoot])?;
+        let up = binding_word(self, profile.directions[MoveDirection::Up])?;
         let prefix = (0..PREFIX_WORDS).map(|offset| match offset {
             ENERGY => run.profile.energy.count,
             CAPACITY => run.profile.energy.capacity,
@@ -400,11 +430,12 @@ impl SaveFormat for Fixture {
         Ok(EncodedRun::new(words).expect("a complete save payload"))
     }
 
-    fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
+    pub(crate) fn decode(payload: &EncodedRun) -> RunSnapshot {
         let words = payload_words(payload);
         let [map_byte, _] = words.map.to_le_bytes();
         let maps = blank_maps().map(|area, blank| kept_map(area, blank, map_byte));
         RunSnapshot {
+            history: Vec::new(),
             profile: profile_of(&words),
             progress: progress_of(&words),
             maps,
@@ -417,7 +448,7 @@ impl SaveFormat for Fixture {
         }
     }
 
-    fn cartridge(&self, image: &BatteryImage) -> Cartridge {
+    pub(crate) fn cartridge(image: &BatteryImage) -> ImageData {
         let mut reader = Reader {
             bytes: image.as_slice().to_vec(),
         };
@@ -426,10 +457,10 @@ impl SaveFormat for Fixture {
             slot_word: reader.word(),
             check_word: reader.word(),
         };
-        let bytes = RetainedBytes::new(reader.take(save_files::RETAINED_BYTES));
+        let bytes = RetainedBytes::new(reader.take(RETAINED_BYTES));
         let spare_words = [0_u16; SPARE_WORDS].map(|_| reader.word());
         let records = SLOTS.map(|_| reader.record());
-        Cartridge {
+        ImageData {
             slots: EnumMap::from_array(records),
             selection,
             mark,
@@ -440,7 +471,7 @@ impl SaveFormat for Fixture {
         }
     }
 
-    fn image(&self, cartridge: &Cartridge) -> BatteryImage {
+    pub(crate) fn image(cartridge: &ImageData) -> BatteryImage {
         let selection = le_bytes(&[
             cartridge.selection.slot_word,
             cartridge.selection.check_word,
@@ -464,7 +495,7 @@ fn le_bytes(words: &[u16]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
-fn record_bytes(record: &SlotRecord) -> Vec<u8> {
+fn record_bytes(record: &ImageSlot) -> Vec<u8> {
     let checks = [
         record.primary.sum,
         record.primary.complement,
@@ -498,11 +529,9 @@ impl Reader {
         }
     }
 
-    fn record(&mut self) -> SlotRecord {
-        let words = (0..save_files::PAYLOAD_WORDS)
-            .map(|_| self.word())
-            .collect();
-        SlotRecord {
+    fn record(&mut self) -> ImageSlot {
+        let words = (0..PAYLOAD_WORDS).map(|_| self.word()).collect();
+        ImageSlot {
             payload: EncodedRun::new(words).unwrap(),
             primary: self.pair(),
             mirror: self.pair(),

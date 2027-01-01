@@ -593,7 +593,7 @@ impl NmiBatch {
         self.cgram.clone_from(cgram);
     }
 
-    pub(crate) fn shaft_sprite_scratch(&self) -> Self {
+    pub(crate) fn begin_frame(&self) -> Self {
         Self {
             oam: Oam {
                 low: self.oam.low,
@@ -640,7 +640,7 @@ impl NmiBatch {
         };
     }
 
-    pub(crate) const fn install_shaft_sprites(&mut self, drawn: &Self) {
+    pub(crate) const fn stage_sprite_frame(&mut self, drawn: &Self) {
         self.oam = drawn.oam;
         self.sprites = drawn.sprites;
         self.standing_strips = drawn.standing_strips;

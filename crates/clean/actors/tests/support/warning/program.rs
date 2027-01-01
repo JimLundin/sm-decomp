@@ -178,12 +178,7 @@ impl ProgramVector {
     pub(crate) fn check(&self) {
         let mut names = GlyphNames::heading_first();
         let english = self.english(&mut names);
-        assert_eq!(
-            Some(&english).filter(|program| program.is_admissible()),
-            Some(&english),
-            "{} admitted English program",
-            self.id
-        );
+        self.check_english_readmission(&english);
         let subtitle_cells: Vec<PositionedGlyph> = self
             .subtitle_list
             .iter()
@@ -214,6 +209,17 @@ impl ProgramVector {
         );
         self.check_offers(&effects);
         self.check_resume(&trace, &content);
+    }
+
+    fn check_english_readmission(&self, english: &WarningEnglishProgram) {
+        assert_eq!(
+            WarningEnglishProgram::new(english.cells().clone(), english.terminal_rest())
+                .as_ref()
+                .ok(),
+            Some(english),
+            "{} admitted English program",
+            self.id
+        );
     }
 
     fn start(&self, heading: PositionedGlyph, names: &mut GlyphNames) -> Checkpoint {
@@ -264,10 +270,8 @@ impl ProgramVector {
             .map(|row| row.show(names))
             .chain([Step::End])
             .collect();
-        WarningEnglishProgram {
-            cells: Program(cells),
-            terminal_rest: self.terminal_rest.unwrap_or(REFERENCE_REST),
-        }
+        WarningEnglishProgram::new(Program(cells), self.terminal_rest.unwrap_or(REFERENCE_REST))
+            .unwrap()
     }
 
     fn run_from<'a>(

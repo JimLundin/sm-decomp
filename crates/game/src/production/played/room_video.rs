@@ -47,12 +47,14 @@ pub(super) fn install_shaft_overlay(
 impl SampledPicture {
     fn encode(
         self,
-        batch: &mut NmiBatch,
+        (batch, table): (&mut NmiBatch, &mut render::sprite::SpriteTable),
         content: &Content,
         sets: &OwnerSets,
     ) -> Result<Option<Platform>, Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        shaft_picture::encode(batch, self.draws, content, sets)?;
+        shaft_picture::encode((batch, table), self.draws, content, sets)?;
+        self.sink
+            .stage(|| batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam)));
         Ok(self
             .platform
             .map(|look| art.platform_tiles(look))
@@ -66,6 +68,7 @@ impl SampledPicture {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
+    pub sprite_tables: Option<crate::production::blackout::Tables>,
     pub published_palette: Option<render::Palette>,
     pub published_light: Option<render::light::ScreenLight>,
     pub published_back: Option<types::Pair<types::Px>>,
@@ -90,6 +93,7 @@ impl Default for RoomVideo {
         };
         Self {
             video: Box::default(),
+            sprite_tables: None,
             published_palette: None,
             published_light: None,
             published_back: None,
@@ -134,7 +138,7 @@ impl RoomVideo {
         content: &super::Content,
         countdown: ::hud::CountdownPicture,
         sets: &render::OwnerSets,
-    ) -> Result<Option<Vec<crate::exact::encode::sprites::ClockSprite>>, Fault> {
+    ) -> Result<Option<Vec<crate::production::played::clock_picture::ClockPiece>>, Fault> {
         super::clock_picture::ClockPicture::draw(
             &content.clock_figures,
             countdown,
@@ -145,7 +149,7 @@ impl RoomVideo {
 
     pub(super) fn install_clock(
         &mut self,
-        drawn: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+        drawn: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
         publication: PassagePublication,
     ) {
         self.clock_picture.install(drawn, publication);
@@ -157,19 +161,13 @@ impl RoomVideo {
         publication: PassagePublication,
         sink: super::RoomDisplay,
     ) {
-        self.published_back = scroll
-            .publishable
-            .filter(|_| publication.should_publish())
-            .or(self.published_back);
         if let Some(prepared) = scroll.publishable {
-            sink.stage(|| self.encode_back_scroll(prepared));
-        }
-    }
-
-    fn encode_back_scroll(&mut self, prepared: types::Pair<types::Px>) {
-        display::prepare_back_scroll(&mut self.video, prepared);
-        if let Some(publishable) = self.published_back {
-            self.video.publish_back_scroll(publishable);
+            let back = crate::exact::encode::staged::Staged::retaining(
+                &prepared,
+                &mut self.published_back,
+                publication,
+            );
+            sink.stage(|| display::stage_back_scroll(&mut self.video, back));
         }
     }
 
@@ -194,17 +192,50 @@ impl RoomVideo {
         self.pending_platform
     }
 
+    pub(in crate::production) fn arrive_with(
+        &mut self,
+        sprites: Option<&render::sprite::SpriteTable>,
+    ) -> Result<(), Fault> {
+        self.sprite_tables = Some(
+            crate::production::blackout::Tables::arrival(sprites, self.video.batch.sprites.rules)
+                .map_err(Fault::Sprites)?,
+        );
+        Ok(())
+    }
+
+    fn next_tables(&self) -> Result<crate::production::blackout::Tables, Fault> {
+        crate::production::blackout::Tables::continuing(
+            self.sprite_tables.as_ref(),
+            self.video.batch.sprites.rules,
+        )
+        .map_err(Fault::Sprites)
+    }
+
     pub(super) fn route_shaft_sprites(&mut self, display: Option<super::RoomDisplay>) {
-        self.sprite_pending
-            .route(&mut self.video, &mut self.pending_platform, display);
+        self.sprite_pending.route(
+            (&mut self.video, &mut self.pending_platform),
+            display,
+            self.sprite_tables.as_ref(),
+        );
     }
 
     pub(super) fn publish_deferred_shaft(&mut self, content: &Content) -> Result<(), Fault> {
-        self.sprite_pending.publish(&mut self.video.batch, content)
+        self.sprite_pending
+            .publish(&mut self.video.batch, content)?;
+        crate::production::blackout::Tables::install_pending(self.sprite_tables.as_mut());
+        Ok(())
     }
 
     pub(in crate::production) fn has_sprite_rules(&self, rules: render::budget::Rules) -> bool {
-        self.video.has_sprite_rules(rules) && self.sprite_pending.has_rules(rules)
+        self.video.has_sprite_rules(rules)
+            && self
+                .sprite_pending
+                .has_rules(rules, self.sprite_tables.as_ref())
+            && self
+                .sprite_tables
+                .as_ref()
+                .into_iter()
+                .all(|tables| tables.has_rules(rules))
     }
 
     pub(super) fn prepare_shaft_picture(
@@ -213,11 +244,14 @@ impl RoomVideo {
         content: &Content,
         sets: &OwnerSets,
     ) -> Result<(), Fault> {
+        let mut tables = self.next_tables()?;
         self.sprite_pending.prepare(
             sampled.sink,
             (&mut self.video.batch, &mut self.pending_platform),
-            |batch| sampled.encode(batch, content, sets),
-        )
+            |batch| sampled.encode((batch, &mut tables.prepared), content, sets),
+        )?;
+        self.sprite_tables = Some(tables);
+        Ok(())
     }
 
     pub(super) fn offer_enemy_tiles(
@@ -335,18 +369,23 @@ impl RoomVideo {
 
     #[cfg(test)]
     fn begin_ordinary_sprites(&mut self) {
-        self.video.batch.restart_sprites();
-        self.video.batch.clear_high_oam();
+        let empty = self.video.batch.begin_frame();
+        self.video.batch.stage_sprite_frame(&empty);
         self.sprite_pending = Sprites::Pending;
     }
 
     pub(super) fn prepare_ordinary_sprites(
         &mut self,
-        draw: impl FnOnce(&mut NmiBatch) -> Result<super::ridley_picture::Spans, Fault>,
+        draw: impl FnOnce(
+            &mut NmiBatch,
+            &mut render::sprite::SpriteTable,
+        ) -> Result<super::ridley_picture::Spans, Fault>,
     ) -> Result<super::ridley_picture::Spans, Fault> {
-        let mut batch = self.video.batch.shaft_sprite_scratch();
-        let drawn = draw(&mut batch)?;
-        self.video.batch.install_shaft_sprites(&batch);
+        let mut batch = self.video.batch.begin_frame();
+        let mut tables = self.next_tables()?;
+        let drawn = draw(&mut batch, &mut tables.prepared)?;
+        self.sprite_tables = Some(tables);
+        self.video.batch.stage_sprite_frame(&batch);
         self.sprite_pending = Sprites::Pending;
         Ok(drawn)
     }

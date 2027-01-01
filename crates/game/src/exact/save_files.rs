@@ -1,13 +1,18 @@
 mod run;
 pub(crate) use run::visited_stations;
 
-use ::save_files::{
-    BatteryImage, Cartridge, CheckPair, CompletionMark, EncodedRun, MARK_BYTES,
-    RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot, SlotRecord,
-};
+mod image;
+mod original;
+use ::save_files::RunSnapshot;
 use data::save_files::Layout;
+use data::save_files::{CompletionMark, MARK_BYTES};
 use enum_map::EnumMap;
-use save_files::SaveFormat;
+pub use image::{
+    BatteryImage, CartridgeImage, EncodedRun, IMAGE_BYTES, PAYLOAD_WORDS, integrity_pair,
+    selection_of,
+};
+use image::{RememberedSelection, RetainedBytes, RetainedCartridgeData, SlotRecord};
+pub(crate) use original::Original;
 use types::file_select::Slot::{First, Second, Third};
 
 use crate::state::sram::{Check, Checks, SAVE_FILE_WORDS, SaveFile, SaveRam, UNUSED_WORDS, Unused};
@@ -15,27 +20,13 @@ use crate::state::sram::{Check, Checks, SAVE_FILE_WORDS, SaveFile, SaveRam, UNUS
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Format(pub Layout);
 
-const fn pair(check: Check) -> CheckPair {
-    CheckPair {
-        sum: check.sum,
-        complement: check.complement,
-    }
-}
-
-const fn check(pair: CheckPair) -> Check {
-    Check {
-        sum: pair.sum,
-        complement: pair.complement,
-    }
-}
-
 fn slot_record(SaveFile(bytes): &SaveFile, primary: Check, mirror: Check) -> SlotRecord {
     let mut payload = EncodedRun::zeroed();
     payload.as_mut_slice().copy_from_slice(bytes);
     SlotRecord {
         payload,
-        primary: pair(primary),
-        mirror: pair(mirror),
+        primary,
+        mirror,
     }
 }
 
@@ -45,7 +36,7 @@ fn save_file(slot: &SlotRecord) -> SaveFile {
     SaveFile(words)
 }
 
-fn unused_words(cartridge: &Cartridge) -> Unused {
+fn unused_words(cartridge: &CartridgeImage) -> Unused {
     let (retained_pairs, _) = cartridge.retained.bytes.as_slice().as_chunks::<2>();
     let CompletionMark(mark) = &cartridge.mark;
     let (mark_pairs, _) = mark.as_chunks::<2>();
@@ -62,25 +53,19 @@ fn unused_words(cartridge: &Cartridge) -> Unused {
     Unused(unused)
 }
 
-impl SaveFormat for Format {
-    fn completed_mark(&self) -> CompletionMark {
-        self.0.completed
-    }
-
-    fn incomplete_mark(&self) -> CompletionMark {
-        self.0.incomplete
-    }
-
-    fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
+impl Format {
+    pub fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
         self.encode_run(run).map_err(|Unencodable(button)| button)
     }
 
-    fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
+    #[must_use]
+    pub fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
         self.decode_run(payload)
     }
 
-    fn cartridge(&self, image: &BatteryImage) -> Cartridge {
-        let mut bytes = [0; ::save_files::IMAGE_BYTES];
+    #[must_use]
+    pub fn cartridge(&self, image: &BatteryImage) -> CartridgeImage {
+        let mut bytes = [0; IMAGE_BYTES];
         bytes.copy_from_slice(image.as_slice());
         let ram = SaveRam::from_bytes(&bytes);
         let [a, b, c] = ram.files;
@@ -101,7 +86,7 @@ impl SaveFormat for Format {
             .unwrap_or_default();
         crate::exact::copy_prefix(retained.as_mut_slice(), retained_bytes);
         crate::exact::copy_prefix(&mut mark, mark_bytes);
-        Cartridge {
+        CartridgeImage {
             slots,
             selection: RememberedSelection {
                 slot_word,
@@ -120,11 +105,12 @@ impl SaveFormat for Format {
         }
     }
 
-    fn image(&self, cartridge: &Cartridge) -> BatteryImage {
+    #[must_use]
+    pub fn image(&self, cartridge: &CartridgeImage) -> BatteryImage {
         let slots = [First, Second, Third].map(|slot| &cartridge.slots[slot]);
         let files = slots.map(save_file);
-        let primary = slots.map(|slot| check(slot.primary));
-        let mirror = slots.map(|slot| check(slot.mirror));
+        let primary = slots.map(|slot| slot.primary);
+        let mirror = slots.map(|slot| slot.mirror);
         let unused = unused_words(cartridge);
         let [sum, complement, mirror_sum, mirror_complement] = cartridge.retained.spare_words;
         let ram = SaveRam {
@@ -149,8 +135,8 @@ impl SaveFormat for Format {
 }
 
 pub use run::{
-    Unencodable, control_words, gear_words, profile_bytes, profile_from_bytes, progress_from_bytes,
-    writable,
+    Rules, Unencodable, control_words, gear_words, profile_bytes, profile_from_bytes,
+    progress_from_bytes, writable,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,7 +149,7 @@ pub enum BootProgress {
 
 const IMAGE_WORDS: u16 = {
     let count = 4096;
-    assert!(::save_files::IMAGE_BYTES == types::bounded::word_index(count) * size_of::<u16>());
+    assert!(IMAGE_BYTES == types::bounded::word_index(count) * size_of::<u16>());
     count
 };
 
@@ -179,7 +165,7 @@ impl BootProgress {
             Self::Testing(first) => test_words(words, usize::from(first)),
             Self::Restoring(first) => restore_words(words, usize::from(first)),
             Self::ClearingFiles(count) => {
-                let max = ::save_files::PAYLOAD_WORDS * 3;
+                let max = PAYLOAD_WORDS * 3;
                 let rest = words.get_mut(8..).unwrap_or_default();
                 let len = usize::from(count).min(max).min(rest.len());
                 rest.get_mut(..len).unwrap_or_default().fill([0; 2]);

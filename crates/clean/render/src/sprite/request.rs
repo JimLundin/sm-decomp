@@ -75,7 +75,7 @@ impl SpriteWindow {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteDrawRequest {
     pub layer: SpriteLayer,
     pub rank: SpriteRank,

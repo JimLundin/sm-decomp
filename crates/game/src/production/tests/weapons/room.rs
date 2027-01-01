@@ -50,16 +50,13 @@ fn a_room_snapshot_keeps_the_consumed_shot() {
         let expected = snapshot(shots);
         let live = admit(&entry, expected.clone());
         let saved = live.save().unwrap();
-        assert_eq!(
-            live.composed().unwrap().projectiles.as_ref(),
-            Some(&expected.shots)
-        );
+        assert_eq!(live.projectiles(), Some(expected.shots.as_ref()));
         assert_eq!(
             RoomAdmission::into_room(live.clone()).err(),
             Some(AdmissionFault::WrongScope)
         );
         let restored =
-            Production::restore(&saved, live.content().clone(), live.context.rules.clone())
+            Production::restore(&saved, live.checkpoint_content(), live.full_context().rules)
                 .unwrap();
         for mut run in [restored, live.restore_from(&saved).unwrap()] {
             assert_eq!(
@@ -72,7 +69,7 @@ fn a_room_snapshot_keeps_the_consumed_shot() {
             let extracted = RoomAdmission::into_power_room(run).unwrap();
             assert_eq!(extracted, expected);
             let resumed = admit(&entry, extracted);
-            assert_eq!(resumed.composed().unwrap(), live.composed().unwrap());
+            assert_eq!(resumed, live);
             assert_eq!(resumed.save().unwrap(), saved);
         }
     }
@@ -111,36 +108,51 @@ fn next_position(direct: &mut Production, resumed: &mut Production) -> Option<Pa
     pool.slots[ShotSlot::Slot0].body().map(|shot| shot.position)
 }
 
+fn room_world(
+    held: crate::production::RoomSnapshot,
+) -> crate::State<flow::modes::OpeningMusicState> {
+    crate::State {
+        mode: Some(crate::ModeState::Played(Box::new(held.room))),
+        video: Some(crate::VideoState::Room(held.video)),
+        cartridge: held.cartridge,
+        progress: Some(held.progress),
+        frame_clock: Some(held.clock),
+        ..crate::State::default()
+    }
+}
+
 #[test]
 fn only_an_ordinary_pool_and_its_own_assets_can_share_the_room() {
     let entry = RoomAdmission::new(content(), rules()).unwrap();
     let live = admit(&entry, snapshot(flying()));
     let scene = types::set_of([System::Scene]);
     let mixed = types::set_of([System::Scene, System::Projectiles]);
-    let no_shots = crate::State {
-        projectiles: None,
-        ..live.composed().unwrap().clone()
+    let no_shots = room_world(live.room_snapshot().unwrap().clone());
+    let world = crate::State {
+        projectiles: Some(Box::new(flying())),
+        ..no_shots.clone()
     };
+    let context = live.full_context();
     let no_assets = Content {
         projectiles: None,
-        ..live.content().clone()
+        ..context.content.clone()
     };
     let missiles = Content {
         projectiles: super::intro_missile_content().projectiles,
-        ..live.content().clone()
+        ..context.content.clone()
     };
     for (selection, state, assets) in [
-        (scene, &no_shots, live.content()),
-        (scene, live.composed().unwrap(), &no_assets),
-        (scene, live.composed().unwrap(), &missiles),
-        (mixed, live.composed().unwrap(), live.content()),
+        (scene, &no_shots, &context.content),
+        (scene, &world, &no_assets),
+        (scene, &world, &missiles),
+        (mixed, &world, &context.content),
     ] {
         assert_eq!(
             Production::admit_world(
                 state.clone(),
                 selection,
                 assets.clone(),
-                live.context.rules.clone()
+                context.rules.clone()
             )
             .err(),
             Some(AdmissionFault::WrongScope)
@@ -156,10 +168,10 @@ fn restore_checks_the_power_assets_rules_and_pool() {
         count: projectiles::ShotCount(0),
         ..flying()
     };
-    let invalid_world = crate::State {
-        projectiles: Some(Box::new(invalid)),
-        ..live.composed().unwrap().clone()
-    };
+    let invalid_world = crate::production::scope::RoomState::new(
+        live.room_snapshot().unwrap().clone(),
+        Some(Box::new(invalid)),
+    );
     let saved = live.save().unwrap();
     let corrupted = crate::production::SavedProduction {
         state: canonical::try_to_bytes(&invalid_world).unwrap(),
@@ -175,15 +187,50 @@ fn restore_checks_the_power_assets_rules_and_pool() {
         entry.restore(&saved).err(),
         Some(AdmissionFault::ContentChanged)
     );
+    let original = live.full_context();
     let changed = Rules {
         projectiles: projectiles::Rules {
             acceleration: projectiles::BeamSpeed(19),
             ..live.context.rules.projectiles
         },
-        ..live.context.rules.clone()
+        ..original.rules
     };
     assert_eq!(
-        Production::restore(&saved, live.content().clone(), changed).err(),
+        Production::restore(&saved, live.checkpoint_content(), changed).err(),
         Some(AdmissionFault::RulesChanged)
     );
+}
+
+#[test]
+fn mixed_room_retains_its_selection_and_snapshot() {
+    use crate::production::tests::fixtures;
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let expected = ordinary_clock_snapshot();
+    let held = room_world(expected.clone());
+    let inputs = entry.context();
+    let scene = crate::State {
+        audio: Some(Box::new(fixtures::transport())),
+        ..held
+    };
+    let mut live = Production::admit_world(
+        scene,
+        types::set_of([System::Scene, System::Audio]),
+        Content {
+            audio: Some(Box::new(fixtures::audio_content())),
+            ..inputs.content
+        },
+        inputs.rules,
+    )
+    .unwrap();
+    let saved = live.save().unwrap();
+    assert_eq!(
+        advance_clock_turn(&mut live),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Audio)
+        ))
+    );
+    assert_eq!(live.save().unwrap(), saved);
+    let restored = live.restore_from(&saved).unwrap();
+    assert_eq!(restored, live);
+    assert_eq!(RoomAdmission::into_room(restored), Ok(expected));
 }

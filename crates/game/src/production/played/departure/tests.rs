@@ -107,6 +107,7 @@ struct DepartingFlight {
 fn completed_station(
     health: player::health::State,
     palette: &render::Palette,
+    rules: super::Rules,
 ) -> super::explosion::State {
     let scenes::explosion::StationState {
         scene,
@@ -116,10 +117,14 @@ fn completed_station(
         health,
         subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
         palette: Box::new(palette.clone()),
-        sprites: crate::state::video::Oam::default(),
+        sprites: crate::exact::sprites::table::admit(
+            render::budget::Rules::REFERENCE,
+            &crate::state::video::Oam::default(),
+        )
+        .unwrap(),
         destination: types::NamedStart::LandingSite,
     }
-    .admit(super::Rules::REFERENCE.station.effects.places)
+    .admit(rules.effects.places)
     .unwrap();
     super::explosion::State {
         model: scenes::explosion::StationState {
@@ -183,10 +188,11 @@ fn fly_finished_frame(
     flying: &mut super::zebes::State,
     video: &mut crate::state::video::Video,
     capacity: WholeEnergy,
+    rules: super::Rules,
 ) -> super::zebes::Output {
     let mut clock = crate::production::played::tests::clock();
     let frame = super::zebes::Frame {
-        rules: super::Rules::REFERENCE.flight,
+        rules: rules.flight(),
         cut: super::zebes::Cut::Finished,
         capacity,
     };
@@ -203,6 +209,19 @@ fn fly_finished_frame(
 }
 
 #[test]
+fn station_checkpoint_uses_the_scene_model_encoding() {
+    let room = super::super::tests::state(Vec::new());
+    let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
+    let station = completed_station(health, &room.palette.current, super::Rules::REFERENCE);
+    let model = canonical::try_to_bytes(&station.model).unwrap();
+    assert_eq!(canonical::try_to_bytes(&station).unwrap(), model);
+    assert_eq!(
+        canonical::from_bytes::<super::explosion::State>(&model).unwrap(),
+        station
+    );
+}
+
+#[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{DepartureState, Run, zebes};
     use crate::state::video::Video;
@@ -210,7 +229,13 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
     let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
-    let station = completed_station(health, &room.palette.current);
+    let rules = super::Rules {
+        effects: effects::palette::Rules {
+            places: core::num::NonZeroU8::new(3).unwrap(),
+        },
+        ..super::Rules::REFERENCE
+    };
+    let station = completed_station(health, &room.palette.current, rules);
     let mut video = Video::default();
     let live = Run::from_station(station, DepartureState::dispatched(None), ceres_carry());
     let checkpoint = canonical::try_to_bytes(&live).unwrap();
@@ -224,7 +249,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let [live_flight, from_station_checkpoint] = flights;
     drop(from_station_checkpoint);
     for DepartingFlight { mut flying, .. } in [live_flight, reopened_flight] {
-        let out = fly_finished_frame(&mut flying, &mut video, capacity);
+        let out = fly_finished_frame(&mut flying, &mut video, capacity, rules);
         assert_ne!(
             out.scene.requests.handoff, None,
             "the finished flight must ask for the handoff"

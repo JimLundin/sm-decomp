@@ -62,8 +62,7 @@ impl State {
                     .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
                 s.blackout
                     .validate(machine, &content.shaft)
-                    .map_err(AdmissionFault::Blackout)?;
-                rules.check_capacity().map_err(AdmissionFault::Departure)
+                    .map_err(AdmissionFault::Blackout)
             }
             Self::Cinematics(run) => run
                 .validate(machine.video, &content.departure, rules)
@@ -163,7 +162,7 @@ impl Shaft {
     ) -> Result<departure::Run, ProductionFault> {
         video.publish_committed();
         let run = self
-            .dispatch(dispatch, scope.rules.station.effects)
+            .dispatch(dispatch, scope.rules.effects)
             .map_err(departure_fault)?;
         run.validate(Some(video), &scope.content.departure, scope.rules)
             .map_err(departure_fault)?;
@@ -198,7 +197,7 @@ impl Shaft {
             health: receipt.health,
             subtitles: run.subtitles,
             palette: Box::new(receipt.colours.clone()),
-            sprites: receipt.oam,
+            sprites: receipt.sprites.clone(),
             destination: run.destination,
         };
         let next_entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)

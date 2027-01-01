@@ -1,22 +1,21 @@
+pub mod requests;
+pub mod table;
 use core::ops::Range;
 
-use crate::intent::{SpriteDraw, SpritePiece};
+use crate::production::played::clock_picture::ClockPiece;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
+#[cfg(test)]
 use data::assets::actors::BASE_COLOURS;
 use data::spritemap::SpriteAttributes;
-use hud::CountdownContribution;
+#[cfg(test)]
 use player::appearance::BodyDraw;
 use render::OwnerSets;
-use render::budget::{
-    self, Cursor, Draw, HiddenSlots, PictureRun, Placement, Rules, SettingIndex, SlotIndex,
-    SlotsUsed,
-};
+use render::budget::{self, HiddenSlots, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFigure, SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+    SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
 };
-use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
@@ -38,45 +37,58 @@ fn clear_high_slots(oam: &mut Oam, slots: Range<usize>) {
     }
 }
 
-struct ArchivedFigure {
-    placing: budget::Placing,
-    figure: SpriteFigure,
-}
-
-impl ArchivedFigure {
-    fn prepare(draw: Draw, pieces: Vec<SpritePiece>) -> Option<Self> {
-        let placing = draw.placing();
-        let figure = SpriteFigure::new(
-            pieces
-                .into_iter()
-                .map(SpritePiece::wrapping_piece)
-                .collect::<Option<Vec<sprite::SpritePiece>>>()?,
-            Vec::new(),
-        )?;
-        Some(Self { placing, figure })
-    }
-}
-
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
         self.oam.clear_high();
     }
 
-    pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+    pub fn write_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.write_ordered(frame, None)
+    }
+
+    fn write_ordered(&mut self, frame: &SpriteFrame, reset: Option<usize>) -> Result<(), Refusal> {
         check_frame(frame)?;
         check_table(frame.rules)?;
         self.check_sprite_rules(frame.rules)?;
+        let used =
+            SlotsUsed::restore(frame.rules, frame.next.0).map_err(|_| Refusal::InvalidCursor)?;
         self.clear_high_oam();
-        self.write_placed(&frame.writes);
-        self.restart_sprites();
+        self.write_placed(&frame.writes, reset);
+        self.reserve_sprites(used);
         self.hide_unused_sprites(frame.hidden);
         Ok(())
     }
 
-    pub(crate) fn prepare_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
-        self.write_sprite_frame(frame)?;
+    pub fn publish_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.write_frame(frame)?;
+        self.restart_sprites();
+        Ok(())
+    }
+
+    pub(crate) fn prepare_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.prepare_with_reset(frame, None)
+    }
+
+    pub(crate) fn prepare_with_reset(
+        &mut self,
+        frame: &SpriteFrame,
+        reset: Option<usize>,
+    ) -> Result<(), Refusal> {
+        self.write_ordered(frame, reset)?;
         self.hide_sprite_tail();
         Ok(())
+    }
+
+    pub fn compose_frame(
+        &mut self,
+        sets: &OwnerSets,
+        order: &SpriteFrameOrder,
+        requests: &[SpriteDrawRequest],
+    ) -> Result<SpriteFrame, Refusal> {
+        let frame = sprite::frame(self.sprites.rules, sets, order, requests)
+            .map_err(Refusal::NoOwnerSet)?;
+        self.prepare_frame(&frame)?;
+        Ok(frame)
     }
 
     fn check_sprite_rules(&self, rules: Rules) -> Result<(), Refusal> {
@@ -124,11 +136,15 @@ impl NmiBatch {
         self.append_sprite_writes(&placed)
     }
 
-    pub(crate) fn append_requests(
+    #[cfg(test)]
+    pub fn append_requests(
         &mut self,
         sets: &OwnerSets,
         requests: &[SpriteDrawRequest],
     ) -> Result<(), Refusal> {
+        if !self.is_cursor_admitted() {
+            return Err(Refusal::InvalidCursor);
+        }
         let mut prepared = Self {
             oam: self.oam,
             sprites: self.sprites,
@@ -164,45 +180,13 @@ impl NmiBatch {
             let next = SlotsUsed::restore(self.sprites.rules, next_slots)
                 .map_err(|_| Refusal::InvalidCursor)?;
             clear_high_slots(&mut self.oam, reset);
-            self.write_placed(&contribution.writes);
+            self.write_placed(&contribution.writes, None);
             self.reserve_sprites(next);
             Ok(())
         }
     }
 
-    pub(crate) fn append_archived_visits(
-        &mut self,
-        visits: &[SpriteDraw],
-        layer: SpriteLayer,
-    ) -> Result<(), Refusal> {
-        for visit in visits {
-            let group = self.plan_sprite_draw(visit, budget::Placing::Wrapping, layer)?;
-            self.append_sprite_writes(&group)?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn plan_sprite_draw(
-        &self,
-        picture: &SpriteDraw,
-        mode: budget::Placing,
-        layer: SpriteLayer,
-    ) -> Result<SpriteContribution, Refusal> {
-        let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
-        let figures = runs
-            .into_iter()
-            .map(|PictureRun { draw, pieces }| ArchivedFigure::prepare(draw, pieces))
-            .collect::<Option<Vec<ArchivedFigure>>>()
-            .ok_or(Refusal::Pieces)?;
-        let origin = Pair { x: 0, y: 0 };
-        let requests = figures
-            .into_iter()
-            .map(|group| SpriteDrawRequest::unclipped(layer, group.figure, origin, group.placing))
-            .collect::<Vec<SpriteDrawRequest>>();
-        self.plan_sprite_layer(&BASE_COLOURS, layer, &requests)
-    }
-
-    fn plan_sprite_layer(
+    pub(crate) fn plan_sprite_layer(
         &self,
         sets: &OwnerSets,
         layer: SpriteLayer,
@@ -221,6 +205,7 @@ impl NmiBatch {
         .map_err(|error| plan_refusal(&error))
     }
 
+    #[cfg(test)]
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
         for draw in groups {
             let group = draw.sprite_group().ok_or(Refusal::Pieces)?;
@@ -229,8 +214,9 @@ impl NmiBatch {
         Ok(())
     }
 
-    fn write_placed(&mut self, pieces: &[SpritePlacedPiece]) {
+    fn write_placed(&mut self, pieces: &[SpritePlacedPiece], reset: Option<usize>) {
         for piece in pieces {
+            self.oam.reset_settings(piece, reset);
             let PlanePosition { column, row } = piece.decoded.encoded_position();
             let [x, _] = column.to_le_bytes();
             let look = attributes(piece.look);
@@ -345,6 +331,16 @@ impl Oam {
         }
     }
 
+    fn reset_settings(&mut self, piece: &SpritePlacedPiece, reset: Option<usize>) {
+        if reset != Some(piece.request.0) {
+            return;
+        }
+        if let Some(slot) = piece.placement.slot() {
+            let start = usize::from(slot.get());
+            clear_high_slots(self, start..start.saturating_add(1));
+        }
+    }
+
     fn write_entry(&mut self, placement: Placement, entry: OamEntry, high: u8) {
         match placement {
             Placement::Slot(slot) => self.write_slot(slot, entry, high),
@@ -418,48 +414,72 @@ fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
     }
 }
 
-pub(crate) type ClockSprite = [u8; 5];
-
-pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSprite>>, Refusal> {
-    match picture {
-        CountdownContribution::Kept => Ok(None),
-        CountdownContribution::Absent => Ok(Some(Vec::new())),
-        CountdownContribution::Placed(contribution) => {
-            let mut batch = NmiBatch {
-                sprites: Cursor::start(contribution.rules),
-                ..NmiBatch::default()
+pub(crate) fn planned_clock(
+    contribution: hud::CountdownContribution,
+) -> Result<Option<Vec<ClockPiece>>, Refusal> {
+    match contribution {
+        hud::CountdownContribution::Kept => Ok(None),
+        hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
+        hud::CountdownContribution::Placed(plan) => {
+            check_clock(&plan)?;
+            let parked = ClockPiece {
+                place: sprite::SpriteDecodedPlace::Parked,
+                mode: budget::Placing::Capped,
+                look: data::spritemap::SpritemapEntry::default()
+                    .wrapping_piece()
+                    .ok_or(Refusal::Pieces)?
+                    .look,
             };
-            batch.append_sprite_writes(&contribution)?;
-            Ok(Some(timer_sprites(&batch, contribution.writes.len())))
+            let prefix = Vec::from_iter(core::iter::repeat_n(parked, plan.writes.len()));
+            let slots = plan
+                .writes
+                .into_iter()
+                .try_fold(prefix, insert_clock_piece)?;
+            Ok(Some(slots))
         }
     }
 }
 
-fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<ClockSprite> {
-    let (groups, _) = batch.oam.low.as_chunks::<HIGH_BYTE_LANES>();
-    let high = &batch.oam.high;
-    if groups.len() == high.len() {
-        groups
-            .iter()
-            .zip(high)
-            .flat_map(|(entries, &bits)| clock_lanes(entries, bits))
-            .take(count)
-            .collect()
-    } else {
-        Vec::new()
+fn insert_clock_piece(
+    mut slots: Vec<ClockPiece>,
+    piece: SpritePlacedPiece,
+) -> Result<Vec<ClockPiece>, Refusal> {
+    let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
+    if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
+        *destination = ClockPiece {
+            place: piece.decoded,
+            mode: piece.mode,
+            look: piece.look,
+        };
     }
+    Ok(slots)
 }
 
-fn clock_lanes(entries: &[OamEntry], bits: u8) -> impl Iterator<Item = ClockSprite> {
-    entries
-        .iter()
-        .enumerate()
-        .map(move |(lane, &entry)| clock_sprite(entry, bits, lane))
+fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
+    check_table(contribution.rules)?;
+    check_placed(contribution.rules, &contribution.writes)?;
+    let _ = SlotsUsed::restore(contribution.rules, contribution.next.0)
+        .map_err(|_| Refusal::InvalidCursor)?;
+    Ok(())
 }
 
-const fn clock_sprite(entry: OamEntry, bits: u8, lane: usize) -> ClockSprite {
-    let high = (bits >> high_slot_shift(lane)) & HIGH_SLOT_MASK;
-    [entry.x, entry.y, entry.tile, entry.attributes, high]
+pub struct ClockEntry {
+    pub entry: OamEntry,
+    pub obj_bits: u8,
+}
+
+#[must_use]
+pub fn clock_entry(piece: ClockPiece) -> ClockEntry {
+    let PlanePosition { column, row } = piece.place.encoded_position();
+    let [x, high] = column.to_le_bytes();
+    let bits = match piece.mode {
+        budget::Placing::Lone => 0,
+        budget::Placing::Wrapping | budget::Placing::Capped => mapped_high(high, piece.look.size),
+    };
+    ClockEntry {
+        entry: low_entry(x, row, attributes(piece.look)),
+        obj_bits: bits,
+    }
 }
 
 #[cfg(test)]

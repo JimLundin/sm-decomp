@@ -585,3 +585,173 @@ action = { encoding_boundary = [
   { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], end = ["First"], result = "Nothing", state = "Preserved", image = "Preserved" },
   { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], end = ["Finished"], result = "Nothing", state = "StoredPairCommitted" },
 ] }
+
+# Independent storage. These are invented typed values, with no cartridge layout.
+# Expand each storage row over the slot, save and copy lists. Arrival uses
+# end-of-frame HandsOn. Escape uses a direct save at Crateria station 3.
+# In both, the persistent Crateria cell starts at 5, and an omitted cell at
+# 7 reads back at 0. Use 57 energy out of 100 and 19 items unless the row
+# supplies another energy or items. The incoming control is valid.
+#
+# Each slot initially holds a valid unsupported restart, energy 41 of 99,
+# zero items and check class 401. Both copies accept 401. The chosen slot
+# is active, remembered, inspected and has the row's spare in the named copy.
+# Both preserves the two equal prior copies. Broken supplies incomplete copies with
+# opposite matching halves. They can never accept a record. All other
+# copies stay as they were. Class 0 accepts cleared data. Class 402 accepts
+# none of these captures. The numeric classes below are opaque to the owner.
+#
+# The two fixed records at 401 and 0 are admitted independently. For
+# incoming captures and their loaded histories the invented rule adds
+# energy, item count, earlier contribution,
+# visible cell and retained contribution. Both save destinations have equal
+# contribution in this example. Default earlier and visible values are 5.
+# Retained defaults to 0. An unchanged cell keeps its earlier contribution.
+# A changed cell replaces both contributions with the new cell value.
+# After a successful load the stored values become the run's new history.
+# A write alone never replaces the live run's history.
+#
+# Supply uses the entering file and the supplied live run. Reload starts
+# by loading a valid stored run at the specified save destination. Its
+# ordinary check matches its contents. For Keep and Reread, both checks
+# initially accept 5. The edit field changes the cell
+# after loading or supplying the run. For Keep and Reread, load at 5, edit
+# to 9 and successfully write both checks. Then retain both new checks
+# or give one copy the supplied spare, preserving the other. Keep carries
+# the live run through restore. Reread chooses the successfully stored
+# 9 after a fresh mount. Finally return the cell to 5 and save again.
+#
+# A row gives the expected class at the interrupted capture and the result
+# of choosing after a direct menu on the partial storage. Saved restores
+# the capture. Cleared loads a valid zero-energy run. Fresh begins at 99.
+# Check a separate boot before menu, a restored selection and a later read.
+# After remount or boot, choice before inspection refuses unchanged. An
+# ordinary reread keeps the inspected menu set. Boot resets inspection.
+# The menu is present only for Saved, also for Cleared on slot A if boot
+# cleared it first. A valid earlier slot stops boot. Each trial must also
+# restore a complete pending checkpoint after dropping the original owner,
+# hold, refuse conflicting requests and finish exactly once, then load Saved.
+# Check after changing live energy to 2, items to 28, visible cell to 3
+# and Shoot to typed Start, both before and after checkpoint transfer.
+# Persist both retained checks, the current value and the pending value
+# as typed data. Recreate each receiver from its own saved data only.
+# Drop the original receiver before reread or continuation. Keep the
+# remembered choice, inspection and active slot distinct. Mark Other means
+# a retained unrecognized mark. Boot offers four demos only for Completed
+# with a successful read. Other and Incomplete give three.
+
+[[vector]]
+id = "C-retained-check"
+entries = ["ReadSlot", "WriteFile", "ArrivalSaves", "ChooseFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Primary", "Mirror"]
+mark = "Incomplete"
+trial = [
+  { start = "Supply", spare = 86, energy = 57, class = 86, result = "Saved" },
+  { start = "Supply", spare = 86, energy = 58, class = 87, result = "Fresh" },
+  { start = "Supply", spare = 86, energy = 59, class = 88, result = "Fresh" },
+  { start = "Supply", spare = 87, energy = 57, class = 86, result = "Fresh" },
+  { start = "Supply", spare = 87, energy = 58, class = 87, result = "Saved" },
+  { start = "Supply", spare = 87, energy = 59, class = 88, result = "Fresh" },
+  { start = "Supply", spare = 88, energy = 57, class = 86, result = "Fresh" },
+  { start = "Supply", spare = 88, energy = 58, class = 87, result = "Fresh" },
+  { start = "Supply", spare = 88, energy = 59, class = 88, result = "Saved" },
+]
+
+[[vector]]
+id = "C-different-same-check"
+entries = ["ReadSlot", "EncodeRun", "WriteFile"]
+[vector.action.storage]
+slot = ["B"]
+save = ["Arrival", "Escape"]
+copy = ["Mirror"]
+mark = "Incomplete"
+trial = [
+  { start = "Supply", spare = 86, energy = 58, items = 18, class = 86, result = "Saved" },
+]
+
+[[vector]]
+id = "C-cleared-check"
+entries = ["ReadSlot", "BootFiles", "MenuFiles", "ChooseFile", "WriteFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Primary", "Mirror"]
+mark = "Completed"
+trial = [
+  { start = "Supply", spare = 86, class = 86, result = "Saved" },
+  { start = "Supply", spare = 0, class = 86, result = "Cleared" },
+  { start = "Supply", spare = 402, class = 86, result = "Fresh" },
+]
+
+[[vector]]
+id = "C-whole-checks"
+entries = ["ReadSlot", "BootFiles", "WriteFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Both", "Broken"]
+mark = "Completed"
+trial = [
+  { start = "Supply", class = 86, result = "Fresh" },
+]
+
+[[vector]]
+id = "C-capture-history"
+entries = ["ReadSlot", "EncodeRun", "WriteFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Primary", "Mirror"]
+mark = "Other"
+trial = [
+  { start = "Supply", spare = 86, energy = 58, items = 18, class = 86, result = "Saved" },
+  { start = "Supply", spare = 86, energy = 58, class = 87, result = "Fresh" },
+  { start = "Supply", spare = 86, retained = 1, class = 87, result = "Fresh" },
+  { start = "Supply", spare = 86, omitted = 6, class = 86, result = "Saved" },
+  { start = "Supply", spare = 82, earlier = 2, class = 83, result = "Fresh" },
+  { start = "Supply", spare = 94, earlier = 2, edit = 9, class = 94, result = "Saved" },
+  { start = "Supply", spare = 83, earlier = 2, class = 83, result = "Saved" },
+  { start = "Supply", spare = 95, earlier = 2, edit = 9, class = 94, result = "Fresh" },
+]
+
+[[vector]]
+id = "C-equal-before-edit"
+entries = ["ChooseFile", "EncodeRun", "WriteFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Primary", "Mirror"]
+mark = "Incomplete"
+trial = [
+  { start = "Reload", earlier = 1, retained = 1, spare = 95, edit = 9, class = 95, result = "Saved" },
+  { start = "Reload", earlier = 2, retained = 0, spare = 95, edit = 9, class = 94, result = "Fresh" },
+]
+
+[[vector]]
+id = "C-revert-after-save"
+entries = ["ChooseFile", "EncodeRun", "WriteFile", "ReadSlot"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Primary", "Mirror"]
+mark = "Incomplete"
+trial = [
+  { start = "Keep", earlier = 1, spare = 82, class = 82, result = "Saved" },
+  { start = "Reread", earlier = 1, spare = 82, class = 86, result = "Fresh" },
+]
+
+[[vector]]
+id = "C-revert-both-new"
+entries = ["ReadSlot", "EncodeRun", "WriteFile"]
+[vector.action.storage]
+slot = ["A", "B", "C"]
+save = ["Arrival", "Escape"]
+copy = ["Both"]
+mark = "Incomplete"
+trial = [
+  { start = "Keep", earlier = 1, class = 82, result = "Fresh" },
+  { start = "Reread", earlier = 1, class = 86, result = "Fresh" },
+]

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::plm::ScrollLists;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use crate::room::{self, BossBits, RoomState};
+use crate::room::{self, BossBits, DOOR_BANK, ROOM_BANK, RoomKey, RoomState};
 use crate::tileset::TilesetIndex;
 use data::assets::actors::EnemySheets;
 use data::assets::start::Starts;
@@ -25,7 +25,7 @@ use data::assets::world::{
     RoomSetup, ScreenCoordinate, VentMount, Version, World,
 };
 use data::level::{Block, BlockKind};
-use data::room::{Area, DOOR_BANK, MapPosition, RoomKey, Screens};
+use data::room::{Area, MapPosition, Screens};
 use rooms::loader::{RoomId, TilesetId};
 use types::DoorwayId;
 
@@ -85,8 +85,6 @@ const PLACES: [NativeRoom; 10] = [
     NativeRoom::new(CONSTRUCTION_ZONE, 0x9f11, EnemyTiles::None),
     NativeRoom::new(BLUE_BRINSTAR_ELEVATOR, 0x97b5, EnemyTiles::None),
 ];
-
-const ROOM_BANK: u8 = 0x8f;
 
 const DOORWAYS: [NativeLocation<DoorwayId, u16>; 13] = [
     NativeLocation::new(morph_ball::TO_GREEN_HILL, 0x8e9e),

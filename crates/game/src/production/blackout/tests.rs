@@ -2,12 +2,11 @@ use super::{
     BlackoutPhase, BlackoutState, Cartridge, Content, Countdown, Cut, ElevatorArrival,
     ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, PassagePublication,
     ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, TimerActivity,
-    TimerCentiseconds, Video, Work, WorkPass, frame, save_files,
+    TimerCentiseconds, Video, Work, WorkPass, frame,
 };
+use crate::exact::save_files::{BatteryImage, EncodedRun};
 use crate::production::played::save_snapshot::SaveLocation;
 use crate::state::video::VramWord;
-use ::save_files::SaveFormat;
-use ::save_files::{BatteryImage, EncodedRun, SaveFilesState};
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, PreparedPicture, RoomName, StatusBarStock, TimerSprite,
     WaitPasses,
@@ -48,21 +47,37 @@ struct Pending {
     content: Content,
 }
 
+fn empty_tables() -> super::Tables {
+    let table = crate::exact::sprites::table::admit(
+        render::budget::Rules::REFERENCE,
+        &crate::state::video::Oam::default(),
+    )
+    .unwrap();
+    super::Tables {
+        prepared: table.clone(),
+        published: table,
+    }
+}
+
 fn pending() -> Pending {
     let format = Format::test_format();
-    let files = SaveFilesState {
-        active: Some(types::file_select::Slot::Second),
-        ..save_files::power_on(&format, &BatteryImage::zeroed())
-    };
+    let mut cartridge = Cartridge::power_on(&format, &BatteryImage::zeroed());
+    cartridge.state.activate(types::file_select::Slot::Second);
     Pending {
         state: State {
             owners: pending_owners(&format),
+            sprites: empty_tables(),
+            cursor: crate::state::video::NmiBatch::default().sprites,
+            colours: crate::exact::encode::staged::Staged {
+                prepared: render::Palette::BLACK,
+                published: render::Palette::BLACK,
+            },
             platform: None,
             hud: None,
         },
         machine: Machine {
             video: Video::default(),
-            cartridge: Cartridge::from_saved_state(files),
+            cartridge,
             clock: frame::State {
                 count: ::hud::FrameCount(7),
                 finished_frames: 19,
@@ -172,6 +187,34 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         content,
     } = pending();
     let mut state = restored_save(pending_state);
+    let grey = render::Colour::from_channels([16; 3]);
+    state.colours.install(
+        Some(render::Palette(std::array::repeat(grey))),
+        PassagePublication::Held,
+    );
+    state
+        .sprites
+        .prepared
+        .horizontal(render::budget::SlotsUsed::NONE, 41)
+        .unwrap();
+    publish_after_hold(&mut state, &mut machine, &content, grey);
+    let run = &state.owners.run;
+    let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
+    assert_eq!(run.profile.energy.count, 42);
+    assert_eq!(saved.payload.run.profile.energy.count, 24);
+    assert_eq!(
+        state.owners.scene.published.timer_sprites,
+        [TimerSprite(31)]
+    );
+    assert_dispatches_once(&mut state, &mut machine, &content);
+}
+
+fn publish_after_hold(
+    state: &mut State,
+    machine: &mut Machine,
+    content: &Content,
+    grey: render::Colour,
+) {
     for cut in [
         Cut {
             work: Work::VerticalEnded,
@@ -187,20 +230,14 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             ..NEW_CUT
         },
     ] {
-        assert_quiet_cut(&mut state, &mut machine, cut, &content);
+        assert_quiet_cut(state, machine, cut, content);
+        let shown = if cut.publication.should_publish() {
+            grey
+        } else {
+            render::Colour::BLACK
+        };
+        assert_eq!(state.colours.published.0.last(), Some(&shown));
     }
-    let run = &state.owners.run;
-    let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
-    assert_eq!(run.profile.energy.count, 42);
-    assert_eq!(
-        content.format.decode(&saved.payload).profile.energy.count,
-        24
-    );
-    assert_eq!(
-        state.owners.scene.published.timer_sprites,
-        [TimerSprite(31)]
-    );
-    assert_dispatches_once(&mut state, &mut machine, &content);
 }
 
 fn assert_quiet_cut(state: &mut State, machine: &mut Machine, cut: Cut, content: &Content) {
@@ -258,7 +295,7 @@ fn with_queued_last(machine: &Machine, word: u16) -> Machine {
     }
 }
 
-fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
+fn assert_interrupted(state: &mut State, machine: &mut Machine, content: &Content) {
     assert_eq!(
         state
             .advance(
@@ -275,19 +312,30 @@ fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Co
         None,
         "an interrupted cut must not dispatch"
     );
-    let mut invalid = with_shown_last(machine, 0x8000);
-    assert_eq!(
-        state.advance(&mut invalid, NEW_CUT, content),
-        Err(Fault::Picture)
-    );
+}
+fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
+    assert_interrupted(state, machine, content);
+    state
+        .colours
+        .install(Some(render::Palette::BLACK), PassagePublication::Held);
     let grey = render::Colour::from_channels([16; 3]);
-    let mut greyed = with_queued_last(&with_shown_last(machine, grey.bits()), 0x1234);
+    let mut greyed = with_queued_last(&with_shown_last(machine, 0x8000), 0x1234);
+    state
+        .sprites
+        .prepared
+        .horizontal(render::budget::SlotsUsed::NONE, 17)
+        .unwrap();
+    greyed
+        .video
+        .memory
+        .show_oam(crate::state::video::Oam::default());
     let dispatch = state
         .advance(&mut greyed, NEW_CUT, content)
         .unwrap()
         .dispatch
         .unwrap();
     assert_eq!(dispatch.colours.0.last(), Some(&grey));
+    assert_eq!(dispatch.sprites.entries().first().unwrap().column, 41);
     assert_eq!(
         state.advance(machine, NEW_CUT, content).unwrap().dispatch,
         None,
@@ -334,6 +382,62 @@ const RESTORED_CUTS: [Cut; 4] = [
         standing: None,
     },
 ];
+
+fn pending_blackout() -> crate::production::Production {
+    use crate::production::{Production, Rules, SceneContent};
+    let Pending {
+        state,
+        machine,
+        content,
+    } = pending();
+    Production::admit_scene_state(
+        crate::State {
+            mode: Some(crate::ModeState::Blackout(Box::new(state))),
+            video: Some(Box::new(machine.video).into()),
+            cartridge: Some(Box::new(machine.cartridge)),
+            frame_clock: Some(machine.clock),
+            ..crate::State::default()
+        },
+        SceneContent::Blackout(Box::new(content)),
+        Rules::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn played_refuses_blackout_state_even_with_the_room_identity() {
+    use crate::production::played::tests::{
+        advance_clock_turn, content, ordinary_clock_snapshot, rules,
+    };
+    use crate::production::{AdmissionFault, Production, RoomAdmission, SavedProduction};
+    let blackout = pending_blackout();
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let mut live = entry.admit(ordinary_clock_snapshot()).unwrap();
+    let before = live.save().unwrap();
+    let foreign = SavedProduction {
+        state: blackout.save().unwrap().state,
+        ..before.clone()
+    };
+    assert_eq!(live.composed(), None);
+    let reason = crate::production::scope::RoomState::decode(&foreign.state).unwrap_err();
+    let fault = AdmissionFault::Checkpoint(reason);
+    assert_eq!(entry.restore(&foreign).err().as_ref(), Some(&fault));
+    let local = live.restore_from(&foreign);
+    assert_eq!(local, Err(fault));
+    assert_eq!(
+        local,
+        Production::restore(
+            &foreign,
+            live.checkpoint_content(),
+            live.full_context().rules
+        )
+    );
+    assert_eq!(live.save().unwrap(), before);
+    let mut resumed = live.restore_from(&before).unwrap();
+    let turn = advance_clock_turn(&mut live).unwrap();
+    assert_eq!(advance_clock_turn(&mut resumed), Ok(turn));
+    assert_eq!(live, resumed);
+}
 
 #[test]
 fn a_checkpoint_restores_the_scene_and_the_carried_owners() {

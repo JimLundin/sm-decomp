@@ -1,5 +1,6 @@
 use super::Fault;
 use crate::exact::sprites::attributes;
+pub use crate::exact::sprites::table::Tables;
 use crate::production::hud::countdown_art;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, Video, VramWord};
@@ -9,6 +10,7 @@ use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
 use render::budget::SlotsUsed;
 use render::sprite::SpriteFrameInputs;
+
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +29,10 @@ impl Platform {
 
 pub(super) fn draw(
     batch: &mut NmiBatch,
+    (table, cursor): (
+        &mut render::sprite::SpriteTable,
+        &mut render::budget::Cursor,
+    ),
     figures: &Figures,
     picture: CountdownPicture,
 ) -> Result<Vec<TimerSprite>, Fault> {
@@ -35,7 +41,7 @@ pub(super) fn draw(
         .sprite_contribution(
             || Ok::<_, Fault>(&art),
             SpriteFrameInputs {
-                rules: batch.sprites.rules,
+                rules: cursor.rules,
                 sets: &BASE_COLOURS,
             },
             SlotsUsed::NONE,
@@ -49,8 +55,7 @@ pub(super) fn draw(
     let CountdownContribution::Placed(placed) = planned else {
         return Err(Fault::Timer);
     };
-    batch
-        .write_sprite_group(&placed, 0..placed.writes.len())
+    crate::exact::sprites::table::stage(batch, (table, cursor), &placed, 0..placed.writes.len())
         .map_err(Fault::Sprites)?;
     Ok(placed
         .writes

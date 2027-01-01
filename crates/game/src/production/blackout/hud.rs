@@ -1,16 +1,15 @@
 use super::Fault;
 use crate::exact::encode::tiles;
-use crate::production::hud::entries;
+use crate::production::hud::{ControlsTurn, Frame, FrameFault, entries, mini_map};
 use crate::state::video::NmiBatch;
-use core::num::Wrapping;
 use hud::{
-    CancelButton, ClickContext, Controls, CountdownInputs, CountdownPicture, Dropped,
-    FinishedFrames, FrameCount, FrameInputs, HudPictures, MiniMapInputs, MovedBy, Room, Rules,
-    SamusMap, SelectButton, StockAtStart,
+    CancelButton, ClickContext, Controls, CountdownInputs, CountdownPicture, FinishedFrames,
+    FrameCount, HudPictures, ItemControlInputs, MovedBy, Room, Rules, SamusMap, SelectButton,
+    StockAtStart,
 };
 use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover, StatusBarFrames};
 use serde::{Deserialize, Serialize};
-use types::Pair;
+use types::RoomLock;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
@@ -34,22 +33,11 @@ impl LockedHud {
         bar: &LockedStatusBar,
         batch: &mut NmiBatch,
     ) -> Result<CountdownPicture, Fault> {
-        if bar.events.is_empty() {
-            self.prepare_frame(content, &frame_inputs(content, bar), batch)
-        } else {
-            Err(Fault::Hud)
+        if !bar.events.is_empty() {
+            return Err(Fault::Hud);
         }
-    }
-
-    fn prepare_frame(
-        &mut self,
-        content: &HudContent,
-        frame: &FrameInputs,
-        batch: &mut NmiBatch,
-    ) -> Result<CountdownPicture, Fault> {
-        let out = self
-            .model
-            .frame_of_play(
+        let out = ControlsTurn::Late(&mut self.model)
+            .finish(
                 hud::HudContent {
                     look: hud::HudLook {
                         rules: &content.rules,
@@ -57,12 +45,12 @@ impl LockedHud {
                     },
                     map: &content.map,
                 },
-                frame,
+                hud_frame(content, bar),
             )
-            .map_err(|_| Fault::Timer)?;
-        if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
-            return Err(Fault::HudInput(input));
-        }
+            .map_err(|fault| match fault {
+                FrameFault::Countdown => Fault::Timer,
+                FrameFault::Input(input) => Fault::HudInput(input),
+            })?;
         if out.events.is_empty() {
             let cells = entries(&self.model).map_err(|_| Fault::Hud)?;
             tiles::queue_overlay(batch, 1, &cells);
@@ -73,34 +61,29 @@ impl LockedHud {
     }
 }
 
-const fn frame_inputs(content: &HudContent, bar: &LockedStatusBar) -> FrameInputs {
+const fn hud_frame(content: &HudContent, bar: &LockedStatusBar) -> Frame {
     let ordinary = &bar.ordinary;
     let StatusBarFrames(frame_count) = bar.frame;
-    let Wrapping(x) = ordinary.position.x;
-    let Wrapping(y) = ordinary.position.y;
-    FrameInputs {
-        frame: FrameCount(frame_count),
-        stock_at_start: content.stock,
-        moved_by: moved_by(bar.mover),
-        controls: Controls {
-            select: SelectButton::NotPressed,
-            cancel: CancelButton::NotPressed,
-            facing: ordinary.facing,
+    Frame {
+        count: FrameCount(frame_count),
+        item_controls: ItemControlInputs {
+            stock: content.stock,
+            moved_by: moved_by(bar.mover),
+            controls: Controls {
+                select: SelectButton::NotPressed,
+                cancel: CancelButton::NotPressed,
+                facing: ordinary.facing,
+            },
         },
-        mini_map: MiniMapInputs {
-            runs: ordinary.mini_map_turn,
-            turned_on: hud::MiniMapWake::Unchanged,
-            position: Pair { x, y },
-            room: content.room,
-            map_collected: content.map_collected,
-        },
-        mother_brain_falls: hud::MotherBrainFall::NoFall,
+        mini_map: mini_map(
+            ordinary.mini_map_turn,
+            ordinary.position,
+            content.room,
+            content.map_collected,
+        ),
         energy: bar.energy,
         supplies: bar.supplies,
-        collected: None,
         click_context: ClickContext::Unrestricted,
-        dropped_before_bar: Dropped::Nothing,
-        dropped_after_bar: Dropped::Nothing,
         countdown: CountdownInputs {
             runs: runs(bar.countdown),
             start: None,
@@ -110,10 +93,11 @@ const fn frame_inputs(content: &HudContent, bar: &LockedStatusBar) -> FrameInput
 }
 
 pub(super) const fn moved_by(mover: Mover) -> MovedBy {
-    match mover {
-        Mover::Player => MovedBy::Player,
-        Mover::StationElevator => MovedBy::Elevator,
-    }
+    let lock = match mover {
+        Mover::Player => RoomLock::Open,
+        Mover::StationElevator => RoomLock::Locked,
+    };
+    crate::production::hud::moved_by(lock)
 }
 
 pub(super) const fn runs(countdown: CountdownRuns) -> hud::CountdownRuns {

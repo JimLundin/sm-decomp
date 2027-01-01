@@ -128,13 +128,17 @@ jobs:
         if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.run_checks != 'false' && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps checks
       - name: Recheck every configured source unit in a fresh checkout
+        id: recheck
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps checks --isolated
       - name: Run the replay checks and source guards
         if: github.event_name != 'pull_request' && github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps required
       - name: Run the replay checks, source guards, and nightly tests
-        if: github.event_name == 'schedule' || inputs.nightly
+        # Keep a failed recheck red and still collect nightly evidence after setup.
+        if: >-
+          !cancelled() &&
+          (steps.recheck.outcome == 'success' || steps.recheck.outcome == 'failure')
         run: uv run --project tools --locked ci-steps required --nightly
       - name: Check the power-on run for the main dashboard
         if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && !inputs.nightly

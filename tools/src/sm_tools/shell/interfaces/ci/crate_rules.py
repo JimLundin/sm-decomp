@@ -12,9 +12,13 @@ lazy from std.collections import OrderedMapping
 from sm_tools.core.ci import named_cases
 from sm_tools.core.ci.crate_rules import (
     LEDGER,
+    PROTECTED_CRATES,
+    REGISTRY_LEDGER,
     Finding,
+    RegistryScope,
     catalogue_findings,
     fault_findings,
+    front_end_findings,
     inventory_findings,
     source_findings,
 )
@@ -109,16 +113,49 @@ def lint_findings(
             )
 
 
+def validate_scope(scope: RegistryScope) -> None:
+    for root in (*scope.roots, *scope.tests):
+        if root not in PROTECTED_CRATES:
+            message = f"{REGISTRY_LEDGER}: unknown consumer {root}"
+            raise ValueError(message)
+    for name, reason in scope.packages.items():
+        if not reason.strip():
+            message = f"{REGISTRY_LEDGER}: {name} needs a reason"
+            raise ValueError(message)
+
+
+def registry_dependencies(data: bytes) -> OrderedMapping[str, RegistryScope]:
+    entries = decoded(
+        toml_bytes(
+            data, schema=FrozenOrderedDict[str, FrozenList[RegistryScope]]
+        ),
+        REGISTRY_LEDGER,
+    )
+    scopes = entries.get("scope", FrozenList())
+    for scope in scopes:
+        validate_scope(scope)
+    rows = FrozenList(
+        (name, scope) for scope in scopes for name in scope.packages
+    )
+    approved = FrozenOrderedDict(rows)
+    if len(rows) != len(approved):
+        message = f"{REGISTRY_LEDGER}: duplicate package"
+        raise ValueError(message)
+    return approved
+
+
 def check_inventory(
     metadata: str,
     *,
     ledger: bytes,
+    registry: bytes,
     load: Callable[[PurePosixPath], str],
 ) -> FrozenList[Finding]:
     graph = read_graph(metadata)
     table = dependencies(ledger)
     return FrozenList((
         *inventory_findings(graph, table=table),
+        *front_end_findings(graph, approved=registry_dependencies(registry)),
         *lint_findings(graph, load=load),
     ))
 
@@ -132,6 +169,7 @@ def collect_inventory(root: Path) -> FrozenList[Finding]:
     return check_inventory(
         metadata,
         ledger=read_bytes(root / LEDGER),
+        registry=read_bytes(root / REGISTRY_LEDGER),
         load=load,
     )
 

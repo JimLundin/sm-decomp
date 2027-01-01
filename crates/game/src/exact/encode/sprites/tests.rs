@@ -2,9 +2,9 @@ use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 use types::{Flip, Pair};
 
 use super::HIDDEN_Y;
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, Oam, OamEntry};
 use data::assets::actors::BASE_COLOURS;
+use render::budget::Placing;
 use render::budget::Rules;
 use render::budget::SlotsUsed;
 use render::piece::PieceOffset;
@@ -44,24 +44,26 @@ fn look(tile: u16, palette: u8, priority: u8) -> SpriteAttributes {
     }
 }
 
-fn piece(x: i32, y: i32, placing: Placing) -> SpritePiece {
-    SpritePiece {
-        at: Pair { x, y },
-        look: look(0x21, 1, 3),
-        placing,
+fn piece(x: i16, y: i16, size: SpriteSize) -> sprite::SpritePiece {
+    let [row, _] = y.to_le_bytes();
+    SpritemapEntry {
+        x,
+        y: row,
+        size,
+        attributes: look(0x21, 1, 3),
     }
+    .wrapping_piece()
+    .unwrap()
 }
 
-fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
-    let mut batch = NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed(from),
-        },
-        ..NmiBatch::default()
-    };
+fn drawn(pieces: Vec<sprite::SpritePiece>, from: u16, mode: Placing) -> NmiBatch {
+    let mut batch = NmiBatch::default();
+    batch.reserve_sprites(SlotsUsed(from));
+    let figure = SpriteFigure::new(pieces, Vec::new()).unwrap();
+    let request =
+        SpriteDrawRequest::unclipped(SpriteLayer::SceneObjects, figure, Pair { x: 0, y: 0 }, mode);
     batch
-        .draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw { pieces })
+        .append_sprite_request(&BASE_COLOURS, &request)
         .unwrap();
     batch
 }
@@ -84,23 +86,30 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
             },
         ]),
     };
-    let mut draw = SpriteDraw::default();
-    draw.place(&map, Pair { x: 3, y: 0x80 });
-    let places = Vec::from_iter(draw.pieces.iter().map(|piece| piece.at));
-    assert_eq!(places, [Pair { x: -4, y: 0x78 }, Pair { x: 13, y: 0x85 }]);
-    assert_eq!(
-        draw.pieces.first().expect("a first piece").placing,
-        Placing::Mapped(SpriteSize::Large)
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::SceneObjects,
+        map.wrapping_figure().unwrap(),
+        Pair { x: 3, y: 0x80 },
+        Placing::Wrapping,
     );
+    let mut batch = NmiBatch::default();
+    batch
+        .append_sprite_request(&BASE_COLOURS, &request)
+        .unwrap();
+    let [first, second, ..] = batch.oam.low;
+    assert_eq!((first.x, first.y), (252, 0x78));
+    assert_eq!((second.x, second.y), (13, 0x85));
+    assert_eq!(batch.oam.high.first(), Some(&3));
 }
 
 #[test]
 fn mapped_pieces_write_from_the_count_with_their_high_bits() {
-    let large = Placing::Mapped(SpriteSize::Large);
-    let small = Placing::Mapped(SpriteSize::Small);
+    let large = SpriteSize::Large;
+    let small = SpriteSize::Small;
     let drawn = drawn(
         Vec::from([piece(-4, 0x78, large), piece(13, 0x185, small)]),
         3,
+        Placing::Wrapping,
     );
     assert_eq!(
         [drawn.oam.low[3], drawn.oam.low[4]],
@@ -126,15 +135,23 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
 
 #[test]
 fn a_far_piece_wraps_its_x_at_512() {
-    let small = Placing::Mapped(SpriteSize::Small);
-    let drawn = drawn(Vec::from([piece(512 + 20, 256 + 7, small)]), 0);
+    let small = SpriteSize::Small;
+    let drawn = drawn(
+        Vec::from([piece(512 + 20, 256 + 7, small)]),
+        0,
+        Placing::Wrapping,
+    );
     assert_eq!((drawn.oam.low[0].x, drawn.oam.low[0].y), (20, 7));
     assert_eq!(drawn.oam.high[0], 0);
 }
 
 #[test]
 fn a_lone_sprite_keeps_the_low_table_only() {
-    let lone = drawn(Vec::from([piece(0x105, 9, Placing::Lone)]), 0);
+    let lone = drawn(
+        Vec::from([piece(0x105, 9, SpriteSize::Small)]),
+        0,
+        Placing::Lone,
+    );
     assert_eq!((lone.oam.low[0].x, lone.oam.low[0].y), (5, 9));
     assert_eq!(lone.oam.high[0], 0);
 }
@@ -248,7 +265,7 @@ fn check_capped_write(batch: &NmiBatch) {
     );
     assert_eq!(batch.oam.high[0], 0b11);
     assert_eq!(shown_after(&batch.oam, 1), None);
-    assert_eq!(batch.sprites.used, SlotsUsed::NONE);
+    assert_eq!(batch.sprites.used, SlotsUsed(1));
 }
 
 fn check_wrapped_write(batch: &NmiBatch) {
@@ -284,7 +301,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     )
     .unwrap();
     let mut batch = batch(3);
-    batch.write_sprite_frame(&sprites).unwrap();
+    batch.write_frame(&sprites).unwrap();
     check_capped_write(&batch);
 
     let first_piece = figure.pieces().first().copied().expect("one piece");
@@ -302,7 +319,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         &[request, after],
     )
     .unwrap();
-    batch.write_sprite_frame(&wrapped).unwrap();
+    batch.write_frame(&wrapped).unwrap();
     check_wrapped_write(&batch);
 }
 
@@ -347,7 +364,7 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     )
     .unwrap();
     let mut normal = batch(0);
-    normal.write_sprite_frame(&lone_frame).unwrap();
+    normal.write_frame(&lone_frame).unwrap();
     let [tile, attributes] = down_attributes();
     assert_eq!(
         normal.oam.low[0],
@@ -378,10 +395,8 @@ fn check_beyond_table(
         ..lone
     };
     let mut full = batch(0);
-    full.write_sprite_frame(
-        &frame(Rules::REFERENCE, &BASE_COLOURS, order, &[first, lone]).unwrap(),
-    )
-    .unwrap();
+    full.write_frame(&frame(Rules::REFERENCE, &BASE_COLOURS, order, &[first, lone]).unwrap())
+        .unwrap();
     assert_eq!(
         full.oam.high.first_chunk::<4>(),
         Some(&[255, 12, tile, attributes])
@@ -561,7 +576,7 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
     );
     assert_eq!(batch, before);
     assert_eq!(
-        batch.draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw::default()),
+        batch.append_requests(&BASE_COLOURS, &[]),
         Err(Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
@@ -581,12 +596,17 @@ fn late_exhaust_refusal_keeps_the_batch_intact() {
         ..NmiBatch::default()
     };
     let before = batch.clone();
-    let mut visit = SpriteDraw::default();
-    visit.lone(Pair { x: 7, y: 5 }, SpriteAttributes::default());
-    visit.lone(Pair { x: 9, y: 11 }, SpriteAttributes::default());
+    let visit = [Pair { x: 7, y: 5 }, Pair { x: 9, y: 11 }].map(|at| {
+        crate::exact::sprites::requests::lone(
+            SpriteLayer::SamusShots,
+            at,
+            SpriteAttributes::default(),
+        )
+        .unwrap()
+    });
 
     assert_eq!(
-        batch.append_archived_visits(&[visit], SpriteLayer::SamusShots),
+        batch.append_requests(&BASE_COLOURS, &visit),
         Err(Refusal::PastTheReach)
     );
     assert_eq!(batch, before);
@@ -639,7 +659,7 @@ fn cleanup_outside_the_physical_table_refuses_before_preclear() {
     let mut prepared = batch(17);
     let before = prepared.oam;
     assert_eq!(
-        prepared.write_sprite_frame(&empty),
+        prepared.write_frame(&empty),
         Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
     );
     assert_eq!(prepared.oam, before);
@@ -732,10 +752,12 @@ fn whole_and_incremental_pictures_agree_on_a_short_table() {
             let mut whole = batch(0);
             whole.begin_sprite_table(rules);
             let mut incremental = whole.clone();
-            whole.prepare_sprite_frame(&entire).unwrap();
+            whole.prepare_frame(&entire).unwrap();
             incremental.clear_high_oam();
             append_all(&mut incremental, &requests);
+            assert_eq!(incremental.sprites.used, entire.next);
             incremental.finalise_oam().unwrap();
+            incremental.reserve_sprites(entire.next);
             assert_eq!(incremental, whole);
             assert_eq!(shown_after(&whole.oam, 16), None);
         }
@@ -766,7 +788,7 @@ fn a_relabelled_cleanup_cannot_hide_entries_beyond_the_selected_table() {
         ..planned
     };
     assert_eq!(
-        target.write_sprite_frame(&relabelled),
+        target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
             super::Unencodable::OutsideTheTable
         ))
@@ -800,12 +822,13 @@ fn a_relabelled_frame_cannot_write_the_first_excluded_slot() {
     let part = foreign_piece(16);
     let relabelled = sprite::SpriteFrame {
         rules: part.rules,
+        next: part.next,
         hidden: None,
         writes: part.writes,
         outcomes: part.outcomes,
     };
     assert_eq!(
-        target.write_sprite_frame(&relabelled),
+        target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
             super::Unencodable::OutsideTheTable
         ))
@@ -825,4 +848,54 @@ fn a_relabelled_group_cannot_overwrite_the_second_size_setting() {
         ))
     );
     assert_eq!(target, before);
+}
+
+#[test]
+fn typed_groups_follow_their_planned_writes_and_keep_upper_attributes() {
+    let large = lone_large_piece();
+    let lone = lone_request(SpriteFigure::new(Vec::from([large]), Vec::new()).unwrap());
+    let fill = SpriteDrawRequest {
+        rank: SpriteRank::of::<0>(),
+        placing: Placing::Capped,
+        figure: small_copies(large, large.look.picture),
+        ..lone
+    };
+    let other = SpriteDrawRequest {
+        rank: SpriteRank::of::<2>(),
+        place: Pair { x: 49, y: 112 },
+        figure: SpriteFigure::new(Vec::from([piece(3, 2, SpriteSize::Small)]), Vec::new()).unwrap(),
+        ..lone
+    };
+    let order = SpriteFrameOrder::only(lone.layer);
+    let plan = frame(
+        Rules::REFERENCE,
+        &BASE_COLOURS,
+        &order,
+        &[fill, lone, other],
+    )
+    .unwrap();
+    let mut expected = batch(0);
+    let mut typed = super::table::admit(plan.rules, &expected.oam).unwrap();
+    expected.prepare_frame(&plan).unwrap();
+    super::table::apply(&mut typed, &plan, None).unwrap();
+    let actual = super::table::encode(&typed, &Oam::default());
+    assert_eq!(actual, expected.oam);
+    assert_eq!(plan.next, SlotsUsed(130));
+    assert_ne!(actual.high.get(..4), actual.high.get(4..8));
+}
+
+#[test]
+fn a_contribution_refuses_a_changed_cursor_before_staging() {
+    let mut output = batch(4);
+    let mut cursor = batch(3).sprites;
+    let request = capped_request(capped_down_figure());
+    let plan = output
+        .plan_sprite_layer(&BASE_COLOURS, request.layer, &[request])
+        .unwrap();
+    let mut table = super::table::admit(plan.rules, &output.oam).unwrap();
+    let original = table.clone();
+    let result = super::table::stage(&mut output, (&mut table, &mut cursor), &plan, 4..5);
+    assert_eq!(result, Err(super::Refusal::InvalidCursor));
+    assert_eq!(table, original);
+    assert_eq!(output, batch(4));
 }

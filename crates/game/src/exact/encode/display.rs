@@ -86,11 +86,17 @@ impl ShaftScroll {
     }
 }
 
-pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
+pub(crate) const fn stage_back_scroll(
+    video: &mut Video,
+    back: super::staged::Staged<&Pair<Px>, Option<&Pair<Px>>>,
+) {
     video
         .batch
         .registers
-        .scroll_back(Scroll::from_pixels(pixels));
+        .scroll_back(Scroll::from_pixels(*back.prepared));
+    if let Some(published) = back.published {
+        video.publish_back_scroll(*published);
+    }
 }
 
 const MODE_BITS: u8 = 0x07;
@@ -476,3 +482,14 @@ impl Registers {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) const fn blackout_light(video: Option<&mut Video>, light: ScreenLight) {
+    if let Some(output) = video {
+        crate::exact::light::write(&mut output.batch.registers, light);
+    }
+}
+pub(crate) fn stage_blackout_sprites(video: Option<&mut Video>) {
+    if let Some(output) = video {
+        blackout_sprites_only(output);
+    }
+}

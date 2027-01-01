@@ -2,7 +2,9 @@ use crate::replay::played::ReplayStop;
 use crate::replay::played::tests::flip_word;
 use crate::replay::played::tests::seed_world;
 use flow::modes::OpeningMusicState;
+mod handoff;
 mod pages;
+mod receiver;
 
 use crate::replay::played::rows::Playback;
 
@@ -247,7 +249,7 @@ fn check_dispatch_owners(
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let flipped = crate::replay::played::tests::flipped_colour(&video.memory.cgram, PROBE, 1);
-    let game::state::video::CgramWord(expected) = flipped[PROBE];
+    let game::state::video::CgramWord(expected) = video.memory.cgram[PROBE];
     video.memory.show_colours(flipped);
     let preserved = edit_preserved(&mut world, input);
     let mut live = super::shaft::admit_owned(world, content.as_ref().clone(), cut)?;
@@ -311,9 +313,12 @@ fn flip_cartridge_mark(
     world: &mut game::State<OpeningMusicState>,
 ) -> Box<game::production::played::front_end::Cartridge> {
     let cartridge = world.cartridge.as_mut().unwrap();
-    let save_files::CompletionMark(mark) = &mut cartridge.state.cartridge.mark;
-    let first = mark.first_mut().expect("a cartridge mark byte");
-    *first ^= 1;
+    let mark = &mut cartridge.state.cartridge.mark;
+    *mark = if *mark == save_files::Completion::Completed {
+        save_files::Completion::Incomplete
+    } else {
+        save_files::Completion::Completed
+    };
     cartridge.clone()
 }
 

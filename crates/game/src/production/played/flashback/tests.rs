@@ -113,3 +113,58 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
         assert_eq!(direct.save().unwrap(), restored.save().unwrap());
     }
 }
+
+fn oversized_art(count: usize) -> Spritemap {
+    Spritemap {
+        entries: Vec::from_iter(core::iter::repeat_n(SpritemapEntry::default(), count)),
+    }
+}
+
+#[test]
+fn oversized_flashback_draws_refuse_single_and_combined_maps() {
+    let origin = types::Pair {
+        x: Wrapping(0),
+        y: Wrapping(0),
+    };
+    let picture = super::FightDrawing {
+        art: super::Art::MotherBrain,
+        at: origin,
+        image: ClipImage(1),
+        palette: scenes::flashback::ImagePalette(0),
+    };
+    for count in [32_768, 65_536] {
+        let template = scene(Vec::new());
+        let content = Scene {
+            art: Art {
+                brain: Vec::from([oversized_art(count)]),
+                ..template.art
+            },
+            ..template
+        };
+        let pictures = Vec::from_iter(core::iter::repeat_n(picture, 65_536 / count));
+        assert_eq!(
+            super::requests(&pictures, &content, origin),
+            Err(super::Refusal::Pieces)
+        );
+    }
+}
+
+#[test]
+fn missile_piece_limit_applies_per_visit() {
+    use crate::weapons_projectiles_bridge::{Fault, draw_pictures};
+    use projectiles::{PictureId, PictureIntent, ScreenCentre, ShotSlot};
+    let sheet = data::assets::samus::SpriteSheet {
+        sprites: Vec::from([oversized_art(32_768)]),
+        uploads: Vec::new(),
+    };
+    let pictures = [ShotSlot::Slot4, ShotSlot::Slot3].map(|slot| PictureIntent {
+        slot,
+        picture: PictureId(0),
+        screen: ScreenCentre(types::Pair { x: 0, y: 0 }),
+    });
+    for visit in &pictures {
+        let requests = draw_pictures(&sheet, core::slice::from_ref(visit)).unwrap();
+        assert_eq!(requests.len(), 1);
+    }
+    assert_eq!(draw_pictures(&sheet, &pictures), Err(Fault::Picture));
+}

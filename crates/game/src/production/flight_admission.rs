@@ -4,7 +4,7 @@ use super::{
     AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
     Unsupported, systems,
 };
-use crate::exact::encode::{colours, display, tiles};
+use crate::exact::encode::{display, tiles};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use data::assets::art::{AffineTileIndex, TileSheet};
@@ -56,6 +56,8 @@ pub struct Continuation<Opening> {
     pub opening: Opening,
     pub arrival: ArrivalCarry,
     pub goal: RoomGoal,
+    pub palette: render::Palette,
+    pub sprites: Option<render::sprite::SpriteTable>,
 }
 
 impl Continuation<flow::modes::SavedOpeningMusic> {
@@ -72,8 +74,24 @@ impl Continuation<flow::modes::SavedOpeningMusic> {
                 .map_err(|_| AdmissionFault::Checkpoint(canonical::DecodeError::Refused))?,
             arrival: self.arrival,
             goal: self.goal,
+            palette: self.palette,
+            sprites: self.sprites,
         })
     }
+}
+
+fn arrival_carry(
+    intro: &front_end::PlayingIntro,
+    cartridge: &front_end::Cartridge,
+    staging: EnemyStaging,
+) -> Option<ArrivalCarry> {
+    Some(ArrivalCarry {
+        play_time: cartridge.started()?.profile.play_time,
+        language: intro.actors.entry.settings.language,
+        health: intro.actors.rooms.as_ref()?.actor.health,
+        enemy_staging: Some(staging),
+        quake: super::played::quake::AT_ARRIVAL,
+    })
 }
 
 struct IntroHandoff {
@@ -94,6 +112,21 @@ impl Continuation<OpeningMusicState> {
         Some(brightness)
     }
 
+    fn show_palette(&mut self, palette: &render::Palette) {
+        self.palette.clone_from(palette);
+    }
+    fn draw(
+        &mut self,
+        frame: &render::sprite::SpriteFrame,
+    ) -> Result<&render::sprite::SpriteTable, super::sprite_budget::Refusal> {
+        use crate::exact::sprites::table;
+        let mut picture = match &self.sprites {
+            Some(current) => current.clone(),
+            None => table::blank(frame.rules)?,
+        };
+        table::apply(&mut picture, frame, None)?;
+        Ok(self.sprites.insert(picture))
+    }
     fn travelled(&mut self, journey: flight::Journey, opening: flow::modes::OpeningMusicState) {
         self.journey = journey;
         self.opening = opening;
@@ -122,18 +155,14 @@ impl Continuation<OpeningMusicState> {
             return None;
         };
         let journey = flight::Journey::after_intro(&intro.scene)?;
-        let arrival = ArrivalCarry {
-            play_time: cartridge.started()?.profile.play_time,
-            language: intro.actors.entry.settings.language,
-            health: intro.actors.rooms.as_ref()?.actor.health,
-            enemy_staging: Some(*enemy_staging),
-            quake: super::played::quake::AT_ARRIVAL,
-        };
+        let arrival = arrival_carry(intro, cartridge, *enemy_staging)?;
         Some(IntroHandoff {
             continuation: Self {
                 journey,
                 effects: ColourEffectsState::all_free(effects.places),
                 arrival,
+                palette: render::Palette::BLACK,
+                sprites: None,
                 goal: RoomGoal::Fresh,
                 opening: opening.clone(),
             },
@@ -328,7 +357,7 @@ impl CheckpointContent {
             cut,
         )?;
         if let Some(scene_report) = &report.scene {
-            self.publish(video, &mut state.effects, scene_report)?;
+            self.publish(video, state, scene_report)?;
         }
         state.travelled(journey, opening);
         clock.commit(next_clock);
@@ -341,7 +370,7 @@ impl CheckpointContent {
     fn publish(
         &self,
         video: &mut Video,
-        places: &mut ColourEffectsState,
+        state: &mut Continuation<OpeningMusicState>,
         report: &FlightReport,
     ) -> Result<(), AdvanceFault> {
         let mut initial = None;
@@ -353,11 +382,12 @@ impl CheckpointContent {
         if let Some(letter) = report.typed {
             tiles::station_letter(video, letter, &self.art).map_err(AdvanceFault::Picture)?;
         }
-        let mut palette = initial
-            .or_else(|| colours::read_palette(&video.memory.cgram))
-            .ok_or(AdvanceFault::Checkpoint)?;
+        let mut palette = match initial {
+            Some(installed) => installed,
+            None => state.palette.clone(),
+        };
         effects::palette::play_cut(
-            places,
+            &mut state.effects,
             &mut palette,
             effects::palette::Cut {
                 content: &self.art.effects,
@@ -367,7 +397,11 @@ impl CheckpointContent {
             },
         )
         .map_err(AdvanceFault::ColourEffect)?;
-        flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
+        let table = state
+            .draw(&report.sprite_frame)
+            .map_err(AdvanceFault::Sprites)?;
+        flight::show(video, report, table);
+        state.show_palette(&palette);
         video.batch.stage_palette(&palette);
         video.upload_cgram();
         Ok(())
@@ -461,7 +495,8 @@ impl CheckpointContent {
             .opening
             .validate(active, &self.bank)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
-        if !self.gunship.has_valid_layout()
+        if matches!(&state.sprites, Some(table) if table.rules()!=self.flight.sprite_budget)
+            || !self.gunship.has_valid_layout()
             || !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {

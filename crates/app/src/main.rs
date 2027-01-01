@@ -3,21 +3,21 @@ use game::production::Production;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-fn failure(file: &Path, look: Option<&Path>, fault: &game::content::LoadFault) -> String {
-    let input = match fault {
-        game::content::LoadFault::Pack(_) | game::content::LoadFault::Look(_) => {
-            look.unwrap_or(file)
-        }
-        game::content::LoadFault::Base(_) | game::content::LoadFault::Content(_) => file,
-    };
-    format!("{} {fault:?}", input.display())
-}
-
 const USAGE: &str = "usage: super-metroid --check-content [LOOK] | --headless MOVIE TIMING [LOOK]";
 
 fn load(look: Option<&Path>) -> Result<Production, String> {
-    let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
-    Production::load(&file, look).map_err(|fault| failure(&file, look, &fault))
+    let file = content_cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
+    let bytes = content_cache::read_base(&file)
+        .map_err(|fault| format!("{} Base({fault:?})", file.display()))?;
+    let mut run =
+        Production::load(&bytes).map_err(|fault| format!("{} {fault:?}", file.display()))?;
+    if let Some(path) = look {
+        let pack = content_cache::read_look(path)
+            .map_err(|fault| format!("{} Pack({fault:?})", path.display()))?;
+        run.load_look(&pack)
+            .map_err(|fault| format!("{} {fault:?}", path.display()))?;
+    }
+    Ok(run)
 }
 
 fn main() -> Result<(), String> {
