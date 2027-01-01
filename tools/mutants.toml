@@ -2878,10 +2878,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { hold, .. }) = art.english.cells.0.first_mut() {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { hold, .. }) = cells.0.first_mut() {
             *hold = types::program::Frames::of::<2>();
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2891,10 +2893,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = art.english.cells.0.first_mut() {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { stroke, .. }, .. }) = cells.0.first_mut() {
             *stroke = actors::warning::text::WarningStroke::Offered;
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2904,10 +2908,12 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
-        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { glyph, .. }, .. }) = art.english.cells.0.get_mut(22) {
+after = '''        let mut cells = art.english.cells().clone();
+        if let Some(types::program::Step::Show { shows: actors::warning::text::WarningEnglishCell::Letter { glyph, .. }, .. }) = cells.0.get_mut(22) {
             glyph.cell.x = glyph.cell.x.saturating_add(1);
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
@@ -2917,11 +2923,11 @@ rule = "boss-ceres-ridley/WarningTyping"
 responsibility = "ceres"
 file = "crates/game/src/production/played/warning.rs"
 before = '''        let heading = positioned_line(&art.heading)?;'''
-after = '''        let mut art = art;
+after = '''        let mut cells = art.english.cells().clone();
         use actors::warning::text::WarningEnglishCell::{Blank, Letter};
         use types::program::Step::Show;
-        if let Some(Show { shows: Letter { glyph, .. }, .. }) = art.english.cells.0.first().cloned() {
-            for cell in &mut art.english.cells.0 {
+        if let Some(Show { shows: Letter { glyph, .. }, .. }) = cells.0.first().cloned() {
+            for cell in &mut cells.0 {
                 if let Show { shows: shows @ Blank(_), .. } = cell
                     && let Blank(position) = *shows
                 {
@@ -2930,6 +2936,8 @@ after = '''        let mut art = art;
                 }
             }
         }
+        let english = actors::warning::text::WarningEnglishProgram::new(cells, art.english.terminal_rest()).ok()?;
+        let art = Art { english, ..art };
         let heading = positioned_line(&art.heading)?;'''
 case = "ridley/alternate-warning"
 
