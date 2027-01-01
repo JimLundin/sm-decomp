@@ -1,9 +1,8 @@
-use render::budget::{Draw, Pieces, Placing, SlotsUsed};
+use render::budget::{Draw, Pieces, SlotsUsed};
 use render::budget::{PastTheReach, Placement};
-use render::sprite::SpriteLayer;
 
 use crate::exact::sprites::Unencodable;
-use crate::intent::SpriteDraw;
+
 use crate::state::video::NmiBatch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -22,19 +21,11 @@ impl NmiBatch {
     }
 
     #[must_use]
-    pub fn is_overflowing(&self, draw: &SpriteDraw) -> bool {
-        let Ok(pieces) = u16::try_from(draw.pieces.len()) else {
-            return true;
-        };
+    pub fn is_overflowing(&self, pieces: Pieces) -> bool {
         self.sprites
             .rules
             .slots
-            .can_reach_end(self.sprites.used, Pieces(pieces))
-    }
-
-    pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
-        let group = self.plan_sprite_draw(draw, placing, SpriteLayer::SceneObjects)?;
-        self.append_sprite_writes(&group)
+            .can_reach_end(self.sprites.used, pieces)
     }
 
     pub(crate) const fn is_cursor_admitted(&self) -> bool {

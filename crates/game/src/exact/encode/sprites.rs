@@ -1,6 +1,5 @@
 use core::ops::Range;
 
-use crate::intent::{SpriteDraw, SpritePiece};
 use crate::production::played::clock_picture::ClockPiece;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
@@ -8,14 +7,11 @@ use data::assets::actors::BASE_COLOURS;
 use data::spritemap::SpriteAttributes;
 use player::appearance::BodyDraw;
 use render::OwnerSets;
-use render::budget::{
-    self, Draw, HiddenSlots, PictureRun, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed,
-};
+use render::budget::{self, HiddenSlots, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFigure, SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
+    SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
 };
-use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
@@ -34,25 +30,6 @@ fn clear_high_slots(oam: &mut Oam, slots: Range<usize>) {
         if let Some(high) = oam.high.get_mut(index / HIGH_BYTE_LANES) {
             *high &= !(HIGH_SLOT_MASK << high_slot_shift(index));
         }
-    }
-}
-
-struct ArchivedFigure {
-    placing: budget::Placing,
-    figure: SpriteFigure,
-}
-
-impl ArchivedFigure {
-    fn prepare(draw: Draw, pieces: Vec<SpritePiece>) -> Option<Self> {
-        let placing = draw.placing();
-        let figure = SpriteFigure::new(
-            pieces
-                .into_iter()
-                .map(SpritePiece::wrapping_piece)
-                .collect::<Option<Vec<sprite::SpritePiece>>>()?,
-            Vec::new(),
-        )?;
-        Some(Self { placing, figure })
     }
 }
 
@@ -123,7 +100,7 @@ impl NmiBatch {
         self.append_sprite_writes(&placed)
     }
 
-    pub(crate) fn append_requests(
+    pub fn append_requests(
         &mut self,
         sets: &OwnerSets,
         requests: &[SpriteDrawRequest],
@@ -169,39 +146,7 @@ impl NmiBatch {
         }
     }
 
-    pub(crate) fn append_archived_visits(
-        &mut self,
-        visits: &[SpriteDraw],
-        layer: SpriteLayer,
-    ) -> Result<(), Refusal> {
-        for visit in visits {
-            let group = self.plan_sprite_draw(visit, budget::Placing::Wrapping, layer)?;
-            self.append_sprite_writes(&group)?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn plan_sprite_draw(
-        &self,
-        picture: &SpriteDraw,
-        mode: budget::Placing,
-        layer: SpriteLayer,
-    ) -> Result<SpriteContribution, Refusal> {
-        let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
-        let figures = runs
-            .into_iter()
-            .map(|PictureRun { draw, pieces }| ArchivedFigure::prepare(draw, pieces))
-            .collect::<Option<Vec<ArchivedFigure>>>()
-            .ok_or(Refusal::Pieces)?;
-        let origin = Pair { x: 0, y: 0 };
-        let requests = figures
-            .into_iter()
-            .map(|group| SpriteDrawRequest::unclipped(layer, group.figure, origin, group.placing))
-            .collect::<Vec<SpriteDrawRequest>>();
-        self.plan_sprite_layer(&BASE_COLOURS, layer, &requests)
-    }
-
-    fn plan_sprite_layer(
+    pub(crate) fn plan_sprite_layer(
         &self,
         sets: &OwnerSets,
         layer: SpriteLayer,

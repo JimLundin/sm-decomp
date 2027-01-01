@@ -2,9 +2,9 @@ use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 use types::{Flip, Pair};
 
 use super::HIDDEN_Y;
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, Oam, OamEntry};
 use data::assets::actors::BASE_COLOURS;
+use render::budget::Placing;
 use render::budget::Rules;
 use render::budget::SlotsUsed;
 use render::piece::PieceOffset;
@@ -44,24 +44,25 @@ fn look(tile: u16, palette: u8, priority: u8) -> SpriteAttributes {
     }
 }
 
-fn piece(x: i32, y: i32, placing: Placing) -> SpritePiece {
-    SpritePiece {
-        at: Pair { x, y },
-        look: look(0x21, 1, 3),
-        placing,
+fn piece(x: i16, y: i16, size: SpriteSize) -> sprite::SpritePiece {
+    SpritemapEntry {
+        x,
+        y: y.to_le_bytes()[0],
+        size,
+        attributes: look(0x21, 1, 3),
     }
+    .wrapping_piece()
+    .unwrap()
 }
 
-fn drawn(pieces: Vec<SpritePiece>, from: u16) -> NmiBatch {
-    let mut batch = NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed(from),
-        },
-        ..NmiBatch::default()
-    };
+fn drawn(pieces: Vec<sprite::SpritePiece>, from: u16, mode: Placing) -> NmiBatch {
+    let mut batch = NmiBatch::default();
+    batch.reserve_sprites(SlotsUsed(from));
+    let figure = SpriteFigure::new(pieces, Vec::new()).unwrap();
+    let request =
+        SpriteDrawRequest::unclipped(SpriteLayer::SceneObjects, figure, Pair { x: 0, y: 0 }, mode);
     batch
-        .draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw { pieces })
+        .append_sprite_request(&BASE_COLOURS, &request)
         .unwrap();
     batch
 }
@@ -84,23 +85,30 @@ fn a_spritemap_places_its_pieces_by_their_offsets() {
             },
         ]),
     };
-    let mut draw = SpriteDraw::default();
-    draw.place(&map, Pair { x: 3, y: 0x80 });
-    let places = Vec::from_iter(draw.pieces.iter().map(|piece| piece.at));
-    assert_eq!(places, [Pair { x: -4, y: 0x78 }, Pair { x: 13, y: 0x85 }]);
-    assert_eq!(
-        draw.pieces.first().expect("a first piece").placing,
-        Placing::Mapped(SpriteSize::Large)
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::SceneObjects,
+        map.wrapping_figure().unwrap(),
+        Pair { x: 3, y: 0x80 },
+        Placing::Wrapping,
     );
+    let mut batch = NmiBatch::default();
+    batch
+        .append_sprite_request(&BASE_COLOURS, &request)
+        .unwrap();
+    let [first, second, ..] = batch.oam.low;
+    assert_eq!((first.x, first.y), (252, 0x78));
+    assert_eq!((second.x, second.y), (13, 0x85));
+    assert_eq!(batch.oam.high.first(), Some(&3));
 }
 
 #[test]
 fn mapped_pieces_write_from_the_count_with_their_high_bits() {
-    let large = Placing::Mapped(SpriteSize::Large);
-    let small = Placing::Mapped(SpriteSize::Small);
+    let large = SpriteSize::Large;
+    let small = SpriteSize::Small;
     let drawn = drawn(
         Vec::from([piece(-4, 0x78, large), piece(13, 0x185, small)]),
         3,
+        Placing::Wrapping,
     );
     assert_eq!(
         [drawn.oam.low[3], drawn.oam.low[4]],
@@ -126,15 +134,23 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
 
 #[test]
 fn a_far_piece_wraps_its_x_at_512() {
-    let small = Placing::Mapped(SpriteSize::Small);
-    let drawn = drawn(Vec::from([piece(512 + 20, 256 + 7, small)]), 0);
+    let small = SpriteSize::Small;
+    let drawn = drawn(
+        Vec::from([piece(512 + 20, 256 + 7, small)]),
+        0,
+        Placing::Wrapping,
+    );
     assert_eq!((drawn.oam.low[0].x, drawn.oam.low[0].y), (20, 7));
     assert_eq!(drawn.oam.high[0], 0);
 }
 
 #[test]
 fn a_lone_sprite_keeps_the_low_table_only() {
-    let lone = drawn(Vec::from([piece(0x105, 9, Placing::Lone)]), 0);
+    let lone = drawn(
+        Vec::from([piece(0x105, 9, SpriteSize::Small)]),
+        0,
+        Placing::Lone,
+    );
     assert_eq!((lone.oam.low[0].x, lone.oam.low[0].y), (5, 9));
     assert_eq!(lone.oam.high[0], 0);
 }
@@ -561,8 +577,10 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
     );
     assert_eq!(batch, before);
     assert_eq!(
-        batch.draw_sprites(render::budget::Placing::Wrapping, &SpriteDraw::default()),
-        Err(Refusal::InvalidCursor)
+        batch
+            .plan_sprite_layer(&BASE_COLOURS, SpriteLayer::SceneObjects, &[])
+            .err(),
+        Some(Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
 }
@@ -581,12 +599,13 @@ fn late_exhaust_refusal_keeps_the_batch_intact() {
         ..NmiBatch::default()
     };
     let before = batch.clone();
-    let mut visit = SpriteDraw::default();
-    visit.lone(Pair { x: 7, y: 5 }, SpriteAttributes::default());
-    visit.lone(Pair { x: 9, y: 11 }, SpriteAttributes::default());
+    let visit = [Pair { x: 7, y: 5 }, Pair { x: 9, y: 11 }].map(|at| {
+        crate::sprite_requests::lone(SpriteLayer::SamusShots, at, SpriteAttributes::default())
+            .unwrap()
+    });
 
     assert_eq!(
-        batch.append_archived_visits(&[visit], SpriteLayer::SamusShots),
+        batch.append_requests(&BASE_COLOURS, &visit),
         Err(Refusal::PastTheReach)
     );
     assert_eq!(batch, before);

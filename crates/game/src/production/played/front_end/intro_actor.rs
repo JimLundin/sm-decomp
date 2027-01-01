@@ -26,7 +26,6 @@ const fn available_units(_ammo: Ammo, stock: Stock) -> u16 {
     stock.count
 }
 
-use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use ::save_files::{Gear, PlayerProfile};
 use player::intro_entry::state::{EquipmentChange, Presence};
@@ -52,8 +51,8 @@ pub struct Actors {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Battle {
     pub playback: Playback,
-    pub encounter_draw: SpriteDraw,
-    pub weapon_draws: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
+    pub encounter_draw: Vec<render::sprite::SpriteDrawRequest>,
+    pub weapon_draws: [Vec<render::sprite::SpriteDrawRequest>; projectiles::INTRO_PRESENTATIONS],
     pub encounter: flashback::EncounterState,
 }
 
@@ -99,8 +98,8 @@ impl FightTurn {
 impl Battle {
     pub(crate) fn drawn(
         &mut self,
-        weapon_draws: [crate::intent::SpriteDraw; projectiles::INTRO_PRESENTATIONS],
-        encounter_draw: SpriteDraw,
+        weapon_draws: [Vec<render::sprite::SpriteDrawRequest>; projectiles::INTRO_PRESENTATIONS],
+        encounter_draw: Vec<render::sprite::SpriteDrawRequest>,
     ) {
         self.weapon_draws = weapon_draws;
         self.encounter_draw = encounter_draw;
@@ -358,7 +357,7 @@ impl Actors {
         {
             self.battle = Some(Battle {
                 playback,
-                encounter_draw: SpriteDraw::default(),
+                encounter_draw: Vec::new(),
                 weapon_draws: Default::default(),
                 encounter,
             });
@@ -492,7 +491,7 @@ fn knock_back(actor: &mut intro_rooms::Actor, ring: flashback::RingKnockback) ->
 fn encounter_picture(
     encounter: &flashback::EncounterState,
     content: &data::assets::flashback::Scene,
-) -> SpriteDraw {
+) -> Vec<render::sprite::SpriteDrawRequest> {
     let projectiles::ScreenOrigin(view) = VIEW;
     flashback::draw(
         encounter,

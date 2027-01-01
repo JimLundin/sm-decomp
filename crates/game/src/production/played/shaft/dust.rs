@@ -1,10 +1,10 @@
 use data::assets::samus::JumpDustArt;
 use player::appearance::{DustPlacement, MissingHalfHeight};
-use render::budget::Placing;
+use render::sprite::SpriteLayer;
 use types::{Pair, Px};
 
 use super::super::{Content, Fault};
-use crate::{intent::SpriteDraw, state::video::NmiBatch};
+use crate::state::video::NmiBatch;
 
 pub(super) fn advance(
     samus: Option<&mut player::PlayerReport>,
@@ -37,16 +37,17 @@ pub(crate) fn append(
             let attributes = art
                 .map(|sheet| sheet.attributes(look))
                 .ok_or(Fault::DustArt)?;
-            let mut draw = SpriteDraw::default();
-            draw.lone(
+            let request = crate::sprite_requests::lone(
+                SpriteLayer::Effects,
                 Pair {
-                    x: i32::from(left),
-                    y: i32::from(top),
+                    x: i16::from(left),
+                    y: i16::from(top),
                 },
                 attributes,
-            );
+            )
+            .ok_or(Fault::DustArt)?;
             batch
-                .draw_sprites(Placing::Wrapping, &draw)
+                .append_sprite_request(&data::assets::actors::BASE_COLOURS, &request)
                 .map_err(Fault::Sprites)?;
         }
     }

@@ -1,11 +1,11 @@
-use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::blackout::Fault;
 use crate::state::video::{NmiBatch, StandingStrips};
 use data::assets::samus::{
     TileStrip,
     body::{Standing, StandingStripId},
 };
-use data::spritemap::{SpriteAttributes, SpriteSize};
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpritePiece};
+
 use player::appearance::BodyObject;
 use player::appearance::{BodyRow, ElevatorBody, ScreenPoint};
 use render::budget;
@@ -20,20 +20,32 @@ pub(crate) fn queue(
     let budget::SlotsUsed(used) = batch.sprites.used;
     let start = usize::from(used);
     let end = start.saturating_add(body.placements.len());
-    let draw = SpriteDraw {
-        pieces: body.placements.iter().map(standing_piece).collect(),
-    };
+    let figure = SpriteFigure::new(
+        body.placements.iter().map(standing_piece).collect(),
+        Vec::new(),
+    )
+    .ok_or(Fault::StandingPicture)?;
     let strips = StandingStrips {
         upper_first: body.strips[BodyRow::UpperFirst].copied(),
         upper_second: body.strips[BodyRow::UpperSecond].copied(),
         lower_first: body.strips[BodyRow::LowerFirst].copied(),
         lower_second: body.strips[BodyRow::LowerSecond].copied(),
     };
-    if batch.is_overflowing(&draw) || !strips.has_matching_upload(art) {
+    if batch.is_overflowing(figure.count()) || !strips.has_matching_upload(art) {
         Err(Fault::StandingPicture)
     } else {
+        let request = SpriteDrawRequest::unclipped(
+            SpriteLayer::HeldSamus,
+            figure,
+            Pair { x: 0, y: 0 },
+            budget::Placing::Wrapping,
+        );
         let group = batch
-            .plan_sprite_draw(&draw, budget::Placing::Wrapping, SpriteLayer::HeldSamus)
+            .plan_sprite_layer(
+                &data::assets::actors::BASE_COLOURS,
+                SpriteLayer::HeldSamus,
+                &[request],
+            )
             .map_err(Fault::Sprites)?;
         batch
             .write_sprite_group(&group, start..end)
@@ -45,28 +57,15 @@ pub(crate) fn queue(
 
 const fn standing_piece(piece: &BodyObject<ScreenPoint>) -> SpritePiece {
     let ScreenPoint(at) = piece.position;
-    let style = piece.style;
     SpritePiece {
-        at: Pair {
-            x: low_pixels(at.x),
-            y: low_pixels(at.y),
-        },
-        look: SpriteAttributes {
-            tile: style.picture.get(),
-            palette: style.colour_row.get(),
-            priority: style.priority.get(),
-            flip: style.flip,
-        },
-        placing: Placing::Mapped(match style.size {
-            render::sprite::SpriteSize::Small => SpriteSize::Small,
-            render::sprite::SpriteSize::Large => SpriteSize::Large,
-        }),
+        offset: render::piece::PieceOffset::from_plane(low_pixels(at.x), low_pixels(at.y)),
+        look: piece.style,
     }
 }
 
-const fn low_pixels(pixels: i64) -> i32 {
-    let [a, b, c, d, ..] = pixels.to_le_bytes();
-    i32::from_le_bytes([a, b, c, d])
+const fn low_pixels(pixels: i64) -> i16 {
+    let [a, b, ..] = pixels.to_le_bytes();
+    i16::from_le_bytes([a, b])
 }
 
 pub(crate) struct StandingUploads<T> {

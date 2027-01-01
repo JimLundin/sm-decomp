@@ -284,15 +284,9 @@ fn check_hidden_draws(run: &super::Run, intro: &super::front_end::PlayingIntro) 
         missiles,
     )
     .unwrap();
+    assert_eq!(available.iter().position(|draw| draw.is_empty()), None);
     assert_eq!(
-        available.iter().position(|draw| draw.pieces.is_empty()),
-        None
-    );
-    assert_eq!(
-        battle
-            .weapon_draws
-            .iter()
-            .position(|draw| !draw.pieces.is_empty()),
+        battle.weapon_draws.iter().position(|draw| !draw.is_empty()),
         None,
         "hide suppresses both weapon draws"
     );

@@ -1,5 +1,4 @@
 use super::EscapeShaft;
-use crate::intent::{PiecePlacement, PieceRows, ScreenPoint, SpriteDraw};
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
 use crate::state::video::NmiBatch;
@@ -16,6 +15,7 @@ use data::assets::{
 };
 use data::spritemap::Spritemap;
 use render::budget::Placing;
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
 
@@ -90,23 +90,44 @@ impl BurstArt {
             y: i32::from(figure.origin.y),
         };
         batch
-            .draw_sprites(Placing::Wrapping, &burst_picture(&picture.sprites, origin))
+            .append_sprite_request(
+                &data::assets::actors::BASE_COLOURS,
+                &burst_picture(&picture.sprites, origin).ok_or(Fault::Escape)?,
+            )
             .map_err(Fault::Sprites)
     }
 }
 
 #[must_use]
-pub fn burst_picture(picture: &Spritemap, origin: ScreenPoint) -> SpriteDraw {
-    let mut draw = SpriteDraw::default();
-    draw.place_pieces(
-        picture,
-        PiecePlacement {
-            origin,
-            palette_bits: 0,
-        },
-        PieceRows::HiddenBurst,
-    );
-    draw
+pub fn burst_picture(picture: &Spritemap, origin: Pair<i32>) -> Option<SpriteDrawRequest> {
+    let pieces = picture
+        .entries
+        .iter()
+        .map(|entry| burst_piece(*entry, origin));
+    let figure = SpriteFigure::new(pieces.collect::<Option<Vec<_>>>()?, Vec::new())?;
+    Some(SpriteDrawRequest::unclipped(
+        SpriteLayer::Bursts,
+        figure,
+        Pair { x: 0, y: 0 },
+        Placing::Wrapping,
+    ))
+}
+
+fn burst_piece(
+    entry: data::spritemap::SpritemapEntry,
+    origin: Pair<i32>,
+) -> Option<render::sprite::SpritePiece> {
+    let x = origin.x.wrapping_add(i32::from(entry.x));
+    let row = origin.y.wrapping_add(i32::from(entry.y.cast_signed()));
+    let [low, high, ..] = x.to_le_bytes();
+    let [y, ..] =
+        FigureRequest::burst_piece_row(row, crate::exact::sprites::HIDDEN_Y).to_le_bytes();
+    data::spritemap::SpritemapEntry {
+        x: i16::from_le_bytes([low, high]),
+        y,
+        ..entry
+    }
+    .wrapping_piece()
 }
 
 fn effect_clip(next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {

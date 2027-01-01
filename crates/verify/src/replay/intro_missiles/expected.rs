@@ -57,7 +57,7 @@ impl Expected {
         &self,
         frame: &FrameRecord,
         weapons: WeaponState<'_>,
-        draws: Option<&[game::intent::SpriteDraw; 2]>,
+        draws: Option<&[Vec<render::sprite::SpriteDrawRequest>; 2]>,
     ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let mut expected = self.state(frame)?;
         let mut actual = super::observe::weapon_state(weapons)?;
@@ -340,7 +340,9 @@ fn placed_piece(piece: &data::spritemap::SpritemapEntry, x: u16, y: u16) -> OamP
     }
 }
 
-fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>, Outcome> {
+fn drawn_sprites(
+    draws: &[Vec<render::sprite::SpriteDrawRequest>; 2],
+) -> Result<Vec<OamPiece>, Outcome> {
     let oam = game::production::played::intro_missiles::prepare_sprite_visits(
         draws,
         render::budget::Rules::REFERENCE,

@@ -1,4 +1,3 @@
-use crate::intent::SpriteDraw;
 use data::assets::projectile;
 use data::assets::samus::{SpriteId, SpriteSheet, map};
 use data::pose::PoseId;
@@ -244,11 +243,16 @@ fn power_appearance(
 pub(crate) fn draw_pictures(
     sheet: &SpriteSheet,
     pictures: &[projectiles::PictureIntent],
-) -> Result<SpriteDraw, Fault> {
-    let mut draw = SpriteDraw::default();
+) -> Result<Vec<render::sprite::SpriteDrawRequest>, Fault> {
+    let mut draw = Vec::new();
     for intent in pictures {
         let placed = PlacedSprite::bind(sheet, intent.picture, intent.screen)?;
-        draw.place(placed.map, wide_point(placed.screen));
+        draw.push(render::sprite::SpriteDrawRequest::unclipped(
+            render::sprite::SpriteLayer::SamusShots,
+            placed.map.wrapping_figure().ok_or(Fault::Picture)?,
+            placed.screen,
+            render::budget::Placing::Wrapping,
+        ));
     }
     Ok(draw)
 }
@@ -285,15 +289,8 @@ const fn signed_point(projectiles::ScreenCentre(point): projectiles::ScreenCentr
     }
 }
 
-fn wide_point(point: Pair<i16>) -> Pair<i32> {
-    Pair {
-        x: i32::from(point.x),
-        y: i32::from(point.y),
-    }
-}
-
-pub(crate) fn screen_point(screen: projectiles::ScreenCentre) -> Pair<i32> {
-    wide_point(signed_point(screen))
+pub(crate) const fn screen_point(screen: projectiles::ScreenCentre) -> Pair<i16> {
+    signed_point(screen)
 }
 
 fn largest_radii(

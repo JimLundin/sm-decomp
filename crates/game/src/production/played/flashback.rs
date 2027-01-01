@@ -1,7 +1,7 @@
-use crate::intent::{PiecePlacement, PieceRows, SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use data::spritemap::Spritemap;
 use render::Palette;
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use scenes::flashback::{Art, BurstSize, FightDrawing};
 pub use scenes::flashback::{
     Effects, EncounterState, EncounterTurn, FightCue, FlashRow, ReturnDissolve, RingKnockback,
@@ -10,12 +10,12 @@ pub use scenes::flashback::{
 use types::{Pair, Px};
 
 #[must_use]
-pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> SpriteDraw {
-    let mut draw = SpriteDraw::default();
+pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Vec<SpriteDrawRequest> {
+    let mut draw = Vec::new();
     for picture in scenes::flashback::pictures(state, &content.scene) {
         let clip = art_clip(picture.art, content);
         if let Some(map) = data::assets::flashback::picture(clip, picture.image) {
-            place(&mut draw, map, picture, camera);
+            draw.extend(place(map, picture, camera));
         }
     }
     draw
@@ -32,7 +32,7 @@ const fn art_clip(art: Art, content: &Scene) -> &[Spritemap] {
     }
 }
 
-fn place(draw: &mut SpriteDraw, map: &Spritemap, picture: FightDrawing, camera: Pair<Px>) {
+fn place(map: &Spritemap, picture: FightDrawing, camera: Pair<Px>) -> Option<SpriteDrawRequest> {
     let Pair {
         x: core::num::Wrapping(camera_x),
         y: core::num::Wrapping(camera_y),
@@ -42,17 +42,26 @@ fn place(draw: &mut SpriteDraw, map: &Spritemap, picture: FightDrawing, camera: 
         y: core::num::Wrapping(y),
     } = picture.at;
     let scenes::flashback::ImagePalette(palette) = picture.palette;
-    draw.place_pieces(
-        map,
-        PiecePlacement {
-            origin: Pair {
-                x: on_screen(x, camera_x),
-                y: on_screen(y, camera_y),
-            },
-            palette_bits: palette,
-        },
-        PieceRows::Mapped,
-    );
+    let pieces = map.entries.iter().map(|entry| recoloured(*entry, palette));
+    let figure = SpriteFigure::new(pieces.collect::<Option<Vec<_>>>()?, Vec::new())?;
+    let origin = Pair {
+        x: x.wrapping_sub(camera_x).cast_signed(),
+        y: y.wrapping_sub(camera_y).cast_signed(),
+    };
+    Some(SpriteDrawRequest::unclipped(
+        SpriteLayer::SceneObjects,
+        figure,
+        origin,
+        render::budget::Placing::Wrapping,
+    ))
+}
+
+fn recoloured(
+    mut entry: data::spritemap::SpritemapEntry,
+    palette: u8,
+) -> Option<render::sprite::SpritePiece> {
+    entry.attributes.palette |= palette;
+    entry.wrapping_piece()
 }
 
 pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
@@ -75,7 +84,7 @@ pub struct Cut<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Publication {
     pub effects: Option<Effects>,
-    pub draw: Option<SpriteDraw>,
+    pub draw: Option<Vec<SpriteDrawRequest>>,
     pub background_y: Option<RoomBackgroundY>,
 }
 
