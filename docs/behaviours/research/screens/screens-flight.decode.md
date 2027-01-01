@@ -99,11 +99,12 @@ samples on the turn. The station holds through 119 and changes on 120. Its progr
 shares samples with the later navigation effect `$8D:E1B8`. Check the destination too.
 The station sprite starts at colour 237 and the later effect at 109.
 
-- All 42 vectors match the request model, including no frame at entry. C-last-rush
+- All 42 original light vectors match the effect request model, including no
+  frame at entry. C-last-rush
   and C-turn-vortex differ only in entering zoom with the same invented turn. Swapping
   references, requiring the station to be drawn and omitting the setup stop each fail.
 - All 802 intervals agree on the observable requests, running IDs, sample pointers,
-  timers, destinations and published palette. Empty requests agree on 800. Empty
+  timers, destinations and published palette. Empty effect lists agree on 800. Empty
   places agree on 115. The 743 finished frames and 59 holds include no hold during
   either light's run. Inserting a hold and restoring the observer state before 32,
   116, 117, 120 and 802 leaves the next result unchanged.
@@ -147,6 +148,26 @@ request order. Final picture samples alone cannot establish that order.
 - These are observer checks. Test the picture owner's actual publications,
   refusal, held frames and restoration separately. The station's tiled picture
   and the earlier interrupted transfers need their own comparisons.
+
+### Clearing the station label
+
+In `any-fly-to-ceres`, compare the label map across 467 → 468. The first
+960 words at VRAM word `$5C00` change together, with one letter and 959
+empty cells. The remaining 64 words carry through. The next ten writes
+change one cell each through 628. No further change occurs through 802.
+Read the drawing cell including its styling, not just the recognized character.
+The glyph tiles are already on the sprite page. Check the clear on a constructed
+nonempty layer too. The two Game starts have empty cells before entry.
+
+- The entry rule predicts the observed bulk change on one of 802 intervals.
+  An absent request misses 468. Repeating it throughout the label would
+  erase previous letters. Check a first pause and immediate end separately
+  in the constructed rows. The first letter is present on the entry picture.
+- The full picture comparison on both starts first differs at 468 by 58 pixels
+  beginning at `(81, 191)` with the gunship repair. On copies, replacing just
+  those 30 rows removes every difference in 668 lit pictures from 468 through
+  801. Production must write its own letters, preserve untouched rows and pass
+  refusal, hold and restore checks independently.
 
 ### The colours at the hand-on
 

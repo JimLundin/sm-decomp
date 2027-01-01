@@ -76,6 +76,8 @@ Its next frame of work is the new game's.
   carries no colour. Use `FlightReport::flash` on this and each following frame.
   The drawing stays in place and the blend stays enabled even when the flash
   reaches black. Both drawings use the same [plane view](screens-flight-display.md).
+- `ClearStationLabel` (add) asks to empty the station label layer once, on
+  reaching the station. Apply it before showing any letter from this frame.
 - `ColourEffect(effects::palette::Request)` passes
   [the colour effects](../world/world-palette-effects.md#effectstarts) either
   `effects::palette::Request::StopAll` or `effects::palette::Request::Start` with the
@@ -159,7 +161,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
-| picture requests | ordered `scenes::flight::FlightPictureRequest` values, each `InstallFlightArt`, `ShowGunshipRear` or `ColourEffect(effects::palette::Request)` | picture and colour effects owners |
+| picture requests | ordered `scenes::flight::FlightPictureRequest` values, each `InstallFlightArt`, `ShowGunshipRear`, `ClearStationLabel` or `ColourEffect(effects::palette::Request)` | picture and colour effects owners |
 | the music requests | an ordered list of `sound::MusicRequest`: `Set(ceres)` and `Track(station_theme)`, each with its `MusicDelay` | output (the music request) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
 | the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
@@ -269,7 +271,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 - After `ShowGunshipRear` on the turn (`ViewTurnsAway`) → start the engine accent,
   then the station sprite's navigation light. Send both references in that order
   even without sprites [R-turn, C-turn-fraction, C-turn-vortex, C-turn-no-sprites].
-- Any other flight frame → no picture requests. A rush from zoom 32 to 16 starts neither
+- Any other flight frame → no colour effect requests. A rush from zoom 32 to 16 starts neither
   light. Flying away, showing the label and fading out leave the effects running,
   including on the last blank frame
   [R-wait, R-appear, C-last-rush, R-away-first, R-station, R-fade-last, C-done].
@@ -348,6 +350,9 @@ of them in any value this spec allows, read them back, carry them and restore th
 - From `GunshipFliesAway` at the zoom's end → the stage `Label`; the zoom 256, the angle 0, the
   plane's position `(0.0, 0.0)` with fractions 0; the label's layer shown and emptied; the
   label program runs from its first row on this frame [R-station, C-label-content].
+  Request only `ClearStationLabel` on this transition. Clear before typing, even
+  when the first step pauses or the program ends immediately. Later letters,
+  holds and fading never repeat this request [R-label-letter, R-label-hold, R-label-end].
   If it ends without a show, the stage is `FadingOut` and the fade's count is `d`
   [C-label-empty].
 - checked: oracle (recorded case A3); constructed.
@@ -604,7 +609,7 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `LabelIsTyped` (`StageEvents::typed`, `type_label`)
   - `PictureAppears` (`appear`)
   - `PictureDarkens` (`fade_out`)
-  - `StationComesIntoView` (`station_comes_into_view`)
+  - `StationComesIntoView` (`start_station_label`, `FlightPictureRequest::ClearStationLabel`, add)
   - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`, `FlightPictureRequest::ShowGunshipRear`)
 - [clean/scenes/src/flight/state.rs](../../../crates/clean/scenes/src/flight/state.rs)
   - `FlightBegins` (`State::begins`)

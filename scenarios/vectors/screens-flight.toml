@@ -45,8 +45,8 @@
 #   view as [slot, request ordinal, piece ordinal]. budget checks the capped piece counts
 #   for the admitted requests with nonempty figures. random_draws counts random draws.
 #   picture_requests gives the full ordered list of InstallFlightArt, ShowGunshipRear,
-#   StopColourEffects and { StartColourEffect = reference }. An absent list expects no
-#   requests even when output is absent. Every step compares the reported flash with
+#   ClearStationLabel, StopColourEffects and { StartColourEffect = reference }. An absent list
+#   expects no requests even when output is absent. Every step compares the reported flash with
 #   after.flash. The FlightBegins entry runs no frame.
 #   Other absent fields are not checked.
 # - Content is invented: no place, angle, zoom, speed, drift, letter or hold of a scene is the
@@ -179,7 +179,7 @@ entries = ["FlightLights", "GunshipFliesAway", "StationComesIntoView", "PlaneTra
 before = { stage = "FlyingAway", angle = 0x20, zoom = 8192, plane = [[-76, 0x2000], [-128, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ letter = "Q", column = 3, row = 7, hold = 16 }, { letter = "Z", column = 4, row = 7, hold = 16 }, { hold = 128 }] } }
 after = { stage = { Label = { at = { On = 0 }, hold = 16 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
-output = { transform = [256, 0, 0, 256], scroll = [0, 0], typed = [{ letter = "Q", column = 3, row = 7 }] }
+output = { picture_requests = ["ClearStationLabel"], transform = [256, 0, 0, 256], scroll = [0, 0], typed = [{ letter = "Q", column = 3, row = 7 }] }
 
 # The label.
 
@@ -189,7 +189,7 @@ entries = ["StationComesIntoView", "LabelIsTyped"]
 before = { stage = "FlyingAway", angle = 0x20, zoom = 9000, plane = [[3, 0x0000], [3, 0x0000]], sprites = {}, flash = [4, 4, 4], level = 12, screen = "Shown", count = 0 }
 inputs = { scene = { label = [{ hold = 5 }, { letter = "K", column = 0, row = 0, hold = 2 }] } }
 after = { stage = { Label = { at = { On = 0 }, hold = 5 } }, angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [3, 3, 3], level = 12, screen = "Shown", count = 0 }
-output = { typed = [] }
+output = { picture_requests = ["ClearStationLabel"], typed = [] }
 
 [[vector]]
 id = "R-label-hold"
@@ -230,7 +230,7 @@ rules = { rhythm = 4 }
 before = { stage = "FlyingAway", angle = 0x20, zoom = 9000, plane = [[3, 0x0000], [3, 0x0000]], sprites = {}, flash = [4, 4, 4], level = 12, screen = "Shown", count = 0 }
 inputs = { scene = { label = [] } }
 after = { stage = "FadingOut", angle = 0x00, zoom = 256, plane = [[0, 0x0000], [0, 0x0000]], sprites = {}, flash = [3, 3, 3], level = 12, screen = "Shown", count = 4 }
-output = { typed = [] }
+output = { picture_requests = ["ClearStationLabel"], typed = [] }
 
 # The fade out and the end.
 
