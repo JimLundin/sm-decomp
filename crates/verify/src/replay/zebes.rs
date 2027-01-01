@@ -309,9 +309,7 @@ fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
 
 fn capacity(production: &Production) -> Result<types::WholeEnergy, Outcome> {
     let progress = production
-        .world()
-        .progress
-        .as_ref()
+        .progress()
         .ok_or_else(|| data_failure(None, "flight actual progress"))?;
     Ok(progress.inventory.supplies.energy_capacity)
 }
