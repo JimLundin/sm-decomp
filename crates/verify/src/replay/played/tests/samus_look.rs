@@ -5,7 +5,7 @@ use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
 use game::production::{self, Production, RoomAdmission, RoomOutput};
 use game::state::video::{NmiBatch, Oam, OamEntry, SamusTileUploads, Video};
 use player::appearance::{BodyLook, Step};
-use render::budget::{Rules, SlotsUsed};
+use render::budget::Rules;
 use rooms::doors::{Doors, PassagePublication};
 
 use crate::replay::played::{
@@ -661,10 +661,8 @@ fn standing_batch(base: &Run, live: &played::Room<'_>, start: usize) -> NmiBatch
         ..current_drawing
     };
     let mut expected = NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed::restore(Rules::REFERENCE, u16::try_from(start).unwrap()).unwrap(),
-        },
+        sprites: render::budget::Cursor::restore(Rules::REFERENCE, u16::try_from(start).unwrap())
+            .unwrap(),
         ..NmiBatch::default()
     };
     let frame = base.played.content().mounted_frame(drawing.look);
