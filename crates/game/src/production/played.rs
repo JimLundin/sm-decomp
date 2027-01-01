@@ -543,9 +543,26 @@ impl State {
             return Err(Fault::Suit);
         };
         let mut sound = play::RoomSound::new(self.effect_sender(work.content)?);
-        let candidates = self.run_room_turn(&work, &mut sound, contacts)?;
+        let mut state = self.hud.clone();
+        let mut controls = Some(contacts::ControlsTurn::Late(&mut state));
+        let candidates = self.run_room_turn(
+            &work,
+            &mut sound,
+            contacts.map(|active| (active, &mut controls)),
+        )?;
         let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
-        let chosen = self.choose_doors(&work, prepared.candidate)?;
+        let frame::Drawn { body, hud } =
+            frame::OrdinaryReceivers::of(self, &work).drawn(prepared.candidate)?;
+        let outputs = self.finish_hud(
+            controls.ok_or(Fault::Hud)?,
+            hud,
+            crate::content::encounter::Sources {
+                content: work.content,
+                rules: work.rules,
+            },
+        )?;
+        let samples = body.hud(|_| Ok::<_, Fault>(play::HudSample { state, outputs }))?;
+        let chosen = self.choose_doors(&work, samples)?;
         let drawn = self.draw_room(&mut work, chosen.doors)?;
         let staged = StagedRoom {
             hearing: RoomHearing { sound, admitted },
@@ -567,11 +584,10 @@ impl State {
     fn choose_doors(
         &mut self,
         work: &frame::RoomTurnFrame<'_>,
-        candidate: frame::OrdinaryCandidate,
+        samples: frame::OrdinarySamples,
     ) -> Result<ChosenDoors, Fault> {
         let sets = self.passage.room.owner_sets(work.content)?;
-        let mut receivers = frame::OrdinaryReceivers::of(self, work);
-        let samples = receivers.samples(candidate)?;
+        let receivers = frame::OrdinaryReceivers::of(self, work);
         let clock_picture = work.room_video.draw_clock(
             work.content,
             samples.hud_outputs().countdown.picture,
@@ -819,7 +835,7 @@ impl State {
         &self,
         work: &frame::RoomTurnFrame<'_>,
         sound: &mut play::RoomSound,
-        contacts: Option<&mut contacts::Work<'_>>,
+        contacts: Option<contacts::Visit<'_, '_, '_>>,
     ) -> Result<OrdinaryCandidates, Fault> {
         let Frame {
             inputs, passing, ..
@@ -834,11 +850,13 @@ impl State {
         };
         let turn = contacts::schedule(
             contacts,
-            admission,
-            population,
-            self.owner_inputs(*work.clock, passing.timing),
+            contacts::Turn {
+                admission,
+                population,
+                inputs: self.owner_inputs(*work.clock, passing.timing),
+                sound,
+            },
             |encounter, batch| moving.turn(encounter, batch),
-            sound,
         )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =

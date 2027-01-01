@@ -211,4 +211,4 @@ fn only_the_comparator_needs_the_result_of_the_first_shot() {
     }
 }
 
-mod door_contact;
+pub(crate) mod door_contact;

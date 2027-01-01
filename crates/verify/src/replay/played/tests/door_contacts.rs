@@ -1,15 +1,127 @@
 use super::{Playback, Replay, sources};
 use crate::replay::{
-    compared,
+    ceres, compared,
     played::{self as witness, hud},
-    weapons,
+    weapons::{self, launch::tests::door_contact::Watched},
 };
-use game::production::{PowerRoomSnapshot, SceneFrame, SceneOutputs, contacts, played};
+use actors::population::participation::Bypass;
+use game::production::weapons::{ActorOccurrence, ActorSlotIdentity, DoorOpportunity, DoorReceipt};
+use game::production::{
+    PowerRoomSnapshot, Production, Rules, SceneFrame, SceneOutputs, contacts, played,
+};
 
-#[test]
-#[ignore = "pinned record cache, ordinary Power and the two Ceres doors"]
-fn ordinary_door_visits_follow_the_shot_from_launch_to_retirement() {
+fn bypass(entering: &[u8]) -> Bypass {
+    assert_eq!(weapons::word(entering, 0x183c).unwrap(), 0);
+    for slot in ceres::doors(entering).unwrap() {
+        let at = 0x0f8a_usize.saturating_add(usize::from(slot.index()).saturating_mul(64));
+        assert_eq!(weapons::word(entering, at).unwrap() & 4, 0);
+    }
+    Bypass::None
+}
+
+fn receipt(entry: &actors::DoorContactReceipt) -> DoorReceipt {
+    DoorReceipt {
+        opportunity: DoorOpportunity {
+            occurrence: ActorOccurrence(entry.occurrence()),
+            actor: ActorSlotIdentity(entry.slot.ordinal()),
+            door: entry.shape,
+            conditions: entry.conditions,
+        },
+        consumed: entry.consumed,
+    }
+}
+
+fn advance(
+    run: &mut witness::Run,
+    turn: &witness::rows::Turn,
+    power: &weapons::Content,
+    policy: Option<&str>,
+) -> Box<contacts::Output> {
+    let entering = &turn.previous.wram;
+    let doors = run.view().unwrap().state.passage.doors.clone();
+    let passing = run.room_work(turn).unwrap();
+    let inputs = run.room_inputs(turn, &doors).unwrap();
+    let seed = run.room.as_ref().unwrap();
+    let room = played::Frame {
+        inputs: &inputs,
+        passing: &passing,
+        hud: hud::frame(&seed.hud, turn.controller),
+    };
+    let facts = weapons::contact_facts(entering).unwrap();
+    let weapon = weapons::ordinary_input(entering, power, &[]).unwrap();
+    let input = contacts::Cut {
+        room: room.into(),
+        permissions: facts,
+        bypass: bypass(entering),
+        weapon: &weapon.update,
+        power: weapons::power_input(&turn.previous).unwrap(),
+        terrain: &weapon.world,
+    };
+    let before = run.production.save().unwrap();
+    let admitted = run.production.restore_from(&before).unwrap();
+    let rules = Rules {
+        played: Some(run.played.rules().clone()),
+        door_contacts: Some(contacts::Policy::admit(policy).unwrap()),
+        ..Rules::default()
+    };
+    let fresh = Production::restore(&before, run.production.content().clone(), rules).unwrap();
+    let request = SceneFrame::DoorContacts(&input);
+    let output = run.production.advance(request.into()).unwrap();
+    for mut copy in [admitted, fresh] {
+        assert_eq!(copy.advance(request.into()).unwrap(), output);
+        assert_eq!(copy.save().unwrap(), run.production.save().unwrap());
+    }
+    let Some(SceneOutputs::DoorContacts(report)) = output.scene else {
+        panic!()
+    };
+    report
+}
+
+fn compare_doors(run: &witness::Run, current: &[u8]) {
+    let slots = ceres::doors(current).unwrap();
+    let program = &run.played.content().door_program;
+    let actual = run
+        .view()
+        .unwrap()
+        .state
+        .station
+        .actors
+        .doors()
+        .copied()
+        .collect::<Vec<_>>();
+    let expected = slots
+        .iter()
+        .map(|slot| ceres::seed(current, *slot, program).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(actual, expected);
+}
+
+fn launch_offers(output: &contacts::Output) {
+    let [
+        projectiles::Event::FireSound { slot, offer },
+        projectiles::Event::Protection(_),
+    ] = output.events.as_slice()
+    else {
+        panic!()
+    };
+    assert_eq!(*slot, projectiles::ShotSlot::Slot0);
+    assert_eq!(*offer, sound::EffectOffer::usual(sound::CueId::Beam));
+    let room = &output.room.room.effects;
+    assert_eq!(room.first().unwrap().cue, sound::CueId::Door);
+    assert!(room.iter().all(|effect| effect.cue != sound::CueId::Beam));
+}
+
+fn expected_hit(cut: u64, actor: ActorSlotIdentity) -> Option<projectiles::ShotSlot> {
+    if cut == 160 && actor.0 == 1 {
+        Some(projectiles::ShotSlot::Slot0)
+    } else {
+        None
+    }
+}
+
+fn run_until(policy: Option<&str>, last: u64) {
     let sources = sources();
+    let watched = Watched::load(&sources);
     let lock = witness::read_lock(&sources).unwrap();
     let mut rows = witness::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
     let seed = rows.record(156).unwrap();
@@ -24,59 +136,54 @@ fn ordinary_door_visits_follow_the_shot_from_launch_to_retirement() {
         shots: Box::new(weapons::seed(&seed.wram, &power).unwrap()),
     };
     let admission = contacts::Admission::Placed {
-        policy: None,
+        policy,
         pending_aim: initial.update.cannon.pending_aim,
     };
     let live = run
         .played
         .admit_contacts(
             snapshot,
-            Box::new(power.weapons.clone()),
-            projectiles::Rules::REFERENCE,
+            contacts::Beam {
+                power: Box::new(power.weapons.clone()),
+                rules: projectiles::Rules::REFERENCE,
+            },
             admission,
         )
         .unwrap();
     run.replace_production(live);
-    let mut replay = Replay::new(Playback::new(seed, controller, 157..=166));
+    let mut replay = Replay::new(Playback::new(seed, controller, 157..=last));
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).unwrap();
+        let report = advance(&mut run, turn, &power, policy);
+        if cut == 157 {
+            launch_offers(&report);
+        }
         let entering = &turn.previous.wram;
-        let doors = run.view().unwrap().state.passage.doors.clone();
-        let passing = run.room_work(turn).unwrap();
-        let inputs = run.room_inputs(turn, &doors).unwrap();
-        let seed = run.room.as_ref().unwrap();
-        let room = played::Frame {
-            inputs: &inputs,
-            passing: &passing,
-            hud: hud::frame(&seed.hud, turn.controller),
-        };
-        let facts = weapons::contact_facts(entering).unwrap();
-        let weapon = weapons::ordinary_input(entering, &power, &[]).unwrap();
-        let input = SceneFrame::DoorContacts(contacts::Cut {
-            room: room.into(),
-            permissions: facts,
-            bypass: actors::population::participation::Bypass::None,
-            weapon: &weapon.update,
-            terrain: &weapon.world,
-        });
-        let output = run.production.advance(input.into()).unwrap();
-        let Some(SceneOutputs::DoorContacts(report)) = output.scene else {
-            panic!()
-        };
-        assert_eq!(report.visits.len(), 2, "visit count at {cut}");
-        let expected = weapons::ordinary_input(entering, &power, &[0, 1]).unwrap();
-        for (receipt, door) in report.visits.iter().zip(expected.opportunities) {
-            assert_eq!(receipt.slot.ordinal(), door.actor.0, "door at {cut}");
-            assert_eq!(receipt.occurrence(), door.occurrence.0, "order at {cut}");
-            assert_eq!(receipt.conditions, door.conditions, "conditions at {cut}");
-            assert_eq!(receipt.shape, door.door, "shape at {cut}");
-            let hit =
-                (cut == 160 && receipt.slot.ordinal() == 1).then_some(projectiles::ShotSlot::Slot0);
-            assert_eq!(receipt.consumed, hit, "contact at {cut}");
+        let visits = report.visits.iter().map(receipt).collect::<Vec<_>>();
+        if policy.is_none() && cut <= 161 {
+            watched.check_room(turn, &power, &visits);
+        }
+        let slots: &[u8] = if policy.is_some() { &[1] } else { &[0, 1] };
+        let comparison = weapons::ordinary_input(entering, &power, slots).unwrap();
+        assert_eq!(visits.len(), slots.len(), "visit count at {cut}");
+        for (visit, door) in visits.iter().zip(comparison.opportunities) {
+            assert_eq!(visit.opportunity, door, "door at {cut}");
+            let hit = expected_hit(cut, door.actor);
+            assert_eq!(visit.consumed, hit, "contact at {cut}");
+        }
+        if policy.is_none() {
+            compare_doors(&run, &turn.current.wram);
         }
         let expected = weapons::expected(&turn.current.wram, &power).unwrap();
         let actual =
             weapons::initial(run.production.state().projectiles.as_deref().unwrap()).unwrap();
         assert_eq!(compared(cut, &expected, &actual), Ok(()));
     }
+}
+
+#[test]
+#[ignore = "pinned record cache, ordinary Power and the two Ceres doors"]
+fn ordinary_door_visits_follow_the_shot_from_launch_to_retirement() {
+    run_until(None, 177);
+    run_until(Some("ViewportOnly"), 161);
 }

@@ -357,7 +357,7 @@ pub(super) struct ShotOwner<'a> {
     pub rules: projectiles::Rules,
 }
 
-pub(super) fn update(
+fn update(
     state: &mut projectiles::State,
     shot: Opportunity<'_>,
     content: &PowerContent,

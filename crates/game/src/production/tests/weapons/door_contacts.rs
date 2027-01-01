@@ -61,8 +61,10 @@ fn admit(
         .unwrap()
         .admit_contacts(
             input,
-            Box::new(super::content()),
-            projectiles::Rules::REFERENCE,
+            contacts::Beam {
+                power: Box::new(super::content()),
+                rules: projectiles::Rules::REFERENCE,
+            },
             admission,
         )
 }
@@ -78,21 +80,41 @@ fn place(doors: Vec<CeresDoor>, policy: Option<&str>) -> Production {
     .unwrap()
 }
 
+fn power() -> contacts::Power {
+    contacts::Power {
+        pose: projectiles::PowerPose::Standing,
+        active_beams: types::Set::default(),
+        charge: 0,
+        hyper: projectiles::EquipmentActivity::Inactive,
+        grapple: projectiles::EquipmentActivity::Inactive,
+    }
+}
+
 fn step(
     live: &mut Production,
     passing: &played::passage::Passing,
     permissions: ContactFacts,
+) -> Result<Box<contacts::Output>, ProductionFault> {
+    with_power(live, passing, permissions, power())
+}
+
+fn with_power(
+    live: &mut Production,
+    passing: &played::passage::Passing,
+    permissions: ContactFacts,
+    setup: contacts::Power,
 ) -> Result<Box<contacts::Output>, ProductionFault> {
     let room = played::Frame {
         inputs: &inputs(types::Buttons::default()),
         passing,
         hud: hud_frame(),
     };
-    let frame = SceneFrame::DoorContacts(contacts::Cut {
+    let frame = SceneFrame::DoorContacts(&contacts::Cut {
         room: room.into(),
         permissions,
         bypass: Bypass::None,
         weapon: &super::input(),
+        power: setup,
         terrain: &super::world(),
     });
     let result = live.advance(frame.into())?;
@@ -248,4 +270,164 @@ fn a_vent_mixed_with_a_door_requires_an_actual_mutable_actor_visit() {
             contacts::Refusal::UnsupportedPopulation
         )))
     );
+}
+
+const RESUME: contacts::Admission<'static> = contacts::Admission::Resume { policy: None };
+
+fn portable() -> PowerRoomSnapshot {
+    RoomAdmission::into_power_room(place(Vec::from([door(132, Phase::Closed)]), None)).unwrap()
+}
+
+#[test]
+fn the_weapon_receiver_refuses_competing_gear_before_door_work() {
+    let mut live = place(Vec::from([door(132, Phase::Closed)]), None);
+    let saved = live.save().unwrap();
+    let setup = contacts::Power {
+        grapple: projectiles::EquipmentActivity::Active,
+        ..power()
+    };
+    assert_eq!(
+        with_power(&mut live, &passing(), RUN, setup),
+        Err(ProductionFault::Unsupported(Unsupported::Played(
+            played::Fault::DoorContacts(contacts::Refusal::UnsupportedPower)
+        )))
+    );
+    assert_eq!(live.save().unwrap(), saved);
+    let mut restored = live.restore_from(&saved).unwrap();
+    assert_eq!(
+        step(&mut live, &passing(), RUN).unwrap(),
+        step(&mut restored, &passing(), RUN).unwrap()
+    );
+}
+
+#[test]
+fn detaching_the_pool_or_changing_the_participation_or_slot_is_refused() {
+    let original = portable();
+    let room = RoomAdmission::new(content(), rules()).unwrap();
+    let missing = || {
+        AdmissionFault::Played(played::Fault::DoorContacts(
+            contacts::Refusal::MissingRecord,
+        ))
+    };
+    assert_eq!(room.admit(original.room.clone()).err(), Some(missing()));
+    let detached = room.save(&original.room).unwrap();
+    assert_eq!(room.restore(&detached).err(), Some(missing()));
+    let alternate = contacts::Admission::Resume {
+        policy: Some("ViewportOnly"),
+    };
+    assert_eq!(
+        admit(original.clone(), alternate).err(),
+        Some(AdmissionFault::Played(played::Fault::DoorContacts(
+            contacts::Refusal::Policy(actors::DoorParticipationRefusal::DoorParticipationMismatch)
+        )))
+    );
+    let mut moved = original.clone();
+    moved.room.room.station.actors = state(Vec::from([door(130, Phase::Closed)])).station.actors;
+    assert_eq!(admit(moved, RESUME).err(), Some(missing()));
+    assert!(admit(original, RESUME).is_ok());
+}
+
+#[test]
+fn an_arriving_wall_requires_no_record_but_a_new_tangible_door_does() {
+    let mut input = portable();
+    let first = door(132, Phase::Closed);
+    let added = door(156, Phase::Closed);
+    input.room.room.station.actors = state(Vec::from([first, added])).station.actors;
+    assert_eq!(
+        admit(input.clone(), RESUME).err(),
+        Some(AdmissionFault::Played(played::Fault::DoorContacts(
+            contacts::Refusal::MissingRecord
+        )))
+    );
+    let wall = CeresDoor::place(
+        DoorVariant::WallLeft,
+        added.position,
+        actors::population::stage::Stage::Calm,
+        &content().door_program,
+    )
+    .door;
+    input.room.room.station.actors = state(Vec::from([first, wall])).station.actors;
+    let mut live = admit(input, RESUME).unwrap();
+    let report = step(&mut live, &passing(), RUN).unwrap();
+    let [only] = report.visits.as_slice() else {
+        panic!()
+    };
+    assert_eq!(only.slot.ordinal(), 0);
+    assert_eq!(room(&live).station.doors().count(), 2);
+    assert!(live.restore_from(&live.save().unwrap()).is_ok());
+}
+
+#[test]
+fn an_unavailable_door_cursor_is_refused_before_the_shot_advances() {
+    let mut broken = door(132, Phase::Closed);
+    broken.cursor.at = types::program::At::On(types::program::StepIndex(usize::MAX));
+    let result = admit(
+        snapshot(Vec::from([broken])),
+        contacts::Admission::Placed {
+            policy: None,
+            pending_aim: None,
+        },
+    );
+    assert_eq!(
+        result.err(),
+        Some(AdmissionFault::Played(played::Fault::DoorContacts(
+            contacts::Refusal::Population(actors::population::participation::Refusal::InvalidDoor)
+        )))
+    );
+}
+
+fn protected() -> Production {
+    let mut input = portable();
+    input
+        .room
+        .room
+        .station
+        .contacts
+        .as_mut()
+        .unwrap()
+        .protect_first();
+    admit(input, RESUME).unwrap()
+}
+
+#[test]
+fn a_held_actor_keeps_protection_but_a_stopped_contact_clock_still_spends_it() {
+    for facts in [
+        ContactFacts {
+            samus_time: ContactTime::Stopped,
+            ..RUN
+        },
+        ContactFacts {
+            enemies_time: ContactTime::Stopped,
+            ..RUN
+        },
+        ContactFacts {
+            interactions: Interactions::Disabled,
+            ..RUN
+        },
+        RUN,
+    ] {
+        let mut live = protected();
+        let hold = ContactFacts {
+            actor_updates: ActorUpdates::Disabled,
+            ..RUN
+        };
+        let held = step(&mut live, &passing(), hold).unwrap();
+        assert!(held.visits.is_empty());
+        let spend = step(&mut live, &passing(), facts).unwrap();
+        let protected = spend.visits.first().unwrap();
+        assert_eq!(
+            protected.conditions.protection_remaining,
+            collision::ProtectionFrames(1)
+        );
+        assert_eq!(protected.consumed, None);
+        let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+        let next = step(&mut live, &passing(), RUN).unwrap();
+        assert_eq!(step(&mut restored, &passing(), RUN).unwrap(), next);
+        let open = next.visits.first().unwrap();
+        assert_eq!(
+            open.conditions.protection_remaining,
+            collision::ProtectionFrames(0)
+        );
+        assert_eq!(open.consumed, Some(ShotSlot::Slot0));
+    }
 }

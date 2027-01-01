@@ -227,7 +227,7 @@ fn position(wram: &[u8]) -> Result<types::Position, Outcome> {
     })
 }
 
-const fn activity(word: u16, inactive: u16) -> EquipmentActivity {
+pub(super) const fn activity(word: u16, inactive: u16) -> EquipmentActivity {
     if word == inactive {
         EquipmentActivity::Inactive
     } else {
@@ -291,4 +291,4 @@ fn entering(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

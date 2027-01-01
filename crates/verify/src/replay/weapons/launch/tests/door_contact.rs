@@ -18,13 +18,13 @@ const HIT: u64 = 160;
 const REMOVED: u64 = 161;
 const LAST: u64 = 166;
 
-struct Watched {
+pub(crate) struct Watched {
     visits: CutTape<shot_drawing::InputCut>,
     expected: CutTape<shot_drawing::ExpectedCut>,
 }
 
 impl Watched {
-    fn load(sources: &Sources) -> Self {
+    pub(crate) fn load(sources: &Sources) -> Self {
         let drawing = Index::parse(REPLAY_INDEX_TEXT)
             .unwrap()
             .cases
@@ -46,6 +46,17 @@ impl Watched {
         }
     }
 
+    pub(crate) fn check_room(
+        &self,
+        frame: &crate::replay::played::rows::Turn,
+        content: &weapons::Content,
+        receipts: &[DoorReceipt],
+    ) {
+        let turn = Turn::borrowed(frame.cut, &frame.previous.wram, content);
+        let observed: Vec<_> = receipts.iter().map(|hit| hit.opportunity).collect();
+        assert_eq!(observed, turn.input.opportunities);
+        self.check(&turn, receipts);
+    }
     fn check(&self, turn: &Turn, receipts: &[DoorReceipt]) {
         let observed = self
             .visits

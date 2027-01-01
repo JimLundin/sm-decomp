@@ -1,11 +1,11 @@
 use super::{Fault, Refusal, Saved, Work, population, refused, station};
-use crate::production::weapons;
+use crate::content::encounter::Sources;
+use crate::production::{played, weapons::BeamTerrain};
 use actors::population::{participation::VisitContext, roster::SamusPresence};
 use play::{
     PopulationVisit, PreparedPopulation, RunningCandidates, RunningWeaponCandidates, ScheduledTurn,
     WeaponVisit,
 };
-use std::cell::OnceCell;
 use types::{Pair, Parts};
 
 type Running<R> = RunningCandidates<station::OwnerInputs, station::Enemies, station::Deferred, R>;
@@ -13,27 +13,54 @@ type Candidates<R> =
     RunningWeaponCandidates<station::OwnerInputs, station::Enemies, station::Deferred, R>;
 type Receipt = play::PopulationReceipt<station::Enemies, station::Deferred>;
 
-pub(in crate::production) fn schedule<R>(
-    work: Option<&mut Work<'_>>,
-    admission: play::RoomPlayerAdmission,
-    population: station::Population<'_>,
-    owners: station::OwnerInputs,
-    moving: impl FnOnce(&play::PopulationEncounter, &mut sound::EffectBatch) -> Result<R, Fault>,
-    sound: &mut play::RoomSound,
-) -> Result<Running<R>, Fault> {
-    let at = population.state.samus.movement.position;
-    match work {
-        None => Ok(admission
-            .running_cut(
-                ScheduledTurn::Admitted(|offer, owners: &mut station::OwnerInputs| {
-                    population.turn(offer, owners)
-                }),
-                moving,
-                at,
-            )
-            .run(owners, sound)?),
-        Some(active) => active.run(admission, population, owners, moving, sound),
+pub(in crate::production) enum ControlsTurn<'a> {
+    Late(&'a mut hud::HudState),
+    Early(hud::PlayFrame<'a>),
+}
+
+impl ControlsTurn<'_> {
+    pub(in crate::production) fn finish(
+        self,
+        content: hud::HudContent<'_>,
+        inputs: &hud::FrameInputs,
+    ) -> Result<hud::FrameOutputs, Fault> {
+        match self {
+            Self::Late(state) => state.frame_of_play(content, inputs),
+            Self::Early(frame) => frame.finish(content, inputs.into()),
+        }
+        .map_err(|_| Fault::Hud)
     }
+}
+
+pub(in crate::production) type Visit<'a, 'b, 'c> =
+    (&'a mut Work<'b>, &'a mut Option<ControlsTurn<'c>>);
+
+pub(in crate::production) struct Turn<'a, 'b> {
+    pub admission: play::RoomPlayerAdmission,
+    pub population: station::Population<'a>,
+    pub inputs: station::OwnerInputs,
+    pub sound: &'b mut play::RoomSound,
+}
+
+pub(in crate::production) fn schedule<R>(
+    work: Option<Visit<'_, '_, '_>>,
+    turn: Turn<'_, '_>,
+    moving: impl FnOnce(&play::PopulationEncounter, &mut sound::EffectBatch) -> Result<R, Fault>,
+) -> Result<Running<R>, Fault> {
+    if let Some((active, controls)) = work {
+        return active.run(turn, moving, controls);
+    }
+    let at = turn.population.state.samus.movement.position;
+    Ok(turn
+        .admission
+        .running_cut(
+            ScheduledTurn::Admitted(|offer, owners: &mut station::OwnerInputs| {
+                turn.population.turn(offer, owners)
+            }),
+            moving,
+            at,
+        )
+        .run(turn.inputs, turn.sound)?)
 }
 
 fn supply(
@@ -73,11 +100,14 @@ fn failure(reason: play::RunningWeaponRefusal<Fault, Fault, Fault>) -> Fault {
 impl Work<'_> {
     fn run<R>(
         &mut self,
-        admission: play::RoomPlayerAdmission,
-        members: station::Population<'_>,
-        owners: station::OwnerInputs,
+        Turn {
+            admission,
+            population: members,
+            inputs,
+            sound,
+        }: Turn<'_, '_>,
         moving: impl FnOnce(&play::PopulationEncounter, &mut sound::EffectBatch) -> Result<R, Fault>,
-        sound: &mut play::RoomSound,
+        controls: &mut Option<ControlsTurn<'_>>,
     ) -> Result<Running<R>, Fault> {
         let state = members.state;
         let held = state
@@ -88,10 +118,11 @@ impl Work<'_> {
         self.weapons.pending_aim = held.pending_aim;
         let contact = population(
             &state.station,
-            members.content,
-            members.rules,
+            Sources {
+                content: members.content,
+                rules: members.rules,
+            },
             &held.policy,
-            Some(held),
         )?;
         let at = state.samus.movement.position;
         let camera = state.camera.position();
@@ -103,39 +134,19 @@ impl Work<'_> {
                 input.weapon.clock,
             )
             .map_err(|error| refused(Refusal::WeaponOpportunity(error)))?;
-        let events = OnceCell::new();
+        let receiver = Receiver {
+            setup: self.setup,
+            input,
+            state,
+            controls,
+        };
         let weapon = WeaponVisit::new(
             &self.weapons,
             offer,
             || supply(input.weapon, at, camera),
-            |mut update: projectiles::UpdateInput, shots: &mut projectiles::State| {
-                let physical = input
-                    .room
-                    .frame
-                    .inputs
-                    .physical
-                    .ok_or(Fault::MissingPhysicalControls)?;
-                play::bind_cannon_controls(
-                    &mut update.cannon,
-                    &state.samus.drawn_controls,
-                    &physical.sample,
-                    &physical.bindings,
-                )
-                .map_err(Fault::ControlBinding)?;
-                let result = weapons::update(
-                    shots,
-                    weapons::Opportunity {
-                        input: &update,
-                        world: input.terrain,
-                        contacts: &[],
-                    },
-                    self.setup.content,
-                    self.setup.rules,
-                )
-                .map_err(|_| refused(Refusal::InvalidWeapon))?;
-                events
-                    .set(result)
-                    .map_err(|_| refused(Refusal::InvalidWeapon))
+            |update: projectiles::UpdateInput, shots: &mut projectiles::State| {
+                self.events = receiver.receive(update, shots)?;
+                Ok(())
             },
         );
         let active = PreparedPopulation {
@@ -147,19 +158,14 @@ impl Work<'_> {
             },
             visit: |visit: PopulationVisit<'_, actors::PopulationSelection<'_>>,
                     owners: &mut station::OwnerInputs| {
-                let output = receive(
-                    &members,
-                    visit,
-                    owners,
-                    events.get().map_or(&[], Vec::as_slice),
-                )?;
+                let output = receive(&members, visit, owners)?;
                 self.next = Some(output.saved);
                 self.visits = output.visits;
                 Ok(output.receipt)
             },
         };
-        let inputs = play::PreparationInput {
-            inputs: owners,
+        let preparation = play::PreparationInput {
+            inputs,
             preparation: play::Preparation {
                 camera,
                 facts: input.permissions,
@@ -167,11 +173,104 @@ impl Work<'_> {
         };
         let result: Candidates<R> = admission
             .running_cut(ScheduledTurn::Admitted(active), moving, at)
-            .run_prepared(weapon, inputs, sound)
+            .run_prepared(weapon, preparation, sound)
             .map_err(failure)?;
-        self.events = events.into_inner().unwrap_or_default();
         self.weapons = result.weapons;
         Ok(result.running)
+    }
+}
+
+impl super::Cut<'_> {
+    fn switch(
+        self,
+        state: &played::State,
+        controls: &mut Option<ControlsTurn<'_>>,
+    ) -> Result<projectiles::PowerAdmission, Fault> {
+        let turn = self.room.frame;
+        let physical = turn.inputs.physical.ok_or(Fault::MissingPhysicalControls)?;
+        let buttons = hud::bound_item_controls(&physical.sample, &physical.bindings)
+            .map_err(Fault::ControlBinding)?;
+        if buttons != turn.hud.buttons {
+            return Err(Fault::ControlActions);
+        }
+        let Some(ControlsTurn::Late(model)) = controls.take() else {
+            return Err(Fault::Hud);
+        };
+        let frame = model.begin_play_frame(
+            hud::ItemControls::Ran,
+            hud::ItemControlInputs {
+                controls: hud::Controls {
+                    select: buttons.select,
+                    cancel: buttons.cancel,
+                    facing: state.samus.movement.pose.facing,
+                },
+                moved_by: played::hud::moved_by(state),
+                stock: turn.hud.stock_at_start,
+            },
+        );
+        let selection = frame.selection();
+        *controls = Some(ControlsTurn::Early(frame));
+        Ok(projectiles::PowerAdmission {
+            selection,
+            pose: self.power.pose,
+            active_beams: self.power.active_beams,
+            charge: self.power.charge,
+            hyper: self.power.hyper,
+            grapple: self.power.grapple,
+        })
+    }
+}
+
+struct Receiver<'a, 'b, 'c> {
+    setup: super::BeamSetup<'a>,
+    input: super::Cut<'a>,
+    state: &'a played::State,
+    controls: &'b mut Option<ControlsTurn<'c>>,
+}
+
+impl Receiver<'_, '_, '_> {
+    fn receive(
+        self,
+        mut update: projectiles::UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<Vec<projectiles::Event>, Fault> {
+        let setup = self.setup;
+        let physical = self
+            .input
+            .room
+            .frame
+            .inputs
+            .physical
+            .ok_or(Fault::MissingPhysicalControls)?;
+        play::bind_cannon_controls(
+            &mut update.cannon,
+            &self.state.samus.drawn_controls,
+            &physical.sample,
+            &physical.bindings,
+        )
+        .map_err(Fault::ControlBinding)?;
+        let mut world = BeamTerrain::admitted(self.input.terrain, update.room, setup, shots)
+            .map_err(|_| refused(Refusal::InvalidWeapon))?;
+        let visit = (update.mode, update.clock);
+        let turn =
+            projectiles::BeamTurn::new(update, setup.content.model(), setup.rules, &mut world);
+        let events = match visit {
+            (types::weapons::UpdateMode::WithCannon, projectiles::CannonClock::Running) => {
+                let spaced = turn
+                    .space_ordinary_power(shots)
+                    .map_err(|_| refused(Refusal::InvalidWeapon))?;
+                spaced
+                    .continue_power(self.input.switch(self.state, self.controls)?)
+                    .map_err(|_| refused(Refusal::UnsupportedPower))?
+            }
+            _ => turn
+                .update(shots)
+                .map_err(|_| refused(Refusal::InvalidWeapon))?,
+        };
+        world
+            .validate(setup.content, shots)
+            .map_err(|_| refused(Refusal::InvalidWeapon))?;
+        Ok(events)
     }
 }
 
@@ -185,7 +284,6 @@ fn receive(
     members: &station::Population<'_>,
     visit: PopulationVisit<'_, actors::PopulationSelection<'_>>,
     owners: &mut station::OwnerInputs,
-    events: &[projectiles::Event],
 ) -> Result<Received, Fault> {
     let start = members.frame_start(
         visit.offer.view.start,
@@ -213,11 +311,7 @@ fn receive(
     let saved = Saved::capture(&turn.population, policy.clone(), visit.pending_aim)?;
     let frame = turn.frame;
     let offers = sound::PopulationSoundOffers {
-        turns: events
-            .iter()
-            .filter_map(firing)
-            .chain(frame.sounds())
-            .collect(),
+        turns: frame.sounds().collect(),
         ..sound::PopulationSoundOffers::default()
     };
     let receipt = members.doors(
@@ -236,12 +330,4 @@ fn receive(
         visits: turn.visits,
         receipt,
     })
-}
-
-const fn firing(event: &projectiles::Event) -> Option<sound::EffectOffer> {
-    if let projectiles::Event::FireSound { offer, .. } = event {
-        Some(*offer)
-    } else {
-        None
-    }
 }

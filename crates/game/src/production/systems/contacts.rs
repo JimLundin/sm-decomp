@@ -1,4 +1,5 @@
-use super::{Content, Rules, SceneOutputs, played};
+use super::{Rules, SceneOutputs, played};
+use crate::content::encounter::Sources;
 use crate::production::{
     AdmissionFault, ProductionFault, RoomCut, RoomOutput, room_admission,
     weapons::{BeamSetup, QuietBeamWorld},
@@ -14,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
 
 mod schedule;
-pub(in crate::production) use schedule::schedule;
+pub(in crate::production) use schedule::{ControlsTurn, Turn, Visit, schedule};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -22,6 +23,7 @@ pub enum Refusal {
     MissingRecord,
     MissingVisit,
     InvalidWeapon,
+    UnsupportedPower,
     WeaponOpportunity(play::WeaponRefusal),
     WrongTurn,
     Policy(DoorParticipationRefusal),
@@ -36,7 +38,7 @@ const fn refused(reason: Refusal) -> Fault {
 pub struct Policy(Option<String>);
 
 impl Policy {
-    fn admit(name: Option<&str>) -> Result<Self, Fault> {
+    pub fn admit(name: Option<&str>) -> Result<Self, Fault> {
         let policy = requested(name)?;
         Ok(Self(
             name.filter(|_| policy != DoorParticipationPolicy::default())
@@ -102,7 +104,7 @@ impl Admission<'_> {
                 None,
             ) => {
                 let admitted = Policy::admit(policy)?;
-                let actors = population(station, content, rules, &admitted, None)?;
+                let actors = population(station, Sources { content, rules }, &admitted)?;
                 station.contacts = Some(Saved::capture(&actors, admitted.clone(), pending_aim)?);
                 Ok(admitted)
             }
@@ -114,11 +116,10 @@ impl Admission<'_> {
 
 fn population<'a>(
     station: &station::State,
-    content: &'a played::Content,
-    rules: &played::Rules,
+    Sources { content, rules }: Sources<'a>,
     policy: &Policy,
-    saved: Option<&Saved>,
 ) -> Result<ContactPopulation<'a>, Fault> {
+    let saved = station.contacts.as_ref();
     if station.supplementary.occupants().next().is_some()
         || station.escape_shaft.is_some()
         || station.actors.doors().next().is_none()
@@ -168,23 +169,31 @@ fn population<'a>(
 fn counters(population: &ContactPopulation<'_>) -> Result<Vec<Counter>, Fault> {
     population
         .states()
-        .map(|record| {
+        .filter_map(|record| {
             let Some(StationActor::Room(RoomActor::Door(door))) =
                 population.actors().get(record.slot)
             else {
-                return Err(refused(Refusal::MissingRecord));
+                return Some(Err(refused(Refusal::MissingRecord)));
             };
-            Ok(Counter {
+            if door.kind() == actors::door::DoorKind::GetawayWall {
+                return None;
+            }
+            Some(Ok(Counter {
                 slot: record.slot.ordinal(),
                 variant: door.variant,
                 position: door.position,
                 remaining: record.state.protection.0,
-            })
+            }))
         })
         .collect()
 }
 
 impl Saved {
+    #[cfg(test)]
+    pub(in crate::production) fn protect_first(&mut self) {
+        self.doors.first_mut().unwrap().remaining = 1;
+    }
+
     fn capture(
         population: &ContactPopulation<'_>,
         policy: Policy,
@@ -207,14 +216,21 @@ pub(super) fn validate(
     let station = &room.station;
     match (&station.contacts, &rules.door_contacts) {
         (None, None) => Ok(()),
-        (Some(saved), Some(policy)) if world.projectiles.is_some() => {
-            let rules = rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?;
-            let _ = population(station, content, rules, policy, Some(saved))
-                .map_err(AdmissionFault::Played)?;
+        (Some(_), Some(policy)) if world.projectiles.is_some() => {
+            let sources = Sources {
+                content,
+                rules: rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?,
+            };
+            let _ = population(station, sources, policy).map_err(AdmissionFault::Played)?;
             Ok(())
         }
         _ => Err(AdmissionFault::Played(refused(Refusal::MissingRecord))),
     }
+}
+
+pub struct Beam {
+    pub power: Box<crate::weapons_projectiles_bridge::PowerContent>,
+    pub rules: projectiles::Rules,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -223,6 +239,7 @@ pub struct Cut<'a> {
     pub permissions: collision::ContactFacts,
     pub bypass: Bypass,
     pub weapon: &'a projectiles::UpdateInput,
+    pub power: Power,
     pub terrain: &'a QuietBeamWorld,
 }
 
@@ -231,6 +248,15 @@ pub struct Output {
     pub room: RoomOutput,
     pub visits: Vec<actors::DoorContactReceipt>,
     pub events: Vec<projectiles::Event>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Power {
+    pub pose: projectiles::PowerPose,
+    pub active_beams: types::Set<types::Beam>,
+    pub charge: u16,
+    pub hyper: projectiles::EquipmentActivity,
+    pub grapple: projectiles::EquipmentActivity,
 }
 
 pub(in crate::production) struct Work<'a> {
@@ -255,13 +281,13 @@ pub(in crate::production) fn check_turn(
 }
 
 pub(super) fn advance(
-    world: &mut crate::State<OpeningMusicState>,
-    content: &Content,
-    rules: &Rules,
+    frame: &mut super::FrameWork<'_>,
     room: &played::Content,
     input: Cut<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
-    let Some(super::ProjectileContent::Ordinary(power)) = &content.projectiles else {
+    let world = &mut *frame.world;
+    let rules = frame.rules;
+    let Some(super::ProjectileContent::Ordinary(power)) = &frame.content.projectiles else {
         return Err(ProductionFault::WrongScope);
     };
     let shots = world
@@ -285,8 +311,10 @@ pub(super) fn advance(
     let output = room_admission::advance_room(
         world,
         input.room,
-        room,
-        rules.played.as_ref(),
+        Sources {
+            content: room,
+            rules: rules.played.as_ref().ok_or(ProductionFault::WrongScope)?,
+        },
         Some(&mut work),
     )?;
     let Some(crate::ModeState::Played(state)) = &mut world.mode else {

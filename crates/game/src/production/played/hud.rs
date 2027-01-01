@@ -1,5 +1,6 @@
 use super::{Content, Fault, Rules};
-use crate::production::ridley;
+use crate::content::encounter::Sources;
+use crate::production::{contacts::ControlsTurn, ridley};
 use actors::bosses::ridley::RidleyPlacing;
 use core::num::Wrapping;
 use hud::{
@@ -61,12 +62,28 @@ pub(super) struct HudTurn {
 }
 
 impl super::State {
+    #[cfg(test)]
     pub(super) fn hud_frame(
         &self,
         turn: HudTurn,
         content: &Content,
         rules: &Rules,
     ) -> Result<play::HudSample, Fault> {
+        let mut state = self.hud.clone();
+        let outputs = self.finish_hud(
+            ControlsTurn::Late(&mut state),
+            turn,
+            Sources { content, rules },
+        )?;
+        Ok(play::HudSample { state, outputs })
+    }
+
+    pub(super) fn finish_hud(
+        &self,
+        controls: ControlsTurn<'_>,
+        turn: HudTurn,
+        Sources { content, rules }: Sources<'_>,
+    ) -> Result<FrameOutputs, Fault> {
         let hud_content = hud::HudContent {
             look: hud::HudLook {
                 rules: &rules.hud,
@@ -74,17 +91,12 @@ impl super::State {
             },
             map: &content.map,
         };
-        let mut hud_state = self.hud.clone();
-        let outputs = hud_state
-            .frame_of_play(hud_content, &hud_inputs(self, turn))
-            .map_err(|_| Fault::Hud)?;
+        let inputs = hud_inputs(self, turn);
+        let outputs = controls.finish(hud_content, &inputs)?;
         if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
         }
-        Ok(play::HudSample {
-            state: hud_state,
-            outputs,
-        })
+        Ok(outputs)
     }
 
     #[must_use]
@@ -203,7 +215,7 @@ fn hud_inputs(
     }
 }
 
-const fn moved_by(state: &super::State) -> MovedBy {
+pub(in crate::production) const fn moved_by(state: &super::State) -> MovedBy {
     if state.is_elevator_locked() {
         MovedBy::Elevator
     } else {

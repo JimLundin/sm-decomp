@@ -187,7 +187,7 @@ pub enum SceneFrame<'a> {
     Zebes(played::zebes::Cut),
     LandingSite(landing_site::Work),
     Played(super::RoomCut<'a>),
-    DoorContacts(contacts::Cut<'a>),
+    DoorContacts(&'a contacts::Cut<'a>),
     Station {
         pad: player::controls::ControllerSample,
         passing: &'a played::passage::Passing,
@@ -760,7 +760,7 @@ fn advance_video_mode(
             }
         }
         (_, Some(SceneContent::Played(content)), SceneFrame::Played(cut)) => {
-            super::room_admission::advance_room(world, cut, content, rules.played.as_ref(), None)
+            super::room_admission::unarmed(world, cut, content, rules)
                 .map(|out| SceneOutputs::Played(Box::new(out)))
         }
         (
@@ -1300,7 +1300,7 @@ impl FrameWork<'_> {
                 Some(ModeState::Played(_)),
                 Some(SceneContent::Played(room)),
                 SceneFrame::DoorContacts(cut),
-            ) => contacts::advance(self.world, self.content, self.rules, room, cut),
+            ) => contacts::advance(self, room, *cut),
             (_, content, scene_input) => {
                 advance_video_mode(self.world, content, self.rules, scene_input)
             }

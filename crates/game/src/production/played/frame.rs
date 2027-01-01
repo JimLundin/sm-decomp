@@ -195,6 +195,11 @@ const fn camera_subject(
     }
 }
 
+pub(super) struct Drawn {
+    pub body: play::DrawnBody<OrdinaryCandidate, super::RoomBody>,
+    pub hud: super::hud::HudTurn,
+}
+
 pub(super) type OrdinarySamples = play::OrdinarySamples<OrdinaryCandidate, super::RoomBody>;
 
 pub(super) type OrdinaryDoors = play::OrdinaryDoors<
@@ -221,11 +226,9 @@ impl OrdinaryReceivers<'_> {
         }
     }
 
-    pub(super) fn samples(
-        &mut self,
-        selected: OrdinaryCandidate,
-    ) -> Result<OrdinarySamples, Fault> {
-        play::OrdinaryRoom::of(selected)
+    pub(super) fn drawn(&mut self, selected: OrdinaryCandidate) -> Result<Drawn, Fault> {
+        let mut hud = None;
+        let body = play::OrdinaryRoom::of(selected)
             .pad(|candidate| self.pad(candidate))
             .completed_subject(OrdinaryCandidate::completed_camera_subject)
             .held_subject(OrdinaryCandidate::held_camera_subject)
@@ -233,8 +236,15 @@ impl OrdinaryReceivers<'_> {
                 self.blocks(candidate, frame)
             })?
             .camera(|subject, screens| self.camera(subject, screens))?
-            .body(|candidate, camera| self.body(candidate, camera))?
-            .hud(|candidate| self.hud(candidate))
+            .body(|candidate, camera| {
+                let picture = self.body(candidate, camera)?;
+                hud = Some(self.hud_turn(candidate)?);
+                Ok::<_, Fault>(picture)
+            })?;
+        Ok(Drawn {
+            body,
+            hud: hud.ok_or(Fault::Hud)?,
+        })
     }
 
     pub(super) fn doors(&self, samples: OrdinarySamples) -> Result<OrdinaryDoors, Fault> {
@@ -301,23 +311,19 @@ impl OrdinaryReceivers<'_> {
         self.play_body_picture(candidate, camera.position())
     }
 
-    pub(super) fn hud(&self, candidate: &OrdinaryCandidate) -> Result<play::HudSample, Fault> {
+    fn hud_turn(&self, candidate: &OrdinaryCandidate) -> Result<super::hud::HudTurn, Fault> {
         let hud = self.turn.hud;
-        self.state.hud_frame(
-            super::hud::HudTurn {
-                clock: self.clock,
-                supplies: self.progress.inventory.supplies,
-                hud,
-                after: super::hud::PostMoveHud {
-                    pose: candidate.movement.pose,
-                    unfitted_position: candidate.player.early_map_position,
-                    energy: candidate.health.state.energy.whole,
-                    countdown_start: warning::countdown_start(candidate.enemies.warning.as_ref())?,
-                },
+        Ok(super::hud::HudTurn {
+            clock: self.clock,
+            supplies: self.progress.inventory.supplies,
+            hud,
+            after: super::hud::PostMoveHud {
+                pose: candidate.movement.pose,
+                unfitted_position: candidate.player.early_map_position,
+                energy: candidate.health.state.energy.whole,
+                countdown_start: warning::countdown_start(candidate.enemies.warning.as_ref())?,
             },
-            self.content,
-            self.rules,
-        )
+        })
     }
 
     pub(super) fn flight(

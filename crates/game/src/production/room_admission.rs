@@ -140,25 +140,23 @@ impl RoomAdmission {
         power: Box<crate::weapons_projectiles_bridge::PowerContent>,
         rules: projectiles::Rules,
     ) -> Result<Production, AdmissionFault> {
-        self.admit_pool(snapshot, power, rules, None)
+        self.admit_pool(snapshot, contacts::Beam { power, rules }, None)
     }
 
     pub fn admit_contacts(
         &self,
         mut snapshot: PowerRoomSnapshot,
-        power: Box<crate::weapons_projectiles_bridge::PowerContent>,
-        rules: projectiles::Rules,
+        beam: contacts::Beam,
         admission: contacts::Admission<'_>,
     ) -> Result<Production, AdmissionFault> {
         let policy = admission.apply(&mut snapshot.room.room, self.content(), self.rules())?;
-        self.admit_pool(snapshot, power, rules, Some(policy))
+        self.admit_pool(snapshot, beam, Some(policy))
     }
 
     fn admit_pool(
         &self,
         snapshot: PowerRoomSnapshot,
-        power: Box<crate::weapons_projectiles_bridge::PowerContent>,
-        rules: projectiles::Rules,
+        contacts::Beam { power, rules }: contacts::Beam,
         door_contacts: Option<contacts::Policy>,
     ) -> Result<Production, AdmissionFault> {
         Production::admit_world(
@@ -582,19 +580,34 @@ const fn equipment_at_start(
     played::save_snapshot::equipped(&progress.inventory, unnamed)
 }
 
-pub(super) fn advance_room(
+pub(super) fn unarmed(
     world: &mut crate::State<OpeningMusicState>,
     cut: RoomCut<'_>,
     content: &played::Content,
-    played_rules: Option<&played::Rules>,
+    rules: &Rules,
+) -> Result<RoomOutput, super::ProductionFault> {
+    let sources = Sources {
+        content,
+        rules: rules
+            .played
+            .as_ref()
+            .ok_or(super::ProductionFault::WrongScope)?,
+    };
+    advance_room(world, cut, sources, None)
+}
+
+pub(super) fn advance_room(
+    world: &mut crate::State<OpeningMusicState>,
+    cut: RoomCut<'_>,
+    sources: Sources<'_>,
     contacts: Option<&mut contacts::Work<'_>>,
 ) -> Result<RoomOutput, super::ProductionFault> {
     let mut played = played_world(world)?;
-    let rules = played_rules.ok_or(super::ProductionFault::WrongScope)?;
+    let content = sources.content;
     let held = HeldRoom::of(played.room, played.progress, played.cartridge.as_deref());
     let timing = cut.frame.passing.timing;
     let reach = room_reach(*played.clock, timing, cut.pictures.display);
-    let stepped = played.step(&cut, content, rules, contacts)?;
+    let stepped = played.step(&cut, sources, contacts)?;
     let output = with_arrival_receipt(
         stepped,
         played.cartridge.filter(|_| timing.is_publishing()),
@@ -629,8 +642,7 @@ impl PlayedWorld<'_> {
     fn step(
         &mut self,
         cut: &RoomCut<'_>,
-        content: &played::Content,
-        rules: &played::Rules,
+        Sources { content, rules }: Sources<'_>,
         contacts: Option<&mut contacts::Work<'_>>,
     ) -> Result<played::Outputs, super::ProductionFault> {
         self.room

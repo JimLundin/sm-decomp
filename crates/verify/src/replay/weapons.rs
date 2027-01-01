@@ -127,6 +127,34 @@ pub(crate) fn ordinary_input(
     })
 }
 
+#[cfg(test)]
+pub(crate) fn power_input(
+    origin: &oracle_record::FrameRecord,
+) -> Result<game::production::contacts::Power, Outcome> {
+    use projectiles::PowerPose;
+    let wram = &origin.wram;
+    watched_callers(wram)?;
+    let pose = match CannonWords::read(wram)?.movement {
+        0 => PowerPose::Standing,
+        1 => PowerPose::Running,
+        2 => PowerPose::StraightJump,
+        5 => PowerPose::Crouch,
+        6 => PowerPose::Fall,
+        16 => PowerPose::Moonwalk,
+        21 => PowerPose::WallStop,
+        _ => return Err(unsupported("observed ordinary power pose")),
+    };
+    let live = super::save_files::Capture::from_record(origin)
+        .ok_or_else(|| data_failure(Some(origin.index), "observed profile"))?;
+    Ok(game::production::contacts::Power {
+        pose,
+        active_beams: live.profile.in_use.beams,
+        charge: word(wram, 0x0cd0)?,
+        hyper: launch::activity(word(wram, 0x0a76)?, 0),
+        grapple: launch::activity(word(wram, 0x0d32)?, 0xc4f0),
+    })
+}
+
 fn watched_callers(wram: &[u8]) -> Result<(), Outcome> {
     if word(wram, 0x0998)? != 8
         || word(wram, 0x09a6)? != 0
