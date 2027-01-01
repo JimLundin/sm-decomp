@@ -104,9 +104,13 @@ struct Pass<'a> {
     entering: play::RunningWeapons,
 }
 
-impl<'a> Turn<'a, '_> {
-    fn pass(&self, work: &Work<'_>) -> Result<Pass<'a>, Fault> {
-        let state = self.population.state;
+impl station::Population<'_> {
+    fn door_pass(
+        &self,
+        admission: play::RoomPlayerAdmission,
+        work: &Work<'_>,
+    ) -> Result<Pass<'_>, Fault> {
+        let state = self.state;
         let held = state
             .station
             .contacts
@@ -115,15 +119,14 @@ impl<'a> Turn<'a, '_> {
         let selection = population(
             &state.station,
             Sources {
-                content: self.population.content,
-                rules: self.population.rules,
+                content: self.content,
+                rules: self.rules,
             },
             &held.policy,
         )?;
-        let offer = self
-            .admission
+        let offer = admission
             .weapon_opportunity(
-                play::WeaponWork::Play(self.population.timing.work_begun),
+                play::WeaponWork::Play(self.timing.work_begun),
                 state.samus.movement.pose.facing,
                 work.input.weapon.clock,
             )
@@ -161,7 +164,7 @@ impl Work<'_> {
         RunningCandidates<station::OwnerInputs, station::Enemies, station::Deferred, R>,
         Fault,
     > {
-        let pass = turn.pass(self)?;
+        let pass = turn.population.door_pass(turn.admission, self)?;
         let state = turn.population.state;
         let at = state.samus.movement.position;
         let camera = state.camera.position();
@@ -179,7 +182,7 @@ impl Work<'_> {
             |request, shots| receiver.stage(request, shots, &mut self.events),
         );
         let active = ScheduledTurn::Admitted(callbacks(
-            |_, view, _| select(&pass.selection, view, input.bypass),
+            |_, view, _| pass.select(view, input.bypass),
             |visit, owners| self.report.record(&turn.population, visit, owners),
         ));
         let preparation = input.preparation(turn.inputs, camera);
@@ -205,15 +208,17 @@ impl Work<'_> {
     }
 }
 
-fn select<'a>(
-    contact: &actors::population::participation::ContactPopulation<'a>,
-    view: types::Position,
-    bypass: super::Bypass,
-) -> Result<actors::PopulationSelection<'a>, Fault> {
-    contact
-        .prepare(Some(view), bypass)
-        .map_err(|reason| refused(Refusal::Population(reason)))?
-        .ok_or_else(|| refused(Refusal::MissingVisit))
+impl Pass<'_> {
+    fn select(
+        &self,
+        view: types::Position,
+        bypass: super::Bypass,
+    ) -> Result<actors::PopulationSelection<'_>, Fault> {
+        self.selection
+            .prepare(Some(view), bypass)
+            .map_err(|reason| refused(Refusal::Population(reason)))?
+            .ok_or_else(|| refused(Refusal::MissingVisit))
+    }
 }
 
 impl super::Cut<'_> {
