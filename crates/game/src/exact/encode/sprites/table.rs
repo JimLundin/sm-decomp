@@ -227,7 +227,10 @@ impl Tables {
             let mut entries = tables.prepared.entries().to_vec();
             let count = history.entries().len().min(entries.len());
             let (prefix, _) = entries.split_at_mut_checked(count).ok_or(Refusal::Pieces)?;
-            let (carried, _) = history.entries().split_at_checked(count).ok_or(Refusal::Pieces)?;
+            let (carried, _) = history
+                .entries()
+                .split_at_checked(count)
+                .ok_or(Refusal::Pieces)?;
             prefix.copy_from_slice(carried);
             let prepared =
                 SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)?;

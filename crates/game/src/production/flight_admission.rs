@@ -374,7 +374,10 @@ impl CheckpointContent {
         if let Some(letter) = report.typed {
             tiles::station_letter(video, letter, &self.art).map_err(AdvanceFault::Picture)?;
         }
-        let mut palette = match initial {Some(installed)=>installed,None=>state.palette.clone()};
+        let mut palette = match initial {
+            Some(installed) => installed,
+            None => state.palette.clone(),
+        };
         effects::palette::play_cut(
             &mut state.effects,
             &mut palette,

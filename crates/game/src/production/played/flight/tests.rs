@@ -695,3 +695,33 @@ fn station_letter_outside_the_label_refuses_the_whole_entry() {
         assert_eq!(run.save().unwrap(), before);
     }
 }
+
+fn replace_flight_output(run: &mut crate::production::Production) {
+    let video = run
+        .admitted
+        .composed_mut()
+        .unwrap()
+        .video
+        .as_mut()
+        .and_then(crate::VideoState::platform_mut)
+        .unwrap();
+    let test_palette = render::Palette(std::array::repeat(render::Colour::from_channels([24; 3])));
+    video.batch.stage_palette(&test_palette);
+    video.upload_cgram();
+    let mut image = crate::state::video::Oam::default();
+    image.high.fill(u8::MAX);
+    video.batch.stage_oam(&image);
+    video.upload_oam();
+}
+
+#[test]
+fn published_bytes_cannot_supply_a_restored_flight_picture() {
+    let mut live = at_the_turn(scene());
+    let mut altered = live.restore_from(&live.save().unwrap()).unwrap();
+    replace_flight_output(&mut altered);
+    assert_ne!(live.video(), altered.video());
+    let report = live.advance_flight(finished()).unwrap();
+    assert_eq!(altered.advance_flight(finished()).unwrap(), report);
+    assert_eq!(altered.flight(), live.flight());
+    assert_eq!(altered.video(), live.video());
+}
