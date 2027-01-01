@@ -6,6 +6,7 @@ use super::{
 };
 use crate::content::encounter::Sources;
 use crate::production::blackout::{self, Blank, LiveRoom, StandingFrame};
+use crate::production::played::hud::EscapeHud;
 use crate::production::played::station::ActorFault;
 use data::assets::samus::looks;
 use flow::modes::OpeningMusicState;
@@ -360,6 +361,13 @@ impl Production {
         &mut self,
         departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
+        self.start_shaft(departure).map(drop)
+    }
+
+    pub(super) fn start_shaft(
+        &mut self,
+        departure: &played::departure::Content,
+    ) -> Result<EscapeHud, ShaftAdmissionFault> {
         self.check_unarmed_scene()
             .map_err(|_| ShaftAdmissionFault::Scope)?;
         let mut world = self.state.as_ref().clone();
@@ -383,8 +391,8 @@ impl Production {
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
         let assets = self.played_assets()?;
         let hud = room.locked_hud();
-        let pictures = room.locked_hud_content(assets, self.played_rules()?, progress);
-        let content = departure_content(assets, pictures, &live, departure);
+        let inputs = room.escape_hud(progress, live.ordinary().clone());
+        let content = inputs.departure_content(assets, self.played_rules()?, departure);
         let leaving_room = blackout::RoomDeparture {
             room: &mut room,
             room_video: &mut video,
@@ -394,7 +402,8 @@ impl Production {
             .into_blackout(leaving_room, cartridge, hud)
             .map_err(ShaftAdmissionFault::Transfer)?;
         let shaft = departure_shaft(leaving, shadows, transferred.state);
-        self.admit_departure(shaft_world(world, shaft, transferred.video), content)
+        self.admit_departure(shaft_world(world, shaft, transferred.video), content)?;
+        Ok(inputs)
     }
 
     fn played_assets(&self) -> Result<&played::Content, ShaftAdmissionFault> {
@@ -417,17 +426,9 @@ impl Production {
         admitted: crate::State<OpeningMusicState>,
         content: super::escape_departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        let loaded_content = Content {
-            scene: Some(SceneContent::Escape(Box::new(content))),
-            ..self.context.content.clone()
-        };
-        let sprites = self.played_rules()?.sprites;
-        let production_rules = Rules {
-            departure: self.context.rules.departure.with_sprites(sprites),
-            played: None,
-            ..self.context.rules.clone()
-        };
-        let next = Self::admit_world(admitted, self.selection, loaded_content, production_rules)
+        let loaded = self.context.content.clone().with_escape(content);
+        let rules = self.context.rules.for_escape(self.played_rules()?.sprites);
+        let next = Self::admit_world(admitted, self.selection, loaded, rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         self.commit(next);
         Ok(())
@@ -478,22 +479,62 @@ fn shaft_world(
     }
 }
 
-fn departure_content(
-    assets: &played::Content,
-    pictures: blackout::HudContent,
-    live: &LiveRoom,
-    departure: &played::departure::Content,
-) -> super::escape_departure::Content {
-    super::escape_departure::Content {
-        shaft: blackout::Content {
-            figures: assets.clock_figures.clone(),
-            format: assets.cartridge_format.clone(),
-            standing: assets.standing.clone(),
-            hud: Some(pictures),
-            ordinary: Some(live.ordinary().clone()),
-            scoped_supplies: None,
-        },
-        departure: departure.clone(),
+impl Context {
+    pub(super) fn restore_escape_context(
+        &self,
+        hud: &EscapeHud,
+        cartridge: &crate::content::NewGameContent,
+    ) -> Result<Box<Context>, AdmissionFault> {
+        let rooms = &cartridge.rooms;
+        let escape = hud.departure_content(&rooms.content, &rooms.rules, &cartridge.departure);
+        let content = self.content.clone().with_escape(escape);
+        let rules = self.rules.after_opening().for_escape(rooms.rules.sprites);
+        let identity = Identity::new(&content, &rules)?;
+        Ok(Box::new(Context {
+            content,
+            rules,
+            identity,
+        }))
+    }
+}
+
+impl Content {
+    fn with_escape(self, escape: super::escape_departure::Content) -> Self {
+        Self {
+            scene: Some(SceneContent::Escape(Box::new(escape))),
+            ..self
+        }
+    }
+}
+
+impl Rules {
+    fn for_escape(&self, sprites: render::budget::Rules) -> Self {
+        Self {
+            departure: self.departure.with_sprites(sprites),
+            played: None,
+            ..self.clone()
+        }
+    }
+}
+
+impl EscapeHud {
+    fn departure_content(
+        &self,
+        assets: &played::Content,
+        rules: &played::Rules,
+        departure: &played::departure::Content,
+    ) -> super::escape_departure::Content {
+        super::escape_departure::Content {
+            shaft: blackout::Content {
+                figures: assets.clock_figures.clone(),
+                format: assets.cartridge_format.clone(),
+                standing: assets.standing.clone(),
+                hud: Some(self.content(assets, rules)),
+                ordinary: Some(self.ordinary.clone()),
+                scoped_supplies: None,
+            },
+            departure: departure.clone(),
+        }
     }
 }
 

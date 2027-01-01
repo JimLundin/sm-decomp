@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, RoomAdmission,
     SavedProduction, SceneFrame, SceneOutputs, StationTurn,
-    played::{self, front_end},
+    played::{self, front_end, hud::EscapeHud},
     systems,
 };
 use crate::content::{ImportFault, LoadFault, NewGameContent, PowerOnContent};
@@ -35,7 +35,7 @@ enum File {
     Opening,
     Flight,
     Station,
-    Escape(Box<Context>),
+    Escape(Box<EscapeHud>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +66,7 @@ impl Journey {
                 .opening
                 .restore_flight_context(&self.cartridge.flight)?,
             File::Station => Box::new(self.cartridge.rooms.context()),
-            File::Escape(escape) => escape.clone(),
+            File::Escape(hud) => self.opening.restore_escape_context(hud, &self.cartridge)?,
         })
     }
 
@@ -274,9 +274,10 @@ impl Production {
             Some(SceneOutputs::Played(report)) => match &report.blackout {
                 Some(_) => {
                     let outgoing = self.clone();
-                    self.enter_shaft(&journey.cartridge.departure)
+                    let hud = self
+                        .start_shaft(&journey.cartridge.departure)
                         .map_err(|_| ProductionFault::WrongScope)?;
-                    Some(File::Escape(self.context.clone()).leaving(outgoing))
+                    Some(File::Escape(Box::new(hud)).leaving(outgoing))
                 }
                 None => None,
             },

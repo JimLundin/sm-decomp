@@ -1,6 +1,7 @@
 use super::super::State;
 use super::super::tests::{clock, content, hud_frame, inputs, passing, rules, state};
 use super::{HudFrame, UnproducedInput};
+use crate::production::blackout::tests::ordinary;
 use crate::production::played::room_video::RoomVideo;
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
@@ -259,17 +260,44 @@ fn a_frame_with_the_grapple_beam_on_is_refused() {
 }
 
 #[test]
+fn the_escape_restores_the_same_run_with_the_receivers_display_content_and_rules() {
+    let room = state(Vec::new());
+    let progress = loaded_progress(
+        &session::progress::Progress::default(),
+        room.passage.room.area,
+    );
+    let carried = room.escape_hud(&progress, ordinary());
+    let original = carried.content(&content(), &rules());
+    let mut assets = content();
+    assets.hud.blank = hud::Picture::new(3).unwrap();
+    let mut receiving = rules();
+    receiving.hud.samus_blink = hud::Alternation { frames_each_way: 4 };
+    let restored = carried.content(&assets, &receiving);
+    assert_ne!(original.pictures, restored.pictures);
+    assert_ne!(original.rules, restored.rules);
+    assert_eq!(restored.rules, receiving.hud);
+    assert_eq!(restored.pictures, assets.hud);
+    assert_eq!(restored.stock, original.stock);
+    assert_eq!(restored.room, original.room);
+    assert_eq!(restored.map_collected, original.map_collected);
+}
+
+#[test]
 fn locked_hud_takes_stock_and_the_current_map_from_live_progress() {
     use session::progress::Progress;
     use types::supplies::Ammo;
 
     let room = state(Vec::new());
     let blank = Progress::default();
-    let empty = room.locked_hud_content(&content(), &rules(), &blank);
+    let empty = room
+        .escape_hud(&blank, ordinary())
+        .content(&content(), &rules());
     assert_eq!(empty.map_collected, hud::AreaMap::Uncollected);
     assert_eq!(empty.stock, hud_frame().stock_at_start);
     let progress = loaded_progress(&blank, room.passage.room.area);
-    let loaded = room.locked_hud_content(&content(), &rules(), &progress);
+    let loaded = room
+        .escape_hud(&progress, ordinary())
+        .content(&content(), &rules());
     assert_eq!(loaded.map_collected, hud::AreaMap::Collected);
     assert_eq!(loaded.stock.counts[Ammo::Missiles], 3);
     assert_eq!(loaded.stock.equipped, progress.inventory.items_switched_on);
@@ -318,8 +346,9 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     let content = content();
     let prepare = |played: &State| {
         let mut locked = played.locked_hud();
-        let assets =
-            played.locked_hud_content(&content, &rules(), &session::progress::Progress::default());
+        let assets = played
+            .escape_hud(&session::progress::Progress::default(), ordinary())
+            .content(&content, &rules());
         locked
             .prepare(
                 &assets,

@@ -512,3 +512,5 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<DepartureSeed, O
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::check_escape_receivers;

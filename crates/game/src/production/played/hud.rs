@@ -61,6 +61,31 @@ pub(super) struct HudTurn {
     pub after: PostMoveHud,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::production) struct EscapeHud {
+    pub(in crate::production) ordinary: scenes::blackout::OrdinaryHudInputs,
+    room: hud::Room,
+    map_collected: hud::AreaMap,
+    stock: StockAtStart,
+}
+
+impl EscapeHud {
+    pub(in crate::production) fn content(
+        &self,
+        content: &Content,
+        rules: &Rules,
+    ) -> crate::production::blackout::HudContent {
+        crate::production::blackout::HudContent {
+            rules: rules.hud.clone(),
+            pictures: content.hud,
+            map: content.map.clone(),
+            room: self.room,
+            map_collected: self.map_collected,
+            stock: self.stock,
+        }
+    }
+}
+
 impl super::State {
     #[cfg(test)]
     pub(super) fn hud_frame(
@@ -106,16 +131,13 @@ impl super::State {
     }
 
     #[must_use]
-    pub(in crate::production) fn locked_hud_content(
+    pub(in crate::production) fn escape_hud(
         &self,
-        content: &Content,
-        rules: &Rules,
         progress: &session::progress::Progress,
-    ) -> crate::production::blackout::HudContent {
-        crate::production::blackout::HudContent {
-            rules: rules.hud.clone(),
-            pictures: content.hud,
-            map: content.map.clone(),
+        ordinary: scenes::blackout::OrdinaryHudInputs,
+    ) -> EscapeHud {
+        EscapeHud {
+            ordinary,
             room: self.passage.map_room,
             map_collected: HudFrame::map_collected(progress, self.passage.room.area),
             stock: HudFrame::stock_at_start(progress),

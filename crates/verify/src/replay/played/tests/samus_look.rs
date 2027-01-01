@@ -118,13 +118,17 @@ pub(crate) fn check_receivers(
         plain.save().unwrap() == mounted.save().unwrap(),
         "plain and mounted saves"
     );
-    check_restore_order(fixture, &plain, rows);
+    check_restore_order(fixture, &plain, rows)?;
     let active = check_switched_looks(&plain, &mut mounted, &pack, at(8315));
     check_station_picture(fixture, &plain.restore_from(at(10_769)).unwrap(), &pack)?;
     Ok(active)
 }
 
-fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played::rows::Rows) {
+fn check_restore_order(
+    fixture: &RoomFixture,
+    plain: &Production,
+    rows: &played::rows::Rows,
+) -> Result<(), Outcome> {
     use game::production::AdmissionFault;
 
     let at = |cut| &rows.handoff(cut).saved;
@@ -155,6 +159,7 @@ fn check_restore_order(fixture: &RoomFixture, plain: &Production, rows: &played:
         assert!(cold == later, "restore backwards at {cut}");
         assert!(&cold.save().unwrap() == saved, "fresh receiver at {cut}");
     }
+    played::explosion::check_escape_receivers(plain, &wrong_start, at(13_311))
 }
 
 fn shown(run: &Production) -> player::appearance::MountedFrame {
