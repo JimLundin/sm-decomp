@@ -242,10 +242,6 @@ pub struct Registers {
 }
 
 impl Registers {
-    pub const fn set_objects(&mut self, objects: ObjectSelect) {
-        self.objects = objects;
-    }
-
     pub const fn set_front_scroll(&mut self, front: Scroll) {
         let [_, back, third, fourth] = self.scroll;
         self.scroll = [front, back, third, fourth];
@@ -675,6 +671,12 @@ impl Video {
     #[must_use]
     pub(crate) const fn is_valid_image(&self) -> bool {
         self.batch.is_cursor_admitted()
+    }
+
+    pub const fn seed_objects(&mut self, objects: ObjectSelect) {
+        self.batch.registers.objects = objects;
+        self.committed.objects = objects;
+        self.published.objects = objects;
     }
 
     pub const fn replace_published(&mut self, published: Registers) {

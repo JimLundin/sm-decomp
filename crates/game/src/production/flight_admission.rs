@@ -297,13 +297,17 @@ impl CheckpointContent {
         report: &FlightReport,
     ) -> Result<(), AdvanceFault> {
         let mut initial = None;
-        let mut requests = Vec::new();
-        for request in &report.picture_requests {
-            match request {
-                FlightPictureRequest::InstallFlightArt => initial = Some(self.install_art(video)),
-                FlightPictureRequest::ColourEffect(effect) => requests.push(*effect),
-            }
-        }
+        let requests = report
+            .picture_requests
+            .iter()
+            .filter_map(|&request| match request {
+                FlightPictureRequest::InstallFlightArt => {
+                    initial = Some(self.install_art(video));
+                    None
+                }
+                FlightPictureRequest::ColourEffect(effect) => Some(effect),
+            })
+            .collect();
         let mut palette = initial
             .or_else(|| colours::read_palette(&video.memory.cgram))
             .ok_or(AdvanceFault::Checkpoint)?;

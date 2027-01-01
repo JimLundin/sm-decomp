@@ -847,11 +847,7 @@ impl Departure<OpeningMusicState> {
         Ok(super::flight::Continuation {
             owners: game::production::flight_admission::Continuation {
                 journey: resumed,
-                effects: render::colour_effects::ColourEffectsState::all_free(
-                    game::production::flight_admission::Rules::REFERENCE
-                        .effects
-                        .places,
-                ),
+                effects: super::flight::initial_effects(),
                 arrival: restored.arrival,
                 goal: game::production::flight_admission::RoomGoal::Seeded(restored.goal),
                 opening: restored.intro.opening,

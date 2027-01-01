@@ -200,13 +200,12 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
         ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap()
     };
     let art = data::assets::flight::Art {
-        sprite_tiles: TileSheet(vec![Tile::default(); SCENE_SHEET_TILES]),
+        sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
-        effects: [
-            (scene.turn.engine_accent, effect(1)),
-            (scene.turn.navigation_light, effect(2)),
-        ]
-        .into(),
+        effects: [scene.turn.engine_accent, scene.turn.navigation_light]
+            .into_iter()
+            .zip([effect(1), effect(2)])
+            .collect(),
     };
     data::assets::flight::CeresFlight { scene, art }
 }
@@ -411,14 +410,11 @@ fn incompatible_flight_output_keeps_the_original_scene_and_unpublished_video() {
     assert_eq!(journey.video().unwrap().batch.sprites.rules, rules.sprites);
 }
 
-#[test]
-fn the_turn_lights_hold_their_order_and_resume_together() {
+fn at_the_turn(scene: Scene) -> crate::production::Production {
     use crate::production::flight_admission;
     use effects::palette::Request::Start;
-    use render::colour_effects::Place;
     use scenes::flight::FlightPictureRequest::ColourEffect;
 
-    let scene = scene();
     let turn = scene.turn;
     let rules = flight_admission::Rules::REFERENCE;
     let mut live = admit(scene, rules);
@@ -430,6 +426,17 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
                 .contains(&ColourEffect(Start(turn.engine_accent)))
         })
         .expect("the turn starts the engine accent");
+    live
+}
+
+#[test]
+fn the_turn_lights_hold_their_order_and_resume_together() {
+    use crate::production::flight_admission;
+    use render::colour_effects::Place;
+    let scene = scene();
+    let turn = scene.turn;
+    let rules = flight_admission::Rules::REFERENCE;
+    let mut live = at_the_turn(scene);
     let state = &live.flight().unwrap().effects;
     let running = state.places.iter().filter_map(|place| match place {
         Place::Running(light) => Some(light.effect),

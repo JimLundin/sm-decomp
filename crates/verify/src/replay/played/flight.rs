@@ -246,6 +246,12 @@ pub(crate) struct Continuation {
     pub(crate) input: super::start::ArrivalInputs,
 }
 
+pub(super) fn initial_effects() -> render::colour_effects::ColourEffectsState {
+    render::colour_effects::ColourEffectsState::all_free(
+        flight_admission::Rules::REFERENCE.effects.places,
+    )
+}
+
 fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     let frame = frame::seed(&seed.wram)?;
     let journey = if super::is_finished(seed) {
@@ -257,9 +263,7 @@ fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     Ok(Continuation {
         owners: flight_admission::Continuation {
             journey,
-            effects: render::colour_effects::ColourEffectsState::all_free(
-                flight_admission::Rules::REFERENCE.effects.places,
-            ),
+            effects: initial_effects(),
             opening: music_request::seed(seed, flow::modes::Mode::FlightToCeres)?,
             arrival: super::start::arrival(&seed.wram)?,
             goal: flight_admission::RoomGoal::Seeded(Box::new(super::colours::goal(&seed.wram)?)),

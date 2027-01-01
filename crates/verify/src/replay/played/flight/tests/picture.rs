@@ -110,7 +110,7 @@ fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
 fn object_pixels(video: &Video) -> BTreeMap<[u8; 2], ObjectPixel> {
     let entries = oam_bytes(&video.memory.oam);
     let picture = SpritePicture::published(&entries, &video.committed).unwrap();
-    let colours = video.memory.cgram.map(|word| word.0);
+    let colours = video.memory.cgram.map(game::state::video::CgramWord::bits);
     object_ink(&picture, video.memory.vram.as_slice(), &colours).unwrap()
 }
 
