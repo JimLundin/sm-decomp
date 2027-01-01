@@ -44,9 +44,10 @@
 #   "hidden" for a parked write. surviving_points checks the shared ordinary placement
 #   view as [slot, request ordinal, piece ordinal]. budget checks the capped piece counts
 #   for the admitted requests with nonempty figures. random_draws counts random draws.
-#   picture_requests gives the full ordered list of InstallFlightArt, StopColourEffects
-#   and { StartColourEffect = reference }. An absent list expects no requests even when
-#   output is absent. The FlightBegins entry runs no frame.
+#   picture_requests gives the full ordered list of InstallFlightArt, ShowGunshipRear,
+#   StopColourEffects and { StartColourEffect = reference }. An absent list expects no
+#   requests even when output is absent. Every step compares the reported flash with
+#   after.flash. The FlightBegins entry runs no frame.
 #   Other absent fields are not checked.
 # - Content is invented: no place, angle, zoom, speed, drift, letter or hold of a scene is the
 #   game's. The recorded cases (named by row and cut elsewhere) keep the State as recorded and
@@ -121,7 +122,7 @@ entries = ["FlightLights", "GunshipRushesIn", "ViewTurnsAway", "StarsRushPast", 
 before = { stage = "RushingIn", angle = 0xE0, zoom = 16, plane = [[64, 0x0000], [32, 0x0000]], sprites = { RushingStars = { x = 248, x_fraction = 0x0000, y = 223, y_fraction = 0x0000, speed = 3072 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { engine_accent = 11, navigation_light = 4, angle = 0x30, plane = [-10, -100], sprites = { Station = { x = 60, y = 140, drift = 4096, wrap = "Wraps" }, LargeAsteroids = { x = 300, y = 20, drift = 16384, wrap = "Wraps" }, Vortex = { x = 200, y = 50, drift = -8192, wrap = "RunsOn" } } } } }
 after = { stage = "FlyingAway", angle = 0x30, zoom = 16, plane = [[-10, 0x0000], [-100, 0x0000]], sprites = { Station = { x = 60, x_fraction = 0x1000, y = 140, y_fraction = 0x0000, drift = 4096, wrap = "Wraps" }, LargeAsteroids = { x = 300, x_fraction = 0x4000, y = 20, y_fraction = 0x0000, drift = 16384, wrap = "Wraps" }, Vortex = { x = 199, x_fraction = 0xE000, y = 50, y_fraction = 0x0000, drift = -8192, wrap = "RunsOn" } }, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0, vortex_look = "First" }
-output = { picture_requests = [{ StartColourEffect = 11 }, { StartColourEffect = 4 }], transform = [6, 14, -14, 6], scroll = [-10, -100], drawn = [{ kind = { Drifting = "LargeAsteroids" }, x = 300, y = 20 }, { kind = { Drifting = "Station" }, x = 60, y = 140 }, { kind = { Vortex = "First" }, x = 199, y = 50 }] }
+output = { picture_requests = ["ShowGunshipRear", { StartColourEffect = 11 }, { StartColourEffect = 4 }], transform = [6, 14, -14, 6], scroll = [-10, -100], drawn = [{ kind = { Drifting = "LargeAsteroids" }, x = 300, y = 20 }, { kind = { Drifting = "Station" }, x = 60, y = 140 }, { kind = { Vortex = "First" }, x = 199, y = 50 }] }
 
 [[vector]]
 id = "C-turn-fraction"
@@ -129,7 +130,7 @@ entries = ["FlightLights", "GunshipRushesIn", "ViewTurnsAway", "PlaneTransforms"
 before = { stage = "RushingIn", angle = 0xE0, zoom = 20, plane = [[10, 0x8000], [-5, 0x4000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 900 } }, flash = [7, 0, 9], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { engine_accent = 4, navigation_light = 11, angle = 0x20, plane = [-31, -120], sprites = { DistantStars = { x = -30, y = 80, drift = -8192, wrap = "RunsOn" } } } } }
 after = { stage = "FlyingAway", angle = 0x20, zoom = 20, plane = [[-31, 0x8000], [-120, 0x4000]], sprites = { DistantStars = { x = -31, x_fraction = 0xE000, y = 80, y_fraction = 0x0000, drift = -8192, wrap = "RunsOn" } }, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
-output = { picture_requests = [{ StartColourEffect = 4 }, { StartColourEffect = 11 }], transform = [14, 14, -14, 14], scroll = [-31, -120] }
+output = { picture_requests = ["ShowGunshipRear", { StartColourEffect = 4 }, { StartColourEffect = 11 }], transform = [14, 14, -14, 14], scroll = [-31, -120] }
 
 # Flying away toward the station.
 
@@ -299,7 +300,15 @@ entries = ["FlightLights", "ViewTurnsAway", "VortexAlternates", "SpritesDrawFron
 before = { stage = "RushingIn", angle = 0x00, zoom = 31, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
 inputs = { scene = { turn = { engine_accent = 17, navigation_light = 23, angle = 0x00, plane = [5, 6], sprites = { Station = { x = 100, y = 50, drift = 0, wrap = "Wraps" }, Vortex = { x = 10, y = 20, drift = 0, wrap = "RunsOn" } } }, looks = { Station = [[0, 0]], Vortex = [[1, 1]], VortexSecond = [[2, 2]] } } }
 after = { stage = "FlyingAway", angle = 0x00, zoom = 31, plane = [[5, 0x0000], [6, 0x0000]], sprites = { Station = { x = 100, x_fraction = 0x0000, y = 50, y_fraction = 0x0000, drift = 0, wrap = "Wraps" }, Vortex = { x = 10, x_fraction = 0x0000, y = 20, y_fraction = 0x0000, drift = 0, wrap = "RunsOn" } }, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0, vortex_look = "First" }
-output = { picture_requests = [{ StartColourEffect = 17 }, { StartColourEffect = 23 }], transform = [31, 0, 0, 31], scroll = [5, 6], drawn = [{ kind = { Drifting = "Station" }, x = 100, y = 50, pieces = [[100, 50]] }, { kind = { Vortex = "First" }, x = 10, y = 20, pieces = [[11, 21]] }], budget = [{ placing = "Capped", count = 1 }, { placing = "Capped", count = 1 }] }
+output = { picture_requests = ["ShowGunshipRear", { StartColourEffect = 17 }, { StartColourEffect = 23 }], transform = [31, 0, 0, 31], scroll = [5, 6], drawn = [{ kind = { Drifting = "Station" }, x = 100, y = 50, pieces = [[100, 50]] }, { kind = { Vortex = "First" }, x = 10, y = 20, pieces = [[11, 21]] }], budget = [{ placing = "Capped", count = 1 }, { placing = "Capped", count = 1 }] }
+
+[[vector]]
+id = "C-turn-no-sprites"
+entries = ["FlightLights", "ViewTurnsAway"]
+before = { stage = "RushingIn", angle = 0x00, zoom = 31, plane = [[0, 0x0000], [0, 0x0000]], sprites = { RushingStars = { x = 0, x_fraction = 0x0000, y = 0, y_fraction = 0x0000, speed = 0 } }, flash = [0, 0, 0], level = 15, screen = "Shown", count = 0 }
+inputs = { scene = { turn = { engine_accent = 17, navigation_light = 23, angle = 0x00, plane = [5, 6], sprites = {} }, looks = { Station = [[0, 0]], Vortex = [[1, 1]], VortexSecond = [[2, 2]] } } }
+after = { stage = "FlyingAway", angle = 0x00, zoom = 31, plane = [[5, 0x0000], [6, 0x0000]], sprites = {}, flash = [31, 31, 31], level = 15, screen = "Shown", count = 0 }
+output = { picture_requests = ["ShowGunshipRear", { StartColourEffect = 17 }, { StartColourEffect = 23 }], transform = [31, 0, 0, 31], scroll = [5, 6], drawn = [], budget = [], random_draws = 1 }
 
 [[vector]]
 id = "C-vortex-back"

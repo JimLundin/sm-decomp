@@ -115,6 +115,39 @@ The station sprite starts at colour 237 and the later effect at 109.
   turn and active holds. This projection checks neither transferred sprite art nor
   composed pixels. The platform and renderer still own those comparisons.
 
+### The rear drawing and the flash
+
+On `any-fly-to-ceres`, distinguish the drawing from the view. Setup and the turn
+both use the plane. The setup clears colour addition at `$8B:8201` and sets the three
+flash levels to zero. Its incoming blend is already ordinary. Use a constructed
+additive predecessor to check that the receiver resets it. The first complete
+front drawing and sprite sheet are in memory on 31, during blanking. Compare the
+settled setup request on 32, when the new palette and sprites are also published.
+Interrupted transfers belong to the platform.
+
+At the turn, `$8B:BE0D` selects full addition on the plane, eligible sprites and
+backdrop. The next stores set all three channels to white. The transfer descriptor
+`$8B:BE74` is selected at `$8B:BE22` before both light starts. This establishes
+request order. Final picture samples alone cannot establish that order.
+
+- Decode the tiles from `$95:A82F`, the first two 768-cell drawings from
+  `$96:FE69`, the unused-cell fill from `$8B:BD20` and the sprites from `$96:D10A`.
+  Compare these with the recorded pages and compare the blend and fixed colour
+  separately. Drive requests with the entering stage, zoom and completion.
+- All 771 settled samples from 32 through 802 agree. Only the turn at 116
+  replaces the drawing. It changes 68 cells, with the same tile pixels and sprite
+  sheet. White hides an incorrect drawing at 116. Check the drawing separately,
+  then compare visible ink on 117. Addition stays selected through black on 147
+  and the last blank. A black flash alone cannot identify the blend.
+- All 43 vector request lists or entry absences and all 42 stepped flash values
+  agree. C-turn-no-sprites removes only the turn placements from C-turn-vortex.
+  Both still request the rear drawing before the two starts. A rush entering at
+  32 and the first flight away issue none. Check the reported colour against
+  each expected final flash, including frames with no output table.
+- These are observer checks. Test the picture owner's actual publications,
+  refusal, held frames and restoration separately. The station's tiled picture
+  and the earlier interrupted transfers need their own comparisons.
+
 ### The colours at the hand-on
 
 - The setup writes all 256 current colours (`$7E:C000..C1FF`) from Flight art

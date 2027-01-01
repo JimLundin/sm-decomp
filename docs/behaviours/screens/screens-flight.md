@@ -66,22 +66,30 @@ reports the actual readiness read to Flow and replay. After reporting completion
 hands `scenes::arrival::HandOn` to the new game with the screen's brightness as it stands.
 Its next frame of work is the new game's.
 
-**Picture requests.** `scenes::flight::FlightReport::picture_requests` (add) gives an
-ordered list of `scenes::flight::FlightPictureRequest` (add) for this frame. Each item is
-`InstallFlightArt` for the picture owner to install the flight's sprite art and starting
-palette, or `ColourEffect(effects::palette::Request)` for
-[the colour effects](../world/world-palette-effects.md#effectstarts). Flight sends
-`effects::palette::Request::StopAll` or `effects::palette::Request::Start` with the
-scene's reference. The receiver applies each request unchanged, in order.
+**Picture requests.** `scenes::flight::FlightReport::picture_requests` gives the
+`scenes::flight::FlightPictureRequest` values for this frame in order.
+
+- `InstallFlightArt` asks for the front drawing of the gunship on its plane, the
+  sprite art and the starting palette. Restore ordinary drawing with no added flash.
+- `ShowGunshipRear` (add) asks to replace the front drawing with the rear drawing and
+  add the flash at full strength to the plane, eligible sprites and backdrop. It
+  carries no colour. Use `FlightReport::flash` on this and each following frame.
+  The drawing stays in place and the blend stays enabled even when the flash
+  reaches black. Both drawings use the same [plane view](screens-flight-display.md).
+- `ColourEffect(effects::palette::Request)` passes
+  [the colour effects](../world/world-palette-effects.md#effectstarts) either
+  `effects::palette::Request::StopAll` or `effects::palette::Request::Start` with the
+  scene's reference. The receiver applies each request unchanged, in order.
 
 In the vectors, `StopColourEffects` and `StartColourEffect` stand for the enclosed
-`StopAll` and `Start` requests. Every stepped frame checks the whole list. An absent
-output or omitted list expects an empty list. `FlightBegins` has no frame report.
+`StopAll` and `Start` requests. Every stepped frame checks the whole list and the
+reported flash against the expected final flash. An absent output or omitted list
+expects an empty list. `FlightBegins` has no frame report.
 
-**What it leaves.** The colour effects owner plays the engine and station lights. The
-pictures on the plane (the gunship from the front, then from behind), how the picture's
-layers mix as each stage sets them, and the sprites' pictures are content, drawn by the
-platform, and not compared here. The platform (T1) loads the flight's content, including
+**What it leaves.** The colour effects owner plays the engine and station lights.
+Flight asks for the drawing and blend changes. The platform draws the supplied
+art and blends the layers. Pixel comparisons belong to the platform.
+The platform (T1) loads the flight's content, including
 its colours, and owns the length of the load and the lag frames. Its music is
 asked through the music request (`sound::MusicRequest`). The opening schedule supplies the
 live reply at the flight's read. Saving the file as the new game begins is P2's. The shared
@@ -151,7 +159,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
-| picture requests | ordered `scenes::flight::FlightPictureRequest` values, each `InstallFlightArt` or `ColourEffect(effects::palette::Request)` | picture and colour effects owners |
+| picture requests | ordered `scenes::flight::FlightPictureRequest` values, each `InstallFlightArt`, `ShowGunshipRear` or `ColourEffect(effects::palette::Request)` | picture and colour effects owners |
 | the music requests | an ordered list of `sound::MusicRequest`: `Set(ceres)` and `Track(station_theme)`, each with its `MusicDelay` | output (the music request) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
 | the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
@@ -245,6 +253,9 @@ of them in any value this spec allows, read them back, carry them and restore th
   `(x, y)` with their fractions left; the zoom left as it is; the flash `(31, 31, 31)`; the
   rushing stars gone and each of the turn's sprites placed at its place with fractions 0, with
   its drift and wrap [R-turn, C-turn-fraction]
+- On this turn alone → request `ShowGunshipRear` before both lights. An empty set of
+  turn sprites gives the same three requests and white flash [R-turn, C-turn-vortex,
+  C-turn-no-sprites].
 - checked: oracle (recorded case R3); constructed.
 
 ### FlightLights
@@ -253,12 +264,11 @@ of them in any value this spec allows, read them back, carry them and restore th
   lights pulse from the moment the view turns, even under the white flash.
 - params: the two effects come from the scene's turn content.
 - switch: Fixed.
-- `Starting` → when the flight is made ready, ask to install its sprite art and starting
-  palette together, then stop all running colour effects. Start neither light
-  [R-setup, C-setup-lit].
-- The view turns away (`ViewTurnsAway`) → start the engine accent, then the station
-  sprite's navigation light. Send both references in that order even if the station has
-  no figure to draw [R-turn, C-turn-fraction, C-turn-vortex].
+- `Starting` → request `InstallFlightArt`, then stop all running colour effects.
+  Start neither light [R-setup, C-setup-lit].
+- After `ShowGunshipRear` on the turn (`ViewTurnsAway`) → start the engine accent,
+  then the station sprite's navigation light. Send both references in that order
+  even without sprites [R-turn, C-turn-fraction, C-turn-vortex, C-turn-no-sprites].
 - Any other flight frame → no picture requests. A rush from zoom 32 to 16 starts neither
   light. Flying away, showing the label and fading out leave the effects running,
   including on the last blank frame
@@ -530,9 +540,8 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   lag while the music loads.
 - **The music request** takes the flight's requests (`sound::MusicRequest`) and supplies the
   reply (`sound::MusicReply`) through [Mode's opening work](../game/modes.md#openingmusicscenework).
-- **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
-  and how the picture's layers mix as each stage sets them. E4 receives the scene's
-  [shared transform](../game/plane.md#planetransforms).
+- **The plane's drawing (E4, the platform)** uses the requested art and blend, the
+  frame's flash and the scene's [shared transform](../game/plane.md#planetransforms).
 - **The colours that cycle (R4):** [the colour effects](../world/world-palette-effects.md)
   own the running places, sample colours, destinations, holds and repeats. The renderer
   keeps the published colours when the new game takes over. The flight sends no further
@@ -574,7 +583,8 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `EachFrameDrawsOnce` (`FlightReport::random_draws`, `random_draws`)
   - `FlightEnds` (`FlightReport::done`, `hands_on`)
   - `FlightIsMadeReady` (`FlightReport::music`)
-  - `FlightLights` (`FlightReport::picture_requests`, add)
+  - `FlightLights` (`FlightReport::picture_requests`)
+  - `FlashFades` (`FlightReport::flash`)
   - `PictureAppears` (`FlightReport::music_sample`, add)
   - `LabelIsTyped` (`FlightReport::typed`)
   - `PlaneTransforms` (`FlightReport::plane`)
@@ -595,7 +605,7 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `PictureAppears` (`appear`)
   - `PictureDarkens` (`fade_out`)
   - `StationComesIntoView` (`station_comes_into_view`)
-  - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`)
+  - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`, `FlightPictureRequest::ShowGunshipRear`, add)
 - [clean/scenes/src/flight/state.rs](../../../crates/clean/scenes/src/flight/state.rs)
   - `FlightBegins` (`State::begins`)
-  - `FlightLights` (`SceneTurn::engine_accent`, `SceneTurn::navigation_light`, add)
+  - `FlightLights` (`SceneTurn::engine_accent`, `SceneTurn::navigation_light`)
