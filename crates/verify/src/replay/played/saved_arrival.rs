@@ -753,7 +753,7 @@ fn check_first_room(
         expected.profile.play_time,
         "saved play time"
     );
-    let progress = production.state().progress.as_ref().unwrap();
+    let progress = production.progress().unwrap();
     assert_eq!(
         progress.inventory.supplies.energy_capacity.get(),
         expected.profile.energy.capacity,
@@ -795,7 +795,7 @@ fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
 
 fn assert_loaded_progress(production: &Production, saved: &Selected) {
     let expected = &saved.expected;
-    let progress = production.state().progress.as_ref().unwrap();
+    let progress = production.progress().unwrap();
     assert_eq!(
         progress.inventory.supplies.ammunition, expected.profile.ammunition,
         "saved ammo"
