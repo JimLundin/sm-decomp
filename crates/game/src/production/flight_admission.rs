@@ -337,6 +337,9 @@ impl CheckpointContent {
             .iter()
             .filter_map(|&request| self.request(video, &mut initial, request).transpose())
             .collect::<Result<_, _>>()?;
+        if let Some(letter) = report.typed {
+            tiles::station_letter(video, letter, &self.art).map_err(AdvanceFault::Picture)?;
+        }
         let mut palette = initial
             .or_else(|| colours::read_palette(&video.memory.cgram))
             .ok_or(AdvanceFault::Checkpoint)?;

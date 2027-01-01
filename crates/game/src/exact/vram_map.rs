@@ -55,6 +55,7 @@ pub(crate) enum ZebesTarget {
 pub(crate) enum StationTarget {
     UpperMap,
     LowerMap,
+    Label,
     SpritePage,
 }
 
@@ -75,7 +76,7 @@ pub(crate) const fn place(layout: VideoLayout) -> VramWord {
         Room(RoomTarget::EnemySheet) => 0x6c00,
         Room(RoomTarget::BeamTiles) => 0x6300,
         Room(RoomTarget::StandardBg3) | LandingLoad(LandingTarget::HudPage) => 0x4000,
-        Zebes(ZebesTarget::FlatMap) => 0x5c00,
+        Zebes(ZebesTarget::FlatMap) | Station(StationTarget::Label) => 0x5c00,
         Station(StationTarget::LowerMap) => 0x0300,
         Room(RoomTarget::SamusTop(Half::Second)) => 0x6100,
         Room(RoomTarget::SamusBottom(Half::First)) => 0x6080,

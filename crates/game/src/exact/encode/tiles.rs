@@ -266,6 +266,38 @@ fn station_page(
     Ok(())
 }
 
+const LABEL_ROWS: usize = 30;
+
+fn label_rows(video: &mut Video) -> Result<&mut [[u16; MAP_SIDE]], VideoFault> {
+    let start = index(Station(StationTarget::Label));
+    let cells = video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(start..start.strict_add(LABEL_ROWS.strict_mul(MAP_SIDE)))
+        .ok_or(VideoFault::OutsideVram)?;
+    Ok(cells.as_chunks_mut::<MAP_SIDE>().0)
+}
+
+pub(crate) fn station_letter(
+    video: &mut Video,
+    letter: scenes::flight::state::TypedLetter,
+    art: &data::assets::flight::Art,
+) -> Result<(), VideoFault> {
+    let cell = art
+        .letters
+        .get(&letter.letter)
+        .ok_or(VideoFault::ArtMissing)?;
+    let row = usize::from(letter.place.row);
+    let column = usize::from(letter.place.column);
+    let target = label_rows(video)?
+        .get_mut(row)
+        .and_then(|line| line.get_mut(column))
+        .ok_or(VideoFault::OutsideVram)?;
+    *target = cell_word(*cell);
+    Ok(())
+}
+
 pub fn station_drawing(
     video: &mut Video,
     region: scenes::explosion::MapRegion,

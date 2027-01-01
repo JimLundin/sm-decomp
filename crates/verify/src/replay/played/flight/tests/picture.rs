@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
-const PICTURE_CUTS: [u64; 9] = [32, 84, 115, 116, 117, 120, 146, 147, 467];
+const PICTURE_CUTS: [u64; 16] = [
+    32, 84, 115, 116, 117, 120, 146, 147, 467, 468, 469, 484, 628, 644, 772, 801,
+];
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
 #[test]
