@@ -53,7 +53,7 @@ impl Spans {
         samus: Option<Range<usize>>,
         door: Option<usize>,
     ) -> Result<Self, Fault> {
-        Ok(Spans {
+        Ok(Self {
             samus: samus
                 .map(|visible| span(frame, visible))
                 .transpose()
