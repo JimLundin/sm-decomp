@@ -2,6 +2,7 @@ use flow::modes::OpeningMusicState;
 pub(super) mod intro_timing;
 pub mod power;
 pub(crate) mod shaft_picture;
+use self::ProjectileContent::Ordinary;
 use super::escape_departure;
 use super::played::front_end;
 use super::played::{departure, landing_site};
@@ -1327,21 +1328,19 @@ impl FrameWork<'_> {
         let content = self.content.projectiles.as_ref().ok_or(wrong)?;
         let rules = self.rules.projectiles;
         match (content, frame, self.world.mode.as_mut()) {
-            (ProjectileContent::Ordinary(ordinary), ProjectileFrame::Power(input), None) => input
+            (Ordinary(ordinary), ProjectileFrame::Power(input), None) => input
                 .advance(state, ordinary, rules)
                 .map(ProjectileOutputs::Power),
-            (
-                ProjectileContent::Ordinary(ordinary),
-                ProjectileFrame::Ordinary { shot, drawing },
-                None,
-            ) => super::weapons::ShotOwner {
-                state,
-                shot,
-                content: ordinary,
-                rules,
+            (Ordinary(ordinary), ProjectileFrame::Ordinary { shot, drawing }, None) => {
+                super::weapons::ShotOwner {
+                    state,
+                    shot,
+                    content: ordinary,
+                    rules,
+                }
+                .advance(drawing)
+                .map(Self::shot_outputs)
             }
-            .advance(drawing)
-            .map(Self::shot_outputs),
             (
                 ProjectileContent::IntroMissiles(missiles),
                 ProjectileFrame::IntroMissiles(input),
