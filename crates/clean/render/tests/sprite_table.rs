@@ -126,7 +126,7 @@ fn horizontal_reuse_reset_and_cleanup() {
     let displayed = table();
     let mut t = displayed.clone();
     prepare_horizontal_slot(&mut t);
-    let next = append_with_second_slot_reset(&mut t);
+    let next = append_reset(&mut t);
     check_cleanup(&mut t, next);
     assert_eq!(displayed, table());
 }
@@ -142,7 +142,7 @@ fn prepare_horizontal_slot(t: &mut SpriteTable) {
     );
 }
 
-fn append_with_second_slot_reset(t: &mut SpriteTable) -> SlotsUsed {
+fn append_reset(t: &mut SpriteTable) -> SlotsUsed {
     let plan = contribution(
         SpriteFrameInputs {
             rules: t.rules(),
