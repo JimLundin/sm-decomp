@@ -226,7 +226,7 @@ impl State {
     ) -> StageEvents {
         self.pose = PLANE_AT_REST;
         StageEvents {
-            picture_requests: vec![FlightPictureRequest::ClearStationLabel],
+            picture_requests: Vec::from([FlightPictureRequest::ClearStationLabel]),
             typed: self.type_label(clip::START, label, rules),
             ..StageEvents::NONE
         }
