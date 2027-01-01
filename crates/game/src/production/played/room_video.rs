@@ -123,9 +123,8 @@ impl RoomVideo {
         Self { video, ..self }
     }
 
-    pub(crate) fn published_light(&self) -> Option<render::light::ScreenLight> {
+    pub(crate) const fn published_light(&self) -> Option<render::light::ScreenLight> {
         self.published_light
-            .or_else(|| crate::exact::light::read(&self.video.committed))
     }
 
     pub(super) fn draw_clock(

@@ -773,7 +773,13 @@ fn check_first_room(
 }
 
 fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
-    let video = production.state().video.as_ref().unwrap().image();
+    let room_video = super::room(production).unwrap().video;
+    assert_eq!(
+        room_video.published_light,
+        Some(render::light::ScreenLight::BLACK),
+        "saved first published light"
+    );
+    let video = &room_video.video;
     assert!(
         video.memory.vram.as_slice().get(0x7fff) == Some(&0xbeef),
         "saved inherited VRAM"

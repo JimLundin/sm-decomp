@@ -84,6 +84,7 @@ const ROOM_SEED: &[&str] = &[
     "initial room geometry and actor hitboxes outside the Ceres doors",
     "initial camera screens, room size and tracking limits",
     "displayed, current and target colours at room entry",
+    "the displayed brightness and blanking at the room seed",
     "progress at room entry, carried by production and updated when the warning reports defeat",
     "initial station stage where placement does not determine it",
     "the full cartridge battery for an ordinary room seed, with no save request",

@@ -95,6 +95,9 @@ pub(crate) fn room_picture(
         x: live_x,
         y: live_y,
     });
+    let _ = video
+        .published_light
+        .replace(super::arrival::screen_light(seed.ppu.inidisp)?);
     video.show_picture(picture);
     Ok(())
 }

@@ -608,6 +608,11 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
+item = "the displayed brightness and blanking at the room seed"
+issues = [1991]
+
+[[admitted]]
+kind = "seed-held"
 item = "progress at room entry, carried by production and updated when the warning reports defeat"
 issues = [1153]
 

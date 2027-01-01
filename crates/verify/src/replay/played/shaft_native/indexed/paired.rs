@@ -2,6 +2,7 @@
 
 mod blackout;
 mod palette;
+mod receiver;
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
 use crate::replay::played::rows::RowLocation;
@@ -835,6 +836,8 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
     for cut in 1..=442 {
         let _ = paired_turn(&mut run, &mut rows, &mut cursor, cut)?;
     }
+    let entry = cursor.turn(rows.record(443)?, 443, rows.place(443)?);
+    blackout::check_held_entry(&mut run.restore_room(442)?, &entry)?;
     run.pair_gameplay(Witness::new(&run, 442, None)?);
     let initial_light = run.view()?.video.video.committed.brightness;
     for cut in 443..=518 {

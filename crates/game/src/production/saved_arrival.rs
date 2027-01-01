@@ -172,11 +172,8 @@ fn played_arrival(
     sources: Sources<'_>,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
-    let mut video = candidate
-        .video
-        .take()
-        .and_then(VideoState::into_platform)
-        .ok_or(wrong)?;
+    let platform = candidate.video.take().ok_or(wrong)?;
+    let mut video = platform.into_platform().ok_or(wrong)?;
     let clock = candidate.frame_clock.as_mut().ok_or(wrong)?;
     let current = crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
     let begun = arriving
@@ -186,6 +183,7 @@ fn played_arrival(
     video.batch.begin_sprite_table(sources.rules.sprites);
     let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
+    let published = begun.state.brightness;
     let saved = played::start::SavedStart {
         entry: begun,
         current,
@@ -193,8 +191,9 @@ fn played_arrival(
         energy: owned.energy,
         staging: Some(arriving.staging),
     };
-    let started = played::State::saved_arrival(saved, sources, &owned.progress, clock)
+    let mut started = played::State::saved_arrival(saved, sources, &owned.progress, clock)
         .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    started.video.record_published_light(published);
     Ok(Arrival {
         state: Box::new(crate::State {
             mode: Some(ModeState::Played(Box::new(started.room))),

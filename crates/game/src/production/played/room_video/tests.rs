@@ -593,3 +593,13 @@ fn a_pending_short_table_resumes_with_its_own_reach_and_cleans_the_rest() {
 }
 
 mod deferred;
+
+#[test]
+fn a_new_receiver_cannot_supply_missing_room_light_from_its_registers() {
+    use render::light::ScreenLight;
+    let mut room = restore(RoomVideo::default());
+    crate::exact::light::publish(&mut room.video, ScreenLight::FULL);
+    assert_eq!(room.published_light(), None);
+    crate::exact::light::publish(&mut room.video, ScreenLight::BLACK);
+    assert_eq!(room.published_light(), None);
+}
