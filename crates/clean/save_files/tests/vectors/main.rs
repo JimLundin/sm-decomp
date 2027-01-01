@@ -1442,7 +1442,7 @@ fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
     }
 }
 
-fn run_vector(vector: &Vector) -> Result<(), &'static str> {
+fn run_vector(vector: &Vector) -> Result<(), boundary::Failure> {
     match &vector.action {
         Action::Observed { at, row, want, .. } => {
             let observed = oracle(&vector.id, at, row);
@@ -1481,7 +1481,7 @@ fn vectors() -> NonEmpty<Vector> {
 }
 
 #[test]
-fn every_vector_passes() -> Result<(), &'static str> {
+fn every_vector_passes() -> Result<(), boundary::Failure> {
     let cases = vectors();
     boundary::validate(&cases)?;
     for vector in cases {
