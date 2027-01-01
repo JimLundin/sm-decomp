@@ -223,10 +223,19 @@ jobs:
       - name: Summarize fork source checks
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
+  # PR reports have no played input. Keep this job name for landing proof.
   codebase-report:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/codebase-report.yml
+
+  # Main consumes this run's played receipts. A report-only dispatch skips checks.
+  branch-report:
     needs: checks
     if: >-
-      !cancelled() && (inputs.target == '' || inputs.target == 'codebase-report')
+      !cancelled() && github.event_name != 'pull_request' &&
+      (inputs.target == '' || inputs.target == 'codebase-report')
     permissions:
       contents: read
     uses: ./.github/workflows/codebase-report.yml
@@ -234,10 +243,10 @@ jobs:
       played-artifact: ${{ needs.checks.outputs.played-artifact }}
 
   publish-codebase-report:
-    needs: codebase-report
+    needs: branch-report
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      needs.codebase-report.result == 'success'
+      needs.branch-report.result == 'success'
     runs-on: ubuntu-24.04
     concurrency: publish-codebase-report
     environment:
