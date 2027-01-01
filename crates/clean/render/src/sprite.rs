@@ -17,3 +17,6 @@ pub use look::{
 pub use order::{SpriteActorDepth, SpriteFrameOrder, SpriteLayer, SpriteRank};
 pub use plane::{PlanePosition, SpriteDecodedPlace};
 pub use request::{SpriteClip, SpriteDrawRequest, SpriteSpan, SpriteWindow};
+
+mod table;
+pub use table::{SpriteEntry, SpriteSettings, SpriteTable, SpriteTableError};
