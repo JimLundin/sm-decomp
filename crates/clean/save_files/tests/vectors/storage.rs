@@ -568,14 +568,18 @@ fn maps(value: u8, omitted: u8) -> EnumMap<Area, ExploredCells> {
         }
     })
 }
-fn replace_record(mut records: Cartridge, slot: Slot, record: SlotRecord) -> Cartridge {
-    let (_, target) = records
-        .slots
-        .iter_mut()
-        .find(|(key, _)| *key == slot)
-        .unwrap();
-    *target = record;
-    records
+fn replace_record(records: Cartridge, slot: Slot, record: SlotRecord) -> Cartridge {
+    let mut replacement = Some(record);
+    Cartridge {
+        slots: records.slots.map(|key, current| {
+            if key == slot {
+                replacement.take().unwrap_or(current)
+            } else {
+                current
+            }
+        }),
+        ..records
+    }
 }
 fn edit_visible(o: &mut Owner, value: u8) {
     let run = o.state.run.as_mut().unwrap();
