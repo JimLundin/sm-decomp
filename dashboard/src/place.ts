@@ -8,7 +8,8 @@ const none = 0;
 const one = 1;
 const half = 2;
 const pad = 24;
-const columnWidth = 200;
+const minimumWidth = 200;
+const letterWidth = 8;
 const rowHeight = 26;
 const smallest = 3;
 const growth = 8;
@@ -40,6 +41,7 @@ interface Picture {
   readonly width: number;
 }
 interface Frame {
+  readonly columnWidth: number;
   readonly folded: Folded;
   readonly ranks: Ranks;
   readonly view: View;
@@ -86,7 +88,7 @@ const spotOf = (part: Part, frame: Frame): Spot => {
   const row = peers.indexOf(part) - (peers.length - one) / half;
   return {
     href: write({ ...frame.view, pick: frame.view.pick === part.name ? "" : part.name }),
-    left: pad + columnOf(part, frame) * columnWidth,
+    left: pad + columnOf(part, frame) * frame.columnWidth,
     name: part.name,
     radius: Math.round(smallest + growth * Math.sqrt(Math.max(part.score, none) / most)),
     tone: markOf(part.name, frame),
@@ -138,7 +140,9 @@ const linesOf = (spots: ReadonlyArray<Spot>, frame: Frame): ReadonlyArray<Line> 
 };
 
 const place = (folded: Folded, view: View): Picture => {
-  const frame = { folded, ranks: rank(folded), view };
+  const longest = Math.max(none, ...folded.parts.map((part) => part.name.length));
+  const columnWidth = Math.max(minimumWidth, longest * letterWidth + pad * half);
+  const frame = { columnWidth, folded, ranks: rank(folded), view };
   const spots = folded.parts.map((part) => spotOf(part, frame));
   const columns = Math.max(none, ...folded.parts.map((part) => columnOf(part, frame))) + one;
   return {

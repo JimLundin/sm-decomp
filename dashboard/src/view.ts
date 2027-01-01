@@ -3,6 +3,7 @@ const one = 1;
 const separator = "/";
 const standard = "weighted";
 const top = "All code";
+const all = "#all";
 
 interface View {
   readonly folder: string;
@@ -30,6 +31,9 @@ const write = (view: View): string => {
     ...(view.pick === "" ? [] : [["pick", view.pick]]),
   ];
   const query = new URLSearchParams(chosen).toString();
+  if (query === "" && view.folder === "") {
+    return all;
+  }
   return `#${view.folder}${query === "" ? "" : `?${query}`}`;
 };
 

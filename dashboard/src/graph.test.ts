@@ -69,6 +69,14 @@ describe(fold, () => {
 });
 
 describe(place, () => {
+  it("allows room for a long file name in the last column", () => {
+    expect.assertions(1);
+    const name = "weapons_projectiles_bridge.rs";
+    const part = { files: 1, folder: "", name, score: 1, tokens: 1 };
+    const picture = place({ parts: [part], ties: [] }, game);
+    expect(picture.width).toBeGreaterThan(260);
+  });
+
   it.effect("puts what depends on others to the left of what it depends on", () =>
     Effect.map(graph, (decoded) => {
       const picture = place(fold(decoded, crates), crates);
@@ -137,14 +145,26 @@ describe("a picked node in the picture", () => {
 });
 
 describe(CodeGraph, () => {
-  it.effect("draws the whole code base with its scales and no node picked", () =>
+  it.effect("shows the crate dependencies immediately with a way back to All code", () =>
     Effect.map(graph, (decoded) => {
       const markup = renderToStaticMarkup(createElement(CodeGraph, { graph: decoded }));
-      expect(markup).toContain('<a href="#" aria-current="true">weighted</a>');
-      expect(markup).toContain('<a href="#?scale=tokens" aria-current="false">tokens</a>');
-      expect(markup).toContain('<a href="#">All code</a>');
-      expect(markup).toContain('<a href="#?pick=crates" aria-label="crates" class="plain">');
+      expect(markup).toContain('<a href="#crates/" aria-current="true">weighted</a>');
+      expect(markup).toContain('<a href="#crates/?scale=tokens" aria-current="false">tokens</a>');
+      expect(markup).toContain('<a href="#all">All code</a>');
+      expect(markup).toContain('<a href="#crates/?pick=game" aria-label="game" class="plain">');
+      expect(markup).toContain("<title>app depends on game: 3 call, 3 type</title>");
+      expect(markup).toContain("<title>game depends on types: 5 type</title>");
       expect(markup).toContain("Select a node to see what it depends on and what uses it.");
+    }),
+  );
+
+  it.effect("keeps the top level available when there are no crates", () =>
+    Effect.map(graph, (decoded) => {
+      const tools = { ...decoded, links: [], nodes: decoded.nodes.slice(-1) };
+      const markup = renderToStaticMarkup(createElement(CodeGraph, { graph: tools }));
+      expect(markup).toContain('href="#?pick=tools" aria-label="tools"');
+      expect(markup).toContain("No dependencies between the items shown.");
+      expect(markup).toContain('<a href="#tools/">Open tools</a>');
     }),
   );
 });

@@ -8,6 +8,7 @@ import { place } from "./place.ts";
 import { useSyncExternalStore } from "react";
 
 const heading = "Code map";
+const crates = "crates/";
 const guide =
   "How the code connects, from Librarian's graph. Each node is a folder or file, sized by the chosen scale. A line means the node on the left depends on the node on the right. Orange marks a cycle.";
 
@@ -21,7 +22,9 @@ const current = (): string => globalThis.location.hash;
 const server = (): string => "";
 
 export const CodeGraph = ({ graph }: { readonly graph: Graph }): ReactElement => {
-  const view = read(useSyncExternalStore(subscribe, current, server));
+  const hash = useSyncExternalStore(subscribe, current, server);
+  const start = hash === "" && graph.nodes.some((node) => node.id.startsWith(crates));
+  const view = read(start ? `#${crates}` : hash);
   const folded = fold(graph, view);
   return (
     <section className="code-map">

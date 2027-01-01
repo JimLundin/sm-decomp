@@ -369,7 +369,14 @@ details a {
   fill: var(--ink);
   font-weight: 700;
 }
+.code-map .caption a {
+  margin-left: 12px;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .code-map aside {
+  overflow-wrap: anywhere;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 6px 24px;

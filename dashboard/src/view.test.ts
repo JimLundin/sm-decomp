@@ -17,9 +17,11 @@ describe(read, () => {
     expect(read("#?pick=crates")).toStrictEqual({ folder: "", pick: "crates", scale: "weighted" });
   });
 
-  it("writes only what differs from the standard view", () => {
-    expect.assertions(4);
-    expect(write({ folder: "", pick: "", scale: "weighted" })).toBe("#");
+  it("keeps a nonempty fragment even when returning to All code", () => {
+    expect.assertions(5);
+    const all = { folder: "", pick: "", scale: "weighted" };
+    expect(write(all)).toBe("#all");
+    expect(read(write(all))).toStrictEqual(all);
     expect(write(crates)).toBe("#crates/");
     expect(write({ folder: "crates/", pick: "game", scale: "weighted" })).toBe(
       "#crates/?pick=game",

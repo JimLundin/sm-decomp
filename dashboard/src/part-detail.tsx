@@ -6,6 +6,8 @@ import { write } from "./view.ts";
 
 const hint = "Select a node to see what it depends on and what uses it.";
 const open = "Open";
+const none = 0;
+const separate = "No dependencies between the items shown.";
 
 interface Props {
   readonly folded: Folded;
@@ -14,6 +16,20 @@ interface Props {
 
 export const PartDetail = ({ folded, view }: Props): ReactElement => {
   const part = folded.parts.find((found) => found.name === view.pick);
+  if (part === undefined && folded.ties.length === none) {
+    return (
+      <p className="caption">
+        {separate}
+        {folded.parts
+          .filter((item) => item.folder !== "")
+          .map((item) => (
+            <a key={item.name} href={write({ ...view, folder: item.folder, pick: "" })}>
+              {`${open} ${item.name}`}
+            </a>
+          ))}
+      </p>
+    );
+  }
   if (part === undefined) {
     return <p className="caption">{hint}</p>;
   }
