@@ -455,22 +455,18 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
             .population
             .select(offer, &mut local)
             .map_err(RunningWeaponRefusal::population)?;
-        let WeaponStage {
-            mut weapons,
-            events,
-        } = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
-        sound.weapons(&events).map_err(RunningRefusal::Sound)?;
+        let mut stage = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        sound
+            .weapons(&stage.events)
+            .map_err(RunningRefusal::Sound)?;
         let receipt = prepared
-            .map(|owner| owner.deliver(&mut weapons, &mut local.inputs))
+            .map(|owner| owner.deliver(&mut stage.weapons, &mut local.inputs))
             .transpose()
             .map_err(RunningWeaponRefusal::population)?;
-        let running = self
-            .player
-            .finish(local.inputs, receipt, sound)
-            .map_err(RunningWeaponRefusal::Running)?;
+        let running = self.player.finish(local.inputs, receipt, sound)?;
         Ok(O::from(RunningWeaponCandidates {
-            weapons,
-            events,
+            weapons: stage.weapons,
+            events: stage.events,
             running,
         }))
     }

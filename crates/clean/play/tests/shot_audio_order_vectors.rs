@@ -1297,6 +1297,13 @@ enum Admission {
     Admitted,
 }
 impl Admission {
+    fn player<F>(self, receiver: F) -> ScheduledTurn<F>
+    where
+        F: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<u8, Fault>,
+    {
+        self.schedule(receiver)
+    }
+
     fn schedule<T>(self, receiver: T) -> ScheduledTurn<T> {
         match self {
             Self::Held => ScheduledTurn::Held,
@@ -1491,7 +1498,22 @@ struct NoDeferred;
 struct PrefixInput<'a> {
     cues: &'a [CueId],
 }
-struct IdlePlayer;
+const ENTERING_MOVEMENT: u8 = 7;
+fn prefix_population(
+    offer: play::PopulationOffer,
+    input: &mut PrefixInput<'_>,
+) -> Result<PopulationReceipt<u8, NoDeferred>, Fault> {
+    if offer.contact_geometry() != ContactGeometry::Available {
+        return Err(Fault::Population);
+    }
+    Ok(receipt(0, input.cues))
+}
+fn prefix_player(encounter: &PopulationEncounter, _: &mut EffectBatch) -> Result<u8, Fault> {
+    if *encounter != PopulationEncounter::QUIET {
+        return Err(Fault::Movement);
+    }
+    Ok(ENTERING_MOVEMENT)
+}
 fn check_discard(room: &PreparedRoom, attempt: &RoomSound, fault: Fault) {
     use CueId::{Beam, BeamImpact, Door};
     let cues: &[CueId] = match fault {
@@ -1500,10 +1522,6 @@ fn check_discard(room: &PreparedRoom, attempt: &RoomSound, fault: Fault) {
         Fault::Population => &[Beam, BeamImpact],
         Fault::Movement | Fault::Service => &[Beam, BeamImpact, Door],
     };
-    let prefix_population = |_: play::PopulationOffer, input: &mut PrefixInput<'_>| {
-        Ok::<_, Fault>(receipt(0, input.cues))
-    };
-    let prefix_player = |_: &PopulationEncounter, _: &mut EffectBatch| Ok::<_, Fault>(IdlePlayer);
     let mut expected_prefix = RoomSound::new(room.sender.clone());
     let cut = RunningCut {
         population: ScheduledTurn::Admitted(prefix_population),
@@ -1536,11 +1554,10 @@ impl WeaponAttempt<'_> {
     ) -> Result<Vec<Event>, Fault> {
         shots.restore_cooldown(ShotCooldown(14));
         self.visit(Visit::Weapons, Fault::Update)?;
-        let mut supplied = events(given);
-        for event in &mut supplied {
-            inject_occasion(self.fault, event);
-        }
-        Ok(supplied)
+        Ok(events(given)
+            .into_iter()
+            .map(|event| inject_occasion(self.fault, event))
+            .collect())
     }
     fn service(&self, service: Option<Service>) -> RoomSoundService {
         let mut replies = EnumMap::from_fn(|_| Request::Absent);
@@ -1553,11 +1570,17 @@ impl WeaponAttempt<'_> {
         })
     }
 }
-fn inject_occasion(fault: Option<Fault>, event: &mut Event) {
-    if let (Some(Fault::FireOccasion), Event::FireSound { offer, .. })
-    | (Some(Fault::ImpactOccasion), Event::ImpactSound { offer, .. }) = (fault, event)
-    {
-        *offer = EffectOffer::new(offer.cue, EffectOccasion::Touchdown);
+fn inject_occasion(fault: Option<Fault>, event: Event) -> Event {
+    match (fault, event) {
+        (Some(Fault::FireOccasion), Event::FireSound { slot, offer }) => Event::FireSound {
+            slot,
+            offer: EffectOffer::new(offer.cue, EffectOccasion::Touchdown),
+        },
+        (Some(Fault::ImpactOccasion), Event::ImpactSound { slot, offer }) => Event::ImpactSound {
+            slot,
+            offer: EffectOffer::new(offer.cue, EffectOccasion::Touchdown),
+        },
+        (_, unchanged) => unchanged,
     }
 }
 fn refusal_reason(error: RunningWeaponRefusal<Fault, Fault, Fault>) -> Reason {
@@ -1586,6 +1609,25 @@ fn refusal_reason(error: RunningWeaponRefusal<Fault, Fault, Fault>) -> Reason {
 struct TurnInput<'a> {
     turn: &'a PreparedTurn<'a>,
     attempt: &'a WeaponAttempt<'a>,
+}
+struct PreparedResult {
+    weapons: RunningWeapons,
+    events: Vec<Event>,
+    running: play::RunningCandidates<(), u8, NoDeferred, u8>,
+}
+impl<I> From<RunningWeaponCandidates<I, u8, NoDeferred, u8>> for PreparedResult {
+    fn from(candidate: RunningWeaponCandidates<I, u8, NoDeferred, u8>) -> Self {
+        Self {
+            weapons: candidate.weapons,
+            events: candidate.events,
+            running: play::RunningCandidates {
+                inputs: (),
+                population: candidate.running.population,
+                player: candidate.running.player,
+                encounter: candidate.running.encounter,
+            },
+        }
+    }
 }
 fn select_actor(
     _: play::PopulationOffer,
@@ -1647,20 +1689,18 @@ impl PreparedTurn<'_> {
         Ok(receipt(v.selection.strict_add(1), self.actors))
     }
 
-    fn schedule<'a>(
-        &'a self,
-        a: &'a WeaponAttempt<'a>,
+    fn schedule(
+        &self,
+        a: &WeaponAttempt<'_>,
         sound: &mut RoomSound,
-    ) -> Result<RunningWeaponCandidates<TurnInput<'a>, u8, NoDeferred, u8>, Reason> {
-        let move_player =
-            |_: &PopulationEncounter, batch: &mut EffectBatch| self.movement(a, batch);
+    ) -> Result<PreparedResult, Reason> {
         let owner = PreparedPopulation {
             prepare: select_actor,
             visit: visit_actor,
         };
         let cut = RunningCut {
             population: self.population.schedule(owner),
-            player: self.movement.schedule(move_player),
+            player: self.movement.player(|_, batch| self.movement(a, batch)),
             start: preparation().camera,
             contact_geometry: ContactGeometry::Available,
         };
@@ -1731,16 +1771,6 @@ impl PreparedTurn<'_> {
             .map_err(service_reason)
     }
 
-    fn publish(
-        &self,
-        previous: &mut PublishedTurn,
-        fault: Option<Fault>,
-        visits: &[Visit],
-    ) -> Result<(), Reason> {
-        *previous = self.run(&previous.room, fault, visits)?;
-        Ok(())
-    }
-
     fn run(
         &self,
         room: &PreparedRoom,
@@ -1790,7 +1820,7 @@ impl WeaponOrderVector {
                 pending_aim: Some(FiringDirection::UpFacingRight),
             },
             actor: 3,
-            movement: 7,
+            movement: ENTERING_MOVEMENT,
         }
     }
     fn check_weapons(&self, room: &PreparedRoom, result: &PublishedTurn) {
@@ -1932,11 +1962,12 @@ impl WeaponOrderVector {
             let mut published = PublishedTurn::previous(room, accepted);
             let original = published.clone();
             assert_eq!(
-                turn.publish(&mut published, Some(refusal.inject), &refusal.visits),
+                published.publish(turn, Some(refusal.inject), &refusal.visits),
                 Err(refusal.reason)
             );
             assert_eq!(published, original);
-            turn.publish(&mut published, None, &self.expected_visits)
+            published
+                .publish(turn, None, &self.expected_visits)
                 .unwrap();
             self.check_sound(room, &published);
             assert_eq!(&published, accepted);
@@ -1945,6 +1976,16 @@ impl WeaponOrderVector {
     }
 }
 impl PublishedTurn {
+    fn publish(
+        &mut self,
+        turn: &PreparedTurn<'_>,
+        fault: Option<Fault>,
+        visits: &[Visit],
+    ) -> Result<(), Reason> {
+        *self = turn.run(&self.room, fault, visits)?;
+        Ok(())
+    }
+
     fn previous(room: &PreparedRoom, accepted: &Self) -> Self {
         Self {
             room: room.clone(),
