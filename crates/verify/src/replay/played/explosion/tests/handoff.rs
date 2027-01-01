@@ -138,15 +138,13 @@ fn check_carried_station(live: &Production) {
         station.model.places.places.len(),
         usize::from(EFFECT_PLACES)
     );
-    assert!(
-        station
-            .model
-            .places
-            .places
-            .iter()
-            .any(|place| matches!(place, Place::Running(_))),
-        "Station carries a running effect"
-    );
+    let _ = station
+        .model
+        .places
+        .places
+        .iter()
+        .find(|place| matches!(place, Place::Running(_)))
+        .expect("Station carries a running effect");
     assert_ne!(
         station.model.carried.sprites,
         Oam::default(),
@@ -208,12 +206,13 @@ fn check_flight(production: &Production) {
     assert_eq!(video.memory.cgram, state.colours.cgram());
     let outside_table = usize::from(SPRITE_SLOTS) / SPRITE_LANES;
     let hidden = state.oam.high.get(outside_table..).unwrap();
-    assert!(
-        !hidden.is_empty(),
-        "custom budget leaves a physical OAM tail"
-    );
-    assert!(
-        hidden.iter().all(|&slots| slots == HIDDEN_COLUMNS),
-        "Flight hid the slots outside its budget"
-    );
+    let _ = hidden
+        .first()
+        .expect("custom budget leaves a physical OAM tail");
+    for &slots in hidden {
+        assert_eq!(
+            slots, HIDDEN_COLUMNS,
+            "Flight hid the slots outside its budget"
+        );
+    }
 }
