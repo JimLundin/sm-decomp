@@ -3766,6 +3766,14 @@ order here is in the vectors' `after` tables.
 
 ## Source references
 
+- [src/population/encounter.rs](../../../crates/clean/actors/src/population/encounter.rs)
+  - `EncounterAdmission` (`WarningCandidate::warning_rules`, `WarningEncounter::admit`,
+    `WarningEncounter::begin`, `WarningEncounter::restore`)
+  - `WarningTakesHisPlace` (`LiveWarningEncounter::advance`, `LiveWarningEncounter::save`,
+    `LiveWarningEncounter::leave`)
+  - `PopulationStage` (`WarningRules::progress`)
+- [src/population.rs](../../../crates/clean/actors/src/population.rs)
+  - `WarningTakesHisPlace` (`ActorTurns::head`, `Replacement::step`, `waiting_turn`)
 - [src/bosses/ridley/outcome.rs](../../../crates/clean/actors/src/bosses/ridley/outcome.rs)
   - `PopulationStage` and `WarningEnds` share `CeresDefeat` for the run's boss identity.
 - [src/bosses/ridley/colours.rs](../../../crates/clean/actors/src/bosses/ridley/colours.rs)
@@ -3815,7 +3823,8 @@ order here is in the vectors' `after` tables.
 - [src/warning.rs](../../../crates/clean/actors/src/warning.rs)
   - `WarningArt` (`sound::MusicRequest`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
     `WarningInputs`)
-  - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`)
+  - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`,
+    `WarningRules::activation`)
   - `WarningGlow` (`WarningEffects`, `WarningInputs`, `WarningInputs::allows_glow`, `step_glow`)
   - `WarningHeading` (`WarningEffects`, `WarningEffects<'a, T>::subtitle_and_type`, `WarningInputs`,
     `hold_heading`)
@@ -3831,7 +3840,7 @@ order here is in the vectors' `after` tables.
   - `WarningTyping` (`WarningContent`, `WarningContent::can_accept_phase`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
 - [src/warning/schedule.rs](../../../crates/clean/actors/src/warning/schedule.rs)
-  - `WarningSchedule` (`warning_schedule`)
+  - `WarningSchedule` (`warning_schedule`, `is_ordered`)
 - [src/warning/text.rs](../../../crates/clean/actors/src/warning/text.rs)
   - `WarningHeading` (`PositionedGlyph`, `WarningSubtitle`)
   - `WarningTyping` (`PositionedGlyph`, `WarningEnglishCell`, `WarningEnglishProgram`,
