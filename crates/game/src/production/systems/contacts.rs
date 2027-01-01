@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
 
 mod schedule;
-pub(in crate::production) use schedule::{ControlsTurn, Turn, Visit, schedule};
+pub(in crate::production) use schedule::{Turn, Visit, schedule};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {

@@ -17,7 +17,7 @@ decisions = 50
 decisions = 2
 
 ["crates/game/src/production/blackout/hud.rs"]
-decisions = 7
+decisions = 8
 
 ["crates/game/src/production/blackout/live_room.rs"]
 decisions = 13
@@ -32,7 +32,7 @@ decisions = 2
 decisions = 6
 
 ["crates/game/src/production/hud.rs"]
-decisions = 0
+decisions = 8
 
 ["crates/game/src/production/intro_missile_scope.rs"]
 decisions = 6
@@ -107,7 +107,7 @@ decisions = 2
 decisions = 2
 
 ["crates/game/src/production/played/hud.rs"]
-decisions = 5
+decisions = 2
 
 ["crates/game/src/production/played/intro.rs"]
 decisions = 0

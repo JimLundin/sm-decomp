@@ -1,6 +1,6 @@
 use super::{Fault, Refusal, Saved, Work, population, refused, station};
 use crate::content::encounter::Sources;
-use crate::production::{played, weapons::BeamTerrain};
+use crate::production::{hud::ControlsTurn, played, weapons::BeamTerrain};
 use actors::population::{participation::VisitContext, roster::SamusPresence};
 use play::{
     PopulationVisit, PreparedPopulation, RunningCandidates, RunningWeaponCandidates, ScheduledTurn,
@@ -9,25 +9,6 @@ use play::{
 use types::{Pair, Parts};
 
 type Receipt = play::PopulationReceipt<station::Enemies, station::Deferred>;
-
-pub(in crate::production) enum ControlsTurn<'a> {
-    Late(&'a mut hud::HudState),
-    Early(hud::PlayFrame<'a>),
-}
-
-impl ControlsTurn<'_> {
-    pub(in crate::production) fn finish(
-        self,
-        content: hud::HudContent<'_>,
-        inputs: &hud::FrameInputs,
-    ) -> Result<hud::FrameOutputs, Fault> {
-        match self {
-            Self::Late(state) => state.frame_of_play(content, inputs),
-            Self::Early(frame) => frame.finish(content, inputs.into()),
-        }
-        .map_err(|_| Fault::Hud)
-    }
-}
 
 pub(in crate::production) struct Visit<'a, 'b, 'c> {
     pub active: &'a mut Work<'b>,

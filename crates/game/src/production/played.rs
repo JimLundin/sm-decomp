@@ -36,10 +36,11 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
+pub use super::hud::UnproducedInput;
 pub use crate::exact::encode::display::RoomDisplay;
 use crate::exact::encode::display::ShaftScroll;
 pub use crate::exact::encode::room::shaft::ShaftBackground;
-pub use hud::{HudFrame, UnproducedInput};
+pub use hud::HudFrame;
 
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
@@ -554,7 +555,7 @@ impl State {
         contacts: Option<&mut contacts::Work<'_>>,
     ) -> Result<PreparedPlay, Fault> {
         let mut state = self.hud.clone();
-        let mut controls = Some(contacts::ControlsTurn::Late(&mut state));
+        let mut controls = Some(super::hud::ControlsTurn::Late(&mut state));
         let candidates = self.run_room_turn(
             work,
             sound,
@@ -812,10 +813,6 @@ impl State {
             return actors::shaft::picture::ElevatorAtStart::Unlocked;
         };
         shaft.locked
-    }
-
-    const fn is_elevator_locked(&self) -> bool {
-        self.elevator_lock().is_locked()
     }
 
     const fn room_player_admission(&self) -> play::RoomPlayerAdmission {

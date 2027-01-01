@@ -55,8 +55,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(self, turn)'''
-after = '''&hud::FrameInputs { frame: hud::FrameCount(hud_inputs(self, turn).frame.0.wrapping_add(8)), ..hud_inputs(self, turn) }'''
+before = '''count: clock.count,'''
+after = '''count: hud::FrameCount(clock.count.0.wrapping_add(8)),'''
 case = "chain-any-0001-DF45/0-41"
 
 [[fault]]
@@ -308,8 +308,8 @@ name = "health-tail-gauge-reads-energy-before-the-frame"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''&hud_inputs(self, turn)'''
-after = '''&hud_inputs(self, HudTurn { after: PostMoveHud { energy: self.health.energy.whole, ..turn.after }, ..turn })'''
+before = '''hud_frame(self, turn)'''
+after = '''hud_frame(self, HudTurn { after: PostMoveHud { energy: self.health.energy.whole, ..turn.after }, ..turn })'''
 case = "chain-any-0006-E0B5/992-994"
 
 [[fault]]
@@ -467,8 +467,8 @@ name = "played-hud-frame-count-late"
 rule = "interface-hud/SamusBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "frame: clock.count,"
-after = "frame: hud::FrameCount(clock.count.0.wrapping_add(1)),"
+before = "count: clock.count,"
+after = "count: hud::FrameCount(clock.count.0.wrapping_add(1)),"
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
@@ -476,8 +476,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "&hud_inputs(self, turn)"
-after = "&hud_inputs(self, HudTurn { after: PostMoveHud { energy: turn.after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..turn.after }, ..turn })"
+before = "hud_frame(self, turn)"
+after = "hud_frame(self, HudTurn { after: PostMoveHud { energy: turn.after.energy.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO), ..turn.after }, ..turn })"
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]

@@ -170,7 +170,7 @@ pub enum Fault {
     Timer,
     Hud,
     OrdinaryHud,
-    HudInput(crate::production::played::UnproducedInput),
+    HudInput(crate::production::hud::UnproducedInput),
     Picture,
     StandingPicture,
     StandingPose,
