@@ -125,6 +125,12 @@ const fn lone_expected() -> [SpriteEntry; 16] {
 fn horizontal_reuse_reset_and_cleanup() {
     let displayed = table();
     let mut t = displayed.clone();
+    prepare_horizontal_slot(&mut t);
+    let next = append_with_second_slot_reset(&mut t);
+    check_cleanup(&mut t, next);
+    assert_eq!(displayed, table());
+}
+fn prepare_horizontal_slot(t: &mut SpriteTable) {
     t.horizontal(SlotsUsed(0), 0).unwrap();
     assert_eq!(
         t.entries().first(),
@@ -134,6 +140,9 @@ fn horizontal_reuse_reset_and_cleanup() {
             ..OLD
         })
     );
+}
+
+fn append_with_second_slot_reset(t: &mut SpriteTable) -> SlotsUsed {
     let plan = contribution(
         SpriteFrameInputs {
             rules: t.rules(),
@@ -144,7 +153,7 @@ fn horizontal_reuse_reset_and_cleanup() {
         &[request(Placing::Lone, 2, 20, 18)],
     )
     .unwrap();
-    t.append(&plan, SpriteSettings::Reset(&[1])).unwrap();
+    t.append(&plan, SpriteSettings::Reset(&[1]).into()).unwrap();
 
     assert_eq!(
         t.entries().first(),
@@ -152,8 +161,12 @@ fn horizontal_reuse_reset_and_cleanup() {
     );
     assert_eq!(t.entries().get(1), Some(&drawn(20, 18, SpriteSize::Small)));
     assert_eq!(plan.next, SlotsUsed(2));
-    t.horizontal(plan.next, 255).unwrap();
-    t.finish(plan.next).unwrap();
+    plan.next
+}
+
+fn check_cleanup(t: &mut SpriteTable, next: SlotsUsed) {
+    t.horizontal(next, 255).unwrap();
+    t.finish(next).unwrap();
     assert_eq!(
         t.entries().get(2),
         Some(&SpriteEntry {
@@ -162,7 +175,6 @@ fn horizontal_reuse_reset_and_cleanup() {
             ..OLD
         })
     );
-    assert_eq!(displayed, table());
 }
 #[test]
 fn fresh_wrap_keeps_hidden_low_fields() {
@@ -174,7 +186,7 @@ fn fresh_wrap_keeps_hidden_low_fields() {
         &[request(Placing::Wrapping, 16, 27, 91)],
     )
     .unwrap();
-    t.apply_frame(&plan, SpriteSettings::Fresh).unwrap();
+    t.apply_frame(&plan, SpriteSettings::Fresh.into()).unwrap();
     assert_eq!(
         t.entries(),
         [SpriteEntry {
@@ -205,7 +217,7 @@ fn refusal_and_restore() {
     )
     .unwrap();
     assert_eq!(
-        t.apply_frame(&plan, SpriteSettings::Fresh),
+        t.apply_frame(&plan, SpriteSettings::Fresh.into()),
         Err(SpriteTableError::Reach)
     );
     assert_eq!(t.finish(SlotsUsed(18)), Err(SpriteTableError::Reach));
@@ -283,7 +295,7 @@ fn repeated_groups_require_one_replacement_per_visit() {
     let mut t = table();
     let mut plan = run(t.rules(), 15, request(Placing::Lone, 2, 20, 18));
     plan.writes.push(*plan.writes.last().unwrap());
-    for replacements in [&[LONE][..], &[LONE, WRAP, LONE][..]] {
+    for replacements in [[LONE].as_slice(), [LONE, WRAP, LONE].as_slice()] {
         assert_eq!(
             t.append(
                 &plan,
@@ -304,11 +316,17 @@ fn repeated_groups_require_one_replacement_per_visit() {
 fn later_owner_can_reset_only_its_slot() {
     let mut carried = table();
     let first = run(carried.rules(), 0, request(Placing::Capped, 2, 265, 71));
-    carried.append(&first, SpriteSettings::Carry).unwrap();
+    carried
+        .append(&first, SpriteSettings::Carry.into())
+        .unwrap();
     let mut reset = carried.clone();
     let second = run(reset.rules(), 0, request(Placing::Capped, 1, 20, 18));
-    carried.append(&second, SpriteSettings::Carry).unwrap();
-    reset.append(&second, SpriteSettings::Reset(&[0])).unwrap();
+    carried
+        .append(&second, SpriteSettings::Carry.into())
+        .unwrap();
+    reset
+        .append(&second, SpriteSettings::Reset(&[0]).into())
+        .unwrap();
     assert_eq!(
         carried.entries().first(),
         Some(&drawn(276, 18, SpriteSize::Large))
@@ -367,7 +385,7 @@ fn invalid_tail_preserves_prepared_slots() {
     let outside = run(Rules::REFERENCE, 16, request(Placing::Capped, 1, 27, 19));
     plan.writes.extend(outside.writes);
     assert_eq!(
-        t.append(&plan, SpriteSettings::Reset(&[0, 1])),
+        t.append(&plan, SpriteSettings::Reset(&[0, 1]).into()),
         Err(SpriteTableError::Outside)
     );
     assert_eq!(t, prepared);
@@ -382,6 +400,10 @@ fn wrapping_publication_joins_the_second_column() {
     ];
     t.append(&plan, publication(&[supplied])).unwrap();
     t.finish(plan.next).unwrap();
+    check_second_column(&t);
+}
+
+fn check_second_column(t: &SpriteTable) {
     let near = SpriteEntry {
         column: 9,
         row: 240,

@@ -118,10 +118,10 @@ impl SpriteTable {
         self.rules
     }
 
-    pub fn apply_frame<'a>(
+    pub fn apply_frame(
         &mut self,
         frame: &SpriteFrame,
-        settings: impl Into<SpritePublication<'a>>,
+        settings: SpritePublication<'_>,
     ) -> Result<(), SpriteTableError> {
         if frame.refusal().is_some() {
             return Err(SpriteTableError::Reach);
@@ -130,17 +130,17 @@ impl SpriteTable {
         if hidden != frame.hidden {
             return Err(SpriteTableError::Outside);
         }
-        self.apply(&frame.writes, settings.into())?;
+        self.apply(&frame.writes, settings)?;
         self.hide(hidden);
         Ok(())
     }
-    pub fn append<'a>(
+    pub fn append(
         &mut self,
         plan: &SpriteContribution,
-        settings: impl Into<SpritePublication<'a>>,
+        settings: SpritePublication<'_>,
     ) -> Result<(), SpriteTableError> {
         let _ = self.cleanup(plan.rules, plan.next)?;
-        self.apply(&plan.writes, settings.into())
+        self.apply(&plan.writes, settings)
     }
     pub fn finish(&mut self, next: SlotsUsed) -> Result<(), SpriteTableError> {
         let hidden = self.cleanup(self.rules, next)?;
