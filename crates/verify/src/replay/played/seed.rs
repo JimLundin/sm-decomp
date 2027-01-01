@@ -1,12 +1,13 @@
 use super::word;
 use crate::replay::{data_failure, movement, ordinary, progress, result::Outcome};
 use crate::source;
-use data::{assets::world, room::RoomKey};
+use data::assets::world;
 use game::exact::save_files::BatteryImage;
 use game::production::played::front_end::Cartridge;
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
 use import::rom::RomAddress;
+use import::room::RoomKey;
 use rooms::doors::ItemVisibility;
 
 pub(crate) struct Battery {

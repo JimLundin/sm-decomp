@@ -830,7 +830,7 @@ fn check_passage_tiles(
 
 fn morph_gated_room(synthetic: &SyntheticEnemyRead, address: u16) -> room::Room {
     room::Room {
-        key: data::room::RoomKey::from_room_pointer(address),
+        key: crate::room::RoomKey::from_room_pointer(address),
         index: 0,
         area: data::room::Area::Ceres,
         map_position: data::room::MapPosition::default(),

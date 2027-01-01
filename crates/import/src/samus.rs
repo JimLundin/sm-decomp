@@ -4,14 +4,15 @@ pub mod dust;
 mod elevator;
 pub mod rom_tables;
 
+use crate::dma::RomWords;
 use core::num::Wrapping;
 use data::assets::samus::body::StandingStripId;
-use data::dma::RomWords;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use self::rom_tables::POSE_COUNT;
 use crate::art::{Depth, sheet};
+use crate::dma::Graphics;
 use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
@@ -24,7 +25,6 @@ use data::assets::samus::{
     Chest, ChestLayer, Frame, FrameTiles, PoseArt, PoseContent, SamusAssets, SpriteId, SpriteSheet,
     TileStrip, TileUpload, Unkeyed,
 };
-use data::dma::Graphics;
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, Spritemap};
 

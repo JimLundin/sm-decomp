@@ -1,9 +1,10 @@
 use crate::art::Depth;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
+use crate::room::RoomKey;
 use data::assets::art::{Cell, TileSheet};
 use data::assets::start::{NamedStartRow, NewGame, StartKey, StartPlace, Starts};
-use data::room::{Area, RoomKey};
+use data::room::Area;
 use types::NamedStart;
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
@@ -133,7 +134,7 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
         room: crate::world::id(RoomKey::from_room_pointer(room)),
         doorway: match door {
             NO_DOOR => None,
-            address => crate::world::doorway(RomAddress::new(data::room::DOOR_BANK, address)),
+            address => crate::world::doorway(RomAddress::new(crate::room::DOOR_BANK, address)),
         },
         view: types::Pair {
             x: view_x,

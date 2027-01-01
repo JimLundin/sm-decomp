@@ -15,8 +15,8 @@ use super::{
 use crate::source::VRAM_QUEUE_TAIL;
 use crate::source::VRAM_WRITE_QUEUE;
 use actors::bosses::ridley::fight::{RibLook, ribs::RibWait};
-use data::dma::GraphicsRef;
 use game::state::video::VramWord;
+use import::rom::RomAddress;
 const STRIP_BYTES: u16 = 64;
 use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
@@ -371,10 +371,7 @@ fn compare_cartridge_strips(
 ) {
     for receipt in native {
         let rom_bytes = rom
-            .read(
-                import::rom::RomAddress::new(receipt.source.bank, receipt.source.offset),
-                usize::from(receipt.bytes),
-            )
+            .read(receipt.source, usize::from(receipt.bytes))
             .unwrap();
         let wrote = video
             .memory
@@ -461,7 +458,7 @@ fn row_start(write: &game::state::video::VramTransfer) -> u16 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Receipt {
     destination: u16,
-    source: GraphicsRef,
+    source: RomAddress,
     bytes: u16,
 }
 
@@ -482,7 +479,7 @@ fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
 }
 
 fn strip_receipt([ll, lh, sl, sh, bank, dl, dh]: [u8; 7], destination: u16) -> Option<Receipt> {
-    let from = GraphicsRef {
+    let from = RomAddress {
         bank,
         offset: u16::from_le_bytes([sl, sh]),
     };

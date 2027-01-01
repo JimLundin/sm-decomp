@@ -304,7 +304,7 @@ pub(crate) enum Room {
 }
 
 pub(crate) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<Room, Outcome> {
-    let room = data::room::RoomKey::from_room_pointer(word(&record.wram, 0x079b)?);
+    let room = import::room::RoomKey::from_room_pointer(word(&record.wram, 0x079b)?);
     if import::world::id(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM) {
         Ok(Room::Elevator)
     } else {

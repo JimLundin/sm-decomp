@@ -1,8 +1,8 @@
 mod art_round_trip;
 
 use data::plm::{PlmEntry, PlmKind};
-use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
+use import::room::RoomKey;
 use import::room::decode;
 use session::progress::Supply;
 use session::progress::{LocationId, Pickup};

@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use super::body::body_piece;
+use crate::dma::RomWords;
 use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
-use data::dma::RomWords;
 use data::pose::PoseId;
 use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, Figure, StandingLook, StandingPoseArt, StandingStepArt,
@@ -26,7 +26,7 @@ struct Strips {
 impl Strips {
     fn add(
         &mut self,
-        source: data::dma::GraphicsRef,
+        source: crate::rom::RomAddress,
         strip: &TileStrip,
     ) -> Option<StandingStripId> {
         let words = u16::try_from(strip.tiles().as_slice().len())

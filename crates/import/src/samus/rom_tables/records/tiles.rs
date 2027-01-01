@@ -1,8 +1,8 @@
 use super::PoseId;
 use super::animation::AnimationFrame;
 use crate::reader::Why;
+use crate::rom::RomAddress;
 use data::assets::samus::TilesId;
-use data::dma::GraphicsRef;
 use serde::{Deserialize, Serialize};
 
 #[derive(
@@ -34,15 +34,15 @@ pub(in super::super) fn definition_at_pointer(
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TileDefinition {
-    pub source: GraphicsRef,
+    pub source: RomAddress,
     pub first: u16,
     pub second: u16,
 }
 
 impl TileDefinition {
     #[must_use]
-    pub const fn second_source(&self) -> GraphicsRef {
-        GraphicsRef {
+    pub const fn second_source(&self) -> RomAddress {
+        RomAddress {
             bank: self.source.bank,
             offset: self.source.offset.wrapping_add(self.first),
         }

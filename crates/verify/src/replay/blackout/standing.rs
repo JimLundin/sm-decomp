@@ -10,11 +10,11 @@ use data::assets::art::{Tile, TileSheet};
 use data::assets::samus::body::Standing;
 use data::assets::samus::body::StandingStripId;
 use data::assets::samus::map::key_of;
-use data::dma::{GraphicsRef, RomWords};
 use data::pose::PoseId;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
 use game::state::video::StandingStrips;
+use import::dma::RomWords;
 use import::rom::{Lorom, RomAddress};
 use import::samus::clips::Clips;
 use import::samus::rom_tables::records::animation::AnimationFrame;
@@ -260,7 +260,7 @@ fn described_half(
         second_low,
         second_high,
     ] = bytes;
-    let source = GraphicsRef {
+    let source = RomAddress {
         bank,
         offset: u16::from_le_bytes([low, high]),
     };
@@ -271,8 +271,8 @@ fn described_half(
     ))
 }
 
-fn strip_pair(source: GraphicsRef, first: u16, second: u16) -> NativeHalf {
-    let strip = |from: GraphicsRef, size| RomWords {
+fn strip_pair(source: RomAddress, first: u16, second: u16) -> NativeHalf {
+    let strip = |from: RomAddress, size| RomWords {
         from,
         words: size / 2,
     };
@@ -282,7 +282,7 @@ fn strip_pair(source: GraphicsRef, first: u16, second: u16) -> NativeHalf {
             None
         } else {
             Some(strip(
-                GraphicsRef {
+                RomAddress {
                     offset: source.offset.wrapping_add(first),
                     ..source
                 },
@@ -316,7 +316,7 @@ fn missing_standing_art() -> Outcome {
 }
 
 fn native_tiles(strip: RomWords, rom: Lorom<'_>) -> Result<Vec<Tile>, Outcome> {
-    let address = RomAddress::new(strip.from.bank, strip.from.offset);
+    let address = strip.from;
     let bytes = rom
         .read(address, usize::from(strip.words) * 2)
         .map_err(|_| missing_standing_art())?;

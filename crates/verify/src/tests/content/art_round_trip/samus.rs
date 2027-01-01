@@ -5,15 +5,15 @@ use data::assets::{
     Content,
     samus::{TilesId, palettes::SamusPalettes},
 };
-use data::dma::GraphicsRef;
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
 use import::rom::Lorom;
+use import::rom::RomAddress;
 use render::ROW_COLOURS;
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 struct Span {
-    address: GraphicsRef,
+    address: RomAddress,
     bytes: usize,
 }
 
@@ -37,7 +37,7 @@ impl TileSource {
         let second = u16::from_le_bytes([second_lo, second_hi]);
         Self {
             first: Span {
-                address: GraphicsRef {
+                address: RomAddress {
                     bank,
                     offset: address,
                 },
@@ -51,7 +51,7 @@ impl TileSource {
                 None
             } else {
                 Some(Span {
-                    address: GraphicsRef {
+                    address: RomAddress {
                         bank,
                         offset: address.wrapping_add(first),
                     },
@@ -227,7 +227,7 @@ struct OrdinaryUpload<'content> {
     upload: &'content data::assets::samus::TileUpload,
     uploads: &'content [data::assets::samus::TileUpload],
     pointer: u16,
-    source: GraphicsRef,
+    source: RomAddress,
 }
 
 fn transfer_ordinary(video: &mut Video, item: &OrdinaryUpload<'_>) {

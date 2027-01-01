@@ -1,45 +1,6 @@
 use serde::{Deserialize, Serialize};
 pub use types::{BossKind, Event, Set};
 
-use crate::address::RomAddress;
-
-pub const ROOM_BANK: u8 = 0x8f;
-pub const DOOR_BANK: u8 = 0x83;
-
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
-pub struct RoomKey(pub RomAddress);
-
-impl RoomKey {
-    pub const MORPH_BALL_ROOM: Self = Self::from_room_pointer(0x9e9f);
-
-    #[must_use]
-    pub const fn from_room_pointer(pointer: u16) -> Self {
-        Self(RomAddress::new(ROOM_BANK, pointer))
-    }
-
-    #[must_use]
-    pub const fn room_pointer(self) -> Option<u16> {
-        match self.0.bank {
-            ROOM_BANK => Some(self.0.offset),
-            _ => None,
-        }
-    }
-}
-
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
-pub struct DoorKey(pub RomAddress);
-
-impl DoorKey {
-    #[must_use]
-    pub const fn from_door_pointer(pointer: u16) -> Self {
-        Self(RomAddress::new(DOOR_BANK, pointer))
-    }
-}
-
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Area {
     Crateria,
