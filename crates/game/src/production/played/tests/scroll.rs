@@ -246,12 +246,7 @@ fn advance(game: &mut Production, blocks: Run) -> Outputs {
 }
 
 fn current(game: &Production) -> &State {
-    game.composed()
-        .unwrap()
-        .mode
-        .as_ref()
-        .and_then(crate::ModeState::played)
-        .expect("room play")
+    game.played().expect("room play")
 }
 
 fn check(game: &Production, third: ScreenKind, corner: Position, reservations: usize) {

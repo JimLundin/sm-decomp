@@ -57,7 +57,6 @@ use super::movement;
 use super::result::{Outcome, at};
 use super::{Sources, camera, data_failure, health_tail, ordinary, read_lock};
 use crate::source;
-use game::VideoState;
 use game::production::blackout::Blank;
 use game::production::{Production, played};
 use oracle_record::FrameRecord;
@@ -851,19 +850,14 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
-    let (Some(state), Some(VideoState::Room(video)), Some(clock), Some(progress)) = (
-        production.played(),
-        production.video_state(),
-        production.frame_clock(),
-        production.progress(),
-    ) else {
-        return Err(data_failure(None, "expected an admitted room"));
-    };
+    let snapshot = production
+        .room_snapshot()
+        .ok_or_else(|| data_failure(None, "expected an admitted room"))?;
     Ok(Room {
-        state,
-        clock,
-        video,
-        progress,
+        state: &snapshot.room,
+        clock: snapshot.clock,
+        video: &snapshot.video,
+        progress: &snapshot.progress,
     })
 }
 

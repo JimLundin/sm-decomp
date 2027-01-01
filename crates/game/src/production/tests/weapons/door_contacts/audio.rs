@@ -47,14 +47,14 @@ fn before() -> Production {
         },
     )
     .unwrap();
-    let blank = game.composed().unwrap().video.clone();
+    let blank = game.room_snapshot().unwrap().video.clone();
     let _ = continue_room(&mut game);
     assert_eq!(shots(&game).cooldown, projectiles::ShotCooldown(1));
     assert_eq!(
         room(&game).station.contacts.as_ref().unwrap().pending_aim,
         Some(types::weapons::FiringDirection::Right)
     );
-    assert_ne!(game.composed().unwrap().video, blank);
+    assert_ne!(game.room_snapshot().unwrap().video, blank);
     game
 }
 
@@ -227,7 +227,7 @@ fn retry(flight: Flight, terrain: &QuietBeamWorld) {
     let saved = live.save().unwrap();
     let mut local = live.restore_from(&saved).unwrap();
     let mut restored =
-        Production::restore(&saved, live.content().clone(), live.context.rules.clone()).unwrap();
+        Production::restore(&saved, live.checkpoint_content(), live.full_context().rules).unwrap();
     let mut uninterrupted = live.clone();
     let original = live.clone();
     let accepted = launch(&mut uninterrupted, terrain, Request::Absent).unwrap();
@@ -250,15 +250,12 @@ fn retry(flight: Flight, terrain: &QuietBeamWorld) {
                 played::Fault::Sound(EffectRefusal::WrongQueue)
             )))
         );
-        assert_eq!(attempt.composed().unwrap(), original.composed().unwrap());
+        assert_eq!(attempt, &original);
         assert_eq!(attempt.save().unwrap(), saved);
         assert_eq!(launch(attempt, terrain, Request::Absent).unwrap(), accepted);
         assert_eq!(attempt.save().unwrap(), after);
         assert_eq!(quiet(attempt), continuation);
-        assert_eq!(
-            attempt.composed().unwrap(),
-            uninterrupted.composed().unwrap()
-        );
+        assert_eq!(attempt, &uninterrupted);
     }
 }
 

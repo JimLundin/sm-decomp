@@ -149,12 +149,7 @@ fn with_power(
 }
 
 fn room(live: &Production) -> &played::State {
-    live.composed()
-        .unwrap()
-        .mode
-        .as_ref()
-        .and_then(crate::ModeState::played)
-        .unwrap()
+    live.played().unwrap()
 }
 
 fn shots(live: &Production) -> &projectiles::State {
@@ -199,7 +194,7 @@ fn late_refusal_keeps_the_nonempty_queue_and_shot_for_retry() {
     let original = live.clone();
     let mut uninterrupted = live.restore_from(&saved).unwrap();
     let mut restored =
-        Production::restore(&saved, live.content().clone(), live.context.rules.clone()).unwrap();
+        Production::restore(&saved, live.checkpoint_content(), live.full_context().rules).unwrap();
     let accepted = step(&mut uninterrupted, &passing(), RUN).unwrap();
     assert_eq!(
         accepted.visits.first().unwrap().consumed,

@@ -51,6 +51,9 @@ impl Production {
 
     #[must_use]
     pub fn played(&self) -> Option<&super::played::State> {
+        if let Some(snapshot) = self.room_snapshot() {
+            return Some(&snapshot.room);
+        }
         let crate::ModeState::Played(room) = self.mode()? else {
             return None;
         };

@@ -151,8 +151,16 @@ impl Context {
         selection: super::systems::Selection,
     ) -> Result<super::Production, AdmissionFault> {
         super::systems::validate(&state, selection, &self.content, &self.rules)?;
+        self.admit_validated(state, selection)
+    }
+
+    pub(super) fn admit_validated(
+        mut self,
+        state: Box<crate::State<flow::modes::OpeningMusicState>>,
+        selection: super::Selection,
+    ) -> Result<super::Production, AdmissionFault> {
         Ok(super::Production {
-            admitted: super::systems::Admitted::new(state, selection)?,
+            admitted: super::systems::Admitted::new(state, selection, &mut self)?,
             journey: None,
             context: Box::new(self),
         })

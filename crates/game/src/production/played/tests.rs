@@ -2246,7 +2246,7 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
         .unwrap()
         .admit(snapshot.clone())
         .unwrap();
-    let clean_context = control.context.clone();
+    let clean_entry = RoomAdmission::new(clean.clone(), rules()).unwrap();
     let direct = advance_clock_turn(&mut control).unwrap();
     assert_clock_publication(&control, &direct);
 
@@ -2255,16 +2255,15 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
             .unwrap()
             .admit(snapshot.clone())
             .unwrap();
-        let before = game.composed().unwrap().clone();
+        let before = game.clone();
         assert_eq!(
             advance_clock_turn(&mut game),
             Err(ProductionFault::Unsupported(Unsupported::Played(fault)))
         );
-        assert_eq!(game.composed().unwrap(), &before);
-        let mut retry = Production {
-            context: clean_context.clone(),
-            ..game
-        };
+        assert_eq!(game, before);
+        let mut retry = clean_entry
+            .admit(RoomAdmission::into_room(game).unwrap())
+            .unwrap();
         assert_eq!(advance_clock_turn(&mut retry).unwrap(), direct);
         assert_eq!(retry, control);
     };

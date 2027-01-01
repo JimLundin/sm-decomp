@@ -383,6 +383,62 @@ const RESTORED_CUTS: [Cut; 4] = [
     },
 ];
 
+fn pending_blackout() -> crate::production::Production {
+    use crate::production::{Production, Rules, SceneContent};
+    let Pending {
+        state,
+        machine,
+        content,
+    } = pending();
+    Production::admit_scene_state(
+        crate::State {
+            mode: Some(crate::ModeState::Blackout(Box::new(state))),
+            video: Some(Box::new(machine.video).into()),
+            cartridge: Some(Box::new(machine.cartridge)),
+            frame_clock: Some(machine.clock),
+            ..crate::State::default()
+        },
+        SceneContent::Blackout(Box::new(content)),
+        Rules::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn played_refuses_blackout_state_even_with_the_room_identity() {
+    use crate::production::played::tests::{
+        advance_clock_turn, content, ordinary_clock_snapshot, rules,
+    };
+    use crate::production::{AdmissionFault, Production, RoomAdmission, SavedProduction};
+    let blackout = pending_blackout();
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let mut live = entry.admit(ordinary_clock_snapshot()).unwrap();
+    let before = live.save().unwrap();
+    let foreign = SavedProduction {
+        state: blackout.save().unwrap().state,
+        ..before.clone()
+    };
+    assert_eq!(live.composed(), None);
+    let reason = crate::production::scope::RoomState::decode(&foreign.state).unwrap_err();
+    let fault = AdmissionFault::Checkpoint(reason);
+    assert_eq!(entry.restore(&foreign).err().as_ref(), Some(&fault));
+    let local = live.restore_from(&foreign);
+    assert_eq!(local, Err(fault));
+    assert_eq!(
+        local,
+        Production::restore(
+            &foreign,
+            live.checkpoint_content(),
+            live.full_context().rules
+        )
+    );
+    assert_eq!(live.save().unwrap(), before);
+    let mut resumed = live.restore_from(&before).unwrap();
+    let turn = advance_clock_turn(&mut live).unwrap();
+    assert_eq!(advance_clock_turn(&mut resumed), Ok(turn));
+    assert_eq!(live, resumed);
+}
+
 #[test]
 fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     let Pending {

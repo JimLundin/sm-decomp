@@ -54,14 +54,14 @@ impl Production {
     }
 
     fn opening_picture(&self) -> Result<Picture, Unsupported> {
-        let room = self.video_state().and_then(crate::VideoState::room);
-        let video = room.ok_or(Unsupported::Scene)?;
+        let video = self
+            .room_snapshot()
+            .map(|snapshot| snapshot.video.as_ref())
+            .or_else(|| self.video_state().and_then(crate::VideoState::room))
+            .ok_or(Unsupported::Scene)?;
         let bar = video.opening_bar.as_ref().ok_or(Unsupported::Scene)?;
         let graphics = self
-            .content()
-            .scene
-            .as_ref()
-            .and_then(crate::production::SceneContent::played)
+            .played_content()
             .and_then(|content| content.graphics.as_ref())
             .ok_or(Unsupported::Glyph)?;
         bar.picture(video.published_light, &graphics.standard.background)

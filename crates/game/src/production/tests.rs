@@ -50,13 +50,6 @@ impl super::ProjectileOutputs {
 }
 
 impl crate::ModeState<OpeningMusicState> {
-    pub(crate) fn played(&self) -> Option<&played::State> {
-        let Self::Played(room) = self else {
-            return None;
-        };
-        Some(room)
-    }
-
     fn intro_missiles(&self) -> Option<&super::intro_missile_scope::State> {
         let Self::Intro(crate::IntroState::Missiles(held)) = self else {
             return None;

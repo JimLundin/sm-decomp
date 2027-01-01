@@ -164,13 +164,7 @@ fn check_restore_order(
 }
 
 fn shown(run: &Production) -> player::appearance::MountedFrame {
-    use game::production::SceneContent;
-    let room = run
-        .content()
-        .scene
-        .as_ref()
-        .and_then(SceneContent::played)
-        .expect("not in the station");
+    let room = run.played_content().expect("not in the station");
     let current = run.station().unwrap().content();
     assert!(room == current, "the station plays the scene's content");
     current.appearance.frame(look(CROUCHING)).unwrap().clone()

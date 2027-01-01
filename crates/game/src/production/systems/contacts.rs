@@ -1,15 +1,15 @@
-use super::{Rules, SceneOutputs, played};
+use super::{SceneOutputs, played};
 use crate::content::encounter::Sources;
 use crate::production::{
     AdmissionFault, ProductionFault, RoomCut, RoomOutput, room_admission,
     weapons::{BeamSetup, QuietBeamWorld},
 };
+use crate::production::{RoomSnapshot, scope::Armed};
 use actors::population::{
     participation::{Bypass, Configuration, ContactPopulation, DoorState, Response},
     roster::{DoorRules, RoomActor, StationActor},
 };
 use actors::{DoorParticipationPolicy, DoorParticipationRefusal};
-use flow::modes::OpeningMusicState;
 use played::{Fault, station};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
@@ -235,20 +235,16 @@ impl Saved {
     }
 }
 
-pub(super) fn validate(
-    world: &crate::State<OpeningMusicState>,
+pub(in crate::production) fn validate(
     room: &played::State,
-    content: &played::Content,
-    rules: &Rules,
+    sources: Sources<'_>,
+    requested_policy: Option<&Policy>,
+    shots: Option<&projectiles::State>,
 ) -> Result<(), AdmissionFault> {
     let station = &room.station;
-    match (&station.contacts, &rules.door_contacts) {
+    match (&station.contacts, requested_policy) {
         (None, None) => Ok(()),
-        (Some(_), Some(policy)) if world.projectiles.is_some() => {
-            let sources = Sources {
-                content,
-                rules: rules.played.as_ref().ok_or(AdmissionFault::WrongScope)?,
-            };
+        (Some(_), Some(policy)) if shots.is_some() => {
             let _ = population(station, sources, policy).map_err(AdmissionFault::Played)?;
             Ok(())
         }
@@ -256,6 +252,7 @@ pub(super) fn validate(
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Beam {
     pub power: Box<crate::weapons_projectiles_bridge::PowerContent>,
     pub rules: projectiles::Rules,
@@ -373,54 +370,38 @@ pub(in crate::production) const fn check_turn(
     }
 }
 
-pub(super) fn advance(
-    frame: &mut super::FrameWork<'_>,
-    room: &played::Content,
+pub(in crate::production) fn advance(
+    snapshot: &mut RoomSnapshot,
+    armed: &mut Armed,
+    sources: Sources<'_>,
     input: Cut<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
-    let world = &mut *frame.world;
-    let rules = frame.rules;
-    let Some(super::ProjectileContent::Ordinary(power)) = &frame.content.projectiles else {
-        return Err(ProductionFault::WrongScope);
-    };
-    let shots = world
-        .projectiles
-        .take()
-        .ok_or(ProductionFault::WrongScope)?;
+    let beam = std::sync::Arc::clone(&armed.beam);
     let mut work = Work {
         setup: BeamSetup {
-            content: power,
-            rules: rules.projectiles,
+            content: &beam.power,
+            rules: beam.rules,
         },
         input,
         weapons: play::RunningWeapons {
-            shots: *shots,
+            shots: *armed.shots.clone(),
             pending_aim: None,
         },
         report: schedule::Report::default(),
         events: Vec::new(),
     };
-    let output = room_admission::advance_room(
-        world,
-        input.room,
-        Sources {
-            content: room,
-            rules: rules.played.as_ref().ok_or(ProductionFault::WrongScope)?,
-        },
-        Some(&mut work),
-    )?;
-    work.install(world, output)
+    let output =
+        room_admission::advance_room(snapshot.into(), input.room, sources, Some(&mut work))?;
+    work.install(&mut snapshot.room, armed, output)
 }
 
 impl Work<'_> {
     fn install(
         mut self,
-        world: &mut crate::State<OpeningMusicState>,
+        state: &mut played::State,
+        armed: &mut Armed,
         output: RoomOutput,
     ) -> Result<SceneOutputs, ProductionFault> {
-        let Some(crate::ModeState::Played(state)) = &mut world.mode else {
-            return Err(ProductionFault::WrongScope);
-        };
         let saved = self.report.next.ok_or(ProductionFault::WrongScope)?;
         self.weapons.publish_aim(
             output
@@ -433,7 +414,7 @@ impl Work<'_> {
             pending_aim: self.weapons.pending_aim,
             ..saved
         });
-        let _ = world.projectiles.insert(Box::new(self.weapons.shots));
+        armed.commit(self.weapons.shots);
         Ok(SceneOutputs::DoorContacts(Box::new(Output {
             room: output,
             events: self.events,

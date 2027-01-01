@@ -31,7 +31,7 @@ pub(super) fn check_active_rules(
     rules: game::production::Rules,
 ) {
     let saved = live.save().unwrap();
-    let restored = game::production::Production::restore(&saved, live.content().clone(), rules)
+    let restored = game::production::Production::restore(&saved, live.checkpoint_content(), rules)
         .expect("the new scene no longer needs opening encounter rules");
     assert!(restored.eq(live), "restored scene after the opening");
 }
@@ -1297,7 +1297,7 @@ pub(super) fn queued_audio(room: &game::production::Production) -> QueuedAudio {
         audio: Some(Box::new(audio)),
         ..starting_world
     };
-    let starting_content = room.content().clone();
+    let starting_content = room.checkpoint_content();
     let bank = sound::EffectBank::new(&[sound::EffectBankRow::new(
         CueId::Land,
         SoundGroup::Contact,
@@ -2070,13 +2070,19 @@ pub(crate) fn seed_world(run: &game::production::Production) -> game::State<Open
     game::State {
         movement: run.movement().copied(),
         figure: run.figure(),
-        mode: run.mode().cloned(),
+        mode: run
+            .room_snapshot()
+            .map(|snapshot| game::ModeState::Played(Box::new(snapshot.room.clone())))
+            .or_else(|| run.mode().cloned()),
         appearance: run.appearance().copied(),
         camera: run.camera().copied(),
         progress: run.progress().cloned(),
         projectiles: run.projectiles().cloned().map(Box::new),
         audio: run.transport().cloned().map(Box::new),
-        video: run.video_state().cloned(),
+        video: run
+            .room_snapshot()
+            .map(|snapshot| game::VideoState::Room(snapshot.video.clone()))
+            .or_else(|| run.video_state().cloned()),
         cartridge: run.cartridge().cloned().map(Box::new),
         frame_clock: run.frame_clock(),
     }

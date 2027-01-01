@@ -72,10 +72,10 @@ impl Journey {
     pub(super) fn switch_look(
         &mut self,
         pack: Option<&looks::Pack>,
-    ) -> Result<Option<Box<Context>>, looks::Fault> {
+    ) -> Result<Option<RoomAdmission>, looks::Fault> {
         self.cartridge.rooms.switch_look(pack)?;
         Ok(match self.file {
-            File::Station => Some(Box::new(self.cartridge.rooms.context())),
+            File::Station => Some(self.cartridge.rooms.clone()),
             File::Opening | File::Flight | File::Escape(_) => None,
         })
     }
@@ -112,14 +112,14 @@ impl SavedProduction {
 impl Production {
     pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
         let journey = saved.restore_journey(self.journey.as_ref())?;
-        let context = match journey
+        let mut context = match journey
             .as_ref()
             .filter(|_| self.context.identity != saved.identity)
         {
             Some(run) => run.context()?,
-            None => self.context.clone(),
+            None => self.full_context(),
         };
-        let admitted = Self::restore_admitted(saved, &context, self.selection())?;
+        let admitted = Self::restore_admitted(saved, &mut context, self.selection())?;
         Ok(Self {
             journey,
             admitted,
@@ -219,28 +219,41 @@ impl Production {
             (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
                 Err(ProductionFault::WrongScope)
             }
-            (_, Some(_)) if matches!(self.mode(), Some(crate::ModeState::Played(_))) => {
-                Err(ProductionFault::WrongScope)
-            }
+            (_, Some(_)) if self.played().is_some() => Err(ProductionFault::WrongScope),
             _ => self.advance_active(borrowed),
         }
+    }
+
+    fn advance_appearance(
+        &mut self,
+        state: player::appearance::Appearance,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let update = systems::FrameWork::advance_appearance(
+            state,
+            self.context.content.appearance.as_deref(),
+            &self.context.rules.appearance,
+            input,
+        )?;
+        self.admitted = systems::Admitted::Appearance(update.after);
+        Ok(Bus {
+            appearance: Some(update.outputs),
+            ..Bus::default()
+        })
     }
 
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
+            systems::Admitted::Played(scope) => {
+                let mut candidate = scope.clone();
+                let bus = candidate.advance(active_input)?;
+                let previous = systems::Admitted::Played(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
+            }
             systems::Admitted::Appearance(state) => {
-                let update = systems::FrameWork::advance_appearance(
-                    *state,
-                    content.appearance.as_deref(),
-                    &rules.appearance,
-                    active_input,
-                )?;
-                self.admitted = systems::Admitted::Appearance(update.after);
-                Ok(Bus {
-                    appearance: Some(update.outputs),
-                    ..Bus::default()
-                })
+                let current = *state;
+                self.advance_appearance(current, active_input)
             }
             systems::Admitted::Camera(state) => {
                 let next = systems::FrameWork::advance_camera(*state, &rules.camera, active_input)?;
@@ -346,7 +359,7 @@ impl Production {
         use super::played::HudFrame;
         use hud::CountdownRuns;
         let wrong = ProductionFault::WrongScope;
-        let Some(crate::ModeState::Played(room)) = self.mode() else {
+        let Some(snapshot) = self.room_snapshot() else {
             return Err(wrong);
         };
         let actions = pad
@@ -354,8 +367,8 @@ impl Production {
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let buttons = hud::bound_item_controls(&pad, controls)
             .map_err(ProductionFault::UnrecognizedBinding)?;
-        let clock = self.frame_clock().ok_or(wrong)?;
-        let progress = self.progress().ok_or(wrong)?;
+        let clock = snapshot.clock;
+        let progress = &snapshot.progress;
         let inputs = station_inputs(
             actions,
             played::frame::PhysicalControls {
@@ -370,7 +383,7 @@ impl Production {
             hud: HudFrame {
                 buttons,
                 stock_at_start: HudFrame::stock_at_start(progress),
-                map_collected: HudFrame::map_collected(progress, room.passage.room.area),
+                map_collected: HudFrame::map_collected(progress, snapshot.room.passage.room.area),
                 countdown: CountdownRuns::MaintainCountdown,
             },
         })
