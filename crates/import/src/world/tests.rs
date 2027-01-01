@@ -353,16 +353,8 @@ fn each_room_holds_what_the_decoder_reads() {
         check_versions(cartridge.lorom(), id, room, &decoded);
         if room.place.area == data::room::Area::Ceres {
             let first = room.conditional.first().expect("a conditional state");
-            assert_ne!(
-                escape_tileset(&first.version),
-                None,
-                "escape variant for {id:?}"
-            );
-            assert_eq!(
-                escape_tileset(&room.default),
-                None,
-                "ordinary variant for {id:?}"
-            );
+            assert_ne!(escape_tileset(&first.version), None, "{id:?}");
+            assert_eq!(escape_tileset(&room.default), None, "{id:?}");
         }
         check_conditions(id, room, &decoded);
     }
