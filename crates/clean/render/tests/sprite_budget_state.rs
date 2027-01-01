@@ -2,35 +2,33 @@ use render::budget::{Cursor, InvalidCursor};
 use render::budget::{Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, draw, picture_draws};
 
 #[test]
-fn the_slots_used_save_and_restore() -> Result<(), Box<dyn std::error::Error>> {
-    restore_success(128, 133)?;
-    restore_refusal(128, 200)?;
-    restore_success(1024, 200)?;
-    restore_success(1024, 1088)?;
-    restore_refusal(1024, 1089)?;
-    Ok(())
+fn the_slots_used_save_and_restore() {
+    restore_success(128, 133);
+    restore_refusal(128, 200);
+    restore_success(1024, 200);
+    restore_success(1024, 1088);
+    restore_refusal(1024, 1089);
 }
 
-fn restore_success(size: u16, raw: u16) -> Result<(), Box<dyn std::error::Error>> {
+fn restore_success(size: u16, raw: u16) {
     let rules = Rules {
-        slots: TableSize::new(size).ok_or("invalid table size")?,
+        slots: TableSize::new(size).unwrap(),
     };
     let direct = Cursor::restore(rules, raw);
     let saved = format!("used = {raw}\n[rules]\nslots = {size}");
     let decoded = toml::from_str::<Cursor>(&saved);
-    let cursor = direct.map_err(|_| "invalid cursor")?;
+    let cursor = direct.unwrap();
     assert_eq!(cursor.rules(), rules);
     assert_eq!(cursor.used().count(), raw);
     assert_eq!(SlotsUsed::restore(rules, raw), Ok(cursor.used()));
-    assert_eq!(decoded?, cursor);
-    let text = toml::to_string(&cursor)?;
-    assert_eq!(toml::from_str::<Cursor>(&text)?, cursor);
-    Ok(())
+    assert_eq!(decoded.unwrap(), cursor);
+    let text = toml::to_string(&cursor).unwrap();
+    assert_eq!(toml::from_str::<Cursor>(&text).unwrap(), cursor);
 }
 
-fn restore_refusal(size: u16, raw: u16) -> Result<(), Box<dyn std::error::Error>> {
+fn restore_refusal(size: u16, raw: u16) {
     let rules = Rules {
-        slots: TableSize::new(size).ok_or("invalid table size")?,
+        slots: TableSize::new(size).unwrap(),
     };
     let direct = Cursor::restore(rules, raw);
     let saved = format!("used = {raw}\n[rules]\nslots = {size}");
@@ -38,7 +36,6 @@ fn restore_refusal(size: u16, raw: u16) -> Result<(), Box<dyn std::error::Error>
     assert_eq!(direct, Err(InvalidCursor { raw }));
     assert_eq!(SlotsUsed::restore(rules, raw), Err(InvalidCursor { raw }));
     assert_eq!(decoded.ok(), None);
-    Ok(())
 }
 
 #[test]
