@@ -104,22 +104,21 @@ fn saved(cells: &Cells, terminal_rest: u16) -> String {
     .unwrap()
 }
 
+fn check_refusal(cells: &Cells) -> Option<WarningEnglishProgram> {
+    let result = WarningEnglishProgram::new(cells.clone(), TERMINAL_REST);
+    assert_eq!(
+        result,
+        Err(actors::refusal::ActorContentError::WarningEnglish)
+    );
+    assert_eq!(
+        toml::from_str::<WarningEnglishProgram>(&saved(cells, TERMINAL_REST.get())).ok(),
+        None
+    );
+    result.ok()
+}
+
 fn admitted(programs: &[Cells]) -> Vec<WarningEnglishProgram> {
-    programs
-        .iter()
-        .filter_map(|cells| {
-            let result = WarningEnglishProgram::new(cells.clone(), TERMINAL_REST);
-            assert_eq!(
-                result,
-                Err(actors::refusal::ActorContentError::WarningEnglish)
-            );
-            assert!(
-                toml::from_str::<WarningEnglishProgram>(&saved(cells, TERMINAL_REST.get()))
-                    .is_err()
-            );
-            result.ok()
-        })
-        .collect()
+    programs.iter().filter_map(check_refusal).collect()
 }
 
 fn round_trip(program: &WarningEnglishProgram) -> WarningEnglishProgram {
@@ -134,7 +133,7 @@ fn english_saved_plane_edges_and_rest_limits() {
         .into_iter()
         .flat_map(plane_shows)
     {
-        let cells = Program(vec![clip::show(show, Frames::ONE), Step::End]);
+        let cells = Program(Vec::from([clip::show(show, Frames::ONE), Step::End]));
         for rest in [0, 65_534] {
             let program =
                 WarningEnglishProgram::new(cells.clone(), WarningTerminalRest::new(rest).unwrap())
@@ -143,7 +142,10 @@ fn english_saved_plane_edges_and_rest_limits() {
             assert_eq!(loaded.cells(), &cells);
             assert_eq!(loaded.terminal_rest().get(), rest);
         }
-        assert!(toml::from_str::<WarningEnglishProgram>(&saved(&cells, 65_535)).is_err());
+        assert_eq!(
+            toml::from_str::<WarningEnglishProgram>(&saved(&cells, 65_535)).ok(),
+            None
+        );
     }
 }
 
