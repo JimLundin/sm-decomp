@@ -19,7 +19,7 @@ from tests.receipts import saved_receipt, witness_detail
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
 FIRST: Final = "test::first"
-SECOND: Final = "test::second"
+SECOND: Final = "replay::played::tests::every_any_power_on_cut_resumes"
 STATUS_OUTCOMES: Final = FrozenOrderedDict[int, str]((
     (0, "passed"),
     (3, "incomplete"),
@@ -154,6 +154,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     )
     logs = capsys.readouterr()
     assert "fixture contents" not in contents + logs.out + logs.err
+    expected = int(case.status != 4 and not case.target)
+    assert logs.err.count(f"TIMING witness {SECOND} seconds=") == expected
+    assert f"TIMING witness {FIRST}" not in logs.err
 
 
 def witness_run(tmp_path: Path, *, case: Case) -> Path:

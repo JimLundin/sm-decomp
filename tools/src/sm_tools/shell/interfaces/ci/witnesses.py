@@ -1,5 +1,6 @@
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from functools import partial
 from os import environ, process_cpu_count
 from pathlib import Path
@@ -48,8 +49,10 @@ from sm_tools.shell.application.engine_runner import (
 )
 from sm_tools.shell.application.io import write_text
 from sm_tools.shell.application.repository_data import read
+from sm_tools.shell.interfaces.console import measured
 from sm_tools.shell.interfaces.run_context import execute
 
+POWER_ON_RESTORE: Final = "replay::played::tests::every_any_power_on_cut_resumes"
 MANIFEST: Final = "required-witnesses.toml"
 SEVERITY: Final = FrozenList[Outcome](("incomplete", "failed"))
 
@@ -150,12 +153,17 @@ class Witnesses:
         verify: Path,
     ) -> Completion:
         selection = inclusion(selected=bool(self.target))
-        finished = libtest(
-            binary,
-            verify,
-            *single_test(name, selection),
-            environment=self.environment,
-        )
+        with (
+            measured(f"witness {name}")
+            if name == POWER_ON_RESTORE
+            else nullcontext()
+        ):
+            finished = libtest(
+                binary,
+                verify,
+                *single_test(name, selection),
+                environment=self.environment,
+            )
         return witness_completion(
             name,
             finished.returncode,
