@@ -196,18 +196,18 @@ fn waiting_owners() -> crate::production::flight_admission::Continuation<Opening
 fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
     use data::assets::art::{Tile, TileSheet};
     use data::assets::explosion::SCENE_SHEET_TILES;
-    let effect = |index| {
+    let mut effects = render::colour_effects::EffectContent::new();
+    for reference in [ENGINE, LIGHT] {
         let show =
             types::program::clip::show(Vec::from([render::Colour::new(31).unwrap()]), Frames::ONE);
-        ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap()
-    };
+        let index = u8::try_from(reference.0).unwrap();
+        let effect = ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap();
+        let _ = effects.insert(reference, effect);
+    }
     let art = data::assets::flight::Art {
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
-        effects: render::colour_effects::EffectContent::from([
-            (ENGINE, effect(1)),
-            (LIGHT, effect(2)),
-        ]),
+        effects,
     };
     data::assets::flight::CeresFlight { scene, art }
 }
