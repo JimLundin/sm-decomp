@@ -59,7 +59,7 @@ decisions = 0
 decisions = 4
 
 ["crates/game/src/production/played/clock_picture.rs"]
-decisions = 2
+decisions = 0
 
 ["crates/game/src/production/played/departure.rs"]
 decisions = 13
@@ -143,7 +143,7 @@ decisions = 11
 decisions = 0
 
 ["crates/game/src/production/played/room_video.rs"]
-decisions = 8
+decisions = 7
 
 ["crates/game/src/production/played/samus.rs"]
 decisions = 4
@@ -176,7 +176,7 @@ decisions = 28
 decisions = 8
 
 ["crates/game/src/production/played/warning_drawing.rs"]
-decisions = 1
+decisions = 0
 
 ["crates/game/src/production/played/zebes.rs"]
 decisions = 16
