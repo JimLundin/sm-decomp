@@ -778,7 +778,10 @@ fn a_wider_room_keeps_the_flight_tail_hidden_across_restore() {
         assert_eq!(shown.prepared, shown.published);
         assert_eq!(shown.published.rules(), budget::Rules::REFERENCE);
         assert_eq!(
-            crate::exact::sprites::table::encode(&shown.published, &Default::default()),
+            crate::exact::sprites::table::encode(
+                &shown.published,
+                &crate::state::video::Oam::default()
+            ),
             expected
         );
     }
