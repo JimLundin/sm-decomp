@@ -306,7 +306,7 @@ fn draw(
         let index = usize::from(picture);
         let frame = content.art.exhaust.get(index).ok_or(Fault::Picture)?;
         draw.push(
-            crate::sprite_requests::lone(
+            crate::exact::sprites::requests::lone(
                 SpriteLayer::SamusShots,
                 screen_point(puff.screen),
                 frame.look,
@@ -325,9 +325,8 @@ pub fn prepare_sprite_visits(
         sprites: render::budget::Cursor::start(rules),
         ..NmiBatch::default()
     };
-    for visit in visits {
-        batch.append_requests(&data::assets::actors::BASE_COLOURS, visit)?;
-    }
+    let requests = visits.iter().flatten().cloned().collect::<Vec<_>>();
+    batch.append_requests(&data::assets::actors::BASE_COLOURS, &requests)?;
     batch.finalise_oam()?;
     Ok(batch.oam)
 }

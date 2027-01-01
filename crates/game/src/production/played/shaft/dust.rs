@@ -37,7 +37,7 @@ pub(crate) fn append(
             let attributes = art
                 .map(|sheet| sheet.attributes(look))
                 .ok_or(Fault::DustArt)?;
-            let request = crate::sprite_requests::lone(
+            let request = crate::exact::sprites::requests::lone(
                 SpriteLayer::Effects,
                 Pair {
                     x: i16::from(left),

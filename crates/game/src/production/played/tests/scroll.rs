@@ -286,7 +286,7 @@ fn smaller(game: Production, kind: ScreenKind, top: u16) {
 }
 
 fn touched_corner(game: &Production) -> Pair<i32> {
-    use crate::sprite_requests::on_screen;
+    use crate::exact::sprites::requests::on_screen;
     let front = game.video().unwrap().batch.registers.scroll[0];
     Pair {
         x: on_screen(112, front.x),

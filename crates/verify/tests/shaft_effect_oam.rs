@@ -1,7 +1,7 @@
 #![cfg(test)]
 
+use game::exact::sprites::requests::on_screen;
 use game::production::played::shaft::burst_picture;
-use game::sprite_requests::on_screen;
 use game::state::video::NmiBatch;
 use import::rom::Rom;
 use std::path::PathBuf;

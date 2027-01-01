@@ -600,8 +600,12 @@ fn late_exhaust_refusal_keeps_the_batch_intact() {
     };
     let before = batch.clone();
     let visit = [Pair { x: 7, y: 5 }, Pair { x: 9, y: 11 }].map(|at| {
-        crate::sprite_requests::lone(SpriteLayer::SamusShots, at, SpriteAttributes::default())
-            .unwrap()
+        crate::exact::sprites::requests::lone(
+            SpriteLayer::SamusShots,
+            at,
+            SpriteAttributes::default(),
+        )
+        .unwrap()
     });
 
     assert_eq!(
