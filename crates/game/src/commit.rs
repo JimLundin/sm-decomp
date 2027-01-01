@@ -65,12 +65,16 @@ impl Video {
         publication: rooms::doors::PassagePublication,
         display: crate::exact::encode::display::RoomDisplay,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
-        if display.should_encode() && publication.should_publish() {
-            self.batch.check_sprite_table()?;
-            self.batch.hide_sprite_tail();
-            self.upload_oam();
-        }
-        Ok(())
+        display.receive((), || {
+            if let Some(batch) =
+                crate::exact::encode::staged::published(&mut self.batch, publication)
+            {
+                batch.check_sprite_table()?;
+                batch.hide_sprite_tail();
+                self.memory.upload_oam(&batch.oam);
+            }
+            Ok(())
+        })
     }
 
     pub const fn upload_oam(&mut self) {

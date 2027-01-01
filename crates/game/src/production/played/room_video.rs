@@ -157,19 +157,13 @@ impl RoomVideo {
         publication: PassagePublication,
         sink: super::RoomDisplay,
     ) {
-        self.published_back = scroll
-            .publishable
-            .filter(|_| publication.should_publish())
-            .or(self.published_back);
         if let Some(prepared) = scroll.publishable {
-            sink.stage(|| self.encode_back_scroll(prepared));
-        }
-    }
-
-    fn encode_back_scroll(&mut self, prepared: types::Pair<types::Px>) {
-        display::prepare_back_scroll(&mut self.video, prepared);
-        if let Some(publishable) = self.published_back {
-            self.video.publish_back_scroll(publishable);
+            let back = crate::exact::encode::staged::Staged::retaining(
+                &prepared,
+                &mut self.published_back,
+                publication,
+            );
+            sink.stage(|| display::stage_back_scroll(&mut self.video, back));
         }
     }
 

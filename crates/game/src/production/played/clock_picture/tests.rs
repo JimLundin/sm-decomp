@@ -42,13 +42,13 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     };
     let mut direct = ClockPicture::default();
     direct.prepare(&figures, picture(59)).unwrap();
-    direct.publish();
+    direct.install(None, super::PassagePublication::Publishes);
     direct.prepare(&figures, picture(58)).unwrap();
     assert_ne!(direct.prepared, direct.published);
     let saved = canonical::try_to_bytes(&direct).unwrap();
     let mut restored: ClockPicture = canonical::from_bytes(&saved).unwrap();
-    direct.publish();
-    restored.publish();
+    direct.install(None, super::PassagePublication::Publishes);
+    restored.install(None, super::PassagePublication::Publishes);
     assert_eq!(restored, direct);
     assert_eq!(restored.prepared, restored.published);
     restored
@@ -56,7 +56,7 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
         .unwrap();
     assert_eq!(restored.prepared, Vec::<super::ClockPiece>::new());
     assert_ne!(restored.published, Vec::<super::ClockPiece>::new());
-    restored.publish();
+    restored.install(None, super::PassagePublication::Publishes);
     assert_eq!(restored.published, Vec::<super::ClockPiece>::new());
 }
 
@@ -143,7 +143,7 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     assert_eq!(clock, before);
     clock.prepare(&art, CountdownPicture::Kept).unwrap();
     assert_eq!(clock, before);
-    clock.publish();
+    clock.install(None, super::PassagePublication::Publishes);
     assert_eq!(clock.published, before.prepared);
 
     let framed = Figures {

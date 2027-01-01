@@ -3,6 +3,7 @@ use hud::CountdownPicture;
 use render::OwnerSets;
 use render::budget::{Rules, SlotsUsed};
 use render::sprite::SpriteFrameInputs;
+#[cfg(test)]
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
@@ -18,11 +19,7 @@ pub struct ClockPiece {
     pub look: render::sprite::SpriteLook,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
-pub struct ClockPicture {
-    pub prepared: Vec<ClockPiece>,
-    pub published: Vec<ClockPiece>,
-}
+pub type ClockPicture = crate::exact::encode::staged::Staged<Vec<ClockPiece>>;
 
 impl ClockPicture {
     pub(super) fn draw(
@@ -46,19 +43,6 @@ impl ClockPicture {
         planned_clock(contribution).map_err(Fault::Sprites)
     }
 
-    pub(super) fn install(
-        &mut self,
-        drawn: Option<Vec<ClockPiece>>,
-        publication: PassagePublication,
-    ) {
-        if let Some(prepared) = drawn {
-            self.prepared = prepared;
-        }
-        if publication.should_publish() {
-            self.publish();
-        }
-    }
-
     #[cfg(test)]
     fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Result<(), Fault> {
         let drawn = Self::draw(
@@ -69,10 +53,6 @@ impl ClockPicture {
         )?;
         self.install(drawn, PassagePublication::Held);
         Ok(())
-    }
-
-    fn publish(&mut self) {
-        self.published.clone_from(&self.prepared);
     }
 }
 

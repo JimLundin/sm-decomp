@@ -28,7 +28,7 @@ pub(crate) const fn publish_arrival(video: &mut Video, light: Option<ScreenLight
     }
 }
 
-pub(crate) const fn write_for_display(
+pub(crate) fn write_for_display(
     video: &mut Video,
     light: ScreenLight,
     publication: PassagePublication,
@@ -36,8 +36,8 @@ pub(crate) const fn write_for_display(
 ) {
     if display.should_encode() {
         write(&mut video.batch.registers, light);
-        if publication.should_publish() {
-            publish(video, light);
+        if let Some(visible) = super::staged::published(light, publication) {
+            publish(video, visible);
         }
     }
 }
@@ -53,21 +53,17 @@ pub fn read(registers: &Registers) -> Option<ScreenLight> {
     })
 }
 
-pub(crate) const fn carry_room_publication(
+pub(crate) fn carry_room_publication(
     room: &mut crate::production::played::room_video::RoomVideo,
     light: ScreenLight,
     publication: rooms::doors::PassagePublication,
 ) {
-    if publication.should_publish() {
-        room.record_published_light(light);
+    if let Some(visible) = super::staged::published(light, publication) {
+        room.record_published_light(visible);
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct StagedLight {
-    pub(crate) batched: ScreenLight,
-    pub(crate) published: ScreenLight,
-}
+pub(crate) type StagedLight = super::staged::Staged<ScreenLight>;
 
 pub(crate) const fn encode_live_blackout(
     video: &mut Video,
@@ -75,7 +71,7 @@ pub(crate) const fn encode_live_blackout(
     display: RoomDisplay,
 ) {
     if display.should_encode() {
-        write(&mut video.batch.registers, light.batched);
+        write(&mut video.batch.registers, light.prepared);
         publish(video, light.published);
     }
 }
