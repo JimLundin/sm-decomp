@@ -26,6 +26,7 @@ from sm_tools.shell.application.repository.progress import (
     read_movie,
     read_progress,
 )
+from sm_tools.shell.interfaces.ci.measurements import dependency_summary
 from sm_tools.shell.interfaces.ci.played_evidence import read_credit
 from sm_tools.shell.interfaces.run_context import receipt_path
 
@@ -160,7 +161,10 @@ def code_graph(root: Path, *, librarian: str = LIBRARIAN) -> str:
         str(root / PROFILE),
         cwd=root,
     )
-    return command_text(mapped, librarian, root=root)
+    graph = command_text(mapped, librarian, root=root)
+    if environ.get("GITHUB_ACTIONS") == "true":
+        dependency_summary(mapped.stderr.decode(errors="replace").splitlines())
+    return graph
 
 
 @final

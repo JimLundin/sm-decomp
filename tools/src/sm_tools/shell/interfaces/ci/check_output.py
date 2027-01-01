@@ -1,4 +1,5 @@
 import sys
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
@@ -10,6 +11,7 @@ from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.shell.application.process import folded_lines
+from sm_tools.shell.interfaces.ci import measurements
 
 
 class Finding(TypedDict, extra_items=JsonValue):
@@ -124,6 +126,7 @@ def rust_audit(
 @record
 class Report:
     seen: FrozenOrderedSet[str] = FrozenOrderedSet()
+    dependencies: FrozenList[str] = FrozenList()
     totals: FrozenOrderedDict[Check, int] = FrozenOrderedDict()
 
     def emit(self, *messages: str) -> Report:
@@ -136,7 +139,7 @@ class Report:
             return self
         _ = sys.stdout.writelines(f"{message}\n" for message in fresh)
         _ = sys.stdout.flush()
-        return Report(seen=self.seen | fresh, totals=self.totals)
+        return replace(self, seen=self.seen | fresh)
 
     def measured(self, found: Record) -> Report:
         if found.get("record") != "check":
@@ -147,8 +150,8 @@ class Report:
             outcome=found.get("status", ""),
         )
         count = self.totals.get(key, 0)
-        reported = Report(
-            seen=self.seen,
+        reported = replace(
+            self,
             totals=self.totals | FrozenOrderedDict(((key, count + 1),)),
         )
         if (
@@ -172,18 +175,37 @@ def stream_checks(
     cwd: Path | None = None,
     env: OrderedMapping[str, str] | None = None,
     on_line: Callable[[str], None] | None = None,
+    measure: bool = False,
 ) -> int:
     def consume(report: Report, line: str) -> Report:
         if on_line is not None:
             on_line(line)
+        if measure and measurements.dependency(line):
+            return replace(
+                report, dependencies=FrozenList((*report.dependencies, line))
+            )
         found = record_of(line)
         if found is None:
             return report.emit(line.rstrip())
         return report.measured(found).emit(*diagnostics(found))
 
+    home = env.get("HOME") if measure and env else None
+    sample = measurements.begin(Path(home)) if home else None
     report, status = folded_lines(
         command, cwd=cwd, env=env, initial=Report(), consume=consume
     )
+    if measure and status == 0:
+        measurements.dependency_summary(report.dependencies)
+        match sample:
+            case Ok(value):
+                passed = FrozenOrderedDict(
+                    (f"{key.language} {key.name}", count)
+                    for key, count in report.totals.items()
+                    if key.outcome == "passed"
+                )
+                _ = measurements.summarize(value, passed)
+            case _:
+                pass
     for key in sorted(report.totals, key=counts):
         _ = sys.stdout.write(
             f"{key.language} {key.name}: {report.totals.get(key, 0)} {key.outcome}\n"

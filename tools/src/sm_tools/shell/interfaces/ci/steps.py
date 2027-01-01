@@ -267,7 +267,10 @@ def run_checks(
                 return installed_ui
     with measured("ci checks-run"):
         status = stream_checks(
-            checks_command(standards, "run"), cwd=cwd, env=environment
+            checks_command(standards, "run"),
+            cwd=cwd,
+            env=environment,
+            measure=environment.get("GITHUB_ACTIONS") == "true",
         )
     if status != 0:
         return status
