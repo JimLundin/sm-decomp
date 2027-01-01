@@ -36,8 +36,9 @@ fn missing_input_retains_the_io_error() {
 #[test]
 fn a_directory_cannot_supply_content() {
     let directory = tempfile::tempdir().unwrap();
-    assert!(matches!(
-        read_look(directory.path()),
-        Err(Fault::NotRegular | Fault::Read(_))
-    ));
+    let expected = match std::fs::File::open(directory.path()) {
+        Ok(_) => Fault::NotRegular,
+        Err(error) => Fault::Read(error.kind()),
+    };
+    assert_eq!(read_look(directory.path()), Err(expected));
 }
