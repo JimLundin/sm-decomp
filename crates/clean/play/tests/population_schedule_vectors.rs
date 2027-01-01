@@ -858,7 +858,6 @@ struct WeaponBefore {
     world: [VecDeque<ContactResponse>; 1],
 }
 
-#[path = "room_order/weapon_setup.rs"]
 mod weapon_setup;
 use weapon_setup::{ShotSetup, UpdateSetup, axes};
 
@@ -1152,6 +1151,14 @@ impl WeaponBefore {
         }
     }
 
+    fn update_unprepared(
+        &self,
+        input: UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<(), projectiles::ContactRefusal<UnexpectedContact>> {
+        let _ = self.update(input, shots)?;
+        Ok(())
+    }
     fn update(
         &self,
         input: UpdateInput,
@@ -1206,7 +1213,7 @@ impl WeaponSchedule {
             || setup.input.input(),
             |input, shots| {
                 visits.send(ScheduleVisit::Weapons).unwrap();
-                setup.update(input, shots).map(drop)
+                setup.update_unprepared(input, shots)
             },
         );
         let result = cut.run_with_weapons::<_, _, _, _, _, _, _, Refusal, _, _>(

@@ -349,7 +349,7 @@ impl Mark<'_> {
             w,
             self.offer,
             || setup.input.input(),
-            |input, shots| setup.update(input, shots).map(drop),
+            |input, shots| setup.update_unprepared(input, shots),
         );
         let held = RunningCut {
             population: scheduled(Admission::Held, unexpected_population),
@@ -430,6 +430,15 @@ impl Case {
     }
 }
 impl<'a> Attempt<'a> {
+    fn receiver(&self, setup: &'a WeaponBefore, advance: &'a Sender<u16>) -> PreparedWeapon<'a> {
+        PreparedWeapon {
+            setup,
+            advance,
+            trace: self.trace,
+            trial: self.trial,
+            case: self.case,
+        }
+    }
     fn execute(
         self,
         setup: &'a WeaponBefore,
@@ -439,6 +448,7 @@ impl<'a> Attempt<'a> {
         let case = self.case;
         let trace = self.trace;
         let t = self.trial;
+        let receiver = self.receiver(setup, advance);
         let cut = RunningCut {
             population: scheduled(
                 case.population,
@@ -447,10 +457,7 @@ impl<'a> Attempt<'a> {
                     visit: receive,
                 },
             ),
-            player: scheduled_player(case.player, |_, _| {
-                trace.send(Visit::Movement).unwrap();
-                t.movement()
-            }),
+            player: scheduled_player(case.player, |_, _| t.visit_movement(trace)),
             start: start(),
             contact_geometry: case.contact_geometry,
         };
@@ -458,12 +465,7 @@ impl<'a> Attempt<'a> {
             self.entering,
             case.offer(),
             || setup.input.input(),
-            move |input, shots| {
-                trace.send(Visit::Weapons).unwrap();
-                advance.send(case.later_view_x).unwrap();
-                t.weapon()?;
-                Ok::<_, WeaponReceiver>(setup.update(input, shots).unwrap())
-            },
+            move |input, shots| receiver.update(input, shots),
         );
         cut.run_prepared(
             visit,
@@ -523,6 +525,10 @@ impl<'a> Attempt<'a> {
     }
 }
 impl Trial {
+    fn visit_movement(&self, trace: &Sender<Visit>) -> Result<Movement, MovementReceiver> {
+        trace.send(Visit::Movement).unwrap();
+        self.movement()
+    }
     fn carried_mark(&self) -> Option<Mark<'_>> {
         let marks = self.receiver_marks.as_ref()?;
         let next = self.next_offer.as_ref().unwrap();
@@ -807,4 +813,23 @@ fn unexpected_population(
     _: &mut PopulationSample,
 ) -> Result<PopulationReceipt<CarriedPopulation, NoDeferredDraws>, PopulationReceiver> {
     Err(PopulationReceiver)
+}
+struct PreparedWeapon<'a> {
+    setup: &'a WeaponBefore,
+    trace: &'a Sender<Visit>,
+    advance: &'a Sender<u16>,
+    case: &'a Case,
+    trial: &'a Trial,
+}
+impl PreparedWeapon<'_> {
+    fn update(
+        &self,
+        input: UpdateInput,
+        shots: &mut projectiles::State,
+    ) -> Result<Vec<projectiles::Event>, WeaponReceiver> {
+        self.trace.send(Visit::Weapons).unwrap();
+        self.advance.send(self.case.later_view_x).unwrap();
+        self.trial.weapon()?;
+        Ok(self.setup.update(input, shots).unwrap())
+    }
 }

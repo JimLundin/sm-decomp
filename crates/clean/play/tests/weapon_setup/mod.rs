@@ -9,7 +9,7 @@ use serde::Deserialize;
 use types::{Pair, weapons::FiringDirection};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ShotSetup {
+pub(crate) struct ShotSetup {
     cooldown: ShotCooldown,
     count: ShotCount,
     slots: [SlotSetup; 5],
@@ -50,7 +50,7 @@ struct FlyingSetup {
     appearance: TrailAppearanceId,
 }
 
-pub(super) fn axes<T>([x, y]: [T; 2]) -> Pair<T> {
+pub(crate) fn axes<T>([x, y]: [T; 2]) -> Pair<T> {
     Pair { x, y }
 }
 
@@ -92,7 +92,7 @@ impl SlotSetup {
 }
 
 impl ShotSetup {
-    pub(super) fn state(&self) -> projectiles::State {
+    pub(crate) fn state(&self) -> projectiles::State {
         let mut state = projectiles::State::newly_created();
         state.restore_cooldown(self.cooldown);
         let [zero, one, two, three, four] = &self.slots;
@@ -107,7 +107,7 @@ impl ShotSetup {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct UpdateSetup {
+pub(crate) struct UpdateSetup {
     camera: [u16; 2],
     room_screens: [u16; 2],
     cannon: CannonSetup,
@@ -154,7 +154,7 @@ struct CannonSetup {
 }
 
 impl UpdateSetup {
-    pub(super) fn input(&self) -> WeaponInput {
+    pub(crate) fn input(&self) -> WeaponInput {
         let cannon = &self.cannon;
         let [still_x, still_y] = cannon.offset;
         let [moving_x, moving_y] = cannon.moving_offset;

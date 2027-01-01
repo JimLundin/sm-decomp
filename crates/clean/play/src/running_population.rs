@@ -178,6 +178,10 @@ pub struct WeaponInput {
     pub room: projectiles::RoomScreens,
 }
 
+struct WeaponStage<E> {
+    weapons: RunningWeapons,
+    events: E,
+}
 pub struct WeaponVisit<'a, S, F> {
     entering: &'a RunningWeapons,
     offer: Option<WeaponOffer>,
@@ -207,15 +211,19 @@ impl<
         }
     }
 
-    fn stage(self) -> Result<(RunningWeapons, E), W> {
+    fn stage(self) -> Result<WeaponStage<E>, W> {
         let mut candidate = self.entering.clone();
-        let events = if let Some(offer) = self.offer {
-            let input = candidate.update_input(offer, (self.supply)());
-            candidate.update(input, self.receive)?
-        } else {
-            E::default()
+        let events = match self.offer {
+            Some(offer) => {
+                let input = candidate.update_input(offer, (self.supply)());
+                candidate.update(input, self.receive)?
+            }
+            None => E::default(),
         };
-        Ok((candidate, events))
+        Ok(WeaponStage {
+            weapons: candidate,
+            events,
+        })
     }
 }
 
@@ -234,7 +242,6 @@ impl<W, A, P> From<RunningRefusal<A, P>> for RunningWeaponRefusal<W, A, P> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct RunningWeaponCandidates<I, C, D, R> {
     pub weapons: RunningWeapons,
-    /// Prepared weapon events in visit order. `RoomSound` has already received their offers.
     pub events: Vec<projectiles::Event>,
     pub running: RunningCandidates<I, C, D, R>,
 }
@@ -301,7 +308,10 @@ impl<A, P> RunningCut<A, P> {
         A: FnOnce(PopulationOffer, &RunningWeapons, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
     {
-        let (weapons, ()) = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        let WeaponStage {
+            weapons,
+            events: (),
+        } = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
         let running = self
             .schedule(population, sound, |receive, offer, owner_inputs| {
                 receive(offer, &weapons, owner_inputs)
@@ -445,7 +455,10 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
             .population
             .select(offer, &mut local)
             .map_err(RunningWeaponRefusal::population)?;
-        let (mut weapons, events) = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        let WeaponStage {
+            mut weapons,
+            events,
+        } = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
         sound.weapons(&events).map_err(RunningRefusal::Sound)?;
         let receipt = prepared
             .map(|owner| owner.deliver(&mut weapons, &mut local.inputs))
