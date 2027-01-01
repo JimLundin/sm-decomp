@@ -122,9 +122,9 @@ impl Production {
         };
         let admitted = Self::restore_admitted(saved, &context, self.selection())?;
         Ok(Self {
+            journey,
             admitted,
             context,
-            journey,
         })
     }
 

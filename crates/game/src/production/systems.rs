@@ -959,32 +959,31 @@ impl Admitted {
         world: Box<State<OpeningMusicState>>,
         selection: Selection,
     ) -> Result<Self, AdmissionFault> {
-        if selection == types::set_of([System::Progress])
-            && FrameWork::selected(selection)
+        if selection != types::set_of([System::Progress])
+            || !FrameWork::selected(selection)
                 .turns()
                 .eq([System::Progress])
         {
-            let State {
-                progress,
-                movement: None,
-                figure: None,
-                mode: None,
-                appearance: None,
-                camera: None,
-                projectiles: None,
-                audio: None,
-                video: None,
-                cartridge: None,
-                frame_clock: None,
-            } = *world
-            else {
-                return Err(AdmissionFault::WrongScope);
-            };
-            let state = progress.ok_or(AdmissionFault::MissingSystemState(System::Progress))?;
-            Ok(Self::Progress(Box::new(state)))
-        } else {
-            Ok(Self::Composed { world, selection })
+            return Ok(Self::Composed { world, selection });
         }
+        let State {
+            progress,
+            movement: None,
+            figure: None,
+            mode: None,
+            appearance: None,
+            camera: None,
+            projectiles: None,
+            audio: None,
+            video: None,
+            cartridge: None,
+            frame_clock: None,
+        } = *world
+        else {
+            return Err(AdmissionFault::WrongScope);
+        };
+        let state = progress.ok_or(AdmissionFault::MissingSystemState(System::Progress))?;
+        Ok(Self::Progress(Box::new(state)))
     }
 
     pub(super) fn selection(&self) -> Selection {
