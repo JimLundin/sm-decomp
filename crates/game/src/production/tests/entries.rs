@@ -87,30 +87,51 @@ fn progress_checkpoint_contains_only_the_selected_payload() {
     }
 }
 
+fn repeated_location(progress: &session::progress::Progress) -> canonical::CheckpointBytes {
+    use enum_map::EnumMap;
+    use session::progress::{DoorId, Inventory, LocationId, MapStatus, Remembered, ZebetiteCount};
+    use types::{Area, BossKind, Event, Set, StationId};
+
+    #[derive(serde::Serialize)]
+    struct ProgressWithRepeatedLocation<'a> {
+        inventory: &'a Inventory,
+        events: &'a Set<Event>,
+        zebetites: ZebetiteCount,
+        defeated: &'a EnumMap<Area, Set<BossKind>>,
+        emptied: Vec<LocationId>,
+        opened: &'a Remembered<DoorId>,
+        maps: &'a EnumMap<Area, MapStatus>,
+        stations: &'a EnumMap<Area, std::collections::BTreeSet<StationId>>,
+        items_placed: core::num::Wrapping<u16>,
+    }
+
+    canonical::try_to_bytes(&ProgressWithRepeatedLocation {
+        inventory: &progress.inventory,
+        events: &progress.events,
+        zebetites: progress.zebetites,
+        defeated: &progress.defeated,
+        emptied: Vec::from([LocationId(7), LocationId(7)]),
+        opened: &progress.opened,
+        maps: &progress.maps,
+        stations: &progress.stations,
+        items_placed: progress.items_placed,
+    })
+    .unwrap()
+}
+
 #[test]
 fn a_repeated_location_refuses_restore_without_changing_live_progress() {
-    use session::progress::{LocationId, Progress, Report};
+    use session::progress::{Progress, Report};
 
     let mut run = progress_production();
     let reports = [Report::ZebetiteDestroyed];
     let _ = run.advance(reports.as_slice().into()).unwrap();
     let before = run.save().unwrap();
     let progress = run.progress().unwrap();
-    // A sequence with two equal entries occupies the wire position of the emptied set.
-    let repeated = Vec::from([LocationId(7), LocationId(7)]);
-    let mut candidate = before.clone();
-    candidate.state = canonical::try_to_bytes(&(
-        &progress.inventory,
-        &progress.events,
-        progress.zebetites,
-        &progress.defeated,
-        repeated,
-        &progress.opened,
-        &progress.maps,
-        &progress.stations,
-        progress.items_placed,
-    ))
-    .unwrap();
+    let candidate = super::super::SavedProduction {
+        state: repeated_location(progress),
+        ..before.clone()
+    };
     assert_eq!(
         run.restore_from(&candidate),
         Err(super::AdmissionFault::Checkpoint(

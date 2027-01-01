@@ -8,17 +8,31 @@ fn noncanonical<T>() -> DecodeError {
     }
 }
 
+#[derive(Serialize)]
+struct Entry {
+    key: u8,
+    value: u8,
+}
+
 #[test]
 fn a_map_refuses_unordered_keys() {
     type Map = BTreeMap<u8, u8>;
-    let wire = try_to_bytes(&Vec::from([(2_u8, 8_u8), (1, 7)])).unwrap();
+    let wire = try_to_bytes(&Vec::from([
+        Entry { key: 2, value: 8 },
+        Entry { key: 1, value: 7 },
+    ]))
+    .unwrap();
     assert_eq!(from_bytes::<Map>(&wire), Err(noncanonical::<Map>()));
 }
 
 #[test]
 fn a_map_refuses_a_repeated_key_with_a_new_value() {
     type Map = BTreeMap<u8, u8>;
-    let wire = try_to_bytes(&Vec::from([(1_u8, 8_u8), (1, 7)])).unwrap();
+    let wire = try_to_bytes(&Vec::from([
+        Entry { key: 1, value: 8 },
+        Entry { key: 1, value: 7 },
+    ]))
+    .unwrap();
     assert_eq!(
         from_raw_bytes::<Map>(wire.as_slice()),
         Err(noncanonical::<Map>())

@@ -132,11 +132,24 @@ fn check_imported_blocks(tilesets: &Tilesets) {
     );
 }
 
-#[test]
-fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
+fn single_block_tileset(look: BlockLook, tile: Tile) -> Tileset {
+    Tileset {
+        sheet: TileSheet(Vec::from([tile])),
+        looks: Vec::from([look]),
+        palettes: PaletteSet::from(Vec::from([[0; ROW_COLOURS]])),
+        block_source: BlockSource::Own,
+    }
+}
+
+fn marked_tile() -> Tile {
     let blank = [0; 8];
     let marked = [0, 0, 0, 0, 0, 15, 0, 0];
-    let tile = Tile([blank, blank, marked, blank, blank, blank, blank, blank]);
+    Tile([blank, blank, marked, blank, blank, blank, blank, blank])
+}
+
+#[test]
+fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
+    let tile = marked_tile();
     let cell = Cell {
         tile: TileRef(0x3ff),
         palette: PaletteRow(7),
@@ -153,12 +166,7 @@ fn tilesets_come_back_from_the_content_codec_as_they_went_in() {
         sets: types::keyed::Table::new(Vec::from([
             types::keyed::Row {
                 key: BRINSTAR,
-                value: Tileset {
-                    sheet: TileSheet::default(),
-                    looks: Vec::new(),
-                    palettes: PaletteSet::default(),
-                    block_source: BlockSource::Own,
-                },
+                value: single_block_tileset(look, Tile::default()),
             },
             types::keyed::Row {
                 key: CERES,

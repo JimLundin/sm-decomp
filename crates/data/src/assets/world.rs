@@ -213,8 +213,6 @@ impl Room {
     #[must_use]
     pub fn level(&self, version: usize) -> Option<Vec<Block>> {
         let source = &self.version(version)?.level;
-        // world-blocks, DoorCells. Only listed doors move to footprints. An unlisted
-        // mark stays solid to motion and refuses door contact, even inside a span.
         if source.iter().any(
             |block| matches!(block.kind, BlockKind::Door(mark) if usize::from(mark.door.0) < self.doors.len()),
         ) {

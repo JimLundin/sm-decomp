@@ -135,8 +135,8 @@ fn cartridge_tilesets_require_every_original_key_and_no_others() {
 fn tilesets_sort_source_rows_but_refuse_unordered_encoded_rows() {
     use types::keyed::{Row, Table};
     let sets = tilesets().sets;
-    let mut supplied: Vec<Row<_, _>> = sets.iter().cloned().collect();
-    supplied.reverse();
+    let ordered_rows: Vec<Row<_, _>> = sets.iter().cloned().collect();
+    let supplied: Vec<_> = ordered_rows.into_iter().rev().collect();
     let wire = canonical::try_to_bytes(&supplied).unwrap();
     assert_eq!(Table::new(supplied).unwrap(), sets);
     assert_eq!(

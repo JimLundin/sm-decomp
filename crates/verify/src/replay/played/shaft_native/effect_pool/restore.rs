@@ -72,18 +72,22 @@ fn check_foreign_art(run: &Run, snapshot: &game::production::RoomSnapshot) {
     use data::assets::room_effects::{Picture, ShaftBurst};
     use game::production::{AdmissionFault, RoomAdmission, played::shaft::BurstArt};
 
-    let blank = |_| Picture {
-        hold: core::num::NonZeroU16::MIN,
-        sprites: data::spritemap::Spritemap::default(),
+    fn blank(_: usize) -> Picture {
+        Picture {
+            hold: core::num::NonZeroU16::MIN,
+            sprites: data::spritemap::Spritemap::default(),
+        }
+    }
+    let content = game::production::played::Content {
+        shaft_burst_art: Some(
+            BurstArt::new(ShaftBurst {
+                smoke: core::array::from_fn(blank),
+                small_explosion: core::array::from_fn(blank),
+            })
+            .unwrap(),
+        ),
+        ..run.played.content().clone()
     };
-    let mut content = run.played.content().clone();
-    content.shaft_burst_art = Some(
-        BurstArt::new(ShaftBurst {
-            smoke: core::array::from_fn(blank),
-            small_explosion: core::array::from_fn(blank),
-        })
-        .unwrap(),
-    );
     let foreign = RoomAdmission::new(content, run.played.rules().clone()).unwrap();
     let saved = run.played.save(snapshot).unwrap();
     assert_eq!(
