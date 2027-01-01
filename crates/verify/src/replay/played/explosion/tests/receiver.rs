@@ -30,14 +30,17 @@ fn escape_restores_a_pending_write_then_consumes_recorded_music() -> Result<(), 
             cut,
         };
         let input = departure_input(&control, observed, &extra)?;
-        let (next, consumed) = check_turn(&mut control, receiver, &input, cut);
-        receiver = next;
-        if consumed {
+        let waiting = stage(&receiver) == Some(ExplosionStage::WaitingForMusic);
+        receiver = check_turn(&mut control, receiver, &input, cut)?;
+        if waiting && stage(&receiver) == Some(ExplosionStage::Revealing) {
             return Ok(());
         }
         previous = current;
     }
-    panic!("station never consumed a ready music answer")
+    Err(crate::replay::data_failure(
+        None,
+        "station never consumed a ready music answer",
+    ))
 }
 
 fn advance(production: &mut Production, input: &Input) -> Bus {
@@ -55,74 +58,80 @@ fn restart(sender: Production) -> Production {
 
 fn check_turn(
     control: &mut Production,
-    mut receiver: Production,
+    sender: Production,
     input: &Input,
     cut: u64,
-) -> (Production, bool) {
+) -> Result<Production, Outcome> {
     let expected = advance(control, input);
-    let waiting = stage(&receiver) == Some(ExplosionStage::WaitingForMusic);
-    if waiting {
-        receiver = restart(receiver);
-    }
-    let mut alternate = if waiting {
-        Some(receiver.clone())
+    let waiting = stage(&sender) == Some(ExplosionStage::WaitingForMusic);
+    let mut run = if waiting { restart(sender) } else { sender };
+    let alternate = if waiting || cut == 13_313 {
+        Some(run.clone())
     } else {
         None
     };
-    let pending = if cut == 13_313 {
-        Some(restart(receiver.clone()))
-    } else {
-        None
-    };
-    let actual = advance(&mut receiver, input);
+    let actual = advance(&mut run, input);
+    let receiver = if cut == 13_312 { restart(run) } else { run };
     if cut == 13_312 {
-        receiver = restart(receiver);
-        assert!(
-            matches!(storage(&receiver).pending, PendingAction::Write { .. }),
-            "13312 pending save"
-        );
+        let _ = pending_write(storage(&receiver))?;
     }
-    if let Some(mut duplicate) = pending {
-        let before = storage(&duplicate).clone();
-        let duplicate_before = duplicate.clone();
-        let repeated = advance(&mut duplicate, input);
-        let dropped = skip_completion(duplicate_before, input);
-        completion_controls(&actual, &repeated, &dropped);
-        completion(&actual);
-        assert!(receiver.battery().is_none(), "13313 native storage");
-        completed_storage(before, storage(&receiver));
+    if let Some(other) = alternate {
+        if cut == 13_313 {
+            check_completion(other, &receiver, input, &actual)?;
+        } else {
+            check_reply(other, &receiver, input, cut);
+        }
     }
     assert!(expected == actual, "escape output at {cut}");
-    assert!(*control == receiver, "escape continuation at {cut}");
-    if let (Some(other), Input::Scene(Cut::Finished { music, frames })) = (&mut alternate, input) {
-        let mut changed = music.clone();
-        let ready = music.waiting == MusicWaiting::Ready;
-        changed.waiting = if ready {
-            MusicWaiting::Pending
-        } else {
-            MusicWaiting::Ready
-        };
-        let opposite = changed.waiting;
-        let _ = advance(
-            other,
-            &Input::Scene(Cut::Finished {
-                music: changed,
-                frames: *frames,
-            }),
-        );
-        assert_eq!(
-            stage(&receiver),
-            Some(after_reply(music.waiting)),
-            "recorded music at {cut}"
-        );
-        assert_eq!(
-            stage(other),
-            Some(after_reply(opposite)),
-            "changed music at {cut}"
-        );
-        return (receiver, ready);
-    }
-    (receiver, false)
+    assert!(receiver.eq(control), "escape continuation at {cut}");
+    Ok(receiver)
+}
+
+fn check_completion(
+    other: Production,
+    receiver: &Production,
+    input: &Input,
+    actual: &Bus,
+) -> Result<(), Outcome> {
+    let mut duplicate = restart(other);
+    let before = storage(&duplicate).clone();
+    let dropped = skip_completion(duplicate.clone(), input)?;
+    let repeated = advance(&mut duplicate, input);
+    completion_controls(actual, &repeated, &dropped);
+    completion(actual);
+    assert_eq!(receiver.battery(), None, "13313 native storage");
+    completed_storage(before, storage(receiver))
+}
+
+fn check_reply(mut other: Production, receiver: &Production, input: &Input, cut: u64) {
+    let Input::Scene(Cut::Finished { music, frames }) = input else {
+        return;
+    };
+    let opposite = match music.waiting {
+        MusicWaiting::Ready => MusicWaiting::Pending,
+        MusicWaiting::Pending => MusicWaiting::Ready,
+    };
+    let changed = sound::MusicReply {
+        waiting: opposite,
+        ..music.clone()
+    };
+    let _ = advance(
+        &mut other,
+        &Input::Scene(Cut::Finished {
+            music: changed,
+            frames: *frames,
+        }),
+    );
+    assert_eq!(
+        stage(receiver),
+        Some(after_reply(music.waiting)),
+        "recorded music at {cut}"
+    );
+    assert_eq!(
+        stage(&other),
+        Some(after_reply(opposite)),
+        "changed music at {cut}"
+    );
 }
 
 fn stage(run: &Production) -> Option<ExplosionStage> {
@@ -144,10 +153,10 @@ fn storage(run: &Production) -> &SaveFilesState {
 }
 
 fn requests(output: &Bus) -> &[Request] {
-    let Some(Output::Blackout(report)) = output.escape() else {
-        panic!("13313 blackout output")
-    };
-    &report.requests
+    match output.escape() {
+        Some(Output::Blackout(report)) => &report.requests,
+        _ => &[],
+    }
 }
 
 fn completion_count(turns: &[&Bus]) -> usize {
@@ -158,21 +167,23 @@ fn completion_count(turns: &[&Bus]) -> usize {
         .count()
 }
 
-fn skip_completion(mut run: Production, input: &Input) -> Bus {
+fn skip_completion(mut run: Production, input: &Input) -> Result<Bus, Outcome> {
     use game::production::blackout::{PassagePublication, Work};
-    let mut skipped = input.clone();
-    let Input::Shaft { work, .. } = &mut skipped else {
-        panic!("13313 shaft input")
+    let Input::Shaft { work, station } = input else {
+        return Err(crate::replay::data_failure(Some(13_313), "shaft input"));
     };
     assert_eq!(work.work, Work::SaveCompleted);
-    work.work = Work::Interrupted;
-    work.publication = PassagePublication::Held;
+    let skipped = Input::Shaft {
+        work: game::production::blackout::Cut {
+            work: Work::Interrupted,
+            publication: PassagePublication::Held,
+            ..*work
+        },
+        station: station.clone(),
+    };
     let output = advance(&mut run, &skipped);
-    assert!(
-        matches!(storage(&run).pending, PendingAction::Write { .. }),
-        "dropped completion must still be pending"
-    );
-    output
+    let _ = pending_write(storage(&run))?;
+    Ok(output)
 }
 
 fn completion_controls(actual: &Bus, repeated: &Bus, dropped: &Bus) {
@@ -211,18 +222,41 @@ fn completion(output: &Bus) {
     );
 }
 
-fn completed_storage(mut expected: SaveFilesState, actual: &SaveFilesState) {
-    let PendingAction::Write { slot, check } = expected.pending else {
-        panic!("13312 suspended payload")
+fn pending_write(files: &SaveFilesState) -> Result<types::file_select::Slot, Outcome> {
+    let PendingAction::Write { slot, check } = files.pending else {
+        return Err(crate::replay::data_failure(Some(13_312), "suspended save"));
     };
-    assert_eq!(expected.active, Some(slot), "13312 save slot");
-    let record = &mut expected.cartridge.slots[slot];
-    assert_eq!(record.payload.check, check, "13312 payload check");
-    record.primary = RetainedCheck::Complete(check);
-    record.mirror = RetainedCheck::Complete(check);
-    expected.pending = PendingAction::Idle;
+    assert_eq!(files.active, Some(slot), "13312 save slot");
+    assert_eq!(
+        files.cartridge.slots[slot].payload.check, check,
+        "13312 payload check"
+    );
+    Ok(slot)
+}
+
+fn completed_storage(before: SaveFilesState, actual: &SaveFilesState) -> Result<(), Outcome> {
+    let slot = pending_write(&before)?;
+    let cartridge = before.cartridge;
+    let slots = cartridge.slots.map(|key, record| {
+        if key == slot {
+            let complete = RetainedCheck::Complete(record.payload.check);
+            save_files::SlotRecord {
+                primary: complete,
+                mirror: complete,
+                ..record
+            }
+        } else {
+            record
+        }
+    });
+    let expected = SaveFilesState {
+        cartridge: save_files::Cartridge { slots, ..cartridge },
+        pending: PendingAction::Idle,
+        ..before
+    };
     assert!(
-        actual == &expected,
+        actual.eq(&expected),
         "13313 pending write committed to both copies"
     );
+    Ok(())
 }
