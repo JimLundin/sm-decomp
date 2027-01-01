@@ -35,7 +35,11 @@ impl<'a, T: Clone> Staged<&'a T, Option<&'a T>> {
 }
 
 pub(crate) fn published<T>(prepared: T, timing: PassagePublication) -> Option<T> {
-    timing.should_publish().then_some(prepared)
+    if timing.should_publish() {
+        Some(prepared)
+    } else {
+        None
+    }
 }
 
 #[cfg(test)]

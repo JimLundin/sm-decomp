@@ -86,21 +86,17 @@ impl ShaftScroll {
     }
 }
 
-pub(crate) fn stage_back_scroll(
+pub(crate) const fn stage_back_scroll(
     video: &mut Video,
     back: super::staged::Staged<&Pair<Px>, Option<&Pair<Px>>>,
 ) {
-    prepare_back_scroll(video, *back.prepared);
-    if let Some(published) = back.published {
-        video.publish_back_scroll(*published);
-    }
-}
-
-pub(crate) const fn prepare_back_scroll(video: &mut Video, pixels: Pair<Px>) {
     video
         .batch
         .registers
-        .scroll_back(Scroll::from_pixels(pixels));
+        .scroll_back(Scroll::from_pixels(*back.prepared));
+    if let Some(published) = back.published {
+        video.publish_back_scroll(*published);
+    }
 }
 
 const MODE_BITS: u8 = 0x07;

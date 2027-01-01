@@ -19,10 +19,8 @@ pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(),
 const ENGLISH: std::ops::Range<usize> = 81..84;
 const HEADING: std::ops::Range<usize> = 97..100;
 
-type Rows = [[Colour; 3]; 2];
-
 #[derive(Debug, PartialEq, Eq)]
-pub struct TextColours(crate::exact::encode::staged::Staged<Rows>);
+pub struct TextColours(crate::exact::encode::staged::Staged<[[Colour; 3]; 2]>);
 
 impl Default for TextColours {
     fn default() -> Self {
