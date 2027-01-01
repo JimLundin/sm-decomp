@@ -217,7 +217,7 @@ fn gunship() -> crate::production::flight_admission::Gunship {
     use data::assets::explosion::{AFFINE_DRAWING_CELLS, STATION_PLANE_LAYOUT, StationMap};
     let drawing =
         |index| std::iter::repeat_n(AffineTileIndex(index), AFFINE_DRAWING_CELLS).collect();
-    let tile = Tile([[4; data::assets::art::TILE_SIDE]; data::assets::art::TILE_SIDE]);
+    let tile = Tile(std::array::repeat(std::array::repeat(4)));
     let tiles = std::iter::repeat_n(tile, STATION_PLANE_LAYOUT.count());
     crate::production::flight_admission::Gunship {
         front: StationMap {

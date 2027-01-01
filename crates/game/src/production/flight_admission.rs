@@ -192,7 +192,7 @@ pub struct Gunship {
 }
 
 impl Gunship {
-    fn fits(&self) -> bool {
+    fn has_valid_layout(&self) -> bool {
         self.front.drawing.len() == AFFINE_DRAWING_CELLS
             && self.rear.len() == AFFINE_DRAWING_CELLS
             && STATION_PLANE_LAYOUT.can_accept(&self.tiles)
@@ -332,13 +332,11 @@ impl CheckpointContent {
         report: &FlightReport,
     ) -> Result<(), AdvanceFault> {
         let mut initial = None;
-        let mut requests = Vec::new();
-        for &request in &report.picture_requests {
-            match request {
-                FlightPictureRequest::InstallFlightArt => initial = Some(self.install_art(video)?),
-                FlightPictureRequest::ColourEffect(effect) => requests.push(effect),
-            }
-        }
+        let requests = report
+            .picture_requests
+            .iter()
+            .filter_map(|&request| self.request(video, &mut initial, request).transpose())
+            .collect::<Result<_, _>>()?;
         let mut palette = initial
             .or_else(|| colours::read_palette(&video.memory.cgram))
             .ok_or(AdvanceFault::Checkpoint)?;
@@ -359,15 +357,26 @@ impl CheckpointContent {
         Ok(())
     }
 
-    fn install_art(&self, video: &mut Video) -> Result<render::Palette, AdvanceFault> {
-        tiles::station_pages(
-            video,
-            &self.gunship.front,
-            &self.gunship.tiles,
-            &self.art.sprite_tiles,
-        )
-        .map_err(AdvanceFault::Picture)?;
-        Ok(self.art.palette.clone())
+    fn request(
+        &self,
+        video: &mut Video,
+        initial: &mut Option<render::Palette>,
+        request: FlightPictureRequest,
+    ) -> Result<Option<effects::palette::Request>, AdvanceFault> {
+        match request {
+            FlightPictureRequest::InstallFlightArt => {
+                tiles::station_pages(
+                    video,
+                    &self.gunship.front,
+                    &self.gunship.tiles,
+                    &self.art.sprite_tiles,
+                )
+                .map_err(AdvanceFault::Picture)?;
+                *initial = Some(self.art.palette.clone());
+            }
+            FlightPictureRequest::ColourEffect(effect) => return Ok(Some(effect)),
+        }
+        Ok(None)
     }
 
     fn next_cartridge(
@@ -418,7 +427,7 @@ impl CheckpointContent {
             .opening
             .validate(active, &self.bank)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
-        if !self.gunship.fits()
+        if !self.gunship.has_valid_layout()
             || !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
