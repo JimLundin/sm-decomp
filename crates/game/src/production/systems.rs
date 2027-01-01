@@ -1570,19 +1570,17 @@ impl super::Production {
         saved: &super::SavedProduction,
         context: &mut super::Context,
     ) -> Result<Admitted, AdmissionFault> {
-        if saved.selection == scene_selection() {
-            if let Some(SceneContent::FrontEnd(opening)) = &context.content.scene {
-                return super::front_end_admission::scope::Snapshot::restore(
-                    &saved.state,
-                    opening,
-                )?
+        if saved.selection != scene_selection() {
+            return Self::restore_systems(saved, context);
+        }
+        if let Some(SceneContent::FrontEnd(opening)) = &context.content.scene {
+            return super::front_end_admission::scope::Snapshot::restore(&saved.state, opening)?
                 .admit(context);
-            }
-            if matches!(context.content.scene, Some(SceneContent::Played(_))) {
-                return super::scope::RoomState::decode(&saved.state)
-                    .map_err(AdmissionFault::Checkpoint)?
-                    .admit(context);
-            }
+        }
+        if matches!(context.content.scene, Some(SceneContent::Played(_))) {
+            return super::scope::RoomState::decode(&saved.state)
+                .map_err(AdmissionFault::Checkpoint)?
+                .admit(context);
         }
         Self::restore_systems(saved, context)
     }

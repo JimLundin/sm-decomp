@@ -1253,14 +1253,9 @@ fn mixed_opening_commits_progress_only_with_a_complete_cut() {
     );
     assert_eq!(mixed.save().unwrap(), before);
     let mut resumed = mixed.restore_from(&before).unwrap();
-    let cut = super::Cut {
-        end: finished(),
-        in_flight: Set::default(),
-        intro: flow::modes::IntroCutTiming::Ordinary,
-    };
     let input = production::FrameInput {
         progress: Some(&reports),
-        scene: Some(SceneFrame::FrontEnd(cut)),
+        scene: Some(SceneFrame::FrontEnd(boot_cut())),
         ..production::FrameInput::default()
     };
     let turn = mixed.advance(input).unwrap();
@@ -1301,4 +1296,12 @@ fn equal_opening_states_can_have_different_checkpoint_rules() {
         original.restore_from(&alternate.save().unwrap()),
         Err(AdmissionFault::RulesChanged)
     );
+}
+
+fn boot_cut() -> super::Cut {
+    super::Cut {
+        end: finished(),
+        in_flight: Set::default(),
+        intro: flow::modes::IntroCutTiming::Ordinary,
+    }
 }
