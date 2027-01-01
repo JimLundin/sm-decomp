@@ -16,6 +16,8 @@ use sound::{MusicAdmission, MusicChange, MusicPasses, MusicRequest, MusicSet, Mu
 use types::Pair;
 use types::program::{Frames, Program, Step};
 
+const ENGINE: ColourEffectRef = ColourEffectRef(1);
+const LIGHT: ColourEffectRef = ColourEffectRef(2);
 const AT: WholePlace = Pair { x: 0, y: 0 };
 
 fn scene() -> Scene {
@@ -29,8 +31,8 @@ fn scene() -> Scene {
             speed: RushSpeed(0),
         },
         turn: SceneTurn {
-            engine_accent: ColourEffectRef(1),
-            navigation_light: ColourEffectRef(2),
+            engine_accent: ENGINE,
+            navigation_light: LIGHT,
             angle: PlaneAngle(0),
             plane: AT,
             sprites: enum_map::EnumMap::default(),
@@ -199,13 +201,14 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
             types::program::clip::show(Vec::from([render::Colour::new(31).unwrap()]), Frames::ONE);
         ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap()
     };
-    let mut art = data::assets::flight::Art {
+    let art = data::assets::flight::Art {
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
-        effects: render::colour_effects::EffectContent::new(),
+        effects: render::colour_effects::EffectContent::from([
+            (ENGINE, effect(1)),
+            (LIGHT, effect(2)),
+        ]),
     };
-    let _ = art.effects.insert(scene.turn.engine_accent, effect(1));
-    let _ = art.effects.insert(scene.turn.navigation_light, effect(2));
     data::assets::flight::CeresFlight { scene, art }
 }
 
