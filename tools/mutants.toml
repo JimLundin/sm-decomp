@@ -2738,8 +2738,8 @@ file = "crates/game/src/production/played/room_video.rs"
 before = '''        self.video.batch.finalise_oam().map_err(Fault::Sprites)?;
         self.video.upload_oam();'''
 after = '''        let cursor = self.video.batch.sprites;
-        let start = usize::from(cursor.used.count());
-        let end = usize::from(cursor.rules.slots.slots());
+        let start = usize::from(cursor.used().count());
+        let end = usize::from(cursor.rules().slots.slots());
         self.video.batch.finalise_oam().map_err(Fault::Sprites)?;
         for slot in start..end {
             self.video.batch.oam.low[slot].y = self.video.memory.oam.low[slot].y;
