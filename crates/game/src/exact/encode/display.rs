@@ -22,12 +22,12 @@ pub enum RoomDisplay {
 }
 
 impl RoomDisplay {
-    pub(crate) const fn encodes(self) -> bool {
+    pub(crate) const fn should_encode(self) -> bool {
         matches!(self, Self::Encode)
     }
 
     pub(crate) fn stage(self, write: impl FnOnce()) {
-        if self.encodes() {
+        if self.should_encode() {
             write();
         }
     }
@@ -79,7 +79,7 @@ impl ShaftScroll {
                 .published
                 .scroll_front(Scroll::from_pixels(self.pixels).latched());
         }
-        if sink.encodes() {
+        if sink.should_encode() {
             let [front, ..] = video.published.scroll;
             video.committed.scroll_front(front);
         }

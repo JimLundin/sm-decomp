@@ -24,7 +24,7 @@ pub(crate) fn standard_graphics(
     )
     .ok_or(VideoFault::ArtRejected)?;
     background.install(video, display);
-    if display.encodes() {
+    if display.should_encode() {
         video.committed.set_tile_layout();
         video.batch.registers.set_tile_layout();
     }
@@ -90,7 +90,7 @@ pub(crate) fn opening_hud(
         .as_mut_slice()
         .get_mut(room_region(RoomRegion::OpeningHud))
         .ok_or(VideoFault::OutsideVram)?;
-    if display.encodes() {
+    if display.should_encode() {
         let words: Vec<u16> = cells
             .into_iter()
             .take(region.len())

@@ -34,7 +34,7 @@ pub(crate) const fn write_for_display(
     publication: PassagePublication,
     display: RoomDisplay,
 ) {
-    if display.encodes() {
+    if display.should_encode() {
         write(&mut video.batch.registers, light);
         if publication.should_publish() {
             publish(video, light);
@@ -74,7 +74,7 @@ pub(crate) const fn encode_live_blackout(
     light: StagedLight,
     display: RoomDisplay,
 ) {
-    if display.encodes() {
+    if display.should_encode() {
         write(&mut video.batch.registers, light.batched);
         publish(video, light.published);
     }

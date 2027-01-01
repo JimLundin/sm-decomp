@@ -311,12 +311,11 @@ fn discarding_display_preserves_room_turn_and_queued_sound() {
         let mut discarded = encoded.clone();
         let drawn = advance(&mut encoded, &passing(), RoomDisplay::Encode).unwrap();
         let skipped = advance(&mut discarded, &passing(), RoomDisplay::Discard).unwrap();
-        assert!(
-            drawn
-                .effects
-                .iter()
-                .any(|effect| effect.result == EffectDisposition::Joined)
-        );
+        let joined = drawn
+            .effects
+            .iter()
+            .find(|effect| effect.result == EffectDisposition::Joined);
+        assert_ne!(joined, None);
         let expected = Outputs {
             serviced_vram: Vec::new(),
             samus_body: None,
