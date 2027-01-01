@@ -267,11 +267,6 @@ impl Production {
     }
 
     #[must_use]
-    pub fn camera(&self) -> Option<&camera::Camera> {
-        self.composed()?.camera.as_ref()
-    }
-
-    #[must_use]
     pub fn appearance(&self) -> Option<&player::appearance::Appearance> {
         self.composed()?.appearance.as_ref()
     }

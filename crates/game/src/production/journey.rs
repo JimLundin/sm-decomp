@@ -210,6 +210,11 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
+            systems::Admitted::Camera(state) => {
+                let next = systems::FrameWork::advance_camera(*state, &rules.camera, active_input)?;
+                self.admitted = systems::Admitted::Camera(next);
+                Ok(Bus::default())
+            }
             systems::Admitted::Progress(state) => {
                 systems::ProgressScope::new(state, &rules.progress).advance(active_input)
             }
