@@ -71,7 +71,7 @@ Its next frame of work is the new game's.
 
 - `InstallFlightArt` asks for the front drawing of the gunship on its plane, the
   sprite art and the starting palette. Restore ordinary drawing with no added flash.
-- `ShowGunshipRear` (add) asks to replace the front drawing with the rear drawing and
+- `ShowGunshipRear` asks to replace the front drawing with the rear drawing and
   add the flash at full strength to the plane, eligible sprites and backdrop. It
   carries no colour. Use `FlightReport::flash` on this and each following frame.
   The drawing stays in place and the blend stays enabled even when the flash
@@ -605,7 +605,7 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `PictureAppears` (`appear`)
   - `PictureDarkens` (`fade_out`)
   - `StationComesIntoView` (`station_comes_into_view`)
-  - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`, `FlightPictureRequest::ShowGunshipRear`, add)
+  - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`, `FlightPictureRequest::ShowGunshipRear`)
 - [clean/scenes/src/flight/state.rs](../../../crates/clean/scenes/src/flight/state.rs)
   - `FlightBegins` (`State::begins`)
   - `FlightLights` (`SceneTurn::engine_accent`, `SceneTurn::navigation_light`)
