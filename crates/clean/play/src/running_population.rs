@@ -330,3 +330,86 @@ pub fn bind_cannon_controls(
     cannon.clone_from(&bound);
     Ok(())
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContactFacts {
+    pub actor_updates: collision::ActorUpdates,
+    pub interactions: collision::Interactions,
+    pub samus_time: collision::ContactTime,
+    pub enemies_time: collision::ContactTime,
+}
+
+impl ContactFacts {
+    const fn visit<T>(
+        self,
+        offer: PopulationOffer,
+        selection: T,
+        weapons: &mut RunningWeapons,
+    ) -> PopulationVisit<'_, T> {
+        PopulationVisit {
+            offer,
+            selection,
+            facts: self,
+            shots: &mut weapons.shots,
+            pending_aim: weapons.pending_aim,
+        }
+    }
+}
+
+pub struct Preparation {
+    pub camera: Position,
+    pub facts: ContactFacts,
+}
+
+/// Preparation fixes the entering view. The receiver owns the selection and
+/// consumes it once with the local weapon candidate.
+pub struct PreparedPopulation<B, V> {
+    pub prepare: B,
+    pub visit: V,
+}
+
+pub struct PopulationVisit<'a, T> {
+    pub offer: PopulationOffer,
+    pub selection: T,
+    pub facts: ContactFacts,
+    pub shots: &'a mut projectiles::State,
+    pub pending_aim: Option<types::weapons::FiringDirection>,
+}
+
+type PreparedResult<I, C, D, R, W, A, P> =
+    Result<RunningWeaponCandidates<I, C, D, R>, RunningWeaponRefusal<W, A, P>>;
+impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
+    pub fn run_prepared<I, T, C, D, R, AR, PR, W, S, F>(
+        self,
+        visit: WeaponVisit<'_, S, F>,
+        local: (I, Preparation),
+        sound: &mut RoomSound,
+    ) -> PreparedResult<I, C, D, R, W, AR, PR>
+    where
+        B: FnOnce(PopulationOffer, Position, &mut I) -> Result<T, AR>,
+        V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
+        P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
+        S: FnOnce() -> WeaponInput,
+        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+    {
+        let (mut inputs, Preparation { camera, facts }) = local;
+        let offer = running_offer(self.start, self.contact_geometry);
+        let prepared = match self.population {
+            ScheduledTurn::Held => None,
+            ScheduledTurn::Admitted(owner) => {
+                let selection = (owner.prepare)(offer, camera, &mut inputs)
+                    .map_err(RunningRefusal::Population)?;
+                Some((selection, owner.visit))
+            }
+        };
+        let mut weapons = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        let receipt = if let Some((selection, receive)) = prepared {
+            let current = facts.visit(offer, selection, &mut weapons);
+            Some(receive(current, &mut inputs).map_err(RunningRefusal::Population)?)
+        } else {
+            None
+        };
+        let running = self.player.finish(inputs, receipt, sound)?;
+        Ok(RunningWeaponCandidates { weapons, running })
+    }
+}

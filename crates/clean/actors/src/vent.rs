@@ -8,7 +8,7 @@ use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::ceres_shaft::ShaftView;
 use types::program::Cursor;
-use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below, shifted_pixel};
+use types::{Hit, Pair, PushFrames, Px, Side, is_pixel_below};
 
 use crate::clock::{ActorClock, Participation};
 use crate::population::contact::{SamusTarget, placed_edges};
@@ -26,28 +26,7 @@ pub enum VentMount {
 }
 
 const FIRST_WAIT_MAX: u16 = 32;
-struct AxisWindow {
-    actor_near: i16,
-    camera_far: i16,
-}
-
-impl AxisWindow {
-    const fn is_inside(&self, actor: Px, camera: Px) -> bool {
-        !is_pixel_below(shifted_pixel(actor, self.actor_near), camera)
-            && !is_pixel_below(shifted_pixel(camera, self.camera_far), actor)
-    }
-}
-
-const ACTIVATION_WINDOW: Pair<AxisWindow> = Pair {
-    x: AxisWindow {
-        actor_near: 8,
-        camera_far: 264,
-    },
-    y: AxisWindow {
-        actor_near: 8,
-        camera_far: 248,
-    },
-};
+const VENT_HALF_WIDTH: u16 = 8;
 const PUSH_FRAMES: u8 = 5;
 const PUSH: PushFrames =
     PushFrames::new(PUSH_FRAMES).expect("the puff's push is within the longest push");
@@ -166,8 +145,7 @@ impl Vent {
 
     #[must_use]
     pub const fn is_in_view(self, camera: Pair<Px>) -> bool {
-        ACTIVATION_WINDOW.x.is_inside(self.position.x, camera.x)
-            && ACTIVATION_WINDOW.y.is_inside(self.position.y, camera.y)
+        crate::clock::in_window(self.position, camera, VENT_HALF_WIDTH)
     }
 
     #[must_use]

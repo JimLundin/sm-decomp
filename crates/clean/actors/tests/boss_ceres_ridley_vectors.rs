@@ -1,4 +1,5 @@
 #![cfg(test)]
+mod visits;
 
 mod door_fixture;
 mod door_vectors;
@@ -205,6 +206,8 @@ impl VectorFile {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
+    source: Option<String>,
+    door_visits: Option<visits::Case>,
     placement: Option<support::population::Placement>,
     encounter: Option<encounter::Sequence>,
     id: String,
@@ -3768,7 +3771,7 @@ fn check_station_cases(file: &VectorFile) {
 
 fn check_ridley_vectors(file: &VectorFile) {
     let vectors = &file.vector;
-    assert_eq!(vectors.len(), 396);
+    assert_eq!(vectors.len(), 407);
     assert_eq!(
         vectors
             .iter()
@@ -3783,11 +3786,15 @@ fn check_ridley_vectors(file: &VectorFile) {
             .count(),
         12
     );
-    let _ = vector_file::check_cases(
-        vectors
-            .iter()
-            .map(|vector| case_result(check(vector, &file.warning_reference))),
-    )
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
+        if let Some(case) = &vector.door_visits {
+            assert_eq!(vector.source.as_deref(), Some("constructed"));
+            case.check(&file.station);
+            case_result(None)
+        } else {
+            case_result(check(vector, &file.warning_reference))
+        }
+    }))
     .expect("every vector case passes");
 }
 

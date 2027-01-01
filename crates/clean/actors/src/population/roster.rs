@@ -277,7 +277,7 @@ pub struct ActorsFrame {
     pub random: u16,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoorRules<'a> {
     pub rules: Rules,
     pub program: &'a DoorProgram,
@@ -783,14 +783,28 @@ impl StationActors {
         mut turn: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
     ) -> Option<StationTurn> {
         self.schedule()
-            .take_turns(start, door_rules, |at, actor, random, _| {
+            .take_turns((start, door_rules), AllActors, |at, actor, random, _| {
                 turn(at, actor, random).ok_or(PopulationRefusal::Station)
             })
             .ok()
     }
 }
 
-pub struct ScheduledActors(StationActors);
+pub struct ScheduledActors(pub(super) StationActors);
+
+pub(super) trait TurnParticipation {
+    fn blocking(&self, entry: Occupied<'_, CeresDoor>, doors: &DoorRules<'_>) -> Option<Hitbox> {
+        entry.occupant.blocking(&doors.rules, doors.program)
+    }
+    fn advance(&mut self, slot: Slot, actor: &StationActor) -> bool;
+}
+
+struct AllActors;
+impl TurnParticipation for AllActors {
+    fn advance(&mut self, _: Slot, _: &StationActor) -> bool {
+        true
+    }
+}
 
 pub(super) enum ActorVisit<'a> {
     Head {
@@ -824,15 +838,15 @@ impl ScheduledActors {
         doors: DoorRules<'_>,
         mut visit: impl FnMut(Slot, ActorVisit<'_>) -> Result<ActorTurn, PopulationRefusal>,
     ) -> Result<StationTurn, PopulationRefusal> {
-        self.take_turns(start, doors, |at, actor, random, hit| {
+        self.take_turns((start, doors), AllActors, |at, actor, random, hit| {
             visit(at, actor.visit(random, hit))
         })
     }
 
-    fn take_turns(
+    pub(super) fn take_turns(
         self,
-        start: &FrameStart,
-        door_rules: DoorRules<'_>,
+        (start, door_rules): (&FrameStart, DoorRules<'_>),
+        mut participation: impl TurnParticipation,
         mut turn_actor: impl FnMut(
             Slot,
             &mut StationActor,
@@ -845,7 +859,7 @@ impl ScheduledActors {
             count: candidate.slots.free(),
         };
         let mut offer = TurnOffer {
-            frame: candidate.start_frame(start, &door_rules),
+            frame: candidate.start_frame(start, &door_rules, &participation),
             start: ContactStart::read(start),
             doors: door_rules,
             address: &mut turn_actor,
@@ -853,7 +867,11 @@ impl ScheduledActors {
             free,
         };
         candidate.slots.take_turns(|at, mut actor| Turned {
-            arrivals: offer.visit(at, &mut actor).into_iter().flatten().collect(),
+            arrivals: if offer.status.is_ok() && participation.advance(at, &actor) {
+                offer.visit(at, &mut actor).into_iter().flatten().collect()
+            } else {
+                Vec::new()
+            },
             stays: Some(actor),
         });
         offer.status?;
@@ -865,12 +883,20 @@ impl ScheduledActors {
 }
 
 impl StationActors {
-    fn start_frame(&self, start: &FrameStart, doors: &DoorRules<'_>) -> ActorsFrame {
+    fn start_frame(
+        &self,
+        start: &FrameStart,
+        doors: &DoorRules<'_>,
+        participation: &impl TurnParticipation,
+    ) -> ActorsFrame {
         ActorsFrame {
             turns: Vec::new(),
             shake: None,
             hit: None,
-            blocking: self.blocking(&doors.rules, doors.program),
+            blocking: self
+                .door_slots()
+                .filter_map(|entry| participation.blocking(entry, doors))
+                .collect(),
             goal: None,
             flyby: None,
             progress: start.progress,

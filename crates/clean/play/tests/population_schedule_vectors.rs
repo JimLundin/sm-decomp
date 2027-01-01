@@ -18,6 +18,7 @@ use types::{DoorwayId, Hit, Hitbox, Pair, Position, PushFrames, Px, Side, WholeE
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
+    running_contact_order: Vec<prepared::Case>,
     running: Vec<RunningVector>,
     passage: Vec<PassageVector>,
     weapon_before_population: Vec<WeaponSchedule>,
@@ -1527,3 +1528,4 @@ fn weapon_refusal_vectors() {
         row.check(&file.weapon_setup.before);
     }
 }
+mod prepared;

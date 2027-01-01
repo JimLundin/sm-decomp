@@ -19,6 +19,9 @@ pub use colour::ColourRun;
 pub use population::exchange::{
     ActorFamily, Population, PopulationEntry, PopulationReply, Species,
 };
+pub use population::participation::{
+    DoorContactReceipt, DoorParticipationPolicy, DoorParticipationRefusal, PopulationSelection,
+};
 pub use population::placing::{PopulationAnswer, PopulationPlacement, answer_population};
 pub use population::supplementary::{SupplementaryActor, SupplementaryActors, SupplementaryTurn};
 pub use population::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population_turn};
