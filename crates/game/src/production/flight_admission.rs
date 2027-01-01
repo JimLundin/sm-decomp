@@ -372,7 +372,18 @@ impl CheckpointContent {
                     &self.art.sprite_tiles,
                 )
                 .map_err(AdvanceFault::Picture)?;
+                video.batch.registers.clear_gunship_flash();
                 let _ = initial.replace(self.art.palette.clone());
+                Ok(None)
+            }
+            FlightPictureRequest::ShowGunshipRear => {
+                video.batch.registers.enable_gunship_flash();
+                tiles::station_drawing(
+                    video,
+                    scenes::explosion::MapRegion::Upper,
+                    &self.gunship.rear,
+                )
+                .map_err(AdvanceFault::Picture)?;
                 Ok(None)
             }
             FlightPictureRequest::ColourEffect(effect) => Ok(Some(effect)),

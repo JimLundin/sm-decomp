@@ -397,6 +397,16 @@ impl Registers {
         Ok(())
     }
 
+    pub(crate) fn clear_gunship_flash(&mut self) {
+        self.colour_math = ColourMath::default();
+    }
+
+    pub(crate) const fn enable_gunship_flash(&mut self) {
+        const BACKGROUND_OBJECTS_AND_BACKDROP: u8 = 0x31;
+        self.colour_math.select = ColourMathSelect(0);
+        self.colour_math.layers = ColourMathLayers(BACKGROUND_OBJECTS_AND_BACKDROP);
+    }
+
     fn show_flight_background(&mut self, background: &BackgroundRegisters) {
         let [_, second, third, fourth] = self.tilemaps;
         let [_, back_bases] = self.tile_bases;

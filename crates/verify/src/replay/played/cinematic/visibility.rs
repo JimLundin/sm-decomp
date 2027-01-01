@@ -27,7 +27,7 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
     }
 }
 
-fn compare_shown(
+pub(in crate::replay::played) fn compare_shown(
     record: &FrameRecord,
     video: &Video,
     native: &Registers,

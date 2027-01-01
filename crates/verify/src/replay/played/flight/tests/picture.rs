@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
-const OBJECT_CUTS: [u64; 5] = [32, 84, 116, 117, 120];
+const PICTURE_CUTS: [u64; 9] = [32, 84, 115, 116, 117, 120, 146, 147, 467];
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
 #[test]
@@ -68,19 +68,19 @@ fn check_after_intro() -> Result<(), Outcome> {
     let mut flight = played::open_rows(&sources, &lock, "any-fly-to-ceres")?;
     let opening = movie.record(0)?.video_frame;
     let start = u64::from(flight.record(0)?.video_frame.strict_sub(opening));
-    for local in OBJECT_CUTS {
+    for local in PICTURE_CUTS {
         let cut = start.strict_add(local);
         let _ = movie.samples.entry(cut).or_insert(None);
     }
-    let end = start.strict_add(*OBJECT_CUTS.last().unwrap());
+    let end = start.strict_add(*PICTURE_CUTS.last().unwrap());
     let result = played::power_on::play(&mut movie, &sources.rom, POWER, 0..=end)?;
     assert_eq!(result.stop, played::Stop::End);
     assert_eq!(result.held, end);
     let fresh = Production::start(&fixture.content.assets, OpeningRules::REFERENCE).unwrap();
-    for local in OBJECT_CUTS {
+    for local in PICTURE_CUTS {
         let saved = &movie.handoff(start.strict_add(local)).saved;
         let restored = fresh.restore_from(saved).unwrap();
-        check_object_pixels(&flight.record(local)?, restored.video().unwrap(), local);
+        check_publication(&flight.record(local)?, restored.video().unwrap(), local);
     }
     Ok(())
 }
@@ -89,12 +89,13 @@ fn advance_picture(run: &mut Run, input: flight_admission::Cut, observed: Receiv
     check_picture(run, input, observed);
     let cut = observed.cut;
     let _ = run.step(input, observed, Some(cut.strict_sub(1))).unwrap();
-    if OBJECT_CUTS.contains(&cut) {
-        check_object_pixels(observed.current, run.video().unwrap(), cut);
+    if PICTURE_CUTS.contains(&cut) {
+        let restored = played::restored_production(&run.production, cut).unwrap();
+        check_publication(observed.current, restored.video().unwrap(), cut);
     }
 }
 
-fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
+fn check_publication(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
     let picture = SpritePicture::published(&record.oam, &native).unwrap();
     let expected = object_ink(&picture, &record.vram, &record.cgram).unwrap();
@@ -105,6 +106,13 @@ fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
         .chain(actual.keys())
         .find(|point| expected.get(*point) != actual.get(*point));
     assert_eq!(first, None, "Flight object pixels at cut {cut}");
+    if played::cinematic::is_lit(&native) {
+        played::cinematic::compare_shown(record, video, &native, cut).unwrap();
+    }
+    assert_eq!(
+        video.committed.colour_math, native.colour_math,
+        "Flight colour blend at cut {cut}"
+    );
 }
 
 fn object_pixels(video: &Video) -> BTreeMap<[u8; 2], ObjectPixel> {

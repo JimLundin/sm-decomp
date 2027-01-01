@@ -481,6 +481,7 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
     let turn = scene.turn;
     let rules = flight_admission::Rules::REFERENCE;
     let mut live = at_the_turn(scene);
+    check_gunship(&live, 2);
     let state = &live.flight().unwrap().effects;
     let running = state.places.iter().filter_map(|place| match place {
         Place::Running(light) => Some(light.effect),
@@ -499,6 +500,7 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
     assert_eq!(restored.video(), live.video());
     let mut resumed = live.restore_from(&restored.save().unwrap()).unwrap();
     let _ = resumed.advance_flight(finished()).unwrap();
+    check_gunship(&resumed, 2);
     assert_eq!(
         resumed.flight().unwrap().effects,
         ColourEffectsState::all_free(rules.effects.places)

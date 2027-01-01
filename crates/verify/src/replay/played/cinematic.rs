@@ -6,6 +6,9 @@ struct VideoWords {
 }
 mod visibility;
 
+#[cfg(test)]
+pub(super) use visibility::compare_shown;
+
 use crate::replay::plane::{PlaneEdge, PublishedTransform};
 
 use crate::replay::BackgroundMode;
