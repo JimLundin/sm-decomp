@@ -23,6 +23,14 @@ Mechanisms: none
 - When ordinary population and movement are admitted, offer the population
   once before offering movement. Movement receives the winning contact and
   blocking at the start of the cut [C-running-population-and-player].
+- Prepare an admitted ordinary population from the entering gameplay view before the
+  weapon visit. Carry the owner's prepared selection through the one
+  [weapon opportunity](#prepopulationweapons). Then visit that population once with the
+  carried selection and current shots. An absent weapon visit leaves the shots available
+  as they entered. A later view cannot change the prepared selection
+  [C-population-select-before-weapons, C-population-pad-shot, C-population-lock-shot].
+- Forward the two contact clocks independently of the cannon clock. Advancing a flying
+  shot grants no contact by itself [C-population-lock-stopped].
 - An admitted population still takes its turn while the player is held.
   A held population supplies no contact, blocking or candidate, and movement
   can still run [C-running-player-held, C-running-pad-player-held,
@@ -32,6 +40,12 @@ Mechanisms: none
 - A population refusal ends the cut before movement. A player refusal drops
   the returned population candidate and its staged owner output
   [C-running-population-refuses, C-running-player-refuses].
+- If a weapon refusal follows population preparation, return the weapon refusal with
+  no population or movement visit and no candidate. A later population refusal after a
+  weapon visit still returns no candidate. If movement refuses after the population
+  returns a staged result, discard that result and report the movement refusal.
+  A new attempt receives the same caller-supplied entering state. Use the local candidate boundary
+  [C-population-weapon-refusal].
 - checked: constructed. The ordinary contact and held-player replay
   witnesses check the production seam.
 
@@ -76,6 +90,47 @@ population candidate, the winning `types::Hit` and its
 deferred owner payload. The population chooses its actors, their order,
 and their contributions.
 
+For the ordinary visit, preparation receives the player and camera start
+`types::Position` values and the population grant. The missing generic receiving
+port is `play::PreparedPopulation`. Actors returns `actors::PopulationSelection`
+through this port after applying due occupant replacement and choosing membership.
+Play carries the value unchanged across weapon work and returns it to Actors for
+the population visit along with the current `projectiles::State`. The Play caller
+supplies the current `collision::ActorUpdates`, `collision::Interactions` and two
+independent `collision::ContactTime` values for Samus and the population. Play
+forwards them unchanged, separately from player geometry and `projectiles::CannonClock`.
+Actors combines them with current actor membership, protection and shape for Collision,
+and consumes its contact receipts. Play returns the owner's ordered results and deferred
+payload opaquely on candidate acceptance. Movement still reads the population's
+frame-start blocking and winning player contact.
+The preparation and visit are parts of the one admitted population opportunity.
+Preparing a selection grants no second population visit and does not install the selection.
+
+The constructed examples use the local invented weapon setup below. The population
+receiver prepares from its entering view. On the visit it observes the prepared view,
+current weapon state, contact facts and player geometry. It returns the supplied opaque
+contact receipts and deferred payload. Only accepted candidates return either stream to
+the caller. The accepted weapon candidate includes the effects of contact
+on its own shots. Reported hits and deferred output do not establish that the
+weapon state changed.
+
+In C-population-pad-shot and the movement refusal pair of C-population-weapon-refusal,
+use each case's entering pending direction. The receiver asks Projectiles to
+mark the indicated shot under [EndingShot](../weapons/weapons-projectiles.md#endingshot).
+Compare the shot at the visit, after the mark and on acceptance. Here the
+position uses 1/65536 px and the hold and cooldown count updates. Preserve
+the entire entering state across refusal. Compare retry with an uninterrupted
+attempt from that state, including both output streams and their order.
+For the refusal pair, follow acceptance with one identical weapon opportunity.
+For the pad case, run both the quiet example and the carried hit from the same
+entering state. The latter supplies its own receiver mark and receipt. Both
+receive the unchanged shots and pending direction at the independent population
+visit without a weapon update or movement. The mark changes only the accepted
+shot's consumption state. Use the stated next offer after the carried hit.
+On both continuations admit the weapon visit once with the same released shoot
+input and no further contact. Compare removal, count, cooldown and pending aim.
+Play does not derive eligible slots, contact, or progression from those observations.
+
 The ordinary and passage schedules take local owner inputs by value.
 Actor work updates those local inputs. Passage export reads the local
 palette after an early actor offer. Its exported palette feeds the late
@@ -109,9 +164,10 @@ leaves the admitted logical actor draw opportunity in place.
   Return no candidate and preserve the entering pending direction. Use Projectiles'
   [world refusal rule](../weapons/weapons-projectiles.md#order-that-matters) for the weapon
   candidate. This adds no rollback for the rest of the room [C-weapon-receiver-refuses].
-- No weapon visit → keep the carried weapon state and pending direction. Existing
-  population and movement admissions still apply on their own terms
-  [C-held-weapon-before-population].
+- No weapon visit → preserve the carried weapon state and pending direction up to
+  the independent population visit. An admitted contact can still mark a carried
+  shot. Movement has its own admission
+  [C-held-weapon-before-population, C-population-pad-shot].
 - checked: constructed.
 
 An admitted weapon visit runs once even when the population is held. A stopped

@@ -3073,3 +3073,66 @@ The [getaway encoder](../../../../crates/game/src/exact/encode/ridley.rs) carrie
 affine patches across interruptions. The display at the observed NMI still uses the
 tiled background mode. The verifier reads the published registers and tile memory
 from the same room video that Game updated.
+
+## Ordinary door participation and contact visits
+
+The actor selector and runner are sourced in
+[enemy interactions](../enemy/enemy-interactions.decode.md#ram-mapping-and-integration-boundary).
+The ordinary room caller selects before Player's current-state visit. Selection uses the entering
+view, per-actor off-screen policy and independently admitted room and frozen bypasses. The source
+compares signed wrapped differences on both axes. The horizontal extent is the actor's half-width
+and the vertical limits are fixed. The vent branch has the same arithmetic at 8 px. The selector
+excludes vacancies, deletion and the respawn reservation before applying bypasses. See also
+[weapons projectiles](../weapons/weapons-projectiles.decode.md) for the ordinary weapon and contact
+boundary.
+
+The per-actor runner reads current tangibility and initial protection before checking interaction
+suppression or either contact clock. Positive protection spends one and diverts the visit away from
+contact, including a count of one. Figure presence and shot count are read later by the contact
+search. Placement initially clears protection. The observed left/right door work and ordinary Power
+response leave protection unchanged. These branches establish the countdown order independently of
+the zero counts in the observed sequence. The original weapon visit and the actor runner have
+independent predicates. Held pad with a live shot and locked ShotsOnly with a live shot are
+conditional branch distinctions. Existing Ceres samples do not establish reachability of either
+combination or live contacts in passage.
+
+`R-door-visits-157-161` uses `chain-any-0003-DFD7` cuts 156→161. Recovered preceding actor fields
+agree with the independent watch. The indexed four-searches and drawing cases use an identical
+watched input packet, and the drawing case independently records the receiver. Across all ten
+ordinary opportunities both actors are tangible with figures and initially unprotected. Slot 0 falls
+outside the normal selector window throughout, while slot 1 is inside. Both qualify through their
+family choices and both advance each time. Slot 1 alone spends shot 0 on cut 160. Cut 161 has two
+guarded visits with an empty pool. The self-contained vector uses an invented seed, camera, Player
+centre, door centres and post-weapon shot stimuli. Its expected order, conditions, shape categories,
+waits and receiver results reproduce the measured receipt. The original resulting bodies remain
+comparison evidence and no indexed input is required for the constructed run.
+
+Using the admitted lean-cache cut 159 as a new first observation gives the same ordered suffix at
+160 and 161. The observer used the independent entering cuts for each turn and compared resulting
+shot state. This reconstruction claims neither a live restore nor a carried simulation.
+`C-door-state-restored` is the constructed completed-turn restore and refused-candidate check.
+
+`C-door-last-solid-hit` uses the measured last-opening-tick distinction at M0 176→177. The
+left-facing door advances from tangible with a contact figure to passable. The measured shot pool is
+empty. The vector adds an invented inside overlap to distinguish entering and resulting shape.
+Likewise, the measured figures in `chain-any-0002-DF8D` cut 198 and `chain-any-0011-DF45` cut 0
+motivate the constructed figureless blocker and hidden tangible barrier. The shaft overlay has a
+separate actor policy and is an established beam-contact exclusion. The validated RidleyDoor and
+GetawayWall keep their actor turns and have no receipt in this ordinary/shaft door producer. This
+scoping does not claim an integrated live contact response for either. Puff touch, other contact
+families and multibox contact are outside this bounded proof.
+
+The adjusted policy vector changes only the family participation choice. Its invented viewport and
+positions distinguish processing from visible geometry. The constructed window controls cover fixed
+and adjusted horizontal extents, fixed vertical edges, wrap, independent bypasses and exclusion
+precedence. The protection vectors isolate both clocks, interaction suppression, figures and empty
+shots. No record is used to claim an observed positive protection spend or general bypass producer.
+No fresh original capture was needed.
+
+The disabled runner yields no visit receipt. An enabled selected tangible visit can spend
+protection despite either stopped clock while the ordinary program holds its phase and wait.
+The constructed controls observe all three results separately. A stopped-time special action
+requires different admission. The occupant assertions in `C-door-visit-identity` reuse
+`S-warning-head`, `S-walls-placed` and `S-walls-first-turn` to compare the prepared and visited
+occupants with the resulting roster. They cover replacement before selection and append after
+selection. They supply no general mid-pass replacement or restore proof.

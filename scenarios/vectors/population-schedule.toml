@@ -94,6 +94,141 @@ offered_reply = "BlockingContact"
 player_received = "BlockingContact"
 returned = []
 
+# These constructed cases use weapon_setup below. The population receiver prepares
+# a selection from the entering view and reports the pool when actually visited.
+# Positions in the receipts are whole pixels, projected from slot zero. Receipts are supplied by the receiver.
+[[running_contact_order]]
+id = "C-population-select-before-weapons"
+entries = ["RunningPopulation"]
+source = "constructed"
+actor_updates = "Enabled"
+interactions = "Enabled"
+population = "Admitted"
+player = "Admitted"
+contact_geometry = "Available"
+entering_view_x = 0
+later_view_x = 1
+mode = "WithCannon"
+cannon_clock = "Running"
+player_contact_clock = "Running"
+population_contact_clock = "Running"
+expected = {visits = ["PreparePopulation", "Weapons", "Population", "Movement"], selection_view_x = 0, shot_x = 115, outcome = "Accepted", candidate = "Present"}
+contact_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+expected_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+
+[[running_contact_order]]
+id = "C-population-pad-shot"
+entries = ["RunningPopulation"]
+source = "constructed"
+pending = "UpFacingRight"
+actor_updates = "Enabled"
+interactions = "Enabled"
+population = "Admitted"
+player = "Held"
+contact_geometry = "Available"
+entering_view_x = 0
+later_view_x = 0
+mode = "None"
+cannon_clock = "None"
+player_contact_clock = "Running"
+population_contact_clock = "Running"
+expected = {visits = ["PreparePopulation", "Population"], selection_view_x = 0, shot_x = 111, outcome = "Accepted", candidate = "Present"}
+contact_receipts = []
+expected_receipts = []
+
+# A second trial uses the same entering shot on the same held pad.
+# The receiver requests the mark. Its report is separate from the shot state.
+[running_contact_order.carried_hit]
+receiver_marks = [0]
+contact_receipts = [{occurrence = 0, slot = 1, contact = "Hit", shot = 0}]
+expected_receipts = [{occurrence = 0, slot = 1, contact = "Hit", shot = 0}]
+expected_at_visit = {shot = 0, state = "Available", count = 1, shot_x = 7278592, hold = 2, cooldown = 15, pending = "UpFacingRight"}
+expected_after_mark = {shot = 0, state = "Consumed", count = 1, shot_x = 7278592, hold = 2, cooldown = 15, pending = "UpFacingRight"}
+expected_on_accept = {shot = 0, state = "Consumed", count = 1, shot_x = 7278592, hold = 2, cooldown = 15, pending = "UpFacingRight"}
+next_offer = {mode = "WithCannon", cannon_clock = "Running"}
+expected_next_update = {shot = 0, state = "Free", count = 0, cooldown = 14, pending = "Absent"}
+
+[[running_contact_order]]
+id = "C-population-lock-shot"
+entries = ["RunningPopulation"]
+source = "constructed"
+actor_updates = "Enabled"
+interactions = "Enabled"
+population = "Admitted"
+player = "Held"
+contact_geometry = "Withheld"
+entering_view_x = 0
+later_view_x = 0
+mode = "ShotsOnly"
+cannon_clock = "Running"
+player_contact_clock = "Running"
+population_contact_clock = "Running"
+expected = {visits = ["PreparePopulation", "Weapons", "Population"], selection_view_x = 0, shot_x = 115, outcome = "Accepted", candidate = "Present"}
+permission_cases = [
+  {actor_updates = "Enabled", interactions = "Enabled", expected_updates = "Enabled", expected_interactions = "Enabled", expected_geometry = "Withheld"},
+  {actor_updates = "Enabled", interactions = "Disabled", expected_updates = "Enabled", expected_interactions = "Disabled", expected_geometry = "Withheld"},
+  {actor_updates = "Disabled", interactions = "Enabled", expected_updates = "Disabled", expected_interactions = "Enabled", expected_geometry = "Withheld", contact_receipts = [], expected_receipts = []},
+]
+contact_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+expected_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+
+[[running_contact_order]]
+id = "C-population-lock-stopped"
+entries = ["RunningPopulation"]
+source = "constructed"
+actor_updates = "Enabled"
+interactions = "Enabled"
+population = "Admitted"
+player = "Held"
+contact_geometry = "Withheld"
+entering_view_x = 0
+later_view_x = 0
+mode = "ShotsOnly"
+cannon_clock = "Stopped"
+clock_cases = [
+  {player_contact_clock = "Stopped", population_contact_clock = "Running", expected_player_clock = "Stopped", expected_population_clock = "Running"},
+  {player_contact_clock = "Running", population_contact_clock = "Stopped", expected_player_clock = "Running", expected_population_clock = "Stopped"},
+]
+expected = {visits = ["PreparePopulation", "Weapons", "Population"], selection_view_x = 0, shot_x = 115, outcome = "Accepted", candidate = "Present"}
+contact_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+expected_receipts = [{occurrence = 0, slot = 1, contact = "Miss"}]
+
+[[running_contact_order]]
+id = "C-population-weapon-refusal"
+entries = ["RunningPopulation"]
+source = "constructed"
+pending = "UpFacingRight"
+actor_updates = "Enabled"
+interactions = "Enabled"
+population = "Admitted"
+player = "Admitted"
+contact_geometry = "Available"
+entering_view_x = 0
+later_view_x = 1
+mode = "WithCannon"
+cannon_clock = "Running"
+player_contact_clock = "Running"
+population_contact_clock = "Running"
+refusal_cases = [
+  {receiver = "Weapons", outcome = "WeaponRefusal", cause = "WeaponReceiver", visits = ["PreparePopulation", "Weapons"], candidate = "Absent"},
+  {receiver = "Population", outcome = "PopulationRefusal", cause = "PopulationReceiver", visits = ["PreparePopulation", "Weapons", "Population"], candidate = "Absent", selection_view_x = 0, shot_x = 115},
+]
+contact_receipts = []
+expected_receipts = []
+staged_receipts = [{occurrence = 0, slot = 0, contact = "Miss"}, {occurrence = 1, slot = 1, contact = "Hit", shot = 0}]
+staged_payload = [{shot = 0, state = "Consumed"}]
+# For both movement replies the receiver asks Projectiles to mark this flying shot.
+# The ordered receipts and deferred payload above remain separate receiver outputs.
+receiver_marks = [0]
+expected_at_visit = {shot = 0, state = "Available", count = 1, shot_x = 7548928, hold = 1, cooldown = 14, pending = "Absent"}
+expected_after_mark = {shot = 0, state = "Consumed", count = 1, shot_x = 7548928, hold = 1, cooldown = 14, pending = "Absent"}
+expected_on_accept = {shot = 0, state = "Consumed", count = 1, shot_x = 7548928, hold = 1, cooldown = 14, pending = "Absent"}
+expected_next_update = {shot = 0, state = "Free", count = 0, cooldown = 13, pending = "Absent"}
+staged_cases = [
+  {movement_reply = "Refused", outcome = "MovementRefusal", cause = "MovementReceiver", candidate = "Absent", staged = "Present", returned_receipts = [], returned_deferred = [], visits = ["PreparePopulation", "Weapons", "Population", "Movement"]},
+  {movement_reply = "Accepted", outcome = "Accepted", cause = "None", candidate = "Present", staged = "Present", returned_receipts = [{occurrence = 0, slot = 0, contact = "Miss"}, {occurrence = 1, slot = 1, contact = "Hit", shot = 0}], returned_deferred = [{shot = 0, state = "Consumed"}], visits = ["PreparePopulation", "Weapons", "Population", "Movement"]},
+]
+
 [[passage]]
 id = "C-brightening-population"
 entries = ["PassagePopulation"]

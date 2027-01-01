@@ -145,18 +145,20 @@ has left when the door runs (§1.3).
 
 **What the enemy framework (C1) must supply.** A door is one of the room's enemies, and four
 things it needs belong to every enemy, so they are the framework's, not this spec's:
-1. **Running.** Each frame the enemies run, every door takes one turn, and the framework counts
+1. **Running.** Each frame the enemies run, every eligible door takes one turn, and the framework
+   counts
    the run on the enemy's own frame count. The order of the Ceres actors' turns, the doors'
-   among them, is this domain's (§22, `ActorsTakeTurns`). A door runs whether it
-   is in view or not. On a frame the enemies don't run (the room loading, part of a door's
-   passage), nothing of a door changes (`Waiting`).
+   among them, is this domain's (§22, `ActorsTakeTurns`). The reference door policy
+   [admits processing outside the view](#doorparticipation). When the enemies are held,
+   including room loading and part of a door's passage, a door holds its state (`Waiting`).
 2. **Drawing.** While a door is shown, the framework draws its figure (§1.4) at its position,
    relative to the camera, in the doors' palette (`TheDoorsColours`), among the other enemies; a
    hidden door is never shown. The figures are imported content: which sprites, where, flipped how.
 3. **Solid contact.** While a door blocks her motion, its box (§1) stops her as a wall does
    (samus-movement). Her motion reads the solid interaction membership selected when the frame
    began. Power shots use the separate processing membership and the door's current
-   `collision::DoorContact` before that door runs, as [contact](../enemy/contact.md) specifies.
+   `collision::DoorContact` before that door runs. [DoorContactVisit](#doorcontactvisit)
+   supplies the current door and initial protection to [contact](../enemy/contact.md).
    Touch has no response. Drawing reads the resulting door state (§4).
 4. **Placing.** When a room starts, the framework places each door from the room's content: its
    kind, its facing and its position, in the state `RoomStart` names. The getaway's walls are
@@ -1982,9 +1984,8 @@ hands that worth to samus-health with the hit.
 - params: the window: from 8 px left of the view's left edge to 264 px right of it, and from
   8 px above the view's top to 248 px below it, each end included.
 - switch: Fixed.
-- Here `(x, y)` is the vent's position and `(cx, cy)` the camera; each difference is taken mod
-  2^16 as a signed number from −32,768 to 32,767.
-- `x + 8 − cx ≥ 0`, `cx + 264 − x ≥ 0`, `y + 8 − cy ≥ 0` and `cy + 248 − y ≥ 0` → the vent
+- Inside the [actor participation window](#actor-participation-window) with a fixed
+  horizontal half-width of 8 px and no bypass → the vent
   runs: it meets her and steps [ST-view-left-edge, ST-view-right-edge, ST-view-top-edge,
   ST-view-bottom-edge, ST-view-wrap]
 - Otherwise → nothing of it changes, and it gives no hit, whatever it reaches [ST-out-left,
@@ -3086,8 +3087,9 @@ order. Left to others: which frames the actors run and where those frames fall a
 work (the frame's order and the door passage); what each actor's own turn does (§§2 to 20); how
 the quake counts its frames down (R3); what the next room places (R2).
 
-**Who runs the turns.** The station visits the occupied slots in order. Each occupant
-leaves one `ActorTurn`. The first touch, solid boxes, walls joining and room replacement
+**Who runs the turns.** The station visits eligible occupied slots in order.
+[DoorParticipation](#doorparticipation) selects the doors for ordinary work. Each occupant
+that runs leaves one `ActorTurn`. The first touch, solid boxes, walls joining and room replacement
 follow this part's rules. The caller supplies Ridley's or the warning's result from its
 own entry. The station runs the overlay, lights, vents and doors from the actors held in
 the slots. Each door reads the shake, random number, stage and defeat as the earlier
@@ -3108,10 +3110,26 @@ A caller can construct the dense population with actors in the states their entr
 read the occupied slots back. [The Ceres slot row](../enemy/actor-slots.md#ceres-station-actors)
 states population admission and the capacity bound.
 
+Each admitted contact door carries `collision::ProtectionFrames` in whole actor visits,
+from 0 through 65,535 as defined by [contact](../enemy/contact.md#quantities). Placement
+initializes it to zero. `DoorContactVisit` reads and spends it. A completed-turn
+checkpoint retains the occupied slots, their door state and protection alongside the
+admitted family content and rule identity. The Actors owner compares the effective
+family participation choice when admitting a completed-turn restore. An omitted choice
+resolves to the same identity as explicit `ProcessOffScreen`. A valid different choice
+refuses with `DoorParticipationMismatch`. An unknown choice refuses at admission with
+`UnsupportedDoorParticipation`. Both variants belong to a missing `actors::DoorParticipationRefusal`
+type.
+A refusal preserves the installed population, protection, door holds and rule identity
+[C-door-state-restored].
+
 ### 22.2 What it reads (Inputs)
 
 | Input | Type | Read by |
 | --- | --- | --- |
+| ordinary population grant and entering view | the scheduled population opportunity and the starting camera `types::Position`, from [Population Schedule](../game/population-schedule.md#runningpopulation) | `DoorParticipation` |
+| door participation and bypasses | missing `actors::DoorParticipationPolicy` and entering selection facts, fixed at admission for the turn. Room-wide and frozen participation require their own admitted producers | `DoorParticipation` |
+| current contact facts | `collision::ActorUpdates`, `collision::Interactions` and two independent `collision::ContactTime` values at the visit, supplied by the room caller and carried unchanged by Play to Actors. The weapon owner holds the current `projectiles::State` | `DoorContactVisit` |
 | the shake's frames left | frames, 0 to 65,535, as the frame starts, before any actor's turn (R3) | `ShakesInOrder` |
 | the random number | 16-bit: the frame's number as the actors start their turns (G2) | `BurstDrawsFirst` |
 | the stage and Ridley beaten | `Stage` and `bool`, as the frame starts (P1) | `StageAsLeft` |
@@ -3133,6 +3151,8 @@ The frames of the passage around that call show none of the actors (world-doors'
 | Output | Type | Read by |
 | --- | --- | --- |
 | the turns' results | in turn order, one per actor that took a turn: its slot ordinal, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
+| ordinary door selection | missing `actors::PopulationSelection`, returned to Actors through the generic [`play::PreparedPopulation`](../game/population-schedule.md#population-turn-exchange) port | `ActorsTakeTurns` |
+| door opportunities | missing `actors::DoorContactReceipt` in visit order. Each contains `actors::slots::Slot`, occurrence (zero-based visit ordinal in 0 through 31 within this pass, bounded by Ceres slot capacity), `collision::ContactConditions`, `collision::DoorContact` and optional `projectiles::ShotSlot` | Actors collects the weapon replies here and returns its receipts as owner results carried opaquely by Play |
 | effect offers | ordered `sound::EffectOffer` values from this population turn | Sound |
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the slot ordinal of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the slot ordinal of the actor it came from | samus-health and samus-movement, the same frame |
@@ -3152,8 +3172,9 @@ frame the actors don't run.
 - params: none.
 - switch: Fixed.
 - A frame the actors run → offer turns to the eligible occupants in ascending slot order
-  ([`SlotsTakeTurns`](../enemy/actor-slots.md#slotstaketurns)).
-  The turns' results come in that order [S-his-shake-first, S-two-doors, S-doors-in-turn,
+  ([`SlotsTakeTurns`](../enemy/actor-slots.md#slotstaketurns)), with ordinary door eligibility
+  from [DoorParticipation](#doorparticipation). The turns' results come in that order
+  [S-his-shake-first, S-two-doors, S-doors-in-turn,
   S-burst-recorded, S-no-burst, S-two-doors-open]
 - A frame the actors don't run → no actor takes a turn. Nothing of any actor changes, and none
   starts a shake, draws a number, touches her or shows a colour [S-no-turn]
@@ -3166,6 +3187,106 @@ frame the actors don't run.
   ones' not yet; the later ones take theirs before the frame ends.
 - checked: oracle (every frame of the cached Ceres rows on which the actors ran, the part-way
   cuts included); constructed.
+
+### DoorParticipation
+- kind: mechanic and timing
+- summary: a Ceres door can run beyond the view, and the entering view fixes eligibility for this
+  pass.
+- params: horizontal extent from the actor's half-width in whole pixels, with a 256 px view span.
+  The vertical limits use the fixed offsets 8 px above and 248 px below the starting view.
+- switch: **Toggle**, door family participation. The reference `ProcessOffScreen` choice admits a
+  door beyond the view and is the default when omitted. The alternative `ViewportOnly` requires the
+  window unless another admitted
+  bypass applies.
+- Fresh actor work → take membership from the existing slots and starting view before the due weapon
+  visit. Apply any due [pre-pass occupant replacement](../enemy/actor-slots.md#ceres-station-actors)
+  first. Preserve the selected occupants in ascending slot order for the turn. An arrival during a
+  turn first participates on the next eligible pass. A held population makes no selection or visits
+  [R-door-visits-157-161, C-door-entering-view, C-door-state-restored].
+- Vacant, removed or reserved for respawn → exclude that slot, even if a bypass would apply. A valid
+  door with an admitted room-wide off-screen choice, its own `ProcessOffScreen` choice or admitted
+  frozen participation → include regardless of the view. Otherwise apply the [actor participation
+  window](#actor-participation-window). Unsupported admission inputs must be refused at their
+  boundary. This row supplies no production writer for the room-wide or frozen bypass
+  [C-door-viewport-only, C-door-window-edges].
+- Changing the family choice changes eligibility only. Preserve the door's identity, content,
+  contact shape and protection. Visibility, tangibility and movement blocking have separate rules
+  [C-door-viewport-only, C-door-visit-identity].
+- checked: oracle (order and advancement, see decode); constructed (R-door-visits-157-161,
+  C-door-viewport-only,
+  C-door-window-edges, C-door-entering-view, C-door-state-restored).
+
+### Actor participation window
+
+Read the whole-pixel components of the actor centre and starting camera `types::Position`
+as unsigned values from 0 through 65,535, the coordinate wrap. The door has a
+`types::Radius` horizontal half-width `w` in whole pixels from 0 through 65,535, the
+full width of that quantity. The reference door has half-width 8.
+
+For centre `(x, y)` and starting view origin `(cx, cy)`, the
+window includes the actor when all four differences are nonnegative: `x + w − cx`, `cx + 256 + w −
+x`, `y + 8 − cy` and `cy + 248 − y`. Reduce each entire difference modulo 65,536 and interpret it as
+a signed 16-bit integer. Zero belongs inside on each edge. Vertical extent does not depend on the
+actor's radii. [VentInView](#ventinview) fixes `w` at 8 px and supplies its own admission rules.
+
+### DoorContactVisit
+- kind: mechanic and timing
+- summary: each supported door meets current shots just before changing its own show.
+- params: none.
+- switch: Fixed.
+- Resolve the selected occurrence against the current slot and validate its family and saved state
+  before spending protection or interpreting an absent shape. A slot replacement during the pass
+  cannot inherit the selected occurrence. The supported Ceres changes are the due replacement
+  before selection and the walls joining after selection. Other admitted mid-pass same-slot
+  replacement policies require a separate rule or a refusal [C-door-visit-identity]. The ordinary
+  and shaft door single-box, no-response family
+  can offer a visit. The slot-0 [overlay](#overlaystands), a validated RidleyDoor and a validated
+  GetawayWall are exclusions from this ordinary-beam producer and keep their own actor turns.
+  Other required contact families, multiple boxes and unproved responses → refuse the capability. A
+  malformed saved door must fail [DoorProgramRestores](#doorprogramrestores) even if
+  no figure could be drawn. An unselected occupant has no visit. A supported, selected passable
+  door supplies a `Passable` receipt and retains protection [C-door-visit-validation].
+- Held population or disabled actor updates → no door visit, receipt, protection spend or ordinary
+  advancement. A door outside the retained selection also has none [C-door-protection-held].
+- An enabled selected ordinary or shaft door, either contact clock stopped → report the guarded
+  visit and retain the ordinary phase and hold. A tangible door still spends positive protection.
+  A distinct stopped-time actor action requires its own proven capability or a refusal
+  [C-door-protection-spent].
+- Actor updates enabled, selected and currently tangible → read the actor's protection at entry. A
+  positive count spends one and skips this contact, including a count of one. Either stopped contact
+  clock, suppressed interactions, a missing figure and an empty shot pool still allow that spend.
+  Held population, disabled actor updates, absent membership or current intangibility → no spend. A
+  later visit reads the remaining count [C-door-protection-next, C-door-protection-held,
+  C-door-protection-spent].
+- At each admitted door visit, build `collision::ContactConditions` from the retained processing
+  membership, current permissions, both current contact clocks and protection at entry. Read the
+  current shape by [Solid](#solid), including [Opening](#opening) and [ShaftWall](#shaftwall). The
+  last solid opening hold supplies its entering box even when the turn will finish opening. A placed
+  figureless blocker supplies `WithoutFigure`. The hidden tangible shaft barrier supplies its box.
+  [SolidAsTheFrameBegan](#solidastheframebegan) describes the movement boxes separately
+  [C-door-last-solid-hit, C-door-visit-validation].
+- Use [ContactAllowed](../enemy/contact.md#contactallowed) with the live permissions, the entry
+  protection, and the current shot pool after any admitted weapon update. With no weapon visit the
+  pool remains as carried. Offer the contact to its receiver before advancing this actor. The
+  weapon owner takes Collision’s `collision::ContactConditions` and `collision::DoorContact`,
+  applies consumption to its shot and returns `Option<projectiles::ShotSlot>` to Actors. A later
+  actor
+  reads the effects already produced this pass, including a shot already marked consumed that can
+  still be selected under [FirstPowerShot](../enemy/contact.md#firstpowershot).
+  [FirstTouchWins](#firsttouchwins) governs Samus's touch hit and leaves later beam visits available
+  [R-door-visits-157-161, C-door-visit-identity, C-door-protection-next].
+- Report every admitted door opportunity with its slot, zero-based occurrence among the pass's door
+  opportunities, conditions, shape and optional consumed shot. This includes misses, guarded
+  contacts and visits with an empty pool. If slot 1 is the only offered door, its occurrence is 0.
+  An inactive actor or a known contact exclusion offers no receipt. Restore the population and
+  protection between completed turns, then derive membership and occurrence again from the restored
+  occupants. A held or refused candidate makes no committed advance or spend. In-flight checkpoints
+  and passage with live shots remain outside this rule [R-door-visits-157-161,
+  C-door-visit-identity, C-door-state-restored].
+- checked: oracle (entry facts and receiver, see decode); constructed
+  (R-door-visits-157-161, C-door-visit-identity, C-door-protection-next, C-door-protection-held,
+  C-door-protection-spent,
+  C-door-last-solid-hit, C-door-visit-validation, C-door-state-restored).
 
 ### ShakesInOrder
 - kind: mechanic.

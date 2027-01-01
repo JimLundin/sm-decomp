@@ -6366,6 +6366,258 @@ actors = [
 ]
 after = { doors = [{ phase = "Locked", wait = 1, read = 0 }], actors = ["Warning", "Door"], stage = "Getaway" }
 
+# Ordinary door participation and contact. Each [[vector]] uses door_visits.
+# Receipt rows give slot, occurrence, entering protection, shape and Miss or the consumed slot.
+# receipt_conditions gives updates, interactions, Samus time, enemy time and membership in that
+# order. Defaults are Enabled, Enabled, Running, Running and Present. Trial values override each
+# fact independently. The compact rows carry these shared facts into each full receipt.
+# Expand Box into geometry in every full receipt. Explicit expected_boxes gives per-slot
+# geometry for all Box receipts in its scope. Other Box rows use the independently stated
+# expected centre [200, 100] for slot 1 with expected half-sizes [8, 32].
+# Compare shape kind, centre and both radii independently of the consumption result.
+# Door and Power centres and radii are whole pixels. Omitted family policy is ProcessOffScreen.
+# The power stimulus is supplied after any weapon work and before the first actor. An empty
+# array has count zero. Constructed Power uses slot 0 and half-sizes [2, 2].
+# Unless a vector supplies its own population, slot 1 receiver cases start with two closed
+# ordinary doors at [300, 100] and [200, 100] facing right and left, each with wait 2,
+# camera [0, 0], Samus [0, 0], and explicit local policy ViewportOnly. Slot 0 is outside.
+# Unless a step supplies its own receiver stimulus, give Power at [200, 100] to that step.
+# Each such stimulus is independent of the previous step. Only the door state is carried.
+# The validation row compares the indicated slot, using an overlay-only population for its
+# slot-0 exclusion. All other slot-1 cases retain both slots.
+# Protection defaults to zero. Held and refused candidates preserve both occupied slots.
+# A case can contain several independent trials, an ordered sequence, or both.
+
+[[vector]]
+id = "R-door-visits-157-161"
+source = "constructed"
+entries = ["DoorParticipation", "DoorContactVisit"]
+[vector.door_visits]
+# Constructed seed and post-weapon stimuli. Expectations below are the measured
+# visits, waits, conditions and receiver indices, with invented Box centres.
+camera = [0, 0]
+samus = [180, 100]
+before = [
+  { centre = [300, 100], facing = "Right", phase = "Closed", wait = 1, protection = 0 },
+  { centre = [200, 100], facing = "Left", phase = "Closed", wait = 1, protection = 0 },
+]
+stimuli = [
+  [{ slot = 0, centre = [110, 100], half_sizes = [2, 2] }],
+  [{ slot = 0, centre = [130, 100], half_sizes = [2, 2] }],
+  [{ slot = 0, centre = [150, 100], half_sizes = [2, 2] }],
+  [{ slot = 0, centre = [200, 100], half_sizes = [2, 2] }],
+  [],
+]
+receipt_conditions = ["Enabled", "Enabled", "Running", "Running", "Present"]
+expected_boxes = [{ slot = 0, centre = [300, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }]
+steps = [
+  { cut = 157, visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", "Miss"]], advanced = [0, 1], wait = [2, 5] },
+  { cut = 158, visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", "Miss"]], advanced = [0, 1], wait = [1, 4] },
+  { cut = 159, visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", "Miss"]], advanced = [0, 1], wait = [2, 3] },
+  { cut = 160, visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", 0]], advanced = [0, 1], wait = [1, 2] },
+  { cut = 161, visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", "Miss"]], advanced = [0, 1], wait = [2, 1], pool = "Empty" },
+]
+
+[[vector]]
+id = "C-door-viewport-only"
+source = "constructed"
+entries = ["DoorParticipation"]
+[vector.door_visits]
+# Apply policy to adjusted and following. Reference omits the family policy.
+# Both closed, unprotected doors have wait 2. Both are far from Samus.
+policy = "ViewportOnly"
+camera = [0, 0]
+centres = [[265, 100], [200, 100]]
+facing = ["Right", "Left"]
+before_wait = [2, 2]
+samus = [0, 0]
+beam = { slot = 0, centre = [200, 100], half_sizes = [2, 2] }
+following_stimulus = []
+expected_boxes = [{ slot = 0, centre = [265, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }]
+reference = { advanced = [0, 1], visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", 0]], wait = [1, 1] }
+adjusted = { advanced = [1], visits = [[1, 0, 0, "Box", 0]], wait = [2, 1] }
+following = { advanced = [1], visits = [[1, 0, 0, "Box", "Miss"]], pool = "Empty", wait = [2, 2] }
+
+[[vector]]
+id = "C-door-window-edges"
+source = "constructed"
+entries = ["DoorParticipation"]
+[vector.door_visits]
+# Defaults are camera [0, 0], eligible occupant, half-width 8, ViewportOnly and no bypass.
+trials = [
+  { centre = [65528, 0], participation = "Selected" },
+  { centre = [65527, 0], participation = "Excluded" },
+  { centre = [264, 0], participation = "Selected" },
+  { centre = [265, 0], participation = "Excluded" },
+  { centre = [0, 65528], participation = "Selected" },
+  { centre = [0, 65527], participation = "Excluded" },
+  { centre = [0, 248], participation = "Selected" },
+  { centre = [0, 249], participation = "Excluded" },
+  { centre = [2, 65530], camera = [65530, 2], participation = "Selected" },
+  { centre = [32768, 0], participation = "Excluded" },
+  { centre = [264, 0], half_width = 7, participation = "Excluded" },
+  { centre = [265, 0], half_width = 9, participation = "Selected" },
+  { centre = [0, 249], half_width = 32, participation = "Excluded" },
+  { centre = [265, 0], policy = "ProcessOffScreen", participation = "Selected" },
+  { centre = [265, 0], bypass = "Room", participation = "Selected" },
+  { centre = [265, 0], bypass = "Frozen", participation = "Selected" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "Vacant", participation = "Excluded" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "Removed", participation = "Excluded" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "RespawnReserved", participation = "Excluded" },
+]
+
+[[vector]]
+id = "C-door-entering-view"
+source = "constructed"
+entries = ["DoorParticipation"]
+[vector.door_visits]
+policy = "ViewportOnly"
+slot = 0
+door = { family = "Door", facing = "Right", phase = "Closed", wait = 2, centre = [265, 100], half_sizes = [8, 32] }
+samus = [0, 0]
+stimulus = []
+expected_boxes = [{ slot = 0, centre = [265, 100], half_sizes = [8, 32] }]
+steps = [
+  { camera = [0, 0], later_camera = [1, 0], advanced = [], visits = [], wait = 2 },
+  { camera = [1, 0], later_camera = [1, 0], advanced = [0], visits = [[0, 0, 0, "Box", "Miss"]], wait = 1 },
+]
+
+[[vector]]
+id = "C-door-visit-identity"
+source = "constructed"
+entries = ["DoorParticipation", "DoorContactVisit"]
+[vector.door_visits]
+camera = [0, 0]
+samus = [0, 0]
+family = "Door"
+phase = "Closed"
+wait = 2
+facing = ["Right", "Left"]
+stimulus = { slot = 0, centre = [200, 100], half_sizes = [2, 2] }
+receipt_conditions = ["Enabled", "Enabled", "Running", "Running", "Present"]
+trials = [
+  { centres = [[300, 100], [200, 100]], half_sizes = [[8, 32], [8, 32]], policy = "ProcessOffScreen", visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", 0]], expected_boxes = [{ slot = 0, centre = [300, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }] },
+  { centres = [[300, 100], [200, 100]], half_sizes = [[8, 32], [7, 29]], policy = "ViewportOnly", visits = [[1, 0, 0, "Box", 0]], expected_boxes = [{ slot = 1, centre = [200, 100], half_sizes = [7, 29] }] },
+  { centres = [[205, 100], [200, 100]], half_sizes = [[8, 32], [8, 32]], policy = "ProcessOffScreen", visits = [[0, 0, 0, "Box", 0], [1, 1, 0, "Box", 0]], shot_at_second_visit = "Consumed", expected_boxes = [{ slot = 0, centre = [205, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }] },
+]
+# Each case uses the existing station seed by its ID above or below in this file.
+# Check selected and visited slot-to-occupant pairs rather than slot numbers alone.
+occupant_trials = [
+  { seed = "S-warning-head", prepared = [[0, "Warning"], [1, "RidleyDoor"]], visited = [[0, "Warning"], [1, "RidleyDoor"]], after = [[0, "Warning"], [1, "RidleyDoor"]], visits = [] },
+  { seed = "S-walls-placed", prepared = [[0, "Ridley"], [1, "RidleyDoor"]], visited = [[0, "Ridley"], [1, "RidleyDoor"]], after = [[0, "Ridley"], [1, "RidleyDoor"], [2, "GetawayWall"], [3, "GetawayWall"]], visits = [] },
+  { seed = "S-walls-first-turn", prepared = [[0, "Ridley"], [1, "RidleyDoor"], [2, "GetawayWall"], [3, "GetawayWall"]], visited = [[0, "Ridley"], [1, "RidleyDoor"], [2, "GetawayWall"], [3, "GetawayWall"]], after = [[0, "Ridley"], [1, "RidleyDoor"], [2, "GetawayWall"], [3, "GetawayWall"]], visits = [] },
+]
+
+[[vector]]
+id = "C-door-protection-next"
+source = "constructed"
+entries = ["DoorContactVisit"]
+[vector.door_visits]
+slot = 1
+protection = 1
+steps = [
+  { visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0 },
+  { visits = [[1, 0, 0, "Box", 0]], protection_after = 0 },
+]
+
+[[vector]]
+id = "C-door-protection-held"
+source = "constructed"
+entries = ["DoorContactVisit"]
+[vector.door_visits]
+slot = 1
+protection = 1
+trials = [
+  { work = "Held", visits = [], protection_after = 1 },
+  { actor_updates = "Disabled", visits = [], protection_after = 1 },
+  { camera = [400, 0], visits = [], protection_after = 1 },
+  { shape = "Passable", visits = [[1, 0, 1, "Passable", "Miss"]], protection_after = 1 },
+]
+following = { visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0 }
+
+[[vector]]
+id = "C-door-protection-spent"
+source = "constructed"
+entries = ["DoorContactVisit"]
+[vector.door_visits]
+slot = 1
+before_wait = 2
+# Each trial starts independently with its stated initial protection.
+trials = [
+  { samus_time = "Stopped", protection = 1, visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0, wait_after = 2 },
+  { enemy_time = "Stopped", protection = 1, visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0, wait_after = 2 },
+  { interactions = "Disabled", protection = 1, visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0, wait_after = 1 },
+  { shape = "WithoutFigure", protection = 1, visits = [[1, 0, 1, "WithoutFigure", "Miss"]], protection_after = 0, wait_after = 1 },
+  { pool = "Empty", protection = 1, visits = [[1, 0, 1, "Box", "Miss"]], protection_after = 0, wait_after = 1 },
+  { samus_time = "Stopped", protection = 0, visits = [[1, 0, 0, "Box", "Miss"]], protection_after = 0, wait_after = 2 },
+  { enemy_time = "Stopped", protection = 0, visits = [[1, 0, 0, "Box", "Miss"]], protection_after = 0, wait_after = 2 },
+  { interactions = "Disabled", protection = 0, visits = [[1, 0, 0, "Box", "Miss"]], protection_after = 0, wait_after = 1 },
+  { shape = "WithoutFigure", protection = 0, visits = [[1, 0, 0, "WithoutFigure", "Miss"]], protection_after = 0, wait_after = 1 },
+  { pool = "Empty", protection = 0, visits = [[1, 0, 0, "Box", "Miss"]], protection_after = 0, wait_after = 1 },
+]
+
+[[vector]]
+id = "C-door-last-solid-hit"
+source = "constructed"
+entries = ["DoorContactVisit"]
+[vector.door_visits]
+slot = 1
+before = { phase = "Opening", step = 4, wait = 1 }
+after = { phase = "Open", wait = 2 }
+visits = [[1, 0, 0, "Box", 0]]
+resulting_shape = "Passable"
+
+[[vector]]
+id = "C-door-visit-validation"
+source = "constructed"
+entries = ["DoorContactVisit"]
+[vector.door_visits]
+slot = 1
+trials = [
+  { slot = 0, population = "OverlayOnly", family = "Overlay", result = "Excluded", visits = [] },
+  { family = "RidleyDoor", phase = "Locked", result = "Excluded", visits = [] },
+  { family = "GetawayWall", phase = "Standing", result = "Excluded", visits = [] },
+  { family = "RidleyDoor", saved_door = "InvalidCursor", result = "InvalidDoor", visits = [] },
+  { phase = "Open", result = "Offered", visits = [[1, 0, 0, "Passable", "Miss"]] },
+  { phase = "Placed", result = "Offered", visits = [[1, 0, 0, "WithoutFigure", "Miss"]], movement = "Blocks" },
+  { family = "ShaftDoor", phase = "Wall", result = "Offered", visits = [[1, 0, 0, "Box", 0]], visibility = "Hidden" },
+  { saved_door = "InvalidCursor", result = "InvalidDoor", visits = [] },
+  { phase = "Placed", extension = "UnknownResponse", result = "UnsupportedContact", visits = [] },
+  { phase = "Placed", extension = "MultipleBoxes", result = "UnsupportedContact", visits = [] },
+]
+
+[[vector]]
+id = "C-door-state-restored"
+source = "constructed"
+entries = ["DoorParticipation", "DoorContactVisit"]
+[vector.door_visits]
+# Each restore uses the named snapshot and the requested policy. Omitted means
+# no authored policy in this example, not an extra policy choice.
+policy = "Omitted"
+camera = [0, 0]
+samus = [0, 0]
+centres = [[300, 100], [200, 100]]
+family = "Door"
+phase = "Closed"
+facing = ["Right", "Left"]
+half_sizes = [[8, 32], [8, 32]]
+stimulus = { slot = 0, centre = [200, 100], half_sizes = [2, 2] }
+expected_boxes = [{ slot = 0, centre = [300, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }]
+before_wait = [2, 2]
+protection = [0, 1]
+steps = [
+  { op = "Hold", visits = [], state = { protection = [0, 1], wait = [2, 2], policy = "ProcessOffScreen" } },
+  { op = "Save", snapshot = "BeforeSpend", state = { protection = [0, 1], wait = [2, 2], policy = "ProcessOffScreen" } },
+  { op = "RefuseCandidate", staged_visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 1, "Box", "Miss"]], visits = [], state = { protection = [0, 1], wait = [2, 2], policy = "ProcessOffScreen" } },
+  { op = "Run", visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 1, "Box", "Miss"]], state = { protection = [0, 0], wait = [1, 1], policy = "ProcessOffScreen" } },
+  { op = "Save", snapshot = "AfterSpend", state = { protection = [0, 0], wait = [1, 1], policy = "ProcessOffScreen" } },
+  { op = "Restore", snapshot = "BeforeSpend", requested_policy = "ViewportOnly", result = "DoorParticipationMismatch", state = { protection = [0, 0], wait = [1, 1], policy = "ProcessOffScreen" } },
+  { op = "Restore", snapshot = "BeforeSpend", requested_policy = "AlwaysInView", result = "UnsupportedDoorParticipation", state = { protection = [0, 0], wait = [1, 1], policy = "ProcessOffScreen" } },
+  { op = "Restore", snapshot = "BeforeSpend", requested_policy = "ProcessOffScreen", result = "Restored", state = { protection = [0, 1], wait = [2, 2], policy = "ProcessOffScreen" } },
+  { op = "Restore", snapshot = "AfterSpend", requested_policy = "Omitted", result = "Restored", state = { protection = [0, 0], wait = [1, 1], policy = "ProcessOffScreen" } },
+  { op = "Run", visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", 0]], state = { protection = [0, 0], wait = [2, 2], policy = "ProcessOffScreen" } },
+]
+
 [[station]]
 # recorded: his coast ends; the walls join the end of the list, after the door, and take no turn
 id = "S-walls-placed"
