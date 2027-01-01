@@ -144,16 +144,7 @@ fn check_clock_mutations(
         .memory
         .show_colours(flipped_colour(&unused.video.memory.cgram, 208, 1));
     flip_word(&mut unused.video.memory.vram, 0x100, 1);
-    let original = *unused
-        .clock_picture
-        .published
-        .first()
-        .expect("published clock");
-    let hidden = played::clock_picture::ClockPiece {
-        place: render::sprite::SpriteDecodedPlace::Parked,
-        ..original
-    };
-    unused.clock_picture.published.insert(0, hidden);
+    insert_hidden_piece(&mut unused);
     check(&unused)?;
 
     let mut coloured = live.clone();
@@ -171,6 +162,19 @@ fn check_clock_mutations(
         Err(difference(1610, "ridley.warning.clock.published"))
     );
     Ok(())
+}
+
+fn insert_hidden_piece(unused: &mut played::room_video::RoomVideo) {
+    let original = *unused
+        .clock_picture
+        .published
+        .first()
+        .expect("published clock");
+    let hidden = played::clock_picture::ClockPiece {
+        place: render::sprite::SpriteDecodedPlace::Parked,
+        ..original
+    };
+    unused.clock_picture.published.insert(0, hidden);
 }
 
 fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
