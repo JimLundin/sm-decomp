@@ -104,34 +104,33 @@ fn check_completion(
 }
 
 fn check_reply(mut other: Production, receiver: &Production, input: &Input, cut: u64) {
-    let Input::Scene(Cut::Finished { music, frames }) = input else {
-        return;
-    };
-    let opposite = match music.waiting {
-        MusicWaiting::Ready => MusicWaiting::Pending,
-        MusicWaiting::Pending => MusicWaiting::Ready,
-    };
-    let changed = sound::MusicReply {
-        waiting: opposite,
-        ..music.clone()
-    };
-    let _ = advance(
-        &mut other,
-        &Input::Scene(Cut::Finished {
-            music: changed,
-            frames: *frames,
-        }),
-    );
-    assert_eq!(
-        stage(receiver),
-        Some(after_reply(music.waiting)),
-        "recorded music at {cut}"
-    );
-    assert_eq!(
-        stage(&other),
-        Some(after_reply(opposite)),
-        "changed music at {cut}"
-    );
+    if let Input::Scene(Cut::Finished { music, frames }) = input {
+        let opposite = match music.waiting {
+            MusicWaiting::Ready => MusicWaiting::Pending,
+            MusicWaiting::Pending => MusicWaiting::Ready,
+        };
+        let changed = sound::MusicReply {
+            waiting: opposite,
+            ..music.clone()
+        };
+        let _ = advance(
+            &mut other,
+            &Input::Scene(Cut::Finished {
+                music: changed,
+                frames: *frames,
+            }),
+        );
+        assert_eq!(
+            stage(receiver),
+            Some(after_reply(music.waiting)),
+            "recorded music at {cut}"
+        );
+        assert_eq!(
+            stage(&other),
+            Some(after_reply(opposite)),
+            "changed music at {cut}"
+        );
+    }
 }
 
 fn stage(run: &Production) -> Option<ExplosionStage> {
