@@ -39,6 +39,13 @@ pub struct RoomCheckpoint {
 }
 
 impl Room {
+    pub(crate) const fn destination(&self) -> rooms::loader::RoomVersion {
+        rooms::loader::RoomVersion {
+            room: self.id,
+            version: self.version,
+        }
+    }
+
     pub fn checkpoint(&self) -> Result<RoomCheckpoint, canonical::EncodeError> {
         canonical::try_to_bytes(self).map(|bytes| RoomCheckpoint { bytes })
     }
@@ -56,10 +63,7 @@ impl Room {
         &self,
         content: &'a Content,
     ) -> Result<&'a render::OwnerSets, Fault> {
-        let selected = rooms::loader::RoomVersion {
-            room: self.id,
-            version: self.version,
-        };
+        let selected = self.destination();
         let plan = content
             .loader
             .version_plan(selected)
@@ -388,6 +392,7 @@ impl super::State {
             rules,
         } = seeded;
         let visit = Visit {
+            rules,
             content,
             progress,
             carry: LoadCarry {
@@ -462,6 +467,7 @@ impl super::State {
             let mut ready = self.next_room(
                 doorway,
                 &Visit {
+                    rules: work.rules,
                     content: work.content,
                     progress: work.progress,
                     carry: LoadCarry {
@@ -574,6 +580,7 @@ impl State {
         self.room = loaded.room;
         self.map_room = loaded.map;
         let taken = Taken {
+            warning_wait: loaded.warning_wait,
             placed,
             shaft,
             uploads: loaded.arrival.tileset,
@@ -587,6 +594,7 @@ impl State {
 }
 
 pub struct LoadedRoom {
+    pub(super) warning_wait: Option<actors::population::encounter::WarningWait>,
     pub room: Room,
     pub(super) map: hud::Room,
     pub(super) arrival: rooms::loader::RoomArrival,
@@ -624,6 +632,7 @@ pub struct Leaving<'a> {
 }
 
 pub(super) struct Visit<'a> {
+    pub(super) rules: &'a Rules,
     pub(super) content: &'a Content,
     pub(super) progress: &'a Progress,
     pub(super) carry: LoadCarry,
@@ -636,7 +645,7 @@ impl Visit<'_> {
         leaving: Leaving<'_>,
         stage: Stage,
     ) -> Result<LoadedRoom, Fault> {
-        load(
+        let mut loaded = load(
             &LoadTurn {
                 load: request,
                 content: &self.content.loader,
@@ -647,14 +656,22 @@ impl Visit<'_> {
             Placing {
                 ceres_colours: &self.content.ceres_colours,
                 door_program: &self.content.door_program,
+                warning: self.rules.encounter.warning()?,
                 stage,
             },
-        )
+        )?;
+        loaded.warning_wait = self.content.begin_encounter(
+            loaded.room.destination(),
+            self.rules,
+            &loaded.placing.actors,
+        )?;
+        Ok(loaded)
     }
 }
 
 #[derive(Clone, Copy)]
 pub struct Placing<'a> {
+    pub warning: actors::warning::WarningRules,
     pub ceres_colours: &'a actors::population::placing::PopulationColourSets,
     pub door_program: &'a actors::door::DoorProgram,
     pub stage: Stage,
@@ -670,8 +687,9 @@ pub fn load(
         ceres_colours,
         door_program,
         stage,
+        warning,
     } = placing;
-    let station = super::station::progress_at(stage, turn.run);
+    let station = warning.progress(stage, &turn.run.defeated);
     let rooms::loader::ResolvedRoom { parts, placed } = turn
         .resolve(
             carry,
@@ -698,6 +716,7 @@ fn loaded_room(
     let entry = shaft_entry::State::loaded(view, built.slopes, built.setup, arrival.haze)
         .map_err(Fault::Load)?;
     Ok(LoadedRoom {
+        warning_wait: None,
         room: Room {
             id: arrival.destination.room,
             version: arrival.destination.version,
@@ -746,6 +765,7 @@ pub struct Seeded<'a> {
 }
 
 pub(super) struct Taken {
+    pub(super) warning_wait: Option<actors::population::encounter::WarningWait>,
     pub(super) placed: PopulationPlacement,
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
     uploads: TilesetId,

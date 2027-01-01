@@ -1,4 +1,5 @@
 use flow::modes::OpeningMusicState;
+pub(super) mod encounter;
 pub(super) mod intro_timing;
 pub mod power;
 pub(crate) mod shaft_picture;
@@ -632,7 +633,7 @@ fn validate_played(
         .as_ref()
         .and_then(VideoState::room)
         .ok_or(AdmissionFault::WrongScope)?;
-    super::room_admission::validate(state, video, played, selected.sprites)
+    super::room_admission::validate(state, video, played, selected)
 }
 
 fn validate_room_shots(

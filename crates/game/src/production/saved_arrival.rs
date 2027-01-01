@@ -75,7 +75,7 @@ impl Production {
             pending,
             staging: screens.enemy_staging,
         };
-        let arrival = played_arrival(candidate, arriving, cut.content, cut.rules.sprites)?;
+        let arrival = played_arrival(candidate, arriving, cut.content, cut.rules)?;
         self.enter_played(arrival, input, cut)
     }
 
@@ -162,7 +162,7 @@ fn played_arrival(
     mut candidate: crate::State<OpeningMusicState>,
     arriving: PendingArrival,
     content: &played::Content,
-    sprites: render::budget::Rules,
+    rules: &played::Rules,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
     let mut video = candidate
@@ -176,7 +176,7 @@ fn played_arrival(
         .pending
         .begin(&content.start, current.clone())
         .map_err(|_| wrong)?;
-    video.batch.begin_sprite_table(sprites);
+    video.batch.begin_sprite_table(rules.sprites);
     let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
     let saved = played::start::SavedStart {
@@ -186,8 +186,13 @@ fn played_arrival(
         energy: owned.energy,
         staging: Some(arriving.staging),
     };
-    let started = played::State::saved_arrival(saved, content, &owned.progress, clock)
-        .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    let started = played::State::saved_arrival(
+        saved,
+        crate::content::encounter::Sources { content, rules },
+        &owned.progress,
+        clock,
+    )
+    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
     Ok(Arrival {
         state: Box::new(crate::State {
             mode: Some(ModeState::Played(Box::new(started.room))),

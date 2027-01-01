@@ -1,4 +1,5 @@
 use super::{Fault, State, arrival, frame};
+use crate::content::encounter::Sources;
 use camera::{Camera, RememberedPosition, ViewPosition};
 use render::Palettes;
 use rooms::doors::Doors;
@@ -24,7 +25,7 @@ pub(in crate::production) struct NewGame {
 
 impl State {
     pub(in crate::production) fn new_game(
-        content: &super::Content,
+        sources: Sources<'_>,
         NewGame {
             arrival,
             brightness,
@@ -35,7 +36,7 @@ impl State {
         let scenes::arrival::NewGameBegun {
             state: arrival_state,
             start: handed_on,
-        } = scenes::arrival::new_game_begins(brightness, colours.target, &content.start);
+        } = scenes::arrival::new_game_begins(brightness, colours.target, &sources.content.start);
         Self::start_at(
             StartRoom {
                 current: colours.current,
@@ -49,7 +50,7 @@ impl State {
                 staging: arrival.enemy_staging,
             },
             clock,
-            content,
+            sources,
             &session::progress::Progress::default(),
         )
     }
@@ -57,11 +58,12 @@ impl State {
     fn start_at(
         initial: StartRoom,
         clock: &mut frame::State,
-        content: &super::Content,
+        sources: Sources<'_>,
         progress: &session::progress::Progress,
     ) -> Result<StartedRoom, Fault> {
         let visit = super::passage::Visit {
-            content,
+            rules: sources.rules,
+            content: sources.content,
             progress,
             carry: rooms::loader::LoadCarry {
                 palettes: Palettes {
@@ -83,7 +85,7 @@ impl State {
             .room
             .entry
             .show_hud(crate::state::video::BgMode::TILED);
-        let room_video = staged_video(content, &started, initial.staging)?;
+        let room_video = staged_video(sources.content, &started, initial.staging)?;
         clock.reseed(started.arrival.random);
         Ok(StartedRoom {
             room: Self::from_start(initial, started),
@@ -122,7 +124,7 @@ impl State {
                 map_room: started.map,
             },
             palette: started.arrival.palettes,
-            station: calm_station(started.placing),
+            station: calm_station(started.placing, started.warning_wait),
             quake,
             arrival: arrival::State::after_flight(arrival),
         }
@@ -135,9 +137,13 @@ impl frame::State {
     }
 }
 
-fn calm_station(placed: actors::PopulationPlacement) -> super::station::State {
+fn calm_station(
+    placed: actors::PopulationPlacement,
+    warning_wait: Option<actors::population::encounter::WarningWait>,
+) -> super::station::State {
     super::station::State {
         actors: placed.actors,
+        warning_wait,
         supplementary: placed.supplementary,
         pad_cover: crate::production::shaft::GONE,
         escape_shaft: None,
@@ -195,7 +201,7 @@ pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Faul
 impl State {
     pub(in crate::production) fn saved_arrival(
         saved: SavedStart,
-        content: &super::Content,
+        sources: Sources<'_>,
         progress: &session::progress::Progress,
         clock: &mut frame::State,
     ) -> Result<StartedRoom, Fault> {
@@ -219,7 +225,7 @@ impl State {
                 staging,
             },
             clock,
-            content,
+            sources,
             progress,
         )
     }

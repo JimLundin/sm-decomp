@@ -187,6 +187,7 @@ fn load_through(
             },
         },
         passage::Placing {
+            warning: actors::warning::WarningRules::REFERENCE,
             ceres_colours: &ceres_colours,
             door_program: program,
             stage: actors::population::stage::Stage::Calm,

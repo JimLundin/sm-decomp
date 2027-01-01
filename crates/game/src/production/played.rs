@@ -136,6 +136,7 @@ pub struct Content {
     pub ridley_flyby_art: Option<data::assets::ridley_flyby::Art>,
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
+    pub encounter: Option<crate::content::encounter::Binding>,
     pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
 }
 
@@ -158,6 +159,7 @@ pub struct Rules {
     pub health: player::health::HealthRules,
     pub hud: ::hud::Rules,
     pub ceres: actors::population::rules::Rules,
+    pub encounter: crate::content::encounter::Settings,
     pub arrival: scenes::arrival::Rules,
 }
 
@@ -252,6 +254,7 @@ pub enum Fault {
     Cartridge(crate::production::save_files::Fault),
     CartridgeReceipt,
     Actor(station::ActorFault),
+    Encounter(actors::population::encounter::WarningRefusal),
     ActorRestore(actors::population::ActorRestoreRefusal),
     ArrivalGraphics,
     DoorEnemyGraphics,

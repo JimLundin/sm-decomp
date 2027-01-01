@@ -64,6 +64,7 @@ pub(crate) fn seed(
         dependency: format!("Ceres seed population: {reason}"),
     })?;
     Ok(played::station::State {
+        warning_wait: None,
         supplementary: actors::SupplementaryActors::empty(),
         actors,
         pad_cover: shaft::pad_cover(wram, &content.pad_program)?,

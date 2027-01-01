@@ -7,6 +7,7 @@ use hud::{HudPictures, Icons, MapCellSet, MapPictures, SamusMap};
 use types::{Area, Pair, options::Language};
 
 pub mod authored;
+pub mod encounter;
 pub mod loader;
 mod power_on;
 pub(crate) use power_on::{NewGameContent, PowerOnContent};
@@ -88,6 +89,7 @@ impl RoomAdmission {
             doors: rooms::doors::Rules::default(),
             health: HealthRules::REFERENCE,
             hud: hud::Rules::reference(),
+            encounter: encounter::Settings::default(),
             ceres: assets.rooms.actors.population_rules(),
             arrival: scenes::arrival::Rules::REFERENCE,
         };
@@ -134,6 +136,7 @@ impl Content {
             ridley_flyby_art: Some(assets.ceres.flyby.art.clone()),
             ridley_ribs_art: Some(assets.looks.ridley_ribs.clone()),
             warning,
+            encounter: None,
         })
     }
 }

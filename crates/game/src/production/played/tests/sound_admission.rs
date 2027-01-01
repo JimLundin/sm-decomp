@@ -90,7 +90,7 @@ fn begin(room: State) -> Production {
         .unwrap()
 }
 
-fn advance(
+pub(super) fn advance(
     game: &mut Production,
     passing: &Passing,
     display: RoomDisplay,
@@ -188,7 +188,7 @@ fn suppressed_spin(waiting: u8) -> EffectOfferResult {
     }
 }
 
-fn service(opportunity: EffectService) -> Passing {
+pub(super) fn service(opportunity: EffectService) -> Passing {
     let Passing { timing, admitted } = passing();
     let audio = admitted.audio;
     Passing {
@@ -203,7 +203,7 @@ fn service(opportunity: EffectService) -> Passing {
     }
 }
 
-fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
+pub(super) fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
     EnumMap::from_array([Request::Absent, ambient, Request::Absent])
 }
 

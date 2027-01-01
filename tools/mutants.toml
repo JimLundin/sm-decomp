@@ -480,7 +480,7 @@ name = "played-ceres-doors-held"
 rule = "boss-ceres-ridley/Waiting"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        if let Some(actors) = enemies.actors.take() {\n            self.actors = actors;\n        }"
+before = "        if let Some(actors) = enemies.actors.take() {\n            self.actors = actors;\n            self.warning_wait = enemies.warning_wait;\n        }"
 after = "        let _ = enemies.actors.take();"
 case = "chain-any-0003-DFD7/0-41"
 
@@ -513,14 +513,18 @@ name = "played-ridley-flight-drops-his-speed"
 rule = "boss-ceres-ridley/Flies"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = '''        let scheduled = self.state.station.actors.schedule();'''
-after = '''        let mut altered = self.state.station.actors.clone();
-        if let Some(ridley) = altered.ridley_mut()
-            && matches!(ridley.phase, actors::bosses::ridley::phase::RidleyPhase::InFlight(_))
-        {
-            ridley.speed.y = core::num::Wrapping(0);
-        }
-        let scheduled = altered.schedule();'''
+before = '''            actors: self.actors.clone(),
+            waited: self.warning_wait.map(|wait| i64::from(wait.get())),'''
+after = '''            actors: {
+                let mut altered = self.actors.clone();
+                if let Some(ridley) = altered.ridley_mut()
+                    && matches!(ridley.phase, actors::bosses::ridley::phase::RidleyPhase::InFlight(_))
+                {
+                    ridley.speed.y = core::num::Wrapping(0);
+                }
+                altered
+            },
+            waited: self.warning_wait.map(|wait| i64::from(wait.get())),'''
 case = "chain-any-0006-E0B5/0-896"
 
 [[fault]]

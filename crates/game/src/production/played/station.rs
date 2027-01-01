@@ -1,20 +1,22 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
-use actors::bosses::ridley::outcome::CeresDefeat;
+use crate::content::encounter::Sources;
+use crate::production::systems::encounter;
 use actors::bosses::ridley::phase::RidleyPassage;
 use actors::bosses::ridley::{RidleyPlacing, RidleyRun};
 use actors::clock::Participation;
 use actors::door::CeresDoor;
 use actors::population::contact::SamusTarget;
+use actors::population::encounter::{SavedWarningEncounter, WarningWait};
 use actors::population::roster::{
     ActorsFrame, FlybyRequests, FrameStart, SamusPresence, ShownColours, StationActors,
-    StationProgress,
 };
 use actors::population::stage::Stage;
 use actors::population::{HeadInputs, HeadReport, PopulationRefusal, PopulationTurn, TurnInputs};
 use actors::shaft::lights::Lights;
 use actors::shaft::overlay::OverlayTurn;
 use actors::shaft::pad::PadAndCover;
+use actors::warning::WarningTurnMode;
 use actors::{PopulationFrame, PopulationScope, ScopedFrameStart, take_population_turn};
 use data::assets::art::Tile;
 use effects::quake::QuakeDuration;
@@ -25,13 +27,6 @@ use play::{
 use render::Palettes;
 use session::progress::Progress;
 use types::{Hit, Pair, Parts, Position};
-
-pub(super) fn progress_at(stage: Stage, progress: &Progress) -> StationProgress {
-    StationProgress {
-        stage,
-        ridley: CeresDefeat::MainBoss.outcome(&progress.defeated),
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultOwner {
@@ -133,6 +128,7 @@ impl Report {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     pub actors: StationActors,
+    pub warning_wait: Option<WarningWait>,
     pub supplementary: actors::SupplementaryActors,
     pub pad_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
@@ -143,6 +139,7 @@ pub struct State {
 struct Passage {
     samus: SamusPresence,
     ridley: RidleyPassage,
+    warning: WarningTurnMode,
 }
 
 #[derive(Clone, Copy)]
@@ -152,32 +149,29 @@ struct Running {
 }
 
 impl Running {
-    const fn passage(self) -> Passage {
+    const fn passage(self, timing: Timing) -> Passage {
         match self.presence {
             PlayerPresence::Ordinary(_) => Passage {
                 samus: SamusPresence::InTheRoom,
                 ridley: RidleyPassage::Clear,
+                warning: if timing.work_begun.has_begun() {
+                    WarningTurnMode::Playing
+                } else {
+                    WarningTurnMode::Held
+                },
             },
             PlayerPresence::Passage => Passage {
                 samus: SamusPresence::InPassage,
                 ridley: RidleyPassage::UnderWay,
+                warning: WarningTurnMode::PlayingThroughPassage,
             },
-        }
-    }
-
-    const fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
-        use actors::warning::WarningTurnMode;
-        match (self.presence, timing.work_begun) {
-            (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) => {
-                WarningTurnMode::Playing
-            }
-            _ => WarningTurnMode::Held,
         }
     }
 }
 
 pub(super) struct Enemies {
     pub(super) actors: Option<StationActors>,
+    pub(super) warning_wait: Option<WarningWait>,
     supplementary: Option<actors::SupplementaryActors>,
     pub(super) frame: Option<ActorsFrame>,
     pub(super) ridley: Option<RidleyRun>,
@@ -225,6 +219,7 @@ impl OwnerInputs {
 
 struct StationRun {
     population: PopulationFrame,
+    warning_wait: Option<WarningWait>,
     ridley: Option<RidleyRun>,
     warning: Option<warning::Output>,
 }
@@ -306,6 +301,17 @@ fn population_hit(hit: actors::population::roster::FrameHit) -> Result<play::Pop
 }
 
 impl Enemies {
+    fn held_receipt(self) -> PopulationReceipt<Self, Deferred> {
+        PopulationReceipt {
+            sounds: sound::PopulationSoundOffers::default(),
+            owner: OwnerCandidate {
+                candidate: self,
+                deferred: Deferred::default(),
+            },
+            encounter: PopulationEncounter::QUIET,
+        }
+    }
+
     fn receipt(
         self,
         population: PopulationFrame,
@@ -387,6 +393,7 @@ impl Enemies {
     pub(super) fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,
+            warning_wait: None,
             supplementary: None,
             frame: None,
             ridley: None,
@@ -400,6 +407,13 @@ impl Enemies {
 }
 
 impl State {
+    pub(in crate::production) fn saved_encounter(&self) -> SavedWarningEncounter {
+        SavedWarningEncounter {
+            actors: self.actors.clone(),
+            waited: self.warning_wait.map(|wait| i64::from(wait.get())),
+        }
+    }
+
     pub fn doors(&self) -> impl DoubleEndedIterator<Item = &CeresDoor> {
         self.actors.doors()
     }
@@ -423,6 +437,7 @@ impl State {
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
         if let Some(actors) = enemies.actors.take() {
             self.actors = actors;
+            self.warning_wait = enemies.warning_wait;
         }
         self.supplementary.accept(enemies.supplementary.take());
         if let Some(frame) = &enemies.frame {
@@ -438,6 +453,7 @@ impl State {
         if let Some(placement) = taken {
             let placed = placement.placed;
             self.actors = placed.actors;
+            self.warning_wait = placement.warning_wait;
             self.supplementary = placed.supplementary;
             self.stage = placed.station.stage;
             self.escape_shaft = placement.shaft;
@@ -491,26 +507,55 @@ impl Population<'_> {
         start: ScopedFrameStart,
         running: Running,
         drawn: u16,
-    ) -> Result<StationRun, Fault> {
-        let scheduled = self.state.station.actors.schedule();
-        let supplementary = &self.state.station.supplementary;
+    ) -> Result<Option<StationRun>, Fault> {
         let inputs = self.turn_inputs(running, drawn)?;
-        let mode = scheduled.warning_mode(running.warning_mode(self.timing));
-        warning::with_visit(self.content.warning.as_ref(), self.state, mode, |warning| {
-            self.translate(take_population_turn(
-                scheduled,
-                supplementary,
-                start,
-                &TurnInputs { warning, ..inputs },
-            )?)
-        })
+        let mode = running.passage(self.timing).warning;
+        encounter::advance(
+            self.state,
+            Sources {
+                content: self.content,
+                rules: self.rules,
+            },
+            mode,
+            |selected| self.advance_population(start, inputs, selected),
+        )
     }
 
-    fn translate(&self, turn: PopulationTurn<'_, Tile>) -> Result<StationRun, Fault> {
+    fn advance_population(
+        &self,
+        start: ScopedFrameStart,
+        inputs: TurnInputs<'_, Tile>,
+        selected: Option<encounter::Selected<'_>>,
+    ) -> Result<Option<StationRun>, Fault> {
+        let station = &self.state.station;
+        let Some((encounter, visit)) = selected else {
+            let scheduled = station.actors.schedule();
+            let turn = take_population_turn(scheduled, &station.supplementary, start, &inputs)?;
+            return self.translate(turn, None).map(Some);
+        };
+        let mut live = encounter.restore(station.saved_encounter())?;
+        let turn = live.advance(
+            &station.supplementary,
+            start,
+            &TurnInputs {
+                warning: visit,
+                ..inputs
+            },
+        )?;
+        turn.map(|result| self.translate(result, live.waited()))
+            .transpose()
+    }
+
+    fn translate(
+        &self,
+        turn: PopulationTurn<'_, Tile>,
+        warning_wait: Option<WarningWait>,
+    ) -> Result<StationRun, Fault> {
         let population = turn.frame;
         match turn.head {
             Some(HeadReport::Ridley(run)) => Ok(StationRun {
                 population,
+                warning_wait,
                 ridley: Some(*run),
                 warning: None,
             }),
@@ -518,30 +563,41 @@ impl Population<'_> {
                 let sets = self.state.passage.room.owner_sets(self.content)?;
                 Ok(StationRun {
                     population,
+                    warning_wait,
                     ridley: None,
                     warning: Some(warning::publish(state, *effects, sets)?),
                 })
             }
             None => Ok(StationRun {
                 population,
+                warning_wait,
                 ridley: None,
                 warning: None,
             }),
         }
     }
 
-    fn frame_start(&self, position: Position, presence: SamusPresence, random: u16) -> FrameStart {
+    fn frame_start(
+        &self,
+        position: Position,
+        presence: SamusPresence,
+        random: u16,
+    ) -> Result<FrameStart, Fault> {
         let QuakeDuration(shake_frames_left) = self.state.quake.remaining();
-        FrameStart {
+        Ok(FrameStart {
             samus: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
             presence,
-            progress: progress_at(self.state.station.stage, self.progress),
+            progress: self
+                .rules
+                .encounter
+                .warning()?
+                .progress(self.state.station.stage, &self.progress.defeated),
             shake_frames_left,
             random,
-        }
+        })
     }
 
     fn enemies(
@@ -555,18 +611,22 @@ impl Population<'_> {
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
         let station = &room.station;
-        let passage = running.passage();
-        let opening = self.frame_start(position, passage.samus, owners.random.number.word());
+        let passage = running.passage(self.timing);
+        let opening = self.frame_start(position, passage.samus, owners.random.number.word())?;
         let drawn = owners.random.number.next_draw().word();
         let start = ScopedFrameStart {
             start: opening,
             scope,
         };
-        let StationRun {
+        let Some(StationRun {
             population,
+            warning_wait,
             ridley,
             warning,
-        } = self.population_turn(start, running, drawn)?;
+        }) = self.population_turn(start, running, drawn)?
+        else {
+            return Ok(Enemies::none(room.quake).held_receipt());
+        };
         let frame = &population.station;
         owners.resume_random(shared_random::RandomNumber(frame.random));
         let quake = followed_quake(room, frame);
@@ -576,6 +636,7 @@ impl Population<'_> {
         Enemies {
             ridley,
             warning,
+            warning_wait,
             shaft,
             shaft_actors: overlay.filter(|_| station.escape_shaft.is_some()),
             ..Enemies::none(quake)
@@ -610,7 +671,7 @@ impl Population<'_> {
                     samus_energy: room.health.energy.whole.get(),
                     hits_taken: 0,
                 },
-                passage: running.passage().ridley,
+                passage: running.passage(self.timing).ridley,
                 finished: actors::population::inputs::GameFrames(self.clock.finished_frames),
                 picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
             },

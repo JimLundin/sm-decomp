@@ -45,6 +45,7 @@ impl Content {
             art.heading.first,
             art.heading.cells.len(),
         )?;
+        crate::content::encounter::check_patches(&art)?;
         let heading = positioned_line(&art.heading)?;
         Some(Self {
             glow: heading_glow(warning_owner(WarningPalette::HeadingText), &art.glow).ok()?,
@@ -54,7 +55,7 @@ impl Content {
         })
     }
 
-    pub(in crate::production) fn with_model<T>(
+    pub(crate) fn with_model<T>(
         &self,
         use_model: impl FnOnce(&WarningContent<'_, Tile>) -> T,
     ) -> T {
@@ -150,20 +151,7 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
     }
 }
 
-pub(super) fn with_visit<T>(
-    content: Option<&Content>,
-    room: &super::State,
-    mode: Option<WarningTurnMode>,
-    run: impl FnOnce(Option<WarningVisit<'_, Tile>>) -> Result<T, Fault>,
-) -> Result<T, Fault> {
-    let Some(visit_mode) = mode else {
-        return run(None);
-    };
-    let loaded = content.ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
-    loaded.with_model(|model| run(Some(visit(loaded, model, visit_mode, room)?)))
-}
-
-fn visit<'a>(
+pub(in crate::production) fn visit<'a>(
     content: &Content,
     model: &'a WarningContent<'a, Tile>,
     mode: WarningTurnMode,

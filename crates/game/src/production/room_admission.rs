@@ -3,6 +3,7 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, Rules, SavedProduction, SceneContent,
     played, systems,
 };
+use crate::content::encounter::Sources;
 use crate::production::blackout::{self, Blank, LiveRoom, StandingFrame};
 use crate::production::played::station::ActorFault;
 use data::assets::samus::looks;
@@ -106,6 +107,7 @@ impl RoomAdmission {
     }
 
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
+        content.check_encounter(&rules)?;
         let identity = Identity::new(
             &context_content(Box::new(content.clone())),
             &context_rules(rules.clone()),
@@ -169,6 +171,27 @@ impl RoomAdmission {
         })
     }
 
+    pub fn begin_encounter(
+        &self,
+        mut snapshot: RoomSnapshot,
+    ) -> Result<Production, AdmissionFault> {
+        let station = &mut snapshot.room.station;
+        if station.warning_wait.is_some() {
+            return Err(AdmissionFault::Played(played::Fault::Actor(
+                ActorFault::STATION_STATE,
+            )));
+        }
+        station.warning_wait = self
+            .content
+            .begin_encounter(
+                snapshot.room.passage.room.destination(),
+                &self.rules,
+                &station.actors,
+            )
+            .map_err(AdmissionFault::Played)?;
+        self.admit(snapshot)
+    }
+
     pub fn seed_arrival(
         &self,
         ArrivalSeed {
@@ -180,7 +203,10 @@ impl RoomAdmission {
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
-            &self.content,
+            Sources {
+                content: &self.content,
+                rules: &self.rules,
+            },
             played::start::NewGame {
                 arrival,
                 brightness: light,
@@ -223,7 +249,10 @@ impl RoomAdmission {
         };
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
-            &self.content,
+            Sources {
+                content: &self.content,
+                rules: &self.rules,
+            },
             played::start::NewGame {
                 arrival: state.arrival,
                 brightness,
@@ -861,9 +890,10 @@ pub(super) fn validate(
     state: &played::State,
     video: &RoomVideo,
     content: &played::Content,
-    sprites: render::budget::Rules,
+    rules: &played::Rules,
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
+    content.check_encounter(rules)?;
     content.movement.validate()?;
     let room = &state.passage.room;
     played::passage::admit_blocks(&room.blocks, &room.content).map_err(AdmissionFault::Played)?;
@@ -877,9 +907,9 @@ pub(super) fn validate(
         .map_err(Fault::Sound)
         .map_err(AdmissionFault::Played)?;
     video
-        .check_sprites(sprites)
+        .check_sprites(rules.sprites)
         .map_err(AdmissionFault::Played)?;
-    station_admitted(state, content)
+    station_admitted(state, content, rules)
 }
 
 fn check_effect_owners(
@@ -934,16 +964,39 @@ fn admit_roster(
     })
 }
 
+fn check_roster(
+    state: &played::State,
+    sources: Sources<'_>,
+) -> Result<Result<(), actors::population::ActorRestoreRefusal>, played::Fault> {
+    let station = &state.station;
+    let content = sources.content;
+    if station.actors.last_ridley().is_none() || content.warning.is_none() {
+        if station.warning_wait.is_some() {
+            return Err(played::Fault::Actor(ActorFault::STATION_STATE));
+        }
+        return Ok(admit_roster(station, content, None));
+    }
+    sources.selected(
+        state.passage.room.destination(),
+        Some(&station.actors),
+        |encounter, _| {
+            let check = admit_roster(station, content, Some(encounter.definition()));
+            if check.is_ok() {
+                let _ = encounter.restore(station.saved_encounter())?;
+            }
+            Ok(check)
+        },
+    )
+}
+
 fn station_admitted(
     state: &played::State,
     content: &played::Content,
+    rules: &played::Rules,
 ) -> Result<(), AdmissionFault> {
     use actors::population::ActorRestoreRefusal;
     let station = &state.station;
-    let result = match station.actors.warning().and(content.warning.as_ref()) {
-        Some(art) => art.with_model(|model| admit_roster(station, content, Some(model))),
-        None => admit_roster(station, content, None),
-    };
+    let result = check_roster(state, Sources { content, rules }).map_err(AdmissionFault::Played)?;
     let invalid = AdmissionFault::Played(played::Fault::Actor(ActorFault::STATION_STATE));
     let warning_refused = matches!(
         result,

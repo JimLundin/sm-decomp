@@ -240,6 +240,7 @@ pub(in crate::production) fn blank_hud() -> hud::HudState {
 
 fn calm_station(doors: Vec<CeresDoor>, stage: Stage) -> station::State {
     station::State {
+        warning_wait: None,
         supplementary: actors::SupplementaryActors::empty(),
         actors: actors::population::roster::StationActors::new(
             doors
@@ -439,6 +440,7 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
 mod actor_restore;
 #[path = "../../../../clean/actors/tests/door_fixture/mod.rs"]
 mod door_fixture;
+mod encounter;
 mod front_scroll;
 #[path = "../../../../clean/actors/tests/pad_fixture/mod.rs"]
 mod pad_fixture;
@@ -556,6 +558,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         ridley_flyby_art: None,
         ridley_ribs_art: Some(ribs_art()),
         warning: None,
+        encounter: None,
     }
 }
 
@@ -707,6 +710,7 @@ pub(in crate::production) fn rules() -> Rules {
         health: player::health::HealthRules::REFERENCE,
         hud: hud::Rules::reference(),
         ceres: actors::population::rules::Rules::default(),
+        encounter: crate::content::encounter::Settings::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }

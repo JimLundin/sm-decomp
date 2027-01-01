@@ -15,7 +15,114 @@ const SINGLE_OFFER: &str = "a single door offer on the first ordinary turn";
 fn walls_and_warning_keep_their_slots_across_live_station_turns() {
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         carry(row, 1157..=1272, live_station_turn);
+        delayed_flyby(row);
     }
+}
+
+fn delayed_flyby(row: &str) {
+    use actors::population::encounter::{WarningCandidate, WarningTimingChoice, WarningWait};
+    use game::content::encounter::Encounter;
+    let fixture = super::RoomFixture::load().unwrap();
+    let RoomPlayback {
+        mut run,
+        mut rows,
+        playback,
+    } = at_station(&fixture, row, 1157..=1272);
+    let mut replay = rows::Replay::new(playback);
+    replay.advance_before(&mut rows, &mut run, 1270).unwrap();
+    let mut delayed = run.restore_room(1269).unwrap();
+    let snapshot = delayed.room_snapshot();
+    let here = &snapshot.room.passage.room;
+    let candidate = WarningCandidate {
+        replacement_timing: Some(WarningTimingChoice::NextEligibleTurn),
+        ..WarningCandidate::default()
+    };
+    let encounter = Encounter {
+        candidate,
+        definition: None,
+    };
+    delayed.played = run
+        .played
+        .with_encounter(
+            rooms::loader::RoomVersion {
+                room: here.id,
+                version: here.version,
+            },
+            encounter,
+            &data::assets::music::bank().unwrap(),
+        )
+        .unwrap();
+    delayed.production = delayed.played.begin_encounter(snapshot).unwrap();
+    let last = replay.turn_at(&mut rows, 1270).unwrap();
+    assert_eq!(
+        last.advance_checked(&mut run).unwrap(),
+        last.advance_checked(&mut delayed).unwrap()
+    );
+    let returned = delayed.room_snapshot();
+    assert_eq!(returned.room.station.warning_wait, WarningWait::new(0));
+    assert_eq!(
+        returned.room.station.actors,
+        run.room_snapshot().room.station.actors
+    );
+    let first = replay.turn_at(&mut rows, 1271).unwrap();
+    let expected = first
+        .advance_checked(&mut run)
+        .unwrap()
+        .station
+        .warning
+        .unwrap();
+    let extra = delayed_turn(&mut delayed, first);
+    assert!(extra.station.warning.is_none());
+    let waited = delayed.room_snapshot();
+    assert_eq!(waited.room.station.warning_wait, WarningWait::new(1));
+    assert_eq!(
+        returned.room.station.actors.head(),
+        waited.room.station.actors.head()
+    );
+    assert_eq!(returned.room.station.stage, waited.room.station.stage);
+    assert_eq!(returned.progress, waited.progress);
+    assert_eq!(
+        returned.room.passage.room.entry,
+        waited.room.passage.room.entry
+    );
+    let reference = run.room_snapshot();
+    let span =
+        game::exact::encode::tiles::warning_sheet_span(expected.art.first().unwrap()).unwrap();
+    let patch = |picture: &game::production::RoomSnapshot| {
+        picture
+            .video
+            .video
+            .memory
+            .vram
+            .as_slice()
+            .get(span.clone())
+            .unwrap()
+            .to_vec()
+    };
+    assert_eq!(patch(&returned), patch(&waited));
+    assert_ne!(patch(&reference), patch(&waited));
+    let next = replay.turn_at(&mut rows, 1272).unwrap();
+    let shown = delayed_turn(&mut delayed, next);
+    assert_eq!(shown.station.warning.unwrap().art, expected.art);
+    let visible = delayed.room_snapshot();
+    assert_eq!(patch(&reference), patch(&visible));
+    assert!(visible.room.station.warning_wait.is_none());
+}
+
+fn delayed_turn(run: &mut Run, turn: &rows::Turn) -> Outputs {
+    let mut restored = run.restore_room(turn.cut.saturating_sub(1)).unwrap();
+    let doors = run.view().unwrap().state.passage.doors.clone();
+    let play = |candidate: &mut Run| {
+        let passing = candidate.room_work(turn).unwrap();
+        candidate.room_output(turn, &doors, &passing).unwrap()
+    };
+    let direct = play(run);
+    assert_eq!(direct, play(&mut restored));
+    assert_eq!(
+        run.production.save().unwrap(),
+        restored.production.save().unwrap()
+    );
+    direct.room
 }
 
 fn live_station_turn(run: &Run, outputs: &Outputs, turn: &rows::Turn) -> Result<(), Outcome> {

@@ -24,7 +24,7 @@ fn refusal(admission: &RoomAdmission, room: &State) -> Option<AdmissionFault> {
     refused
 }
 
-fn returned() -> CeresRidley {
+pub(super) fn returned() -> CeresRidley {
     let placed = CeresRidley::place(RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
