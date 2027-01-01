@@ -1,14 +1,12 @@
 use super::{Playback, Replay, sources};
 use crate::replay::{
     ceres, compared,
-    played::{self as witness, hud},
+    played::{self, hud},
     weapons::{self, launch::tests::door_contact::Watched},
 };
 use actors::population::participation::Bypass;
 use game::production::weapons::{ActorOccurrence, ActorSlotIdentity, DoorOpportunity, DoorReceipt};
-use game::production::{
-    PowerRoomSnapshot, Production, Rules, SceneFrame, SceneOutputs, contacts, played,
-};
+use game::production::{PowerRoomSnapshot, Production, Rules, SceneFrame, SceneOutputs, contacts};
 
 fn bypass(entering: &[u8]) -> Bypass {
     assert_eq!(weapons::word(entering, 0x183c).unwrap(), 0);
@@ -32,8 +30,8 @@ fn receipt(entry: &actors::DoorContactReceipt) -> DoorReceipt {
 }
 
 fn advance(
-    run: &mut witness::Run,
-    turn: &witness::rows::Turn,
+    run: &mut played::Run,
+    turn: &played::rows::Turn,
     power: &weapons::Content,
     policy: Option<&str>,
 ) -> Box<contacts::Output> {
@@ -42,7 +40,7 @@ fn advance(
     let passing = run.room_work(turn).unwrap();
     let inputs = run.room_inputs(turn, &doors).unwrap();
     let seed = run.room.as_ref().unwrap();
-    let room = played::Frame {
+    let room = game::production::played::Frame {
         inputs: &inputs,
         passing: &passing,
         hud: hud::frame(&seed.hud, turn.controller),
@@ -57,6 +55,14 @@ fn advance(
         power: weapons::power_input(&turn.previous).unwrap(),
         terrain: &weapon.world,
     };
+    execute(run, policy, &input).unwrap()
+}
+
+fn execute(
+    run: &mut played::Run,
+    policy: Option<&str>,
+    input: &contacts::Cut<'_>,
+) -> Option<Box<contacts::Output>> {
     let before = run.production.save().unwrap();
     let admitted = run.production.restore_from(&before).unwrap();
     let rules = Rules {
@@ -65,19 +71,19 @@ fn advance(
         ..Rules::default()
     };
     let fresh = Production::restore(&before, run.production.content().clone(), rules).unwrap();
-    let request = SceneFrame::DoorContacts(&input);
+    let request = SceneFrame::DoorContacts(input);
     let output = run.production.advance(request.into()).unwrap();
     for mut copy in [admitted, fresh] {
         assert_eq!(copy.advance(request.into()).unwrap(), output);
         assert_eq!(copy.save().unwrap(), run.production.save().unwrap());
     }
-    let Some(SceneOutputs::DoorContacts(report)) = output.scene else {
-        panic!()
-    };
-    report
+    match output.scene {
+        Some(SceneOutputs::DoorContacts(report)) => Some(report),
+        _ => None,
+    }
 }
 
-fn compare_doors(run: &witness::Run, current: &[u8]) {
+fn compare_doors(run: &played::Run, current: &[u8]) {
     let slots = ceres::doors(current).unwrap();
     let program = &run.played.content().door_program;
     let actual = run
@@ -97,43 +103,103 @@ fn compare_doors(run: &witness::Run, current: &[u8]) {
 }
 
 fn launch_offers(output: &contacts::Output) {
-    let [
-        projectiles::Event::FireSound { slot, offer },
-        projectiles::Event::Protection(_),
-    ] = output.events.as_slice()
-    else {
-        panic!()
-    };
-    assert_eq!(*slot, projectiles::ShotSlot::Slot0);
-    assert_eq!(*offer, sound::EffectOffer::usual(sound::CueId::Beam));
+    assert_eq!(
+        output.events,
+        [
+            projectiles::Event::FireSound {
+                slot: projectiles::ShotSlot::Slot0,
+                offer: sound::EffectOffer::usual(sound::CueId::Beam)
+            },
+            projectiles::Event::Protection(collision::ProtectionFrames(10)),
+        ]
+    );
     let room = &output.room.room.effects;
     assert_eq!(room.first().unwrap().cue, sound::CueId::Door);
-    assert!(room.iter().all(|effect| effect.cue != sound::CueId::Beam));
+    assert_eq!(
+        room.iter().find(|effect| effect.cue == sound::CueId::Beam),
+        None
+    );
 }
 
 fn expected_hit(cut: u64, actor: ActorSlotIdentity) -> Option<projectiles::ShotSlot> {
-    if cut == 160 && actor.0 == 1 {
+    if cut == 160 && actor == ActorSlotIdentity(1) {
         Some(projectiles::ShotSlot::Slot0)
     } else {
         None
     }
 }
 
-fn run_until(policy: Option<&str>, last: u64) {
-    let sources = sources();
-    let watched = Watched::load(&sources);
-    let lock = witness::read_lock(&sources).unwrap();
-    let mut rows = witness::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
-    let seed = rows.record(156).unwrap();
-    let content = witness::ordinary::Content::load(&sources.rom).unwrap();
-    let power = weapons::Content::load(&sources.rom).unwrap();
-    let witnesses = rows.witnesses().unwrap();
-    let mut run = witness::Run::from_record(&seed, &content, &witnesses).unwrap();
-    let controller = witness::seed_controller(&seed).unwrap();
-    let initial = weapons::ordinary_input(&seed.wram, &power, &[]).unwrap();
+fn last_tangible_visit(run: &played::Run, report: &contacts::Output, launch: &projectiles::State) {
+    assert_eq!(report.visits.len(), 2);
+    let last = report.visits.last().unwrap();
+    assert_eq!(last.slot.ordinal(), 1);
+    assert_eq!(last.consumed, None);
+    assert_eq!(
+        run.production.state().projectiles.as_deref().unwrap().count,
+        projectiles::ShotCount(0)
+    );
+    let later = run
+        .view()
+        .unwrap()
+        .state
+        .station
+        .doors()
+        .next_back()
+        .unwrap()
+        .shot_contact(
+            &run.played.rules().ceres,
+            &run.played.content().door_program,
+        )
+        .unwrap();
+    assert_eq!(later, collision::DoorContact::Passable);
+    let mut invented = centred(launch, last.shape).unwrap();
+    assert_eq!(invented.contact_door(last.conditions, later), None);
+    assert_eq!(
+        invented.contact_door(last.conditions, last.shape),
+        Some(projectiles::ShotSlot::Slot0)
+    );
+}
+
+fn centred(
+    launch: &projectiles::State,
+    shape: collision::DoorContact,
+) -> Option<projectiles::State> {
+    use projectiles::{FixedPosition, PixelFraction, ShotSlot, ShotState};
+    let collision::DoorContact::Box(contact) = shape else {
+        return None;
+    };
+    let ShotState::Flying { body, consumed } = &launch.slots[ShotSlot::Slot0] else {
+        return None;
+    };
+    let position = types::Pair {
+        x: FixedPosition::from_parts(contact.centre.x.0, PixelFraction(0)),
+        y: FixedPosition::from_parts(contact.centre.y.0, PixelFraction(0)),
+    };
+    let mut invented = launch.clone();
+    invented.hold_shot(
+        ShotSlot::Slot0,
+        ShotState::Flying {
+            body: projectiles::ShotBody {
+                position,
+                ..body.clone()
+            },
+            consumed: *consumed,
+        },
+        invented.count,
+    );
+    Some(invented)
+}
+
+fn admit(
+    run: &mut played::Run,
+    seed: &oracle_record::FrameRecord,
+    power: &weapons::Content,
+    policy: Option<&str>,
+) {
+    let initial = weapons::ordinary_input(&seed.wram, power, &[]).unwrap();
     let snapshot = PowerRoomSnapshot {
         room: run.room_snapshot(),
-        shots: Box::new(weapons::seed(&seed.wram, &power).unwrap()),
+        shots: Box::new(weapons::seed(&seed.wram, power).unwrap()),
     };
     let admission = contacts::Admission::Placed {
         policy,
@@ -151,26 +217,60 @@ fn run_until(policy: Option<&str>, last: u64) {
         )
         .unwrap();
     run.replace_production(live);
+}
+
+fn compare_visits(
+    visits: &[DoorReceipt],
+    turn: &played::rows::Turn,
+    power: &weapons::Content,
+    policy: Option<&str>,
+) {
+    let entering = &turn.previous.wram;
+    let cut = turn.cut;
+    let slots: &[u8] = if policy.is_some() { &[1] } else { &[0, 1] };
+    let comparison = weapons::ordinary_input(entering, power, slots).unwrap();
+    assert_eq!(visits.len(), slots.len(), "visit count at {cut}");
+    let actual = visits
+        .iter()
+        .map(|visit| visit.opportunity)
+        .collect::<Vec<_>>();
+    assert_eq!(actual, comparison.opportunities, "door at {cut}");
+    for visit in visits {
+        let hit = expected_hit(cut, visit.opportunity.actor);
+        assert_eq!(visit.consumed, hit, "contact at {cut}");
+    }
+}
+
+fn run_until(policy: Option<&str>, last: u64) {
+    let sources = sources();
+    let watched = Watched::load(&sources);
+    let lock = played::read_lock(&sources).unwrap();
+    let mut rows = played::open_rows(&sources, &lock, "chain-any-0003-DFD7").unwrap();
+    let seed = rows.record(156).unwrap();
+    let content = played::ordinary::Content::load(&sources.rom).unwrap();
+    let power = weapons::Content::load(&sources.rom).unwrap();
+    let witnesses = rows.witnesses().unwrap();
+    let mut run = played::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let controller = played::seed_controller(&seed).unwrap();
+    admit(&mut run, &seed, &power, policy);
     let mut replay = Replay::new(Playback::new(seed, controller, 157..=last));
+    let mut launch = None;
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).unwrap();
         let report = advance(&mut run, turn, &power, policy);
-        if cut == 157 {
-            launch_offers(&report);
+        match cut {
+            157 => {
+                launch_offers(&report);
+                launch = run.production.state().projectiles.clone();
+            }
+            177 => last_tangible_visit(&run, &report, launch.as_deref().unwrap()),
+            _ => {}
         }
-        let entering = &turn.previous.wram;
         let visits = report.visits.iter().map(receipt).collect::<Vec<_>>();
         if policy.is_none() && cut <= 161 {
             watched.check_room(turn, &power, &visits);
         }
-        let slots: &[u8] = if policy.is_some() { &[1] } else { &[0, 1] };
-        let comparison = weapons::ordinary_input(entering, &power, slots).unwrap();
-        assert_eq!(visits.len(), slots.len(), "visit count at {cut}");
-        for (visit, door) in visits.iter().zip(comparison.opportunities) {
-            assert_eq!(visit.opportunity, door, "door at {cut}");
-            let hit = expected_hit(cut, door.actor);
-            assert_eq!(visit.consumed, hit, "contact at {cut}");
-        }
+        compare_visits(&visits, turn, &power, policy);
         if policy.is_none() {
             compare_doors(&run, &turn.current.wram);
         }

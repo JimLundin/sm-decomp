@@ -142,7 +142,7 @@ pub(crate) fn power_input(
         6 => PowerPose::Fall,
         16 => PowerPose::Moonwalk,
         21 => PowerPose::WallStop,
-        _ => return Err(unsupported("observed ordinary power pose")),
+        _ => PowerPose::Unsupported,
     };
     let live = super::save_files::Capture::from_record(origin)
         .ok_or_else(|| data_failure(Some(origin.index), "observed profile"))?;

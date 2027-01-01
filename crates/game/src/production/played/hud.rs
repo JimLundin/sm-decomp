@@ -91,8 +91,7 @@ impl super::State {
             },
             map: &content.map,
         };
-        let inputs = hud_inputs(self, turn);
-        let outputs = controls.finish(hud_content, &inputs)?;
+        let outputs = controls.finish(hud_content, &hud_inputs(self, turn))?;
         if let Some(input) = unproduced(turn.hud.stock_at_start, &outputs) {
             return Err(Fault::HudInput(input));
         }

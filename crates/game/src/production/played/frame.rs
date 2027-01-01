@@ -236,17 +236,23 @@ impl OrdinaryReceivers<'_> {
                 self.blocks(candidate, frame)
             })?
             .camera(|subject, screens| self.camera(subject, screens))?
-            .body(|candidate, camera| {
-                let picture = self.body(candidate, camera)?;
-                hud = Some(self.hud_turn(candidate)?);
-                Ok::<_, Fault>(picture)
-            })?;
+            .body(|candidate, camera| self.draw_body(candidate, camera, &mut hud))?;
         Ok(Drawn {
             body,
             hud: hud.ok_or(Fault::Hud)?,
         })
     }
 
+    fn draw_body(
+        &self,
+        candidate: &OrdinaryCandidate,
+        camera: &camera::Camera,
+        pending: &mut Option<super::hud::HudTurn>,
+    ) -> Result<super::RoomBody, Fault> {
+        let picture = self.body(candidate, camera)?;
+        let _ = pending.insert(self.hud_turn(candidate)?);
+        Ok(picture)
+    }
     pub(super) fn doors(&self, samples: OrdinarySamples) -> Result<OrdinaryDoors, Fault> {
         samples
             .flight(|candidate| self.flight(candidate))?

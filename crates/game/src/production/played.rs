@@ -329,6 +329,12 @@ struct ActorsFinish {
     shaft_update: Option<shaft::EntryUpdate>,
 }
 
+struct PreparedPlay {
+    chosen: ChosenDoors,
+    random: shared_random::RandomSequence,
+    uploads: Option<crate::state::video::SamusTileUploads>,
+}
+
 struct ChosenDoors {
     doors: frame::OrdinaryDoors,
     clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
@@ -459,16 +465,25 @@ impl State {
         } else {
             output
         };
+        self.carry_shaft(room_video, sinks, passing.timing);
+        Ok(result)
+    }
+
+    fn carry_shaft(
+        &self,
+        room_video: &mut RoomVideo,
+        sinks: PictureSinks,
+        timing: passage::Timing,
+    ) {
         let shaft_scroll = self.station.escape_shaft.as_ref().map(|_| ShaftScroll {
             display: sinks.display,
             affine: self.passage.room.entry.view.room.affine,
             pixels: room_video.picture.prepared_front,
-            publication: passing.timing.publishes,
+            publication: timing.publishes,
         });
         sinks
             .front_scroll
             .carry_shaft(&mut room_video.video, shaft_scroll);
-        Ok(result)
     }
 
     fn published(
@@ -543,32 +558,13 @@ impl State {
             return Err(Fault::Suit);
         };
         let mut sound = play::RoomSound::new(self.effect_sender(work.content)?);
-        let mut state = self.hud.clone();
-        let mut controls = Some(contacts::ControlsTurn::Late(&mut state));
-        let candidates = self.run_room_turn(
-            &work,
-            &mut sound,
-            contacts.map(|active| (active, &mut controls)),
-        )?;
-        let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
-        let frame::Drawn { body, hud } =
-            frame::OrdinaryReceivers::of(self, &work).drawn(prepared.candidate)?;
-        let outputs = self.finish_hud(
-            controls.ok_or(Fault::Hud)?,
-            hud,
-            crate::content::encounter::Sources {
-                content: work.content,
-                rules: work.rules,
-            },
-        )?;
-        let samples = body.hud(|_| Ok::<_, Fault>(play::HudSample { state, outputs }))?;
-        let chosen = self.choose_doors(&work, samples)?;
-        let drawn = self.draw_room(&mut work, chosen.doors)?;
+        let complete = self.stage_play(&work, &mut sound, contacts)?;
+        let drawn = self.draw_room(&mut work, complete.chosen.doors)?;
         let staged = StagedRoom {
             hearing: RoomHearing { sound, admitted },
-            clock_picture: chosen.clock_picture,
-            uploads: prepared.uploads,
-            random: prepared.random,
+            clock_picture: complete.chosen.clock_picture,
+            uploads: complete.uploads,
+            random: complete.random,
         };
         let committed = self.commit_room(&mut work, drawn, staged)?;
         let arrival_mode = self.after_play(&mut work)?;
@@ -578,6 +574,41 @@ impl State {
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
             blackout_handoff,
             ..committed.outputs
+        })
+    }
+
+    fn stage_play(
+        &mut self,
+        work: &frame::RoomTurnFrame<'_>,
+        sound: &mut play::RoomSound,
+        contacts: Option<&mut contacts::Work<'_>>,
+    ) -> Result<PreparedPlay, Fault> {
+        let mut state = self.hud.clone();
+        let mut controls = Some(contacts::ControlsTurn::Late(&mut state));
+        let candidates = self.run_room_turn(
+            work,
+            sound,
+            contacts.map(|active| contacts::Visit {
+                active,
+                controls: &mut controls,
+            }),
+        )?;
+        let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
+        let frame::Drawn { body, hud } =
+            frame::OrdinaryReceivers::of(self, work).drawn(prepared.candidate)?;
+        let outputs = self.finish_hud(
+            controls.ok_or(Fault::Hud)?,
+            hud,
+            crate::content::encounter::Sources {
+                content: work.content,
+                rules: work.rules,
+            },
+        )?;
+        let samples = body.hud(|_| Ok::<_, Fault>(play::HudSample { state, outputs }))?;
+        Ok(PreparedPlay {
+            chosen: self.choose_doors(work, samples)?,
+            uploads: prepared.uploads,
+            random: prepared.random,
         })
     }
 

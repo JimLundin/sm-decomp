@@ -35,15 +35,18 @@ const fn refused(reason: Refusal) -> Fault {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Policy(Option<String>);
+pub struct Policy {
+    name: Option<String>,
+}
 
 impl Policy {
     pub fn admit(name: Option<&str>) -> Result<Self, Fault> {
         let policy = requested(name)?;
-        Ok(Self(
-            name.filter(|_| policy != DoorParticipationPolicy::default())
+        Ok(Self {
+            name: name
+                .filter(|_| policy != DoorParticipationPolicy::default())
                 .map(str::to_owned),
-        ))
+        })
     }
 }
 
@@ -105,7 +108,8 @@ impl Admission<'_> {
             ) => {
                 let admitted = Policy::admit(policy)?;
                 let actors = population(station, Sources { content, rules }, &admitted)?;
-                station.contacts = Some(Saved::capture(&actors, admitted.clone(), pending_aim)?);
+                let record = Saved::capture(&actors, admitted.clone(), pending_aim)?;
+                let _ = station.contacts.insert(record);
                 Ok(admitted)
             }
             (Self::Resume { policy }, Some(_)) => Policy::admit(policy),
@@ -120,6 +124,26 @@ fn population<'a>(
     policy: &Policy,
 ) -> Result<ContactPopulation<'a>, Fault> {
     let saved = station.contacts.as_ref();
+    validate_roster(station)?;
+    let doors = DoorRules {
+        rules: rules.ceres,
+        program: &content.door_program,
+    };
+    let participation = requested(policy.name.as_deref())?;
+    let contact = ContactPopulation::new(
+        station.actors.clone(),
+        Some(participation),
+        doors,
+        |slot, radius| configuration(slot.ordinal(), DoorState::placed(radius), saved),
+    )
+    .map_err(|reason| refused(Refusal::Population(reason)))?;
+    if let Some(held) = saved {
+        held.check(policy, &contact)?;
+    }
+    Ok(contact)
+}
+
+fn validate_roster(station: &station::State) -> Result<(), Fault> {
     if station.supplementary.occupants().next().is_some()
         || station.escape_shaft.is_some()
         || station.actors.doors().next().is_none()
@@ -130,68 +154,72 @@ fn population<'a>(
     {
         return Err(refused(Refusal::UnsupportedPopulation));
     }
-    let participation = requested(policy.0.as_deref())?;
-    let doors = DoorRules {
-        rules: rules.ceres,
-        program: &content.door_program,
-    };
-    let contact = ContactPopulation::new(
-        station.actors.clone(),
-        Some(participation),
-        doors,
-        |slot, radius| {
-            let mut state = DoorState::placed(radius);
-            if let Some(counter) =
-                saved.and_then(|held| held.doors.iter().find(|entry| entry.slot == slot.ordinal()))
-            {
-                state.protection = collision::ProtectionFrames(counter.remaining);
-            }
-            Configuration {
-                state,
-                response: Response::SingleBox,
-            }
+    Ok(())
+}
+
+fn configuration(slot: u8, initial: DoorState, saved: Option<&Saved>) -> Configuration {
+    let state = match saved.and_then(|held| held.doors.iter().find(|entry| entry.slot == slot)) {
+        None => initial,
+        Some(counter) => DoorState {
+            protection: collision::ProtectionFrames(counter.remaining),
+            ..initial
         },
-    )
-    .map_err(|reason| refused(Refusal::Population(reason)))?;
-    if let Some(held) = saved {
-        if held.policy != *policy {
-            return Err(refused(Refusal::Policy(
-                DoorParticipationRefusal::DoorParticipationMismatch,
-            )));
-        }
-        if held.doors != counters(&contact)? {
-            return Err(refused(Refusal::MissingRecord));
-        }
+    };
+    Configuration {
+        state,
+        response: Response::SingleBox,
     }
-    Ok(contact)
+}
+
+fn counter(
+    population: &ContactPopulation<'_>,
+    record: actors::population::participation::DoorRecord,
+) -> Option<Result<Counter, Fault>> {
+    let Some(StationActor::Room(RoomActor::Door(door))) = population.actors().get(record.slot)
+    else {
+        return Some(Err(refused(Refusal::MissingRecord)));
+    };
+    if door.kind() == actors::door::DoorKind::GetawayWall {
+        return None;
+    }
+    Some(Ok(Counter {
+        slot: record.slot.ordinal(),
+        variant: door.variant,
+        position: door.position,
+        remaining: record.state.protection.0,
+    }))
 }
 
 fn counters(population: &ContactPopulation<'_>) -> Result<Vec<Counter>, Fault> {
     population
         .states()
-        .filter_map(|record| {
-            let Some(StationActor::Room(RoomActor::Door(door))) =
-                population.actors().get(record.slot)
-            else {
-                return Some(Err(refused(Refusal::MissingRecord)));
-            };
-            if door.kind() == actors::door::DoorKind::GetawayWall {
-                return None;
-            }
-            Some(Ok(Counter {
-                slot: record.slot.ordinal(),
-                variant: door.variant,
-                position: door.position,
-                remaining: record.state.protection.0,
-            }))
-        })
+        .filter_map(|record| counter(population, record))
         .collect()
+}
+
+#[cfg(test)]
+impl Counter {
+    const fn protect(&mut self) {
+        self.remaining = 1;
+    }
 }
 
 impl Saved {
     #[cfg(test)]
     pub(in crate::production) fn protect_first(&mut self) {
-        self.doors.first_mut().unwrap().remaining = 1;
+        self.doors.first_mut().unwrap().protect();
+    }
+
+    fn check(&self, policy: &Policy, contact: &ContactPopulation<'_>) -> Result<(), Fault> {
+        if self.policy != *policy {
+            return Err(refused(Refusal::Policy(
+                DoorParticipationRefusal::DoorParticipationMismatch,
+            )));
+        }
+        if self.doors != counters(contact)? {
+            return Err(refused(Refusal::MissingRecord));
+        }
+        Ok(())
     }
 
     fn capture(
@@ -263,19 +291,17 @@ pub(in crate::production) struct Work<'a> {
     setup: BeamSetup<'a>,
     input: Cut<'a>,
     weapons: play::RunningWeapons,
-    visits: Vec<actors::DoorContactReceipt>,
+    report: schedule::Report,
     events: Vec<projectiles::Event>,
-    next: Option<Saved>,
 }
 
-pub(in crate::production) fn check_turn(
+pub(in crate::production) const fn check_turn(
     station: &station::State,
     turn: play::RoomTurn,
     work: Option<&Work<'_>>,
 ) -> Result<(), Fault> {
-    match (&station.contacts, work) {
-        (None, None) => Ok(()),
-        (Some(_), Some(_)) if turn == play::RoomTurn::Play => Ok(()),
+    match (&station.contacts, work, turn) {
+        (None, None, _) | (Some(_), Some(_), play::RoomTurn::Play) => Ok(()),
         _ => Err(refused(Refusal::WrongTurn)),
     }
 }
@@ -304,9 +330,8 @@ pub(super) fn advance(
             shots: *shots,
             pending_aim: None,
         },
-        visits: Vec::new(),
+        report: schedule::Report::default(),
         events: Vec::new(),
-        next: None,
     };
     let output = room_admission::advance_room(
         world,
@@ -317,23 +342,35 @@ pub(super) fn advance(
         },
         Some(&mut work),
     )?;
-    let Some(crate::ModeState::Played(state)) = &mut world.mode else {
-        return Err(ProductionFault::WrongScope);
-    };
-    let mut saved = work.next.ok_or(ProductionFault::WrongScope)?;
-    work.weapons.publish_aim(
-        output
-            .room
-            .movement
-            .as_ref()
-            .and_then(|motion| motion.pending_aim),
-    );
-    saved.pending_aim = work.weapons.pending_aim;
-    state.station.contacts = Some(saved);
-    world.projectiles = Some(Box::new(work.weapons.shots));
-    Ok(SceneOutputs::DoorContacts(Box::new(Output {
-        room: output,
-        events: work.events,
-        visits: work.visits,
-    })))
+    work.install(world, output)
+}
+
+impl Work<'_> {
+    fn install(
+        mut self,
+        world: &mut crate::State<OpeningMusicState>,
+        output: RoomOutput,
+    ) -> Result<SceneOutputs, ProductionFault> {
+        let Some(crate::ModeState::Played(state)) = &mut world.mode else {
+            return Err(ProductionFault::WrongScope);
+        };
+        let saved = self.report.next.ok_or(ProductionFault::WrongScope)?;
+        self.weapons.publish_aim(
+            output
+                .room
+                .movement
+                .as_ref()
+                .and_then(|motion| motion.pending_aim),
+        );
+        let _ = state.station.contacts.insert(Saved {
+            pending_aim: self.weapons.pending_aim,
+            ..saved
+        });
+        let _ = world.projectiles.insert(Box::new(self.weapons.shots));
+        Ok(SceneOutputs::DoorContacts(Box::new(Output {
+            room: output,
+            events: self.events,
+            visits: self.report.visits,
+        })))
+    }
 }

@@ -605,8 +605,7 @@ fn validate_scene(
             validate_escape(state, world, escape, rules)
         }
         (Some(ModeState::Played(state)), Some(SceneContent::Played(played))) => {
-            validate_played(world, state, played, rules)?;
-            contacts::validate(world, state, played, rules)
+            validate_played(world, state, played, rules)
                 .and_then(|()| validate_room_shots(world, selection, content.projectiles.as_ref()))
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
@@ -639,7 +638,8 @@ fn validate_played(
         .as_ref()
         .and_then(VideoState::room)
         .ok_or(AdmissionFault::WrongScope)?;
-    super::room_admission::validate(state, video, played, selected)
+    super::room_admission::validate(state, video, played, selected)?;
+    contacts::validate(world, state, played, rules)
 }
 
 fn validate_room_shots(
