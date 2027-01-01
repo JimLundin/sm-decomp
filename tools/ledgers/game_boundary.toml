@@ -74,7 +74,7 @@ decisions = 8
 decisions = 29
 
 ["crates/game/src/production/played/flashback.rs"]
-decisions = 10
+decisions = 8
 
 ["crates/game/src/production/played/flight.rs"]
 decisions = 9
@@ -206,4 +206,4 @@ decisions = 20
 decisions = 3
 
 ["crates/game/src/weapons_projectiles_bridge.rs"]
-decisions = 23
+decisions = 22
