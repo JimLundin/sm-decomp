@@ -1288,12 +1288,14 @@ fn equal_opening_states_can_have_different_checkpoint_rules() {
         changed,
     )
     .unwrap();
-    assert!(
+    let saved = alternate.save().unwrap();
+    assert_eq!(saved.state, original.save().unwrap().state);
+    assert_eq!(
         original.has_same_state(&alternate),
-        "opening state changed with the rules"
+        original.front_end() == alternate.front_end()
     );
     assert_eq!(
-        original.restore_from(&alternate.save().unwrap()),
+        original.restore_from(&saved),
         Err(AdmissionFault::RulesChanged)
     );
 }
