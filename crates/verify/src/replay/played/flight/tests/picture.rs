@@ -5,13 +5,13 @@ use crate::replay::result::Outcome;
 use crate::replay::sprites::{SpritePicture, oam_bytes};
 use game::production::played::front_end::OpeningRules;
 use game::production::{Production, flight_admission};
-use game::state::video::{Registers, Video};
+use game::state::video::Video;
 use oracle_record::{FrameRecord, PpuRegisters};
 use std::collections::BTreeMap;
 
 use super::super::{AdmittedFlight, Run, admit, seeded};
 
-const OBJECT_CUTS: [u64; 3] = [32, 116, 117];
+const OBJECT_CUTS: [u64; 5] = [32, 84, 116, 117, 120];
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
 #[test]
@@ -96,8 +96,9 @@ fn advance_picture(run: &mut Run, input: flight_admission::Cut, observed: Receiv
 
 fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
-    let expected = object_pixels(record, &record.oam, &native);
-    let actual = object_pixels(record, &oam_bytes(&video.memory.oam), &video.committed);
+    let picture = SpritePicture::published(&record.oam, &native).unwrap();
+    let expected = object_ink(&picture, &record.vram, &record.cgram).unwrap();
+    let actual = object_pixels(video);
     assert_ne!(expected.len(), 0, "Flight object layer at cut {cut}");
     let first = expected
         .keys()
@@ -106,13 +107,11 @@ fn check_object_pixels(record: &FrameRecord, video: &Video, cut: u64) {
     assert_eq!(first, None, "Flight object pixels at cut {cut}");
 }
 
-fn object_pixels(
-    art: &FrameRecord,
-    oam: &[u8],
-    display: &Registers,
-) -> BTreeMap<[u8; 2], ObjectPixel> {
-    let picture = SpritePicture::published(oam, display).unwrap();
-    object_ink(&picture, &art.vram, &art.cgram).unwrap()
+fn object_pixels(video: &Video) -> BTreeMap<[u8; 2], ObjectPixel> {
+    let entries = oam_bytes(&video.memory.oam);
+    let picture = SpritePicture::published(&entries, &video.committed).unwrap();
+    let colours = video.memory.cgram.map(|word| word.0);
+    object_ink(&picture, video.memory.vram.as_slice(), &colours).unwrap()
 }
 
 const fn work_start(previous: &FrameRecord) -> session::modes::WorkStart {

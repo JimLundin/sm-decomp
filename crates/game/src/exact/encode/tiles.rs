@@ -225,14 +225,18 @@ pub fn station_pages(
         Err(VideoFault::ArtRejected)
     } else {
         station_page(video, map, graphics)?;
-        crate::commit::write_words(
-            video.memory.vram.as_mut_slice(),
-            place(Station(StationTarget::SpritePage)),
-            1,
-            &planar_words(sprites),
-        );
+        station_sprites(video, sprites);
         Ok(())
     }
+}
+
+pub(crate) fn station_sprites(video: &mut Video, sprites: &TileSheet) {
+    crate::commit::write_words(
+        video.memory.vram.as_mut_slice(),
+        place(Station(StationTarget::SpritePage)),
+        1,
+        &planar_words(sprites),
+    );
 }
 
 fn station_page(

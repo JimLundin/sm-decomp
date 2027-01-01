@@ -59,7 +59,7 @@ fn check_station_publication(rom: &std::path::Path) {
     let origin = Pair { x, y };
     let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
-    let imported_scene = assets.scenes.flight;
+    let imported_scene = assets.scenes.flight.scene;
     let flight_scene = Flight {
         scene: Scene {
             origin,

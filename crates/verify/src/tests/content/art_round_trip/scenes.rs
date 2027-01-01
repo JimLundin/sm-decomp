@@ -52,7 +52,7 @@ fn ceres_flight(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     let sprites = read
         .decompressed(import::reader::RomAddress::new(0x96, 0xd10a))
         .unwrap();
-    let flight = &content.scenes.flight_art;
+    let flight = &content.scenes.flight.art;
     check.planar_4.bytes(
         "Ceres flight sprites",
         art::planar_4bpp(&flight.sprite_tiles),
@@ -63,10 +63,13 @@ fn ceres_flight(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         words(&colours::palette(&flight.palette).map(|CgramWord(word)| word)),
         span(rom, 0x8c, 0xe5e9, 0x200),
     );
-    let engine = flight.effects.get(&flight.engine_accent).unwrap();
-    let light = flight.effects.get(&flight.navigation_light).unwrap();
+    let turn = &content.scenes.flight.scene.turn;
+    let engine = flight.effects.get(&turn.engine_accent).unwrap();
+    let light = flight.effects.get(&turn.navigation_light).unwrap();
     let later = &content.scenes.zebes;
     let station = later.art.effects.get(&later.art.navigation_light).unwrap();
+    assert_ne!(turn.navigation_light, later.art.navigation_light);
+    assert_ne!(turn.engine_accent, turn.navigation_light);
     assert_eq!(engine.first_colour(), 95);
     assert_eq!(light.first_colour(), 237);
     assert_eq!(station.first_colour(), 109);

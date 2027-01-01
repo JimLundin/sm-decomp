@@ -50,8 +50,7 @@ pub struct Scene<S, A> {
 pub struct Scenes {
     pub intro: intro::Scene,
     pub intro_rooms: intro::RoomCells,
-    pub flight: flight::Scene,
-    pub flight_art: flight::Art,
+    pub flight: flight::CeresFlight,
     pub explosion: explosion::Station,
     pub zebes: zebes::Zebes,
     pub discovery: discovery::Scene,
@@ -142,7 +141,10 @@ impl Content {
         self.ceres.graphics.validate()?;
         self.ceres.flyby.art.validate()?;
         self.scenes.flashback.validate()?;
-        self.scenes.flight_art.validate()?;
+        self.scenes
+            .flight
+            .art
+            .validate(&self.scenes.flight.scene.turn)?;
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
         check_save(&self.save)?;

@@ -50,8 +50,10 @@ impl Lorom<'_> {
         Ok(Scenes {
             intro,
             intro_rooms: intro::room_cells(self)?,
-            flight: flight::import(self)?,
-            flight_art: flight::picture(self)?,
+            flight: data::assets::flight::CeresFlight {
+                scene: flight::import(self)?,
+                art: flight::picture(self)?,
+            },
             explosion: explosion::import(self)?,
             zebes: zebes::import(self)?,
             discovery: discovery::load(self)?,

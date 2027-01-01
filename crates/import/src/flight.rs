@@ -1,15 +1,18 @@
 use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
+use crate::zebes::ENGINE;
 use data::assets::flight::{
     Art, Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet, SpriteWrap,
     TypedLetter, VortexLook, WholePlace,
 };
+use data::assets::zebes::ColourEffectRef;
 use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
 use types::program::clip::Clip;
 use types::program::{Frames, Program, Step, StepIndex};
 
+const NAVIGATION: ColourEffectRef = ColourEffectRef(5);
 const CODE: u8 = 0x8b;
 const LABEL: u8 = 0x8c;
 
@@ -96,18 +99,14 @@ fn drifter_placement(read: Reader<'_>, kind: Drifter) -> Result<Option<SpritePla
 
 pub(crate) fn picture(rom: Lorom<'_>) -> Result<Art, Refused> {
     use crate::explosion::{space_sprites, sprite_sheet, station_palette};
-    use crate::zebes::{ENGINE, EffectEntry, effect_content, engine_accent, light_program};
-    use data::assets::zebes::ColourEffectRef;
+    use crate::zebes::{EffectEntry, effect_content, engine_accent, light_program};
 
-    const NAVIGATION: ColourEffectRef = ColourEffectRef(5);
     let read = Reader::new(rom, "Ceres flight picture");
     let accent = read.operand(RomAddress::new(CODE, 0xbe65), 0xa0)?;
     let light = read.operand(RomAddress::new(CODE, 0xbe6c), 0xa0)?;
     Ok(Art {
         sprite_tiles: sprite_sheet(read, &space_sprites(read)?)?,
         palette: station_palette(read)?,
-        engine_accent: ENGINE,
-        navigation_light: NAVIGATION,
         effects: effect_content(Vec::from([
             EffectEntry {
                 reference: ENGINE,
@@ -141,6 +140,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         VORTEX_DRIFT,
     )?);
     let turn = SceneTurn {
+        engine_accent: ENGINE,
+        navigation_light: NAVIGATION,
         angle: turn_angle,
         plane: turn_plane,
         sprites: EnumMap::try_from_fn(|kind| drifter_placement(turn_reader, kind))?,

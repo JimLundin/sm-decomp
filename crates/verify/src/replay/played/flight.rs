@@ -257,6 +257,9 @@ fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     Ok(Continuation {
         owners: flight_admission::Continuation {
             journey,
+            effects: render::colour_effects::ColourEffectsState::all_free(
+                flight_admission::Rules::REFERENCE.effects.places,
+            ),
             opening: music_request::seed(seed, flow::modes::Mode::FlightToCeres)?,
             arrival: super::start::arrival(&seed.wram)?,
             goal: flight_admission::RoomGoal::Seeded(Box::new(super::colours::goal(&seed.wram)?)),
@@ -572,6 +575,13 @@ pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
             dependency: format!("played frame {}", crate::replay::failure_text(&journey)),
         },
         AdvanceFault::Sprites(sprites) => crate::replay::sprite_refusal(Some(cut), sprites),
+        AdvanceFault::ColourEffect(effect) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!(
+                "played Flight colour effect {}",
+                crate::replay::failure_text(&effect)
+            ),
+        },
         AdvanceFault::Cartridge(cartridge) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!(

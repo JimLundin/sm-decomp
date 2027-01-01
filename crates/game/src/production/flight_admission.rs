@@ -3,12 +3,14 @@ use super::{
     AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
     Unsupported, systems,
 };
-use crate::exact::encode::display;
+use crate::exact::encode::{colours, display, tiles};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
+use data::assets::flight::{Art, CeresFlight};
 use flow::modes::{OpeningCutFailure, OpeningMusicState};
+use render::colour_effects::ColourEffectsState;
 use scenes::flight::{
-    Flight,
+    Flight, FlightPictureRequest, FlightReport,
     state::{FlightStage, Scene},
 };
 use serde::{Deserialize, Serialize};
@@ -47,6 +49,7 @@ impl RoomGoal {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Continuation<Opening> {
     pub journey: flight::Journey,
+    pub effects: ColourEffectsState,
     pub opening: Opening,
     pub arrival: ArrivalCarry,
     pub goal: RoomGoal,
@@ -59,6 +62,7 @@ impl Continuation<flow::modes::SavedOpeningMusic> {
     ) -> Result<Continuation<OpeningMusicState>, AdmissionFault> {
         Ok(Continuation {
             journey: self.journey,
+            effects: self.effects,
             opening: self
                 .opening
                 .restore(&content.bank)
@@ -85,6 +89,7 @@ impl Continuation<OpeningMusicState> {
         front: &front_end::State<OpeningMusicState>,
         handoff: &flow::modes::HandOn<()>,
         cartridge: &front_end::Cartridge,
+        effects: effects::palette::Rules,
     ) -> Option<IntroHandoff> {
         let front_end::Mode::FlightToCeres = handoff.owner else {
             return None;
@@ -112,6 +117,7 @@ impl Continuation<OpeningMusicState> {
         Some(IntroHandoff {
             continuation: Self {
                 journey,
+                effects: ColourEffectsState::all_free(effects.places),
                 arrival,
                 goal: RoomGoal::Fresh,
                 opening: opening.clone(),
@@ -125,12 +131,14 @@ impl Continuation<OpeningMusicState> {
 pub struct Rules {
     pub scene: scenes::flight::Rules,
     pub sprites: render::budget::Rules,
+    pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
         scene: scenes::flight::Rules::REFERENCE,
         sprites: render::budget::Rules::REFERENCE,
+        effects: effects::palette::Rules::REFERENCE,
     };
 }
 
@@ -139,6 +147,7 @@ pub enum AdvanceFault {
     Checkpoint,
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
+    ColourEffect(effects::palette::Unsupported),
     Cartridge(front_end::Fault),
 }
 
@@ -170,6 +179,8 @@ pub(super) struct FlightMachine<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckpointContent {
     flight: Flight,
+    art: Art,
+    effects: effects::palette::Rules,
     format: Format,
     bank: sound::MusicBank,
 }
@@ -177,6 +188,7 @@ pub struct CheckpointContent {
 #[derive(Serialize)]
 struct CheckpointWire<'a> {
     scene: &'a Scene,
+    art: &'a Art,
     format: &'a Format,
     bank: &'a sound::MusicBank,
 }
@@ -185,6 +197,7 @@ impl Serialize for CheckpointContent {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         CheckpointWire {
             scene: &self.flight.scene,
+            art: &self.art,
             format: &self.format,
             bank: &self.bank,
         }
@@ -194,8 +207,15 @@ impl Serialize for CheckpointContent {
 
 impl CheckpointContent {
     #[must_use]
-    pub const fn new(scene: Scene, format: Format, rules: Rules, bank: sound::MusicBank) -> Self {
+    pub fn new(
+        CeresFlight { scene, art }: CeresFlight,
+        format: Format,
+        rules: Rules,
+        bank: sound::MusicBank,
+    ) -> Self {
         Self {
+            art,
+            effects: rules.effects,
             flight: Flight {
                 scene,
                 rules: rules.scene,
@@ -212,6 +232,11 @@ impl CheckpointContent {
     }
 
     #[must_use]
+    pub const fn art(&self) -> &Art {
+        &self.art
+    }
+
+    #[must_use]
     pub const fn format(&self) -> &Format {
         &self.format
     }
@@ -221,6 +246,7 @@ impl CheckpointContent {
         Rules {
             scene: self.flight.rules,
             sprites: self.flight.sprite_budget,
+            effects: self.effects,
         }
     }
 
@@ -254,7 +280,7 @@ impl CheckpointContent {
             cut,
         )?;
         if let Some(scene_report) = &report.scene {
-            flight::publish(video, scene_report).map_err(AdvanceFault::Sprites)?;
+            self.publish(video, &mut state.effects, scene_report)?;
         }
         state.travelled(journey, opening);
         clock.commit(next_clock);
@@ -262,6 +288,41 @@ impl CheckpointContent {
             target.commit(next_cartridge);
         }
         Ok(report)
+    }
+
+    fn publish(
+        &self,
+        video: &mut Video,
+        places: &mut ColourEffectsState,
+        report: &FlightReport,
+    ) -> Result<(), AdvanceFault> {
+        let mut colours = colours::read_palette(&video.memory.cgram);
+        let mut requests = Vec::new();
+        for request in &report.picture_requests {
+            match request {
+                FlightPictureRequest::InstallFlightArt => {
+                    tiles::station_sprites(video, &self.art.sprite_tiles);
+                    colours = Some(self.art.palette.clone());
+                }
+                FlightPictureRequest::ColourEffect(effect) => requests.push(*effect),
+            }
+        }
+        let mut palette = colours.ok_or(AdvanceFault::Checkpoint)?;
+        effects::palette::play_cut(
+            places,
+            &mut palette,
+            effects::palette::Cut {
+                content: &self.art.effects,
+                rules: self.effects,
+                requests,
+                finished_frames: 1,
+            },
+        )
+        .map_err(AdvanceFault::ColourEffect)?;
+        flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
+        video.batch.stage_cgram(&colours::palette(&palette));
+        video.upload_cgram();
+        Ok(())
     }
 
     fn next_cartridge(
@@ -299,6 +360,11 @@ impl CheckpointContent {
     ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
+        self.art
+            .validate(&self.flight.scene.turn)
+            .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
+        effects::palette::check_state(&state.effects, &self.art.effects, self.effects)
+            .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
         let active = match state.journey.stage {
             flight::Stage::Flight(_) => flow::modes::Mode::FlightToCeres,
             flight::Stage::Arrival(_) => flow::modes::Mode::Arrival,
@@ -409,6 +475,7 @@ impl Production {
                 .cartridge
                 .as_deref()
                 .ok_or(AdmissionFault::WrongScope)?,
+            flight.effects,
         )
         .ok_or(AdmissionFault::WrongScope)?;
         let mut world = Box::new(crate::State {

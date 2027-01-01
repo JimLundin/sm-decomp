@@ -3,6 +3,7 @@ use crate::production::flight_admission::Cut;
 use flow::modes::{MusicLoadTiming, OpeningMusicState};
 use render::SpriteSet;
 use render::budget;
+use render::colour_effects::{ColourEffect, ColourEffectRef, ColourEffectsState};
 use render::light::ScreenLight;
 use render::plane::{PlaneAngle, PlaneZoom};
 use render::sprite::SpriteFigure;
@@ -28,6 +29,8 @@ fn scene() -> Scene {
             speed: RushSpeed(0),
         },
         turn: SceneTurn {
+            engine_accent: ColourEffectRef(1),
+            navigation_light: ColourEffectRef(2),
             angle: PlaneAngle(0),
             plane: AT,
             sprites: enum_map::EnumMap::default(),
@@ -175,6 +178,7 @@ fn waiting_owners() -> crate::production::flight_admission::Continuation<Opening
     let initial = crate::production::played::tests::state(Vec::new());
     flight_admission::Continuation {
         journey: Journey::start(),
+        effects: ColourEffectsState::all_free(flight_admission::Rules::REFERENCE.effects.places),
         opening: OpeningMusicState::POWER_ON,
         goal: flight_admission::RoomGoal::Fresh,
         arrival: flight_admission::ArrivalCarry {
@@ -187,12 +191,32 @@ fn waiting_owners() -> crate::production::flight_admission::Continuation<Opening
     }
 }
 
+fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
+    use data::assets::art::{Tile, TileSheet};
+    use data::assets::explosion::SCENE_SHEET_TILES;
+    let effect = |index| {
+        let show =
+            types::program::clip::show(Vec::from([render::Colour::new(31).unwrap()]), Frames::ONE);
+        ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap()
+    };
+    let art = data::assets::flight::Art {
+        sprite_tiles: TileSheet(vec![Tile::default(); SCENE_SHEET_TILES]),
+        palette: render::Palette::BLACK,
+        effects: [
+            (scene.turn.engine_accent, effect(1)),
+            (scene.turn.navigation_light, effect(2)),
+        ]
+        .into(),
+    };
+    data::assets::flight::CeresFlight { scene, art }
+}
+
 fn checkpoint_content(
     art: Scene,
     rules: crate::production::flight_admission::Rules,
 ) -> crate::production::flight_admission::CheckpointContent {
     crate::production::flight_admission::CheckpointContent::new(
-        art,
+        picture(art),
         crate::exact::save_files::Format::test_format(),
         rules,
         data::assets::music::bank().unwrap(),

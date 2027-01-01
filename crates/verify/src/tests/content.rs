@@ -56,11 +56,11 @@ impl MissingArt {
             Self::ZebesPlanet => remove_zebes_planet(content),
             Self::FlightTiles => {
                 let data::assets::art::TileSheet(tiles) =
-                    &mut content.scenes.flight_art.sprite_tiles;
+                    &mut content.scenes.flight.art.sprite_tiles;
                 tiles.clear();
             }
             Self::FlightEffect(reference) => {
-                let _ = content.scenes.flight_art.effects.remove(&reference);
+                let _ = content.scenes.flight.art.effects.remove(&reference);
             }
         }
     }
@@ -114,7 +114,7 @@ fn reject_missing(installer: &Installer, content: &data::assets::Content) {
     );
     reject(MissingArt::ArrivalBeam, InvalidContent::ArrivalBeam);
     reject(MissingArt::FlightTiles, InvalidContent::FlightTiles);
-    let flight = &content.scenes.flight_art;
+    let flight = &content.scenes.flight.scene.turn;
     for reference in [flight.engine_accent, flight.navigation_light] {
         reject(
             MissingArt::FlightEffect(reference),
