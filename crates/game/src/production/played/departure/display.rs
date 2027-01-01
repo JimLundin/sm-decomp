@@ -22,7 +22,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
         publish(
             video,
             &state.model.carried.palette,
-            &state.model.carried.sprites,
+            &crate::exact::sprites::table::encode(&state.model.carried.sprites, &video.batch.oam),
         );
     }
 }

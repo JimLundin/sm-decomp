@@ -213,6 +213,11 @@ impl LiveRoom {
                     health: room.health,
                 },
                 colours: departing_colours(room, room_video)?,
+                cursor: room_video.video.batch.sprites,
+                sprites: room_video
+                    .sprite_tables
+                    .take()
+                    .ok_or(TransferFault::MissingSprites)?,
                 platform: room_video.pending_platform(),
                 hud: Some(hud),
             };
@@ -255,6 +260,7 @@ impl LiveRoom {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransferFault {
     MissingPalette,
+    MissingSprites,
     Phase,
     Cartridge(front_end::Fault),
 }

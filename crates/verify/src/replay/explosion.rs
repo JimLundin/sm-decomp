@@ -201,7 +201,8 @@ pub(crate) fn seed_state(
                     seed,
                     "station seed palette",
                 )?),
-                sprites: oam,
+                sprites: game::exact::sprites::table::admit(render::budget::Rules::REFERENCE, &oam)
+                    .map_err(|_| data_failure(Some(seed.index), "station sprite admission"))?,
                 destination,
             },
             places: super::colour_effects::station_places(

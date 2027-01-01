@@ -57,10 +57,12 @@ fn whole_pixels(at: Position) -> Pair<i32> {
 
 pub(crate) fn prepare(
     batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
+    cursor: &mut render::budget::Cursor,
     frame: StandingFrame,
     art: &Standing,
 ) -> Result<(), Fault> {
-    crate::exact::encode::standing::queue(batch, request(frame, art)?)
+    crate::exact::encode::standing::queue(batch, table, cursor, request(frame, art)?)
 }
 
 pub(crate) fn request(

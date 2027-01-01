@@ -117,7 +117,11 @@ fn completed_station(
         health,
         subtitles: scenes::zebes::content::SubtitleChoice::EnglishOnly,
         palette: Box::new(palette.clone()),
-        sprites: crate::state::video::Oam::default(),
+        sprites: crate::exact::sprites::table::admit(
+            render::budget::Rules::REFERENCE,
+            &crate::state::video::Oam::default(),
+        )
+        .unwrap(),
         destination: types::NamedStart::LandingSite,
     }
     .admit(rules.effects.places)

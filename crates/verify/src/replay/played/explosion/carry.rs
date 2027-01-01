@@ -186,7 +186,10 @@ pub(super) fn origin(
     record: &FrameRecord,
 ) -> Result<game::State<OpeningMusicState>, Outcome> {
     let RecordedRoom { placement, shadow } = room(record)?;
-    let sprites = station.model.carried.sprites;
+    let sprites = game::exact::sprites::table::encode(
+        &station.model.carried.sprites,
+        &game::state::video::Oam::default(),
+    );
     let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);
     let carry = Carry {
         room: placement.room,

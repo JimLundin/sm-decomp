@@ -197,7 +197,7 @@ impl Shaft {
             health: receipt.health,
             subtitles: run.subtitles,
             palette: Box::new(receipt.colours.clone()),
-            sprites: receipt.oam,
+            sprites: receipt.sprites.clone(),
             destination: run.destination,
         };
         let next_entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)

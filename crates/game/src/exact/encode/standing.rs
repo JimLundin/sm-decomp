@@ -41,6 +41,8 @@ pub(crate) fn request(
 
 pub(crate) fn queue(
     batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
+    cursor: &mut render::budget::Cursor,
     StandingRequest { request, strips }: StandingRequest,
 ) -> Result<(), Fault> {
     let count = request.figure.count();
@@ -56,8 +58,7 @@ pub(crate) fn queue(
             &[request],
         )
         .map_err(Fault::Sprites)?;
-    batch
-        .write_sprite_group(&group, start..end)
+    super::sprites::table::stage(batch, table, cursor, &group, start..end)
         .map_err(Fault::Sprites)?;
     batch.queue_standing_strips(strips);
     Ok(())

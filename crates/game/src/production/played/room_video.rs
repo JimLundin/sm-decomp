@@ -48,11 +48,15 @@ impl SampledPicture {
     fn encode(
         self,
         batch: &mut NmiBatch,
+        table: &mut render::sprite::SpriteTable,
         content: &Content,
         sets: &OwnerSets,
     ) -> Result<Option<Platform>, Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        shaft_picture::encode(batch, self.draws, content, sets)?;
+        shaft_picture::encode(batch, table, self.draws, content, sets)?;
+        if matches!(self.sink, super::RoomDisplay::Encode) {
+            batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
+        }
         Ok(self
             .platform
             .map(|look| art.platform_tiles(look))
@@ -66,6 +70,7 @@ impl SampledPicture {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
+    pub sprite_tables: Option<crate::production::blackout::Tables>,
     pub published_palette: Option<render::Palette>,
     pub published_light: Option<render::light::ScreenLight>,
     pub published_back: Option<types::Pair<types::Px>>,
@@ -90,6 +95,7 @@ impl Default for RoomVideo {
         };
         Self {
             video: Box::default(),
+            sprite_tables: None,
             published_palette: None,
             published_light: None,
             published_back: None,
@@ -188,17 +194,55 @@ impl RoomVideo {
         self.pending_platform
     }
 
+    pub fn admit_sprites(&mut self) -> Result<(), Fault> {
+        use crate::exact::sprites::table::admit;
+        let rules = self.video.batch.sprites.rules;
+        self.sprite_tables = Some(crate::production::blackout::Tables {
+            prepared: admit(rules, &self.video.batch.oam).map_err(Fault::Sprites)?,
+            published: admit(rules, &self.video.memory.oam).map_err(Fault::Sprites)?,
+        });
+        Ok(())
+    }
+
+    fn next_tables(&self) -> Result<crate::production::blackout::Tables, Fault> {
+        if let Some(history) = &self.sprite_tables {
+            return Ok(history.clone());
+        }
+        let empty = crate::exact::sprites::table::admit(
+            self.video.batch.sprites.rules,
+            &crate::state::video::Oam::default(),
+        )
+        .map_err(Fault::Sprites)?;
+        Ok(crate::production::blackout::Tables {
+            prepared: empty.clone(),
+            published: empty,
+        })
+    }
+
     pub(super) fn route_shaft_sprites(&mut self, display: Option<super::RoomDisplay>) {
-        self.sprite_pending
-            .route(&mut self.video, &mut self.pending_platform, display);
+        self.sprite_pending.route(
+            &mut self.video,
+            &mut self.pending_platform,
+            display,
+            self.sprite_tables.as_ref(),
+        );
     }
 
     pub(super) fn publish_deferred_shaft(&mut self, content: &Content) -> Result<(), Fault> {
-        self.sprite_pending.publish(&mut self.video.batch, content)
+        self.sprite_pending
+            .publish(&mut self.video.batch, content)?;
+        if let Some(history) = &mut self.sprite_tables {
+            history.install(None, PassagePublication::Publishes);
+        }
+        Ok(())
     }
 
     pub(in crate::production) fn has_sprite_rules(&self, rules: render::budget::Rules) -> bool {
-        self.video.has_sprite_rules(rules) && self.sprite_pending.has_rules(rules)
+        self.video.has_sprite_rules(rules)
+            && self.sprite_pending.has_rules(rules)
+            && self.sprite_tables.as_ref().is_none_or(|tables| {
+                tables.published.rules() == rules && tables.prepared.rules() == rules
+            })
     }
 
     pub(super) fn prepare_shaft_picture(
@@ -207,11 +251,14 @@ impl RoomVideo {
         content: &Content,
         sets: &OwnerSets,
     ) -> Result<(), Fault> {
+        let mut tables = self.next_tables()?;
         self.sprite_pending.prepare(
             sampled.sink,
             (&mut self.video.batch, &mut self.pending_platform),
-            |batch| sampled.encode(batch, content, sets),
-        )
+            |batch| sampled.encode(batch, &mut tables.prepared, content, sets),
+        )?;
+        self.sprite_tables = Some(tables);
+        Ok(())
     }
 
     pub(super) fn offer_enemy_tiles(
@@ -336,10 +383,15 @@ impl RoomVideo {
 
     pub(super) fn prepare_ordinary_sprites(
         &mut self,
-        draw: impl FnOnce(&mut NmiBatch) -> Result<super::ridley_picture::Spans, Fault>,
+        draw: impl FnOnce(
+            &mut NmiBatch,
+            &mut render::sprite::SpriteTable,
+        ) -> Result<super::ridley_picture::Spans, Fault>,
     ) -> Result<super::ridley_picture::Spans, Fault> {
         let mut batch = self.video.batch.begin_frame();
-        let drawn = draw(&mut batch)?;
+        let mut tables = self.next_tables()?;
+        let drawn = draw(&mut batch, &mut tables.prepared)?;
+        self.sprite_tables = Some(tables);
         self.video.batch.stage_sprite_frame(&batch);
         self.sprite_pending = Sprites::Pending;
         Ok(drawn)

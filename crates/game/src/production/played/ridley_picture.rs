@@ -181,13 +181,14 @@ impl State {
         if sampled.is_none() && samus.is_none() {
             return Ok(Spans::default());
         }
-        room_video.prepare_ordinary_sprites(|batch| {
-            Self::encode_ordinary_sprites(batch, samus, sampled.unwrap_or_default(), sets)
+        room_video.prepare_ordinary_sprites(|batch, table| {
+            Self::encode_ordinary_sprites(batch, table, samus, sampled.unwrap_or_default(), sets)
         })
     }
 
     fn encode_ordinary_sprites(
         batch: &mut NmiBatch,
+        table: &mut render::sprite::SpriteTable,
         samus: Option<&[player::appearance::BodyDraw]>,
         OrdinaryActorDraws { early, body, late }: OrdinaryActorDraws,
         sets: &OwnerSets,
@@ -217,6 +218,7 @@ impl State {
         let frame = batch
             .compose_frame(sets, &order, &requests)
             .map_err(Fault::Sprites)?;
+        crate::exact::sprites::table::apply(table, &frame, None).map_err(Fault::Sprites)?;
         Ok(Spans {
             samus: samus.map(|_| span(&frame, visible)),
             door: door.map(|index| span(&frame, index..index.saturating_add(1))),

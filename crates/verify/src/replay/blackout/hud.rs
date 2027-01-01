@@ -49,6 +49,8 @@ pub(crate) fn locked(state: State, hud: LockedHud) -> State {
             },
         platform,
         colours,
+        sprites,
+        cursor,
         ..
     } = state;
     State {
@@ -62,6 +64,8 @@ pub(crate) fn locked(state: State, hud: LockedHud) -> State {
         },
         platform,
         colours,
+        sprites,
+        cursor,
         hud: Some(hud),
     }
 }

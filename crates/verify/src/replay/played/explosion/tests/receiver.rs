@@ -63,6 +63,9 @@ fn check_turn(
     cut: u64,
 ) -> Result<Production, Outcome> {
     let expected = advance(control, input);
+    if matches!(cut, 13_312 | 13_313) {
+        check_without_video(&sender, control, input, &expected)?;
+    }
     let waiting = stage(&sender) == Some(ExplosionStage::WaitingForMusic);
     let mut run = if waiting { restart(sender) } else { sender };
     let alternate = if waiting || cut == 13_313 {
@@ -85,6 +88,30 @@ fn check_turn(
     assert!(expected == actual, "escape output at {cut}");
     assert!(receiver.eq(control), "escape continuation at {cut}");
     Ok(receiver)
+}
+
+fn check_without_video(
+    sender: &Production,
+    control: &Production,
+    input: &Input,
+    expected: &Bus,
+) -> Result<(), Outcome> {
+    let (Input::Shaft { work, .. }, Some(game::production::SceneContent::Escape(content))) =
+        (input, sender.content().scene.as_ref())
+    else {
+        return Err(crate::replay::data_failure(None, "suspended shaft"));
+    };
+    let mut state = sender.blackout().unwrap().clone();
+    let mut cartridge = sender.cartridge().unwrap().clone();
+    let mut clock = sender.frame_clock().unwrap();
+    let report = state
+        .resume_suspended(&mut cartridge, &mut clock, *work, &content.shaft)
+        .unwrap();
+    assert_eq!(report, requests(expected));
+    assert!(Some(&state) == control.blackout(), "suspended owners");
+    assert!(Some(&cartridge) == control.cartridge(), "suspended save");
+    assert_eq!(Some(clock), control.frame_clock());
+    Ok(())
 }
 
 fn check_completion(

@@ -539,11 +539,11 @@ struct PublishedObjects {
 fn published_objects(video: &game::state::video::Video, out: &Output) -> PublishedObjects {
     match out.dispatch.as_deref() {
         Some(&game::production::blackout::Dispatch {
-            oam,
+            ref sprites,
             colours: render::Palette(colours),
             ..
         }) => PublishedObjects {
-            oam,
+            oam: game::exact::sprites::table::encode(sprites, &video.memory.oam),
             colours: colours.map(render::Colour::bits),
         },
         None => PublishedObjects {

@@ -259,6 +259,7 @@ impl RoomAdmission {
             .and_then(crate::VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
         video.install_arrival_image(platform, brightness, self.rules.sprites);
+        video.admit_sprites().map_err(AdmissionFault::Played)?;
         world.arrived(room, video, clock);
         flight.commit(self.admit_arrived(world, flight)?);
         Ok(())

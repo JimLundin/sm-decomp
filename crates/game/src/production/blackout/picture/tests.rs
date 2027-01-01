@@ -34,7 +34,16 @@ fn the_carried_timer_keeps_only_admitted_pieces_in_draw_order() {
             sprites: Cursor::start(rules),
             ..NmiBatch::default()
         };
-        let carried = draw(&mut batch, &figures(border), picture).unwrap();
+        let mut cursor = batch.sprites;
+        let mut table = crate::exact::sprites::table::admit(rules, &batch.oam).unwrap();
+        let carried = draw(
+            &mut batch,
+            &mut table,
+            &mut cursor,
+            &figures(border),
+            picture,
+        )
+        .unwrap();
         let expected = std::iter::repeat_n(TimerSprite(0x6b01), border)
             .chain((0x0a00..=0x0a05).take(digits).map(TimerSprite))
             .collect::<Vec<_>>();

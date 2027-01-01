@@ -53,7 +53,10 @@ impl Run {
             | landing_site::Work::Drain => LoaderWork::Continue,
         };
         let mut departure = self.departure;
-        let taken = take_loader_cut::<player::health::State, Oam>(&mut departure, offered);
+        let taken = take_loader_cut::<player::health::State, render::sprite::SpriteTable>(
+            &mut departure,
+            offered,
+        );
         let destination = match (taken, departure.scene) {
             (CutTaken::LoaderOpens(entry), _) => Ok(entry.start),
             (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => {
@@ -159,7 +162,7 @@ impl Run {
 struct SceneStep<'s> {
     content: &'s Content,
     rules: Rules,
-    scheduled: &'s ScheduledCut<player::health::State, Oam>,
+    scheduled: &'s ScheduledCut<player::health::State, render::sprite::SpriteTable>,
     opening: Option<StationDisplay>,
     cut: &'s explosion::Cut,
     flight: zebes::Frame,
@@ -170,7 +173,7 @@ impl Scene {
         &self,
         clock: frame::State,
         content: &Content,
-    ) -> Result<SceneObservation<player::health::State, Oam>, Fault> {
+    ) -> Result<SceneObservation<player::health::State, render::sprite::SpriteTable>, Fault> {
         Ok(match self {
             Self::Station(station) => SceneObservation::Station(
                 station
@@ -283,7 +286,9 @@ const fn require_flight_start(out: &zebes::Output) -> Result<(), Fault> {
     }
 }
 
-pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State {
+pub(super) fn flight(
+    start: HandOn<player::health::State, render::sprite::SpriteTable>,
+) -> zebes::State {
     zebes::State::start(
         zebes::SceneSeed {
             health: start.health,
@@ -291,7 +296,7 @@ pub(super) fn flight(start: HandOn<player::health::State, Oam>) -> zebes::State 
                 palette: *start.palette,
                 effects: start.places,
             },
-            oam: start.sprites,
+            oam: crate::exact::sprites::table::encode(&start.sprites, &Oam::default()),
             subtitles: start.subtitles,
         },
         start.destination,

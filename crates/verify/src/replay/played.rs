@@ -1189,6 +1189,7 @@ fn seeded_video(
         room_video.restore_video(admitted);
     }
     seed::room_picture(seed, &mut room_video, room, station.stage)?;
+    room_video.admit_sprites().map_err(seed_contents_failure)?;
     Ok(Box::new(room_video))
 }
 

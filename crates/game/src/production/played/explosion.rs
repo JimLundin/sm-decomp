@@ -15,7 +15,7 @@ use sound::MusicReply;
 use types::NamedStart;
 use types::Pair;
 
-use crate::state::video::{NmiBatch, Oam};
+use render::sprite::SpriteTable;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cut {
@@ -37,7 +37,7 @@ impl CutWork<'_> {
 
 #[derive(serde::Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub model: StationState<player::health::State, Oam>,
+    pub model: StationState<player::health::State, SpriteTable>,
 }
 
 pub struct AffinePlane {
@@ -133,7 +133,9 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Station, rules: CinematicRules) -> Result<(), Fault> {
-        if self.model.carried.destination == NamedStart::LandingSite {
+        if self.model.carried.destination == NamedStart::LandingSite
+            && self.model.carried.sprites.rules() == rules.sprites
+        {
             self.model
                 .validate_bursts(Some(&content.scene.tracks))
                 .map_err(Fault::Scene)?;
@@ -250,14 +252,8 @@ impl State {
     }
 
     fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
-        let mut batch = NmiBatch {
-            oam: self.model.carried.sprites,
-            sprites: render::budget::Cursor::start(sprite_frame.rules),
-            ..NmiBatch::default()
-        };
-        batch.prepare_frame(sprite_frame).map_err(Fault::Sprites)?;
-        self.model.carried.show_sprites(batch.oam);
-        Ok(())
+        crate::exact::sprites::table::apply(&mut self.model.carried.sprites, sprite_frame, None)
+            .map_err(Fault::Sprites)
     }
 }
 

@@ -67,6 +67,11 @@ fn admit_with_capacities(
         usize::from(rules.departure.effects.places.get()),
         Place::Free,
     );
+    let original =
+        game::exact::sprites::table::encode(&station.model.carried.sprites, &Oam::default());
+    station.model.carried.show_sprites(
+        game::exact::sprites::table::admit(rules.departure.sprites, &original).unwrap(),
+    );
     let video = platform_video(&mut world.video).unwrap();
     let sprites = Cursor::start(rules.departure.sprites);
     video.batch.clone_from(&game::state::video::NmiBatch {
@@ -146,7 +151,7 @@ fn check_carried_station(live: &Production) {
         .find(|place| matches!(place, Place::Running(_)))
         .expect("Station carries a running effect");
     assert_ne!(
-        station.model.carried.sprites,
+        game::exact::sprites::table::encode(&station.model.carried.sprites, &Oam::default()),
         Oam::default(),
         "Station carries OAM"
     );

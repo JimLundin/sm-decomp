@@ -849,3 +849,53 @@ fn a_relabelled_group_cannot_overwrite_the_second_size_setting() {
     );
     assert_eq!(target, before);
 }
+
+#[test]
+fn typed_groups_follow_their_planned_writes_and_keep_upper_attributes() {
+    let large = lone_large_piece();
+    let lone = lone_request(SpriteFigure::new(Vec::from([large]), Vec::new()).unwrap());
+    let fill = SpriteDrawRequest {
+        rank: SpriteRank::of::<0>(),
+        placing: Placing::Capped,
+        figure: small_copies(large, large.look.picture),
+        ..lone.clone()
+    };
+    let other = SpriteDrawRequest {
+        rank: SpriteRank::of::<2>(),
+        place: Pair { x: 49, y: 112 },
+        figure: SpriteFigure::new(Vec::from([piece(3, 2, SpriteSize::Small)]), Vec::new()).unwrap(),
+        ..lone.clone()
+    };
+    let order = SpriteFrameOrder::only(lone.layer);
+    let plan = frame(
+        Rules::REFERENCE,
+        &BASE_COLOURS,
+        &order,
+        &[fill, lone, other],
+    )
+    .unwrap();
+    let mut expected = batch(0);
+    let mut typed = super::table::admit(plan.rules, &expected.oam).unwrap();
+    expected.prepare_frame(&plan).unwrap();
+    super::table::apply(&mut typed, &plan, None).unwrap();
+    let actual = super::table::encode(&typed, &Oam::default());
+    assert_eq!(actual, expected.oam);
+    assert_eq!(plan.next, SlotsUsed(130));
+    assert_ne!(actual.high.get(..4), actual.high.get(4..8));
+}
+
+#[test]
+fn a_contribution_refuses_a_changed_cursor_before_staging() {
+    let mut output = batch(4);
+    let mut cursor = batch(3).sprites;
+    let request = capped_request(capped_down_figure());
+    let plan = output
+        .plan_sprite_layer(&BASE_COLOURS, request.layer, &[request])
+        .unwrap();
+    let mut table = super::table::admit(plan.rules, &output.oam).unwrap();
+    let original = table.clone();
+    let result = super::table::stage(&mut output, &mut table, &mut cursor, &plan, 4..5);
+    assert_eq!(result, Err(super::Refusal::InvalidCursor));
+    assert_eq!(table, original);
+    assert_eq!(output, batch(4));
+}

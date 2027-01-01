@@ -244,7 +244,9 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         early,
         ..Default::default()
     };
-    let spans = super::State::encode_ordinary_sprites(&mut batch, None, draws, &sets).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let spans =
+        super::State::encode_ordinary_sprites(&mut batch, &mut table, None, draws, &sets).unwrap();
     assert_eq!(spans.door, Some(2..3));
     assert_eq!(spans.samus, None);
     assert_eq!(batch.sprites.used, render::budget::SlotsUsed(3));
@@ -299,7 +301,7 @@ fn prepared_room() -> RoomVideo {
     let mut room_video = RoomVideo::default();
     let prepared = turn_request(figure(7, 0), render::budget::Placing::Wrapping);
     let _ = room_video
-        .prepare_ordinary_sprites(|batch| {
+        .prepare_ordinary_sprites(|batch, _| {
             batch
                 .append_sprite_request(&test_owner_sets(), &prepared)
                 .map(|()| super::Spans::default())
@@ -347,8 +349,15 @@ fn an_attached_door_follows_the_wrapped_destination_of_earlier_draws() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
-    let spans =
-        super::State::encode_ordinary_sprites(&mut batch, None, draws, &test_owner_sets()).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let spans = super::State::encode_ordinary_sprites(
+        &mut batch,
+        &mut table,
+        None,
+        draws,
+        &test_owner_sets(),
+    )
+    .unwrap();
     assert_eq!(spans.door, Some(0..1));
     assert_eq!(batch.oam.low.first().unwrap().tile, 23);
 }
@@ -367,8 +376,15 @@ fn a_wrapping_door_keeps_the_pre_and_post_draw_cursor() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
-    let spans =
-        super::State::encode_ordinary_sprites(&mut batch, None, draws, &test_owner_sets()).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let spans = super::State::encode_ordinary_sprites(
+        &mut batch,
+        &mut table,
+        None,
+        draws,
+        &test_owner_sets(),
+    )
+    .unwrap();
     let range = spans.door.unwrap();
     assert_eq!([range.start, range.end], [15, 0]);
     assert_eq!(batch.oam.low.get(15).unwrap().tile, 23);
@@ -388,8 +404,10 @@ fn samus_starts_after_a_complete_wrap_and_an_empty_door_uses_no_slots() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
         &mut batch,
+        &mut table,
         Some(&samus_picture()),
         draws,
         &test_owner_sets(),

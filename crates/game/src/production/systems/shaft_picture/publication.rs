@@ -1,7 +1,7 @@
 use super::{Content, Fault, NmiBatch};
 use crate::production::blackout::{self, Platform};
 use crate::production::played::RoomDisplay;
-use crate::state::video::{Oam, SAMUS_TILE_HALVES, SamusTileUploads, StandingStrips, Video};
+use crate::state::video::{SAMUS_TILE_HALVES, SamusTileUploads, StandingStrips, Video};
 use data::assets::art::TileSheet;
 use data::assets::samus::{TileStrip, TileUpload};
 use render::budget::{Cursor, Rules};
@@ -16,7 +16,7 @@ pub(crate) enum Sprites {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Deferred {
-    shown: Option<Oam>,
+    shown: Option<()>,
     prepared: Option<Prepared>,
     standing: StandingStrips,
     art: [Option<TileUpload>; SAMUS_TILE_HALVES],
@@ -24,7 +24,6 @@ pub(crate) struct Deferred {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Prepared {
-    oam: Oam,
     cursor: Cursor,
     platform: Option<Platform>,
 }
@@ -45,12 +44,17 @@ impl Sprites {
         video: &mut Video,
         platform: &mut Option<Platform>,
         shaft: Option<RoomDisplay>,
+        tables: Option<&blackout::Tables>,
     ) {
         match shaft {
             Some(RoomDisplay::Discard) => {
                 self.defer(&video.batch, platform);
             }
-            Some(RoomDisplay::Encode) => self.resume(video, platform),
+            Some(RoomDisplay::Encode) => {
+                if let (Self::Deferred(state), Some(history)) = (&*self, tables) {
+                    *self = state.resume(video, platform, history);
+                }
+            }
             None if matches!(self, Self::Deferred(_)) => *self = Self::Published,
             None => {}
         }
@@ -63,7 +67,6 @@ impl Sprites {
         let prepared = match self {
             Self::Deferred(_) | Self::Published => None,
             Self::Pending => Some(Prepared {
-                oam: batch.oam,
                 cursor: batch.sprites,
                 platform: platform.take(),
             }),
@@ -74,12 +77,6 @@ impl Sprites {
             standing: batch.standing_strips,
             art: [None, None],
         }));
-    }
-
-    fn resume(&mut self, video: &mut Video, platform: &mut Option<Platform>) {
-        if let Self::Deferred(state) = self {
-            *self = state.resume(video, platform);
-        }
     }
 
     pub(crate) fn prepare(
@@ -116,7 +113,6 @@ impl Sprites {
 impl Deferred {
     const fn stage(&mut self, next: &NmiBatch, platform: Option<Platform>) {
         self.prepared = Some(Prepared {
-            oam: next.oam,
             cursor: next.sprites,
             platform,
         });
@@ -124,15 +120,8 @@ impl Deferred {
     }
 
     fn publish(&mut self, batch: &mut NmiBatch, content: &Content) -> Result<(), Fault> {
-        if let Some(prepared) = &self.prepared {
-            let mut drawn = NmiBatch {
-                oam: prepared.oam,
-                sprites: prepared.cursor,
-                ..NmiBatch::default()
-            };
-            drawn.finalise_oam().map_err(Fault::Sprites)?;
-            self.shown = Some(drawn.oam);
-            self.prepared = None;
+        if self.prepared.take().is_some() {
+            self.shown = Some(());
         }
         if let Some(uploads) = &content.samus_uploads {
             self.apply_ordinary(batch.samus_tiles, uploads)?;
@@ -142,15 +131,6 @@ impl Deferred {
     }
 
     fn seed(&self, next: &mut NmiBatch) {
-        if let Some(previous) = self
-            .prepared
-            .as_ref()
-            .map(|picture| &picture.oam)
-            .or(self.shown.as_ref())
-        {
-            next.stage_oam(previous);
-            next.clear_high_oam();
-        }
         next.queue_standing_strips(self.standing);
     }
 
@@ -184,9 +164,17 @@ impl Deferred {
         Ok(())
     }
 
-    fn resume(&self, video: &mut Video, platform: &mut Option<Platform>) -> Sprites {
-        if let Some(shown) = &self.shown {
-            video.batch.stage_oam(shown);
+    fn resume(
+        &self,
+        video: &mut Video,
+        platform: &mut Option<Platform>,
+        tables: &blackout::Tables,
+    ) -> Sprites {
+        use crate::exact::sprites::table::encode;
+        if self.shown.is_some() {
+            video
+                .batch
+                .stage_oam(&encode(&tables.published, &video.batch.oam));
             video.batch.restart_sprites();
             video.upload_oam();
         }
@@ -195,7 +183,9 @@ impl Deferred {
         let Some(prepared) = &self.prepared else {
             return Sprites::Published;
         };
-        video.batch.stage_oam(&prepared.oam);
+        video
+            .batch
+            .stage_oam(&encode(&tables.prepared, &video.batch.oam));
         video.batch.reserve_sprites(prepared.cursor.used);
         platform.clone_from(&prepared.platform);
         Sprites::Pending

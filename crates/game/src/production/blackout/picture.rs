@@ -9,8 +9,10 @@ use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
 use render::budget::SlotsUsed;
 use render::sprite::SpriteFrameInputs;
+use render::sprite::SpriteTable;
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
+pub type Tables = crate::exact::encode::staged::Staged<SpriteTable, SpriteTable>;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
@@ -27,6 +29,8 @@ impl Platform {
 
 pub(super) fn draw(
     batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
+    cursor: &mut render::budget::Cursor,
     figures: &Figures,
     picture: CountdownPicture,
 ) -> Result<Vec<TimerSprite>, Fault> {
@@ -35,7 +39,7 @@ pub(super) fn draw(
         .sprite_contribution(
             || Ok::<_, Fault>(&art),
             SpriteFrameInputs {
-                rules: batch.sprites.rules,
+                rules: cursor.rules,
                 sets: &BASE_COLOURS,
             },
             SlotsUsed::NONE,
@@ -49,14 +53,28 @@ pub(super) fn draw(
     let CountdownContribution::Placed(placed) = planned else {
         return Err(Fault::Timer);
     };
-    batch
-        .write_sprite_group(&placed, 0..placed.writes.len())
+    crate::exact::sprites::table::stage(batch, table, cursor, &placed, 0..placed.writes.len())
         .map_err(Fault::Sprites)?;
     Ok(placed
         .writes
         .iter()
         .map(|write| TimerSprite(attributes(write.look).word()))
         .collect())
+}
+
+pub(super) fn publish(
+    tables: &mut Tables,
+    cursor: &mut render::budget::Cursor,
+) -> Result<(), Fault> {
+    if cursor.used != SlotsUsed::NONE {
+        tables
+            .prepared
+            .finish(cursor.used)
+            .map_err(|_| Fault::Picture)?;
+    }
+    tables.install(None, super::PassagePublication::Publishes);
+    *cursor = render::budget::Cursor::start(cursor.rules);
+    Ok(())
 }
 
 #[cfg(test)]

@@ -47,6 +47,18 @@ struct Pending {
     content: Content,
 }
 
+fn empty_tables() -> super::Tables {
+    let table = crate::exact::sprites::table::admit(
+        render::budget::Rules::REFERENCE,
+        &crate::state::video::Oam::default(),
+    )
+    .unwrap();
+    super::Tables {
+        prepared: table.clone(),
+        published: table,
+    }
+}
+
 fn pending() -> Pending {
     let format = Format::test_format();
     let mut cartridge = Cartridge::power_on(&format, &BatteryImage::zeroed());
@@ -54,6 +66,8 @@ fn pending() -> Pending {
     Pending {
         state: State {
             owners: pending_owners(&format),
+            sprites: empty_tables(),
+            cursor: crate::state::video::NmiBatch::default().sprites,
             colours: crate::exact::encode::staged::Staged {
                 prepared: render::Palette::BLACK,
                 published: render::Palette::BLACK,

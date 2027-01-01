@@ -55,6 +55,7 @@ pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw> {
 
 pub(crate) fn encode(
     batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
     draws: Vec<ShaftDraw>,
     content: &Content,
     sets: &OwnerSets,
@@ -68,7 +69,7 @@ pub(crate) fn encode(
     for draw in draws {
         picture.add(draw, &art)?;
     }
-    picture.encode(batch, sets)
+    picture.draw(batch, table, sets)
 }
 
 struct ShaftEncoding<'a> {
@@ -167,7 +168,21 @@ impl Picture {
         Ok(())
     }
 
+    #[cfg(test)]
     fn encode(self, batch: &mut NmiBatch, sets: &OwnerSets) -> Result<(), Fault> {
+        let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam)
+            .map_err(Fault::Sprites)?;
+        self.draw(batch, &mut table, sets)?;
+        batch.stage_oam(&crate::exact::sprites::table::encode(&table, &batch.oam));
+        Ok(())
+    }
+
+    fn draw(
+        self,
+        batch: &mut NmiBatch,
+        table: &mut render::sprite::SpriteTable,
+        sets: &OwnerSets,
+    ) -> Result<(), Fault> {
         let layers = self
             .requests
             .iter()
@@ -182,14 +197,15 @@ impl Picture {
         }
         let mut next = batch.begin_frame();
         let reset = self.standing.as_ref().map(|standing| standing.index);
-        next.prepare_with_reset(&frame, reset)
-            .map_err(Fault::Sprites)?;
+        crate::exact::sprites::table::apply(table, &frame, reset).map_err(Fault::Sprites)?;
+        next.reserve_sprites(frame.next);
         if let Some(Horizontal { index, left }) = self.horizontal {
-            horizontal(&mut next, &frame, index, left).map_err(Fault::Sprites)?;
+            horizontal(table, &frame, index, left).map_err(Fault::Sprites)?;
         }
         if let Some(Standing { strips, .. }) = self.standing {
             next.queue_standing_strips(strips);
         }
+
         batch.stage_sprite_frame(&next);
         Ok(())
     }
@@ -216,7 +232,7 @@ fn layer_order(mut layers: Vec<SpriteLayer>) -> Option<SpriteFrameOrder> {
 }
 
 fn horizontal(
-    batch: &mut NmiBatch,
+    table: &mut render::sprite::SpriteTable,
     frame: &SpriteFrame,
     index: usize,
     left: u8,
@@ -228,9 +244,10 @@ fn horizontal(
             .map(|_| ())
             .ok_or(Refusal::PastTheEnd);
     }
-    batch.write_puff_x(left)?;
-    batch.hide_unused_sprites(frame.hidden);
-    Ok(())
+    table
+        .horizontal(frame.next, left)
+        .map_err(|_| Refusal::PastTheEnd)?;
+    table.finish(frame.next).map_err(|_| Refusal::InvalidCursor)
 }
 
 impl ShaftEncoding<'_> {
