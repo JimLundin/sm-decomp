@@ -80,6 +80,20 @@ impl Continuation<flow::modes::SavedOpeningMusic> {
     }
 }
 
+fn arrival_carry(
+    intro: &front_end::PlayingIntro,
+    cartridge: &front_end::Cartridge,
+    staging: EnemyStaging,
+) -> Option<ArrivalCarry> {
+    Some(ArrivalCarry {
+        play_time: cartridge.started()?.profile.play_time,
+        language: intro.actors.entry.settings.language,
+        health: intro.actors.rooms.as_ref()?.actor.health,
+        enemy_staging: Some(staging),
+        quake: super::played::quake::AT_ARRIVAL,
+    })
+}
+
 struct IntroHandoff {
     continuation: Continuation<OpeningMusicState>,
     controls: types::save_files::ControlBindings,
@@ -141,13 +155,7 @@ impl Continuation<OpeningMusicState> {
             return None;
         };
         let journey = flight::Journey::after_intro(&intro.scene)?;
-        let arrival = ArrivalCarry {
-            play_time: cartridge.started()?.profile.play_time,
-            language: intro.actors.entry.settings.language,
-            health: intro.actors.rooms.as_ref()?.actor.health,
-            enemy_staging: Some(*enemy_staging),
-            quake: super::played::quake::AT_ARRIVAL,
-        };
+        let arrival = arrival_carry(intro, cartridge, *enemy_staging)?;
         Some(IntroHandoff {
             continuation: Self {
                 journey,

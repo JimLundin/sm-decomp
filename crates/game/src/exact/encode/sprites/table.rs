@@ -224,18 +224,14 @@ impl Tables {
     pub(crate) fn arrival(previous: Option<&SpriteTable>, rules: Rules) -> Result<Self, Refusal> {
         let mut tables = empty(rules)?;
         if let Some(history) = previous {
-            let mut entries = tables.prepared.entries().to_vec();
-            let count = history.entries().len().min(entries.len());
-            let (prefix, tail) = entries.split_at_mut_checked(count).ok_or(Refusal::Pieces)?;
-            tail.fill(admitted(
-                encoded_entry(OamEntry::default(), None),
-                setting(1),
-            )?);
-            let (carried, _) = history
+            let hidden = admitted(encoded_entry(OamEntry::default(), None), setting(1))?;
+            let entries = history
                 .entries()
-                .split_at_checked(count)
-                .ok_or(Refusal::Pieces)?;
-            prefix.copy_from_slice(carried);
+                .iter()
+                .copied()
+                .chain(core::iter::repeat(hidden))
+                .take(usize::from(rules.slots.slots()))
+                .collect();
             let prepared =
                 SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)?;
             tables.install(Some(prepared), rooms::doors::PassagePublication::Publishes);
