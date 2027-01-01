@@ -4,6 +4,7 @@ use crate::replay::played::tests::seed_world;
 use flow::modes::OpeningMusicState;
 mod handoff;
 mod pages;
+mod receiver;
 
 use crate::replay::played::rows::Playback;
 
