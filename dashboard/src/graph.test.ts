@@ -145,12 +145,18 @@ describe("a picked node in the picture", () => {
 });
 
 describe(CodeGraph, () => {
-  it.effect("shows the crate dependencies immediately with a way back to All code", () =>
+  it.effect("opens the scales inside crates with a way back to All code", () =>
     Effect.map(graph, (decoded) => {
       const markup = renderToStaticMarkup(createElement(CodeGraph, { graph: decoded }));
       expect(markup).toContain('<a href="#crates/" aria-current="true">weighted</a>');
       expect(markup).toContain('<a href="#crates/?scale=tokens" aria-current="false">tokens</a>');
       expect(markup).toContain('<a href="#all">All code</a>');
+    }),
+  );
+
+  it.effect("draws the initial links before the user selects a node", () =>
+    Effect.map(graph, (decoded) => {
+      const markup = renderToStaticMarkup(createElement(CodeGraph, { graph: decoded }));
       expect(markup).toContain('<a href="#crates/?pick=game" aria-label="game" class="plain">');
       expect(markup).toContain("<title>app depends on game: 3 call, 3 type</title>");
       expect(markup).toContain("<title>game depends on types: 5 type</title>");

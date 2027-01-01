@@ -16,8 +16,8 @@ interface Props {
 
 export const PartDetail = ({ folded, view }: Props): ReactElement => {
   const part = folded.parts.find((found) => found.name === view.pick);
-  if (part === undefined && folded.ties.length === none) {
-    return (
+  if (part === undefined) {
+    return folded.ties.length === none ? (
       <p className="caption">
         {separate}
         {folded.parts
@@ -28,10 +28,9 @@ export const PartDetail = ({ folded, view }: Props): ReactElement => {
             </a>
           ))}
       </p>
+    ) : (
+      <p className="caption">{hint}</p>
     );
-  }
-  if (part === undefined) {
-    return <p className="caption">{hint}</p>;
   }
   return (
     <aside>
