@@ -1,9 +1,6 @@
 # Game's numeric literals outside exact, state and tests, by file, item and spelling.
 # `literals --write` rewrites it from the working tree.
 
-["crates/game/src/production/blackout/live_room.rs"]
-"fn sprites" = { "5" = 1 }
-
 ["crates/game/src/production/blackout/picture.rs"]
 "struct Platform" = { "4" = 1 }
 
