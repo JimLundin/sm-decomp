@@ -9,10 +9,10 @@ use types::NamedStart;
 use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
-use data::spritemap::Spritemap;
-use render::OwnerSets;
+
 use render::budget::Placing;
 use render::piece::PieceOffset;
+use render::sprite::SpriteFrameOrder;
 use render::sprite::{SpriteColours, SpriteDrawRequest, SpriteFigure, SpriteLayer};
 use types::Pair;
 
@@ -244,13 +244,17 @@ impl State {
             sprites: render::budget::Cursor::start(sprites),
             ..NmiBatch::default()
         };
-        batch.clear_high_oam();
         let sets = report.picture.sprite_owners().ok_or(Fault::Sprite)?;
-        for &intent in &report.picture.sprites {
-            let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
-            append_picture(&mut batch, &sets, map, intent)?;
-        }
-        batch.finalise_oam().map_err(Fault::Sprites)?;
+        let requests = report
+            .picture
+            .sprites
+            .iter()
+            .map(|&intent| picture_request(content, intent))
+            .collect::<Result<Vec<_>, _>>()?;
+        let order = SpriteFrameOrder::only(SpriteLayer::SceneObjects);
+        let _ = batch
+            .compose_frame(&sets, &order, &requests)
+            .map_err(Fault::Sprites)?;
         self.oam = batch.oam;
         Ok(())
     }
@@ -266,12 +270,11 @@ fn placed_piece(
     Some(render::sprite::SpritePiece { offset, ..piece })
 }
 
-fn append_picture(
-    batch: &mut NmiBatch,
-    sets: &OwnerSets,
-    map: &Spritemap,
+fn picture_request(
+    content: &Zebes,
     intent: scenes::zebes::SpriteDraw,
-) -> Result<(), Fault> {
+) -> Result<SpriteDrawRequest, Fault> {
+    let map = content.art.picture(intent.picture).ok_or(Fault::Sprite)?;
     let pieces = map.entries.iter().map(|&entry| placed_piece(entry, intent));
     let figure = SpriteFigure::new(Option::from_iter(pieces).ok_or(Fault::Sprite)?, Vec::new())
         .ok_or(Fault::Sprite)?;
@@ -284,9 +287,7 @@ fn append_picture(
             Placing::Wrapping,
         )
     };
-    batch
-        .append_sprite_request(sets, &request)
-        .map_err(Fault::Sprites)
+    Ok(request)
 }
 
 fn install_pages(

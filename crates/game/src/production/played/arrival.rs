@@ -325,8 +325,8 @@ impl super::State {
 
 fn reset_arrival_sprites(room_video: &mut RoomVideo) {
     room_video.video.park_first_sprite();
-    room_video.video.batch.clear_high_oam();
-    room_video.video.batch.restart_sprites();
+    let empty = room_video.video.batch.begin_frame();
+    room_video.video.batch.stage_sprite_frame(&empty);
 }
 
 fn news(readiness: Readiness) -> types::Set<LoadingNews> {

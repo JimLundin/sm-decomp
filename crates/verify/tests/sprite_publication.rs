@@ -300,7 +300,7 @@ impl Frame {
         }));
         let frame = sprite::frame(self.rules(), &BASE_COLOURS, &self.order, &requests)
             .map_err(Refusal::NoOwnerSet)?;
-        batch.write_sprite_frame(&frame)
+        batch.publish_frame(&frame)
     }
 }
 

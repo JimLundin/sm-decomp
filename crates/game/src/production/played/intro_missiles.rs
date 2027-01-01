@@ -326,7 +326,7 @@ pub fn prepare_sprite_visits(
         ..NmiBatch::default()
     };
     let requests = visits.iter().flatten().cloned().collect::<Vec<_>>();
-    batch.append_requests(&data::assets::actors::BASE_COLOURS, &requests)?;
-    batch.finalise_oam()?;
+    let order = render::sprite::SpriteFrameOrder::only(SpriteLayer::SamusShots);
+    let _ = batch.compose_frame(&data::assets::actors::BASE_COLOURS, &order, &requests)?;
     Ok(batch.oam)
 }

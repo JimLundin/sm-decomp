@@ -1,20 +1,17 @@
-use super::{DustPlacement, JumpDustArt, NmiBatch, append};
+use super::{DustPlacement, JumpDustArt, request};
+use crate::state::video::NmiBatch;
 use player::appearance::DustLook;
 
 #[test]
 fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
     let mut batch = NmiBatch::default();
-    let held = batch.clone();
-    append(&mut batch, DustPlacement::None, None).unwrap();
-    assert_eq!(batch, held);
-
-    append(&mut batch, DustPlacement::HorizontalOnly { left: 17 }, None).unwrap();
-    assert_eq!(batch.oam.low[0].x, 17);
-    assert_eq!(batch.sprites.used, held.sprites.used);
-
+    assert_eq!(request(DustPlacement::None, None).unwrap(), None);
+    assert_eq!(
+        request(DustPlacement::HorizontalOnly { left: 17 }, None).unwrap(),
+        None
+    );
     let art = fourth_look_art();
-    append(
-        &mut batch,
+    let dust = request(
         DustPlacement::SmallSprite {
             left: 19,
             top: 23,
@@ -22,7 +19,15 @@ fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {
         },
         Some(&art),
     )
+    .unwrap()
     .unwrap();
+    let _ = batch
+        .compose_frame(
+            &data::assets::actors::BASE_COLOURS,
+            &render::sprite::SpriteFrameOrder::only(dust.layer),
+            &[dust],
+        )
+        .unwrap();
     let sprite = batch.oam.low[0];
     assert_eq!(
         [sprite.x, sprite.y, sprite.tile, sprite.attributes],

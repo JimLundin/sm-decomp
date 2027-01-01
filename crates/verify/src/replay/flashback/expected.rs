@@ -854,8 +854,8 @@ pub(crate) fn background(y: Option<i16>) -> Result<Observation, Outcome> {
 
 pub(crate) fn draw(draw: &[render::sprite::SpriteDrawRequest]) -> Result<Vec<u8>, Refusal> {
     let mut batch = NmiBatch::default();
-    batch.append_requests(&data::assets::actors::BASE_COLOURS, draw)?;
-    batch.finalise_oam()?;
+    let order = render::sprite::SpriteFrameOrder::only(render::sprite::SpriteLayer::SceneObjects);
+    let _ = batch.compose_frame(&data::assets::actors::BASE_COLOURS, &order, draw)?;
     let entries = batch
         .oam
         .low

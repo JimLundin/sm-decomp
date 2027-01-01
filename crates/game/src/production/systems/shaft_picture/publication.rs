@@ -88,7 +88,7 @@ impl Sprites {
         (batch, platform): (&mut NmiBatch, &mut Option<Platform>),
         draw: impl FnOnce(&mut NmiBatch) -> Result<Option<Platform>, Fault>,
     ) -> Result<(), Fault> {
-        let mut next = batch.shaft_sprite_scratch();
+        let mut next = batch.begin_frame();
         match (sink, &mut *self) {
             (RoomDisplay::Discard, Self::Deferred(state)) => {
                 state.seed(&mut next);
@@ -98,7 +98,7 @@ impl Sprites {
             (RoomDisplay::Discard, _) => {}
             (RoomDisplay::Encode, _) => {
                 platform.clone_from(&draw(&mut next)?);
-                batch.install_shaft_sprites(&next);
+                batch.stage_sprite_frame(&next);
                 *self = Self::Pending;
             }
         }

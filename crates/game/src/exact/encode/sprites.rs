@@ -4,8 +4,10 @@ use core::ops::Range;
 use crate::production::played::clock_picture::ClockPiece;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
+#[cfg(test)]
 use data::assets::actors::BASE_COLOURS;
 use data::spritemap::SpriteAttributes;
+#[cfg(test)]
 use player::appearance::BodyDraw;
 use render::OwnerSets;
 use render::budget::{self, HiddenSlots, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
@@ -39,21 +41,53 @@ impl NmiBatch {
         self.oam.clear_high();
     }
 
-    pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+    pub fn write_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.write_ordered(frame, None)
+    }
+
+    fn write_ordered(&mut self, frame: &SpriteFrame, reset: Option<usize>) -> Result<(), Refusal> {
         check_frame(frame)?;
         check_table(frame.rules)?;
         self.check_sprite_rules(frame.rules)?;
+        let used =
+            SlotsUsed::restore(frame.rules, frame.next.0).map_err(|_| Refusal::InvalidCursor)?;
         self.clear_high_oam();
-        self.write_placed(&frame.writes);
-        self.restart_sprites();
+        self.write_placed(&frame.writes, reset);
+        self.reserve_sprites(used);
         self.hide_unused_sprites(frame.hidden);
         Ok(())
     }
 
-    pub(crate) fn prepare_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
-        self.write_sprite_frame(frame)?;
+    pub fn publish_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.write_frame(frame)?;
+        self.restart_sprites();
+        Ok(())
+    }
+
+    pub(crate) fn prepare_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        self.prepare_with_reset(frame, None)
+    }
+
+    pub(crate) fn prepare_with_reset(
+        &mut self,
+        frame: &SpriteFrame,
+        reset: Option<usize>,
+    ) -> Result<(), Refusal> {
+        self.write_ordered(frame, reset)?;
         self.hide_sprite_tail();
         Ok(())
+    }
+
+    pub fn compose_frame(
+        &mut self,
+        sets: &OwnerSets,
+        order: &SpriteFrameOrder,
+        requests: &[SpriteDrawRequest],
+    ) -> Result<SpriteFrame, Refusal> {
+        let frame = sprite::frame(self.sprites.rules, sets, order, requests)
+            .map_err(Refusal::NoOwnerSet)?;
+        self.prepare_frame(&frame)?;
+        Ok(frame)
     }
 
     fn check_sprite_rules(&self, rules: Rules) -> Result<(), Refusal> {
@@ -101,6 +135,7 @@ impl NmiBatch {
         self.append_sprite_writes(&placed)
     }
 
+    #[cfg(test)]
     pub fn append_requests(
         &mut self,
         sets: &OwnerSets,
@@ -144,7 +179,7 @@ impl NmiBatch {
             let next = SlotsUsed::restore(self.sprites.rules, next_slots)
                 .map_err(|_| Refusal::InvalidCursor)?;
             clear_high_slots(&mut self.oam, reset);
-            self.write_placed(&contribution.writes);
+            self.write_placed(&contribution.writes, None);
             self.reserve_sprites(next);
             Ok(())
         }
@@ -169,6 +204,7 @@ impl NmiBatch {
         .map_err(|error| plan_refusal(&error))
     }
 
+    #[cfg(test)]
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
         for draw in groups {
             let group = draw.sprite_group().ok_or(Refusal::Pieces)?;
@@ -177,8 +213,11 @@ impl NmiBatch {
         Ok(())
     }
 
-    fn write_placed(&mut self, pieces: &[SpritePlacedPiece]) {
+    fn write_placed(&mut self, pieces: &[SpritePlacedPiece], reset: Option<usize>) {
         for piece in pieces {
+            if reset == Some(piece.request.0) {
+                self.oam.reset_settings(piece.placement);
+            }
             let PlanePosition { column, row } = piece.decoded.encoded_position();
             let [x, _] = column.to_le_bytes();
             let look = attributes(piece.look);
@@ -290,6 +329,13 @@ impl Oam {
                 _ => Err(Unencodable::StrayWrite),
             },
             Placement::Slot(_) => Err(Unencodable::OutsideTheTable),
+        }
+    }
+
+    fn reset_settings(&mut self, placement: Placement) {
+        if let Some(slot) = placement.slot() {
+            let start = usize::from(slot.get());
+            clear_high_slots(self, start..start.saturating_add(1));
         }
     }
 

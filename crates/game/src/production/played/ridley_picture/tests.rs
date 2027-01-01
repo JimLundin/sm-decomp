@@ -64,19 +64,7 @@ fn art() -> RidleyArt {
 #[test]
 fn without_ridley_only_samus_picture_is_written() {
     let room = state(Vec::new());
-    let samus = [player::appearance::BodyDraw {
-        placing: render::budget::Placing::Lone,
-        pieces: Vec::from([player::appearance::BodyObject {
-            position: Pair { x: 0, y: 0 },
-            style: render::sprite::SpriteLook {
-                picture: render::sprite::SpritePicture::FIRST,
-                colour_row: render::SpriteSet::FIRST,
-                size: render::sprite::SpriteSize::Small,
-                priority: render::sprite::SpritePriority::BEHIND_ALL,
-                flip: types::Flip::None,
-            },
-        }]),
-    }];
+    let samus = samus_picture();
     let mut enemies = Enemies::none(room.quake);
     let spans = room
         .write_ordinary_sprites(
@@ -251,34 +239,17 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
     let capped = turn_request(auxiliary, Placing::Capped);
     let attached = turn_request(door, Placing::Wrapping);
     let mut batch = super::NmiBatch::default();
-    let other_only = SideDraws::new(Vec::from([capped.clone()]), None);
-    assert_eq!(super::write_all(&mut batch, &sets, &other_only), Ok(None));
-    let with_door = SideDraws::new(Vec::from([capped]), Some(attached));
-    assert_eq!(
-        super::write_all(&mut batch, &sets, &with_door),
-        Ok(Some(2..3))
-    );
+    let early = SideDraws::new(Vec::from([capped.clone(), capped]), Some(attached));
+    let draws = super::OrdinaryActorDraws {
+        early,
+        ..Default::default()
+    };
+    let spans = super::State::encode_ordinary_sprites(&mut batch, None, draws, &sets).unwrap();
+    assert_eq!(spans.door, Some(2..3));
+    assert_eq!(spans.samus, None);
     assert_eq!(batch.sprites.used, render::budget::SlotsUsed(3));
     let [first, second, third, ..] = &batch.oam.low;
     assert_eq!([first.tile, second.tile, third.tile], [15, 15, 23]);
-
-    let previous = batch.oam;
-    let invalid = render::budget::SlotsUsed(u16::MAX);
-    let mut past_end = super::NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: invalid,
-        },
-        ..batch
-    };
-    assert_eq!(
-        super::write_all(&mut past_end, &sets, &with_door),
-        Err(super::Fault::Sprites(
-            crate::production::sprite_budget::Refusal::InvalidCursor
-        )),
-    );
-    assert_eq!(past_end.oam, previous);
-    assert_eq!(past_end.sprites.used, invalid);
 }
 
 fn test_owner_sets() -> render::OwnerSets {
@@ -336,4 +307,95 @@ fn prepared_room() -> RoomVideo {
         })
         .unwrap();
     room_video
+}
+
+fn samus_picture() -> [player::appearance::BodyDraw; 1] {
+    [player::appearance::BodyDraw {
+        placing: render::budget::Placing::Lone,
+        pieces: Vec::from([player::appearance::BodyObject {
+            position: Pair { x: 0, y: 0 },
+            style: render::sprite::SpriteLook {
+                picture: render::sprite::SpritePicture::FIRST,
+                colour_row: render::SpriteSet::FIRST,
+                size: render::sprite::SpriteSize::Small,
+                priority: render::sprite::SpritePriority::BEHIND_ALL,
+                flip: types::Flip::None,
+            },
+        }]),
+    }]
+}
+
+fn short_room_frame() -> super::NmiBatch {
+    let mut batch = super::NmiBatch::default();
+    batch.begin_sprite_table(render::budget::Rules {
+        slots: render::budget::TableSize::new(16).unwrap(),
+    });
+    batch
+}
+
+#[test]
+fn an_attached_door_follows_the_wrapped_destination_of_earlier_draws() {
+    use actors::bosses::ridley::picture::SideDraws;
+    use render::budget::Placing;
+    let earlier = turn_request(figure(15, 0), Placing::Wrapping);
+    let door = turn_request(figure(23, 0), Placing::Capped);
+    let draws = super::OrdinaryActorDraws {
+        early: SideDraws::new(
+            Vec::from_iter(core::iter::repeat_n(earlier, 16)),
+            Some(door),
+        ),
+        ..Default::default()
+    };
+    let mut batch = short_room_frame();
+    let spans =
+        super::State::encode_ordinary_sprites(&mut batch, None, draws, &test_owner_sets()).unwrap();
+    assert_eq!(spans.door, Some(0..1));
+    assert_eq!(batch.oam.low.first().unwrap().tile, 23);
+}
+
+#[test]
+fn a_wrapping_door_keeps_the_pre_and_post_draw_cursor() {
+    use actors::bosses::ridley::picture::SideDraws;
+    use render::budget::Placing;
+    let earlier = turn_request(figure(15, 0), Placing::Capped);
+    let door = turn_request(figure(23, 0), Placing::Wrapping);
+    let draws = super::OrdinaryActorDraws {
+        early: SideDraws::new(
+            Vec::from_iter(core::iter::repeat_n(earlier, 15)),
+            Some(door),
+        ),
+        ..Default::default()
+    };
+    let mut batch = short_room_frame();
+    let spans =
+        super::State::encode_ordinary_sprites(&mut batch, None, draws, &test_owner_sets()).unwrap();
+    let door = spans.door.unwrap();
+    assert_eq!([door.start, door.end], [15, 0]);
+    assert_eq!(batch.oam.low.get(15).unwrap().tile, 23);
+}
+
+#[test]
+fn samus_starts_after_a_complete_wrap_and_an_empty_door_uses_no_slots() {
+    use actors::bosses::ridley::picture::SideDraws;
+    use render::budget::Placing;
+    let earlier = turn_request(figure(15, 0), Placing::Wrapping);
+    let door = turn_request(SpriteFigure::EMPTY, Placing::Capped);
+    let draws = super::OrdinaryActorDraws {
+        early: SideDraws::new(
+            Vec::from_iter(core::iter::repeat_n(earlier, 16)),
+            Some(door),
+        ),
+        ..Default::default()
+    };
+    let mut batch = short_room_frame();
+    let spans = super::State::encode_ordinary_sprites(
+        &mut batch,
+        Some(&samus_picture()),
+        draws,
+        &test_owner_sets(),
+    )
+    .unwrap();
+    assert_eq!(spans.door, Some(0..0));
+    assert_eq!(spans.samus, Some(0..1));
+    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(1));
 }

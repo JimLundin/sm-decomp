@@ -3,17 +3,17 @@ use crate::production::hud::countdown_art;
 use crate::production::played::shaft::dust;
 use crate::production::played::{Content, Fault};
 use crate::production::sprite_budget::Refusal;
-use crate::state::video::NmiBatch;
+use crate::state::video::{NmiBatch, StandingStrips};
 use actors::shaft::picture::{FigureRequest, ShaftContribution, ShaftPictureOrder};
 
 use data::assets::shaft::Shaft;
-use hud::{CountdownContribution, CountdownPicture, CountdownRefusal};
+use hud::{CountdownPicture, CountdownRefusal};
 use player::appearance::{BodyDraw, DustPlacement};
 use render::OwnerSets;
 use render::budget::Placing;
 use render::sprite::{
-    SpriteActorDepth, SpriteColours, SpriteContributionRefused, SpriteDrawRequest,
-    SpriteFrameInputs, SpriteLayer,
+    SpriteActorDepth, SpriteColours, SpriteContributionRefused, SpriteDrawRequest, SpriteFrame,
+    SpriteFrameOrder, SpriteLayer,
 };
 use types::Pair;
 
@@ -63,84 +63,195 @@ pub(crate) fn encode(
         shaft: &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft,
         effects: content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?,
         content,
-        sets,
     };
+    let mut picture = Picture::default();
     for draw in draws {
-        let sprite = match draw {
-            ShaftContribution::Sprite {
-                draw: sprite_draw, ..
-            } => sprite_draw,
-            ShaftContribution::HorizontalDust(left) => {
-                ShaftSprite::Dust(DustPlacement::HorizontalOnly { left })
-            }
-        };
-        encode_sprite(batch, sprite, &art)?;
+        picture.add(draw, &art)?;
     }
-    Ok(())
+    picture.encode(batch, sets)
 }
 
 struct ShaftEncoding<'a> {
     shaft: &'a Shaft,
     effects: &'a crate::production::played::shaft::BurstArt,
     content: &'a Content,
-    sets: &'a OwnerSets,
 }
 
-fn encode_sprite(
-    batch: &mut NmiBatch,
-    sprite: ShaftSprite,
-    encoding: &ShaftEncoding<'_>,
-) -> Result<(), Fault> {
-    let ShaftEncoding {
-        effects,
-        content,
-        sets,
-        ..
-    } = encoding;
-    match sprite {
-        ShaftSprite::Countdown(picture) => {
-            countdown(batch, picture, &content.clock_figures, sets)?;
+struct Horizontal {
+    index: usize,
+    left: u8,
+}
+
+struct Standing {
+    index: usize,
+    strips: StandingStrips,
+}
+
+#[derive(Default)]
+struct Picture {
+    requests: Vec<SpriteDrawRequest>,
+    horizontal: Option<Horizontal>,
+    standing: Option<Standing>,
+}
+
+impl Picture {
+    fn add(&mut self, contribution: ShaftDraw, art: &ShaftEncoding<'_>) -> Result<(), Fault> {
+        match contribution {
+            ShaftContribution::Sprite { order, draw } => self.sprite(order, draw, art),
+            ShaftContribution::HorizontalDust(left) => {
+                self.horizontal = Some(Horizontal {
+                    index: self.requests.len(),
+                    left,
+                });
+                Ok(())
+            }
         }
-        ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
-        ShaftSprite::Overlay(figure) => append_overlay(batch, figure, encoding)?,
-        ShaftSprite::Dust(dust) => {
-            dust::append(batch, dust, content.jump_dust_art.as_ref())?;
-        }
-        ShaftSprite::Standing(standing) => {
-            let body = content
-                .standing
-                .as_ref()
-                .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
-            blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
-        }
-        ShaftSprite::Body(body) => batch.append_body(&body).map_err(Fault::Sprites)?,
-        ShaftSprite::Vent(request) => batch
-            .append_sprite_request(sets, &request)
-            .map_err(Fault::Sprites)?,
     }
+
+    fn sprite(
+        &mut self,
+        order: ShaftPictureOrder,
+        sprite: ShaftSprite,
+        art: &ShaftEncoding<'_>,
+    ) -> Result<(), Fault> {
+        let content = art.content;
+        match sprite {
+            ShaftSprite::Countdown(picture) => {
+                self.requests
+                    .extend(countdown(picture, &content.clock_figures)?);
+            }
+            ShaftSprite::Effect(figure) => self.requests.push(art.effects.request(figure)?),
+            ShaftSprite::Overlay(figure) => self.requests.push(art.overlay(figure)?),
+            ShaftSprite::Dust(dust) => {
+                self.requests
+                    .extend(dust::request(dust, content.jump_dust_art.as_ref())?);
+            }
+            ShaftSprite::Standing(standing) => self.stand(standing, content)?,
+            ShaftSprite::Body(body) => self.body(order, body)?,
+            ShaftSprite::Vent(request) => self.requests.push(request),
+        }
+        Ok(())
+    }
+
+    fn body(&mut self, order: ShaftPictureOrder, body: Vec<BodyDraw>) -> Result<(), Fault> {
+        let layer = if order == ShaftPictureOrder::HeldBody {
+            SpriteLayer::HeldSamus
+        } else {
+            SpriteLayer::Samus
+        };
+        for draw in body {
+            let group = draw.sprite_group().ok_or(Fault::Sprites(Refusal::Pieces))?;
+            self.requests.push(SpriteDrawRequest {
+                layer,
+                ..group.request()
+            });
+        }
+        Ok(())
+    }
+
+    fn stand(&mut self, standing: blackout::StandingFrame, content: &Content) -> Result<(), Fault> {
+        let art = content
+            .standing
+            .as_ref()
+            .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
+        let crate::exact::encode::standing::StandingRequest { request, strips } =
+            blackout::body::request(standing, art).map_err(Fault::StandingPicture)?;
+        self.standing = Some(Standing {
+            index: self.requests.len(),
+            strips,
+        });
+        self.requests.push(SpriteDrawRequest {
+            layer: SpriteLayer::Samus,
+            ..request
+        });
+        Ok(())
+    }
+
+    fn encode(self, batch: &mut NmiBatch, sets: &OwnerSets) -> Result<(), Fault> {
+        let layers = self
+            .requests
+            .iter()
+            .map(|request| request.layer)
+            .collect::<Vec<_>>();
+        let order = layer_order(layers).ok_or(Fault::Escape)?;
+        let frame = render::sprite::frame(batch.sprites.rules, sets, &order, &self.requests)
+            .map_err(|owner| Fault::Sprites(Refusal::NoOwnerSet(owner)))?;
+        if let Some(standing) = &self.standing {
+            let request = self.requests.get(standing.index).ok_or(Fault::Escape)?;
+            standing.check(&frame, request)?;
+        }
+        let mut next = batch.begin_frame();
+        let reset = self.standing.as_ref().map(|standing| standing.index);
+        next.prepare_with_reset(&frame, reset)
+            .map_err(Fault::Sprites)?;
+        if let Some(Horizontal { index, left }) = self.horizontal {
+            horizontal(&mut next, &frame, index, left).map_err(Fault::Sprites)?;
+        }
+        if let Some(Standing { strips, .. }) = self.standing {
+            next.queue_standing_strips(strips);
+        }
+        batch.stage_sprite_frame(&next);
+        Ok(())
+    }
+}
+
+impl Standing {
+    fn check(&self, frame: &SpriteFrame, request: &SpriteDrawRequest) -> Result<(), Fault> {
+        let start = crate::exact::sprites::requests::cursor_at(frame, self.index);
+        if frame
+            .rules
+            .slots
+            .can_reach_end(start, request.figure.count())
+        {
+            Err(Fault::StandingPicture(blackout::Fault::StandingPicture))
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn layer_order(mut layers: Vec<SpriteLayer>) -> Option<SpriteFrameOrder> {
+    layers.dedup();
+    SpriteFrameOrder::new(layers)
+}
+
+fn horizontal(
+    batch: &mut NmiBatch,
+    frame: &SpriteFrame,
+    index: usize,
+    left: u8,
+) -> Result<(), Refusal> {
+    if let Some(piece) = frame.writes.iter().find(|write| write.request.0 >= index) {
+        return piece
+            .placement
+            .slot()
+            .map(|_| ())
+            .ok_or(Refusal::PastTheEnd);
+    }
+    batch.write_puff_x(left)?;
+    batch.hide_unused_sprites(frame.hidden);
     Ok(())
 }
 
-fn append_overlay(
-    batch: &mut NmiBatch,
-    figure: FigureRequest,
-    ShaftEncoding {
-        shaft,
-        content,
-        sets,
-        ..
-    }: &ShaftEncoding<'_>,
-) -> Result<(), Fault> {
-    let request = overlay(
-        shaft,
-        figure,
-        content.depths.overlay,
-        content.ceres_colours.owners,
-    )
-    .map_err(Fault::Sprites)?;
-    batch
-        .append_sprite_request(sets, &request)
-        .map_err(Fault::Sprites)
+impl ShaftEncoding<'_> {
+    fn overlay(&self, figure: FigureRequest) -> Result<SpriteDrawRequest, Fault> {
+        let depths = &self.content.depths;
+        let request = overlay(
+            self.shaft,
+            figure,
+            depths.overlay,
+            self.content.ceres_colours.owners,
+        )
+        .map_err(Fault::Sprites)?;
+        if depths.overlay == depths.vent {
+            Ok(SpriteDrawRequest {
+                layer: SpriteLayer::ActorsDuringTurns,
+                ..request
+            })
+        } else {
+            Ok(request)
+        }
+    }
 }
 
 fn overlay(
@@ -164,20 +275,11 @@ fn overlay(
 }
 
 fn countdown(
-    batch: &mut NmiBatch,
     picture: CountdownPicture,
     art: &data::assets::countdown::Figures,
-    sets: &OwnerSets,
-) -> Result<(), Fault> {
-    let planned = picture
-        .sprite_contribution(
-            || countdown_art(art),
-            SpriteFrameInputs {
-                rules: batch.sprites.rules,
-                sets,
-            },
-            batch.sprites.used,
-        )
+) -> Result<Vec<SpriteDrawRequest>, Fault> {
+    picture
+        .sprite_requests(|| countdown_art(art))
         .map_err(|fault| match fault {
             CountdownRefusal::Art(_) => Fault::Hud,
             CountdownRefusal::TooManyPieces => Fault::Sprites(Refusal::Pieces),
@@ -185,11 +287,8 @@ fn countdown(
                 Fault::Sprites(Refusal::NoOwnerSet(owner))
             }
             CountdownRefusal::Budget(_) => Fault::Sprites(Refusal::PastTheReach),
-        })?;
-    let CountdownContribution::Placed(placed) = planned else {
-        return Err(Fault::Hud);
-    };
-    batch.append_sprite_writes(&placed).map_err(Fault::Sprites)
+        })?
+        .ok_or(Fault::Hud)
 }
 
 pub(crate) const fn tilt(

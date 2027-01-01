@@ -335,8 +335,8 @@ impl RoomVideo {
 
     #[cfg(test)]
     fn begin_ordinary_sprites(&mut self) {
-        self.video.batch.restart_sprites();
-        self.video.batch.clear_high_oam();
+        let empty = self.video.batch.begin_frame();
+        self.video.batch.stage_sprite_frame(&empty);
         self.sprite_pending = Sprites::Pending;
     }
 
@@ -344,9 +344,9 @@ impl RoomVideo {
         &mut self,
         draw: impl FnOnce(&mut NmiBatch) -> Result<super::ridley_picture::Spans, Fault>,
     ) -> Result<super::ridley_picture::Spans, Fault> {
-        let mut batch = self.video.batch.shaft_sprite_scratch();
+        let mut batch = self.video.batch.begin_frame();
         let drawn = draw(&mut batch)?;
-        self.video.batch.install_shaft_sprites(&batch);
+        self.video.batch.stage_sprite_frame(&batch);
         self.sprite_pending = Sprites::Pending;
         Ok(drawn)
     }

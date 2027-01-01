@@ -1,9 +1,10 @@
 use super::{
-    Burst, BurstKind, ContentFingerprint, Fault, Frames, NmiBatch, Pair, ShaftEffects, Spritemap,
+    Burst, BurstKind, ContentFingerprint, Fault, Frames, Pair, ShaftEffects, Spritemap,
     burst_picture,
 };
 use crate::exact::sprites::HIDDEN_Y;
 use crate::production::played::station::ActorFault;
+use crate::state::video::NmiBatch;
 use data::spritemap::SpriteSize;
 
 fn pool(burst: Burst, waiting: types::program::Cursor) -> actors::effect::EffectPlaces {
@@ -124,11 +125,10 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
     let picture = two_piece_picture();
     let mut batch = NmiBatch::default();
     batch.reserve_sprites(SlotsUsed(1));
+    let first = burst_picture(&picture, Pair { x: 0, y: -2 }).unwrap();
+    assert_eq!(first.layer, render::sprite::SpriteLayer::ActorShotsAhead);
     batch
-        .append_sprite_request(
-            &data::assets::actors::BASE_COLOURS,
-            &burst_picture(&picture, Pair { x: 0, y: -2 }).unwrap(),
-        )
+        .append_sprite_request(&data::assets::actors::BASE_COLOURS, &first)
         .unwrap();
     batch
         .append_sprite_request(

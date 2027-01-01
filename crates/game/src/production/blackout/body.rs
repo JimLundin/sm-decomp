@@ -60,6 +60,13 @@ pub(crate) fn prepare(
     frame: StandingFrame,
     art: &Standing,
 ) -> Result<(), Fault> {
+    crate::exact::encode::standing::queue(batch, request(frame, art)?)
+}
+
+pub(crate) fn request(
+    frame: StandingFrame,
+    art: &Standing,
+) -> Result<crate::exact::encode::standing::StandingRequest, Fault> {
     let body = elevator_standing_picture(
         ElevatorDrawing::Locked {
             pose: frame.pose,
@@ -73,5 +80,5 @@ pub(crate) fn prepare(
         ElevatorPictureError::MissingArt(_) => Fault::StandingArt,
     })?
     .ok_or(Fault::StandingPicture)?;
-    crate::exact::encode::standing::queue(batch, &body, art)
+    crate::exact::encode::standing::request(&body, art)
 }

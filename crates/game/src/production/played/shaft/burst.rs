@@ -1,7 +1,7 @@
 use super::EscapeShaft;
 use crate::production::played::Fault;
 use crate::production::played::station::ActorFault;
-use crate::state::video::NmiBatch;
+
 use actors::shaft::overlay::{RumbleBurst, RumbleParticle};
 use actors::{
     effect::{Burst, BurstKind, EffectClip, EffectClips, EffectShow, EffectSlots},
@@ -67,7 +67,7 @@ impl BurstArt {
         })
     }
 
-    pub fn draw(&self, batch: &mut NmiBatch, figure: FigureRequest) -> Result<(), Fault> {
+    pub fn request(&self, figure: FigureRequest) -> Result<SpriteDrawRequest, Fault> {
         match figure.order {
             ShaftPictureOrder::Effect(_) => Ok(()),
             ShaftPictureOrder::Countdown
@@ -89,14 +89,9 @@ impl BurstArt {
             x: i32::from(figure.origin.x),
             y: i32::from(figure.origin.y),
         };
-        batch
-            .append_sprite_request(
-                &data::assets::actors::BASE_COLOURS,
-                &burst_picture(&picture.sprites, origin).ok_or(Fault::Sprites(
-                    crate::production::sprite_budget::Refusal::Pieces,
-                ))?,
-            )
-            .map_err(Fault::Sprites)
+        burst_picture(&picture.sprites, origin).ok_or(Fault::Sprites(
+            crate::production::sprite_budget::Refusal::Pieces,
+        ))
     }
 }
 
@@ -108,7 +103,7 @@ pub fn burst_picture(picture: &Spritemap, origin: Pair<i32>) -> Option<SpriteDra
         .map(|entry| burst_piece(*entry, origin));
     let figure = SpriteFigure::new(pieces.collect::<Option<Vec<_>>>()?, Vec::new())?;
     Some(SpriteDrawRequest::unclipped(
-        SpriteLayer::Bursts,
+        SpriteLayer::ActorShotsAhead,
         figure,
         Pair { x: 0, y: 0 },
         Placing::Wrapping,

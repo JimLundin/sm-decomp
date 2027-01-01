@@ -265,7 +265,7 @@ fn check_capped_write(batch: &NmiBatch) {
     );
     assert_eq!(batch.oam.high[0], 0b11);
     assert_eq!(shown_after(&batch.oam, 1), None);
-    assert_eq!(batch.sprites.used, SlotsUsed::NONE);
+    assert_eq!(batch.sprites.used, SlotsUsed(1));
 }
 
 fn check_wrapped_write(batch: &NmiBatch) {
@@ -301,7 +301,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
     )
     .unwrap();
     let mut batch = batch(3);
-    batch.write_sprite_frame(&sprites).unwrap();
+    batch.write_frame(&sprites).unwrap();
     check_capped_write(&batch);
 
     let first_piece = figure.pieces().first().copied().expect("one piece");
@@ -319,7 +319,7 @@ fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
         &[request, after],
     )
     .unwrap();
-    batch.write_sprite_frame(&wrapped).unwrap();
+    batch.write_frame(&wrapped).unwrap();
     check_wrapped_write(&batch);
 }
 
@@ -364,7 +364,7 @@ fn lone_placed_writes_preserve_the_low_entry_without_size_or_column_settings() {
     )
     .unwrap();
     let mut normal = batch(0);
-    normal.write_sprite_frame(&lone_frame).unwrap();
+    normal.write_frame(&lone_frame).unwrap();
     let [tile, attributes] = down_attributes();
     assert_eq!(
         normal.oam.low[0],
@@ -395,10 +395,8 @@ fn check_beyond_table(
         ..lone
     };
     let mut full = batch(0);
-    full.write_sprite_frame(
-        &frame(Rules::REFERENCE, &BASE_COLOURS, order, &[first, lone]).unwrap(),
-    )
-    .unwrap();
+    full.write_frame(&frame(Rules::REFERENCE, &BASE_COLOURS, order, &[first, lone]).unwrap())
+        .unwrap();
     assert_eq!(
         full.oam.high.first_chunk::<4>(),
         Some(&[255, 12, tile, attributes])
@@ -661,7 +659,7 @@ fn cleanup_outside_the_physical_table_refuses_before_preclear() {
     let mut prepared = batch(17);
     let before = prepared.oam;
     assert_eq!(
-        prepared.write_sprite_frame(&empty),
+        prepared.write_frame(&empty),
         Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
     );
     assert_eq!(prepared.oam, before);
@@ -754,10 +752,12 @@ fn whole_and_incremental_pictures_agree_on_a_short_table() {
             let mut whole = batch(0);
             whole.begin_sprite_table(rules);
             let mut incremental = whole.clone();
-            whole.prepare_sprite_frame(&entire).unwrap();
+            whole.prepare_frame(&entire).unwrap();
             incremental.clear_high_oam();
             append_all(&mut incremental, &requests);
+            assert_eq!(incremental.sprites.used, entire.next);
             incremental.finalise_oam().unwrap();
+            incremental.reserve_sprites(entire.next);
             assert_eq!(incremental, whole);
             assert_eq!(shown_after(&whole.oam, 16), None);
         }
@@ -788,7 +788,7 @@ fn a_relabelled_cleanup_cannot_hide_entries_beyond_the_selected_table() {
         ..planned
     };
     assert_eq!(
-        target.write_sprite_frame(&relabelled),
+        target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
             super::Unencodable::OutsideTheTable
         ))
@@ -822,12 +822,13 @@ fn a_relabelled_frame_cannot_write_the_first_excluded_slot() {
     let part = foreign_piece(16);
     let relabelled = sprite::SpriteFrame {
         rules: part.rules,
+        next: part.next,
         hidden: None,
         writes: part.writes,
         outcomes: part.outcomes,
     };
     assert_eq!(
-        target.write_sprite_frame(&relabelled),
+        target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
             super::Unencodable::OutsideTheTable
         ))

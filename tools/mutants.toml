@@ -2689,7 +2689,8 @@ name = "shaft-wall-jump-dust-omits-picture"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDustPicture"
 file = "crates/game/src/production/systems/shaft_picture.rs"
-before = "dust::append(batch, dust, content.jump_dust_art.as_ref())?;"
+before = """self.requests
+                    .extend(dust::request(dust, content.jump_dust_art.as_ref())?);"""
 after = "let _ = dust;"
 case = "chain-any-0010-DF8D/0-518"
 
@@ -2990,13 +2991,8 @@ name = "zebes-sprites-not-appended"
 rule = "screens-zebes/PlanetAppears"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
-before = """    batch
-        .append_sprite_request(sets, &request)
-        .map_err(Fault::Sprites)
-}"""
-after = """    let _ = (batch, sets, request);
-    Ok(())
-}"""
+before = ".compose_frame(&sets, &order, &requests)"
+after = ".compose_frame(&sets, &order, { let _ = &requests; &[] })"
 case = "chain-any-0011-DF45/1004-2123"
 
 [[fault]]

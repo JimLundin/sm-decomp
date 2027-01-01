@@ -1,6 +1,9 @@
+use core::ops::Range;
 use data::spritemap::{SpriteAttributes, SpritemapEntry};
 use render::budget::Placing;
+use render::budget::{Placement, SlotsUsed};
 use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
+use render::sprite::{SpriteFrame, SpriteRequestOutcome};
 use types::Pair;
 use types::bounded::subtract_words;
 
@@ -26,6 +29,39 @@ pub(crate) fn lone(
         at,
         Placing::Lone,
     ))
+}
+
+fn written(outcome: &SpriteRequestOutcome) -> usize {
+    match outcome {
+        SpriteRequestOutcome::Admitted {
+            written: render::budget::Pieces(count),
+            ..
+        } => usize::from(*count),
+        SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
+    }
+}
+
+pub(crate) fn cursor_at(frame: &SpriteFrame, index: usize) -> SlotsUsed {
+    let ordinal = frame
+        .outcomes
+        .iter()
+        .take(index)
+        .map(written)
+        .sum::<usize>();
+    let next = frame.writes.get(ordinal);
+    match next.map(|write| write.placement) {
+        Some(Placement::Slot(slot)) => SlotsUsed(slot.get()),
+        Some(Placement::Beyond(setting)) => {
+            SlotsUsed(frame.rules.slots.slots().strict_add(setting.get()))
+        }
+        None => frame.next,
+    }
+}
+
+pub(crate) fn span(frame: &SpriteFrame, requests: Range<usize>) -> Range<usize> {
+    let start = cursor_at(frame, requests.start);
+    let end = cursor_at(frame, requests.end);
+    usize::from(start.0)..usize::from(end.0)
 }
 
 pub(crate) fn mapped_run(

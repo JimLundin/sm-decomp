@@ -273,9 +273,7 @@ impl State {
             sprites: render::budget::Cursor::start(sprite_frame.rules),
             ..NmiBatch::default()
         };
-        batch
-            .prepare_sprite_frame(sprite_frame)
-            .map_err(Fault::Sprites)?;
+        batch.prepare_frame(sprite_frame).map_err(Fault::Sprites)?;
         self.model.carried.show_sprites(batch.oam);
         Ok(())
     }

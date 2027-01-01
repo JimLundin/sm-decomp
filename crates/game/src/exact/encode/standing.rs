@@ -12,42 +12,55 @@ use render::budget;
 use render::sprite::SpriteLayer;
 use types::Pair;
 
-pub(crate) fn queue(
-    batch: &mut NmiBatch,
+pub(crate) struct StandingRequest {
+    pub request: SpriteDrawRequest,
+    pub strips: StandingStrips,
+}
+
+pub(crate) fn request(
     body: &ElevatorBody<&StandingStripId>,
     art: &Standing,
-) -> Result<(), Fault> {
-    let budget::SlotsUsed(used) = batch.sprites.used;
-    let start = usize::from(used);
-    let end = start.saturating_add(body.placements.len());
+) -> Result<StandingRequest, Fault> {
     let figure = SpriteFigure::new(
         body.placements.iter().map(standing_piece).collect(),
         Vec::new(),
     )
     .ok_or(Fault::StandingPicture)?;
     let strips = standing_strips(body);
-    if batch.is_overflowing(figure.count()) || !strips.has_matching_upload(art) {
-        Err(Fault::StandingPicture)
-    } else {
-        let request = SpriteDrawRequest::unclipped(
-            SpriteLayer::HeldSamus,
-            figure,
-            Pair { x: 0, y: 0 },
-            budget::Placing::Wrapping,
-        );
-        let group = batch
-            .plan_sprite_layer(
-                &data::assets::actors::BASE_COLOURS,
-                SpriteLayer::HeldSamus,
-                &[request],
-            )
-            .map_err(Fault::Sprites)?;
-        batch
-            .write_sprite_group(&group, start..end)
-            .map_err(Fault::Sprites)?;
-        batch.stage_standing_strips(strips);
-        Ok(())
+    if !strips.has_matching_upload(art) {
+        return Err(Fault::StandingPicture);
     }
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::HeldSamus,
+        figure,
+        Pair { x: 0, y: 0 },
+        budget::Placing::Wrapping,
+    );
+    Ok(StandingRequest { request, strips })
+}
+
+pub(crate) fn queue(
+    batch: &mut NmiBatch,
+    StandingRequest { request, strips }: StandingRequest,
+) -> Result<(), Fault> {
+    let count = request.figure.count();
+    if batch.is_overflowing(count) {
+        return Err(Fault::StandingPicture);
+    }
+    let start = usize::from(batch.sprites.used.0);
+    let end = start.saturating_add(usize::from(count.0));
+    let group = batch
+        .plan_sprite_layer(
+            &data::assets::actors::BASE_COLOURS,
+            SpriteLayer::HeldSamus,
+            &[request],
+        )
+        .map_err(Fault::Sprites)?;
+    batch
+        .write_sprite_group(&group, start..end)
+        .map_err(Fault::Sprites)?;
+    batch.queue_standing_strips(strips);
+    Ok(())
 }
 
 fn standing_strips(body: &ElevatorBody<&StandingStripId>) -> StandingStrips {
@@ -77,12 +90,6 @@ pub(crate) struct StandingUploads<T> {
     pub upper_second: Option<T>,
     pub lower_first: T,
     pub lower_second: Option<T>,
-}
-
-impl NmiBatch {
-    const fn stage_standing_strips(&mut self, strips: StandingStrips) {
-        self.standing_strips = strips;
-    }
 }
 
 impl StandingStrips {
