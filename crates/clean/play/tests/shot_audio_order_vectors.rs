@@ -1297,10 +1297,10 @@ enum Admission {
     Admitted,
 }
 impl Admission {
-    fn player<F>(self, receiver: F) -> ScheduledTurn<F>
-    where
-        F: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<u8, Fault>,
-    {
+    fn player<F: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<u8, Fault>>(
+        self,
+        receiver: F,
+    ) -> ScheduledTurn<F> {
         self.schedule(receiver)
     }
 
