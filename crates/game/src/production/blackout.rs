@@ -357,8 +357,8 @@ impl Step<'_> {
                 self.capture_escape_save(&content.format).map(|()| None)
             }
             Request::FinishSaveWrite => save_files::advance(
-                &mut self.cartridge.state,
-                &content.format,
+                self.cartridge,
+                content.format.rules(),
                 save_files::Input::FinishWrite,
             )
             .map(|_| None)
@@ -387,8 +387,8 @@ impl Step<'_> {
         let SaveLocation { area, station } = o.location;
         let capture = escape_capture(&o.run, o.health.energy.whole);
         let _ = save_files::advance(
-            &mut self.cartridge.state,
-            format,
+            self.cartridge,
+            format.rules(),
             save_files::Input::Write {
                 cut: ::save_files::SaveCut::CeresEscape { area, station },
                 run: &capture,

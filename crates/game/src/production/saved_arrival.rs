@@ -154,6 +154,7 @@ fn effective_run(start: &scenes::arrival::SavedStart) -> ::save_files::RunSnapsh
         maps: selected.maps.clone(),
         restart: selected.restart,
         tail: selected.tail.clone(),
+        history: selected.history.clone(),
     }
 }
 

@@ -1306,9 +1306,8 @@ responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.write_file(cut, live, stage)?;'''
 after = '''owner.write_file(cut, live, stage)?;
-    if let Some(slot) = owner.state.active
-        && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
-        *route = 0;
+    if let Some(slot) = owner.state.active {
+        owner.state.cartridge.slots[slot].payload.run.restart.destination = ::save_files::Destination::Intro;
     }'''
 case = "any-power-on/0-15196"
 
@@ -1921,9 +1920,9 @@ name = "played-ceres-arrival-save-waits-for-finished-cut"
 rule = "save-files/ArrivalSaves"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/cartridge.rs"
-before = '''        if let SaveWork::Inspected(report) = &work {'''
+before = '''        if let SaveWork::SelectionWritten | SaveWork::Started(_) = &work {'''
 after = '''        if work == SaveWork::PayloadWritten { return Ok(SaveWork::Nothing); }
-        if let SaveWork::Inspected(report) = &work {'''
+        if let SaveWork::SelectionWritten | SaveWork::Started(_) = &work {'''
 case = "any-power-on/0-8315"
 
 [[fault]]

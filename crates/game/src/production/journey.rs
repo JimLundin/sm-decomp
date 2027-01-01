@@ -133,12 +133,31 @@ impl Production {
         rules: front_end::OpeningRules,
     ) -> Result<Self, LoadFault> {
         data::cache::verify_base(assets).map_err(LoadFault::Base)?;
-        Self::start_admitted(assets, rules)
+        Self::start_admitted(assets, rules, Self::fresh_files)
+    }
+
+    pub fn start_native(
+        assets: &data::assets::Content,
+        rules: front_end::OpeningRules,
+        files: ::save_files::Cartridge,
+    ) -> Result<Self, LoadFault> {
+        data::cache::verify_base(assets).map_err(LoadFault::Base)?;
+        Self::start_admitted(assets, rules, |format| {
+            front_end::Cartridge::from_saved_state(format.rules().mount(files))
+        })
+    }
+
+    fn fresh_files(format: &crate::exact::save_files::Format) -> front_end::Cartridge {
+        front_end::Cartridge::power_on(format, &super::save_files::fresh_battery())
     }
 
     pub fn load(file: &Path, look: Option<&Path>) -> Result<Self, LoadFault> {
         let assets = data::cache::load(file).map_err(LoadFault::Base)?;
-        let mut run = Self::start_admitted(&assets, front_end::OpeningRules::REFERENCE)?;
+        let mut run = Self::start_admitted(
+            &assets,
+            front_end::OpeningRules::REFERENCE,
+            Self::fresh_files,
+        )?;
         if let Some(path) = look {
             let pack = data::cache::load_look(path).map_err(LoadFault::Pack)?;
             run.switch_look(Some(&pack)).map_err(LoadFault::Look)?;
@@ -149,12 +168,13 @@ impl Production {
     fn start_admitted(
         assets: &data::assets::Content,
         rules: front_end::OpeningRules,
+        files: impl FnOnce(&crate::exact::save_files::Format) -> front_end::Cartridge,
     ) -> Result<Self, LoadFault> {
         let PowerOnContent {
             opening,
             continuation,
         } = PowerOnContent::load(assets).map_err(LoadFault::Content)?;
-        let run = Self::power_on(&super::save_files::fresh_battery(), opening, rules)
+        let run = Self::start_files(files(&opening.format), opening, rules)
             .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
         Ok(Self {
             journey: Some(Journey {

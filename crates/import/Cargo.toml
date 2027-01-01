@@ -16,7 +16,6 @@ data = { path = "../data" }
 player = { path = "../clean/player" }
 projectiles = { path = "../clean/projectiles" }
 rooms = { path = "../clean/rooms" }
-save_files = { path = "../clean/save_files" }
 types = { path = "../clean/types" }
 scenes = { path = "../clean/scenes" }
 tilemap = { path = "../clean/tilemap" }

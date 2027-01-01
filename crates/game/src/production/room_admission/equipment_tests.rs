@@ -1,6 +1,6 @@
 use super::{Progress, equipment_at_start};
-use crate::exact::save_files::{Format, gear_words};
-use ::save_files::{EncodedRun, Gear, PlayerProfile, RunSnapshot, SaveFormat, UnnamedParts};
+use crate::exact::save_files::{EncodedRun, Format, gear_words};
+use ::save_files::{Gear, PlayerProfile, RunSnapshot, UnnamedParts};
 
 #[test]
 fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {

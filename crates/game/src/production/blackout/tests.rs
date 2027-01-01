@@ -2,12 +2,11 @@ use super::{
     BlackoutPhase, BlackoutState, Cartridge, Content, Countdown, Cut, ElevatorArrival,
     ExploredCells, Fault, Figures, Format, Machine, OrdinaryHudInputs, Owners, PassagePublication,
     ScreenLight, ShaftStage, StandingFrame, StandingStrips, State, TimerActivity,
-    TimerCentiseconds, Video, Work, WorkPass, frame, save_files,
+    TimerCentiseconds, Video, Work, WorkPass, frame,
 };
+use crate::exact::save_files::{BatteryImage, EncodedRun};
 use crate::production::played::save_snapshot::SaveLocation;
 use crate::state::video::VramWord;
-use ::save_files::SaveFormat;
-use ::save_files::{BatteryImage, EncodedRun, SaveFilesState};
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, PreparedPicture, RoomName, StatusBarStock, TimerSprite,
     WaitPasses,
@@ -50,10 +49,8 @@ struct Pending {
 
 fn pending() -> Pending {
     let format = Format::test_format();
-    let files = SaveFilesState {
-        active: Some(types::file_select::Slot::Second),
-        ..save_files::power_on(&format, &BatteryImage::zeroed())
-    };
+    let mut cartridge = Cartridge::power_on(&format, &BatteryImage::zeroed());
+    cartridge.state.activate(types::file_select::Slot::Second);
     Pending {
         state: State {
             owners: pending_owners(&format),
@@ -62,7 +59,7 @@ fn pending() -> Pending {
         },
         machine: Machine {
             video: Video::default(),
-            cartridge: Cartridge::from_saved_state(files),
+            cartridge,
             clock: frame::State {
                 count: ::hud::FrameCount(7),
                 finished_frames: 19,
@@ -192,10 +189,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
     let run = &state.owners.run;
     let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
     assert_eq!(run.profile.energy.count, 42);
-    assert_eq!(
-        content.format.decode(&saved.payload).profile.energy.count,
-        24
-    );
+    assert_eq!(saved.payload.run.profile.energy.count, 24);
     assert_eq!(
         state.owners.scene.published.timer_sprites,
         [TimerSprite(31)]

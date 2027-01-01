@@ -51,6 +51,58 @@ impl OpeningReplay<'_> {
     }
 }
 
+fn check_native_files(native: &Production, run: &super::Run, cut: u64) {
+    let files = native.world().cartridge.as_deref().unwrap();
+    assert_eq!(
+        files.state,
+        run.cartridge().unwrap().state,
+        "files at {cut}"
+    );
+    assert!(files.image(&run.admitted.format).is_none());
+    assert_eq!(
+        native.front_end(),
+        run.current().front_end(),
+        "screen at {cut}"
+    );
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn native_files_follow_the_same_opening_and_selection_after_restore() {
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources).unwrap();
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
+    let opened = super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
+    let mut opening = start_opening(&opened.content, opened.intro, &mut rows);
+    let supplied = opening.run.cartridge().unwrap().state.cartridge.clone();
+    let receiver =
+        Production::start_native(&opened.content.assets, super::RULES, supplied).unwrap();
+    let mut native = receiver.clone();
+    let mut exact = opening.run.production.clone();
+    for cut in 1..=434 {
+        let input = opening.advance(rows.record(cut).unwrap(), cut);
+        let expected = exact.advance_front_end(input).unwrap();
+        assert_eq!(
+            native.advance_front_end(input).unwrap(),
+            expected,
+            "report at {cut}"
+        );
+        check_native_files(&native, &opening.run, cut);
+        if matches!(cut, 271 | 431 | 432 | 433) {
+            native = receiver.restore_from(&native.save().unwrap()).unwrap();
+        }
+    }
+    assert!(
+        native
+            .world()
+            .cartridge
+            .as_deref()
+            .unwrap()
+            .started()
+            .is_some()
+    );
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_title_begins_with_a_black_picture() {

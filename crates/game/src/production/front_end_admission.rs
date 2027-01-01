@@ -8,7 +8,16 @@ use flow::modes::OpeningMusicState;
 
 impl Production {
     pub fn power_on(
-        battery: &::save_files::BatteryImage,
+        battery: &crate::exact::save_files::BatteryImage,
+        content: front_end::CheckpointContent,
+        rules: front_end::OpeningRules,
+    ) -> Result<Self, AdmissionFault> {
+        let files = front_end::Cartridge::power_on(&content.format, battery);
+        Self::start_files(files, content, rules)
+    }
+
+    pub(super) fn start_files(
+        files: front_end::Cartridge,
         content: front_end::CheckpointContent,
         front_end::OpeningRules { screens, flashback }: front_end::OpeningRules,
     ) -> Result<Self, AdmissionFault> {
@@ -20,10 +29,7 @@ impl Production {
                     },
                 ))),
                 video: Some(Box::<crate::state::video::Video>::default().into()),
-                cartridge: Some(Box::new(front_end::Cartridge::power_on(
-                    &content.format,
-                    battery,
-                ))),
+                cartridge: Some(Box::new(files)),
                 ..crate::State::default()
             },
             SceneContent::FrontEnd(Box::new(content)),

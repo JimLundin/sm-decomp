@@ -1206,12 +1206,10 @@ fn station_run(
     entry: &crate::production::RoomAdmission,
     controls: types::save_files::ControlBindings,
 ) -> crate::production::Production {
-    use save_files::{EncodedRun, SaveFormat};
+    use crate::exact::save_files::EncodedRun;
     let format = &entry.content().cartridge_format;
-    let powered = crate::production::save_files::power_on(
-        format,
-        &crate::production::save_files::fresh_battery(),
-    );
+    let mut cartridge =
+        front_end::Cartridge::power_on(format, &crate::production::save_files::fresh_battery());
     let decoded = format.decode(&EncodedRun::zeroed());
     let profile = decoded.profile;
     let restart = decoded.restart;
@@ -1226,11 +1224,8 @@ fn station_run(
         },
         ..decoded
     };
-    let cartridge = front_end::Cartridge::from_saved_state(save_files::SaveFilesState {
-        active: Some(types::file_select::Slot::First),
-        run: Some(file),
-        ..powered
-    });
+    cartridge.state.activate(types::file_select::Slot::First);
+    cartridge.state.hold_run(file);
     let room = falling();
     entry
         .admit(RoomSnapshot {

@@ -188,7 +188,7 @@ decisions = 1
 decisions = 2
 
 ["crates/game/src/production/save_files.rs"]
-decisions = 10
+decisions = 9
 
 ["crates/game/src/production/shaft.rs"]
 decisions = 3

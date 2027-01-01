@@ -1,7 +1,8 @@
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
-use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState, Stored, WorkingRun};
+use ::save_files::{RunSnapshot, Stored, WorkingRun};
 use data::assets::shaft::PlatformTile;
+use game::exact::save_files::BatteryImage;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
@@ -12,7 +13,7 @@ use game::state::video::{
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
-use save_files::SaveFormat;
+
 use scenes::blackout::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, OrdinaryHudInputs,
     PreparedPicture, RoomName, ShaftStage, StatusBarStock, TimerActivity, TimerCentiseconds,
@@ -76,18 +77,18 @@ fn start_files(
     format: &Format,
     capture: &Capture,
     slot: Slot,
-) -> Result<SaveFilesState, Outcome> {
+) -> Result<Cartridge, Outcome> {
     let battery = BatteryImage::new(r.sram.clone()).ok_or_else(|| start_fault(r))?;
-    let powered = production::save_files::power_on(format, &battery);
-    Ok(SaveFilesState {
+    let mut files = Cartridge::power_on(format, &battery);
+    files.state.commit(save_files::SaveFilesState {
         active: Some(slot),
-        pending: PendingAction::Idle,
         working: WorkingRun {
             profile: capture.profile.clone(),
             maps: capture.maps.clone(),
         },
-        ..powered
-    })
+        ..files.state.clone()
+    });
+    Ok(files)
 }
 
 fn suspended_picture(
@@ -199,7 +200,7 @@ pub(crate) fn read(
     let capture = Capture::from_record(r).ok_or_else(|| start_fault(r))?;
     let slot = active_slot(r)?;
     let files = start_files(r, format, &capture, slot)?;
-    let decoded = format.decode(&files.cartridge.slots[slot].payload);
+    let decoded = files.state.cartridge.slots[slot].payload.run.clone();
     let run = RunSnapshot {
         profile: capture.profile,
         progress: capture.progress,
@@ -223,7 +224,7 @@ pub(crate) fn read(
     Ok(StartOwners {
         state,
         video: Box::new(video),
-        cartridge: Box::new(Cartridge::from_saved_state(files)),
+        cartridge: Box::new(files),
         clock: crate::replay::played::frame::seed(ram)?,
     })
 }

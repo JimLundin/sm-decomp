@@ -231,19 +231,19 @@ impl Production {
     }
 
     #[must_use]
-    pub fn battery(&self) -> Option<::save_files::BatteryImage> {
+    pub fn battery(&self) -> Option<crate::exact::save_files::BatteryImage> {
         let cartridge = self.cartridge()?;
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
             return self
                 .scoped_blackout()
-                .map(|_| cartridge.image(&content.format));
+                .and_then(|_| cartridge.image(&content.format));
         }
         let SceneContent::Escape(content) = scene else {
             return None;
         };
         let _ = self.escape()?;
-        Some(cartridge.image(&content.shaft.format))
+        cartridge.image(&content.shaft.format)
     }
 
     #[must_use]

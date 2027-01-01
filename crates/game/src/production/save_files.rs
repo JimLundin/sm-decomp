@@ -1,13 +1,12 @@
-use ::save_files::{BatteryImage, EncodedRun, RunSnapshot, SaveFilesState, WorkingRun};
+use super::played::front_end::Cartridge;
 use save_files::{
-    BootReport, ChoiceProgress, ChoiceStage, LiveRun, MenuReport, ReadReceipt, Refusal, SaveCut,
-    SaveFiles, SaveFormat, StartData, WriteStage,
+    BootReport, ChoiceProgress, ChoiceStage, LiveRun, MenuReport, ReadReceipt, Refusal,
+    RunSnapshot, SaveCut, SaveFiles, StartData, StorageRules, WriteStage,
 };
-use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
 use types::save_files::ExploredCells;
 
-use crate::exact::save_files::{BootProgress, Format, Unencodable, writable};
+use crate::exact::save_files::{BatteryImage, Original, Unencodable, writable};
 
 #[must_use]
 pub fn fresh_battery() -> BatteryImage {
@@ -16,22 +15,9 @@ pub fn fresh_battery() -> BatteryImage {
     image
 }
 
-#[must_use]
-pub fn power_on(format: &Format, image: &BatteryImage) -> SaveFilesState {
-    let run = format.decode(&EncodedRun::zeroed());
-    SaveFilesState::power_on(
-        format.cartridge(image),
-        WorkingRun {
-            profile: run.profile,
-            maps: run.maps,
-        },
-    )
-}
-
 #[derive(Clone, Copy, Debug)]
 pub enum Input<'a> {
     Hold,
-    InspectBoot(BootProgress),
     Read(Slot),
     Boot,
     Menu,
@@ -56,12 +42,6 @@ pub enum Receipt {
     Start(Box<StartData>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Output {
-    pub image: BatteryImage,
-    pub receipt: Receipt,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Refused(Refusal),
@@ -80,42 +60,26 @@ impl From<Unencodable> for Fault {
     }
 }
 
-pub fn advance(
-    state: &mut SaveFilesState,
-    format: &Format,
+pub fn advance<R: StorageRules>(
+    state: &mut Cartridge,
+    rules: R,
     input: Input<'_>,
-) -> Result<Output, Fault> {
-    match input {
-        Input::InspectBoot(progress) => Ok(Output {
-            image: progress.image(format.image(&state.cartridge)),
-            receipt: Receipt::None,
-        }),
-        Input::Hold
-        | Input::Read(_)
-        | Input::Boot
-        | Input::Menu
-        | Input::Choose(..)
-        | Input::FinishChoice
-        | Input::Write { .. }
-        | Input::FinishWrite => committed(state, format, input),
-    }
-}
-
-fn committed(
-    state: &mut SaveFilesState,
-    format: &Format,
-    input: Input<'_>,
-) -> Result<Output, Fault> {
-    let mut owner = SaveFiles::new(format.clone(), state.clone());
+) -> Result<Receipt, Fault> {
+    let mut owner = SaveFiles::new(rules, state.state.clone());
     let receipt = owned_receipt(&mut owner, input)?;
-    let image = format.image(&owner.state.cartridge);
-    state.commit(owner.state);
-    Ok(Output { image, receipt })
+    if let Receipt::Choice(_) = &receipt {
+        Original::selected(&mut state.original);
+    }
+    state.state.commit(owner.state);
+    Ok(receipt)
 }
 
-fn owned_receipt(owner: &mut SaveFiles<Format>, input: Input<'_>) -> Result<Receipt, Fault> {
+fn owned_receipt<R: StorageRules>(
+    owner: &mut SaveFiles<R>,
+    input: Input<'_>,
+) -> Result<Receipt, Fault> {
     Ok(match input {
-        Input::Hold | Input::InspectBoot(_) => Receipt::None,
+        Input::Hold => Receipt::None,
         Input::Read(slot) => Receipt::Read(Box::new(owner.read_slot(slot)?)),
         Input::Boot => Receipt::Boot(owner.boot_files()?),
         Input::Menu => Receipt::Menu(owner.menu_files()?),
@@ -134,8 +98,8 @@ fn owned_receipt(owner: &mut SaveFiles<Format>, input: Input<'_>) -> Result<Rece
     })
 }
 
-fn write_file(
-    owner: &mut SaveFiles<Format>,
+fn write_file<R: StorageRules>(
+    owner: &mut SaveFiles<R>,
     cut: SaveCut,
     live: LiveRun<'_>,
     stage: WriteStage,
@@ -143,23 +107,6 @@ fn write_file(
     writable(&live.snapshot.profile)?;
     owner.write_file(cut, live, stage)?;
     Ok(Receipt::None)
-}
-
-#[must_use]
-pub fn image(format: &Format, state: &SaveFilesState) -> BatteryImage {
-    format.image(&state.cartridge)
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct State {
-    pub cartridge: SaveFilesState,
-}
-
-impl State {
-    #[must_use]
-    pub const fn new(cartridge: SaveFilesState) -> Self {
-        Self { cartridge }
-    }
 }
 
 #[cfg(test)]

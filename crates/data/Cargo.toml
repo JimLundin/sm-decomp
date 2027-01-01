@@ -20,7 +20,6 @@ projectiles = { path = "../clean/projectiles" }
 render = { path = "../clean/render" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }
-save_files = { path = "../clean/save_files" }
 session = { path = "../clean/session" }
 scenes = { path = "../clean/scenes" }
 sound = { path = "../clean/sound" }
