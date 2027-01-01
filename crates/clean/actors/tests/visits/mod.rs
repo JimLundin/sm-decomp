@@ -915,7 +915,7 @@ impl RunningTrial<'_> {
         }
         let mut receive = RecordingPool {
             shots,
-            shots_at_receiver_entry: Vec::new(),
+            entry_shots: Vec::new(),
         };
         let result = selection
             .visit(
@@ -965,18 +965,18 @@ impl RunningTrial<'_> {
 
 struct RecordingPool {
     shots: projectiles::State,
-    shots_at_receiver_entry: Vec<ShotState>,
+    entry_shots: Vec<ShotState>,
 }
 impl RecordingPool {
     fn check(&self, t: &Row, result: &ContactTurn<'_>) {
-        assert_eq!(self.shots_at_receiver_entry.len(), result.visits.len());
+        assert_eq!(self.entry_shots.len(), result.visits.len());
         for visit in &result.visits {
             check_blocking(visit, &result.frame.blocking);
         }
         if let Some(expected_consumption) = &t.second_visit_shot {
             assert_eq!(
                 Some(*expected_consumption),
-                consumption(self.shots_at_receiver_entry.get(1).unwrap())
+                consumption(self.entry_shots.get(1).unwrap())
             );
         }
     }
@@ -987,7 +987,7 @@ impl DoorReceiver for RecordingPool {
         conditions: collision::ContactConditions,
         shape: DoorContact,
     ) -> Option<ShotSlot> {
-        self.shots_at_receiver_entry
+        self.entry_shots
             .push(self.shots.slots[ShotSlot::Slot0].clone());
         self.shots.contact(conditions, shape)
     }

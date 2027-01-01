@@ -409,7 +409,7 @@ impl<W, A, P> RunningWeaponRefusal<W, A, P> {
     }
 }
 impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
-    pub fn run_prepared<I, T, C, D, R, AR, PR, W, O>(
+    pub fn run_prepared<I, T, C, D, R, AR, PR, W, O: From<RunningWeaponCandidates<I, C, D, R>>>(
         self,
         visit: WeaponVisit<
             '_,
@@ -420,7 +420,6 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
         sound: &mut RoomSound,
     ) -> Result<O, RunningWeaponRefusal<W, AR, PR>>
     where
-        O: From<RunningWeaponCandidates<I, C, D, R>>,
         B: FnOnce(PopulationOffer, Position, &mut I) -> Result<T, AR>,
         V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
