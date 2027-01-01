@@ -253,7 +253,8 @@ def test_verify_requests_a_build_only_for_unproven_rust_tests(
     )),
 )
 def test_hosted_plan_preserves_a_possible_pass(
-    tmp_path: Path, scenario: str
+    tmp_path: Path,
+    scenario: str,
 ) -> None:
     fixture_checkout(tmp_path)
     plan_checkout(tmp_path, scenario)
@@ -339,7 +340,9 @@ exit {status}
     )),
 )
 def test_hosted_plan_decides_the_build_before_checks(
-    tmp_path: Path, scenario: str, expected: str
+    tmp_path: Path,
+    scenario: str,
+    expected: str,
 ) -> None:
     fixture_checkout(tmp_path)
     install = tmp_path / "installed"

@@ -198,7 +198,9 @@ def fixture_checks(
 
 
 def verify(
-    *, pins: Pins = PINS, mode: Literal["verify", "plan"] = "verify"
+    *,
+    pins: Pins = PINS,
+    mode: Literal["verify", "plan"] = "verify",
 ) -> int:
     checkout = current_directory()
     with build_lock(checkout):
@@ -335,7 +337,8 @@ LOCAL_RUST_TESTS: Final = "3adc5e3bf539a9256d440b76457ed3bdde463e67"
 
 
 def fresh_rust_tests(
-    checkout: Path, environment: OrderedMapping[str, str]
+    checkout: Path,
+    environment: OrderedMapping[str, str],
 ) -> bool:
     if (
         environment.get("GITHUB_EVENT_NAME") != "pull_request"
@@ -370,8 +373,9 @@ def rust_source_checks(part: SourcePart) -> FrozenList[str]:
 
 
 def source_config(config: Path) -> SourceConfig:
+    contents = read_bytes(config)
     return decoded(
-        toml_bytes(read_bytes(config), schema=SourceConfig),
+        toml_bytes(contents, schema=SourceConfig),
         "checks.toml",
         refusal=SystemExit,
     )
