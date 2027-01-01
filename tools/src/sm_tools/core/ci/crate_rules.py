@@ -9,7 +9,7 @@ lazy from re import Pattern
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
 from tree_sitter import Node, Parser
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 from sm_tools.core.ci import named_cases
 from sm_tools.core.ci.video_write import writes
@@ -749,21 +749,26 @@ def unapproved_registry(
     package: Resolved,
     *,
     root: str,
-    dependencies: FrozenList[Resolved],
-    building: FrozenOrderedSet[str],
+    dependencies: OrderedSequence[Resolved],
+    building: OrderedSet[str],
     approved: OrderedMapping[str, RegistryScope],
 ) -> bool:
     scope = approved.get(package.name)
-    if package.source != CRATES_IO or scope is None:
-        return True
-    if root in scope.roots or (
-        root in scope.tests and package.id not in building
-    ):
-        return False
-    return scope.via is None or any(
-        parent.name != scope.via or parent.source != CRATES_IO
-        for parent in dependencies
-        if package.id in parent.edges
+    return (
+        package.source != CRATES_IO
+        or scope is None
+        or (
+            root not in scope.roots
+            and (root not in scope.tests or package.id in building)
+            and (
+                scope.via is None
+                or any(
+                    parent.name != scope.via or parent.source != CRATES_IO
+                    for parent in dependencies
+                    if package.id in parent.edges
+                )
+            )
+        )
     )
 
 

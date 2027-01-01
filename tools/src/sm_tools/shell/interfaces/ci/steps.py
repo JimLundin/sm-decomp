@@ -419,7 +419,6 @@ def fetch_locked(
     *,
     environment: OrderedMapping[str, str],
 ) -> None:
-    # Rust rules query offline metadata for every target, even on a Linux build.
     if streamed("cargo", "fetch", "--locked", cwd=checkout, env=environment):
         revision = rust_report.commit("HEAD", cwd=checkout)
         message = f"Cannot fetch locked Rust dependencies for {revision}"
