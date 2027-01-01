@@ -104,7 +104,6 @@ pub enum InvalidContent {
     StandingStrip(samus::body::StandingStripId),
     Reaction,
     Save,
-    Warning,
     ShaftOverlay,
     ShaftOverlayTiles,
     ShaftEffects,
@@ -146,7 +145,6 @@ impl Content {
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
         check_save(&self.save)?;
-        check_warning(&self.ceres.warning)?;
         self.ceres
             .graphics
             .shaft
@@ -285,14 +283,6 @@ fn check_save(save: &save_files::Layout) -> Result<(), InvalidContent> {
         Err(InvalidContent::Save)
     } else {
         Ok(())
-    }
-}
-
-fn check_warning(warning: &ridley_warning::Art) -> Result<(), InvalidContent> {
-    if warning.english.is_admissible() {
-        Ok(())
-    } else {
-        Err(InvalidContent::Warning)
     }
 }
 

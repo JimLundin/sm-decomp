@@ -21,13 +21,14 @@ fn shade(bits: u16) -> Colour {
 
 fn turn(state: WarningState, sets: &OwnerSets) -> Output {
     let cell = Pair { x: 0, y: 0 };
-    let english = WarningEnglishProgram {
-        cells: Program(Vec::from([
+    let english = WarningEnglishProgram::new(
+        Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(cell), Frames::ONE),
             Step::End,
         ])),
-        terminal_rest: WarningTerminalRest::new(0).unwrap(),
-    };
+        WarningTerminalRest::new(0).unwrap(),
+    )
+    .unwrap();
     let heading = [PositionedGlyph {
         cell,
         glyph: Look::unflipped(Picture::new(4).unwrap()),

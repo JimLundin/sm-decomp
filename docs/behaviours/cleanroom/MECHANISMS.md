@@ -220,7 +220,7 @@ The population owns placement and turn order.
 | `actors::effect` | the shaft's stationary burst row of actor slots, with clip and lifetime rules | enemy-interactions |
 | `actors::population` | ordered entries, admission and the single placement reply, room replacement, and turn order across the station and supplementary rosters | world-room-loader, boss-ceres-ridley, actor-shutter |
 | `actors::shutter` | the constructed Shutter family’s placement, blocking and opening turn | actor-shutter |
-| `actors::refusal` | `ActorContentError`, why a family's content is refused: a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's subtitle | boss-ceres-ridley |
+| `actors::refusal` | `ActorContentError` reports why a family refuses content such as a door's show or program, Ridley's pictures, the tail's mark, the remaining turns or the warning's English text or subtitle | boss-ceres-ridley |
 | `collision::overlap` | the contact rules for full and wrapped radius sums and for four placed edges | contact, boss-ceres-ridley, samus-movement |
 
 ## Domain modules

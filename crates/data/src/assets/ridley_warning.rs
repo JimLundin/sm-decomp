@@ -91,7 +91,7 @@ impl Art {
                 .cells
                 .iter()
                 .all(|cell| is_loaded(&self.sprites, &self.foreground, cell.tile))
-            && self.english.cells.steps().iter().all(|step| match step {
+            && self.english.cells().steps().iter().all(|step| match step {
                 Step::Show {
                     shows: WarningEnglishCell::Letter { glyph, .. },
                     ..

@@ -59,7 +59,7 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         done.vram.get(span) == Some(expected),
         "{row} carried heading cells"
     );
-    for (index, step) in art.english.cells.steps().iter().enumerate() {
+    for (index, step) in art.english.cells().steps().iter().enumerate() {
         if let Some(letter) = english_letter(step) {
             check_letter(
                 drawing,
