@@ -385,6 +385,15 @@ impl ColourWrite {
         [Self(red), Self(green), Self(blue)]
     };
 
+    pub(crate) const fn rgb(colour: FixedColour) -> [Self; 3] {
+        let [red, green, blue] = COLOUR_SELECTS;
+        [
+            Self(red | colour.red),
+            Self(green | colour.green),
+            Self(blue | colour.blue),
+        ]
+    }
+
     pub(crate) fn coverage(writes: [Self; 3]) -> ColourCoverage {
         let selected = writes.into_iter().fold(0, |mask, Self(bits)| mask | bits);
         let [red, green, blue] = COLOUR_SELECTS;

@@ -212,12 +212,32 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
     data::assets::flight::CeresFlight { scene, art }
 }
 
+fn gunship() -> crate::production::flight_admission::Gunship {
+    use data::assets::art::{AffineTileIndex, Tile, TileSheet};
+    use data::assets::explosion::{AFFINE_DRAWING_CELLS, STATION_PLANE_LAYOUT, StationMap};
+    let drawing =
+        |index| std::iter::repeat_n(AffineTileIndex(index), AFFINE_DRAWING_CELLS).collect();
+    let tile = Tile([[4; data::assets::art::TILE_SIDE]; data::assets::art::TILE_SIDE]);
+    let tiles = std::iter::repeat_n(tile, STATION_PLANE_LAYOUT.count());
+    crate::production::flight_admission::Gunship {
+        front: StationMap {
+            drawing: drawing(1),
+            outside: AffineTileIndex(3),
+        },
+        rear: drawing(2),
+        tiles: TileSheet(tiles.collect()),
+    }
+}
+
 fn checkpoint_content(
     art: Scene,
     rules: crate::production::flight_admission::Rules,
 ) -> crate::production::flight_admission::CheckpointContent {
     crate::production::flight_admission::CheckpointContent::new(
-        picture(art),
+        crate::production::flight_admission::Assets {
+            flight: picture(art),
+            gunship: gunship(),
+        },
         crate::exact::save_files::Format::test_format(),
         rules,
         data::assets::music::bank().unwrap(),
@@ -271,6 +291,28 @@ fn ceres_flight_keeps_its_sprite_layout_across_a_lagged_start_and_restore() {
     assert_eq!(video.published.objects, ObjectSelect(3));
     let _ = restored.advance_flight(finished()).unwrap();
     assert_eq!(restored.video().unwrap().committed.objects, ObjectSelect(3));
+}
+
+fn check_gunship(live: &crate::production::Production, drawing: u16) {
+    let video = live.video().unwrap();
+    let words = video.memory.vram.as_slice();
+    let (map, rest) = words
+        .split_at_checked(data::assets::explosion::AFFINE_DRAWING_CELLS)
+        .unwrap();
+    assert_eq!(map.iter().find(|&&word| word != (0x0400 | drawing)), None);
+    assert_eq!(rest.first(), Some(&0x0403));
+}
+
+#[test]
+fn the_gunship_waits_for_setup_and_resumes_from_the_held_frame() {
+    let rules = crate::production::flight_admission::Rules::REFERENCE;
+    let mut live = admit(scene(), rules);
+    let original = live.video().unwrap().clone();
+    let _ = live.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+    assert_eq!(restored.video(), Some(&original));
+    let _ = restored.advance_flight(finished()).unwrap();
+    check_gunship(&restored, 1);
 }
 
 fn refuses_changed_inputs(

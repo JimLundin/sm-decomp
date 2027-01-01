@@ -260,7 +260,9 @@ pub(crate) const fn begin_ceres_flight(video: &mut Video, sprites: render::budge
     video.seed_objects(objects);
 }
 
-pub(crate) fn write_flight(registers: &mut Registers, report: &FlightReport) {
+pub(crate) fn write_flight(batch: &mut NmiBatch, report: &FlightReport) {
+    batch.queue_fixed_colour(ColourWrite::rgb(super::colours::fixed(report.flash)));
+    let registers = &mut batch.registers;
     let overflow = match report.view.plane_overflow() {
         PlaneOverflow::Transparent => Mode7Select(0x80),
         PlaneOverflow::Cleared => Mode7Select(0),

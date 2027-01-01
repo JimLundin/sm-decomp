@@ -579,6 +579,13 @@ pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
             dependency: format!("played frame {}", crate::replay::failure_text(&journey)),
         },
         AdvanceFault::Sprites(sprites) => crate::replay::sprite_refusal(Some(cut), sprites),
+        AdvanceFault::Picture(picture) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!(
+                "played Flight picture {}",
+                crate::replay::failure_text(&picture)
+            ),
+        },
         AdvanceFault::ColourEffect(effect) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!(

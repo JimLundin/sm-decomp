@@ -230,7 +230,7 @@ pub fn station_pages(
     }
 }
 
-pub(crate) fn station_sprites(video: &mut Video, sprites: &TileSheet) {
+fn station_sprites(video: &mut Video, sprites: &TileSheet) {
     crate::commit::write_words(
         video.memory.vram.as_mut_slice(),
         place(Station(StationTarget::SpritePage)),

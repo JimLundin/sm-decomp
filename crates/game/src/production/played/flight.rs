@@ -165,7 +165,7 @@ const fn flight_music(work: &OpeningSceneWork) -> Result<&sound::MusicReply, Ope
 pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {
     video.batch.prepare_sprite_frame(&report.sprite_frame)?;
     video.upload_oam();
-    crate::exact::encode::display::write_flight(&mut video.batch.registers, report);
+    crate::exact::encode::display::write_flight(&mut video.batch, report);
     video.commit_registers();
     Ok(())
 }

@@ -584,9 +584,12 @@ fn check_transfer_refusals(
     });
     assert_ne!(&format, assets.format());
     let changed = CheckpointContent::new(
-        data::assets::flight::CeresFlight {
-            scene: assets.scene().clone(),
-            art: assets.art().clone(),
+        game::production::flight_admission::Assets {
+            flight: data::assets::flight::CeresFlight {
+                scene: assets.scene().clone(),
+                art: assets.art().clone(),
+            },
+            gunship: assets.gunship().clone(),
         },
         format,
         assets.rules(),

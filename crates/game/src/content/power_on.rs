@@ -43,8 +43,20 @@ impl PowerOnContent {
 impl flight_admission::CheckpointContent {
     #[must_use]
     pub fn from_cartridge(assets: &Content, music: sound::MusicBank) -> Self {
+        let station = &assets.scenes.explosion.art;
+        let gunship = flight_admission::Gunship {
+            front: data::assets::explosion::StationMap {
+                drawing: station.ship_front.clone(),
+                outside: station.station_map.outside,
+            },
+            rear: assets.scenes.zebes.art.ship_map.clone(),
+            tiles: station.plane_tiles.clone(),
+        };
         Self::new(
-            assets.scenes.flight.clone(),
+            flight_admission::Assets {
+                flight: assets.scenes.flight.clone(),
+                gunship,
+            },
             crate::exact::save_files::Format(assets.save.clone()),
             flight_admission::Rules::REFERENCE,
             music,

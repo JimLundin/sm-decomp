@@ -6,6 +6,8 @@ use super::{
 use crate::exact::encode::{colours, display, tiles};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
+use data::assets::art::{AffineTileIndex, TileSheet};
+use data::assets::explosion::{AFFINE_DRAWING_CELLS, STATION_PLANE_LAYOUT, StationMap};
 use data::assets::flight::{Art, CeresFlight};
 use flow::modes::{OpeningCutFailure, OpeningMusicState};
 use render::colour_effects::ColourEffectsState;
@@ -147,6 +149,7 @@ pub enum AdvanceFault {
     Checkpoint,
     Journey(flight::Fault),
     Sprites(super::sprite_budget::Refusal),
+    Picture(crate::exact::art::VideoFault),
     ColourEffect(effects::palette::Unsupported),
     Cartridge(front_end::Fault),
 }
@@ -176,8 +179,29 @@ pub(super) struct FlightMachine<'a> {
     pub clock: &'a mut super::played::frame::State,
 }
 
+pub struct Assets {
+    pub flight: CeresFlight,
+    pub gunship: Gunship,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Gunship {
+    pub front: StationMap,
+    pub rear: Vec<AffineTileIndex>,
+    pub tiles: TileSheet,
+}
+
+impl Gunship {
+    fn fits(&self) -> bool {
+        self.front.drawing.len() == AFFINE_DRAWING_CELLS
+            && self.rear.len() == AFFINE_DRAWING_CELLS
+            && STATION_PLANE_LAYOUT.can_accept(&self.tiles)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckpointContent {
+    gunship: Gunship,
     flight: Flight,
     art: Art,
     effects: effects::palette::Rules,
@@ -187,6 +211,7 @@ pub struct CheckpointContent {
 
 #[derive(Serialize)]
 struct CheckpointWire<'a> {
+    gunship: &'a Gunship,
     scene: &'a Scene,
     art: &'a Art,
     format: &'a Format,
@@ -196,6 +221,7 @@ struct CheckpointWire<'a> {
 impl Serialize for CheckpointContent {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         CheckpointWire {
+            gunship: &self.gunship,
             scene: &self.flight.scene,
             art: &self.art,
             format: &self.format,
@@ -208,12 +234,16 @@ impl Serialize for CheckpointContent {
 impl CheckpointContent {
     #[must_use]
     pub fn new(
-        CeresFlight { scene, art }: CeresFlight,
+        Assets {
+            flight: CeresFlight { scene, art },
+            gunship,
+        }: Assets,
         format: Format,
         rules: Rules,
         bank: sound::MusicBank,
     ) -> Self {
         Self {
+            gunship,
             art,
             effects: rules.effects,
             flight: Flight {
@@ -229,6 +259,11 @@ impl CheckpointContent {
     #[must_use]
     pub const fn scene(&self) -> &Scene {
         &self.flight.scene
+    }
+
+    #[must_use]
+    pub const fn gunship(&self) -> &Gunship {
+        &self.gunship
     }
 
     #[must_use]
@@ -297,17 +332,13 @@ impl CheckpointContent {
         report: &FlightReport,
     ) -> Result<(), AdvanceFault> {
         let mut initial = None;
-        let requests = report
-            .picture_requests
-            .iter()
-            .filter_map(|&request| match request {
-                FlightPictureRequest::InstallFlightArt => {
-                    initial = Some(self.install_art(video));
-                    None
-                }
-                FlightPictureRequest::ColourEffect(effect) => Some(effect),
-            })
-            .collect();
+        let mut requests = Vec::new();
+        for &request in &report.picture_requests {
+            match request {
+                FlightPictureRequest::InstallFlightArt => initial = Some(self.install_art(video)?),
+                FlightPictureRequest::ColourEffect(effect) => requests.push(effect),
+            }
+        }
         let mut palette = initial
             .or_else(|| colours::read_palette(&video.memory.cgram))
             .ok_or(AdvanceFault::Checkpoint)?;
@@ -328,9 +359,15 @@ impl CheckpointContent {
         Ok(())
     }
 
-    fn install_art(&self, video: &mut Video) -> render::Palette {
-        tiles::station_sprites(video, &self.art.sprite_tiles);
-        self.art.palette.clone()
+    fn install_art(&self, video: &mut Video) -> Result<render::Palette, AdvanceFault> {
+        tiles::station_pages(
+            video,
+            &self.gunship.front,
+            &self.gunship.tiles,
+            &self.art.sprite_tiles,
+        )
+        .map_err(AdvanceFault::Picture)?;
+        Ok(self.art.palette.clone())
     }
 
     fn next_cartridge(
@@ -381,7 +418,8 @@ impl CheckpointContent {
             .opening
             .validate(active, &self.bank)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
-        if !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
+        if !self.gunship.fits()
+            || !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
             Err(AdmissionFault::Checkpoint(Refused))
