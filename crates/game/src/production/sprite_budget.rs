@@ -21,7 +21,7 @@ impl NmiBatch {
     }
 
     #[must_use]
-    pub fn is_overflowing(&self, pieces: Pieces) -> bool {
+    pub const fn is_overflowing(&self, pieces: Pieces) -> bool {
         self.sprites
             .rules
             .slots

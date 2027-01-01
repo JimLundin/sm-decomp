@@ -284,7 +284,7 @@ fn check_hidden_draws(run: &super::Run, intro: &super::front_end::PlayingIntro) 
         missiles,
     )
     .unwrap();
-    assert_eq!(available.iter().position(|draw| draw.is_empty()), None);
+    assert_eq!(available.iter().position(Vec::is_empty), None);
     assert_eq!(
         battle.weapon_draws.iter().position(|draw| !draw.is_empty()),
         None,
