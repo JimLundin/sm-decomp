@@ -212,6 +212,7 @@ impl LiveRoom {
                     location: capture.location,
                     health: room.health,
                 },
+                colours: departing_colours(room, room_video)?,
                 platform: room_video.pending_platform(),
                 hud: Some(hud),
             };
@@ -223,6 +224,19 @@ impl LiveRoom {
             Err(TransferFault::Phase)
         }
     }
+}
+
+fn departing_colours(
+    room: &played::State,
+    video: &RoomVideo,
+) -> Result<crate::exact::encode::staged::Staged<render::Palette, render::Palette>, TransferFault> {
+    Ok(crate::exact::encode::staged::Staged {
+        prepared: room.palette.current.clone(),
+        published: video
+            .published_palette
+            .clone()
+            .ok_or(TransferFault::MissingPalette)?,
+    })
 }
 
 impl LiveRoom {
@@ -240,6 +254,7 @@ impl LiveRoom {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TransferFault {
+    MissingPalette,
     Phase,
     Cartridge(front_end::Fault),
 }

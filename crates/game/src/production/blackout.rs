@@ -64,6 +64,7 @@ impl Owners {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub owners: crate::production::blackout::Owners,
+    pub colours: crate::exact::encode::staged::Staged<render::Palette, render::Palette>,
     pub platform: Option<Platform>,
     pub hud: Option<LockedHud>,
 }
@@ -373,7 +374,7 @@ impl Step<'_> {
                 *countdown = Countdown::Dormant;
                 Ok(None)
             }
-            Request::DispatchExplosion(run) => self.dispatch(run).map(Some),
+            Request::DispatchExplosion(run) => Ok(Some(self.dispatch(run))),
             Request::RoomPass(_)
             | Request::LockStanding
             | Request::DisableShaftInterrupts
@@ -400,14 +401,13 @@ impl Step<'_> {
         Ok(())
     }
 
-    fn dispatch(&self, run: &DepartureHandoff) -> Result<Box<Dispatch>, Fault> {
-        Ok(Box::new(Dispatch {
+    fn dispatch(&self, run: &DepartureHandoff) -> Box<Dispatch> {
+        Box::new(Dispatch {
             run: run.clone(),
-            colours: crate::exact::encode::colours::read_palette(&self.video.memory.cgram)
-                .ok_or(Fault::Picture)?,
+            colours: self.state.colours.published.clone(),
             health: self.state.owners.health,
             oam: self.video.memory.oam,
-        }))
+        })
     }
 
     fn scene_cut(&mut self, part: BlackoutCut) -> Vec<Request> {
@@ -574,6 +574,8 @@ impl Step<'_> {
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(PublishedVideo::default());
         }
+        self.state.colours.install(None, cut.publication);
+        self.video.batch.stage_palette(&self.state.colours.prepared);
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;

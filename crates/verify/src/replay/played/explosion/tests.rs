@@ -249,7 +249,7 @@ fn check_dispatch_owners(
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let flipped = crate::replay::played::tests::flipped_colour(&video.memory.cgram, PROBE, 1);
-    let game::state::video::CgramWord(expected) = flipped[PROBE];
+    let game::state::video::CgramWord(expected) = video.memory.cgram[PROBE];
     video.memory.show_colours(flipped);
     let preserved = edit_preserved(&mut world, input);
     let mut live = super::shaft::admit_owned(world, content.as_ref().clone(), cut)?;

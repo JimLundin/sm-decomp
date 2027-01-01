@@ -54,6 +54,10 @@ fn pending() -> Pending {
     Pending {
         state: State {
             owners: pending_owners(&format),
+            colours: crate::exact::encode::staged::Staged {
+                prepared: render::Palette::BLACK,
+                published: render::Palette::BLACK,
+            },
             platform: None,
             hud: None,
         },
@@ -169,6 +173,29 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         content,
     } = pending();
     let mut state = restored_save(pending_state);
+    let grey = render::Colour::from_channels([16; 3]);
+    state.colours.install(
+        Some(render::Palette(std::array::repeat(grey))),
+        PassagePublication::Held,
+    );
+    publish_after_hold(&mut state, &mut machine, &content, grey);
+    let run = &state.owners.run;
+    let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
+    assert_eq!(run.profile.energy.count, 42);
+    assert_eq!(saved.payload.run.profile.energy.count, 24);
+    assert_eq!(
+        state.owners.scene.published.timer_sprites,
+        [TimerSprite(31)]
+    );
+    assert_dispatches_once(&mut state, &mut machine, &content);
+}
+
+fn publish_after_hold(
+    state: &mut State,
+    machine: &mut Machine,
+    content: &Content,
+    grey: render::Colour,
+) {
     for cut in [
         Cut {
             work: Work::VerticalEnded,
@@ -184,17 +211,14 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             ..NEW_CUT
         },
     ] {
-        assert_quiet_cut(&mut state, &mut machine, cut, &content);
+        assert_quiet_cut(state, machine, cut, content);
+        let shown = if cut.publication.should_publish() {
+            grey
+        } else {
+            render::Colour::BLACK
+        };
+        assert_eq!(state.colours.published.0.last(), Some(&shown));
     }
-    let run = &state.owners.run;
-    let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
-    assert_eq!(run.profile.energy.count, 42);
-    assert_eq!(saved.payload.run.profile.energy.count, 24);
-    assert_eq!(
-        state.owners.scene.published.timer_sprites,
-        [TimerSprite(31)]
-    );
-    assert_dispatches_once(&mut state, &mut machine, &content);
 }
 
 fn assert_quiet_cut(state: &mut State, machine: &mut Machine, cut: Cut, content: &Content) {
@@ -269,13 +293,11 @@ fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Co
         None,
         "an interrupted cut must not dispatch"
     );
-    let mut invalid = with_shown_last(machine, 0x8000);
-    assert_eq!(
-        state.advance(&mut invalid, NEW_CUT, content),
-        Err(Fault::Picture)
-    );
+    state
+        .colours
+        .install(Some(render::Palette::BLACK), PassagePublication::Held);
     let grey = render::Colour::from_channels([16; 3]);
-    let mut greyed = with_queued_last(&with_shown_last(machine, grey.bits()), 0x1234);
+    let mut greyed = with_queued_last(&with_shown_last(machine, 0x8000), 0x1234);
     let dispatch = state
         .advance(&mut greyed, NEW_CUT, content)
         .unwrap()

@@ -19,7 +19,8 @@ pub(crate) fn stage_palette(
     }
 }
 
-pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
+#[must_use]
+pub fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
     let colours: Vec<Colour> = words
         .iter()
         .map(|&CgramWord(bits)| Colour::new(bits))

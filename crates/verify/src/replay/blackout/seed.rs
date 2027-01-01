@@ -190,6 +190,17 @@ fn start_scene(
     })
 }
 
+fn recorded_colours(
+    r: &FrameRecord,
+    video: &Video,
+) -> Result<game::exact::encode::staged::Staged<render::Palette, render::Palette>, Outcome> {
+    use game::exact::encode::colours::read_palette;
+    Ok(game::exact::encode::staged::Staged {
+        prepared: read_palette(&video.batch.cgram).ok_or_else(|| video_origin_failure(r))?,
+        published: read_palette(&video.memory.cgram).ok_or_else(|| video_origin_failure(r))?,
+    })
+}
+
 pub(crate) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
@@ -210,6 +221,7 @@ pub(crate) fn read(
     let StartPicture { video, platform } = start_picture(r, rom, entry)?;
     let scene = start_scene(r, &video, entry)?;
     let state = State {
+        colours: recorded_colours(r, &video)?,
         owners: Owners {
             scene,
             countdown: hud::countdown_origin(ram)?,
