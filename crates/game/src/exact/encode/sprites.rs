@@ -425,7 +425,6 @@ pub(crate) fn planned_clock(
         hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
         hud::CountdownContribution::Placed(plan) => {
             check_clock(&plan)?;
-            // The clock publishes a fixed prefix. A later destination leaves a gap.
             let parked = ClockPiece {
                 place: sprite::SpriteDecodedPlace::Parked,
                 mode: budget::Placing::Capped,
