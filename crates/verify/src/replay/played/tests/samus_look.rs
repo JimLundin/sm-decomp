@@ -1,3 +1,4 @@
+use crate::replay::played::tests::seed_world;
 use core::ops::Range;
 
 use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
@@ -608,7 +609,7 @@ fn check_published_restore(
     let without_look = base.restore_from(&post_publication).unwrap();
     for restored in [with_look, without_look] {
         assert!(
-            restored.composed().unwrap() == mounted.composed().unwrap(),
+            seed_world(&restored) == seed_world(mounted),
             "published look changes on restore"
         );
         assert!(
@@ -849,7 +850,7 @@ fn copy_samus_tiles(vram: &mut [u16], seed: &[u16]) {
 fn same_gameplay(base: &Run, other: &Run, cut: u64) {
     let without_video = |run: &Run| game::State {
         video: None,
-        ..run.production.composed().unwrap().clone()
+        ..seed_world(&run.production)
     };
     assert!(
         without_video(base) == without_video(other),

@@ -609,7 +609,7 @@ fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome>
             "pending Arrival worked on the report cut",
         ));
     };
-    let Some(VideoState::Platform(video)) = &production.composed().unwrap().video else {
+    let Some(VideoState::Platform(video)) = production.video_state() else {
         return Err(data_failure(
             None,
             "pending Arrival worked on the report cut",

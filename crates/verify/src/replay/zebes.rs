@@ -1,3 +1,5 @@
+#[cfg(test)]
+use crate::replay::played::tests::seed_world;
 use core::num::Wrapping;
 use flow::modes::OpeningMusicState;
 use game::production::escape_departure;
@@ -830,8 +832,8 @@ pub(crate) fn assert_admitted_picture(rom: &std::path::Path, seed: &FrameRecord)
     );
     assert_eq!(held_zebes.scene.requests, scenes::zebes::Requests::NONE);
     assert_eq!(
-        restored.composed().unwrap(),
-        live.composed().unwrap(),
+        seed_world(&restored),
+        seed_world(&live),
         "the lag cut holds its finished state"
     );
 }

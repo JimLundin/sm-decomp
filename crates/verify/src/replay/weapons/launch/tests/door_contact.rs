@@ -2,6 +2,7 @@ use super::{
     Index, LAUNCH, ORIGIN, Observation, Outcome, Production, REPLAY_INDEX_TEXT, ShotCooldown,
     ShotCount, ShotSlot, admit, compared, recipe, record, shots, sources,
 };
+use crate::replay::played::tests::seed_world;
 use crate::replay::{
     Sources, ceres,
     readers::{AdmittedCase, CutTape},
@@ -169,7 +170,7 @@ impl<'a> Turn<'a> {
         let bus = self.advance(game, contacts);
         for copy in restored {
             assert_eq!(self.advance(copy, contacts), bus);
-            assert_eq!(copy.composed().unwrap(), game.composed().unwrap());
+            assert_eq!(seed_world(copy), seed_world(game));
             assert_eq!(copy.save().unwrap(), game.save().unwrap());
         }
         bus

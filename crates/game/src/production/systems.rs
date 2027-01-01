@@ -1483,7 +1483,7 @@ impl FrameWork<'_> {
 
 impl super::Production {
     #[must_use]
-    pub const fn composed(&self) -> Option<&State<OpeningMusicState>> {
+    pub(crate) const fn composed(&self) -> Option<&State<OpeningMusicState>> {
         match &self.admitted {
             Admitted::Progress(_) => None,
             Admitted::Composed { world, .. } => Some(world),

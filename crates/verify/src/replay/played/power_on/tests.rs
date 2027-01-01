@@ -1,4 +1,5 @@
 #![cfg(test)]
+use crate::replay::played::tests::seed_world;
 use flow::modes::OpeningMusicState;
 
 use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_end};
@@ -85,7 +86,7 @@ fn with_opening(
             super::front_end::Continuation { state },
         ))),
         frame_clock,
-        ..run.current().composed().unwrap().clone()
+        ..seed_world(run.current())
     };
     Production::admit_scene_state(
         world,
@@ -403,7 +404,7 @@ fn check_scoped_restoration(run: &super::Run) {
 fn check_battle_restore(run: &super::Run) {
     use game::production::AdmissionFault;
     let saved = run.production.save().unwrap();
-    let mut world = run.production.composed().unwrap().clone();
+    let mut world = seed_world(&run.production);
     let entry = front_end_mode(&mut world).expect("expected the opening");
     let battle = intro_actors(&mut entry.state).battle.as_mut().unwrap();
     let brain = battle.encounter.brain.as_mut().unwrap();
@@ -472,10 +473,7 @@ fn check_flight_entry(
     let mut flight = opening.clone();
     flight.enter_flight(handoff, assets).unwrap();
     let controls = flight
-        .composed()
-        .unwrap()
-        .cartridge
-        .as_ref()
+        .cartridge()
         .unwrap()
         .started()
         .unwrap()
@@ -640,7 +638,7 @@ fn arrived_world(
     trial: &Production,
     seed: &oracle_record::FrameRecord,
 ) -> game::State<OpeningMusicState> {
-    let mut world = trial.composed().unwrap().clone();
+    let mut world = seed_world(trial);
     let state = flight_mode(&mut world).expect("flight state");
     assert_eq!(
         state.goal,
@@ -659,10 +657,7 @@ fn check_restored_room(restored: &Production, trial: &Production) {
     use crate::replay::played;
     assert_eq!(restored.transport(), trial.transport());
     assert_eq!(restored.content().audio, trial.content().audio);
-    assert_eq!(
-        restored.composed().unwrap().cartridge,
-        trial.composed().unwrap().cartridge
-    );
+    assert_eq!(restored.cartridge(), trial.cartridge());
     assert_eq!(restored.video(), trial.video());
     let target = &played::room(restored).unwrap().state.palette.target;
     assert_eq!([target.0[145], target.0[177]], [render::Colour::BLACK; 2]);
@@ -1729,7 +1724,7 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
         assert!(frame.pad == controller.pad(), "controller at {cut}");
         let _ = opening.advance(current, cut);
         assert!(
-            frame.game.composed().unwrap() == opening.run.current().composed().unwrap(),
+            seed_world(frame.game) == seed_world(opening.run.current()),
             "boot state at {cut}"
         );
     }
@@ -1738,7 +1733,7 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
     let stopped = player.step(Some(boot_timing(&next)), || Err(Stop::EndOfInput));
     assert_eq!(stopped.err(), Some(Stop::SoundDriverUpload));
     assert!(
-        game.composed().unwrap() == opening.run.current().composed().unwrap(),
+        seed_world(&game) == seed_world(opening.run.current()),
         "refused boot cut advanced"
     );
 }

@@ -1286,7 +1286,7 @@ pub(super) fn queued_audio(room: &game::production::Production) -> QueuedAudio {
             progress: SenderProgress::Ready,
         },
     );
-    let starting_world = room.composed().unwrap().clone();
+    let starting_world = seed_world(room);
     let world = game::State {
         audio: Some(Box::new(audio)),
         ..starting_world
@@ -2057,5 +2057,21 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
         let out = turn.advance_checked(&mut run).unwrap();
         assert_eq!(out.effects, offers, "{row} at {cut}");
         assert_eq!(run.view().unwrap().state.sender, expected, "{row} at {cut}");
+    }
+}
+
+pub(crate) fn seed_world(run: &game::production::Production) -> game::State<OpeningMusicState> {
+    game::State {
+        movement: run.movement().copied(),
+        figure: run.figure(),
+        mode: run.mode().cloned(),
+        appearance: run.appearance().copied(),
+        camera: run.camera().copied(),
+        progress: run.progress().cloned(),
+        projectiles: run.projectiles().cloned().map(Box::new),
+        audio: run.transport().cloned().map(Box::new),
+        video: run.video_state().cloned(),
+        cartridge: run.cartridge().cloned().map(Box::new),
+        frame_clock: run.frame_clock(),
     }
 }

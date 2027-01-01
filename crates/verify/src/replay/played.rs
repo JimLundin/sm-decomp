@@ -57,9 +57,9 @@ use super::movement;
 use super::result::{Outcome, at};
 use super::{Sources, camera, data_failure, health_tail, ordinary, read_lock};
 use crate::source;
+use game::VideoState;
 use game::production::blackout::Blank;
 use game::production::{Production, played};
-use game::{ModeState, VideoState};
 use oracle_record::FrameRecord;
 use platform::{
     Controller, is_fetch_active, is_finished, is_polled, music_reply, parity, passage_sounds,
@@ -851,25 +851,20 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
-    match production.composed() {
-        Some(game::State {
-            mode: Some(ModeState::Played(state)),
-            video: Some(VideoState::Room(video)),
-            frame_clock: Some(frame_clock),
-            progress: Some(progress),
-            ..
-        }) => {
-            let &clock = frame_clock;
-            Ok(Room {
-                state,
-                clock,
-                video,
-                progress,
-            })
-        }
-
-        _ => Err(data_failure(None, "expected an admitted room")),
-    }
+    let (Some(state), Some(VideoState::Room(video)), Some(clock), Some(progress)) = (
+        production.played(),
+        production.video_state(),
+        production.frame_clock(),
+        production.progress(),
+    ) else {
+        return Err(data_failure(None, "expected an admitted room"));
+    };
+    Ok(Room {
+        state,
+        clock,
+        video,
+        progress,
+    })
 }
 
 fn unwitnessed(

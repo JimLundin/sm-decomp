@@ -119,7 +119,7 @@ fn compare_turn(
 ) {
     assert_eq!(phase(run), expected);
     let _ = scope.advance(input.into()).unwrap();
-    let selected = match &scope.composed().unwrap().mode {
+    let selected = match scope.mode() {
         Some(ModeState::Intro(IntroState::Flashback(state))) => state.brain,
         _ => None,
     };

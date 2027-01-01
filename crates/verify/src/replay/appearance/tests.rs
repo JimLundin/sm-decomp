@@ -2,6 +2,7 @@ use super::{
     Appearance, AppearanceContent, Content, Frames, actual, expected, input, seed, sounds_waiting,
     validate_step,
 };
+use crate::replay::played::tests::seed_world;
 use crate::replay::tests::FixtureWram;
 use core::cmp::Ordering;
 
@@ -69,7 +70,7 @@ struct Showing {
 }
 
 fn at_step(run: &Production, figure: Figure) -> Showing {
-    let state = run.composed().unwrap().appearance.unwrap();
+    let state = run.appearance().copied().unwrap();
     let clips = run.content().appearance.as_deref().unwrap();
     let look = BodyLook {
         figure,
@@ -432,7 +433,7 @@ fn advance_alike(plain: &mut Production, other: &mut Production, turn: FrameInpu
         "the paired runs advance alike"
     );
     assert!(
-        plain.composed().unwrap() == other.composed().unwrap(),
+        seed_world(plain) == seed_world(other),
         "the paired runs reach the same state"
     );
 }
@@ -449,7 +450,7 @@ fn restored_with(plain: &Production, content_of: &Production) -> Production {
 fn assert_matches_record(plain: &Production, now: &oracle_record::FrameRecord, content: &Content) {
     let cut = now.index;
     assert!(
-        actual(&plain.composed().unwrap().appearance.unwrap(), content).unwrap()
+        actual(&plain.appearance().copied().unwrap(), content).unwrap()
             == expected(&now.wram, content).unwrap(),
         "cut {cut}"
     );
