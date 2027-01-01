@@ -9,11 +9,11 @@ pub(crate) enum Failure {
     IncompatibleBindingFields,
     UnexpectedBindingContext,
     IncompatibleBindingRoute,
-    InvalidMissingRunContext,
-    IncompatibleMissingRunRoute,
+    MissingRunContext,
+    MissingRunRoute,
     IncompatibleStartRoute,
     IncompatiblePendingRoute,
-    StartHasNoPayload,
+    StartPayload,
     MenuRefused,
     ChoiceRefused,
     MissingBaseRun,
@@ -122,6 +122,13 @@ fn axis<T: Copy>(values: Option<&NonEmpty<T>>) -> Vec<Option<T>> {
 }
 
 impl Row {
+    fn row_cases(&self) -> Result<Vec<RowCase<'_>>, Failure> {
+        Ok(self
+            .cases()?
+            .into_iter()
+            .map(|case| RowCase { row: self, case })
+            .collect())
+    }
     fn cases(&self) -> Result<Vec<Case>, Failure> {
         let inputs: Vec<Input> = match (&self.start_at, &self.binding, &self.binding_at, self.run) {
             (Some(fields), None, None, None) => fields.iter().copied().map(Input::Start).collect(),
@@ -217,7 +224,7 @@ impl Case {
     fn missing_contract(self) -> Result<Contract, Failure> {
         use Family::{FrameOrder, FramePending};
         let (Some(Active::None), None) = (self.active, self.scene) else {
-            return Err(Failure::InvalidMissingRunContext);
+            return Err(Failure::MissingRunContext);
         };
         match (self.route, self.pending, self.end) {
             (EndFrame | GameFrame, None, Some(_))
@@ -232,7 +239,7 @@ impl Case {
                 Nothing,
                 Some(State::ChoiceCompleted),
             )),
-            _ => Err(Failure::IncompatibleMissingRunRoute),
+            _ => Err(Failure::MissingRunRoute),
         }
     }
     fn start_contract(self) -> Result<Contract, Failure> {
@@ -429,11 +436,19 @@ fn selected<T: PartialEq + Copy>(
 impl Input {
     fn binding(self, field: Field, default: ControllerButton) -> Binding {
         match self {
-            Start(at) if at == field => Binding::Button(ControllerButton::Start),
-            Assigned(Kind::Raw, at) if at == field => Binding::Unrecognized(OpaqueValue::Word(RAW)),
-            Start(_) | Assigned(Kind::Raw | Kind::Valid, _) | Valid | Missing => {
-                Binding::Button(default)
-            }
+            Start(at) => selected(
+                at,
+                field,
+                Binding::Button(default),
+                Binding::Button(ControllerButton::Start),
+            ),
+            Assigned(Kind::Raw, at) => selected(
+                at,
+                field,
+                Binding::Button(default),
+                Binding::Unrecognized(OpaqueValue::Word(RAW)),
+            ),
+            Assigned(Kind::Valid, _) | Valid | Missing => Binding::Button(default),
         }
     }
     fn apply(self, run: RunSnapshot) -> RunSnapshot {
@@ -457,7 +472,7 @@ impl Input {
     }
     fn payload(self, destination: u16, area: u16) -> Result<EncodedRun, Failure> {
         if matches!(self, Start(_)) {
-            return Err(Failure::StartHasNoPayload);
+            return Err(Failure::StartPayload);
         }
         let shoot = if self == Assigned(Kind::Raw, Field::Shoot) {
             RAW
@@ -751,11 +766,14 @@ impl Group {
         Ok(())
     }
     fn cases(&self) -> Result<Vec<RowCase<'_>>, Failure> {
-        let mut expanded = Vec::new();
-        for row in &self.encoding_boundary {
-            expanded.extend(row.cases()?.into_iter().map(|case| RowCase { row, case }));
-        }
-        Ok(expanded)
+        Ok(self
+            .encoding_boundary
+            .iter()
+            .map(Row::row_cases)
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect())
     }
 }
 fn started(setup: &Setup) -> Result<Owner, Failure> {
