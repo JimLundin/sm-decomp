@@ -47,6 +47,25 @@ pub(super) struct Spans {
     pub(super) door: Option<Range<usize>>,
 }
 
+impl Spans {
+    fn from_requests(
+        frame: &render::sprite::SpriteFrame,
+        samus: Option<Range<usize>>,
+        door: Option<usize>,
+    ) -> Result<Self, Fault> {
+        Ok(Spans {
+            samus: samus
+                .map(|visible| span(frame, visible))
+                .transpose()
+                .map_err(Fault::Sprites)?,
+            door: door
+                .map(|index| span(frame, index..index.saturating_add(1)))
+                .transpose()
+                .map_err(Fault::Sprites)?,
+        })
+    }
+}
+
 #[derive(Default)]
 struct OrdinaryActorDraws {
     early: SideDraws,
@@ -214,16 +233,16 @@ impl State {
             .chain(body)
             .chain(late.into_requests())
             .collect::<Vec<_>>();
-        let frame = render::sprite::frame(batch.sprites.rules, sets, &order, &requests)
+        let frame = render::sprite::frame(batch.sprites.rules(), sets, &order, &requests)
             .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
             .map_err(Fault::Sprites)?;
+        let spans = Spans::from_requests(&frame, samus.map(|_| visible), door)?;
         crate::exact::sprites::table::apply(table, &frame, None).map_err(Fault::Sprites)?;
-        batch.reserve_sprites(frame.next);
+        batch
+            .reserve_sprites(frame.next())
+            .map_err(Fault::Sprites)?;
         batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
-        Ok(Spans {
-            samus: samus.map(|_| span(&frame, visible)),
-            door: door.map(|index| span(&frame, index..index.saturating_add(1))),
-        })
+        Ok(spans)
     }
 }
 

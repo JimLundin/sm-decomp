@@ -47,7 +47,7 @@ fn the_carried_timer_keeps_only_admitted_pieces_in_draw_order() {
             .chain((0x0a00..=0x0a05).take(digits).map(TimerSprite))
             .collect::<Vec<_>>();
         assert_eq!(carried, expected);
-        assert_eq!(usize::from(batch.sprites.used.count()), expected.len());
+        assert_eq!(usize::from(batch.sprites.used().count()), expected.len());
         let written = batch
             .oam
             .low

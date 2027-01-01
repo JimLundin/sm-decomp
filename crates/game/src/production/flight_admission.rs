@@ -122,7 +122,7 @@ impl Continuation<OpeningMusicState> {
         use crate::exact::sprites::table;
         let mut picture = match &self.sprites {
             Some(current) => current.clone(),
-            None => table::blank(frame.rules)?,
+            None => table::blank(frame.rules())?,
         };
         table::apply(&mut picture, frame, None)?;
         Ok(self.sprites.insert(picture))

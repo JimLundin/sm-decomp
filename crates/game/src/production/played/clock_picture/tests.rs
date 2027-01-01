@@ -169,7 +169,7 @@ fn the_clock_publishes_only_destinations_in_its_fixed_prefix() {
                     rules: super::Rules::REFERENCE,
                     sets: &BASE_COLOURS,
                 },
-                super::SlotsUsed(start),
+                super::SlotsUsed::restore(super::Rules::REFERENCE, start).unwrap(),
             )
             .unwrap();
         super::planned_clock(contribution).unwrap().unwrap()

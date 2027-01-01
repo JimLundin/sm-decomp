@@ -454,7 +454,7 @@ fn the_arrival_handoff_starts_the_selected_room_sprite_budget() {
         .map(|_| journey.advance_flight(finished()).unwrap().scene.unwrap())
         .find(scenes::flight::FlightReport::has_arrived);
     assert_eq!(
-        journey.video().unwrap().batch.sprites.rules,
+        journey.video().unwrap().batch.sprites.rules(),
         budget::Rules::REFERENCE
     );
     let _ = journey.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
@@ -469,7 +469,7 @@ fn the_arrival_handoff_starts_the_selected_room_sprite_budget() {
     for live in [&mut journey, &mut restored] {
         played::tests::sprite_budget::publish_arrival(live);
         let video = live.video().unwrap();
-        assert_eq!(video.batch.sprites.rules, sprites);
+        assert_eq!(video.batch.sprites.rules(), sprites);
         assert_eq!(video.memory.oam, video.batch.oam);
         assert_eq!(video.memory.oam.low.get(32).unwrap().x, 1);
         assert_eq!(video.memory.oam.high.get(8), Some(&0x55));
@@ -496,7 +496,10 @@ fn incompatible_flight_output_keeps_the_original_scene_and_unpublished_video() {
         ))
     );
     assert_eq!(journey.save().unwrap(), before);
-    assert_eq!(journey.video().unwrap().batch.sprites.rules, rules.sprites);
+    assert_eq!(
+        journey.video().unwrap().batch.sprites.rules(),
+        rules.sprites
+    );
 }
 
 fn at_the_turn(scene: Scene) -> crate::production::Production {

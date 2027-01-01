@@ -869,7 +869,7 @@ fn check_published_oam(
         video.memory.oam == finished.oam,
         "publish the interrupted OAM once"
     );
-    assert_eq!(video.batch.sprites.used.0, 0);
+    assert_eq!(video.batch.sprites.used().count(), 0);
     assert!(
         packed_oam(&oam_bytes(&video.memory.oam), owned.clone())
             == packed_oam(&completed_record.oam, owned),
@@ -883,7 +883,7 @@ fn check_prepared_prefix(
     interrupted: &FrameRecord,
 ) -> core::ops::Range<usize> {
     let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
-    let render::budget::SlotsUsed(sprites) = pending.sprites.used;
+    let sprites = pending.sprites.used().count();
     assert_eq!(sprites.strict_mul(4), native_count);
     let owned = 0..usize::from(sprites);
     let native = interrupted

@@ -41,7 +41,7 @@ fn written(outcome: &SpriteRequestOutcome) -> usize {
     }
 }
 
-pub(crate) fn cursor_at(frame: &SpriteFrame, index: usize) -> SlotsUsed {
+pub(crate) fn cursor_at(frame: &SpriteFrame, index: usize) -> Result<SlotsUsed, super::Refusal> {
     let ordinal = frame
         .outcomes
         .iter()
@@ -49,19 +49,21 @@ pub(crate) fn cursor_at(frame: &SpriteFrame, index: usize) -> SlotsUsed {
         .map(written)
         .sum::<usize>();
     let next = frame.writes.get(ordinal);
-    match next.map(|write| write.placement) {
-        Some(Placement::Slot(slot)) => SlotsUsed(slot.get()),
-        Some(Placement::Beyond(setting)) => {
-            SlotsUsed(frame.rules.slots.slots().strict_add(setting.get()))
-        }
-        None => frame.next,
-    }
+    let count = match next.map(|write| write.placement) {
+        Some(Placement::Slot(slot)) => slot.get(),
+        Some(Placement::Beyond(setting)) => frame.rules().slots.slots().strict_add(setting.get()),
+        None => return Ok(frame.next()),
+    };
+    SlotsUsed::restore(frame.rules(), count).map_err(|_| super::Refusal::InvalidCursor)
 }
 
-pub(crate) fn span(frame: &SpriteFrame, requests: Range<usize>) -> Range<usize> {
-    let start = cursor_at(frame, requests.start);
-    let end = cursor_at(frame, requests.end);
-    usize::from(start.0)..usize::from(end.0)
+pub(crate) fn span(
+    frame: &SpriteFrame,
+    requests: Range<usize>,
+) -> Result<Range<usize>, super::Refusal> {
+    let start = cursor_at(frame, requests.start)?;
+    let end = cursor_at(frame, requests.end)?;
+    Ok(usize::from(start.count())..usize::from(end.count()))
 }
 
 pub(crate) fn mapped_run(

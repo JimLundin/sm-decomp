@@ -1045,15 +1045,15 @@ fn wrapping_flying_picture_refuses_the_entire_opportunity() {
 fn last_slot(slots: render::budget::TableSize) {
     use crate::production::weapons::FlyingDraw;
     use crate::state::video::NmiBatch;
-    use render::budget::SlotsUsed;
 
     let ProjectileFixture { mut production, .. } = admit(state(128, 2));
     let previous = production.save().unwrap();
     let batch = NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules { slots },
-            used: SlotsUsed(slots.slots().strict_sub(1)),
-        },
+        sprites: render::budget::Cursor::restore(
+            render::budget::Rules { slots },
+            slots.slots().strict_sub(1),
+        )
+        .unwrap(),
         ..NmiBatch::default()
     };
     let result = production.advance(

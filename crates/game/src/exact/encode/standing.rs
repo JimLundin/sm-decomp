@@ -49,7 +49,7 @@ pub(crate) fn queue(
     if batch.is_overflowing(count) {
         return Err(Fault::StandingPicture);
     }
-    let start = usize::from(batch.sprites.used.0);
+    let start = usize::from(batch.sprites.used().count());
     let end = start.saturating_add(usize::from(count.0));
     let group = batch
         .plan_sprite_layer(

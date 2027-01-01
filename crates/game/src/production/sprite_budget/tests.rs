@@ -33,10 +33,7 @@ fn request(pieces: Vec<SpritePiece>, placing: Placing) -> SpriteDrawRequest {
 
 fn from(used: u16) -> NmiBatch {
     NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed(used),
-        },
+        sprites: render::budget::Cursor::restore(render::budget::Rules::REFERENCE, used).unwrap(),
         ..NmiBatch::default()
     }
 }
@@ -70,7 +67,7 @@ fn a_capped_picture_loses_the_pieces_past_a_full_table() {
         .unwrap();
     assert_eq!(batch.oam.low[127].tile, 1);
     assert_eq!(batch.oam.low.first(), Some(&OamEntry::default()));
-    assert_eq!(batch.sprites.used, SlotsUsed(128));
+    assert_eq!(batch.sprites.used().count(), 128);
 }
 
 #[test]
@@ -80,7 +77,7 @@ fn a_wrapping_picture_runs_on_from_the_first_slot() {
         .append_sprite_request(&BASE_COLOURS, &pieces(2, Placing::Wrapping))
         .unwrap();
     assert_eq!([batch.oam.low[127].tile, batch.oam.low[0].tile], [0, 1]);
-    assert_eq!(batch.sprites.used, SlotsUsed(1));
+    assert_eq!(batch.sprites.used().count(), 1);
 }
 
 #[test]
@@ -90,7 +87,7 @@ fn a_lone_piece_past_a_full_table_lands_in_the_size_settings() {
         .append_sprite_request(&BASE_COLOURS, &pieces(1, Placing::Lone))
         .unwrap();
     assert_eq!(batch.oam.high.get(4..8), Some([5, 9, 0, 0].as_slice()));
-    assert_eq!(batch.sprites.used, SlotsUsed(130));
+    assert_eq!(batch.sprites.used().count(), 130);
 }
 
 #[test]
@@ -109,7 +106,7 @@ fn a_wrapping_picture_on_a_full_table_with_high_bits_is_refused_whole() {
         .unwrap();
     assert_eq!(batch.oam.high.first_chunk(), Some(&[5, 9, 0, 0]));
     assert_eq!(batch.oam.low[1].tile, 1);
-    assert_eq!(batch.sprites.used, SlotsUsed(2));
+    assert_eq!(batch.sprites.used().count(), 2);
 }
 
 #[test]
@@ -119,7 +116,7 @@ fn a_draw_at_the_reach_is_refused() {
         batch.append_sprite_request(&BASE_COLOURS, &pieces(1, Placing::Lone)),
         Err(Refusal::PastTheReach)
     );
-    assert_eq!(batch.sprites.used, SlotsUsed(136));
+    assert_eq!(batch.sprites.used().count(), 136);
 }
 
 #[test]
@@ -138,7 +135,7 @@ fn the_finish_hides_the_slots_no_draw_reached() {
         let slot = offset.strict_add(3);
         assert_eq!(entry.y, HIDDEN_Y, "hidden Y at slot {slot}");
     }
-    assert_eq!(batch.sprites.used, SlotsUsed(0));
+    assert_eq!(batch.sprites.used().count(), 0);
 
     let mut full = from(128);
     full.finalise_oam().unwrap();
@@ -154,8 +151,8 @@ fn a_leftover_write_past_a_full_table_is_refused() {
     let mut next_batch = from(4);
     next_batch.write_puff_x(7).unwrap();
     assert_eq!(
-        (next_batch.oam.low[4].x, next_batch.sprites.used),
-        (7, SlotsUsed(4))
+        (next_batch.oam.low[4].x, next_batch.sprites.used().count()),
+        (7, 4)
     );
 }
 
@@ -164,7 +161,9 @@ fn short(used: u16) -> NmiBatch {
     batch.begin_sprite_table(render::budget::Rules {
         slots: render::budget::TableSize::new(16).unwrap(),
     });
-    batch.reserve_sprites(SlotsUsed(used));
+    batch
+        .reserve_sprites(SlotsUsed::restore(batch.sprites.rules(), used).unwrap())
+        .unwrap();
     batch
 }
 
@@ -176,17 +175,17 @@ fn a_short_table_keeps_its_last_slot_and_one_setting_until_finish() {
         Some(1)
     );
     batch.write_puff_x(41).unwrap();
-    assert_eq!(batch.sprites.used, SlotsUsed(15));
+    assert_eq!(batch.sprites.used().count(), 15);
     assert_eq!(batch.oam.low.get(15).unwrap().x, 41);
     batch
         .append_sprite_request(&BASE_COLOURS, &pieces(2, Placing::Capped))
         .unwrap();
-    assert_eq!(batch.sprites.used, SlotsUsed(16));
+    assert_eq!(batch.sprites.used().count(), 16);
     assert_eq!(batch.write_puff_x(3), Err(Refusal::PastTheEnd));
     let single = pieces(1, Placing::Lone);
     batch.append_sprite_request(&BASE_COLOURS, &single).unwrap();
     assert_eq!(batch.oam.high.get(..4), Some([5, 9, 0, 0].as_slice()));
-    assert_eq!(batch.sprites.used, SlotsUsed(17));
+    assert_eq!(batch.sprites.used().count(), 17);
     let before = batch.clone();
     assert_eq!(
         batch.append_sprite_request(&BASE_COLOURS, &single),

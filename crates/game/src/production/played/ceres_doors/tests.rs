@@ -293,10 +293,13 @@ fn reducing_the_sprite_budget_keeps_a_full_station_through_restore() {
         assert_eq!(original, adjusted);
         same_gameplay(&normal, &small);
         assert_eq!(
-            normal.video().unwrap().batch.sprites.rules.slots.slots(),
+            normal.video().unwrap().batch.sprites.rules().slots.slots(),
             128
         );
-        assert_eq!(small.video().unwrap().batch.sprites.rules.slots.slots(), 16);
+        assert_eq!(
+            small.video().unwrap().batch.sprites.rules().slots.slots(),
+            16
+        );
         let restored = small.restore_from(&small.save().unwrap()).unwrap();
         assert_eq!(restored, small);
         small = restored;

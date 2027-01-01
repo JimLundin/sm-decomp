@@ -835,15 +835,16 @@ fn fewer_than_32_objects_can_still_exhaust_the_34_tiles_on_one_line() -> Result<
 #[test]
 fn a_short_table_excludes_the_tail_even_when_tall_objects_wrap() -> Result<(), Outcome> {
     use game::state::video::NmiBatch;
-    use render::budget::{Cursor, Rules, SlotsUsed, TableSize};
+    use render::budget::{Cursor, Rules, TableSize};
 
     let mut batch = NmiBatch {
-        sprites: Cursor {
-            rules: Rules {
+        sprites: Cursor::restore(
+            Rules {
                 slots: TableSize::new(16).unwrap(),
             },
-            used: SlotsUsed(16),
-        },
+            16,
+        )
+        .unwrap(),
         oam: Oam {
             low: core::array::from_fn(|slot| OamEntry {
                 y: if slot < 16 { 80 } else { 240 },

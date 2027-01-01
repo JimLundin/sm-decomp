@@ -41,7 +41,7 @@ pub(super) fn draw(
         .sprite_contribution(
             || Ok::<_, Fault>(&art),
             SpriteFrameInputs {
-                rules: cursor.rules,
+                rules: cursor.rules(),
                 sets: &BASE_COLOURS,
             },
             SlotsUsed::NONE,

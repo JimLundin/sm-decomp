@@ -27,10 +27,8 @@ fn batch(sprites: u16) -> NmiBatch {
             }),
             high: [0xFF; OAM_HIGH_BYTES],
         },
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed(sprites),
-        },
+        sprites: render::budget::Cursor::restore(render::budget::Rules::REFERENCE, sprites)
+            .unwrap(),
         ..NmiBatch::default()
     }
 }
@@ -58,7 +56,9 @@ fn piece(x: i16, y: i16, size: SpriteSize) -> sprite::SpritePiece {
 
 fn drawn(pieces: Vec<sprite::SpritePiece>, from: u16, mode: Placing) -> NmiBatch {
     let mut batch = NmiBatch::default();
-    batch.reserve_sprites(SlotsUsed(from));
+    batch
+        .reserve_sprites(SlotsUsed::restore(batch.sprites.rules(), from).unwrap())
+        .unwrap();
     let figure = SpriteFigure::new(pieces, Vec::new()).unwrap();
     let request =
         SpriteDrawRequest::unclipped(SpriteLayer::SceneObjects, figure, Pair { x: 0, y: 0 }, mode);
@@ -130,7 +130,7 @@ fn mapped_pieces_write_from_the_count_with_their_high_bits() {
     );
     assert_eq!(drawn.oam.high[0], 0b1100_0000);
     assert_eq!(drawn.oam.high[1], 0);
-    assert_eq!(drawn.sprites.used, SlotsUsed(5));
+    assert_eq!(drawn.sprites.used().count(), 5);
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn clipping_a_puff_leaves_the_sprite_slot_available() {
         }
     );
     assert_eq!(written.oam.high, [0xff; _]);
-    assert_eq!(written.sprites.used, SlotsUsed(3));
+    assert_eq!(written.sprites.used().count(), 3);
 
     written.finalise_oam().unwrap();
     assert_eq!((written.oam.low[3].x, written.oam.low[3].y), (29, HIDDEN_Y));
@@ -265,7 +265,7 @@ fn check_capped_write(batch: &NmiBatch) {
     );
     assert_eq!(batch.oam.high[0], 0b11);
     assert_eq!(shown_after(&batch.oam, 1), None);
-    assert_eq!(batch.sprites.used, SlotsUsed(1));
+    assert_eq!(batch.sprites.used().count(), 1);
 }
 
 fn check_wrapped_write(batch: &NmiBatch) {
@@ -417,7 +417,7 @@ fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest]) {
             sets: &BASE_COLOURS,
         },
         order,
-        seeded.sprites.used,
+        seeded.sprites.used(),
         requests,
     )
     .unwrap();
@@ -426,7 +426,7 @@ fn check_stray_refusal(seeded: &mut NmiBatch, requests: &[SpriteDrawRequest]) {
         Err(Refusal::Unencodable(Unencodable::StrayWrite))
     );
     assert_eq!(seeded.oam, before);
-    assert_eq!(seeded.sprites.used, SlotsUsed(127));
+    assert_eq!(seeded.sprites.used().count(), 127);
 }
 
 fn check_end_append(seeded: &mut NmiBatch, ordinary: SpriteDrawRequest) {
@@ -438,12 +438,12 @@ fn check_end_append(seeded: &mut NmiBatch, ordinary: SpriteDrawRequest) {
             sets: &BASE_COLOURS,
         },
         order,
-        seeded.sprites.used,
+        seeded.sprites.used(),
         &[ordinary],
     )
     .unwrap();
     seeded.append_sprite_writes(&accepted).unwrap();
-    assert_eq!(seeded.sprites.used, SlotsUsed(128));
+    assert_eq!(seeded.sprites.used().count(), 128);
     assert_eq!(seeded.oam.high, before.high);
     assert_eq!(seeded.oam.low.get(..127), before.low.get(..127));
     assert_eq!(
@@ -488,13 +488,13 @@ fn check_wrapped_carry(seeded: &mut NmiBatch, wrapping: SpriteDrawRequest) -> Oa
             sets: &BASE_COLOURS,
         },
         order,
-        seeded.sprites.used,
+        seeded.sprites.used(),
         &[wrapping],
     )
     .unwrap();
     let previous_hidden = seeded.oam.low[2];
     seeded.append_sprite_writes(&wrapped).unwrap();
-    assert_eq!(seeded.sprites.used, SlotsUsed(2));
+    assert_eq!(seeded.sprites.used().count(), 2);
     assert_eq!(seeded.oam.high.first_chunk::<4>(), Some(&[15, 4, 5, 0]));
     assert_eq!(seeded.oam.high.get(4..), before_high.get(4..));
     assert_eq!(seeded.oam.low[1].y, 7);
@@ -505,7 +505,7 @@ fn check_wrapped_carry(seeded: &mut NmiBatch, wrapping: SpriteDrawRequest) -> Oa
 fn check_carried_finalise(seeded: &mut NmiBatch, previous_hidden: OamEntry) {
     let settings = seeded.oam.high;
     seeded.finalise_oam().unwrap();
-    assert_eq!(seeded.sprites.used, SlotsUsed::NONE);
+    assert_eq!(seeded.sprites.used(), SlotsUsed::NONE);
     assert_eq!(seeded.oam.high, settings);
     assert_eq!(
         seeded.oam.low[2],
@@ -589,10 +589,11 @@ fn late_exhaust_refusal_keeps_the_batch_intact() {
     use render::sprite::SpriteLayer;
 
     let mut batch = NmiBatch {
-        sprites: render::budget::Cursor {
-            rules: render::budget::Rules::REFERENCE,
-            used: SlotsUsed(Rules::REFERENCE.slots.reach().strict_sub(1)),
-        },
+        sprites: render::budget::Cursor::restore(
+            render::budget::Rules::REFERENCE,
+            Rules::REFERENCE.slots.reach().strict_sub(1),
+        )
+        .unwrap(),
         ..NmiBatch::default()
     };
     let before = batch.clone();
@@ -626,7 +627,13 @@ fn a_group_from_a_larger_table_refuses_before_preclear() {
             sets: &BASE_COLOURS,
         },
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
-        SlotsUsed(137),
+        SlotsUsed::restore(
+            Rules {
+                slots: TableSize::new(256).unwrap(),
+            },
+            137,
+        )
+        .unwrap(),
         &[],
     )
     .unwrap();
@@ -663,7 +670,7 @@ fn cleanup_outside_the_physical_table_refuses_before_preclear() {
         Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
     );
     assert_eq!(prepared.oam, before);
-    assert_eq!(prepared.sprites.used, SlotsUsed(17));
+    assert_eq!(prepared.sprites.used().count(), 17);
 }
 
 #[test]
@@ -698,7 +705,7 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
         ]),
         Err(Refusal::PastTheReach)
     );
-    assert_eq!(state.sprites.used, SlotsUsed(136));
+    assert_eq!(state.sprites.used().count(), 136);
     assert_eq!(state.oam, expected);
 }
 
@@ -755,9 +762,9 @@ fn whole_and_incremental_pictures_agree_on_a_short_table() {
             whole.prepare_frame(&entire).unwrap();
             incremental.clear_high_oam();
             append_all(&mut incremental, &requests);
-            assert_eq!(incremental.sprites.used, entire.next);
+            assert_eq!(incremental.sprites.used(), entire.next());
             incremental.finalise_oam().unwrap();
-            incremental.reserve_sprites(entire.next);
+            incremental.reserve_sprites(entire.next()).unwrap();
             assert_eq!(incremental, whole);
             assert_eq!(shown_after(&whole.oam, 16), None);
         }
@@ -783,10 +790,14 @@ fn a_relabelled_cleanup_cannot_hide_entries_beyond_the_selected_table() {
         &[],
     )
     .unwrap();
-    let relabelled = sprite::SpriteFrame {
-        rules: target.sprites.rules,
-        ..planned
-    };
+    let mut relabelled = frame(
+        target.sprites.rules(),
+        &BASE_COLOURS,
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        &[],
+    )
+    .unwrap();
+    relabelled.hidden.clone_from(&planned.hidden);
     assert_eq!(
         target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
@@ -804,15 +815,22 @@ fn foreign_piece(used: u16) -> sprite::SpriteContribution {
             sets: &BASE_COLOURS,
         },
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
-        SlotsUsed(used),
+        SlotsUsed::restore(Rules::REFERENCE, used).unwrap(),
         &[lone_request(figure)],
     )
     .unwrap();
-    sprite::SpriteContribution {
-        rules: small_batch().sprites.rules,
-        next: SlotsUsed(1),
-        ..planned
-    }
+    let mut local = contribution(
+        SpriteFrameInputs {
+            rules: small_batch().sprites.rules(),
+            sets: &BASE_COLOURS,
+        },
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        SlotsUsed::NONE,
+        &[],
+    )
+    .unwrap();
+    local.writes.extend(planned.writes);
+    local
 }
 
 #[test]
@@ -820,13 +838,14 @@ fn a_relabelled_frame_cannot_write_the_first_excluded_slot() {
     let mut target = small_batch();
     let before = target.clone();
     let part = foreign_piece(16);
-    let relabelled = sprite::SpriteFrame {
-        rules: part.rules,
-        next: part.next,
-        hidden: None,
-        writes: part.writes,
-        outcomes: part.outcomes,
-    };
+    let mut relabelled = frame(
+        target.sprites.rules(),
+        &BASE_COLOURS,
+        &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
+        &[],
+    )
+    .unwrap();
+    relabelled.writes.extend(part.writes);
     assert_eq!(
         target.write_frame(&relabelled),
         Err(super::Refusal::Unencodable(
@@ -875,12 +894,12 @@ fn typed_groups_follow_their_planned_writes_and_keep_upper_attributes() {
     )
     .unwrap();
     let mut expected = batch(0);
-    let mut typed = super::table::admit(plan.rules, &expected.oam).unwrap();
+    let mut typed = super::table::admit(plan.rules(), &expected.oam).unwrap();
     expected.prepare_frame(&plan).unwrap();
     super::table::apply(&mut typed, &plan, None).unwrap();
     let actual = super::table::encode(&typed, &Oam::default());
     assert_eq!(actual, expected.oam);
-    assert_eq!(plan.next, SlotsUsed(130));
+    assert_eq!(plan.next().count(), 130);
     assert_ne!(actual.high.get(..4), actual.high.get(4..8));
 }
 
@@ -892,7 +911,7 @@ fn a_contribution_refuses_a_changed_cursor_before_staging() {
     let plan = output
         .plan_sprite_layer(&BASE_COLOURS, request.layer, &[request])
         .unwrap();
-    let mut table = super::table::admit(plan.rules, &output.oam).unwrap();
+    let mut table = super::table::admit(plan.rules(), &output.oam).unwrap();
     let original = table.clone();
     let result = super::table::stage(&mut output, (&mut table, &mut cursor), &plan, 4..5);
     assert_eq!(result, Err(super::Refusal::InvalidCursor));

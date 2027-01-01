@@ -10,7 +10,6 @@ use game::state::video::{
     BgMode, CgramWord, Layer, Mode7Select, OAM_SPRITES, ObjectSelect, Registers, Video,
 };
 use oracle_record::FrameRecord;
-use render::budget::SlotsUsed;
 use std::collections::{BTreeMap, BTreeSet};
 
 const SHAFT_HUD_LINES: usize = 31;
@@ -95,7 +94,7 @@ impl ShaftDraw {
             .wram
             .get(crate::replay::ridley_warning_native::SHADOW_OAM)
             .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
-        let SlotsUsed(produced_count) = video.batch.sprites.used;
+        let produced_count = video.batch.sprites.used().count();
         let native_count = prepared_sprite_count(record)?;
         let colours = video.batch.cgram.map(|CgramWord(word)| word);
         let native = Art::new(&record.vram, native_shadow.as_slice());

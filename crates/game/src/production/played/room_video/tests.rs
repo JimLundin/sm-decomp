@@ -417,29 +417,26 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     room.begin_ordinary_sprites();
     let reach = Rules::REFERENCE.slots.reach();
     move_first_sprite(&mut room.video.batch, 17);
-    room.video
-        .batch
-        .reserve_sprites(SlotsUsed(reach.strict_add(1)));
     let before = room.clone();
-    let invalid = canonical::try_to_bytes(&room).unwrap();
+    let extended = Rules {
+        slots: render::budget::TableSize::new(256).unwrap(),
+    };
+    let invalid = SlotsUsed::restore(extended, reach.strict_add(1)).unwrap();
+    assert_eq!(admitted_cursor(invalid), None);
     assert_eq!(
-        canonical::from_bytes::<RoomVideo>(&invalid).ok(),
-        None,
-        "the invalid room video must be refused"
-    );
-    assert_eq!(admitted_cursor(room.video.batch.sprites.used), None);
-    assert_eq!(
-        room.publish_sprites(),
-        Err(Fault::Sprites(Refusal::InvalidCursor))
+        room.video.batch.reserve_sprites(invalid),
+        Err(Refusal::InvalidCursor)
     );
     assert_eq!(room, before);
-
-    room.video.batch.reserve_sprites(SlotsUsed(reach));
+    room.video
+        .batch
+        .reserve_sprites(SlotsUsed::restore(Rules::REFERENCE, reach).unwrap())
+        .unwrap();
     let mut restored_room = restore(room);
-    let admitted = restored_room.video.batch.sprites.used;
+    let admitted = restored_room.video.batch.sprites.used();
     assert_eq!(admitted_cursor(admitted), Some(admitted));
     restored_room.publish_sprites().unwrap();
-    assert_eq!(restored_room.video.batch.sprites.used, SlotsUsed::NONE);
+    assert_eq!(restored_room.video.batch.sprites.used(), SlotsUsed::NONE);
     assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
     move_first_sprite(&mut restored_room.video.batch, 21);
     restored_room.publish_sprites().unwrap();
@@ -549,7 +546,10 @@ fn restored_expanded_cursor_refuses_exact_publication_without_touching_the_pictu
     });
     room.begin_ordinary_sprites();
     move_first_sprite(&mut room.video.batch, 49);
-    room.video.batch.reserve_sprites(SlotsUsed(137));
+    room.video
+        .batch
+        .reserve_sprites(SlotsUsed::restore(room.video.batch.sprites.rules(), 137).unwrap())
+        .unwrap();
     let mut restored = restore(room.clone());
     assert_eq!(restored, room);
     let refusal = Refusal::Unencodable(Unencodable::OutsideTheTable);
@@ -569,10 +569,17 @@ fn a_pending_short_table_resumes_with_its_own_reach_and_cleans_the_rest() {
     room.video.batch.begin_sprite_table(rules);
     room.begin_ordinary_sprites();
     move_first_sprite(&mut room.video.batch, 9);
-    room.video.batch.reserve_sprites(SlotsUsed(18));
-    let bytes = canonical::try_to_bytes(&room).unwrap();
-    assert_eq!(canonical::from_bytes::<RoomVideo>(&bytes).ok(), None);
-    room.video.batch.reserve_sprites(SlotsUsed(17));
+    let prior = room.clone();
+    let foreign = SlotsUsed::restore(Rules::REFERENCE, 18).unwrap();
+    assert_eq!(
+        room.video.batch.reserve_sprites(foreign),
+        Err(crate::production::sprite_budget::Refusal::InvalidCursor)
+    );
+    assert_eq!(room, prior);
+    room.video
+        .batch
+        .reserve_sprites(SlotsUsed::restore(rules, 17).unwrap())
+        .unwrap();
     let mut restored = restore(room.clone());
     assert_eq!(restored.video.memory.oam, room.video.memory.oam);
     assert_ne!(restored.video.memory.oam, restored.video.batch.oam);

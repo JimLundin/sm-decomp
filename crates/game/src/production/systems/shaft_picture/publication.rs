@@ -41,7 +41,7 @@ impl Sprites {
                 state.shown == Visibility::Unchanged && state.prepared.is_none()
             }
             Self::Deferred(state) => match &state.prepared {
-                Some(draw) => draw.cursor.rules == rules,
+                Some(draw) => draw.cursor.rules() == rules,
                 None => true,
             },
             Self::Published | Self::Pending => true,
@@ -199,7 +199,7 @@ impl Deferred {
         video
             .batch
             .stage_oam(&encode(&history.prepared, &video.batch.oam));
-        video.batch.reserve_sprites(prepared.cursor.used);
+        video.batch.resume_cursor(prepared.cursor);
         platform.clone_from(&prepared.platform);
         Sprites::Pending
     }

@@ -37,8 +37,8 @@ case = "weapons-contact/M0-four-searches"
 name = "weapons-flying-picture-next-slot"
 responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
-before = '''let used = drawn.sprites.used;'''
-after = '''let used = if flying.is_empty() { drawn.sprites.used } else { render::budget::SlotsUsed(drawn.sprites.used.0.wrapping_add(1)) };'''
+before = '''let used = drawn.sprites.used();'''
+after = '''let used = if flying.is_empty() { drawn.sprites.used() } else { render::budget::SlotsUsed::restore(drawn.sprites.rules(), drawn.sprites.used().count().wrapping_add(1)).map_err(|_| PAST_THE_REACH)? };'''
 case = "weapons-contact/M0-power-shot-drawing"
 
 [[fault]]
@@ -2963,20 +2963,18 @@ case = "ridley/alternate-warning"
 name = "ceres-samus-restarts-sprite-table"
 responsibility = "ceres"
 file = "crates/game/src/production/played/ridley_picture.rs"
-before = '''        Ok(Spans {
-            samus: samus.map(|_| span(&frame, visible)),'''
-after = '''        let mut drawn = samus.map(|_| span(&frame, visible.clone()));
-        if let Some(range) = &mut drawn {
-            let restarted = render::sprite::frame(batch.sprites.rules, sets, &order, &requests[start..])
+before = '''        Ok(spans)'''
+after = '''        let mut spans = spans;
+        if let Some(range) = &mut spans.samus {
+            let restarted = render::sprite::frame(batch.sprites.rules(), sets, &order, &requests[start..])
                 .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
                 .map_err(Fault::Sprites)?;
             crate::exact::sprites::table::apply(table, &restarted, None).map_err(Fault::Sprites)?;
-            batch.reserve_sprites(restarted.next);
+            batch.reserve_sprites(restarted.next()).map_err(Fault::Sprites)?;
             batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
-            range.end = span(&restarted, 0..visible.len()).end;
+            range.end = span(&restarted, 0..samus.unwrap_or_default().len()).map_err(Fault::Sprites)?.end;
         }
-        Ok(Spans {
-            samus: drawn,'''
+        Ok(spans)'''
 case = "ridley/ordinary-picture"
 
 [[fault]]
@@ -2984,7 +2982,7 @@ name = "ceres-countdown-skips-first-sprite-slot"
 responsibility = "ceres"
 file = "crates/game/src/production/played/clock_picture.rs"
 before = "SlotsUsed::NONE,"
-after = "SlotsUsed(1),"
+after = "SlotsUsed::restore(rules, 1).map_err(|_| Fault::Hud)?,"
 case = "ridley/alternate-warning"
 
 [[fault]]

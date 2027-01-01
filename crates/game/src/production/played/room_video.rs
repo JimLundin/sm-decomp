@@ -143,7 +143,7 @@ impl RoomVideo {
             &content.clock_figures,
             countdown,
             sets,
-            self.video.batch.sprites.rules,
+            self.video.batch.sprites.rules(),
         )
     }
 
@@ -197,7 +197,7 @@ impl RoomVideo {
         sprites: Option<&render::sprite::SpriteTable>,
     ) -> Result<(), Fault> {
         self.sprite_tables = Some(
-            crate::production::blackout::Tables::arrival(sprites, self.video.batch.sprites.rules)
+            crate::production::blackout::Tables::arrival(sprites, self.video.batch.sprites.rules())
                 .map_err(Fault::Sprites)?,
         );
         Ok(())
@@ -206,7 +206,7 @@ impl RoomVideo {
     fn next_tables(&self) -> Result<crate::production::blackout::Tables, Fault> {
         crate::production::blackout::Tables::continuing(
             self.sprite_tables.as_ref(),
-            self.video.batch.sprites.rules,
+            self.video.batch.sprites.rules(),
         )
         .map_err(Fault::Sprites)
     }

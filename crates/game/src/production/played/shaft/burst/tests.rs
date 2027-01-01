@@ -113,7 +113,9 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
     use render::budget::SlotsUsed;
     let picture = two_piece_picture();
     let mut batch = NmiBatch::default();
-    batch.reserve_sprites(SlotsUsed(1));
+    batch
+        .reserve_sprites(SlotsUsed::restore(batch.sprites.rules(), 1).unwrap())
+        .unwrap();
     let first = burst_picture(&picture, Pair { x: 0, y: -2 }).unwrap();
     assert_eq!(first.layer, render::sprite::SpriteLayer::ActorShotsAhead);
     batch
@@ -142,7 +144,7 @@ fn room_effects_hide_vertical_overruns_without_reordering_pieces() {
             Placed::at(4, HIDDEN_Y, 0x45)
         ]
     );
-    assert_eq!(batch.sprites.used, SlotsUsed(5));
+    assert_eq!(batch.sprites.used().count(), 5);
     assert_eq!(batch.oam.high.first(), Some(&0b1100_1100));
 }
 

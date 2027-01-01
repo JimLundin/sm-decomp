@@ -15,7 +15,6 @@ use game::{
     state::video::NmiBatch,
 };
 
-use render::budget::SlotsUsed;
 use serde::{Deserialize, Serialize};
 use std::num::Wrapping;
 use std::ops::RangeInclusive;
@@ -223,25 +222,10 @@ impl InputCut {
         production: &mut game::production::Production,
     ) -> Result<game::production::Bus, Outcome> {
         let input = self.ordinary(wram, content)?;
-        if self.insertion_cursor_bytes.is_multiple_of(4) {
-            self.advance_drawn(&input, production)
-        } else {
-            Err(data_failure(Some(self.cut), "scoped shot insertion cursor"))
-        }
-    }
-
-    fn advance_drawn(
-        &self,
-        input: &weapons::Input,
-        production: &mut game::production::Production,
-    ) -> Result<game::production::Bus, Outcome> {
         let cut = self.cut;
         let [x, y] = self.draw_camera;
         let batch = NmiBatch {
-            sprites: render::budget::Cursor {
-                rules: render::budget::Rules::REFERENCE,
-                used: SlotsUsed(self.insertion_cursor_bytes / 4),
-            },
+            sprites: insertion_cursor(cut, self.insertion_cursor_bytes)?,
             ..NmiBatch::default()
         };
         production
@@ -264,6 +248,25 @@ impl InputCut {
             )
             .map_err(|fault| super::production_failure(cut, fault))
     }
+}
+
+fn insertion_cursor(cut: u64, bytes: u16) -> Result<render::budget::Cursor, Outcome> {
+    let refused = || data_failure(Some(cut), "scoped shot insertion cursor");
+    if !bytes.is_multiple_of(4) {
+        return Err(refused());
+    }
+    render::budget::Cursor::restore(render::budget::Rules::REFERENCE, bytes / 4)
+        .map_err(|_| refused())
+}
+
+#[test]
+fn shot_insertion_requires_alignment_and_a_reachable_slot() {
+    let end = render::budget::Rules::REFERENCE.slots.reach();
+    let bytes = end.strict_mul(4);
+    let cursor = insertion_cursor(1, bytes).unwrap();
+    assert_eq!(cursor.used().count(), end);
+    assert!(insertion_cursor(1, bytes.strict_sub(1)).is_err());
+    assert!(insertion_cursor(1, bytes.strict_add(4)).is_err());
 }
 
 #[derive(Deserialize)]
@@ -489,7 +492,7 @@ const fn event_update(event: &projectiles::Event) -> Option<Update> {
 
 fn inserted_sprites(output: &ShotDrawingOutputs, cut: u64) -> Result<Vec<u8>, Outcome> {
     let first = usize::from(output.first_sprite);
-    let SlotsUsed(slots_used) = output.batch.sprites.used;
+    let slots_used = output.batch.sprites.used().count();
     let end = usize::from(slots_used);
     if end < first {
         Err(data_failure(Some(cut), "scoped sprite insertion wraps"))

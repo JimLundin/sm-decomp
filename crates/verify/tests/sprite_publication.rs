@@ -8,7 +8,7 @@ use data::spritemap::{SpriteAttributes, SpriteSize, SpritemapEntry};
 use game::exact::sprites::Unencodable;
 use game::production::sprite_budget::Refusal;
 use game::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry, Video};
-use render::budget::{Placing, Rules, SlotsUsed, TableSize};
+use render::budget::{Placing, Rules, TableSize};
 use render::sprite::{
     self, SpriteClip, SpriteDrawRequest, SpriteFigure, SpriteFrameInputs, SpriteFrameOrder,
     SpriteLayer, SpritePiece,
@@ -227,7 +227,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[usize]) -> Result<()
                 sets: &BASE_COLOURS,
             },
             &order,
-            batch.sprites.used,
+            batch.sprites.used(),
             &requests,
         )
         .map_err(|_| Refusal::PastTheReach)?;
@@ -351,7 +351,11 @@ impl Publication {
         let oam = &video.batch.oam;
         let shown = &video.memory.oam;
         let id = &self.id;
-        assert_eq!(video.batch.sprites.used.0, self.cursor.unwrap_or(0), "{id}");
+        assert_eq!(
+            video.batch.sprites.used().count(),
+            self.cursor.unwrap_or(0),
+            "{id}"
+        );
         if let Some(kept) = self.prepared_retained {
             assert_eq!(oam == prepared, kept.is_retained(), "{id}");
         }
@@ -452,16 +456,15 @@ impl Publication {
         assert_eq!(self.entries, ["SpritePicturePublication"]);
         let appends: Vec<&Append> = cases.append.iter().filter(|a| a.id == self.plan).collect();
         let frames: Vec<&Frame> = cases.vector.iter().filter(|v| v.id == self.plan).collect();
-        let start = SlotsUsed(
-            self.start
-                .or_else(|| appends.first().map(|a| a.start))
-                .unwrap_or(0),
-        );
+        let start = self
+            .start
+            .or_else(|| appends.first().map(|a| a.start))
+            .unwrap_or(0);
         let rules = frames
             .first()
             .map(|frame| frame.rules())
             .unwrap_or(Rules::REFERENCE);
-        let mut video = cleared_video(render::budget::Cursor { rules, used: start });
+        let mut video = cleared_video(render::budget::Cursor::restore(rules, start).unwrap());
         let batch = &mut video.batch;
         self.write_before_settings(&mut batch.oam);
         let prepared = batch.oam;

@@ -48,13 +48,13 @@ impl NmiBatch {
 
     fn write_ordered(&mut self, frame: &SpriteFrame, reset: Option<usize>) -> Result<(), Refusal> {
         check_frame(frame)?;
-        check_table(frame.rules)?;
-        self.check_sprite_rules(frame.rules)?;
-        let used =
-            SlotsUsed::restore(frame.rules, frame.next.0).map_err(|_| Refusal::InvalidCursor)?;
+        check_table(frame.rules())?;
+        self.check_sprite_rules(frame.rules())?;
+        let used = SlotsUsed::restore(frame.rules(), frame.next().count())
+            .map_err(|_| Refusal::InvalidCursor)?;
         self.clear_high_oam();
         self.write_placed(&frame.writes, reset);
-        self.reserve_sprites(used);
+        self.reserve_sprites(used)?;
         self.hide_unused_sprites(frame.hidden);
         Ok(())
     }
@@ -85,14 +85,14 @@ impl NmiBatch {
         order: &SpriteFrameOrder,
         requests: &[SpriteDrawRequest],
     ) -> Result<SpriteFrame, Refusal> {
-        let frame = sprite::frame(self.sprites.rules, sets, order, requests)
+        let frame = sprite::frame(self.sprites.rules(), sets, order, requests)
             .map_err(Refusal::NoOwnerSet)?;
         self.prepare_frame(&frame)?;
         Ok(frame)
     }
 
     fn check_sprite_rules(&self, rules: Rules) -> Result<(), Refusal> {
-        if self.sprites.rules == rules {
+        if self.sprites.rules() == rules {
             Ok(())
         } else {
             Err(Refusal::InvalidCursor)
@@ -100,7 +100,7 @@ impl NmiBatch {
     }
 
     pub(crate) fn check_sprite_table(&self) -> Result<(), Refusal> {
-        check_table(self.sprites.rules)
+        check_table(self.sprites.rules())
     }
 
     pub(crate) fn hide_unused_sprites(&mut self, hidden: Option<HiddenSlots>) {
@@ -113,7 +113,7 @@ impl NmiBatch {
     }
 
     pub(crate) fn hide_sprite_tail(&mut self) {
-        let end = usize::from(self.sprites.rules.slots.slots());
+        let end = usize::from(self.sprites.rules().slots.slots());
         let [x, _] = OFFSCREEN_COLUMN.to_le_bytes();
         for entry in self.oam.low.iter_mut().skip(end) {
             *entry = OamEntry {
@@ -170,18 +170,18 @@ impl NmiBatch {
         contribution: &SpriteContribution,
         reset: Range<usize>,
     ) -> Result<(), Refusal> {
-        self.check_sprite_rules(contribution.rules)?;
+        self.check_sprite_rules(contribution.rules())?;
         self.check_sprite_table()?;
-        check_placed(contribution.rules, &contribution.writes)?;
-        let SlotsUsed(next_slots) = contribution.next;
-        if reset.start > reset.end || reset.end > usize::from(self.sprites.rules.slots.slots()) {
+        check_placed(contribution.rules(), &contribution.writes)?;
+        let next_slots = contribution.next().count();
+        if reset.start > reset.end || reset.end > usize::from(self.sprites.rules().slots.slots()) {
             Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
         } else {
-            let next = SlotsUsed::restore(self.sprites.rules, next_slots)
+            let next = SlotsUsed::restore(self.sprites.rules(), next_slots)
                 .map_err(|_| Refusal::InvalidCursor)?;
             clear_high_slots(&mut self.oam, reset);
             self.write_placed(&contribution.writes, None);
-            self.reserve_sprites(next);
+            self.reserve_sprites(next)?;
             Ok(())
         }
     }
@@ -195,11 +195,11 @@ impl NmiBatch {
         let order = SpriteFrameOrder::only(layer);
         sprite::contribution(
             SpriteFrameInputs {
-                rules: self.sprites.rules,
+                rules: self.sprites.rules(),
                 sets,
             },
             &order,
-            self.sprites.used,
+            self.sprites.used(),
             requests,
         )
         .map_err(|error| plan_refusal(&error))
@@ -256,7 +256,7 @@ fn check_frame(frame: &SpriteFrame) -> Result<(), Refusal> {
     match frame.refusal() {
         Some(_) => Err(Refusal::PastTheReach),
         None => {
-            check_placed(frame.rules, &frame.writes)?;
+            check_placed(frame.rules(), &frame.writes)?;
             check_hidden(frame)
         }
     }
@@ -266,7 +266,7 @@ fn check_hidden(frame: &SpriteFrame) -> Result<(), Refusal> {
     match frame.hidden {
         Some(hidden) => {
             if hidden.first > hidden.last
-                || !frame.rules.slots.contains(Placement::Slot(hidden.last))
+                || !frame.rules().slots.contains(Placement::Slot(hidden.last))
             {
                 Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
             } else {
@@ -456,9 +456,9 @@ fn insert_clock_piece(
 }
 
 fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
-    check_table(contribution.rules)?;
-    check_placed(contribution.rules, &contribution.writes)?;
-    let _ = SlotsUsed::restore(contribution.rules, contribution.next.0)
+    check_table(contribution.rules())?;
+    check_placed(contribution.rules(), &contribution.writes)?;
+    let _ = SlotsUsed::restore(contribution.rules(), contribution.next().count())
         .map_err(|_| Refusal::InvalidCursor)?;
     Ok(())
 }

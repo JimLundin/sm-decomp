@@ -210,8 +210,14 @@ fn discarding_the_frame_still_spends_ridleys_retained_shake() {
     assert_eq!(ridley_clock(&disabled), ridley_clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
     assert_eq!(disabled_video.video.batch.oam, unchanged);
-    assert_eq!(usize::from(enabled_video.video.batch.sprites.used.0), 1);
-    assert_eq!(usize::from(disabled_video.video.batch.sprites.used.0), 0);
+    assert_eq!(
+        usize::from(enabled_video.video.batch.sprites.used().count()),
+        1
+    );
+    assert_eq!(
+        usize::from(disabled_video.video.batch.sprites.used().count()),
+        0
+    );
     room.station.ran(&mut disabled);
     assert_eq!(room.station.actors.ridley().unwrap().clock.shake, 1);
 }
@@ -244,12 +250,12 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         early,
         ..Default::default()
     };
-    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules(), &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites((&mut batch, &mut table), None, draws, &sets)
         .unwrap();
     assert_eq!(spans.door, Some(2..3));
     assert_eq!(spans.samus, None);
-    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(3));
+    assert_eq!(batch.sprites.used().count(), 3);
     let [first, second, third, ..] = &batch.oam.low;
     assert_eq!([first.tile, second.tile, third.tile], [15, 15, 23]);
 }
@@ -349,7 +355,7 @@ fn an_attached_door_follows_the_wrapped_destination_of_earlier_draws() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
-    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules(), &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
         (&mut batch, &mut table),
         None,
@@ -375,7 +381,7 @@ fn a_wrapping_door_keeps_the_pre_and_post_draw_cursor() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
-    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules(), &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
         (&mut batch, &mut table),
         None,
@@ -402,7 +408,7 @@ fn samus_starts_after_a_complete_wrap_and_an_empty_door_uses_no_slots() {
         ..Default::default()
     };
     let mut batch = short_room_frame();
-    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
+    let mut table = crate::exact::sprites::table::admit(batch.sprites.rules(), &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
         (&mut batch, &mut table),
         Some(&samus_picture()),
@@ -412,5 +418,5 @@ fn samus_starts_after_a_complete_wrap_and_an_empty_door_uses_no_slots() {
     .unwrap();
     assert_eq!(spans.door, Some(0..0));
     assert_eq!(spans.samus, Some(0..1));
-    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(1));
+    assert_eq!(batch.sprites.used().count(), 1);
 }

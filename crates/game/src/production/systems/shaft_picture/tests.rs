@@ -110,7 +110,7 @@ fn horizontal_dust_yields_to_the_next_body_and_never_advances_the_cursor() {
             [73, 26]
         };
         assert_eq!([entry.x, entry.y], shown);
-        assert_eq!(batch.sprites.used, render::budget::SlotsUsed(count));
+        assert_eq!(batch.sprites.used().count(), count);
     }
 }
 
@@ -133,7 +133,7 @@ fn standing_checks_the_planned_start_before_replacing_the_table_or_strips() {
     standing_picture(14)
         .encode(&mut batch, &BASE_COLOURS)
         .unwrap();
-    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(15));
+    assert_eq!(batch.sprites.used().count(), 15);
     assert_ne!(batch.standing_strips, super::StandingStrips::default());
     let before = batch.clone();
     assert_eq!(
@@ -197,5 +197,5 @@ fn standing_replaces_only_its_own_settings_after_an_effect_wraps() {
     let mut batch = short_table();
     picture.encode(&mut batch, &BASE_COLOURS).unwrap();
     assert_eq!(batch.oam.high.first(), Some(&0b1010_1000));
-    assert_eq!(batch.sprites.used, render::budget::SlotsUsed(1));
+    assert_eq!(batch.sprites.used().count(), 1);
 }

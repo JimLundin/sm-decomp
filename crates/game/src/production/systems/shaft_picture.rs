@@ -169,7 +169,7 @@ impl Picture {
 
     #[cfg(test)]
     fn encode(self, batch: &mut NmiBatch, sets: &OwnerSets) -> Result<(), Fault> {
-        let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam)
+        let mut table = crate::exact::sprites::table::admit(batch.sprites.rules(), &batch.oam)
             .map_err(Fault::Sprites)?;
         self.draw((batch, &mut table), sets)?;
         batch.stage_oam(&crate::exact::sprites::table::encode(&table, &batch.oam));
@@ -187,7 +187,7 @@ impl Picture {
             .map(|request| request.layer)
             .collect::<Vec<_>>();
         let order = layer_order(layers).ok_or(Fault::Escape)?;
-        let frame = render::sprite::frame(batch.sprites.rules, sets, &order, &self.requests)
+        let frame = render::sprite::frame(batch.sprites.rules(), sets, &order, &self.requests)
             .map_err(|owner| Fault::Sprites(Refusal::NoOwnerSet(owner)))?;
         if let Some(standing) = &self.standing {
             let request = self.requests.get(standing.index).ok_or(Fault::Escape)?;
@@ -196,7 +196,7 @@ impl Picture {
         let mut next = batch.begin_frame();
         let reset = self.standing.as_ref().map(|standing| standing.index);
         crate::exact::sprites::table::apply(table, &frame, reset).map_err(Fault::Sprites)?;
-        next.reserve_sprites(frame.next);
+        next.reserve_sprites(frame.next()).map_err(Fault::Sprites)?;
         if let Some(Horizontal { index, left }) = self.horizontal {
             horizontal(table, &frame, index, left).map_err(Fault::Sprites)?;
         }
@@ -211,9 +211,10 @@ impl Picture {
 
 impl Standing {
     fn check(&self, frame: &SpriteFrame, request: &SpriteDrawRequest) -> Result<(), Fault> {
-        let start = crate::exact::sprites::requests::cursor_at(frame, self.index);
+        let start = crate::exact::sprites::requests::cursor_at(frame, self.index)
+            .map_err(Fault::Sprites)?;
         if frame
-            .rules
+            .rules()
             .slots
             .can_reach_end(start, request.figure.count())
         {
@@ -243,9 +244,11 @@ fn horizontal(
             .ok_or(Refusal::PastTheEnd);
     }
     table
-        .horizontal(frame.next, left)
+        .horizontal(frame.next(), left)
         .map_err(|_| Refusal::PastTheEnd)?;
-    table.finish(frame.next).map_err(|_| Refusal::InvalidCursor)
+    table
+        .finish(frame.next())
+        .map_err(|_| Refusal::InvalidCursor)
 }
 
 impl ShaftEncoding<'_> {

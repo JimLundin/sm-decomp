@@ -206,7 +206,7 @@ fn check_flight(production: &Production) {
         usize::from(EFFECT_PLACES)
     );
     let video = production.video().unwrap();
-    assert_eq!(video.batch.sprites.rules.slots.slots(), SPRITE_SLOTS);
+    assert_eq!(video.batch.sprites.rules().slots.slots(), SPRITE_SLOTS);
     assert_eq!(video.memory.oam, state.oam);
     assert_eq!(video.memory.cgram, state.colours.cgram());
     let outside_table = usize::from(SPRITE_SLOTS) / SPRITE_LANES;

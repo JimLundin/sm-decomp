@@ -381,7 +381,7 @@ pub(super) fn contact(state: &mut projectiles::State, opportunity: DoorOpportuni
 }
 
 const fn shots_fit(cursor: budget::Cursor, pieces: Pieces) -> Result<(), ProductionFault> {
-    if cursor.rules.slots.can_reach_end(cursor.used, pieces) {
+    if cursor.rules().slots.can_reach_end(cursor.used(), pieces) {
         Err(unsupported(Unsupported::BeamDrawing))
     } else {
         Ok(())
@@ -454,12 +454,12 @@ fn place_shots(
     drawn: &NmiBatch,
     flying: Vec<projectiles::PictureIntent>,
 ) -> Result<FlyingPicture, ProductionFault> {
-    let used = drawn.sprites.used;
+    let used = drawn.sprites.used();
     let layer = SpriteLayer::SamusShots;
     let requests = Vec::from_iter(figures.iter().map(|shot| shot.request(layer)));
     let placed = sprite::contribution(
         SpriteFrameInputs {
-            rules: drawn.sprites.rules,
+            rules: drawn.sprites.rules(),
             sets: &BASE_COLOURS,
         },
         &SpriteFrameOrder::only(layer),
@@ -471,7 +471,7 @@ fn place_shots(
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
-    let render::budget::SlotsUsed(first_sprite) = used;
+    let first_sprite = used.count();
     Ok(FlyingPicture {
         pictures: flying,
         first_sprite,

@@ -42,10 +42,16 @@ fn sprite_budget_identity_and_saved_cursor_must_both_agree() {
     assert_eq!(ordinary.restore(&mismatched).err(), Some(invalid()));
     assert_eq!(ordinary.admit(start).err(), Some(invalid()));
     let mut pending = snapshot(&small);
-    pending.video.video.batch.reserve_sprites(SlotsUsed(18));
+    let before = pending.clone();
+    let foreign = SlotsUsed::restore(render::budget::Rules::REFERENCE, 18).unwrap();
     assert_eq!(
-        small.admit(pending).err(),
-        Some(AdmissionFault::Played(Fault::VideoMemory))
+        pending.video.video.batch.reserve_sprites(foreign),
+        Err(crate::production::sprite_budget::Refusal::InvalidCursor)
+    );
+    assert_eq!(pending, before);
+    assert_eq!(
+        small.restore(&small.save(&pending).unwrap()).unwrap(),
+        pending
     );
 }
 
@@ -84,7 +90,7 @@ fn changing_only_the_sprite_budget_keeps_the_ordinary_turn_and_held_resume() {
         assert_eq!(original, changed);
         same_gameplay(&normal, &short);
         assert_eq!(
-            short.video().unwrap().batch.sprites.rules,
+            short.video().unwrap().batch.sprites.rules(),
             small.rules().sprites
         );
         if !turn.timing.is_publishing() {
@@ -151,4 +157,67 @@ pub(in crate::production::played) fn publish_arrival(journey: &mut Production) {
     let _ = journey
         .advance(SceneFrame::Played(frame.into()).into())
         .unwrap();
+}
+
+#[derive(serde::Serialize)]
+struct PriorCursor {
+    rules: budget::Rules,
+    used: u16,
+}
+
+#[test]
+fn production_preserves_the_cursor_encoding_at_each_table_reach() {
+    for (slots, used) in [(16, 17), (128, 136), (1024, 200), (1024, 1088)] {
+        let entry = admission(slots);
+        let mut world = snapshot(&entry);
+        let rules = entry.rules().sprites;
+        let count = SlotsUsed::restore(rules, used).unwrap();
+        world.video.video.batch.reserve_sprites(count).unwrap();
+        let cursor = world.video.video.batch.sprites;
+        let prior = canonical::try_to_bytes(&PriorCursor { rules, used }).unwrap();
+        assert_eq!(canonical::try_to_bytes(&cursor).unwrap(), prior);
+        assert_eq!(canonical::from_bytes::<Cursor>(&prior).unwrap(), cursor);
+        let saved = entry.save(&world).unwrap();
+        assert_eq!(entry.restore(&saved).unwrap(), world);
+        let production = entry.admit(world).unwrap();
+        assert_eq!(
+            production
+                .restore_from(&production.save().unwrap())
+                .unwrap(),
+            production
+        );
+    }
+}
+
+#[test]
+fn production_restore_refuses_a_count_beyond_the_selected_reach() {
+    for slots in [16, 128, 1024] {
+        let entry = admission(slots);
+        let rules = entry.rules().sprites;
+        let mut world = snapshot(&entry);
+        let used = rules.slots.reach();
+        let count = SlotsUsed::restore(rules, used).unwrap();
+        let initial = entry.save(&world).unwrap();
+        world.video.video.batch.reserve_sprites(count).unwrap();
+        let saved = entry.save(&world).unwrap();
+        let original = initial.state.as_slice();
+        let mut bytes = saved.state.into_vec();
+        assert_eq!(original.len(), bytes.len());
+        let offset = bytes
+            .iter()
+            .enumerate()
+            .find(|(index, byte)| original.get(*index) != Some(*byte))
+            .map(|(index, _)| index)
+            .unwrap();
+        let next = used.strict_add(1);
+        let encoded = bytes.get_mut(offset..offset.strict_add(2)).unwrap();
+        assert_eq!(encoded, used.to_le_bytes());
+        encoded.copy_from_slice(&next.to_le_bytes());
+        let refused = crate::production::SavedProduction {
+            state: canonical::CheckpointBytes::from_raw(bytes),
+            ..saved
+        };
+        assert_eq!(entry.restore(&refused).ok(), None);
+        assert_eq!(Cursor::restore(rules, next).unwrap_err().raw, next);
+    }
 }

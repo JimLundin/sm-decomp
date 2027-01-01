@@ -60,7 +60,9 @@ fn draw(
     batch.check_sprite_table().map_err(super::Fault::Sprites)?;
 
     sink.stage(|| batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam)));
-    batch.reserve_sprites(SlotsUsed(1));
+    batch
+        .reserve_sprites(SlotsUsed::restore(batch.sprites.rules(), 1).unwrap())
+        .unwrap();
     if art == TilesId(1) {
         batch.queue_standing_strips(StandingStrips {
             upper_first: Some(StandingStripId(0)),
@@ -75,7 +77,10 @@ fn draw(
 fn prepare(room: &mut RoomVideo, sink: RoomDisplay, x: u8, art: TilesId) {
     let mut history = room.next_tables().unwrap();
     history.prepared.horizontal(SlotsUsed::NONE, x).unwrap();
-    history.prepared.finish(SlotsUsed(1)).unwrap();
+    history
+        .prepared
+        .finish(SlotsUsed::restore(history.prepared.rules(), 1).unwrap())
+        .unwrap();
     room.sprite_pending
         .prepare(
             sink,

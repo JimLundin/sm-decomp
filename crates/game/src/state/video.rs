@@ -599,7 +599,7 @@ impl NmiBatch {
                 low: self.oam.low,
                 high: [0; OAM_HIGH_BYTES],
             },
-            sprites: Cursor::start(self.sprites.rules),
+            sprites: Cursor::start(self.sprites.rules()),
             standing_strips: self.standing_strips,
             ..Self::default()
         }
@@ -633,11 +633,16 @@ impl NmiBatch {
         self.sprites = Cursor::start(rules);
     }
 
-    pub const fn reserve_sprites(&mut self, used: render::budget::SlotsUsed) {
-        self.sprites = Cursor {
-            used,
-            ..self.sprites
-        };
+    pub fn reserve_sprites(
+        &mut self,
+        used: render::budget::SlotsUsed,
+    ) -> Result<(), crate::production::sprite_budget::Refusal> {
+        self.sprites = Cursor::restore(self.sprites.rules(), used.count())
+            .map_err(|_| crate::production::sprite_budget::Refusal::InvalidCursor)?;
+        Ok(())
+    }
+    pub(crate) const fn resume_cursor(&mut self, cursor: Cursor) {
+        self.sprites = cursor;
     }
 
     pub(crate) const fn stage_sprite_frame(&mut self, drawn: &Self) {
@@ -674,7 +679,7 @@ impl Default for Video {
 
 impl Video {
     pub(crate) fn has_sprite_rules(&self, rules: Rules) -> bool {
-        self.batch.sprites.rules == rules && self.is_valid_image()
+        self.batch.sprites.rules() == rules && self.is_valid_image()
     }
 
     pub(crate) const fn has_valid_image(video: Option<&Self>) -> bool {

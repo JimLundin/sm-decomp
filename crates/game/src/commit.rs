@@ -49,7 +49,7 @@ impl Video {
         &mut self,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
         self.batch.check_sprite_table()?;
-        if self.batch.sprites.used == render::budget::SlotsUsed::NONE {
+        if self.batch.sprites.used() == render::budget::SlotsUsed::NONE {
             self.batch.hide_sprite_tail();
         } else {
             self.batch.finalise_oam()?;

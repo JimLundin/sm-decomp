@@ -629,7 +629,7 @@ fn check_oam(
 ) -> Result<(), Outcome> {
     let live = base.view()?;
     let expected = standing_batch(base, &live, base_span.start);
-    let span = base_span.start..usize::from(expected.sprites.used.count());
+    let span = base_span.start..usize::from(expected.sprites.used().count());
     let expected_pieces = pieces(&expected.oam, span.clone());
     assert!(
         expected_pieces != pieces(&live.video.video.batch.oam, base_span),

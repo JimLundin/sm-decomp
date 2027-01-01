@@ -195,7 +195,7 @@ fn admitted_tables(
     video: &Video,
 ) -> Result<game::production::blackout::Tables, Outcome> {
     use game::exact::sprites::table::admit;
-    let rules = video.batch.sprites.rules;
+    let rules = video.batch.sprites.rules();
     Ok(game::production::blackout::Tables {
         prepared: admit(rules, &video.batch.oam).map_err(|_| video_origin_failure(r))?,
         published: admit(rules, &video.memory.oam).map_err(|_| video_origin_failure(r))?,

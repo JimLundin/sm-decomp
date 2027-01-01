@@ -1192,7 +1192,7 @@ fn seed_tables(
     video: &game::state::video::Video,
 ) -> Result<game::production::blackout::Tables, Outcome> {
     use game::exact::sprites::table::admit;
-    let rules = video.batch.sprites.rules;
+    let rules = video.batch.sprites.rules();
     let read =
         |oam| admit(rules, oam).map_err(|why| seed_contents_failure(played::Fault::Sprites(why)));
     Ok(game::production::blackout::Tables {

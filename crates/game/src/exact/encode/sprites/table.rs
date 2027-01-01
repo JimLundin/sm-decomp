@@ -78,7 +78,7 @@ pub fn apply(
     reset: Option<usize>,
 ) -> Result<(), Refusal> {
     check_frame(frame)?;
-    check_table(frame.rules)?;
+    check_table(frame.rules())?;
     let settings = Settings::plan(&frame.writes, reset);
     table
         .apply_frame(frame, settings.publication())
@@ -94,15 +94,12 @@ pub(crate) fn stage(
     group: &SpriteContribution,
     reset: std::ops::Range<usize>,
 ) -> Result<(), Refusal> {
-    if batch.sprites != *cursor || cursor.rules != group.rules {
+    if batch.sprites != *cursor || cursor.rules() != group.rules() {
         return Err(Refusal::InvalidCursor);
     }
     append(table, group, reset)?;
-    cursor.clone_from(&render::budget::Cursor {
-        rules: group.rules,
-        used: group.next,
-    });
-    batch.reserve_sprites(group.next);
+    batch.reserve_sprites(group.next())?;
+    cursor.clone_from(&batch.sprites);
     batch.stage_oam(&encode(table, &batch.oam));
     Ok(())
 }
@@ -112,8 +109,8 @@ fn append(
     group: &SpriteContribution,
     reset: std::ops::Range<usize>,
 ) -> Result<(), Refusal> {
-    check_table(group.rules)?;
-    check_placed(group.rules, &group.writes)?;
+    check_table(group.rules())?;
+    check_placed(group.rules(), &group.writes)?;
     let slots = reset
         .map(u16::try_from)
         .collect::<Result<Vec<_>, _>>()
@@ -254,19 +251,19 @@ impl Tables {
     }
 
     pub(crate) fn has_valid_image(&self, video: Option<&Video>, cursor: Cursor) -> bool {
-        self.has_rules(cursor.rules)
+        self.has_rules(cursor.rules())
             && matches!(video,Some(image) if image.batch.sprites==cursor && image.is_valid_image())
     }
 
     pub(crate) fn publish(&mut self, cursor: &mut Cursor) -> Result<(), Refusal> {
-        check_rules(&self.prepared, cursor.rules)?;
-        if cursor.used != SlotsUsed::NONE {
+        check_rules(&self.prepared, cursor.rules())?;
+        if cursor.used() != SlotsUsed::NONE {
             self.prepared
-                .finish(cursor.used)
+                .finish(cursor.used())
                 .map_err(|_| Refusal::InvalidCursor)?;
         }
         self.install(None, rooms::doors::PassagePublication::Publishes);
-        cursor.clone_from(&Cursor::start(cursor.rules));
+        cursor.clone_from(&Cursor::start(cursor.rules()));
         Ok(())
     }
 }
