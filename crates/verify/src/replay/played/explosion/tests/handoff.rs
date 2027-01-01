@@ -34,7 +34,7 @@ fn shared_cinematic_capacities_survive_station_to_flight_restore() {
     check_carried_station(&live);
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     assert_eq!(live, restored, "completed Station checkpoint");
-    compare_publication(&mut live, &mut restored, &mut rows, boundary)
+    let _ = compare_publication(&mut live, &mut restored, &mut rows, boundary)
         .expect("Flight published a finished cut");
     check_flight(&live);
     check_flight(&restored);
@@ -165,7 +165,7 @@ fn compare_publication(
 ) -> Option<u64> {
     let extra = rows.extra_finished().unwrap();
     let mut previous = record;
-    for cut in boundary + 1..=FLIGHT_SETUP {
+    for cut in boundary.saturating_add(1)..=FLIGHT_SETUP {
         let current = rows.record(cut).unwrap();
         let observed = ReceivingCut {
             previous: &previous,
