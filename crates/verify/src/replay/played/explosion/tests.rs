@@ -713,12 +713,11 @@ pub(in crate::replay::played) fn check_escape_receivers(
     assert!(restored.blackout().is_some());
     check_replayed(restored, &direct, &first.input, &first.output);
 
-    check_station_receiver(receiver, different_rules, direct, &mut rows, first.cut)
+    check_station_receiver((receiver, different_rules), direct, &mut rows, first.cut)
 }
 
 fn check_station_receiver(
-    receiver: &game::production::Production,
-    different_rules: &game::production::Production,
+    (receiver, different_rules): (&game::production::Production, &game::production::Production),
     mut direct: game::production::Production,
     rows: &mut super::Rows<'_>,
     entry: u64,
@@ -762,8 +761,14 @@ fn resume(
         different_rules.restore_from(saved).err(),
         Some(game::production::AdmissionFault::RulesChanged)
     );
-    assert!(different_rules.save().unwrap() == before);
+    assert!(
+        different_rules.save().unwrap() == before,
+        "refusal preserves the receiver"
+    );
     let restored = receiver.restore_from(saved).unwrap();
-    assert!(&restored.save().unwrap() == saved);
+    assert!(
+        &restored.save().unwrap() == saved,
+        "fresh receiver preserves the checkpoint"
+    );
     restored
 }
