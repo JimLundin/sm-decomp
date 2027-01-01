@@ -1,8 +1,11 @@
 use super::{super::RoomFixture, Admission, Playback, Replay, Watched, played, weapons};
 use collision::ContactTime;
+use game::production::contacts::Permissions;
 use played::rows::Turn;
 use rooms::doors::ContentsOpportunity;
 use sound::{CueAllowance, CueId, EffectDisposition, EffectOfferResult, SoundGroup, SoundsWaiting};
+
+mod cold;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Refusal {
@@ -107,8 +110,14 @@ fn check_prefix(turn: &Turn, clock: Clock) {
     }
 }
 
-fn from_previous(fixture: &RoomFixture) -> Loaded<'_> {
+fn from_previous(
+    fixture: &RoomFixture,
+    origin: Option<game::production::Production>,
+) -> Loaded<'_> {
     let (mut run, mut rows, seed) = fixture.start("chain-any-0002-DF8D", 0).unwrap();
+    if let Some(live) = origin {
+        run.admit_room(game::production::RoomAdmission::into_room(live).unwrap());
+    }
     let controller = played::seed_controller(&seed).unwrap();
     let mut replay = Replay::new(Playback::new(seed, controller, 1..=438));
     let mut clock = Clock::Missing;
@@ -125,6 +134,16 @@ fn from_previous(fixture: &RoomFixture) -> Loaded<'_> {
         clock = clock.follow(&output.doors);
         check_prefix(turn, clock);
     }
+    let last = shot_record(fixture, &mut rows);
+    super::compare_doors(&run, &last.wram);
+    Loaded {
+        run,
+        seed: last,
+        clock,
+    }
+}
+
+fn shot_record(fixture: &RoomFixture, rows: &mut played::rows::Rows) -> oracle_record::FrameRecord {
     let mut last = rows.record(438).unwrap();
     let position = rows.place(438).unwrap();
     assert_eq!(position.local_cut, 156);
@@ -137,17 +156,12 @@ fn from_previous(fixture: &RoomFixture) -> Loaded<'_> {
         last == shot_seed,
         "the two replays must meet on the same record"
     );
-    super::compare_doors(&run, &last.wram);
-    Loaded {
-        run,
-        seed: last,
-        clock,
-    }
+    last
 }
 
-fn queued_launch(report: &game::production::contacts::Output) {
+fn queued_launch(report: &game::production::contacts::Output, waiting: u8) {
     let launch = EffectOfferResult {
-        waiting: SoundsWaiting::new(8).unwrap(),
+        waiting: SoundsWaiting::new(waiting).unwrap(),
         ..super::joined(CueId::Beam, SoundGroup::Action, CueAllowance::Fifteen)
     };
     let door = EffectOfferResult {
@@ -158,11 +172,15 @@ fn queued_launch(report: &game::production::contacts::Output) {
     assert_eq!(report.room.room.effects, [launch, door]);
 }
 
-fn stopped_comparison(run: &played::Run, turn: &Turn, power: &weapons::Content, seed: &[u8]) {
+fn stopped_comparison(run: &played::Run, turn: &Turn, power: &weapons::Content) {
     let mut stopped = run.restore_room(159).unwrap();
     let admission = Admission {
         policy: None,
-        permissions: super::permissions(seed, ContactTime::Stopped),
+        permissions: Permissions::PlacedDoors {
+            interactions: collision::Interactions::Enabled,
+            samus_time: ContactTime::Running,
+            enemies_time: ContactTime::Stopped,
+        },
     };
     let report = super::advance(&mut stopped, turn, power, &admission);
     assert_eq!(report.visits.len(), 2);
@@ -213,30 +231,40 @@ fn without_clock(seed: &[u8], clock: Clock) -> Admission<'static> {
 #[ignore = "pinned record cache, ordinary Power and two connected Ceres rooms"]
 fn loaded_door_contact_uses_the_population_clock_across_rooms() {
     let fixture = RoomFixture::load().unwrap();
-    let Loaded {
-        mut run,
-        seed,
-        clock,
-    } = from_previous(&fixture);
+    let loaded = from_previous(&fixture, None);
+    let admission = without_clock(&loaded.seed.wram, loaded.clock);
+    follow_shot(&fixture, loaded, 8, |_, _, _| admission.permissions);
+}
+
+fn follow_shot(
+    fixture: &RoomFixture,
+    loaded: Loaded<'_>,
+    waiting: u8,
+    mut permissions: impl FnMut(&played::Run, &Turn, &weapons::Content) -> Permissions,
+) {
+    let Loaded { mut run, seed, .. } = loaded;
     let mut rows =
         played::open_rows(&fixture.sources, &fixture.lock, "chain-any-0003-DFD7").unwrap();
     let power = weapons::Content::load(&fixture.sources.rom).unwrap();
 
     let controller = played::seed_controller(&seed).unwrap();
     super::admit(&mut run, &seed, &power, None);
-    let admission = without_clock(&seed.wram, clock);
     let watched = Watched::load(&fixture.sources);
-    let mut replay = Replay::new(Playback::new(seed.clone(), controller, 157..=177));
+    let mut replay = Replay::new(Playback::new(seed, controller, 157..=177));
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).unwrap();
         if cut == 160 {
             blocked_inputs(&turn.previous.wram);
-            stopped_comparison(&run, turn, &power, &seed.wram);
+            stopped_comparison(&run, turn, &power);
         }
         DebugInput::read(&turn.previous.wram).quiet().unwrap();
+        let admission = Admission {
+            policy: None,
+            permissions: permissions(&run, turn, &power),
+        };
         let report = super::advance(&mut run, turn, &power, &admission);
         if cut == 157 {
-            queued_launch(&report);
+            queued_launch(&report, waiting);
         }
         let visits = report.visits.iter().map(super::receipt).collect::<Vec<_>>();
         if cut <= 161 {
