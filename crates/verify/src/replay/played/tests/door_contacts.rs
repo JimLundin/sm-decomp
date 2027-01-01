@@ -102,7 +102,8 @@ fn compare_doors(run: &played::Run, current: &[u8]) {
     assert_eq!(actual, expected);
 }
 
-fn launch_offers(output: &contacts::Output) {
+fn launch_offers(run: &played::Run, output: &contacts::Output) {
+    use sound::{CueAllowance, CueId, SoundGroup};
     assert_eq!(
         output.events,
         [
@@ -113,12 +114,32 @@ fn launch_offers(output: &contacts::Output) {
             projectiles::Event::Protection(collision::ProtectionFrames(10)),
         ]
     );
-    let room = &output.room.room.effects;
-    assert_eq!(room.first().unwrap().cue, sound::CueId::Door);
-    assert_eq!(
-        room.iter().find(|effect| effect.cue == sound::CueId::Beam),
-        None
-    );
+    let launch = joined(CueId::Beam, SoundGroup::Action, CueAllowance::Fifteen);
+    let door = joined(CueId::Door, SoundGroup::Contact, CueAllowance::Six);
+    let room = &output.room.room;
+    assert_eq!(room.effects, [launch, door]);
+    assert_eq!(room.effect_writes, sound::EffectServiceResult::default());
+    let sender = &run.view().unwrap().state.sender;
+    for offer in [launch, door] {
+        let waiting = sender.senders[offer.queue].queue.cues();
+        assert_eq!(waiting, &std::collections::VecDeque::from([offer.cue]));
+    }
+}
+
+const fn joined(
+    cue: sound::CueId,
+    queue: sound::SoundGroup,
+    allowance: sound::CueAllowance,
+) -> sound::EffectOfferResult {
+    sound::EffectOfferResult {
+        cue,
+        queue,
+        allowance,
+        occasion: sound::EffectOccasion::Usual,
+        permission: sound::OfferPermission::Enabled,
+        waiting: sound::SoundsWaiting::NONE,
+        result: sound::EffectDisposition::Joined,
+    }
 }
 
 fn expected_hit(cut: u64, actor: ActorSlotIdentity) -> Option<projectiles::ShotSlot> {
@@ -260,7 +281,7 @@ fn run_until(policy: Option<&str>, last: u64) {
         let report = advance(&mut run, turn, &power, policy);
         match cut {
             157 => {
-                launch_offers(&report);
+                launch_offers(&run, &report);
                 launch = run.production.state().projectiles.clone();
             }
             177 => last_tangible_visit(&run, &report, launch.as_deref().unwrap()),

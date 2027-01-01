@@ -179,7 +179,7 @@ impl Work<'_> {
             &pass.entering,
             pass.offer,
             || supply(input.weapon, at, camera),
-            |request, shots| receiver.stage(request, shots, &mut self.events),
+            |request, shots| receiver.receive(request, shots),
         );
         let active = ScheduledTurn::Admitted(callbacks(
             |_, view, _| pass.select(view, input.bypass),
@@ -204,6 +204,7 @@ impl Work<'_> {
         >,
     ) -> RunningCandidates<station::OwnerInputs, station::Enemies, station::Deferred, R> {
         self.weapons = result.weapons;
+        self.events = result.events;
         result.running
     }
 }
@@ -299,16 +300,6 @@ impl Receiver<'_, '_, '_> {
             &physical.bindings,
         )
         .map_err(Fault::ControlBinding)
-    }
-
-    fn stage(
-        self,
-        update: projectiles::UpdateInput,
-        shots: &mut projectiles::State,
-        events: &mut Vec<projectiles::Event>,
-    ) -> Result<(), Fault> {
-        events.extend(self.receive(update, shots)?);
-        Ok(())
     }
 
     fn receive(

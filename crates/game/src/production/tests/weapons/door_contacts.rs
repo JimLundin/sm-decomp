@@ -21,6 +21,8 @@ use projectiles::{ShotConsumption, ShotSlot, ShotState};
 use sound::{CueId, EffectRefusal, EffectService, Request, SoundGroup};
 use types::Pair;
 
+mod audio;
+
 const RUN: ContactFacts = ContactFacts {
     actor_updates: ActorUpdates::Enabled,
     interactions: Interactions::Enabled,

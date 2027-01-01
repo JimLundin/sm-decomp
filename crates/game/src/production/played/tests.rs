@@ -501,14 +501,16 @@ fn room_bank() -> sound::EffectBank {
     use sound::{
         CueAllowance::{Fifteen, One, Six},
         CueId::{
-            BackgroundSilence, Door, Footstep, Hurt, Land, LowEnergyWarning, SamusSilence,
-            ShaftExplosion, SpinEnded,
+            BackgroundSilence, Beam, BeamImpact, Door, Footstep, Hurt, Land, LowEnergyWarning,
+            SamusSilence, ShaftExplosion, SpinEnded,
         },
         EffectBankRow,
         EffectOccasion::{ShutterOpening, Usual},
         SoundGroup::{Action, Ambient, Contact},
     };
     sound::EffectBank::new(&[
+        EffectBankRow::new(Beam, Action, Usual, Fifteen),
+        EffectBankRow::new(BeamImpact, Ambient, Usual, Six),
         EffectBankRow::new(Door, Contact, ShutterOpening, One),
         EffectBankRow::new(Door, Contact, Usual, Six),
         EffectBankRow::new(ShaftExplosion, Ambient, Usual, Six),
