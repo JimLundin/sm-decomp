@@ -433,17 +433,21 @@ pub(crate) fn planned_clock(
                     .ok_or(Refusal::Pieces)?
                     .look,
             };
-            let mut slots = Vec::from_iter(core::iter::repeat_n(parked, plan.writes.len()));
-            for piece in plan.writes {
-                let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
-                if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
-                    *destination = ClockPiece {
-                        place: piece.decoded,
-                        mode: piece.mode,
-                        look: piece.look,
-                    };
-                }
-            }
+            let prefix = Vec::from_iter(core::iter::repeat_n(parked, plan.writes.len()));
+            let slots = plan
+                .writes
+                .into_iter()
+                .try_fold(prefix, |mut slots, piece| {
+                    let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
+                    if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
+                        *destination = ClockPiece {
+                            place: piece.decoded,
+                            mode: piece.mode,
+                            look: piece.look,
+                        };
+                    }
+                    Ok(slots)
+                })?;
             Ok(Some(slots))
         }
     }
