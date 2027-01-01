@@ -242,6 +242,10 @@ pub struct Registers {
 }
 
 impl Registers {
+    pub const fn set_objects(&mut self, objects: ObjectSelect) {
+        self.objects = objects;
+    }
+
     pub const fn set_front_scroll(&mut self, front: Scroll) {
         let [_, back, third, fourth] = self.scroll;
         self.scroll = [front, back, third, fourth];
@@ -674,9 +678,9 @@ impl Video {
     }
 
     pub const fn seed_objects(&mut self, objects: ObjectSelect) {
-        self.batch.registers.objects = objects;
-        self.committed.objects = objects;
-        self.published.objects = objects;
+        self.batch.registers.set_objects(objects);
+        self.committed.set_objects(objects);
+        self.published.set_objects(objects);
     }
 
     pub const fn replace_published(&mut self, published: Registers) {

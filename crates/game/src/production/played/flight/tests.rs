@@ -204,7 +204,9 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
         palette: render::Palette::BLACK,
         effects: [scene.turn.engine_accent, scene.turn.navigation_light]
             .into_iter()
-            .zip([effect(1), effect(2)])
+            .map(|reference @ ColourEffectRef(slot)| {
+                (reference, effect(u8::try_from(slot).unwrap()))
+            })
             .collect(),
     };
     data::assets::flight::CeresFlight { scene, art }
