@@ -2037,7 +2037,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = "        if !cut.publication.should_publish() {"
-after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.as_deref_mut().ok_or(Fault::State)?.commit_registers(); }
         if !cut.publication.should_publish() {'''
 case = "blackout/elevator-through-dispatch"
 
@@ -2445,7 +2445,7 @@ before = '''        if !cut.publication.should_publish() {
             return Ok(PublishedVideo::default());
         }'''
 after = '''        if !cut.publication.should_publish() {
-            let standing = self.video.publish_standing_strips(content.standing.as_ref())?;
+            let standing = self.video.as_deref_mut().ok_or(Fault::State)?.publish_standing_strips(content.standing.as_ref())?;
             return Ok(PublishedVideo { standing, regular: Vec::new() });
         }'''
 case = "appearance/elevator-standing-picture"
@@ -2455,13 +2455,11 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let standing = self
-            .video
-            .publish_standing_strips(content.standing.as_ref())?;'''
+before = '''        let standing = video.publish_standing_strips(content.standing.as_ref())?;'''
 after = '''        let standing = if matches!(cut.work, Work::SaveCompleted) {
             StandingStrips::default()
         } else {
-            self.video.publish_standing_strips(content.standing.as_ref())?
+            video.publish_standing_strips(content.standing.as_ref())?
         };'''
 case = "appearance/elevator-standing-suspended"
 
@@ -2470,13 +2468,11 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let standing = self
-            .video
-            .publish_standing_strips(content.standing.as_ref())?;'''
-after = '''        let standing = self.video.batch.standing_strips;
-        self.video.batch.standing_strips.lower_second = None;
-        self.video.publish_standing_strips(content.standing.as_ref())?;
-        self.video.batch.standing_strips = standing;'''
+before = '''        let standing = video.publish_standing_strips(content.standing.as_ref())?;'''
+after = '''        let standing = video.batch.standing_strips;
+        video.batch.standing_strips.lower_second = None;
+        video.publish_standing_strips(content.standing.as_ref())?;
+        video.batch.standing_strips = standing;'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]
@@ -2485,7 +2481,7 @@ responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = '''        let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 after = '''        if !cut.publication.should_publish() {
-            self.video.batch.vram.clear();
+            self.video.as_deref_mut().ok_or(Fault::State)?.batch.vram.clear();
         }
         let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 case = "any-power-on/0-15196"
@@ -2495,12 +2491,12 @@ case = "any-power-on/0-15196"
 name = "hud-locked-shaft-drains-without-publishing"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let regular = self.video.process_vram_writes();'''
+before = '''        let regular = video.process_vram_writes();'''
 after = '''        let regular = if matches!(cut.work, Work::SaveCompleted) {
-            self.video.batch.vram.clear();
+            video.batch.vram.clear();
             Vec::new()
         } else {
-            self.video.process_vram_writes()
+            video.process_vram_writes()
         };'''
 case = "any-power-on/0-15196"
 
@@ -2953,19 +2949,16 @@ case = "ridley/alternate-warning"
 name = "ceres-samus-restarts-sprite-table"
 responsibility = "ceres"
 file = "crates/game/src/production/played/ridley_picture.rs"
-before = '''        let frame = batch
-            .compose_frame(sets, &order, &requests)
-            .map_err(Fault::Sprites)?;
-        Ok(Spans {
+before = '''        Ok(Spans {
             samus: samus.map(|_| span(&frame, visible)),'''
-after = '''        let frame = batch
-            .compose_frame(sets, &order, &requests)
-            .map_err(Fault::Sprites)?;
-        let mut drawn = samus.map(|_| span(&frame, visible.clone()));
+after = '''        let mut drawn = samus.map(|_| span(&frame, visible.clone()));
         if let Some(range) = &mut drawn {
-            let restarted = batch
-                .compose_frame(sets, &order, &requests[start..])
+            let restarted = render::sprite::frame(batch.sprites.rules, sets, &order, &requests[start..])
+                .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
                 .map_err(Fault::Sprites)?;
+            crate::exact::sprites::table::apply(table, &restarted, None).map_err(Fault::Sprites)?;
+            batch.reserve_sprites(restarted.next);
+            batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
             range.end = span(&restarted, 0..visible.len()).end;
         }
         Ok(Spans {

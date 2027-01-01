@@ -271,6 +271,7 @@ pub(crate) fn entry_hud(r: &FrameRecord) -> Result<EntryHud, Outcome> {
 }
 
 pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
+    let ram = &r.wram;
     let capture = Capture::from_record(r)
         .ok_or_else(|| data_failure(Some(r.index), "blackout ordinary HUD inputs"))?;
     let facing = hud::facing(ram)?;

@@ -223,7 +223,7 @@ impl State {
             || is_retired(s.phase)
                 && !is_prepared(&s.pass)
                 && s.published.light != ScreenLight::BLACK
-            || !self.sprites.accepts(video, self.cursor)
+            || !self.sprites.has_valid_image(video, self.cursor)
         {
             Err(Fault::State)
         } else {
@@ -272,7 +272,7 @@ impl State {
         let output = step.advance(cut, content, None)?;
         clock.commit(step.clock);
         *self = state;
-        *cartridge = saved;
+        cartridge.commit(saved);
         Ok(output.requests)
     }
 

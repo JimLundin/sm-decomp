@@ -63,9 +63,9 @@ impl Settings {
         }
     }
 
-    fn publication<'a>(&'a self, initial: SpriteSettings<'a>) -> SpritePublication<'a> {
+    fn publication(&self) -> SpritePublication<'_> {
         SpritePublication {
-            initial,
+            initial: SpriteSettings::Fresh,
             replacements: &self.groups,
             reset_before_write: &self.resets,
         }
@@ -81,7 +81,7 @@ pub(crate) fn apply(
     check_table(frame.rules)?;
     let settings = Settings::plan(&frame.writes, reset);
     table
-        .apply_frame(frame, settings.publication(SpriteSettings::Fresh))
+        .apply_frame(frame, settings.publication())
         .map_err(|_| Refusal::InvalidCursor)
 }
 
@@ -98,10 +98,10 @@ pub(crate) fn stage(
         return Err(Refusal::InvalidCursor);
     }
     append(table, group, reset)?;
-    *cursor = render::budget::Cursor {
+    cursor.clone_from(&render::budget::Cursor {
         rules: group.rules,
         used: group.next,
-    };
+    });
     batch.reserve_sprites(group.next);
     batch.stage_oam(&encode(table, &batch.oam));
     Ok(())
@@ -120,7 +120,13 @@ fn append(
         .map_err(|_| Refusal::InvalidCursor)?;
     let settings = Settings::plan(&group.writes, None);
     table
-        .append(group, settings.publication(SpriteSettings::Reset(&slots)))
+        .append(
+            group,
+            SpritePublication {
+                initial: SpriteSettings::Reset(&slots),
+                ..settings.publication()
+            },
+        )
         .map_err(|_| Refusal::InvalidCursor)
 }
 
@@ -154,6 +160,10 @@ pub fn admit(rules: Rules, oam: &Oam) -> Result<SpriteTable, Refusal> {
     SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)
 }
 
+const fn pack_setting(packed: u8, entry: &SpriteEntry) -> u8 {
+    let [_, high] = entry.column.to_le_bytes();
+    (packed << 2) | mapped_high(high, entry.look.size)
+}
 #[must_use]
 pub fn encode(table: &SpriteTable, previous: &Oam) -> Oam {
     let mut result = Oam {
@@ -166,10 +176,7 @@ pub fn encode(table: &SpriteTable, previous: &Oam) -> Oam {
     }
     let (groups, _) = table.entries().as_chunks::<4>();
     for (byte, group) in result.high.iter_mut().zip(groups) {
-        *byte = group.iter().rev().fold(0, |packed, entry| {
-            let [_, high] = entry.column.to_le_bytes();
-            (packed << 2) | mapped_high(high, entry.look.size)
-        });
+        *byte = group.iter().rev().fold(0, pack_setting);
     }
     for low in result.low.iter_mut().skip(table.entries().len()) {
         let [x, _] = super::OFFSCREEN_COLUMN.to_le_bytes();
@@ -218,7 +225,7 @@ impl Tables {
         self.published.rules() == rules && self.prepared.rules() == rules
     }
 
-    pub(crate) fn accepts(&self, video: Option<&Video>, cursor: Cursor) -> bool {
+    pub(crate) fn has_valid_image(&self, video: Option<&Video>, cursor: Cursor) -> bool {
         self.has_rules(cursor.rules)
             && matches!(video,Some(image) if image.batch.sprites==cursor && image.is_valid_image())
     }
@@ -231,7 +238,7 @@ impl Tables {
                 .map_err(|_| Refusal::InvalidCursor)?;
         }
         self.install(None, rooms::doors::PassagePublication::Publishes);
-        *cursor = Cursor::start(cursor.rules);
+        cursor.clone_from(&Cursor::start(cursor.rules));
         Ok(())
     }
 }

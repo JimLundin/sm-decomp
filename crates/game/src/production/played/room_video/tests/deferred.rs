@@ -54,9 +54,12 @@ fn content() -> Content {
 fn draw(
     batch: &mut crate::state::video::NmiBatch,
     art: TilesId,
+    sink: RoomDisplay,
+    table: &render::sprite::SpriteTable,
 ) -> Result<Option<super::Platform>, super::Fault> {
     batch.check_sprite_table().map_err(super::Fault::Sprites)?;
 
+    sink.stage(|| batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam)));
     batch.reserve_sprites(SlotsUsed(1));
     if art == TilesId(1) {
         batch.queue_standing_strips(StandingStrips {
@@ -77,18 +80,10 @@ fn prepare(room: &mut RoomVideo, sink: RoomDisplay, x: u8, art: TilesId) {
         .prepare(
             sink,
             (&mut room.video.batch, &mut room.pending_platform),
-            |batch| {
-                if matches!(sink, RoomDisplay::Encode) {
-                    batch.stage_oam(&crate::exact::sprites::table::encode(
-                        &history.prepared,
-                        &batch.oam,
-                    ));
-                }
-                draw(batch, art)
-            },
+            |batch| draw(batch, art, sink, &history.prepared),
         )
         .unwrap();
-    room.sprite_tables = Some(history);
+    let _ = room.sprite_tables.insert(history);
     room.video.batch.queue_samus_tiles(SamusTileUploads {
         top: Some(art),
         bottom: Some(art),

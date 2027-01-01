@@ -15,8 +15,14 @@ pub(crate) enum Sprites {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+enum Visibility {
+    Unchanged,
+    Published,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Deferred {
-    shown: Option<()>,
+    shown: Visibility,
     prepared: Option<Prepared>,
     standing: StandingStrips,
     art: [Option<TileUpload>; SAMUS_TILE_HALVES],
@@ -32,7 +38,7 @@ impl Sprites {
     pub(crate) fn has_rules(&self, rules: Rules, tables: Option<&blackout::Tables>) -> bool {
         match self {
             Self::Deferred(state) if tables.is_none() => {
-                state.shown.is_none() && state.prepared.is_none()
+                state.shown == Visibility::Unchanged && state.prepared.is_none()
             }
             Self::Deferred(state) => match &state.prepared {
                 Some(draw) => draw.cursor.rules == rules,
@@ -80,7 +86,7 @@ impl Sprites {
             }),
         };
         *self = Self::Deferred(Box::new(Deferred {
-            shown: None,
+            shown: Visibility::Unchanged,
             prepared,
             standing: batch.standing_strips,
             art: [None, None],
@@ -129,7 +135,7 @@ impl Deferred {
 
     fn publish(&mut self, batch: &mut NmiBatch, content: &Content) -> Result<(), Fault> {
         if self.prepared.take().is_some() {
-            self.shown = Some(());
+            self.shown = Visibility::Published;
         }
         if let Some(uploads) = &content.samus_uploads {
             self.apply_ordinary(batch.samus_tiles, uploads)?;
@@ -178,7 +184,7 @@ impl Deferred {
         tables: Option<&blackout::Tables>,
     ) -> Sprites {
         use crate::exact::sprites::table::encode;
-        if let (Some(()), Some(history)) = (self.shown, tables) {
+        if let (Visibility::Published, Some(history)) = (&self.shown, tables) {
             video
                 .batch
                 .stage_oam(&encode(&history.published, &video.batch.oam));
