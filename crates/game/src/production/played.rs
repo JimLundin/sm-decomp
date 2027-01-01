@@ -318,7 +318,7 @@ struct PreparedPlay {
 
 struct ChosenDoors {
     doors: frame::OrdinaryDoors,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
 }
 
 struct RoomHearing<'a> {
@@ -328,7 +328,7 @@ struct RoomHearing<'a> {
 
 struct StagedRoom<'a> {
     hearing: RoomHearing<'a>,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     uploads: Option<crate::state::video::SamusTileUploads>,
     random: shared_random::RandomSequence,
 }
@@ -699,7 +699,7 @@ impl State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
         room: RoomTurnDrawn,
-        clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+        clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     ) -> Result<SettledRoom, Fault> {
         let RoomTurnDrawn {
             mut selected,
@@ -1257,7 +1257,7 @@ struct ShownPassage {
     ready: Option<passage::PassageArrival>,
     turn: PassageTurn,
     effects: RoomEffects,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     out_of_play: ::hud::PassageInputs,
 }
 
@@ -1269,7 +1269,7 @@ struct PlacedPassage {
 struct PassageEnd {
     exports: Exports,
     owners: station::OwnerInputs,
-    clock_picture: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+    clock_picture: Option<Vec<crate::production::played::clock_picture::ClockPiece>>,
     out_of_play: ::hud::PassageInputs,
 }
 

@@ -7,14 +7,21 @@ use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use super::Fault;
-use crate::exact::encode::sprites::{ClockSprite, clock};
+use crate::exact::encode::sprites::check_clock;
 use crate::production::hud::countdown_art;
 use crate::production::sprite_budget::Refusal;
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClockPiece {
+    pub place: render::sprite::SpriteDecodedPlace,
+    pub mode: render::budget::Placing,
+    pub look: render::sprite::SpriteLook,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClockPicture {
-    pub prepared: Vec<ClockSprite>,
-    pub published: Vec<ClockSprite>,
+    pub prepared: Vec<ClockPiece>,
+    pub published: Vec<ClockPiece>,
 }
 
 impl ClockPicture {
@@ -23,7 +30,7 @@ impl ClockPicture {
         picture: CountdownPicture,
         sets: &OwnerSets,
         rules: Rules,
-    ) -> Result<Option<Vec<ClockSprite>>, Fault> {
+    ) -> Result<Option<Vec<ClockPiece>>, Fault> {
         let contribution = picture
             .sprite_contribution(
                 || countdown_art(figures),
@@ -36,12 +43,28 @@ impl ClockPicture {
                     .map(Fault::Sprites)
                     .unwrap_or(Fault::Hud)
             })?;
-        clock(contribution).map_err(Fault::Sprites)
+        match contribution {
+            hud::CountdownContribution::Kept => Ok(None),
+            hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
+            hud::CountdownContribution::Placed(plan) => {
+                check_clock(&plan).map_err(Fault::Sprites)?;
+                Ok(Some(
+                    plan.writes
+                        .into_iter()
+                        .map(|piece| ClockPiece {
+                            place: piece.decoded,
+                            mode: piece.mode,
+                            look: piece.look,
+                        })
+                        .collect(),
+                ))
+            }
+        }
     }
 
     pub(super) fn install(
         &mut self,
-        drawn: Option<Vec<ClockSprite>>,
+        drawn: Option<Vec<ClockPiece>>,
         publication: PassagePublication,
     ) {
         if let Some(prepared) = drawn {
@@ -70,4 +93,4 @@ impl ClockPicture {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

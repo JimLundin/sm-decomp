@@ -244,10 +244,10 @@ pub enum TransferFault {
     Cartridge(front_end::Fault),
 }
 
-fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
+fn sprites(entries: &[played::clock_picture::ClockPiece]) -> Vec<TimerSprite> {
     entries
         .iter()
-        .map(|&[_, _, tile, attributes, _]| TimerSprite(u16::from_le_bytes([tile, attributes])))
+        .map(|piece| TimerSprite(crate::exact::sprites::attributes(piece.look).word()))
         .collect()
 }
 

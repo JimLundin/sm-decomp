@@ -1348,8 +1348,8 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
 
     let mut video = super::room_video::RoomVideo::default();
     video.show_clock(super::clock_picture::ClockPicture {
-        prepared: ::std::vec::Vec::from([[1, 2, 3, 4, 0]]),
-        published: ::std::vec::Vec::from([[5, 6, 7, 8, 1]]),
+        prepared: super::clock_picture::tests::sample(1),
+        published: super::clock_picture::tests::sample(2),
     });
     let world = crate::State {
         mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
@@ -1424,8 +1424,8 @@ fn held_arrival(entry: &RoomAdmission) -> RoomSnapshot {
     };
     let game = entry.seed_arrival(seed, clock()).unwrap();
     let mut snapshot = RoomAdmission::into_room(game).unwrap();
-    snapshot.video.clock_picture.prepared.push([1, 2, 3, 4, 0]);
-    snapshot.video.clock_picture.published.push([5, 6, 7, 8, 1]);
+    snapshot.video.clock_picture.prepared = super::clock_picture::tests::sample(1);
+    snapshot.video.clock_picture.published = super::clock_picture::tests::sample(2);
     assert_eq!(
         snapshot.video.published_light.replace(ScreenLight::BLACK),
         Some(ScreenLight::FULL)

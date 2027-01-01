@@ -1,16 +1,15 @@
 use core::ops::Range;
 
 use crate::intent::{SpriteDraw, SpritePiece};
+use crate::production::played::clock_picture::ClockPiece;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::assets::actors::BASE_COLOURS;
 use data::spritemap::SpriteAttributes;
-use hud::CountdownContribution;
 use player::appearance::BodyDraw;
 use render::OwnerSets;
 use render::budget::{
-    self, Cursor, Draw, HiddenSlots, PictureRun, Placement, Rules, SettingIndex, SlotIndex,
-    SlotsUsed,
+    self, Draw, HiddenSlots, PictureRun, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed,
 };
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
@@ -418,48 +417,23 @@ fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
     }
 }
 
-pub(crate) type ClockSprite = [u8; 5];
-
-pub(crate) fn clock(picture: CountdownContribution) -> Result<Option<Vec<ClockSprite>>, Refusal> {
-    match picture {
-        CountdownContribution::Kept => Ok(None),
-        CountdownContribution::Absent => Ok(Some(Vec::new())),
-        CountdownContribution::Placed(contribution) => {
-            let mut batch = NmiBatch {
-                sprites: Cursor::start(contribution.rules),
-                ..NmiBatch::default()
-            };
-            batch.append_sprite_writes(&contribution)?;
-            Ok(Some(timer_sprites(&batch, contribution.writes.len())))
-        }
-    }
+pub(crate) fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
+    check_table(contribution.rules)?;
+    check_placed(contribution.rules, &contribution.writes)?;
+    let _ = SlotsUsed::restore(contribution.rules, contribution.next.0)
+        .map_err(|_| Refusal::InvalidCursor)?;
+    Ok(())
 }
 
-fn timer_sprites(batch: &NmiBatch, count: usize) -> Vec<ClockSprite> {
-    let (groups, _) = batch.oam.low.as_chunks::<HIGH_BYTE_LANES>();
-    let high = &batch.oam.high;
-    if groups.len() == high.len() {
-        groups
-            .iter()
-            .zip(high)
-            .flat_map(|(entries, &bits)| clock_lanes(entries, bits))
-            .take(count)
-            .collect()
-    } else {
-        Vec::new()
-    }
-}
-
-fn clock_lanes(entries: &[OamEntry], bits: u8) -> impl Iterator<Item = ClockSprite> {
-    entries
-        .iter()
-        .enumerate()
-        .map(move |(lane, &entry)| clock_sprite(entry, bits, lane))
-}
-
-const fn clock_sprite(entry: OamEntry, bits: u8, lane: usize) -> ClockSprite {
-    let high = (bits >> high_slot_shift(lane)) & HIGH_SLOT_MASK;
-    [entry.x, entry.y, entry.tile, entry.attributes, high]
+#[must_use]
+pub fn clock_entry(piece: ClockPiece) -> (OamEntry, u8) {
+    let PlanePosition { column, row } = piece.place.encoded_position();
+    let [x, high] = column.to_le_bytes();
+    let bits = match piece.mode {
+        budget::Placing::Lone => 0,
+        budget::Placing::Wrapping | budget::Placing::Capped => mapped_high(high, piece.look.size),
+    };
+    (low_entry(x, row, attributes(piece.look)), bits)
 }
 
 #[cfg(test)]

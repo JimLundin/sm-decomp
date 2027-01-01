@@ -54,10 +54,10 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     restored
         .prepare(&figures, CountdownPicture::Absent)
         .unwrap();
-    assert_eq!(restored.prepared, Vec::<[u8; 5]>::new());
-    assert_ne!(restored.published, Vec::<[u8; 5]>::new());
+    assert_eq!(restored.prepared, Vec::<super::ClockPiece>::new());
+    assert_ne!(restored.published, Vec::<super::ClockPiece>::new());
     restored.publish();
-    assert_eq!(restored.published, Vec::<[u8; 5]>::new());
+    assert_eq!(restored.published, Vec::<super::ClockPiece>::new());
 }
 
 #[test]
@@ -79,18 +79,41 @@ fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
         },
         digits: Default::default(),
     };
+    let draw = |sets: &render::OwnerSets| {
+        ClockPicture::draw(&figures, zero(), sets, super::Rules::REFERENCE)
+            .unwrap()
+            .unwrap()
+    };
+    let ordinary = draw(&BASE_COLOURS);
+    let [piece] = ordinary.as_slice() else {
+        panic!("one clock piece")
+    };
     assert_eq!(
-        ClockPicture::draw(&figures, zero(), &BASE_COLOURS, super::Rules::REFERENCE).unwrap(),
-        Some(Vec::from([[127, 47, 1, 0xfa, 2]])),
+        piece.place,
+        render::sprite::SpriteDecodedPlace::Point(types::Pair { x: 127, y: 47 })
     );
+    assert_eq!(piece.look.size, render::sprite::SpriteSize::Large);
+    assert_eq!(piece.look.picture.get(), 1);
+    assert_eq!(piece.look.colour_row, BASE_COLOURS.common);
     let room_colours = render::OwnerSets {
         common: render::SpriteSet::of::<3>(),
         ..BASE_COLOURS
     };
+    let changed = draw(&room_colours);
     assert_eq!(
-        ClockPicture::draw(&figures, zero(), &room_colours, super::Rules::REFERENCE).unwrap(),
-        Some(Vec::from([[127, 47, 1, 0xf6, 2]])),
+        changed.first().map(|recoloured| recoloured.look.colour_row),
+        Some(room_colours.common)
     );
+}
+
+pub(in crate::production::played) fn sample(tile: u16) -> Vec<super::ClockPiece> {
+    let figures = Figures {
+        frame: digit(tile),
+        digits: Default::default(),
+    };
+    ClockPicture::draw(&figures, zero(), &BASE_COLOURS, super::Rules::REFERENCE)
+        .unwrap()
+        .unwrap()
 }
 
 fn zero() -> CountdownPicture {
@@ -107,8 +130,8 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
         digits: [1, 1, 1, 1, 1, 1, 1, 1, 1, 65_536].map(pieces),
     };
     let mut clock = ClockPicture {
-        prepared: Vec::from([[1; 5]]),
-        published: Vec::from([[2; 5]]),
+        prepared: sample(1),
+        published: sample(2),
     };
     let before = clock.clone();
     assert_eq!(

@@ -144,7 +144,13 @@ fn check_clock_mutations(
         .memory
         .show_colours(flipped_colour(&unused.video.memory.cgram, 208, 1));
     flip_word(&mut unused.video.memory.vram, 0x100, 1);
-    unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
+    let mut hidden = *unused
+        .clock_picture
+        .published
+        .first()
+        .expect("published clock");
+    hidden.place = render::sprite::SpriteDecodedPlace::Parked;
+    unused.clock_picture.published.insert(0, hidden);
     check(&unused)?;
 
     let mut coloured = live.clone();
@@ -166,20 +172,22 @@ fn check_clock_mutations(
 
 fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
     let mut misplaced = live.clone();
-    let first_byte = misplaced
+    let first = misplaced
         .clock_picture
         .published
         .first_mut()
-        .and_then(|sprite| sprite.first_mut())
         .expect("a published clock sprite");
-    *first_byte ^= 1;
+    let render::sprite::SpriteDecodedPlace::Point(ref mut point) = first.place else {
+        panic!("visible clock piece")
+    };
+    point.x ^= 1;
     misplaced
 }
 
 fn resumed_turn(
     resumed: &mut crate::replay::played::Run,
     turn: &crate::replay::played::rows::Turn,
-    pending: &[[u8; 5]],
+    pending: &[played::clock_picture::ClockPiece],
 ) -> Result<(), Outcome> {
     let _ = turn.advance_checked(resumed)?;
     match turn.cut {
@@ -192,7 +200,7 @@ fn resumed_turn(
 fn check_stale_publication(
     resumed: &crate::replay::played::Run,
     turn: &crate::replay::played::rows::Turn,
-    pending: &[[u8; 5]],
+    pending: &[played::clock_picture::ClockPiece],
 ) -> Result<(), Outcome> {
     let current_countdown = begun(&turn.current)?;
     let mut stale = resumed.view()?.video.clone();
