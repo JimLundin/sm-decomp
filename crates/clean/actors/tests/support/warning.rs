@@ -160,7 +160,7 @@ impl WarningRow {
     fn early_end(self, rest: WarningTerminalRest, lettering: &CompactLettering) -> Self {
         Self {
             phase: PhaseName::Typing,
-            consumed: Some(lettering.english.cells.steps().len().saturating_sub(1)),
+            consumed: Some(lettering.english.cells().steps().len().saturating_sub(1)),
             wait: Some(rest.get()),
             beat: lettering.silent_after.last().copied(),
             typing: Some(TypingProgress::EarlyEnd),
@@ -404,12 +404,11 @@ pub(crate) fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
         .enumerate()
         .fold(start, |acc, (index, row)| acc.with_row(index, row));
     let ended = cells.into_iter().chain([Step::End]).collect();
-    let english = WarningEnglishProgram {
-        cells: Program(ended),
-        terminal_rest: REFERENCE_REST,
-    };
+    let english = WarningEnglishProgram::new(Program(ended), REFERENCE_REST).unwrap();
     assert_eq!(
-        Some(&english).filter(|program| program.is_admissible()),
+        WarningEnglishProgram::new(english.cells().clone(), english.terminal_rest())
+            .as_ref()
+            .ok(),
         Some(&english)
     );
     CompactLettering {

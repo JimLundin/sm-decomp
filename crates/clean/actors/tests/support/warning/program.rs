@@ -179,7 +179,9 @@ impl ProgramVector {
         let mut names = GlyphNames::heading_first();
         let english = self.english(&mut names);
         assert_eq!(
-            Some(&english).filter(|program| program.is_admissible()),
+            WarningEnglishProgram::new(english.cells().clone(), english.terminal_rest())
+                .as_ref()
+                .ok(),
             Some(&english),
             "{} admitted English program",
             self.id
@@ -264,10 +266,8 @@ impl ProgramVector {
             .map(|row| row.show(names))
             .chain([Step::End])
             .collect();
-        WarningEnglishProgram {
-            cells: Program(cells),
-            terminal_rest: self.terminal_rest.unwrap_or(REFERENCE_REST),
-        }
+        WarningEnglishProgram::new(Program(cells), self.terminal_rest.unwrap_or(REFERENCE_REST))
+            .unwrap()
     }
 
     fn run_from<'a>(

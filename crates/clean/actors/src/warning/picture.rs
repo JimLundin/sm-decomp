@@ -58,13 +58,13 @@ impl<T> WarningContent<'_, T> {
                 self.subtitle
                     .iter()
                     .any(|program| program.can_resume(subtitle))
-                    && clip::can_admit(english, &self.english.cells)
+                    && clip::can_admit(english, self.english.cells())
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                clip::can_admit(english, &self.english.cells)
+                clip::can_admit(english, self.english.cells())
             }
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
-                self.subtitle.is_some() && rest <= self.english.terminal_rest
+                self.subtitle.is_some() && rest <= self.english.terminal_rest()
             }
             WarningPhase::WarningReady
             | WarningPhase::Heading(_)

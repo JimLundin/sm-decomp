@@ -1737,8 +1737,8 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
 }
 
 fn english_cell() -> WarningEnglishProgram {
-    WarningEnglishProgram {
-        cells: Program(Vec::from([
+    WarningEnglishProgram::new(
+        Program(Vec::from([
             clip::show(
                 WarningEnglishCell::Letter {
                     glyph: PositionedGlyph {
@@ -1751,8 +1751,9 @@ fn english_cell() -> WarningEnglishProgram {
             ),
             Step::End,
         ])),
-        terminal_rest: WarningTerminalRest::new(0).unwrap(),
-    }
+        WarningTerminalRest::new(0).unwrap(),
+    )
+    .unwrap()
 }
 
 fn warning_roster(warning: WarningState) -> StationActors {

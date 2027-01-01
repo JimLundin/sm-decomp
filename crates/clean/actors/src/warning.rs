@@ -188,7 +188,7 @@ impl<T> WarningStep<'_, T> {
     }
 
     fn type_next(&mut self, english: Cursor, subtitle: Option<Cursor>) -> WarningPhase {
-        let ran = clip::run(english, &self.content.english.cells);
+        let ran = clip::run(english, self.content.english.cells());
         if let Some(&program::Event::Show {
             shows: &WarningEnglishCell::Letter { glyph, stroke },
             ..
@@ -209,7 +209,7 @@ impl<T> WarningStep<'_, T> {
                 WarningPhase::Typing(WarningTypingProgress::Running(original))
             }
             (None, Some(_)) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
-                self.content.english.terminal_rest,
+                self.content.english.terminal_rest(),
             )),
             (None, None) => WarningPhase::EscapeReady,
         }
