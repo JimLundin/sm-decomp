@@ -185,7 +185,7 @@ impl Work<'_> {
             |_, view, _| pass.select(view, input.bypass),
             |visit, owners| self.report.record(&turn.population, visit, owners),
         ));
-        let preparation = input.preparation(turn.inputs, camera);
+        let preparation = input.preparation(turn.inputs, camera, &turn.population)?;
         let result = turn
             .admission
             .running_cut(active, moving, at)
@@ -223,18 +223,19 @@ impl Pass<'_> {
 }
 
 impl super::Cut<'_> {
-    const fn preparation(
+    fn preparation(
         self,
         inputs: station::OwnerInputs,
         camera: types::Position,
-    ) -> play::PreparationInput<station::OwnerInputs> {
-        play::PreparationInput {
+        population: &station::Population<'_>,
+    ) -> Result<play::PreparationInput<station::OwnerInputs>, Fault> {
+        let facts = self
+            .permissions
+            .resolve(population.state, population.content)?;
+        Ok(play::PreparationInput {
             inputs,
-            preparation: play::Preparation {
-                camera,
-                facts: self.permissions,
-            },
-        }
+            preparation: play::Preparation { camera, facts },
+        })
     }
 
     fn switch(

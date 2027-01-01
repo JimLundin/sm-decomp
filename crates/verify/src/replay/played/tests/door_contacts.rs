@@ -29,11 +29,31 @@ fn receipt(entry: &actors::DoorContactReceipt) -> DoorReceipt {
     }
 }
 
+fn observed_permissions(seed: &[u8]) -> contacts::Permissions {
+    let time = |offset| match weapons::word(seed, offset).unwrap() {
+        0 => collision::ContactTime::Running,
+        _ => collision::ContactTime::Stopped,
+    };
+    contacts::Permissions::PlacedDoors {
+        interactions: match weapons::word(seed, 0x0e12).unwrap() {
+            0 => collision::Interactions::Enabled,
+            _ => collision::Interactions::Disabled,
+        },
+        samus_time: time(0x0a78),
+        enemies_time: time(0x185e),
+    }
+}
+
+struct Admission<'a> {
+    policy: Option<&'a str>,
+    permissions: contacts::Permissions,
+}
+
 fn advance(
     run: &mut played::Run,
     turn: &played::rows::Turn,
     power: &weapons::Content,
-    policy: Option<&str>,
+    admission: &Admission<'_>,
 ) -> Box<contacts::Output> {
     let entering = &turn.previous.wram;
     let doors = run.view().unwrap().state.passage.doors.clone();
@@ -45,17 +65,16 @@ fn advance(
         passing: &passing,
         hud: hud::frame(&seed.hud, turn.controller),
     };
-    let facts = weapons::contact_facts(entering).unwrap();
     let weapon = weapons::ordinary_input(entering, power, &[]).unwrap();
     let input = contacts::Cut {
         room: room.into(),
-        permissions: facts,
+        permissions: admission.permissions,
         bypass: bypass(entering),
         weapon: &weapon.update,
         power: weapons::power_input(&turn.previous).unwrap(),
         terrain: &weapon.world,
     };
-    execute(run, policy, &input).unwrap()
+    execute(run, admission.policy, &input).unwrap()
 }
 
 fn execute(
@@ -211,12 +230,12 @@ fn centred(
     Some(invented)
 }
 
-fn admit(
+fn admit<'a>(
     run: &mut played::Run,
     seed: &oracle_record::FrameRecord,
     power: &weapons::Content,
-    policy: Option<&str>,
-) {
+    policy: Option<&'a str>,
+) -> Admission<'a> {
     let initial = weapons::ordinary_input(&seed.wram, power, &[]).unwrap();
     let snapshot = PowerRoomSnapshot {
         room: run.room_snapshot(),
@@ -238,6 +257,10 @@ fn admit(
         )
         .unwrap();
     run.replace_production(live);
+    Admission {
+        policy,
+        permissions: observed_permissions(&seed.wram),
+    }
 }
 
 fn compare_visits(
@@ -273,12 +296,12 @@ fn run_until(policy: Option<&str>, last: u64) {
     let witnesses = rows.witnesses().unwrap();
     let mut run = played::Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = played::seed_controller(&seed).unwrap();
-    admit(&mut run, &seed, &power, policy);
+    let admission = admit(&mut run, &seed, &power, policy);
     let mut replay = Replay::new(Playback::new(seed, controller, 157..=last));
     let mut launch = None;
     for cut in replay.cuts() {
         let turn = replay.turn_at(&mut rows, cut).unwrap();
-        let report = advance(&mut run, turn, &power, policy);
+        let report = advance(&mut run, turn, &power, &admission);
         match cut {
             157 => {
                 launch_offers(&run, &report);

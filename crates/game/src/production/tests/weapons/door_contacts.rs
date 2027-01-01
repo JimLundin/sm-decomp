@@ -22,6 +22,7 @@ use sound::{CueId, EffectRefusal, EffectService, Request, SoundGroup};
 use types::Pair;
 
 mod audio;
+mod placement;
 
 const RUN: ContactFacts = ContactFacts {
     actor_updates: ActorUpdates::Enabled,
@@ -69,16 +70,22 @@ fn admit(
     input: PowerRoomSnapshot,
     admission: contacts::Admission<'_>,
 ) -> Result<Production, AdmissionFault> {
-    RoomAdmission::new(content(), rules())
-        .unwrap()
-        .admit_contacts(
-            input,
-            contacts::Beam {
-                power: Box::new(super::content()),
-                rules: projectiles::Rules::REFERENCE,
-            },
-            admission,
-        )
+    admit_with_content(input, admission, content())
+}
+
+fn admit_with_content(
+    input: PowerRoomSnapshot,
+    admission: contacts::Admission<'_>,
+    assets: played::Content,
+) -> Result<Production, AdmissionFault> {
+    RoomAdmission::new(assets, rules()).unwrap().admit_contacts(
+        input,
+        contacts::Beam {
+            power: Box::new(super::content()),
+            rules: projectiles::Rules::REFERENCE,
+        },
+        admission,
+    )
 }
 
 fn place(doors: Vec<CeresDoor>, policy: Option<&str>) -> Production {
@@ -107,13 +114,18 @@ fn step(
     passing: &played::passage::Passing,
     permissions: ContactFacts,
 ) -> Result<Box<contacts::Output>, ProductionFault> {
-    with_power(live, passing, permissions, power())
+    with_power(
+        live,
+        passing,
+        contacts::Permissions::Supplied(permissions),
+        power(),
+    )
 }
 
 fn with_power(
     live: &mut Production,
     passing: &played::passage::Passing,
-    permissions: ContactFacts,
+    permissions: contacts::Permissions,
     setup: contacts::Power,
 ) -> Result<Box<contacts::Output>, ProductionFault> {
     let room = played::Frame {
@@ -298,7 +310,12 @@ fn the_weapon_receiver_refuses_competing_gear_before_door_work() {
         ..power()
     };
     assert_eq!(
-        with_power(&mut live, &passing(), RUN, setup),
+        with_power(
+            &mut live,
+            &passing(),
+            contacts::Permissions::Supplied(RUN),
+            setup
+        ),
         Err(ProductionFault::Unsupported(Unsupported::Played(
             played::Fault::DoorContacts(contacts::Refusal::UnsupportedPower)
         )))
@@ -542,7 +559,7 @@ fn a_second_projectile_update_cannot_run_beside_door_contacts() {
             hud: hud_frame(),
         }
         .into(),
-        permissions: RUN,
+        permissions: contacts::Permissions::Supplied(RUN),
         bypass: Bypass::None,
         weapon: &weapon,
         power: power(),

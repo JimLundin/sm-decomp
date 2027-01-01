@@ -262,9 +262,76 @@ pub struct Beam {
 }
 
 #[derive(Clone, Copy, Debug)]
+pub enum Permissions {
+    Supplied(collision::ContactFacts),
+    PlacedDoors {
+        interactions: collision::Interactions,
+        samus_time: collision::ContactTime,
+        enemies_time: collision::ContactTime,
+    },
+}
+
+impl Permissions {
+    fn resolve(
+        self,
+        state: &played::State,
+        content: &played::Content,
+    ) -> Result<collision::ContactFacts, Fault> {
+        match self {
+            Self::Supplied(facts) => Ok(facts),
+            Self::PlacedDoors {
+                interactions,
+                samus_time,
+                enemies_time,
+            } => Ok(collision::ContactFacts {
+                actor_updates: placed_updates(state, content)?,
+                interactions,
+                samus_time,
+                enemies_time,
+            }),
+        }
+    }
+}
+
+fn placed_updates(
+    state: &played::State,
+    content: &played::Content,
+) -> Result<collision::ActorUpdates, Fault> {
+    let plan = content
+        .loader
+        .version_plan(state.passage.room.destination())
+        .map_err(Fault::RoomLoad)?;
+    let placed = &plan.population;
+    let actors = &state.station.actors;
+    if !placed.is_empty()
+        && placed.len() == actors.occupied().count()
+        && actors
+            .occupied()
+            .all(|entry| match placed.get(entry.slot.index()) {
+                Some(expected) => is_placed_door(entry.occupant, expected),
+                None => false,
+            })
+    {
+        Ok(collision::ActorUpdates::Enabled)
+    } else {
+        Err(refused(Refusal::UnsupportedPopulation))
+    }
+}
+
+fn is_placed_door(actor: &StationActor, expected: &actors::PopulationEntry) -> bool {
+    let StationActor::Room(RoomActor::Door(door)) = actor else {
+        return false;
+    };
+    let actors::ActorFamily::Door(side) = expected.family else {
+        return false;
+    };
+    door.variant == actors::door::DoorVariant::ordinary(side) && door.position == expected.place
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct Cut<'a> {
     pub room: RoomCut<'a>,
-    pub permissions: collision::ContactFacts,
+    pub permissions: Permissions,
     pub bypass: Bypass,
     pub weapon: &'a projectiles::UpdateInput,
     pub power: Power,

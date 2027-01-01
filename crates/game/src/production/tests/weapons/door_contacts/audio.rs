@@ -100,7 +100,7 @@ fn launch(
     };
     let turn = SceneFrame::DoorContacts(&contacts::Cut {
         room: frame.into(),
-        permissions: RUN,
+        permissions: contacts::Permissions::Supplied(RUN),
         bypass: Bypass::None,
         weapon: &super::super::held_right(100),
         power: contacts::Power {
