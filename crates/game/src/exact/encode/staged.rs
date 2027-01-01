@@ -7,8 +7,8 @@ pub struct Staged<T, Visible> {
     pub published: Visible,
 }
 
-impl<T: Clone> Staged<T, T> {
-    pub(crate) fn install(&mut self, next: Option<T>, timing: PassagePublication) {
+impl<Value: Clone> Staged<Value, Value> {
+    pub(crate) fn install(&mut self, next: Option<Value>, timing: PassagePublication) {
         if let Some(prepared) = next {
             self.prepared = prepared;
         }
