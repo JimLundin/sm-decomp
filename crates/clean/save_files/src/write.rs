@@ -96,7 +96,8 @@ impl<F: SaveFormat> SaveFiles<F> {
         let slot = self.write_slot()?;
         let payload = self
             .format
-            .encode(&cut.capture(run.snapshot, Some(run.explored)));
+            .encode(&cut.capture(run.snapshot, Some(run.explored)))
+            .map_err(Refusal::UnencodableButton)?;
         self.write_encoded(slot, payload, reached)
     }
 
@@ -105,7 +106,8 @@ impl<F: SaveFormat> SaveFiles<F> {
         let slot = self.write_slot()?;
         let payload = self
             .format
-            .encode(&SaveCut::CeresArrival.capture(run, None));
+            .encode(&SaveCut::CeresArrival.capture(run, None))
+            .map_err(Refusal::UnencodableButton)?;
         self.write_encoded(slot, payload, reached)
     }
 

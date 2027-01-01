@@ -5,7 +5,7 @@ pub trait SaveFormat {
 
     fn incomplete_mark(&self) -> CompletionMark;
 
-    fn encode(&self, run: &RunSnapshot) -> EncodedRun;
+    fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton>;
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot;
 

@@ -51,7 +51,19 @@ const BOSS_KINDS: usize = 3;
 const SLOTS: [Slot; 3] = [Slot::First, Slot::Second, Slot::Third];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Fixture;
+pub(crate) enum Fixture {
+    Legacy,
+    Bindings,
+}
+
+fn binding_word(binding: Binding) -> u16 {
+    match binding {
+        Binding::Button(types::ControllerButton::X) => 1,
+        Binding::Button(types::ControllerButton::Up) => 2,
+        Binding::Unrecognized(value) => opaque_word(value),
+        Binding::Button(other) => panic!("unexpected fixture binding {other:?}"),
+    }
+}
 
 pub(crate) const fn mark_of(byte: u8) -> CompletionMark {
     CompletionMark([byte; MARK_BYTES])
@@ -339,9 +351,20 @@ impl SaveFormat for Fixture {
         mark_of(INCOMPLETE)
     }
 
-    fn encode(&self, run: &RunSnapshot) -> EncodedRun {
-        const PREFIX_WORDS: usize = SETTINGS.strict_add(1);
+    fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
+        const SHOOT: usize = SETTINGS.strict_add(1);
+        const UP: usize = SHOOT.strict_add(1);
+        const PREFIX_WORDS: usize = UP.strict_add(1);
         const PADDING_WORDS: usize = PAYLOAD_WORDS.strict_sub(PREFIX_WORDS);
+        let profile = &run.profile;
+        if profile
+            .controls
+            .values()
+            .chain(profile.directions.values())
+            .any(|binding| *binding == Binding::Button(types::ControllerButton::Start))
+        {
+            return Err(types::ControllerButton::Start);
+        }
         let StationId(station) = run.restart.station;
         let prefix = (0..PREFIX_WORDS).map(|offset| match offset {
             ENERGY => run.profile.energy.count,
@@ -358,12 +381,14 @@ impl SaveFormat for Fixture {
             MAP => u16::from(kept_map_byte(&run.maps)),
             TAIL => first_word(&run.tail),
             SETTINGS => settings_word(run.profile.settings),
+            SHOOT if *self == Self::Bindings => binding_word(profile.controls[Control::Shoot]),
+            UP if *self == Self::Bindings => binding_word(profile.directions[MoveDirection::Up]),
             _ => 0,
         });
         let words = prefix
             .chain(std::iter::repeat_n(0, PADDING_WORDS))
             .collect();
-        EncodedRun::new(words).expect("a complete save payload")
+        Ok(EncodedRun::new(words).expect("a complete save payload"))
     }
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot {

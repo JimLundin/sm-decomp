@@ -8,6 +8,7 @@ pub struct SaveFiles<F> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
+    UnencodableButton(types::ControllerButton),
     ActionPending,
     MenuUninspected,
     NoActiveSlot,

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod boundary;
 mod fixture;
 
 use core::fmt::Write;
@@ -289,6 +290,7 @@ impl TryFrom<FrameFacts> for ExpectedFacts {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum AuthoredAction {
+    Boundary(boundary::Group),
     Single(SingleAction),
     Work(Box<WorkAction>),
 }
@@ -315,6 +317,7 @@ enum SingleAction {
 
 #[derive(Clone, Copy, Deserialize)]
 enum Entry {
+    EncodeRun,
     BootFiles,
     ReadSlot,
     MenuFiles,
@@ -336,7 +339,7 @@ struct VectorInput {
     frames: Option<NonEmpty<u32>>,
     action: Option<AuthoredAction>,
     want: Option<Facts>,
-    setup: Setup,
+    setup: Option<Setup>,
 }
 
 #[derive(Deserialize)]
@@ -365,6 +368,7 @@ struct Vector {
 }
 
 enum Action {
+    Boundary(boundary::Group),
     Work(NonEmpty<FrameCheck>),
     Single(SingleAction, Facts),
     Observed {
@@ -390,6 +394,7 @@ impl TryFrom<VectorInput> for Vector {
 impl Vector {
     fn from_input(input: VectorInput) -> Result<Self, String> {
         let action = match (input.action, input.frames, input.row, input.want) {
+            (Some(AuthoredAction::Boundary(group)),None,None,None) if input.setup.is_none()=>Ok(Action::Boundary(group)),
             (Some(AuthoredAction::Work(steps)), None, None, None) => Ok(Action::Work(steps.work)),
             (Some(AuthoredAction::Single(action)), None, None, Some(want)) => {
                 Ok(Action::Single(action, want))
@@ -407,8 +412,12 @@ impl Vector {
         }?;
         Ok(Self {
             id: input.id,
+            setup: match input.setup {
+                Some(setup) => setup,
+                None if matches!(action, Action::Boundary(_)) => boundary::setup(),
+                None => return Err("missing setup".into()),
+            },
             action,
-            setup: input.setup,
         })
     }
 }
@@ -700,10 +709,10 @@ impl Setup {
             unnamed_gear: None,
             ..fields
         };
-        let working = Fixture.decode(&run_words(&unencoded));
+        let working = Fixture::Legacy.decode(&run_words(&unencoded));
         let profile = fields.working_profile(working.profile);
         SaveFiles::new(
-            Fixture,
+            Fixture::Legacy,
             SaveFilesState::power_on(
                 self.cartridge(),
                 WorkingRun {
@@ -715,7 +724,7 @@ impl Setup {
     }
 
     fn live_run(&self, fields: &RunFields) -> SaveInput {
-        let snapshot = Fixture.decode(&run_words(fields));
+        let snapshot = Fixture::Legacy.decode(&run_words(fields));
         SaveInput {
             cut: cut_for(&snapshot),
             snapshot,
@@ -767,7 +776,7 @@ const fn known_cut(run: &RunSnapshot) -> Option<SaveCut> {
 }
 
 fn digest(cartridge: &Cartridge) -> String {
-    let bytes = Sha256::digest(Fixture.image(cartridge).as_slice());
+    let bytes = Sha256::digest(Fixture::Legacy.image(cartridge).as_slice());
     bytes.into_iter().fold(String::new(), with_hex)
 }
 
@@ -928,7 +937,9 @@ fn read(vector: &Vector, times: usize) -> Facts {
         second_read: receipts.get(1).map(SlotRead::of),
         copied_words: Some(trimmed(&receipt.copied)),
         reencoded_payload: Some(
-            if Fixture.encode(&Fixture.decode(&receipt.copied)) == receipt.copied {
+            if Fixture::Legacy.encode(&Fixture::Legacy.decode(&receipt.copied))
+                == Ok(receipt.copied.clone())
+            {
                 ReencodedPayload::MatchesRead
             } else {
                 ReencodedPayload::DiffersFromRead
@@ -1023,12 +1034,12 @@ fn choose_then_save(vector: &Vector) -> Facts {
 
 fn restored(owner: &SaveFiles<Fixture>) -> SaveFiles<Fixture> {
     let text = toml::to_string(&owner.state).unwrap();
-    SaveFiles::new(Fixture, toml::from_str(&text).unwrap())
+    SaveFiles::new(owner.format, toml::from_str(&text).unwrap())
 }
 
 fn observe_saved(facts: Facts, owner: &SaveFiles<Fixture>, slot: Slot) -> Facts {
     let record = &owner.state.cartridge.slots[slot];
-    let run_facts = observe_run(facts, &Fixture.decode(&record.payload));
+    let run_facts = observe_run(facts, &Fixture::Legacy.decode(&record.payload));
     Facts {
         slot: owner.state.active.map(slot_name),
         primary: Some(pair_words(record.primary)),
@@ -1166,6 +1177,7 @@ enum ChoiceStop {
 impl Entry {
     const fn oracle_stop(self) -> OracleStop {
         match self {
+            Self::EncodeRun => panic!("encoding requires a boundary action"),
             Self::BootFiles | Self::ReadSlot => OracleStop::Boot,
             Self::MenuFiles | Self::MenuInspectsFiles => OracleStop::Inspect(MenuStop::Inspected),
             Self::ChooseFile | Self::ChoiceRecorded | Self::StartRoute => {
@@ -1181,10 +1193,10 @@ impl Entry {
 
 fn blank_owner() -> SaveFiles<Fixture> {
     let blank = BatteryImage::new(Vec::from_iter(std::iter::repeat_n(0, IMAGE_BYTES))).unwrap();
-    let cartridge = Fixture.cartridge(&blank);
-    let working = Fixture.decode(&EncodedRun::zeroed());
+    let cartridge = Fixture::Legacy.cartridge(&blank);
+    let working = Fixture::Legacy.decode(&EncodedRun::zeroed());
     SaveFiles::new(
-        Fixture,
+        Fixture::Legacy,
         SaveFilesState::power_on(
             cartridge,
             WorkingRun {
@@ -1399,7 +1411,7 @@ fn observe_frame_slot(work_facts: FrameFacts, state: &SaveFilesState) -> FrameFa
     match state.active {
         Some(slot) => {
             let record = &state.cartridge.slots[slot];
-            let saved = Fixture.decode(&record.payload).restart;
+            let saved = Fixture::Legacy.decode(&record.payload).restart;
             FrameFacts {
                 primary: Some(pair_words(record.primary)),
                 mirror: Some(pair_words(record.mirror)),
@@ -1438,6 +1450,7 @@ fn run_vector(vector: &Vector) {
                 value.check(&vector.id, &observed);
             }
         }
+        Action::Boundary(group) => group.run(vector),
         Action::Work(steps) => frames(vector, steps),
         Action::Single(action, want) => {
             let observed = match action {
@@ -1468,7 +1481,9 @@ fn vectors() -> NonEmpty<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    for vector in vectors() {
+    let cases = vectors();
+    boundary::validate(&cases);
+    for vector in cases {
         run_vector(&vector);
     }
 }
@@ -1536,12 +1551,15 @@ fn an_arbitrary_image_round_trips_byte_for_byte() {
         .map(|at| u8::try_from(at.wrapping_mul(31) % 251).unwrap())
         .collect();
     let image = BatteryImage::new(bytes).unwrap();
-    assert_eq!(Fixture.image(&Fixture.cartridge(&image)), image);
+    assert_eq!(
+        Fixture::Legacy.image(&Fixture::Legacy.cartridge(&image)),
+        image
+    );
 }
 
 #[test]
 fn requests_wait_for_a_pending_action_and_a_choice_for_the_menu() {
-    let mut owner = vectors().first().owner();
+    let mut owner = blank_owner();
     assert_eq!(
         owner.choose_file(Slot::First, ChoiceStage::ChoiceLoaded),
         Err(Refusal::MenuUninspected)
