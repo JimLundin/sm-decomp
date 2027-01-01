@@ -45,8 +45,14 @@ pub struct Settings {
 }
 
 #[derive(Serialize)]
+enum ReplacementTiming {
+    WhenReady,
+    NextEligibleTurn,
+}
+
+#[derive(Serialize)]
 struct RuleIdentity<'a> {
-    delay: u8,
+    timing: ReplacementTiming,
     track: &'a sound::MusicTrack,
     minutes: u8,
     seconds: u8,
@@ -60,8 +66,16 @@ impl Serialize for Settings {
             .warning_rules()
             .map_err(|_| serde::ser::Error::custom("unadmitted warning"))?;
         let start = rules.activation();
+        let timing = match self.timing {
+            None | Some(WarningTimingChoice::WhenReady) => Some(ReplacementTiming::WhenReady),
+            Some(WarningTimingChoice::NextEligibleTurn) => {
+                Some(ReplacementTiming::NextEligibleTurn)
+            }
+            Some(WarningTimingChoice::Unsupported) => None,
+        }
+        .ok_or_else(|| serde::ser::Error::custom("unadmitted timing"))?;
         RuleIdentity {
-            delay: u8::from(self.timing == Some(WarningTimingChoice::NextEligibleTurn)),
+            timing,
             track: rules.track(),
             minutes: start.countdown.minutes,
             seconds: start.countdown.seconds,
