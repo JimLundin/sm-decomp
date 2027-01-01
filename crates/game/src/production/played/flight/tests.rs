@@ -512,7 +512,7 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
 
 fn station_cells() -> std::collections::BTreeMap<char, data::assets::art::Cell> {
     let cell = data::assets::art::Cell::from_tilemap_word(0xad33);
-    std::collections::BTreeMap::from([('Q', cell)])
+    std::iter::once('Q').map(|letter| (letter, cell)).collect()
 }
 
 fn begin_label(
