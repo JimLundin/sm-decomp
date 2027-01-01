@@ -677,12 +677,6 @@ impl Video {
         self.batch.is_cursor_admitted()
     }
 
-    pub const fn seed_objects(&mut self, objects: ObjectSelect) {
-        self.batch.registers.set_objects(objects);
-        self.committed.set_objects(objects);
-        self.published.set_objects(objects);
-    }
-
     pub const fn replace_published(&mut self, published: Registers) {
         self.published = published;
     }

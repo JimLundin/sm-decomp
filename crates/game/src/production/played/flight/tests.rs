@@ -199,16 +199,13 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
             types::program::clip::show(Vec::from([render::Colour::new(31).unwrap()]), Frames::ONE);
         ColourEffect::new(index, Program(Vec::from([show, Step::End]))).unwrap()
     };
-    let art = data::assets::flight::Art {
+    let mut art = data::assets::flight::Art {
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
-        effects: [scene.turn.engine_accent, scene.turn.navigation_light]
-            .into_iter()
-            .map(|reference @ ColourEffectRef(slot)| {
-                (reference, effect(u8::try_from(slot).unwrap()))
-            })
-            .collect(),
+        effects: render::colour_effects::EffectContent::new(),
     };
+    let _ = art.effects.insert(scene.turn.engine_accent, effect(1));
+    let _ = art.effects.insert(scene.turn.navigation_light, effect(2));
     data::assets::flight::CeresFlight { scene, art }
 }
 

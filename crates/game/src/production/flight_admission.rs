@@ -323,7 +323,7 @@ impl CheckpointContent {
         )
         .map_err(AdvanceFault::ColourEffect)?;
         flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
-        video.batch.stage_cgram(&colours::palette(&palette));
+        video.batch.stage_palette(&palette);
         video.upload_cgram();
         Ok(())
     }

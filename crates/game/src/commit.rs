@@ -1,9 +1,9 @@
 use crate::exact::art::planar_words;
 use crate::exact::vram_map::{SAMUS_BOTTOM, SAMUS_TOP, StripTargets};
 use crate::state::video::{
-    CGRAM_COLOURS, CgramWord, ColourMath, Mode7, NmiBatch, Oam, Registers, SAMUS_TILE_HALVES,
-    SamusTileUploads, Scroll, StandingStrips, VRAM_WORDS, Video, VideoMemory, Vram, VramTransfer,
-    VramWord,
+    CGRAM_COLOURS, CgramWord, ColourMath, Mode7, NmiBatch, Oam, ObjectSelect, Registers,
+    SAMUS_TILE_HALVES, SamusTileUploads, Scroll, StandingStrips, VRAM_WORDS, Video, VideoMemory,
+    Vram, VramTransfer, VramWord,
 };
 use data::assets::samus::{TileStrip, TileUpload, TilesId, body::Standing};
 
@@ -35,6 +35,12 @@ impl VideoMemory {
 }
 
 impl Video {
+    pub const fn seed_objects(&mut self, objects: ObjectSelect) {
+        self.batch.registers.set_objects(objects);
+        self.committed.set_objects(objects);
+        self.published.set_objects(objects);
+    }
+
     pub(crate) const fn publish_committed(&mut self) {
         self.published = self.committed;
     }
