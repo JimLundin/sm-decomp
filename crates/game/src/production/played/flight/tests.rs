@@ -584,9 +584,9 @@ fn station_entry_clears_the_label_even_without_a_first_letter() {
         let mut run = begin_label(steps);
         let _ = run.advance_flight(finished()).unwrap();
         let page = station_page(&run);
-        assert_eq!(page[0], 0xace);
-        assert_eq!(page[1..961].iter().find(|&&word| word != 0), None);
-        assert_eq!(page[961..].iter().find(|&&word| word != 0xace), None);
+        assert_eq!(page.first(), Some(&0xace));
+        assert_eq!(page.get(1..961), Some([0; 960].as_slice()));
+        assert_eq!(page.get(961..), Some([0xace; 65].as_slice()));
     }
 }
 
