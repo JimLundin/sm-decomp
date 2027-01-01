@@ -65,21 +65,29 @@ impl FrontScrollSink {
     }
 
     pub(crate) const fn carry_shaft(self, video: &mut Video, shaft: Option<ShaftScroll>) {
-        let Some(ShaftScroll {
-            display,
-            affine: AffineView::On,
-            pixels,
-            publication,
-        }) = shaft
-        else {
-            return;
-        };
-        if publication.should_publish() {
+        if let Some(
+            active @ ShaftScroll {
+                affine: AffineView::On,
+                ..
+            },
+        ) = shaft
+        {
+            active.carry(self, video);
+        }
+    }
+}
+
+impl ShaftScroll {
+    const fn carry(self, sink: FrontScrollSink, video: &mut Video) {
+        if self.publication.should_publish() {
             video
                 .published
-                .scroll_front(Scroll::from_pixels(pixels).latched());
+                .scroll_front(Scroll::from_pixels(self.pixels).latched());
         }
-        if matches!((self, display), (Self::Encode, RoomDisplay::Encode)) {
+        if matches!(
+            (sink, self.display),
+            (FrontScrollSink::Encode, RoomDisplay::Encode)
+        ) {
             let [front, ..] = video.published.scroll;
             video.committed.scroll_front(front);
         }

@@ -45,8 +45,11 @@ fn check_flyby_checkpoint(fixture: &RoomFixture) -> Result<(), Outcome> {
     let (run, mut rows, seed) = fixture.start("chain-any-0006-E0B5", 1158)?;
     let mut resumed = run.restore_room(1158)?;
     let state = resumed.view()?.state;
-    assert!(state.passage.room.entry.view.room.affine.is_on());
-    assert!(state.station.escape_shaft.is_none());
+    assert_eq!(
+        state.passage.room.entry.view.room.affine,
+        rooms::shaft_entry::state::AffineView::On
+    );
+    assert_eq!(state.station.escape_shaft, None);
     play_span(&mut resumed, &mut rows, seed, 1159..=1159)?;
     let next = rows.record(1159)?;
     let expected = native(&next)?;
