@@ -384,8 +384,13 @@ before its checks.
     `SaveFiles<F>::continue_choice`, `StartData`, `fresh_direction`, `fresh_profile`,
     `fresh_progress`, `no_gear`)
   - `StartRoute` (`StartData::begins`)
+- [src/files.rs](../../../crates/clean/save_files/src/files.rs)
+  - `EncodeRun` (`Refusal::UnencodableButton`)
+- [src/format.rs](../../../crates/clean/save_files/src/format.rs)
+  - `EncodeRun` (`SaveFormat::encode`)
 - [src/frames.rs](../../../crates/clean/save_files/src/frames.rs)
-  - `ArrivalSaves` (`SaveFiles<F>::arrival_save`, `SaveWork::Saved`)
+  - `ArrivalSaves` (`SaveFiles<F>::arrival_save`, `SaveFiles<F>::end_frame`,
+    `SaveFiles<F>::end_pending_frame`, `SaveFiles<F>::frame_of_work`, `SaveWork::Saved`)
   - `ChoiceRecorded` (`SaveFiles<F>::menu_frame`, `SaveWork::Started`)
   - `MenuInspectsFiles` (`INSPECTING_STEP`, `SaveFiles<F>::loading_frame`, `SaveWork::Inspected`)
   - `SettingsFollowMenu` (`SaveFiles<F>::options_frame`, `SaveWork::SettingsFollowed`)
@@ -402,7 +407,8 @@ before its checks.
   - `MenuFiles` (`initial_cursor`)
 - [src/write.rs](../../../crates/clean/save_files/src/write.rs)
   - `WriteFile` (`ARRIVAL_STATION`, module, `SaveCut`, `SaveFiles<F>::continue_write`,
-    `SaveFiles<F>::write_file`, `WriteStage`)
+    `SaveFiles<F>::write_file`, `SaveFiles<F>::write_arrival`, `SaveFiles<F>::write_slot`,
+    `SaveFiles<F>::write_encoded`, `WriteStage`)
 - [src/state.rs](../../../crates/clean/save_files/src/state.rs)
   - `ArrivalSaves` (`SaveFilesState::run`)
   - `BootFiles` (`DemoCount`)
