@@ -662,6 +662,10 @@ def test_trusted_checks_run_and_verify_with_one_fixture_lease(
 set -eu
 test "$PWD" != '{tmp_path}'
 test -f checks.toml
+if [ "$*" = "fetch --locked" ]; then
+    echo fetch >> '{tmp_path / "actions"}'
+    exit 0
+fi
 test "$*" = "nextest run --workspace --locked --no-run"
 echo build >> '{tmp_path / "actions"}'
 """,
@@ -690,7 +694,7 @@ echo build >> '{tmp_path / "actions"}'
         "TIMING ci checks-run",
         "TIMING ci checks-verify",
     )
-    expected = "build\nrun\nverify\n" if isolated else "run\nverify\n"
+    expected = "fetch\nbuild\nrun\nverify\n" if isolated else "run\nverify\n"
     assert (tmp_path / "actions").read_text(encoding="utf-8") == expected
 
 
@@ -707,7 +711,10 @@ def test_a_failed_rust_build_stops_before_running_checks(
 ) -> None:
     fixture_checkout(tmp_path)
     write_executable(tmp_path / "uv", '#!/bin/sh\n[ "$1" = sync ] || exit 91\n')
-    write_executable(tmp_path / "cargo", "#!/bin/sh\nexit 17\n")
+    write_executable(
+        tmp_path / "cargo",
+        '#!/bin/sh\n[ "$*" = "fetch --locked" ] || exit 17\n',
+    )
     environment = required_environment(tmp_path, tmp_path / "missing")
     done = command(tmp_path, instruction, environment)
     assert done.returncode == 17, done.stderr
@@ -717,6 +724,7 @@ def test_fork_source_excludes_only_the_private_rust_tests(
     tmp_path: Path,
 ) -> None:
     fixture_checkout(tmp_path)
+    fetch_cargo(tmp_path)
     original = (tmp_path / "checks.toml").read_bytes()
     records = tmp_path / "verified.jsonl"
     _ = records.write_text("\n".join(PASSED) + "\n", encoding="utf-8")
@@ -729,6 +737,7 @@ from os import environ
 from tomllib import loads
 if argv[1] == "sync":
     raise SystemExit(0)
+assert Path("fetched").exists()
 config = loads(Path("checks.toml").read_text())
 rust, dashboard, python = config["part"]
 assert dashboard == {{"language": "typescript", "path": "dashboard"}}
@@ -767,7 +776,7 @@ if argv[11] == "verify":
     assert (tmp_path / "checks.toml").read_bytes() == original
 
 
-def audit_cargo(root: Path) -> None:
+def fetch_cargo(root: Path) -> None:
     write_executable(
         root / "cargo",
         f"""#!{executable}
@@ -811,7 +820,7 @@ def test_rust_audit_requires_a_complete_isolated_rules_run(
     config = tmp_path / "checks.toml"
     _ = config.write_text("uncommitted", encoding="utf-8")
     report = "".join(f"{record}\n" for record in records)
-    audit_cargo(tmp_path)
+    fetch_cargo(tmp_path)
     write_executable(
         tmp_path / "uv",
         f"""#!{executable}
@@ -889,7 +898,7 @@ def test_rust_comparison_scans_only_committed_sources(tmp_path: Path) -> None:
     root.mkdir()
     standards.mkdir()
     comparison_checkout(root, standards)
-    audit_cargo(root)
+    fetch_cargo(root)
     write_executable(
         root / "uv",
         f"""#!{executable}

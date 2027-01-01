@@ -414,16 +414,16 @@ def configure_source(
     )
 
 
-def prepare_audit(
+def fetch_locked(
     checkout: Path,
     *,
     environment: OrderedMapping[str, str],
 ) -> None:
+    # Rust rules query offline metadata for every target, even on a Linux build.
     if streamed("cargo", "fetch", "--locked", cwd=checkout, env=environment):
         revision = rust_report.commit("HEAD", cwd=checkout)
         message = f"Cannot fetch locked Rust dependencies for {revision}"
         raise SystemExit(message)
-    configure_source(checkout, mode="rust-audit")
 
 
 def source_checks(
@@ -434,14 +434,13 @@ def source_checks(
     environment: OrderedMapping[str, str],
 ) -> int:
     with build_lock(checkout):
+        configure_source(checkout, mode=mode)
         if mode == "rust-audit":
-            prepare_audit(checkout, environment=environment)
             return rust_audit(
                 checks_command(standards, "run", "--static", "."),
                 cwd=checkout,
                 env=environment,
             )
-        configure_source(checkout, mode=mode)
         return run_checks(standards, environment, cwd=checkout)
 
 
@@ -524,7 +523,8 @@ def snapshot(standards: str, revision: str) -> rust_report.Snapshot:
         if sync_checkout(checkout, clean):
             message = "Cannot install the locked Rust audit tools"
             raise SystemExit(message)
-        prepare_audit(checkout, environment=clean)
+        fetch_locked(checkout, environment=clean)
+        configure_source(checkout, mode="rust-audit")
         return rust_report.scan_snapshot(
             checkout, standards=standards, environment=clean
         )
@@ -546,6 +546,7 @@ def isolated_checks(
         )
         if status := sync_checkout(checkout, clean):
             return status
+        fetch_locked(checkout, environment=clean)
         if mode != "trusted":
             return source_checks(
                 checkout, standards, mode=mode, environment=clean
