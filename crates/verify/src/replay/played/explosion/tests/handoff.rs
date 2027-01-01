@@ -7,6 +7,7 @@ use game::production::escape_departure::{Output, State};
 use game::production::played::departure::{Input, Scene};
 use game::production::played::explosion::Cut;
 use game::production::{Production, Rules, SceneContent, SceneFrame};
+use game::state::video::Oam;
 use oracle_record::FrameRecord;
 use render::budget::{Cursor, TableSize};
 use render::colour_effects::Place;
@@ -16,6 +17,8 @@ const EFFECT_PLACES: u8 = 9;
 const SPRITE_SLOTS: u16 = 112;
 const STATION_ENTRY: u64 = 241;
 const FLIGHT_SETUP: u64 = 1014;
+const SPRITE_LANES: usize = 4;
+const HIDDEN_COLUMNS: u8 = 0x55;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -27,10 +30,14 @@ fn shared_cinematic_capacities_survive_station_to_flight_restore() {
     let seed = seed(&sources.rom, &starting).unwrap();
     let rules = non_reference_rules();
     let mut live = admit_with_capacities(seed, rules);
-    let boundary = committed_station(&mut live, &mut rows, starting);
+    let boundary = committed_station(&mut live, &mut rows, starting).expect("Station committed");
+    check_carried_station(&live);
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     assert_eq!(live, restored, "completed Station checkpoint");
-    compare_first_flight_publication(&mut live, &mut restored, &mut rows, boundary);
+    compare_publication(&mut live, &mut restored, &mut rows, boundary)
+        .expect("Flight published a finished cut");
+    check_flight(&live);
+    check_flight(&restored);
 }
 
 fn non_reference_rules() -> Rules {
@@ -55,12 +62,7 @@ fn admit_with_capacities(
     DepartureSeed { mut world, content }: DepartureSeed,
     rules: Rules,
 ) -> Production {
-    let Some(game::ModeState::Escape(State::Departure(run))) = &mut world.mode else {
-        panic!("expected the Station departure seed");
-    };
-    let Scene::Station(station) = &mut run.scene else {
-        panic!("expected Station");
-    };
+    let station = station_seed(&mut world).expect("expected the Station departure seed");
     station.model.places.places.resize(
         usize::from(rules.departure.effects.places.get()),
         Place::Free,
@@ -74,11 +76,31 @@ fn admit_with_capacities(
     Production::admit_scene_state(world, SceneContent::Departure(Box::new(content)), rules).unwrap()
 }
 
+fn station_seed(
+    world: &mut game::State<flow::modes::OpeningMusicState>,
+) -> Option<&mut game::production::played::explosion::State> {
+    let Some(game::ModeState::Escape(escape)) = &mut world.mode else {
+        return None;
+    };
+    let State::Departure(run) = escape.as_mut() else {
+        return None;
+    };
+    let Scene::Station(station) = &mut run.scene else {
+        return None;
+    };
+    Some(station)
+}
+
+struct Boundary {
+    cut: u64,
+    record: FrameRecord,
+}
+
 fn committed_station(
     live: &mut Production,
     rows: &mut Rows<'_>,
     mut previous: FrameRecord,
-) -> (u64, FrameRecord) {
+) -> Option<Boundary> {
     let extra = rows.extra_finished().unwrap();
     for cut in STATION_ENTRY + 1..=FLIGHT_SETUP {
         let current = rows.record(cut).unwrap();
@@ -89,36 +111,60 @@ fn committed_station(
         };
         let input = departure_input(live, observed, &extra).unwrap();
         let _ = live.advance(SceneFrame::Departure(&input).into()).unwrap();
-        let Scene::Station(station) = &live.departure().unwrap().scene else {
-            panic!("expected Station to commit before Flight at {cut}");
-        };
-        if station.model.scene.stage == ExplosionStage::Complete {
-            assert!(
-                station
-                    .model
-                    .places
-                    .places
-                    .iter()
-                    .any(|place| matches!(place, Place::Running(_)))
-            );
-            assert_ne!(
-                station.model.carried.sprites,
-                game::state::video::Oam::default()
-            );
-            return (cut, current);
+        if completed_station(live).is_some() {
+            return Some(Boundary {
+                cut,
+                record: current,
+            });
         }
         previous = current;
     }
-    panic!("Station did not complete");
+    None
 }
 
-fn compare_first_flight_publication(
+fn completed_station(live: &Production) -> Option<&game::production::played::explosion::State> {
+    let Scene::Station(station) = &live.departure()?.scene else {
+        return None;
+    };
+    if station.model.scene.stage != ExplosionStage::Complete {
+        return None;
+    }
+    Some(station)
+}
+
+fn check_carried_station(live: &Production) {
+    let station = completed_station(live).unwrap();
+    assert_eq!(
+        station.model.places.places.len(),
+        usize::from(EFFECT_PLACES)
+    );
+    assert!(
+        station
+            .model
+            .places
+            .places
+            .iter()
+            .any(|place| matches!(place, Place::Running(_))),
+        "Station carries a running effect"
+    );
+    assert_ne!(
+        station.model.carried.sprites,
+        Oam::default(),
+        "Station carries OAM"
+    );
+}
+
+fn compare_publication(
     live: &mut Production,
     restored: &mut Production,
     rows: &mut Rows<'_>,
-    (boundary, mut previous): (u64, FrameRecord),
-) {
+    Boundary {
+        cut: boundary,
+        record,
+    }: Boundary,
+) -> Option<u64> {
     let extra = rows.extra_finished().unwrap();
+    let mut previous = record;
     for cut in boundary + 1..=FLIGHT_SETUP {
         let current = rows.record(cut).unwrap();
         let observed = ReceivingCut {
@@ -132,42 +178,42 @@ fn compare_first_flight_publication(
             .advance(SceneFrame::Departure(&input).into())
             .unwrap();
         assert_eq!(out, resumed, "departure output at {cut}");
+        assert_eq!(live, restored, "departure state at {cut}");
         if matches!(input, Input::Scene(Cut::Finished { .. }))
             && matches!(out.escape(), Some(Output::Zebes(_)))
         {
-            compare_published_flight(live, restored);
-            return;
+            return Some(cut);
         }
-        assert_eq!(
-            live, restored,
-            "departure state before publication at {cut}"
-        );
         previous = current;
     }
-    panic!("expected a finished Flight publication");
+    None
 }
 
-fn compare_published_flight(live: &Production, restored: &Production) {
-    let flight = |run: &Production| {
-        let Scene::Flight(state) = &run.departure().unwrap().scene else {
-            panic!("expected Flight");
-        };
-        (state.colours.clone(), state.oam)
-    };
-    let (live_colours, live_oam) = flight(live);
-    let (restored_colours, restored_oam) = flight(restored);
+fn flight(run: &Production) -> Option<&game::production::played::zebes::State> {
+    match &run.departure()?.scene {
+        Scene::Flight(state) => Some(state),
+        Scene::Station(_) => None,
+    }
+}
+
+fn check_flight(production: &Production) {
+    let state = flight(production).expect("expected Flight");
     assert_eq!(
-        live_colours.effects.places.len(),
+        state.colours.effects.places.len(),
         usize::from(EFFECT_PLACES)
     );
-    assert_eq!(live_colours.effects, restored_colours.effects);
-    assert_eq!(live_colours.palette, restored_colours.palette);
-    assert_eq!(live_oam, restored_oam);
-    let video = live.video().unwrap();
+    let video = production.video().unwrap();
     assert_eq!(video.batch.sprites.rules.slots.slots(), SPRITE_SLOTS);
-    let memory = &video.memory;
-    let restored_memory = &restored.video().unwrap().memory;
-    assert_eq!(memory.cgram, restored_memory.cgram);
-    assert_eq!(memory.oam, restored_memory.oam);
-    assert_eq!(memory.oam, live_oam);
+    assert_eq!(video.memory.oam, state.oam);
+    assert_eq!(video.memory.cgram, state.colours.cgram());
+    let outside_table = usize::from(SPRITE_SLOTS) / SPRITE_LANES;
+    let hidden = state.oam.high.get(outside_table..).unwrap();
+    assert!(
+        !hidden.is_empty(),
+        "custom budget leaves a physical OAM tail"
+    );
+    assert!(
+        hidden.iter().all(|&slots| slots == HIDDEN_COLUMNS),
+        "Flight hid the slots outside its budget"
+    );
 }
