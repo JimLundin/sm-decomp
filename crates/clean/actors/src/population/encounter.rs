@@ -17,35 +17,69 @@ use std::collections::BTreeMap;
 use types::{Area, BossKind, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "String")]
 pub enum WarningTrigger {
     WarningReady,
-    #[serde(other)]
     Unsupported,
+}
+impl From<String> for WarningTrigger {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "WarningReady" => Self::WarningReady,
+            _ => Self::Unsupported,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "String")]
 pub enum WarningSuccessorFamily {
     Warning,
-    #[serde(other)]
     Unsupported,
+}
+impl From<String> for WarningSuccessorFamily {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "Warning" => Self::Warning,
+            _ => Self::Unsupported,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "String")]
 pub enum WarningMusic {
-    #[serde(rename = "escape")]
     Escape,
-    #[serde(rename = "station_theme")]
     StationTheme,
-    #[serde(other)]
     Unsupported,
+}
+impl From<String> for WarningMusic {
+    fn from(value: String) -> Self {
+        if value == MusicTrack::ESCAPE.name() {
+            Self::Escape
+        } else if value == MusicTrack::STATION_THEME.name() {
+            Self::StationTheme
+        } else {
+            Self::Unsupported
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(from = "String")]
 pub enum WarningTimingChoice {
     WhenReady,
     NextEligibleTurn,
-    #[serde(other)]
     Unsupported,
+}
+impl From<String> for WarningTimingChoice {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "WhenReady" => Self::WhenReady,
+            "NextEligibleTurn" => Self::NextEligibleTurn,
+            _ => Self::Unsupported,
+        }
+    }
 }
 
 const STATION_THEME: &MusicTrack = &MusicTrack::STATION_THEME;
@@ -357,7 +391,7 @@ pub struct LiveWarningEncounter<'a, T> {
     waited: Option<WarningWait>,
 }
 
-impl<'a, T> LiveWarningEncounter<'a, T> {
+impl<T> LiveWarningEncounter<'_, T> {
     #[must_use]
     pub const fn actors(&self) -> &StationActors {
         &self.actors
@@ -377,14 +411,11 @@ impl<'a, T> LiveWarningEncounter<'a, T> {
     }
 
     pub fn advance<'b>(
-        &mut self,
+        &'b mut self,
         supplementary: &SupplementaryActors,
         frame: ScopedFrameStart,
         inputs: &TurnInputs<'b, T>,
-    ) -> Result<Option<PopulationTurn<'b, T>>, PopulationRefusal>
-    where
-        'a: 'b,
-    {
+    ) -> Result<Option<PopulationTurn<'b, T>>, PopulationRefusal> {
         if matches!(&inputs.warning, Some(visit) if visit.mode == WarningTurnMode::Held) {
             return Ok(None);
         }
@@ -407,7 +438,7 @@ impl<'a, T> LiveWarningEncounter<'a, T> {
             presence: frame.start.presence,
             report: None,
         };
-        let turn = super::population_turn(scheduled, *supplementary, frame, turns)?;
+        let turn = turns.population_turn(scheduled, *supplementary, frame)?;
         self.actors = turn.frame.actors.clone();
         self.waited = self.next_wait();
         Ok(Some(turn))

@@ -67,8 +67,8 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PopulationRow {
-    pub id: String,
-    pub entries: Vec<String>,
+    id: String,
+    entries: Vec<String>,
     stage: StageName,
     ridley_outcome: Option<RidleyOutcome>,
     progress: Option<Vec<ProgressKey>>,
@@ -488,13 +488,15 @@ impl Placement {
     ) -> Vec<String> {
         let sets = colour_sets();
         let population = self.population();
-        let station = match (&self.progress, self.ridley_outcome) {
-            (None, Some(ridley)) => StationProgress {
+        let Some(station) = (match (&self.progress, self.ridley_outcome) {
+            (None, Some(ridley)) => Some(StationProgress {
                 stage: self.stage.stage(),
                 ridley,
-            },
-            (Some(keys), None) => rules.progress(self.stage.stage(), &marked(keys)),
-            _ => return Vec::from([String::from("expected one progress source")]),
+            }),
+            (Some(keys), None) => Some(rules.progress(self.stage.stage(), &marked(keys))),
+            _ => None,
+        }) else {
+            return Vec::from([String::from("expected one progress source")]);
         };
         let placing = answer_population(
             &population,

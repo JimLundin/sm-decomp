@@ -118,8 +118,8 @@ struct NamedArt<'a, T> {
     art: T,
 }
 
-impl<'a, T> NamedArt<'a, T> {
-    fn map<'b, U>(&'b self, prepare: impl FnOnce(&'b T) -> U) -> NamedArt<'a, U> {
+impl<T> NamedArt<'_, T> {
+    fn map<'b, U>(&'b self, prepare: impl FnOnce(&'b T) -> U) -> NamedArt<'b, U> {
         NamedArt {
             row: self.row,
             art: prepare(&self.art),
@@ -127,8 +127,8 @@ impl<'a, T> NamedArt<'a, T> {
     }
 }
 
-impl<'a> NamedArt<'a, Vec<Vec<Art>>> {
-    fn pictures(&self) -> NamedArt<'a, Vec<Vec<WarningArtUpdate<'_, Art>>>> {
+impl NamedArt<'_, Vec<Vec<Art>>> {
+    fn pictures(&self) -> NamedArt<'_, Vec<Vec<WarningArtUpdate<'_, Art>>>> {
         self.map(|runs| runs.iter().map(|row| warning::art_run(row)).collect())
     }
 }
@@ -359,19 +359,6 @@ fn observe(
     }
 }
 
-fn warning_visit<'a>(
-    mode: WarningTurnMode,
-    content: &'a WarningContent<'a, Art>,
-) -> WarningVisit<'a, Art> {
-    WarningVisit {
-        mode,
-        fade_steps: FadeSteps::NONE,
-        language: types::options::Language::English,
-        foreground: warning::foreground(),
-        content,
-    }
-}
-
 fn replacement_name(
     live: &LiveWarningEncounter<Art>,
     encounter: &WarningEncounter<Art>,
@@ -387,6 +374,20 @@ fn visit(
     progress: StationProgress,
     opportunity: Option<WarningTurnMode>,
 ) -> Result<Observation, actors::population::PopulationRefusal> {
+    visit_with_content(
+        live,
+        (encounter, encounter.definition()),
+        progress,
+        opportunity,
+    )
+}
+
+fn visit_with_content(
+    live: &mut LiveWarningEncounter<'_, Art>,
+    (encounter, content): (&WarningEncounter<'_, Art>, &WarningContent<'_, Art>),
+    progress: StationProgress,
+    opportunity: Option<WarningTurnMode>,
+) -> Result<Observation, actors::population::PopulationRefusal> {
     let inputs = TurnInputs {
         head: support::population::HEAD,
         ridley_content: &ridley_content(&stand_in_content()),
@@ -397,7 +398,13 @@ fn visit(
             Frames::ONE,
         ),
         owners: support::population::PALETTE_OWNERS,
-        warning: opportunity.map(|mode| warning_visit(mode, encounter.definition())),
+        warning: opportunity.map(|mode| WarningVisit {
+            mode,
+            fade_steps: FadeSteps::NONE,
+            language: types::options::Language::English,
+            foreground: warning::foreground(),
+            content,
+        }),
         lights: None,
         camera: ROOM_ORIGIN,
         contact: None,
@@ -436,11 +443,12 @@ fn check_refusal(
 }
 
 fn play(
+    fallback: &WarningContent<'_, Art>,
     encounter: &WarningEncounter<'_, Art>,
     before: &Before,
-    actors: StationActors,
     steps: &[Step],
 ) -> Output {
+    let actors = before.roster();
     assert_ne!(steps.len(), 0);
     let live = match before.waited {
         Some(waited) => encounter
@@ -452,6 +460,7 @@ fn play(
         None => encounter.begin(actors),
     };
     let mut playback = Playback {
+        fallback,
         live,
         encounter,
         progress: before.progress(),
@@ -467,6 +476,7 @@ fn play(
 }
 
 struct Playback<'a> {
+    fallback: &'a WarningContent<'a, Art>,
     live: LiveWarningEncounter<'a, Art>,
     encounter: &'a WarningEncounter<'a, Art>,
     progress: StationProgress,
@@ -474,7 +484,13 @@ struct Playback<'a> {
 
 impl Playback<'_> {
     fn visit(&mut self, mode: WarningTurnMode) -> Observation {
-        visit(&mut self.live, self.encounter, self.progress, Some(mode)).unwrap()
+        visit_with_content(
+            &mut self.live,
+            (self.encounter, self.fallback),
+            self.progress,
+            Some(mode),
+        )
+        .unwrap()
     }
 
     fn run(&mut self, op: &Operation) -> Observation {
@@ -638,13 +654,13 @@ impl Sequence {
             |_| true,
         )
         .unwrap();
-        let observed = play(&selected, &self.before, actors.clone(), &self.steps);
+        let observed = play(common, &selected, &self.before, &self.steps);
         match &self.control_steps {
             Some(steps) => {
                 assert_ne!(self.control_successor, None);
                 assert_eq!(steps.len(), control.definition().schedule.len());
                 assert_eq!(self.steps.len(), selected.definition().schedule.len());
-                let other = play(&control, &self.before, actors, steps);
+                let other = play(common, &control, &self.before, steps);
                 assert_ne!(observed.art, other.art);
             }
             None => self.check_timing(&control, actors, &observed),
@@ -1012,7 +1028,7 @@ impl Restore {
     fn check(&self, common: &WarningContent<Art>, defs: &[WarningDefinition<Art>]) {
         let encounter =
             WarningEncounter::admit(self.rules.candidate(), common, defs, |_| true).unwrap();
-        let _ = play(&encounter, &self.before, self.before.roster(), &self.steps);
+        let _ = play(common, &encounter, &self.before, &self.steps);
     }
 }
 

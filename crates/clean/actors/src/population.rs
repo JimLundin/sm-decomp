@@ -105,38 +105,41 @@ pub fn take_population_turn<'a, T>(
         presence: frame.start.presence,
         report: None,
     };
-    population_turn(actors, *supplementary, frame, turns)
+    turns.population_turn(actors, *supplementary, frame)
 }
 
-fn population_turn<'a, T>(
-    actors: ScheduledActors,
-    supplementary: SupplementaryActors,
-    ScopedFrameStart { start, scope }: ScopedFrameStart,
-    mut turns: ActorTurns<'_, 'a, T>,
-) -> Result<PopulationTurn<'a, T>, PopulationRefusal> {
-    let StationTurn {
-        actors: updated_actors,
-        frame: station,
-    } = turns.run(actors, &start)?;
-    let overlay = station.overlay();
-    let station_frame = PopulationFrame {
-        actors: updated_actors,
-        blocking: station.blocking.clone(),
-        sound_offers: collect_sound_offers(&station),
-        station,
-        supplementary: None,
-        overlay,
-    };
-    let frame = match scope {
-        PopulationScope::Room => station_frame.with_room_turn(supplementary.turn(start.presence)),
-        PopulationScope::RidleyFlyby => station_frame,
-    };
-    Ok(PopulationTurn {
-        frame,
-        head: turns.report,
-    })
+impl<'a, T> ActorTurns<'_, 'a, T> {
+    fn population_turn(
+        mut self,
+        actors: ScheduledActors,
+        supplementary: SupplementaryActors,
+        ScopedFrameStart { start, scope }: ScopedFrameStart,
+    ) -> Result<PopulationTurn<'a, T>, PopulationRefusal> {
+        let StationTurn {
+            actors: updated_actors,
+            frame: station,
+        } = self.run(actors, &start)?;
+        let overlay = station.overlay();
+        let station_frame = PopulationFrame {
+            actors: updated_actors,
+            blocking: station.blocking.clone(),
+            sound_offers: collect_sound_offers(&station),
+            station,
+            supplementary: None,
+            overlay,
+        };
+        let frame = match scope {
+            PopulationScope::Room => {
+                station_frame.with_room_turn(supplementary.turn(start.presence))
+            }
+            PopulationScope::RidleyFlyby => station_frame,
+        };
+        Ok(PopulationTurn {
+            frame,
+            head: self.report,
+        })
+    }
 }
-
 impl PopulationFrame {
     fn with_room_turn(self, turn: SupplementaryTurn) -> Self {
         let offers = self.sound_offers;
@@ -253,6 +256,21 @@ impl<T> ActorTurns<'_, '_, T> {
         }
     }
 
+    fn ridley(
+        &mut self,
+        at: Slot,
+        ridley: &mut crate::bosses::ridley::CeresRidley,
+        random: u16,
+    ) -> Result<ActorTurn, PopulationRefusal> {
+        if matches!(self.replacement, Replacement::Waiting) {
+            return Ok(waiting_turn(at));
+        }
+        let run = ridley.run_in_slot(self.inputs, random)?;
+        let turn = ridley_turn(at, &run, self.inputs);
+        self.report = Some(HeadReport::Ridley(Box::new(run)));
+        Ok(turn)
+    }
+
     fn head(
         &mut self,
         at: Slot,
@@ -263,15 +281,7 @@ impl<T> ActorTurns<'_, '_, T> {
         let turn = match actor {
             HeadActor::Lights => inputs.lights_turn(at)?,
             HeadActor::Overlay(overlay) => inputs.overlay_turn(at, overlay)?,
-            HeadActor::Ridley(_) if matches!(self.replacement, Replacement::Waiting) => {
-                waiting_turn(at)
-            }
-            HeadActor::Ridley(ridley) => {
-                let run = ridley.run_in_slot(inputs, random)?;
-                let turn = ridley_turn(at, &run, inputs);
-                self.report = Some(HeadReport::Ridley(Box::new(run)));
-                turn
-            }
+            HeadActor::Ridley(ridley) => self.ridley(at, ridley, random)?,
             HeadActor::Warning { state, .. } => {
                 let visit = inputs.warning.as_ref().ok_or(PopulationRefusal::Warning)?;
                 let effects = self.replacement.step(visit, state, inputs.head.finished);
