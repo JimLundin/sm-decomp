@@ -1,14 +1,16 @@
 use crate::reader::{Reader, Refused, RomAddress, Why};
 use crate::rom::Lorom;
 use crate::zebes::ENGINE;
+use data::assets::art::Cell;
 use data::assets::flight::{
-    Art, Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed, Scene,
-    SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet, SpriteWrap,
-    TypedLetter, VortexLook, WholePlace,
+    Art, CeresFlight, Drift, Drifter, Keystroke, LabelPlace, PlaneAngle, PlaneZoom, RushSpeed,
+    Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteSet,
+    SpriteWrap, TypedLetter, VortexLook, WholePlace,
 };
 use data::assets::zebes::ColourEffectRef;
 use data::spritemap::{SpriteFigure, Spritemap};
 use enum_map::EnumMap;
+use std::collections::BTreeMap;
 use types::program::clip::Clip;
 use types::program::{Frames, Program, Step, StepIndex};
 
@@ -97,7 +99,7 @@ fn drifter_placement(read: Reader<'_>, kind: Drifter) -> Result<Option<SpritePla
     placement(read.record(&name), placed.place, placed.drift).map(Some)
 }
 
-pub(crate) fn picture(rom: Lorom<'_>) -> Result<Art, Refused> {
+fn picture(rom: Lorom<'_>, letters: LetterCells) -> Result<Art, Refused> {
     use crate::explosion::{space_sprites, sprite_sheet, station_palette};
     use crate::zebes::{EffectEntry, effect_content, engine_accent, light_program};
 
@@ -105,6 +107,7 @@ pub(crate) fn picture(rom: Lorom<'_>) -> Result<Art, Refused> {
     let accent = read.operand(RomAddress::new(CODE, 0xbe65), 0xa0)?;
     let light = read.operand(RomAddress::new(CODE, 0xbe6c), 0xa0)?;
     Ok(Art {
+        letters,
         sprite_tiles: sprite_sheet(read, &space_sprites(read)?)?,
         palette: station_palette(read)?,
         effects: effect_content(Vec::from([
@@ -121,6 +124,21 @@ pub(crate) fn picture(rom: Lorom<'_>) -> Result<Art, Refused> {
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
+    read_scene(rom, &mut LetterCells::new())
+}
+
+pub(crate) fn content(rom: Lorom<'_>) -> Result<CeresFlight, Refused> {
+    let mut letters = LetterCells::new();
+    let scene = read_scene(rom, &mut letters)?;
+    Ok(CeresFlight {
+        scene,
+        art: picture(rom, letters)?,
+    })
+}
+
+type LetterCells = BTreeMap<char, Cell>;
+
+fn read_scene(rom: Lorom<'_>, letters: &mut LetterCells) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "Ceres flight setup");
     let origin = place(read, SETUP_ORIGIN)?;
     let zoom = PlaneZoom::new(load(read, SETUP_ZOOM)?).ok_or_else(|| read.refused(Why::Range))?;
@@ -152,7 +170,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         origin,
         setup,
         turn,
-        label: label(turn_reader.record("Ceres flight label"))?,
+        label: label(turn_reader.record("Ceres flight label"), letters)?,
         vortex: vortex(turn_reader.record("Ceres flight vortex program"))?,
         looks: looks(turn_reader.record("Ceres flight drawings"), &pictures)?,
         colours: colours(&pictures),
@@ -300,13 +318,14 @@ enum LabelEnd {
     Finished,
 }
 
-struct LabelWalk {
+struct LabelWalk<'a> {
+    letters: &'a mut LetterCells,
     at: RomAddress,
     steps: Vec<Step<types::program::clip::Clip<Keystroke>>>,
     end: LabelEnd,
 }
 
-impl LabelWalk {
+impl LabelWalk<'_> {
     fn turn(&mut self, read: Reader<'_>) -> Option<Result<(), Refused>> {
         if self.end == LabelEnd::Reading && self.steps.len() < MAX_STEPS {
             Some(self.take_turn(read))
@@ -336,6 +355,7 @@ impl LabelWalk {
         self.steps.push(Step::Show {
             shows: keystroke(
                 read,
+                self.letters,
                 read.word(read.advance(at, 2)?)?,
                 read.word(read.advance(at, 4)?)?,
             )?,
@@ -353,8 +373,9 @@ impl LabelWalk {
     }
 }
 
-fn label(read: Reader<'_>) -> Result<Program<Clip<Keystroke>>, Refused> {
+fn label(read: Reader<'_>, letters: &mut LetterCells) -> Result<Program<Clip<Keystroke>>, Refused> {
     let mut walk = LabelWalk {
+        letters,
         at: RomAddress::new(
             LABEL,
             read.word(read.advance(RomAddress::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
@@ -368,23 +389,30 @@ fn label(read: Reader<'_>) -> Result<Program<Clip<Keystroke>>, Refused> {
     walk.finish(read)
 }
 
-fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
+fn keystroke(
+    read: Reader<'_>,
+    letters: &mut LetterCells,
+    place: u16,
+    drawing: u16,
+) -> Result<Keystroke, Refused> {
     let drawing_place = RomAddress::new(LABEL, drawing);
     match read.word(drawing_place)? {
         DRAW_NOTHING => Ok(Keystroke::Pause),
-        DRAW_TILES => typed_letter(read, place, drawing_place),
+        DRAW_TILES => typed_letter(read, letters, place, drawing_place),
         _ => Err(read.refused(Why::Unknown)),
     }
 }
 
 fn typed_letter(
     read: Reader<'_>,
+    letters: &mut LetterCells,
     place: u16,
     drawing_place: RomAddress,
 ) -> Result<Keystroke, Refused> {
     if read.word(read.advance(drawing_place, 2)?)? == 0x0101 {
-        let letter = letter(read.word(read.advance(drawing_place, 4)?)?)
-            .ok_or_else(|| read.refused(Why::Unknown))?;
+        let word = read.word(read.advance(drawing_place, 4)?)?;
+        let letter = letter(word).ok_or_else(|| read.refused(Why::Unknown))?;
+        bind_letter(read, letters, letter, crate::art::cell(word))?;
         let [column, row] = place.to_le_bytes();
         Ok(Keystroke::Letter(TypedLetter {
             letter,
@@ -395,6 +423,19 @@ fn typed_letter(
         }))
     } else {
         Err(read.refused(Why::Unknown))
+    }
+}
+
+fn bind_letter(
+    read: Reader<'_>,
+    letters: &mut LetterCells,
+    letter: char,
+    cell: Cell,
+) -> Result<(), Refused> {
+    if matches!(letters.insert(letter,cell),Some(prior) if prior!=cell) {
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(())
     }
 }
 

@@ -426,7 +426,7 @@ impl CheckpointContent {
         use canonical::DecodeError::Refused;
 
         self.art
-            .validate(&self.flight.scene.turn)
+            .validate(&self.flight.scene)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
         effects::palette::check_state(&state.effects, &self.art.effects, self.effects)
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;

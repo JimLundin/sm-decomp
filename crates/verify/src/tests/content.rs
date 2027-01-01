@@ -25,6 +25,7 @@ enum MissingArt {
     ArrivalBeam,
     ZebesPlanet,
     FlightTiles,
+    FlightLetter,
     FlightEffect(render::colour_effects::ColourEffectRef),
 }
 
@@ -54,6 +55,7 @@ impl MissingArt {
             Self::FlashbackBrain => content.scenes.flashback.art.brain.clear(),
             Self::ArrivalBeam => content.ceres.graphics.beam.0.clear(),
             Self::ZebesPlanet => remove_zebes_planet(content),
+            Self::FlightLetter => content.scenes.flight.art.letters.clear(),
             Self::FlightTiles => {
                 let data::assets::art::TileSheet(tiles) =
                     &mut content.scenes.flight.art.sprite_tiles;
@@ -114,6 +116,7 @@ fn reject_missing(installer: &Installer, content: &data::assets::Content) {
     );
     reject(MissingArt::ArrivalBeam, InvalidContent::ArrivalBeam);
     reject(MissingArt::FlightTiles, InvalidContent::FlightTiles);
+    reject(MissingArt::FlightLetter, InvalidContent::FlightLetter);
     let flight = &content.scenes.flight.scene.turn;
     for reference in [flight.engine_accent, flight.navigation_light] {
         reject(

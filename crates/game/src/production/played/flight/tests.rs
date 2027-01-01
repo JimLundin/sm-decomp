@@ -205,6 +205,7 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
         let _ = effects.insert(reference, effect);
     }
     let art = data::assets::flight::Art {
+        letters: std::collections::BTreeMap::new(),
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
         effects,

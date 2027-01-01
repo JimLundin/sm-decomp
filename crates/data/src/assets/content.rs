@@ -121,6 +121,7 @@ pub enum InvalidContent {
     ZebesMap,
     ZebesTiles,
     FlightTiles,
+    FlightLetter,
     FlightEffects,
     StationMap,
     StationTiles,
@@ -141,10 +142,7 @@ impl Content {
         self.ceres.graphics.validate()?;
         self.ceres.flyby.art.validate()?;
         self.scenes.flashback.validate()?;
-        self.scenes
-            .flight
-            .art
-            .validate(&self.scenes.flight.scene.turn)?;
+        self.scenes.flight.art.validate(&self.scenes.flight.scene)?;
         self.scenes.zebes.validate()?;
         self.scenes.explosion.art.validate()?;
         check_save(&self.save)?;

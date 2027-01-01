@@ -53,6 +53,7 @@ fn ceres_flight(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         .decompressed(import::reader::RomAddress::new(0x96, 0xd10a))
         .unwrap();
     let flight = &content.scenes.flight.art;
+    station_letters(check, rom, flight);
     check.planar_4.bytes(
         "Ceres flight sprites",
         art::planar_4bpp(&flight.sprite_tiles),
@@ -78,6 +79,21 @@ fn ceres_flight(check: &mut Check, rom: Lorom<'_>, content: &Content) {
         Some(engine),
         later.art.effects.get(&later.scene.engine_accent)
     );
+}
+
+fn station_letters(check: &mut Check, rom: Lorom<'_>, art: &data::assets::flight::Art) {
+    let mut at = 0xd62d_u16;
+    for letter in "SPACECOLONY".chars() {
+        let pointer = span(rom, 0x8c, at, 2).try_into().unwrap();
+        let drawing = u16::from_le_bytes(pointer);
+        at = at.strict_add(6);
+        let cell = *art.letters.get(&letter).expect("station letter");
+        check.tilemap_word.bytes(
+            "Ceres station letter",
+            words(&[art::cell_word(cell)]),
+            span(rom, 0x8c, drawing.strict_add(4), 2),
+        );
+    }
 }
 
 fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {

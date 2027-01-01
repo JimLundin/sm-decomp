@@ -253,3 +253,18 @@ fn the_vortex_program_refuses_a_zero_hold_or_wrong_loop_target() {
         );
     }
 }
+
+#[test]
+fn repeated_letters_keep_one_styled_cell_and_refuse_conflicting_drawings() {
+    let mut image = scene();
+    image.put(0x8c, 0x9110, &[0xb7, 0x88, 0x01, 0x01, 0xef, 0x21]);
+    let mut letters = super::LetterCells::new();
+    let _ = super::read_scene(Lorom::new(&image.bytes), &mut letters).unwrap();
+    assert_eq!(letters.len(), 1);
+    assert_eq!(letters.get(&'A').unwrap().tilemap_word(), 0x21ef);
+    image.put(0x8c, 0x9115, &[0x61]);
+    assert_eq!(
+        import(Lorom::new(&image.bytes)).err(),
+        Some(Refused::new("Ceres flight label", Why::Layout))
+    );
+}
