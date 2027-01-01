@@ -731,7 +731,7 @@ fn published_bytes_cannot_supply_a_restored_flight_picture() {
     assert_eq!(altered.video(), live.video());
 }
 
-fn arriving_from_short_flight() -> crate::production::Production {
+fn short_flight_arrival() -> crate::production::Production {
     use crate::production::flight_admission::Rules;
     let mut live = admit(
         scene(),
@@ -758,7 +758,7 @@ fn a_wider_room_keeps_the_flight_tail_hidden_across_restore() {
         played::tests::rules(),
     )
     .unwrap();
-    let mut flight = arriving_from_short_flight();
+    let mut flight = short_flight_arrival();
     let expected = flight.video().unwrap().memory.oam;
     let mut altered = flight.restore_from(&flight.save().unwrap()).unwrap();
     replace_flight_output(&mut altered);
@@ -798,7 +798,7 @@ fn an_unencodable_room_leaves_the_outgoing_flight_intact() {
     };
     let rooms =
         RoomAdmission::new(played::tests::sprite_budget::with_station_start(), rules).unwrap();
-    let mut flight = arriving_from_short_flight();
+    let mut flight = short_flight_arrival();
     let before = flight.save().unwrap();
     let error = rooms.after_flight(&mut flight).unwrap_err();
     assert_eq!(
