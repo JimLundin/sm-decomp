@@ -12,10 +12,9 @@ use types::save_files::{Binding, default_controls};
 use types::supplies::{ReserveMode, Stock};
 
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
+use crate::format::StorageRules;
 use crate::read::{ReadOutcome, ReadReceipt};
 use crate::route::file_begins;
-use crate::selection::selection_of;
 
 const FRESH_ENERGY: Stock = Stock {
     count: 99,
@@ -88,7 +87,7 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
         reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: FRESH_SUPPLY_WORD,
         ammunition: EnumMap::default(),
-        weapon: Stored::Known(None),
+        weapon: None,
         play_time: NO_PLAY_TIME,
         placement_disabled: FRESH_STARTUP_VALUE,
         startup_word: FRESH_STARTUP_VALUE,
@@ -111,7 +110,7 @@ fn fresh_progress(pass_through: RetainedWords) -> Progress {
     }
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn choose_file(
         &mut self,
         slot: Slot,
@@ -147,17 +146,18 @@ impl<F: SaveFormat> SaveFiles<F> {
         let run = match &receipt.outcome {
             ReadOutcome::Decoded(run) => run.as_ref().clone(),
             &ReadOutcome::Empty { area, station } => {
-                let copied = self.format.decode(&receipt.copied);
+                let copied = &receipt.copied.run;
                 let fresh = RunSnapshot {
                     profile: fresh_profile(&self.state.working.profile),
-                    progress: fresh_progress(copied.progress.pass_through),
+                    progress: fresh_progress(copied.progress.pass_through.clone()),
                     maps: blank_maps(),
                     restart: RestartPoint {
                         destination: Destination::Intro,
                         area: StoredArea::Known(area),
                         station,
                     },
-                    tail: copied.tail,
+                    tail: copied.tail.clone(),
+                    history: copied.history.clone(),
                 };
                 self.state.keep_working(&fresh);
                 fresh
@@ -170,7 +170,7 @@ impl<F: SaveFormat> SaveFiles<F> {
 
 impl SaveFilesState {
     const fn choose(&mut self, slot: Slot) {
-        self.cartridge.remember(selection_of(slot));
+        self.cartridge.remember(Some(slot));
         self.active = Some(slot);
         self.pending = PendingAction::Choice(slot);
     }

@@ -2,9 +2,9 @@ use crate::state::MenuInspection;
 use types::file_select::Slot;
 
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
+use crate::format::StorageRules;
 use crate::read::ReadReceipt;
-use crate::selection::{MENU_ORDER, initial_cursor};
+use crate::selection::MENU_ORDER;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MenuReport {
@@ -23,14 +23,18 @@ impl MenuReport {
     }
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn menu_files(&mut self) -> Result<MenuReport, Refusal> {
         self.admit()?;
         let receipts = MENU_ORDER.iter().map(|&slot| self.read(slot)).collect();
-        self.state.note_menu(MenuInspection::Inspected);
-        Ok(MenuReport {
+        let report = MenuReport {
             receipts,
-            cursor: initial_cursor(self.state.cartridge.selection),
-        })
+            cursor: self.state.cartridge.selection.unwrap_or(Slot::First),
+        };
+        self.state.note_menu(MenuInspection::Inspected {
+            valid: report.valid_files(),
+            cursor: report.cursor,
+        });
+        Ok(report)
     }
 }

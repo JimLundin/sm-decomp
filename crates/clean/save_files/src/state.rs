@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
-use types::fixed_length;
+
 use types::options::Settings;
 use types::save_files::{Binding, ControlBindings, ExploredCells, OpaqueValue};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
@@ -12,83 +12,48 @@ use types::{
     Set, StationId,
 };
 
-pub const PAYLOAD_WORDS: usize = 814;
-
-pub const RETAINED_BYTES: usize = 3_260;
-
-pub const SPARE_WORDS: usize = 4;
-
-pub const MARK_BYTES: usize = 12;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CompletionMark(pub [u8; MARK_BYTES]);
-
-pub const IMAGE_BYTES: usize = 8_192;
-
-fixed_length!(
-    EncodedRun,
-    u16,
-    "Vec<u16>",
-    PAYLOAD_WORDS,
-    "A file's run as the format encodes it: all 814 unsigned 16-bit words, which the checks \
-     sum. Zeroed, it is a cleared file."
-);
-
-fixed_length!(
-    RetainedBytes,
-    u8,
-    "Vec<u8>",
-    RETAINED_BYTES,
-    "The cartridge's 3,260 opaque bytes, which no request changes."
-);
-
-fixed_length!(
-    BatteryImage,
-    u8,
-    "Vec<u8>",
-    IMAGE_BYTES,
-    "The whole 8,192-byte battery image, as the format lays the cartridge out."
-);
-
+pub struct CheckValue(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CheckPair {
-    pub sum: u16,
-    pub complement: u16,
+pub enum RetainedCheck {
+    Complete(CheckValue),
+    Malformed,
 }
-
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Completion {
+    Completed,
+    Incomplete,
+    Other,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MapContribution {
+    pub area: Area,
+    pub position: u8,
+    pub value: u8,
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StoredRun {
+    pub run: RunSnapshot,
+    pub check: CheckValue,
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlotRecord {
-    pub payload: EncodedRun,
-    pub primary: CheckPair,
-    pub mirror: CheckPair,
+    pub payload: StoredRun,
+    pub primary: RetainedCheck,
+    pub mirror: RetainedCheck,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RememberedSelection {
-    pub slot_word: u16,
-    pub check_word: u16,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RetainedCartridgeData {
-    pub bytes: RetainedBytes,
-    pub spare_words: [u16; SPARE_WORDS],
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cartridge {
     pub slots: EnumMap<Slot, SlotRecord>,
-    pub selection: RememberedSelection,
-    pub mark: CompletionMark,
-    pub retained: RetainedCartridgeData,
+    pub selection: Option<Slot>,
+    pub mark: Completion,
 }
-
 impl Cartridge {
-    pub(crate) const fn remember(&mut self, selection: RememberedSelection) {
+    pub(crate) const fn remember(&mut self, selection: Option<Slot>) {
         self.selection = selection;
     }
 
-    pub(crate) const fn record_mark(&mut self, mark: CompletionMark) {
+    pub(crate) const fn record_mark(&mut self, mark: Completion) {
         self.mark = mark;
     }
 }
@@ -165,7 +130,7 @@ pub struct PlayerProfile {
     pub reserve_mode: Stored<ReserveMode>,
     pub spare_supply_word: u16,
     pub ammunition: EnumMap<Ammo, Stock>,
-    pub weapon: Stored<Option<Selectable>>,
+    pub weapon: Option<Stored<Selectable>>,
     pub play_time: PlayTime,
     pub placement_disabled: u16,
     pub startup_word: u16,
@@ -214,6 +179,7 @@ pub struct RunSnapshot {
     pub progress: Progress,
     pub maps: EnumMap<Area, ExploredCells>,
     pub restart: RestartPoint,
+    pub history: Vec<MapContribution>,
     pub tail: RetainedWords,
 }
 
@@ -242,14 +208,14 @@ pub struct WorkingRun {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MenuInspection {
     Uninspected,
-    Inspected,
+    Inspected { valid: Set<Slot>, cursor: Slot },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PendingAction {
     Idle,
     Choice(Slot),
-    Write { slot: Slot, pair: CheckPair },
+    Write { slot: Slot, check: CheckValue },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

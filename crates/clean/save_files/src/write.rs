@@ -1,6 +1,6 @@
 use crate::state::{
-    CheckPair, Destination, EncodedRun, PendingAction, RestartPoint, RunSnapshot, SaveFilesState,
-    SlotRecord, StoredArea,
+    CheckValue, Destination, PendingAction, RestartPoint, RunSnapshot, SaveFilesState, SlotRecord,
+    StoredArea, StoredRun,
 };
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
@@ -8,8 +8,7 @@ use types::save_files::ExploredCells;
 use types::{Area, StationId};
 
 use crate::files::{Refusal, SaveFiles};
-use crate::format::SaveFormat;
-use crate::read::integrity_pair;
+use crate::format::StorageRules;
 
 const ARRIVAL_STATION: StationId = StationId(0);
 
@@ -86,7 +85,7 @@ impl SaveCut {
     }
 }
 
-impl<F: SaveFormat> SaveFiles<F> {
+impl<F: StorageRules> SaveFiles<F> {
     pub fn write_file(
         &mut self,
         cut: SaveCut,
@@ -95,20 +94,20 @@ impl<F: SaveFormat> SaveFiles<F> {
     ) -> Result<(), Refusal> {
         let slot = self.write_slot()?;
         let payload = self
-            .format
-            .encode(&cut.capture(run.snapshot, Some(run.explored)))
+            .rules
+            .project(&cut.capture(run.snapshot, Some(run.explored)))
             .map_err(Refusal::UnencodableButton)?;
-        self.write_encoded(slot, payload, reached)
+        self.publish(slot, payload, reached)
     }
 
     pub(crate) fn write_arrival(&mut self, reached: WriteStage) -> Result<(), Refusal> {
         let run = self.state.run.as_ref().ok_or(Refusal::NoRunStarted)?;
         let slot = self.write_slot()?;
         let payload = self
-            .format
-            .encode(&SaveCut::CeresArrival.capture(run, None))
+            .rules
+            .project(&SaveCut::CeresArrival.capture(run, None))
             .map_err(Refusal::UnencodableButton)?;
-        self.write_encoded(slot, payload, reached)
+        self.publish(slot, payload, reached)
     }
 
     fn write_slot(&self) -> Result<Slot, Refusal> {
@@ -116,14 +115,13 @@ impl<F: SaveFormat> SaveFiles<F> {
         self.state.active.ok_or(Refusal::NoActiveSlot)
     }
 
-    fn write_encoded(
+    fn publish(
         &mut self,
         slot: Slot,
-        payload: EncodedRun,
+        payload: StoredRun,
         reached: WriteStage,
     ) -> Result<(), Refusal> {
-        let pair = integrity_pair(&payload);
-        self.state.begin_write(slot, payload, pair);
+        self.state.begin_write(slot, payload);
         match reached {
             WriteStage::PayloadWritten => Ok(()),
             WriteStage::ChecksWritten => self.continue_write(),
@@ -131,33 +129,34 @@ impl<F: SaveFormat> SaveFiles<F> {
     }
 
     pub fn continue_write(&mut self) -> Result<(), Refusal> {
-        let PendingAction::Write { slot, pair } = self.state.pending else {
+        let PendingAction::Write { slot, check } = self.state.pending else {
             return Err(Refusal::NothingToComplete);
         };
-        self.state.finish_write(slot, pair);
+        self.state.finish_write(slot, check);
         Ok(())
     }
 }
 
 impl SaveFilesState {
-    fn begin_write(&mut self, slot: Slot, payload: EncodedRun, pair: CheckPair) {
+    fn begin_write(&mut self, slot: Slot, payload: StoredRun) {
+        let check = payload.check;
         self.cartridge.slots[slot].store_payload(payload);
-        self.pending = PendingAction::Write { slot, pair };
+        self.pending = PendingAction::Write { slot, check };
     }
 
-    fn finish_write(&mut self, slot: Slot, pair: CheckPair) {
-        self.cartridge.slots[slot].commit_checks(pair);
+    fn finish_write(&mut self, slot: Slot, check: CheckValue) {
+        self.cartridge.slots[slot].commit_checks(check);
         self.pending = PendingAction::Idle;
     }
 }
 
 impl SlotRecord {
-    pub(crate) fn store_payload(&mut self, payload: EncodedRun) {
+    pub(crate) fn store_payload(&mut self, payload: StoredRun) {
         self.payload = payload;
     }
 
-    const fn commit_checks(&mut self, pair: CheckPair) {
-        self.primary = pair;
-        self.mirror = pair;
+    const fn commit_checks(&mut self, check: CheckValue) {
+        self.primary = crate::RetainedCheck::Complete(check);
+        self.mirror = self.primary;
     }
 }
