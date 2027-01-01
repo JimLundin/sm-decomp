@@ -60,7 +60,7 @@ impl Production {
         input: FrameInput<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.state.as_ref().clone();
+        let mut candidate = self.state().clone();
         let wrong = ProductionFault::WrongScope;
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(wrong);

@@ -559,7 +559,7 @@ impl Production {
         } = Continuation::after_intro(
             self.front_end().ok_or(AdmissionFault::WrongScope)?,
             handoff,
-            self.state
+            self.state()
                 .cartridge
                 .as_deref()
                 .ok_or(AdmissionFault::WrongScope)?,
@@ -568,7 +568,7 @@ impl Production {
         .ok_or(AdmissionFault::WrongScope)?;
         let mut world = Box::new(crate::State {
             mode: Some(crate::ModeState::CeresFlight(Box::new(continuation))),
-            ..self.state.as_ref().clone()
+            ..self.state().clone()
         });
         world
             .cartridge
@@ -605,7 +605,7 @@ impl Production {
 
     #[must_use]
     pub fn flight(&self) -> Option<&Continuation<OpeningMusicState>> {
-        let crate::ModeState::CeresFlight(state) = self.state.mode.as_ref()? else {
+        let crate::ModeState::CeresFlight(state) = self.state().mode.as_ref()? else {
             return None;
         };
         Some(state)

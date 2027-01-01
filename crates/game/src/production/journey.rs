@@ -179,7 +179,7 @@ impl Production {
             (Some(SceneFrame::SavedArrival(cut)), None) => self.start_saved_arrival(borrowed, cut),
             (Some(SceneFrame::Station { pad, passing }), Some(File::Station)) => {
                 let file = self
-                    .state
+                    .state()
                     .cartridge
                     .as_deref()
                     .and_then(front_end::Cartridge::started)
@@ -202,7 +202,7 @@ impl Production {
             (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
                 Err(ProductionFault::WrongScope)
             }
-            (_, Some(_)) if matches!(self.state.mode, Some(crate::ModeState::Played(_))) => {
+            (_, Some(_)) if matches!(self.state().mode, Some(crate::ModeState::Played(_))) => {
                 Err(ProductionFault::WrongScope)
             }
             _ => self.advance_active(borrowed),
@@ -246,7 +246,7 @@ impl Production {
 
     fn check_new_file(&self) -> Result<(), ProductionFault> {
         let _ = self
-            .state
+            .state()
             .cartridge
             .as_deref()
             .and_then(front_end::Cartridge::new_file)
@@ -305,7 +305,7 @@ impl Production {
         use super::played::HudFrame;
         use hud::CountdownRuns;
         let wrong = ProductionFault::WrongScope;
-        let Some(crate::ModeState::Played(room)) = self.state.mode.as_ref() else {
+        let Some(crate::ModeState::Played(room)) = self.state().mode.as_ref() else {
             return Err(wrong);
         };
         let actions = pad
@@ -313,8 +313,8 @@ impl Production {
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let buttons = hud::bound_item_controls(&pad, controls)
             .map_err(ProductionFault::UnrecognizedBinding)?;
-        let clock = self.state.frame_clock.ok_or(wrong)?;
-        let progress = self.state.progress.as_ref().ok_or(wrong)?;
+        let clock = self.state().frame_clock.ok_or(wrong)?;
+        let progress = self.progress().ok_or(wrong)?;
         let inputs = station_inputs(
             actions,
             played::frame::PhysicalControls {

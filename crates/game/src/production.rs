@@ -269,12 +269,12 @@ impl Production {
 
     #[must_use]
     pub fn transport(&self) -> Option<&sound::State> {
-        self.state.audio.as_deref()
+        self.state().audio.as_deref()
     }
 
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
         Ok(SavedProduction {
-            state: checkpoint::save_world(&self.state)?,
+            state: checkpoint::save_world(self.state())?,
             file: self.journey.as_ref().map(journey::Journey::save),
             selection: self.selection(),
             identity: self.context.identity,

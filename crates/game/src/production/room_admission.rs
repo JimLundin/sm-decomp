@@ -245,7 +245,10 @@ impl RoomAdmission {
                 .ok_or(AdmissionFault::WrongScope)?,
             target: state.goal.colours(),
         };
-        let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
+        let mut clock = flight
+            .state()
+            .frame_clock
+            .ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             self.sources(),
             played::start::NewGame {
@@ -351,7 +354,7 @@ pub enum ShaftAdmissionFault {
 
 impl Production {
     fn check_unarmed_scene(&self) -> Result<(), AdmissionFault> {
-        if self.state.projectiles.is_some() {
+        if self.state().projectiles.is_some() {
             return Err(AdmissionFault::WrongScope);
         }
         systems::check_scope(self.selection(), systems::scene_selection())
@@ -371,7 +374,7 @@ impl Production {
     ) -> Result<EscapeHud, ShaftAdmissionFault> {
         self.check_unarmed_scene()
             .map_err(|_| ShaftAdmissionFault::Scope)?;
-        let mut world = self.state.as_ref().clone();
+        let mut world = self.state().clone();
         let Some(crate::ModeState::Played(mut room)) = world.mode.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };
