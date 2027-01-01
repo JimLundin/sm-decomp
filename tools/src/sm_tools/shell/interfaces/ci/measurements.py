@@ -6,7 +6,7 @@ from pathlib import Path
 from re import fullmatch
 from time import time_ns
 from typing import Final, TypedDict, final
-lazy from collections.abc import Iterable
+lazy from collections.abc import Iterable, Iterator
 
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -18,7 +18,7 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.ci.steps import LANGUAGES
 from sm_tools.core.engine_runner import timing
-from sm_tools.shell.application.io import file_task
+from sm_tools.shell.application.io import file_task, is_file, matching_files
 
 PACKAGES: Final = (
     "checks",
@@ -42,7 +42,10 @@ def dependency(line: str) -> bool:
 
 def dependency_summary(lines: Iterable[str]) -> None:
     selected = FrozenList(
-        line.rpartition(CACHE)[2].strip() for line in lines if dependency(line)
+        tail.strip()
+        for line in lines
+        if dependency(line)
+        for _, _, tail in (line.rpartition(CACHE),)
     )
     matches = FrozenList(
         match.group(1, 2, 3, 4)
@@ -102,10 +105,10 @@ class Interval:
 
 
 def tag(span: Span, key: str, *, field: str = "stringValue") -> str:
-    (value,) = (
-        pair["value"].get(field)
-        for pair in span["attributes"]
-        if pair["key"] == key
+    [value] = (
+        pair.get("value").get(field)
+        for pair in span.get("attributes")
+        if pair.get("key") == key
     )
     match value:
         case str():
@@ -117,12 +120,12 @@ def tag(span: Span, key: str, *, field: str = "stringValue") -> str:
 def interval(line: str) -> Interval | None:
     match Json(Trace).parse(line):
         case Ok(trace):
-            (resource,) = trace["resource_spans"]
-            (batch,) = resource["scope_spans"]
-            (span,) = batch["spans"]
+            [resource] = trace.get("resource_spans")
+            [batch] = resource.get("scope_spans")
+            [span] = batch.get("spans")
         case _:
             raise ValueError
-    if span["name"] != "check":
+    if span.get("name") != "check":
         return None
     language = tag(span, "language")
     check = tag(span, "check")
@@ -131,24 +134,24 @@ def interval(line: str) -> Interval | None:
     return Interval(
         subject=f"{language} {check}",
         units=int(tag(span, "units", field="intValue")),
-        start=int(span["start_time_unix_nano"]),
-        end=int(span["end_time_unix_nano"]),
+        start=int(span.get("start_time_unix_nano")),
+        end=int(span.get("end_time_unix_nano")),
     )
 
 
 def traces(home: Path) -> FrozenOrderedSet[Path]:
     folder = home / TELEMETRY.relative_to("~") / "standards"
-    return FrozenOrderedSet(folder.glob("traces-*.jsonl"))
+    return FrozenOrderedSet(matching_files(folder, "traces-*.jsonl"))
 
 
-def read_intervals(path: Path) -> FrozenList[Interval]:
-    if path.is_symlink() or not path.is_file():
+def read_intervals(path: Path) -> Iterator[Interval]:
+    if file_task(path.is_symlink) or not is_file(path):
         raise ValueError
-    with path.open("rb") as source:
-        data = source.read(MAX_FILE + 1)
-    if len(data) > MAX_FILE:
-        return FrozenList()
-    return FrozenList(
+    with file_task(path.open, "rb") as source:
+        data = file_task(source.read, MAX_FILE)
+        if file_task(source.read, 1):
+            raise ValueError
+    return (
         item for line in data.decode().splitlines() if (item := interval(line))
     )
 
@@ -159,7 +162,9 @@ def extend(state: tuple[int, int], row: Interval) -> tuple[int, int]:
 
 
 def coverage(rows: OrderedSequence[Interval]) -> int:
-    return reduce(extend, sorted(rows, key=attrgetter("start")), (0, 0))[0]
+    ordered = sorted(rows, key=attrgetter("start"))
+    total, _ = reduce(extend, ordered, (0, 0))
+    return total
 
 
 @final
@@ -172,18 +177,16 @@ class Sample:
 
 @catching(OSError)
 def begin(home: Path) -> Sample:
-    return Sample(home=home, previous=file_task(traces, home), start=time_ns())
+    return Sample(home=home, previous=traces(home), start=time_ns())
 
 
 @catching(OSError, ValueError, RecursionError)
 def summarize(sample: Sample, expected: OrderedMapping[str, int]) -> None:
     end = time_ns()
-    fresh = file_task(traces, sample.home) - sample.previous
+    fresh = traces(sample.home) - sample.previous
     if not fresh or len(fresh) > MAX_FILES or not expected:
         return
-    rows = FrozenList(
-        row for path in fresh for row in file_task(read_intervals, path)
-    )
+    rows = FrozenList(row for path in fresh for row in read_intervals(path))
     if (
         len(rows) != len(expected)
         or len(FrozenOrderedSet(row.subject for row in rows)) != len(rows)
