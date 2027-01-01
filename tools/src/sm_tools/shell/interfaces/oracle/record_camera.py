@@ -1,10 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 from std.result import raised
 
 from sm_tools.core.repository.data import ReplayCaseId

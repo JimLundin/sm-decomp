@@ -1,5 +1,4 @@
 import sys
-from dataclasses import asdict
 from json import dumps
 from os import environ
 from pathlib import Path
@@ -9,7 +8,7 @@ import standards_cli.arguments
 from standards_cli.schema import Positional
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import asdict, record
 from std.result import Ok
 lazy from std.collections import OrderedSequence
 

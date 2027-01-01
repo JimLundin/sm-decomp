@@ -1,12 +1,11 @@
 import sys
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, replace
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 

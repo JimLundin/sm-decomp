@@ -1,5 +1,4 @@
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import replace
 from hashlib import sha256
 from io import StringIO
 from itertools import accumulate
@@ -11,7 +10,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.shell.interfaces.oracle.record_caches import (

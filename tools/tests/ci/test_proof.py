@@ -1,8 +1,8 @@
-from dataclasses import replace
 from typing import Final
 
 import pytest
 from std.collections import FrozenList
+from std.record import replace
 
 from sm_tools.core.ci.proof import (
     AUDIT,

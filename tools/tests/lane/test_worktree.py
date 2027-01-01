@@ -1,5 +1,4 @@
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from fcntl import LOCK_EX, flock
 from os import environ, getpid, link, pathsep
 from shutil import which
@@ -9,7 +8,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.lane.worktree import ADD_LOCK

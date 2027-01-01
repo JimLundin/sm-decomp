@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from sys import executable
 from typing import Final, final
@@ -6,7 +5,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_data import INSTALLED, LOCK, PINS, stamp

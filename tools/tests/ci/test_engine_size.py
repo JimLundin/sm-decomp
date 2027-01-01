@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from os import environ, pathsep
 from pathlib import Path
@@ -8,6 +7,7 @@ from typing import Final
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import replace
 
 from sm_tools.core.ci.engine_size import (
     Elf,

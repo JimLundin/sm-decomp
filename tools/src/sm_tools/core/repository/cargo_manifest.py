@@ -1,10 +1,9 @@
-from dataclasses import field, replace
 from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import field, record, replace
 lazy from checks.base.schema import FrozenTomlValue
 lazy from std.collections import OrderedSequence
 

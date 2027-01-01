@@ -1,5 +1,4 @@
 import hashlib
-from dataclasses import replace
 from pathlib import Path
 from shutil import copyfile
 from sys import stdout
@@ -7,6 +6,7 @@ from typing import Final, Protocol, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.record import replace
 from std.result import Err, catching, raised
 
 from sm_tools.core.ci.replay_data import ROW

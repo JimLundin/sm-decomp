@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from os import fsdecode, utime
 from pathlib import Path, PurePosixPath
@@ -13,6 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Err, Ok
 
 from sm_tools.core.ci.replay_data import INSTALLED

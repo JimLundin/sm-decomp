@@ -1,9 +1,8 @@
-from dataclasses import replace
 from functools import reduce
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import record, replace
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST

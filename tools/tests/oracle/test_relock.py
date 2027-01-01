@@ -1,4 +1,3 @@
-from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Final
@@ -11,6 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import replace
 from std.result import Err, Ok
 
 from sm_tools.core.oracle.raw_record import HEADER, MEMORY_END, WRAM
