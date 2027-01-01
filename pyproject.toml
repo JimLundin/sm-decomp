@@ -7,9 +7,9 @@ override-dependencies = ["std[protobuf,shell,yaml]", "standards-cli"]
 members = ["tools"]
 
 [tool.uv.sources]
-checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
-standards-cli = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/cli", rev = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
-standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
-standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
-standards-typescript = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/typescript", rev = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "707cf040cefbe195da3369192a3ef2dfea8f225d" }
+checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "d52281116302165825df99480389e27110081760" }
+standards-cli = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/cli", rev = "d52281116302165825df99480389e27110081760" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "d52281116302165825df99480389e27110081760" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "d52281116302165825df99480389e27110081760" }
+standards-typescript = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/typescript", rev = "d52281116302165825df99480389e27110081760" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" }

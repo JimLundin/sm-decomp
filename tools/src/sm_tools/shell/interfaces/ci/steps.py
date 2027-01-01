@@ -340,7 +340,7 @@ class SourceConfig(TypedDict, extra_items=TomlValue):
     part: FrozenList[SourcePart]
 
 
-LOCAL_RUST_TESTS: Final = "bf2e9472f986af1116d9d1a82c39b8b13fc7d137"
+LOCAL_RUST_TESTS: Final = "d52281116302165825df99480389e27110081760"
 
 
 def fresh_rust_tests(

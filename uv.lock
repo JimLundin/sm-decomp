@@ -8,8 +8,8 @@ members = [
 ]
 constraints = [{ name = "ast-grep-cli", specifier = "==0.42.1" }]
 overrides = [
-    { name = "standards-cli", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
-    { name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=707cf040cefbe195da3369192a3ef2dfea8f225d" },
+    { name = "standards-cli", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=d52281116302165825df99480389e27110081760" },
+    { name = "std", extras = ["protobuf", "shell", "yaml"], git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
 ]
 
 [[package]]
@@ -104,7 +104,7 @@ wheels = [
 [[package]]
 name = "checks"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137#bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=d52281116302165825df99480389e27110081760#d52281116302165825df99480389e27110081760" }
 dependencies = [
     { name = "actionlint-py" },
     { name = "ast-grep-cli" },
@@ -316,7 +316,7 @@ wheels = [
 [[package]]
 name = "librarian"
 version = "0.3.0"
-source = { git = "https://github.com/orchestra-dev/librarian.git?rev=00022914795abd3d833a63ed592f5de54f0c7cff#00022914795abd3d833a63ed592f5de54f0c7cff" }
+source = { git = "https://github.com/orchestra-dev/librarian.git?rev=b71a2e4eda3e2e254518c22f2e6d15c87cd8d924#b71a2e4eda3e2e254518c22f2e6d15c87cd8d924" }
 dependencies = [
     { name = "iniconfig" },
     { name = "mfusepy", marker = "sys_platform == 'linux'" },
@@ -767,14 +767,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
+    { name = "checks", git = "https://github.com/orchestra-dev/standards.git?subdirectory=checks&rev=d52281116302165825df99480389e27110081760" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
-    { name = "standards-cli", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
-    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
-    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
-    { name = "standards-typescript", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Ftypescript&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=707cf040cefbe195da3369192a3ef2dfea8f225d" },
+    { name = "standards-cli", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=d52281116302165825df99480389e27110081760" },
+    { name = "standards-python", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=d52281116302165825df99480389e27110081760" },
+    { name = "standards-rust", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=d52281116302165825df99480389e27110081760" },
+    { name = "standards-typescript", git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Ftypescript&rev=d52281116302165825df99480389e27110081760" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" },
     { name = "tomli-w" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
@@ -804,7 +804,7 @@ wheels = [
 [[package]]
 name = "standards-cli"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137#bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fcli&rev=d52281116302165825df99480389e27110081760#d52281116302165825df99480389e27110081760" }
 dependencies = [
     { name = "std", extra = ["protobuf", "shell", "yaml"] },
 ]
@@ -812,7 +812,7 @@ dependencies = [
 [[package]]
 name = "standards-python"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137#bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Fpython&rev=d52281116302165825df99480389e27110081760#d52281116302165825df99480389e27110081760" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -827,7 +827,7 @@ dependencies = [
 [[package]]
 name = "standards-rust"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137#bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Frust&rev=d52281116302165825df99480389e27110081760#d52281116302165825df99480389e27110081760" }
 dependencies = [
     { name = "checks" },
     { name = "librarian" },
@@ -841,7 +841,7 @@ dependencies = [
 [[package]]
 name = "standards-typescript"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Ftypescript&rev=bf2e9472f986af1116d9d1a82c39b8b13fc7d137#bf2e9472f986af1116d9d1a82c39b8b13fc7d137" }
+source = { git = "https://github.com/orchestra-dev/standards.git?subdirectory=packages%2Ftypescript&rev=d52281116302165825df99480389e27110081760#d52281116302165825df99480389e27110081760" }
 dependencies = [
     { name = "checks" },
     { name = "std", extra = ["protobuf", "shell", "yaml"] },
@@ -852,7 +852,7 @@ dependencies = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=707cf040cefbe195da3369192a3ef2dfea8f225d#707cf040cefbe195da3369192a3ef2dfea8f225d" }
+source = { git = "https://github.com/orchestra-dev/std.git?rev=b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f#b1e8faee319b9b5dc7d79a4bcbc137e84d4c506f" }
 dependencies = [
     { name = "anyio" },
 ]
