@@ -76,7 +76,7 @@ Its next frame of work is the new game's.
   carries no colour. Use `FlightReport::flash` on this and each following frame.
   The drawing stays in place and the blend stays enabled even when the flash
   reaches black. Both drawings use the same [plane view](screens-flight-display.md).
-- `ClearStationLabel` (add) asks to empty the station label layer once, on
+- `ClearStationLabel` asks to empty the station label layer once, on
   reaching the station. Apply it before showing any letter from this frame.
 - `ColourEffect(effects::palette::Request)` passes
   [the colour effects](../world/world-palette-effects.md#effectstarts) either
@@ -609,7 +609,7 @@ Draw list: these sprites are rows of [the sprite draw list](../game/sprite-draw-
   - `LabelIsTyped` (`StageEvents::typed`, `type_label`)
   - `PictureAppears` (`appear`)
   - `PictureDarkens` (`fade_out`)
-  - `StationComesIntoView` (`start_station_label`, `FlightPictureRequest::ClearStationLabel`, add)
+  - `StationComesIntoView` (`start_station_label`, `FlightPictureRequest::ClearStationLabel`)
   - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`, `FlightPictureRequest::ShowGunshipRear`)
 - [clean/scenes/src/flight/state.rs](../../../crates/clean/scenes/src/flight/state.rs)
   - `FlightBegins` (`State::begins`)
