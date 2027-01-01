@@ -25,6 +25,7 @@ pub enum Fault {
     IntroControls,
     UnsupportedEquipment,
     IntroWeapon(crate::weapons_projectiles_bridge::Fault),
+    IntroPicture(crate::production::sprite_budget::Refusal),
     IntroShotContact,
     IntroRoomTurn,
 }

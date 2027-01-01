@@ -428,7 +428,7 @@ impl Actors {
         } else {
             Default::default()
         };
-        let encounter_draw = encounter_picture(&battle.encounter, &content.encounter);
+        let encounter_draw = encounter_picture(&battle.encounter, &content.encounter)?;
         battle.drawn(weapon_draws, encounter_draw);
         Ok(FightTurn {
             reply: fight_reply(effects.intro),
@@ -491,7 +491,7 @@ fn knock_back(actor: &mut intro_rooms::Actor, ring: flashback::RingKnockback) ->
 fn encounter_picture(
     encounter: &flashback::EncounterState,
     content: &data::assets::flashback::Scene,
-) -> Vec<render::sprite::SpriteDrawRequest> {
+) -> Result<Vec<render::sprite::SpriteDrawRequest>, Fault> {
     let projectiles::ScreenOrigin(view) = VIEW;
     flashback::draw(
         encounter,
@@ -501,6 +501,7 @@ fn encounter_picture(
             y: Wrapping(view.y),
         },
     )
+    .map_err(Fault::IntroPicture)
 }
 
 impl Battle {

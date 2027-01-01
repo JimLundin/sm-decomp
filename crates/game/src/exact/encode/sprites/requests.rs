@@ -27,3 +27,15 @@ pub(crate) fn lone(
         Placing::Lone,
     ))
 }
+
+pub(crate) fn mapped_run(
+    requests: Vec<SpriteDrawRequest>,
+) -> Result<Vec<SpriteDrawRequest>, super::Refusal> {
+    let _ = requests
+        .iter()
+        .try_fold(0_u16, |sum, request| {
+            sum.checked_add(request.figure.count().0)
+        })
+        .ok_or(super::Refusal::Pieces)?;
+    Ok(requests)
+}

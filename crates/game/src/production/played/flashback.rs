@@ -9,18 +9,37 @@ pub use scenes::flashback::{
 };
 use types::{Pair, Px};
 
-#[must_use]
-pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Vec<SpriteDrawRequest> {
-    scenes::flashback::pictures(state, &content.scene)
-        .into_iter()
-        .filter_map(|picture| drawing(picture, content, camera))
-        .collect()
+use crate::production::sprite_budget::Refusal;
+
+pub fn draw(
+    state: &EncounterState,
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Result<Vec<SpriteDrawRequest>, Refusal> {
+    let pictures = scenes::flashback::pictures(state, &content.scene);
+    requests(&pictures, content, camera)
 }
 
-fn drawing(picture: FightDrawing, content: &Scene, camera: Pair<Px>) -> Option<SpriteDrawRequest> {
+fn requests(
+    pictures: &[FightDrawing],
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Result<Vec<SpriteDrawRequest>, Refusal> {
+    let selected = pictures
+        .iter()
+        .filter_map(|picture| drawing(*picture, content, camera));
+    let requests = selected.collect::<Result<Vec<_>, _>>()?;
+    crate::exact::sprites::requests::mapped_run(requests)
+}
+
+fn drawing(
+    picture: FightDrawing,
+    content: &Scene,
+    camera: Pair<Px>,
+) -> Option<Result<SpriteDrawRequest, Refusal>> {
     let clip = art_clip(picture.art, content);
     let map = data::assets::flashback::picture(clip, picture.image)?;
-    place(map, picture, camera)
+    Some(place(map, picture, camera).ok_or(Refusal::Pieces))
 }
 
 const fn art_clip(art: Art, content: &Scene) -> &[Spritemap] {
@@ -102,7 +121,7 @@ pub(in crate::production) fn advance(
     content: &Scene,
     rules: Rules,
     cut: Cut<'_>,
-) -> Publication {
+) -> Result<Publication, Refusal> {
     let effects = match cut.phase {
         Phase::Start(y) => {
             state.admit_start(y);
@@ -116,11 +135,14 @@ pub(in crate::production) fn advance(
         )),
         Phase::Held => None,
     };
-    Publication {
+    Ok(Publication {
         effects,
-        draw: cut.drawing.map(|camera| draw(state, content, camera)),
+        draw: cut
+            .drawing
+            .map(|camera| draw(state, content, camera))
+            .transpose()?,
         background_y: cut.drawing.map(|_| state.background_y),
-    }
+    })
 }
 
 #[cfg(test)]

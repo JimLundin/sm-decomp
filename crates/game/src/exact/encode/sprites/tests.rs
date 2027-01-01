@@ -578,10 +578,8 @@ fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
     );
     assert_eq!(batch, before);
     assert_eq!(
-        batch
-            .plan_sprite_layer(&BASE_COLOURS, SpriteLayer::SceneObjects, &[])
-            .err(),
-        Some(Refusal::InvalidCursor)
+        batch.append_requests(&BASE_COLOURS, &[]),
+        Err(Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
 }

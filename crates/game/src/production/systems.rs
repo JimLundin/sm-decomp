@@ -1339,12 +1339,10 @@ impl FrameWork<'_> {
                 Some(ModeState::Intro(IntroState::Flashback(state))),
                 Some(SceneContent::Flashback(art)),
                 SceneFrame::Flashback(cut),
-            ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
-                state,
-                art,
-                self.rules.flashback,
-                cut,
-            )))),
+            ) => flashback::advance(state, art, self.rules.flashback, cut)
+                .map(Box::new)
+                .map(SceneOutputs::Flashback)
+                .map_err(|fault| ProductionFault::Unsupported(Unsupported::Sprites(fault))),
             (
                 Some(ModeState::Intro(IntroState::Discovery(state))),
                 Some(SceneContent::Discovery(art)),

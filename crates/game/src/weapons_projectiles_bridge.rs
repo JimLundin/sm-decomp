@@ -244,10 +244,11 @@ pub(crate) fn draw_pictures(
     sheet: &SpriteSheet,
     pictures: &[projectiles::PictureIntent],
 ) -> Result<Vec<render::sprite::SpriteDrawRequest>, Fault> {
-    pictures
+    let requests = pictures
         .iter()
         .map(|intent| shot_request(sheet, intent))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    crate::exact::sprites::requests::mapped_run(requests).map_err(|_| Fault::Picture)
 }
 
 fn shot_request(

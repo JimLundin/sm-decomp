@@ -106,6 +106,9 @@ impl NmiBatch {
         sets: &OwnerSets,
         requests: &[SpriteDrawRequest],
     ) -> Result<(), Refusal> {
+        if !self.is_cursor_admitted() {
+            return Err(Refusal::InvalidCursor);
+        }
         let mut prepared = Self {
             oam: self.oam,
             sprites: self.sprites,
