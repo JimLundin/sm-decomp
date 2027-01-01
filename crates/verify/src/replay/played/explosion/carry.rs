@@ -231,9 +231,7 @@ pub(crate) fn check(
         .video()
         .ok_or_else(|| data_failure(Some(cut), "departure video"))?;
     let progress = production
-        .world()
-        .progress
-        .as_ref()
+        .progress()
         .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
     let clock = production
         .world()
