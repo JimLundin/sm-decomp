@@ -56,12 +56,26 @@ pub(crate) enum Fixture {
     Bindings,
 }
 
-fn binding_word(binding: Binding) -> u16 {
+fn check_buttons(profile: &PlayerProfile) -> Result<(), types::ControllerButton> {
+    if profile
+        .controls
+        .values()
+        .chain(profile.directions.values())
+        .any(|binding| *binding == Binding::Button(types::ControllerButton::Start))
+    {
+        return Err(types::ControllerButton::Start);
+    }
+    Ok(())
+}
+fn binding_word(format: Fixture, binding: Binding) -> Result<u16, types::ControllerButton> {
+    if format == Fixture::Legacy {
+        return Ok(0);
+    }
     match binding {
-        Binding::Button(types::ControllerButton::X) => 1,
-        Binding::Button(types::ControllerButton::Up) => 2,
-        Binding::Unrecognized(value) => opaque_word(value),
-        Binding::Button(other) => panic!("unexpected fixture binding {other:?}"),
+        Binding::Button(types::ControllerButton::X) => Ok(1),
+        Binding::Button(types::ControllerButton::Up) => Ok(2),
+        Binding::Unrecognized(value) => Ok(opaque_word(value)),
+        Binding::Button(other) => Err(other),
     }
 }
 
@@ -357,15 +371,10 @@ impl SaveFormat for Fixture {
         const PREFIX_WORDS: usize = UP.strict_add(1);
         const PADDING_WORDS: usize = PAYLOAD_WORDS.strict_sub(PREFIX_WORDS);
         let profile = &run.profile;
-        if profile
-            .controls
-            .values()
-            .chain(profile.directions.values())
-            .any(|binding| *binding == Binding::Button(types::ControllerButton::Start))
-        {
-            return Err(types::ControllerButton::Start);
-        }
+        check_buttons(profile)?;
         let StationId(station) = run.restart.station;
+        let shoot = binding_word(*self, profile.controls[Control::Shoot])?;
+        let up = binding_word(*self, profile.directions[MoveDirection::Up])?;
         let prefix = (0..PREFIX_WORDS).map(|offset| match offset {
             ENERGY => run.profile.energy.count,
             CAPACITY => run.profile.energy.capacity,
@@ -381,8 +390,8 @@ impl SaveFormat for Fixture {
             MAP => u16::from(kept_map_byte(&run.maps)),
             TAIL => first_word(&run.tail),
             SETTINGS => settings_word(run.profile.settings),
-            SHOOT if *self == Self::Bindings => binding_word(profile.controls[Control::Shoot]),
-            UP if *self == Self::Bindings => binding_word(profile.directions[MoveDirection::Up]),
+            SHOOT => shoot,
+            UP => up,
             _ => 0,
         });
         let words = prefix

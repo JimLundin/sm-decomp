@@ -400,7 +400,7 @@ impl Vector {
                 Ok(Action::Single(action, want))
             }
             (None, Some(frames), Some(row), want) => Ok(Action::Observed {
-                at: input.entries.first().oracle_stop(),
+                at: input.entries.first().oracle_stop()?,
                 row,
                 _frames: frames,
                 want,
@@ -413,10 +413,10 @@ impl Vector {
         Ok(Self {
             id: input.id,
             setup: match input.setup {
-                Some(setup) => setup,
-                None if matches!(action, Action::Boundary(_)) => boundary::setup(),
-                None => return Err("missing setup".into()),
-            },
+                Some(setup) => Ok(setup),
+                None if matches!(action, Action::Boundary(_)) => Ok(boundary::setup()),
+                None => Err("missing setup"),
+            }?,
             action,
         })
     }
@@ -1175,9 +1175,9 @@ enum ChoiceStop {
 }
 
 impl Entry {
-    const fn oracle_stop(self) -> OracleStop {
-        match self {
-            Self::EncodeRun => panic!("encoding requires a boundary action"),
+    fn oracle_stop(self) -> Result<OracleStop, String> {
+        Ok(match self {
+            Self::EncodeRun => Err("encoding requires a boundary action")?,
             Self::BootFiles | Self::ReadSlot => OracleStop::Boot,
             Self::MenuFiles | Self::MenuInspectsFiles => OracleStop::Inspect(MenuStop::Inspected),
             Self::ChooseFile | Self::ChoiceRecorded | Self::StartRoute => {
@@ -1187,7 +1187,7 @@ impl Entry {
             Self::WriteFile | Self::ArrivalSaves => {
                 OracleStop::Inspect(MenuStop::Choose(ChoiceStop::Save))
             }
-        }
+        })
     }
 }
 
@@ -1442,7 +1442,7 @@ fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
     }
 }
 
-fn run_vector(vector: &Vector) {
+fn run_vector(vector: &Vector) -> Result<(), &'static str> {
     match &vector.action {
         Action::Observed { at, row, want, .. } => {
             let observed = oracle(&vector.id, at, row);
@@ -1450,7 +1450,7 @@ fn run_vector(vector: &Vector) {
                 value.check(&vector.id, &observed);
             }
         }
-        Action::Boundary(group) => group.run(vector),
+        Action::Boundary(group) => group.run(vector)?,
         Action::Work(steps) => frames(vector, steps),
         Action::Single(action, want) => {
             let observed = match action {
@@ -1467,6 +1467,7 @@ fn run_vector(vector: &Vector) {
             want.check(&vector.id, &observed);
         }
     }
+    Ok(())
 }
 
 fn vectors() -> NonEmpty<Vector> {
@@ -1480,12 +1481,13 @@ fn vectors() -> NonEmpty<Vector> {
 }
 
 #[test]
-fn every_vector_passes() {
+fn every_vector_passes() -> Result<(), &'static str> {
     let cases = vectors();
-    boundary::validate(&cases);
+    boundary::validate(&cases)?;
     for vector in cases {
-        run_vector(&vector);
+        run_vector(&vector)?;
     }
+    Ok(())
 }
 
 fn decode_action(action: &str) -> Result<Vector, toml::de::Error> {
@@ -1523,7 +1525,7 @@ fn recorded_observations_require_a_row_and_frames() {
     }
     let vector: Vector =
         toml::from_str(&format!("{header}row = \"any-power-on\"\nframes = [0]\n")).unwrap();
-    run_vector(&vector);
+    assert_eq!(run_vector(&vector), Ok(()));
 }
 
 #[test]
@@ -1532,7 +1534,7 @@ fn one_authored_frame_can_expect_no_cleared_slots() {
         r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = { cleared = [] } }] }"#,
     )
     .unwrap();
-    run_vector(&vector);
+    assert_eq!(run_vector(&vector), Ok(()));
 }
 
 #[test]
@@ -1542,7 +1544,7 @@ fn wrong_authored_frame_expectation_fails() {
         r#"{ work = [{ frame = { screen = "loading", step = "Step2" }, after = { menu = "Inspected" } }] }"#,
     )
     .unwrap();
-    run_vector(&vector);
+    assert_eq!(run_vector(&vector), Ok(()));
 }
 
 #[test]

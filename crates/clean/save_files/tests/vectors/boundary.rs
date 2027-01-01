@@ -25,14 +25,22 @@ choices! {
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
+#[serde(try_from = "String")]
 enum Active {
-    #[serde(rename = "none")]
     None,
 }
-
+impl TryFrom<String> for Active {
+    type Error = &'static str;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        match value.as_str() {
+            "none" => Ok(Self::None),
+            _ => Err("unknown active slot"),
+        }
+    }
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Group {
+pub(crate) struct Group {
     encoding_boundary: NonEmpty<Row>,
 }
 
@@ -76,14 +84,14 @@ struct Case {
 
 fn axis<T: Copy>(values: Option<&NonEmpty<T>>) -> Vec<Option<T>> {
     match values {
-        None => vec![None],
+        None => Vec::from([None]),
         Some(items) => items.iter().copied().map(Some).collect(),
     }
 }
 
 impl Row {
-    fn cases(&self) -> Vec<Case> {
-        let inputs: Vec<_> = match (&self.start_at, &self.binding, &self.binding_at, self.run) {
+    fn cases(&self) -> Result<Vec<Case>, &'static str> {
+        let inputs: Vec<Input> = match (&self.start_at, &self.binding, &self.binding_at, self.run) {
             (Some(fields), None, None, None) => fields.iter().copied().map(Input::Start).collect(),
             (None, Some(kinds), Some(fields), None) => kinds
                 .iter()
@@ -96,121 +104,162 @@ impl Row {
             (None, Some(kinds), None, Some(Run::MissingRun))
                 if kinds.len() == 1 && *kinds.first() == Kind::Valid =>
             {
-                vec![Input::Valid]
+                Vec::from([Input::Valid])
             }
-            (None, None, None, Some(Run::MissingRun)) => vec![Input::Missing],
-            _ => panic!("incompatible binding fields"),
+            (None, None, None, Some(Run::MissingRun)) => Vec::from([Input::Missing]),
+            _ => Err("incompatible binding fields")?,
         };
-        inputs
+        Ok(inputs
             .into_iter()
             .flat_map(|input| self.expand(input))
-            .collect()
+            .collect())
     }
     fn expand(&self, input: Input) -> Vec<Case> {
-        let mut cases = Vec::new();
-        for end in axis(self.end.as_ref()) {
-            cases.extend(axis(self.pending.as_ref()).into_iter().map(|pending| Case {
-                route: self.route,
-                input,
-                end,
-                pending,
-                active: self.active,
-                run: self.run,
-                scene: self.scene,
-            }));
-        }
-        cases
+        axis(self.end.as_ref())
+            .into_iter()
+            .flat_map(|end| {
+                axis(self.pending.as_ref())
+                    .into_iter()
+                    .map(move |pending| Case {
+                        route: self.route,
+                        input,
+                        end,
+                        pending,
+                        active: self.active,
+                        run: self.run,
+                        scene: self.scene,
+                    })
+            })
+            .collect()
     }
 }
-
+struct Contract {
+    family: Family,
+    result: Outcome,
+    state: Option<State>,
+}
+impl Contract {
+    fn new(family: Family, result: Outcome, state: Option<State>) -> Self {
+        Self {
+            family,
+            result,
+            state,
+        }
+    }
+    fn preserved(family: Family, result: Outcome) -> Self {
+        Self::new(family, result, Some(State::Preserved))
+    }
+}
+use End::{Finished, First};
+use Input::{Assigned, Missing, Start, Valid};
+use Outcome::{
+    ActionPending, Completed, Encoded, NoActiveSlot, NoRunStarted, Nothing, UnencodableStart,
+    Written,
+};
+use Pending::{Choice, Write};
+use Route::{Direct, Encode, EndFrame, FinishWrite, GameDirect, GameFrame};
 impl Case {
-    fn contract(self) -> (Family, Outcome, Option<State>) {
-        use End::*;
-        use Family::*;
-        use Input::*;
-        use Outcome::*;
-        use Pending::*;
-        use Route::*;
-        let preserved = Some(State::Preserved);
-        let hand_end = matches!(self.end, Some(Finished))
-            || (self.route != FrameOfWork && self.end == Some(First));
-        let writer = matches!(
-            self.route,
-            Direct | GameDirect | EndFrame | GameFrame | FrameOfWork
-        );
-        let game = self.route == GameDirect;
-        match (
-            self.route,
-            self.input,
-            self.active.is_some(),
-            self.pending,
-            self.scene.is_some(),
-            self.end,
-        ) {
-            (Encode, Start(_), false, None, false, None) => (Encoding, UnencodableStart, None),
-            (Encode, Assigned(..), false, None, false, None) => (Bindings, Encoded, None),
-            (_, Assigned(..), false, None, false, _) if writer && hand_end => {
-                (Bindings, Written, None)
+    fn contract(self) -> Result<Contract, &'static str> {
+        match self.input {
+            Missing => self.missing_contract(),
+            Start(_) if self.route != Encode => self.start_contract(),
+            Start(_) | Assigned(..) | Valid => self.binding_contract(),
+        }
+    }
+    fn binding_contract(self) -> Result<Contract, &'static str> {
+        use Family::{Bindings, Encoding, WriteOrder};
+        if self.active.is_some() || self.scene.is_some() || self.pending.is_some() {
+            return Err("unexpected binding context");
+        }
+        match (self.route, self.input, self.end) {
+            (Encode, Start(_), None) => Ok(Contract::new(Encoding, UnencodableStart, None)),
+            (Encode, Assigned(..), None) => Ok(Contract::new(Bindings, Encoded, None)),
+            (Direct | GameDirect | EndFrame | GameFrame, Assigned(..), Some(_))
+            | (Route::FrameOfWork, Assigned(..), Some(Finished)) => {
+                Ok(Contract::new(Bindings, Written, None))
             }
-            (Direct, Valid, false, None, false, Some(Finished)) => (WriteOrder, Written, None),
-            (Direct | GameDirect, Start(_), false, None, false, Some(_)) => (
-                if game { GameOrder } else { WriteStart },
-                UnencodableStart,
-                preserved,
-            ),
-            (
-                Direct | GameDirect,
-                Start(_),
-                true,
-                p @ (None | Some(Choice | Write)),
-                false,
-                Some(_),
-            ) => (
-                if game { GameOrder } else { WriteOrder },
-                if game {
-                    UnencodableStart
-                } else if p.is_some() {
-                    ActionPending
-                } else {
-                    NoActiveSlot
-                },
-                preserved,
-            ),
-            (EndFrame | GameFrame | FrameOfWork, Start(_), true, None, false, _) if hand_end => {
-                (FrameOrder, NoActiveSlot, preserved)
+            (Direct, Valid, Some(Finished)) => Ok(Contract::new(WriteOrder, Written, None)),
+            _ => Err("incompatible binding route"),
+        }
+    }
+    fn missing_contract(self) -> Result<Contract, &'static str> {
+        use Family::{FrameOrder, FramePending};
+        let (Some(Active::None), None) = (self.active, self.scene) else {
+            return Err("invalid missing run context");
+        };
+        match (self.route, self.pending, self.end) {
+            (EndFrame | GameFrame, None, Some(_))
+            | (Route::FrameOfWork, Some(_), Some(Finished)) => {
+                Ok(Contract::preserved(FrameOrder, NoRunStarted))
             }
-            (EndFrame | GameFrame | FrameOfWork, Start(_), false, None, false, _) if hand_end => {
-                (FrameStart, UnencodableStart, preserved)
+            (EndFrame | GameFrame, Some(Choice | Write), Some(First)) => {
+                Ok(Contract::preserved(FramePending, Nothing))
             }
-            (EndFrame | GameFrame, Missing, true, None, false, Some(_))
-            | (FrameOfWork, Missing, true, Some(_), false, Some(Finished)) => {
-                (FrameOrder, NoRunStarted, preserved)
+            (EndFrame | GameFrame, Some(Choice), Some(Finished)) => Ok(Contract::new(
+                FramePending,
+                Nothing,
+                Some(State::ChoiceCompleted),
+            )),
+            _ => Err("incompatible missing run route"),
+        }
+    }
+    fn start_contract(self) -> Result<Contract, &'static str> {
+        use Family::{FrameOrder, FrameStart, GameOrder, WriteOrder, WriteStart};
+        use Route::FrameOfWork;
+        let hand_end =
+            self.end == Some(Finished) || (self.route != FrameOfWork && self.end == Some(First));
+        match (self.route, self.active, self.pending, self.scene) {
+            (Direct, None, None, None) if hand_end => {
+                Ok(Contract::preserved(WriteStart, UnencodableStart))
             }
-            (FrameOfWork, Start(_), true, Some(Choice | Write), false, Some(Finished)) => {
-                (FrameOrder, ActionPending, preserved)
+            (Direct, Some(Active::None), None, None) if hand_end => {
+                Ok(Contract::preserved(WriteOrder, NoActiveSlot))
             }
-            (EndFrame | GameFrame, Missing, true, Some(Choice | Write), false, Some(First))
-            | (FrameOfWork, Start(_), false, Some(Choice | Write), true, Some(Finished))
-            | (GameFrame, Start(_), false, Some(Write), true, Some(First)) => {
-                (FramePending, Nothing, preserved)
+            (Direct, Some(Active::None), Some(Choice | Write), None) if hand_end => {
+                Ok(Contract::preserved(WriteOrder, ActionPending))
             }
-            (EndFrame | GameFrame, Missing, true, Some(Choice), false, Some(Finished)) => {
-                (FramePending, Nothing, Some(State::ChoiceCompleted))
+            (GameDirect, _, None, None)
+            | (GameDirect, Some(Active::None), Some(Choice | Write), None)
+                if hand_end =>
+            {
+                Ok(Contract::preserved(GameOrder, UnencodableStart))
             }
-            (FinishWrite, Start(_), false, Some(Write), false, None) => {
-                (Resume, Completed, Some(State::StoredPairCommitted))
+            (EndFrame | GameFrame | FrameOfWork, Some(Active::None), None, None) if hand_end => {
+                Ok(Contract::preserved(FrameOrder, NoActiveSlot))
             }
-            (EndFrame | GameFrame, Start(_), false, Some(Write), _, Some(Finished)) => {
-                (Resume, Nothing, Some(State::StoredPairCommitted))
+            (EndFrame | GameFrame | FrameOfWork, None, None, None) if hand_end => {
+                Ok(Contract::preserved(FrameStart, UnencodableStart))
             }
-            (GameFrame, Start(_), false, Some(Write), false, Some(First)) => {
-                (Resume, Nothing, preserved)
+            (FrameOfWork, Some(Active::None), Some(Choice | Write), None) if hand_end => {
+                Ok(Contract::preserved(FrameOrder, ActionPending))
             }
-            _ => panic!("incompatible case {self:?}"),
+            (_, None, Some(pending), _) => self.pending_contract(pending),
+            _ => Err("incompatible Start route"),
+        }
+    }
+    fn pending_contract(self, pending: Pending) -> Result<Contract, &'static str> {
+        use Family::{FramePending, Resume};
+        use Scene::Arrival;
+        match (self.route, pending, self.scene, self.end) {
+            (Route::FrameOfWork, Choice | Write, Some(Arrival), Some(Finished))
+            | (GameFrame, Write, Some(Arrival), Some(First)) => {
+                Ok(Contract::preserved(FramePending, Nothing))
+            }
+            (FinishWrite, Write, None, None) => Ok(Contract::new(
+                Resume,
+                Completed,
+                Some(State::StoredPairCommitted),
+            )),
+            (EndFrame | GameFrame, Write, _, Some(Finished)) => Ok(Contract::new(
+                Resume,
+                Nothing,
+                Some(State::StoredPairCommitted),
+            )),
+            (GameFrame, Write, None, Some(First)) => Ok(Contract::preserved(Resume, Nothing)),
+            _ => Err("incompatible pending route"),
         }
     }
 }
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Family {
     Encoding,
@@ -224,8 +273,12 @@ enum Family {
     Resume,
 }
 
-fn check(row: &Row, case: Case) -> Family {
-    let (family, result, state) = case.contract();
+fn check(row: &Row, case: Case) -> Result<Family, &'static str> {
+    let Contract {
+        family,
+        result,
+        state,
+    } = case.contract()?;
     assert_eq!(row.result, result, "{case:?}");
     assert_eq!(row.state, state);
     assert_eq!(
@@ -255,46 +308,64 @@ fn check(row: &Row, case: Case) -> Family {
             _ => None,
         }
     );
-    family
+    Ok(family)
 }
-
-pub(super) fn validate(vectors: &NonEmpty<Vector>) {
-    let mut groups = BTreeSet::new();
-    let mut cases = BTreeSet::new();
-    let mut legacy = BTreeSet::new();
-    for vector in vectors {
-        let Action::Boundary(group) = &vector.action else {
-            assert!(legacy.insert(&vector.id));
-            continue;
-        };
-        let mut families = BTreeSet::new();
-        for (row, case) in group.cases() {
-            assert!(cases.insert(case), "duplicate {case:?}");
-            let _ = families.insert(check(row, case));
-        }
-        assert_eq!(families.len(), 1);
-        assert!(groups.insert(families));
-    }
+fn distinct<T: Ord>(values: Vec<T>) -> BTreeSet<T> {
+    let count = values.len();
+    let unique: BTreeSet<T> = values.into_iter().collect();
+    assert_eq!(count, unique.len());
+    unique
+}
+pub(crate) fn validate(vectors: &NonEmpty<Vector>) -> Result<(), &'static str> {
+    let legacy = distinct(
+        vectors
+            .iter()
+            .filter(|v| !matches!(v.action, Action::Boundary(_)))
+            .map(|v| &v.id)
+            .collect(),
+    );
     assert_eq!(legacy.len(), 43);
-    assert_eq!(groups.len(), 9);
-    assert_eq!(cases.len(), 130);
-    assert_eq!(cases.iter().filter(|case| case.integration()).count(), 53);
-}
-
-pub(super) fn setup() -> Setup {
-    let slot = |word: u16, mirror| {
-        Some(SlotSpec {
-            words: Some(vec![word]),
-            primary: Some([word, !word]),
-            mirror: Some(mirror),
-            run: None,
+    let groups = vectors
+        .iter()
+        .filter_map(|v| match &v.action {
+            Action::Boundary(group) => Some(group.cases()),
+            Action::Work(_) | Action::Single(..) | Action::Observed { .. } => None,
         })
-    };
+        .collect::<Result<Vec<_>, &'static str>>()?;
+    let families = groups
+        .iter()
+        .map(|group| {
+            let set = group
+                .iter()
+                .map(|item| check(item.row, item.case))
+                .collect::<Result<BTreeSet<Family>, &'static str>>()?;
+            assert_eq!(set.len(), 1);
+            Ok(set)
+        })
+        .collect::<Result<Vec<_>, &'static str>>()?;
+    assert_eq!(distinct(families).len(), 9);
+    let cases = distinct(groups.into_iter().flatten().map(|item| item.case).collect());
+    assert_eq!(cases.len(), 130);
+    assert_eq!(
+        cases.iter().filter(|case| case.is_integration()).count(),
+        53
+    );
+    Ok(())
+}
+fn slot(word: u16, mirror: [u16; 2]) -> SlotSpec {
+    SlotSpec {
+        words: Some(Vec::from([word])),
+        primary: Some([word, !word]),
+        mirror: Some(mirror),
+        run: None,
+    }
+}
+pub(crate) fn setup() -> Setup {
     Setup {
         slot: Some(SlotLabel::B),
-        slot_a: slot(11, [1, 2]),
-        slot_b: slot(22, [3, 4]),
-        slot_c: slot(33, [5, 6]),
+        slot_a: Some(slot(11, [1, 2])),
+        slot_b: Some(slot(22, [3, 4])),
+        slot_c: Some(slot(33, [5, 6])),
         mark: Some(MarkName::Other),
         selection: Some([1, 65534]),
         retained_fill: Some(165),
@@ -313,32 +384,56 @@ pub(super) fn setup() -> Setup {
 type Owner = SaveFiles<Fixture>;
 const SLOT: Slot = Slot::Second;
 const RAW: u16 = 4096;
+fn selected<T: PartialEq + Copy>(
+    key: T,
+    target: T,
+    value: Binding,
+    replacement: Binding,
+) -> Binding {
+    if key == target { replacement } else { value }
+}
 impl Input {
-    fn apply(self, run: &mut RunSnapshot) {
-        let profile = &mut run.profile;
-        profile.controls[Control::Shoot] = Binding::Button(ControllerButton::X);
-        profile.directions[MoveDirection::Up] = Binding::Button(ControllerButton::Up);
-        let (field, value) = match self {
-            Self::Start(field) => (field, Binding::Button(ControllerButton::Start)),
-            Self::Assigned(Kind::Raw, field) => {
-                (field, Binding::Unrecognized(OpaqueValue::Word(RAW)))
-            }
-            Self::Assigned(..) | Self::Valid | Self::Missing => return,
-        };
-        match field {
-            Field::Shoot => profile.controls[Control::Shoot] = value,
-            Field::Up => profile.directions[MoveDirection::Up] = value,
+    fn binding(self, field: Field, default: ControllerButton) -> Binding {
+        match self {
+            Start(at) if at == field => Binding::Button(ControllerButton::Start),
+            Assigned(Kind::Raw, at) if at == field => Binding::Unrecognized(OpaqueValue::Word(RAW)),
+            Start(_) | Assigned(..) | Valid | Missing => Binding::Button(default),
         }
     }
-    fn payload(self, restart: (u16, u16)) -> EncodedRun {
-        let (destination, area) = restart;
-        let (shoot, up) = match self {
-            Self::Assigned(Kind::Raw, Field::Shoot) => (RAW, 2),
-            Self::Assigned(Kind::Raw, Field::Up) => (1, RAW),
-            Self::Start(_) => panic!("Start has no payload"),
-            Self::Assigned(..) | Self::Valid | Self::Missing => (1, 2),
+    fn apply(self, run: RunSnapshot) -> RunSnapshot {
+        let profile = run.profile;
+        let shoot = self.binding(Field::Shoot, ControllerButton::X);
+        let up = self.binding(Field::Up, ControllerButton::Up);
+        let controls = profile
+            .controls
+            .map(|key, value| selected(key, Control::Shoot, value, shoot));
+        let directions = profile
+            .directions
+            .map(|key, value| selected(key, MoveDirection::Up, value, up));
+        RunSnapshot {
+            profile: PlayerProfile {
+                controls,
+                directions,
+                ..profile
+            },
+            ..run
+        }
+    }
+    fn payload(self, destination: u16, area: u16) -> Result<EncodedRun, &'static str> {
+        if matches!(self, Start(_)) {
+            return Err("Start has no payload");
+        }
+        let shoot = if self == Assigned(Kind::Raw, Field::Shoot) {
+            RAW
+        } else {
+            1
         };
-        payload_of(vec![
+        let up = if self == Assigned(Kind::Raw, Field::Up) {
+            RAW
+        } else {
+            2
+        };
+        Ok(payload_of(Vec::from([
             42,
             99,
             destination,
@@ -355,10 +450,9 @@ impl Input {
             0,
             shoot,
             up,
-        ])
+        ])))
     }
 }
-
 fn compare(owner: &Owner, expected: &SaveFilesState) {
     assert_eq!(
         owner.format.image(&owner.state.cartridge),
@@ -367,11 +461,42 @@ fn compare(owner: &Owner, expected: &SaveFilesState) {
     assert_eq!(&owner.state, expected);
 }
 
-fn published(mut state: SaveFilesState, input: Input, end: End) -> SaveFilesState {
-    let record = &mut state.cartridge.slots[SLOT];
-    record.payload = input.payload((fixture::CERES_ARRIVAL, fixture::CERES));
-    let sum = record
-        .payload
+fn replace_record(
+    state: SaveFilesState,
+    record: &SlotRecord,
+    pending: PendingAction,
+) -> SaveFilesState {
+    let slots = state
+        .cartridge
+        .slots
+        .map(|key, old| if key == SLOT { record.clone() } else { old });
+    SaveFilesState {
+        cartridge: Cartridge {
+            slots,
+            ..state.cartridge
+        },
+        pending,
+        ..state
+    }
+}
+fn committed(state: SaveFilesState, record: SlotRecord, pair: CheckPair) -> SaveFilesState {
+    replace_record(
+        state,
+        &SlotRecord {
+            primary: pair,
+            mirror: pair,
+            ..record
+        },
+        PendingAction::Idle,
+    )
+}
+fn published(
+    state: SaveFilesState,
+    input: Input,
+    end: End,
+) -> Result<SaveFilesState, &'static str> {
+    let payload = input.payload(fixture::CERES_ARRIVAL, fixture::CERES)?;
+    let sum = payload
         .as_slice()
         .iter()
         .copied()
@@ -380,17 +505,15 @@ fn published(mut state: SaveFilesState, input: Input, end: End) -> SaveFilesStat
         sum,
         complement: !sum,
     };
-    match end {
-        End::First => state.pending = PendingAction::Write { slot: SLOT, pair },
-        End::Finished => {
-            record.primary = pair;
-            record.mirror = pair;
-            state.pending = PendingAction::Idle;
-        }
-    }
-    state
+    let record = SlotRecord {
+        payload,
+        ..state.cartridge.slots[SLOT].clone()
+    };
+    Ok(match end {
+        First => replace_record(state, &record, PendingAction::Write { slot: SLOT, pair }),
+        Finished => committed(state, record, pair),
+    })
 }
-
 fn direct(owner: &mut Owner, run: &RunSnapshot, stage: WriteStage) -> Result<(), Refusal> {
     owner.write_file(
         SaveCut::CeresArrival,
@@ -402,187 +525,256 @@ fn direct(owner: &mut Owner, run: &RunSnapshot, stage: WriteStage) -> Result<(),
     )
 }
 
-fn prepare(base: &Owner, pending: Option<Pending>) -> Owner {
+fn prepare(base: &Owner, pending: Option<Pending>) -> Result<Owner, &'static str> {
+    if matches!(pending, None | Some(Pending::Idle)) {
+        return Ok(base.clone());
+    }
     let mut owner = base.clone();
     match pending {
         Some(Pending::Choice) => {
-            let _ = owner.menu_files().unwrap();
+            let _ = owner.menu_files().map_err(|_| "menu refused")?;
             let _ = owner
                 .choose_file(SLOT, ChoiceStage::SelectionWritten)
-                .unwrap();
+                .map_err(|_| "choice refused")?;
         }
         Some(Pending::Write) => {
             direct(
                 &mut owner,
-                base.state.run.as_ref().unwrap(),
+                base.state.run.as_ref().ok_or("missing base run")?,
                 WriteStage::PayloadWritten,
             )
-            .unwrap();
+            .map_err(|_| "initial write refused")?;
             compare(
                 &owner,
-                &published(base.state.clone(), Input::Valid, End::First),
+                &published(base.state.clone(), Input::Valid, End::First)?,
             );
         }
-        _ => return owner,
+        _ => {}
     }
     let saved = restored(&owner);
     compare(&saved, &owner.state);
-    saved
+    Ok(saved)
 }
 
 impl Case {
-    fn integration(self) -> bool {
+    fn is_integration(self) -> bool {
         matches!(self.route, Route::GameFrame | Route::GameDirect)
     }
-    fn invoke(self, owner: &mut Owner, run: &RunSnapshot) -> Result<SaveWork, Refusal> {
-        if self.route == Route::FinishWrite {
-            return owner.continue_write().map(|()| SaveWork::Nothing);
-        }
-        let frame = if self.scene.is_some() {
-            FrameOfWork::Arrival
-        } else {
-            FrameOfWork::Flight(FlightFrame::HandsOn)
+    fn invoke(
+        self,
+        owner: &mut Owner,
+        run: &RunSnapshot,
+    ) -> Result<Result<SaveWork, Refusal>, &'static str> {
+        let frame = match self.scene {
+            Some(Scene::Arrival) => FrameOfWork::Arrival,
+            None => FrameOfWork::Flight(FlightFrame::HandsOn),
         };
-        let (stage, end) = match self.end.unwrap() {
-            End::First => (WriteStage::PayloadWritten, SaveFrameEnd::FirstMilestone),
-            End::Finished => (WriteStage::ChecksWritten, SaveFrameEnd::Finished),
-        };
-        match self.route {
-            Route::Direct => direct(owner, run, stage).map(|()| SaveWork::Nothing),
-            Route::EndFrame => owner.end_frame(frame, end),
-            Route::FrameOfWork => owner.frame_of_work(frame),
-            Route::Encode | Route::FinishWrite | Route::GameDirect | Route::GameFrame => {
-                panic!("unexpected writer")
+        Ok(match self.route {
+            FinishWrite => owner.continue_write().map(|()| SaveWork::Nothing),
+            Direct => {
+                let stage = match self.end.ok_or("missing stage")? {
+                    First => WriteStage::PayloadWritten,
+                    Finished => WriteStage::ChecksWritten,
+                };
+                direct(owner, run, stage).map(|()| SaveWork::Nothing)
             }
-        }
+            EndFrame => {
+                let end = match self.end.ok_or("missing end")? {
+                    First => SaveFrameEnd::FirstMilestone,
+                    Finished => SaveFrameEnd::Finished,
+                };
+                owner.end_frame(frame, end)
+            }
+            Route::FrameOfWork => owner.frame_of_work(frame),
+            Encode | GameDirect | GameFrame => Err("unexpected writer")?,
+        })
     }
-    fn success(self, owner: &mut Owner, run: &RunSnapshot, input: Input) {
-        let end = self.end.unwrap();
-        let expected = published(owner.state.clone(), input, end);
+    fn success(
+        self,
+        owner: &mut Owner,
+        run: &RunSnapshot,
+        input: Input,
+    ) -> Result<(), &'static str> {
+        let end = self.end.ok_or("missing end")?;
+        let expected = published(owner.state.clone(), input, end)?;
         let work = match (self.route, end) {
-            (Route::Direct, _) => SaveWork::Nothing,
-            (_, End::First) => SaveWork::PayloadWritten,
-            (_, End::Finished) => SaveWork::Saved,
+            (Direct, _) => SaveWork::Nothing,
+            (_, First) => SaveWork::PayloadWritten,
+            (_, Finished) => SaveWork::Saved,
         };
-        assert_eq!(self.invoke(owner, run), Ok(work));
+        assert_eq!(self.invoke(owner, run)?, Ok(work));
         compare(owner, &expected);
+        Ok(())
     }
-    fn execute(self, row: &Row, base: &Owner) {
-        let valid = base.state.run.as_ref().unwrap();
-        let mut run = valid.clone();
-        self.input.apply(&mut run);
-        if self.route == Route::Encode {
-            let expected = match row.payload.unwrap() {
-                Payload::Full => Ok(self.input.payload((fixture::INTRO, fixture::CRATERIA))),
+    fn entering(self, base: &Owner, run: &RunSnapshot) -> Result<Owner, &'static str> {
+        let owner = prepare(base, self.pending)?;
+        let mut state = SaveFilesState {
+            active: match self.active {
+                Some(Active::None) => None,
+                None => owner.state.active,
+            },
+            run: match self.run {
+                Some(Run::MissingRun) => None,
+                None => owner.state.run,
+            },
+            ..owner.state
+        };
+        if self.run.is_none() && self.route != Direct {
+            state.hold_run(run.clone());
+        }
+        Ok(SaveFiles::new(owner.format, state))
+    }
+    fn execute(self, row: &Row, base: &Owner) -> Result<(), &'static str> {
+        let valid = base.state.run.as_ref().ok_or("missing base run")?;
+        let run = self.input.apply(valid.clone());
+        if self.route == Encode {
+            let expected = match row.payload.ok_or("missing payload")? {
+                Payload::Full => Ok(self.input.payload(fixture::INTRO, fixture::CRATERIA)?),
                 Payload::Absent => Err(ControllerButton::Start),
             };
             assert_eq!(base.format.encode(&run), expected);
-            return;
+            return Ok(());
         }
-        let mut owner = prepare(base, self.pending);
-        if self.active.is_some() {
-            owner.state.active = None;
-        }
-        if self.run.is_some() {
-            owner.state.run = None;
-        } else if self.route != Route::Direct {
-            owner.state.hold_run(run.clone());
-        }
-        if row.result == Outcome::Written {
+        let mut owner = self.entering(base, &run)?;
+        if row.result == Written {
             return self.success(&mut owner, &run, self.input);
         }
-        let mut expected = owner.state.clone();
-        let result = match row.result {
-            Outcome::UnencodableStart => Err(Refusal::UnencodableButton(ControllerButton::Start)),
-            Outcome::ActionPending => Err(Refusal::ActionPending),
-            Outcome::NoActiveSlot => Err(Refusal::NoActiveSlot),
-            Outcome::NoRunStarted => Err(Refusal::NoRunStarted),
-            Outcome::Nothing | Outcome::Completed => Ok(SaveWork::Nothing),
-            Outcome::Encoded | Outcome::Written => panic!("unexpected writer result"),
-        };
-        assert_eq!(self.invoke(&mut owner, &run), result);
-        match row.state.unwrap() {
-            State::Preserved => {}
-            State::ChoiceCompleted => {
-                let loaded = base.format.decode(&expected.cartridge.slots[SLOT].payload);
-                expected.working = WorkingRun {
-                    profile: loaded.profile.clone(),
-                    maps: loaded.maps.clone(),
-                };
-                expected.run = Some(loaded);
-                expected.pending = PendingAction::Idle;
-            }
+        let before = owner.state.clone();
+        assert_eq!(self.invoke(&mut owner, &run)?, row.result.writer_result()?);
+        let expected = match row.state.ok_or("missing state")? {
+            State::Preserved => before,
+            State::ChoiceCompleted => loaded_choice(base, before),
             State::StoredPairCommitted => {
-                expected = published(expected, Input::Valid, End::Finished);
-                let mut fresh = base.clone();
-                direct(&mut fresh, valid, WriteStage::ChecksWritten).unwrap();
-                fresh.state.run.as_mut().unwrap().profile = run.profile.clone();
-                compare(&owner, &fresh.state);
+                check_fresh(base, valid, &run, &owner)?;
+                published(before, Valid, Finished)?
             }
-        }
+        };
         compare(&owner, &expected);
         if row.retry.is_none() {
-            return;
+            return Ok(());
         }
         let mut fresh = SaveFiles::new(base.format, expected);
-        if self.route != Route::Direct {
+        if self.route != Direct {
             owner.state.hold_run(valid.clone());
             fresh.state.hold_run(valid.clone());
         }
-        self.success(&mut owner, valid, Input::Valid);
-        self.success(&mut fresh, valid, Input::Valid);
+        self.success(&mut owner, valid, Valid)?;
+        self.success(&mut fresh, valid, Valid)?;
         compare(&owner, &fresh.state);
+        Ok(())
     }
 }
-
+impl Outcome {
+    fn writer_result(self) -> Result<Result<SaveWork, Refusal>, &'static str> {
+        Ok(match self {
+            UnencodableStart => Err(Refusal::UnencodableButton(ControllerButton::Start)),
+            ActionPending => Err(Refusal::ActionPending),
+            NoActiveSlot => Err(Refusal::NoActiveSlot),
+            NoRunStarted => Err(Refusal::NoRunStarted),
+            Nothing | Completed => Ok(SaveWork::Nothing),
+            Encoded | Written => Err("unexpected writer result")?,
+        })
+    }
+}
+fn loaded_choice(base: &Owner, state: SaveFilesState) -> SaveFilesState {
+    let loaded = base.format.decode(&state.cartridge.slots[SLOT].payload);
+    SaveFilesState {
+        working: WorkingRun {
+            profile: loaded.profile.clone(),
+            maps: loaded.maps.clone(),
+        },
+        run: Some(loaded),
+        pending: PendingAction::Idle,
+        ..state
+    }
+}
+fn check_fresh(
+    base: &Owner,
+    valid: &RunSnapshot,
+    run: &RunSnapshot,
+    owner: &Owner,
+) -> Result<(), &'static str> {
+    let mut fresh = base.clone();
+    assert_eq!(direct(&mut fresh, valid, WriteStage::ChecksWritten), Ok(()));
+    let saved = fresh.state.run.clone().ok_or("missing saved run")?;
+    fresh.state.hold_run(RunSnapshot {
+        profile: run.profile.clone(),
+        ..saved
+    });
+    compare(owner, &fresh.state);
+    Ok(())
+}
+struct RowCase<'a> {
+    row: &'a Row,
+    case: Case,
+}
 impl Group {
-    pub(super) fn run(&self, vector: &Vector) {
-        let base = started(&vector.setup);
-        for (row, case) in self.cases().filter(|(_, case)| !case.integration()) {
-            case.execute(row, &base);
+    pub(crate) fn run(&self, vector: &Vector) -> Result<(), &'static str> {
+        let base = started(&vector.setup)?;
+        for RowCase { row, case } in self
+            .cases()?
+            .into_iter()
+            .filter(|item| !item.case.is_integration())
+        {
+            case.execute(row, &base)?;
         }
+        Ok(())
     }
-    fn cases(&self) -> impl Iterator<Item = (&Row, Case)> {
-        self.encoding_boundary
+    fn cases(&self) -> Result<Vec<RowCase<'_>>, &'static str> {
+        let rows = self
+            .encoding_boundary
             .iter()
-            .flat_map(|row| row.cases().into_iter().map(move |case| (row, case)))
+            .map(Row::cases)
+            .collect::<Result<Vec<_>, &'static str>>()?;
+        Ok(self
+            .encoding_boundary
+            .iter()
+            .zip(rows)
+            .flat_map(|(row, cases)| cases.into_iter().map(move |case| RowCase { row, case }))
+            .collect())
     }
 }
-
-fn started(setup: &Setup) -> Owner {
-    let mut base = setup.owner();
-    base.format = Fixture::Bindings;
+fn started(setup: &Setup) -> Result<Owner, &'static str> {
+    let mut base = SaveFiles::new(Fixture::Bindings, setup.owner().state);
     base.state.activate(SLOT);
-    let mut valid = base.format.decode(&run_words(setup.run.as_ref().unwrap()));
-    Input::Valid.apply(&mut valid);
-    base.state.hold_run(valid);
-    base
+    let valid = base
+        .format
+        .decode(&run_words(setup.run.as_ref().ok_or("missing setup run")?));
+    base.state.hold_run(Valid.apply(valid));
+    Ok(base)
 }
-
 #[test]
-fn pending_frame_end_is_independent_of_scene() {
-    let base = started(&setup());
-    for pending in [Pending::Choice, Pending::Write] {
-        let mut entering = prepare(&base, Some(pending));
-        Input::Start(Field::Up).apply(entering.state.run.as_mut().unwrap());
-        let mut expected = entering.clone();
-        if pending == Pending::Write {
+fn pending_frame_end_is_independent_of_scene() -> Result<(), &'static str> {
+    let base = started(&setup())?;
+    for pending in [Choice, Write] {
+        let mut entering = prepare(&base, Some(pending))?;
+        let run = entering.state.run.clone().ok_or("missing pending run")?;
+        entering.state.hold_run(Start(Field::Up).apply(run));
+        if pending == Write {
             let pair = CheckPair {
                 sum: 1234,
                 complement: !1234,
             };
-            entering.state.pending = PendingAction::Write { slot: SLOT, pair };
-            let record = &mut expected.state.cartridge.slots[SLOT];
-            record.primary = pair;
-            record.mirror = pair;
-            expected.state.pending = PendingAction::Idle;
+            let record = entering.state.cartridge.slots[SLOT].clone();
+            let expected = committed(entering.state.clone(), record, pair);
+            let saved = SaveFiles::new(
+                entering.format,
+                SaveFilesState {
+                    pending: PendingAction::Write { slot: SLOT, pair },
+                    ..entering.state
+                },
+            );
+            check_scenes(&saved, &expected);
         } else {
-            let _ = expected.continue_choice().unwrap();
+            let mut expected = entering.clone();
+            let _ = expected
+                .continue_choice()
+                .map_err(|_| "choice continuation refused")?;
+            check_scenes(&entering, &expected.state);
         }
-        check_scenes(&entering, &expected.state);
     }
+    Ok(())
 }
-
 fn check_scenes(entering: &Owner, expected: &SaveFilesState) {
     for frame in [
         FrameOfWork::Flight(FlightFrame::HandsOn),
