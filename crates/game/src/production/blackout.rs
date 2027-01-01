@@ -254,7 +254,6 @@ impl State {
         Ok(output)
     }
 
-    /// Continue suspended work without producing a display image.
     pub fn resume_suspended(
         &mut self,
         (cartridge, clock): (&mut Cartridge, &mut frame::State),
