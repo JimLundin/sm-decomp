@@ -344,7 +344,7 @@ pub(super) fn hud_frame() -> HudFrame {
     }
 }
 
-pub(super) fn content() -> Content {
+pub(in crate::production) fn content() -> Content {
     content_with(&data::assets::samus::palettes::SamusPalettes::default())
 }
 
@@ -697,7 +697,7 @@ pub(in crate::production) fn hud_pictures() -> HudPictures {
     }
 }
 
-pub(super) fn rules() -> Rules {
+pub(in crate::production) fn rules() -> Rules {
     Rules {
         sprites: render::budget::Rules::REFERENCE,
         movement: player::movement::MovementRules::default(),
@@ -2165,7 +2165,7 @@ fn the_load_turn_prepares_the_destination_clock_and_holds_the_displayed_clock() 
     assert_eq!(video.clock_picture.published, destination_clock);
 }
 
-fn ordinary_clock_snapshot() -> RoomSnapshot {
+pub(in crate::production) fn ordinary_clock_snapshot() -> RoomSnapshot {
     let mut room = with_running_clock(state(Vec::new()));
     room.hold_whole_energy(types::WholeEnergy::new(29).unwrap());
     RoomSnapshot {
@@ -2217,7 +2217,9 @@ fn assert_clock_publication(control: &Production, direct: &Bus) {
     );
 }
 
-fn advance_clock_turn(game: &mut Production) -> Result<Bus, ProductionFault> {
+pub(in crate::production) fn advance_clock_turn(
+    game: &mut Production,
+) -> Result<Bus, ProductionFault> {
     let turn = Frame {
         inputs: &inputs(types::Buttons::default()),
         passing: &passing(),

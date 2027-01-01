@@ -24,7 +24,8 @@ pub mod ridley;
 mod room_admission;
 pub mod room_loading;
 pub use room_admission::{
-    ArrivalSeed, RoomAdmission, RoomCut, RoomOutput, RoomSnapshot, ShaftAdmissionFault,
+    ArrivalSeed, PowerRoomSnapshot, RoomAdmission, RoomCut, RoomOutput, RoomSnapshot,
+    ShaftAdmissionFault,
 };
 pub mod save_files;
 pub mod saved_arrival;

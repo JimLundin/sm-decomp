@@ -600,6 +600,7 @@ fn validate_scene(
         }
         (Some(ModeState::Played(state)), Some(SceneContent::Played(played))) => {
             validate_played(world, state, played, rules)
+                .and_then(|()| validate_room_shots(world, selection, content.projectiles.as_ref()))
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
             validate_front_end(world, state, front_end, rules)
@@ -632,6 +633,21 @@ fn validate_played(
         .and_then(VideoState::room)
         .ok_or(AdmissionFault::WrongScope)?;
     super::room_admission::validate(state, video, played, selected.sprites)
+}
+
+fn validate_room_shots(
+    world: &State<OpeningMusicState>,
+    selection: Selection,
+    projectiles: Option<&ProjectileContent>,
+) -> Result<(), AdmissionFault> {
+    match (projectiles, world.projectiles.as_deref()) {
+        (None, None) => Ok(()),
+        (Some(Ordinary(power)), Some(shots)) => {
+            check_scope(selection, scene_selection())?;
+            power.validate_state(shots).map_err(AdmissionFault::Weapons)
+        }
+        _ => Err(AdmissionFault::WrongScope),
+    }
 }
 
 fn validate_front_end(
@@ -1006,6 +1022,14 @@ impl FrameWork<'_> {
         selection: Selection,
         borrowed: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
+        if selection.contains(System::Scene)
+            && self.world.projectiles.is_some()
+            && matches!(self.world.mode, Some(ModeState::Played(_)))
+        {
+            return Err(ProductionFault::Unsupported(Unsupported::Power(
+                power::Refusal::UnsupportedVisit,
+            )));
+        }
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
             == (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
         {

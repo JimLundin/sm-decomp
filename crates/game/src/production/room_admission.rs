@@ -20,6 +20,12 @@ pub struct RoomSnapshot {
     pub progress: Progress,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PowerRoomSnapshot {
+    pub room: RoomSnapshot,
+    pub shots: Box<projectiles::State>,
+}
+
 impl RoomSnapshot {
     fn into_world(self) -> crate::State<OpeningMusicState> {
         crate::State {
@@ -125,6 +131,44 @@ impl RoomAdmission {
         Production::admit_known_scene(snapshot.into_world(), self.context())
     }
 
+    pub fn admit_power(
+        &self,
+        snapshot: PowerRoomSnapshot,
+        power: Box<crate::weapons_projectiles_bridge::PowerContent>,
+        rules: projectiles::Rules,
+    ) -> Result<Production, AdmissionFault> {
+        Production::admit_world(
+            crate::State {
+                projectiles: Some(snapshot.shots),
+                ..snapshot.room.into_world()
+            },
+            systems::scene_selection(),
+            Content {
+                projectiles: Some(super::ProjectileContent::Ordinary(power)),
+                ..context_content(self.content.clone())
+            },
+            Rules {
+                projectiles: rules,
+                ..context_rules(self.rules.as_ref().clone())
+            },
+        )
+    }
+
+    pub fn into_power_room(
+        mut production: Production,
+    ) -> Result<PowerRoomSnapshot, AdmissionFault> {
+        systems::check_scope(production.selection, systems::scene_selection())?;
+        let shots = production
+            .state
+            .projectiles
+            .take()
+            .ok_or(AdmissionFault::WrongScope)?;
+        Ok(PowerRoomSnapshot {
+            room: Self::into_room(production)?,
+            shots,
+        })
+    }
+
     pub fn seed_arrival(
         &self,
         ArrivalSeed {
@@ -169,7 +213,7 @@ impl RoomAdmission {
         let played::flight::Stage::Arrival(brightness) = state.journey.stage else {
             return Err(AdmissionFault::WrongScope);
         };
-        systems::check_scope(flight.selection, systems::scene_selection())?;
+        flight.check_unarmed_scene()?;
         same_format(content.format(), &self.content.cartridge_format)?;
         let outgoing = flight.video().ok_or(AdmissionFault::WrongScope)?;
         let colours = render::Palettes {
@@ -253,11 +297,18 @@ pub enum ShaftAdmissionFault {
 }
 
 impl Production {
+    fn check_unarmed_scene(&self) -> Result<(), AdmissionFault> {
+        if self.state.projectiles.is_some() {
+            return Err(AdmissionFault::WrongScope);
+        }
+        systems::check_scope(self.selection, systems::scene_selection())
+    }
+
     pub fn enter_shaft(
         &mut self,
         departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        systems::check_scope(self.selection, systems::scene_selection())
+        self.check_unarmed_scene()
             .map_err(|_| ShaftAdmissionFault::Scope)?;
         let mut world = self.state.as_ref().clone();
         let Some(crate::ModeState::Played(mut room)) = world.mode.take() else {
@@ -425,6 +476,9 @@ impl RoomVideo {
 }
 
 fn room_snapshot(world: crate::State<OpeningMusicState>) -> Result<RoomSnapshot, AdmissionFault> {
+    if world.projectiles.is_some() {
+        return Err(AdmissionFault::WrongScope);
+    }
     let Some(crate::ModeState::Played(state)) = world.mode else {
         return Err(AdmissionFault::WrongScope);
     };

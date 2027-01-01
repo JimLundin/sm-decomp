@@ -12,6 +12,7 @@ use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
 mod power;
+mod room;
 
 const NO_OFFSET: projectiles::Offset = projectiles::Offset { x: 0, y: 0 };
 
