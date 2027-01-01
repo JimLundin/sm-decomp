@@ -1,7 +1,7 @@
 use crate::assets::art::{BlockLook, PaletteSet, TileSheet};
-use crate::assets::registry::{Names, Registered, Registry};
 use rooms::loader::TilesetId;
 use serde::{Deserialize, Serialize};
+use types::keyed::Table;
 
 pub const SHARED_BLOCKS: u16 = 0x100;
 
@@ -12,7 +12,6 @@ pub struct SharedElements {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Tileset {
-    pub id: TilesetId,
     pub sheet: TileSheet,
     pub looks: Vec<BlockLook>,
     pub palettes: PaletteSet,
@@ -22,7 +21,6 @@ pub struct Tileset {
 impl Default for Tileset {
     fn default() -> Self {
         Self {
-            id: TilesetId::default(),
             sheet: TileSheet::default(),
             looks: Vec::new(),
             palettes: PaletteSet::default(),
@@ -40,23 +38,23 @@ pub enum BlockSource {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tilesets {
     pub shared: SharedElements,
-    pub sets: Vec<Tileset>,
+    pub sets: Table<TilesetId, Tileset>,
 }
 
 impl Tilesets {
-    pub(super) fn validate_registry(&self) -> Result<(), TilesetId> {
-        for id in TILESETS.ids() {
-            let _ = self.get(id).filter(|row| row.id == id).ok_or(id)?;
+    pub(super) fn check_cartridge_keys(&self) -> Result<(), TilesetId> {
+        for id in TILESETS {
+            let _ = self.get(id).ok_or(id)?;
         }
-        match self.sets.get(TILESETS.count()) {
-            Some(row) => Err(row.id),
+        match self.sets.iter().find(|row| !TILESETS.contains(&row.key)) {
+            Some(row) => Err(row.key),
             None => Ok(()),
         }
     }
 
     #[must_use]
-    pub fn get(&self, TilesetId(id): TilesetId) -> Option<&Tileset> {
-        self.sets.get(usize::from(id))
+    pub fn get(&self, id: TilesetId) -> Option<&Tileset> {
+        self.sets.get(id)
     }
 
     #[must_use]
@@ -79,43 +77,15 @@ pub const CERES_ELEVATOR_ESCAPE: TilesetId = TilesetId(4);
 pub const CERES_RIDLEY: TilesetId = TilesetId(5);
 pub const CERES_RIDLEY_ESCAPE: TilesetId = TilesetId(6);
 
-pub const TILESETS: Registry<TilesetId> = {
-    let registry = Registry::new(&[
-        Registered {
-            key: BRINSTAR,
-            name: "Brinstar",
-        },
-        Registered {
-            key: CERES,
-            name: "Ceres",
-        },
-        Registered {
-            key: CERES_ESCAPE,
-            name: "Ceres, escape",
-        },
-        Registered {
-            key: CERES_ELEVATOR,
-            name: "Ceres elevator",
-        },
-        Registered {
-            key: CERES_ELEVATOR_ESCAPE,
-            name: "Ceres elevator, escape",
-        },
-        Registered {
-            key: CERES_RIDLEY,
-            name: "Ceres Ridley",
-        },
-        Registered {
-            key: CERES_RIDLEY_ESCAPE,
-            name: "Ceres Ridley, escape",
-        },
-    ]);
-    assert!(
-        matches!(registry.names(), Names::Unique),
-        "duplicate registry name"
-    );
-    registry
-};
+pub const TILESETS: [TilesetId; 7] = [
+    BRINSTAR,
+    CERES,
+    CERES_ESCAPE,
+    CERES_ELEVATOR,
+    CERES_ELEVATOR_ESCAPE,
+    CERES_RIDLEY,
+    CERES_RIDLEY_ESCAPE,
+];
 
 #[cfg(test)]
 mod tests;

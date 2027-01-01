@@ -2064,6 +2064,14 @@ fn clock_world(
     .unwrap()
 }
 
+fn fixture_tilesets(value: data::assets::tilesets::Tileset) -> data::assets::tilesets::Tilesets {
+    let key = data::assets::tilesets::BRINSTAR;
+    data::assets::tilesets::Tilesets {
+        sets: types::keyed::Table::new(Vec::from([types::keyed::Row { key, value }])).unwrap(),
+        ..Default::default()
+    }
+}
+
 fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
     use rooms::loader::{ConditionalVersion, VersionPlan};
     let condition = session::progress::Condition::EnteredBy(types::DoorwayId(0));
@@ -2082,14 +2090,11 @@ fn clock_destination(content: Content, id: rooms::loader::RoomId) -> Content {
             ..usual
         },
     });
-    let mut rooms = Rooms {
+    let rooms = Rooms {
         world,
+        tilesets: fixture_tilesets(data::assets::tilesets::Tileset::default()),
         ..content.rooms
     };
-    rooms
-        .tilesets
-        .sets
-        .push(data::assets::tilesets::Tileset::default());
     Content {
         rooms,
         loader: plans.prepare(),

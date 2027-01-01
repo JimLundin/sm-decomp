@@ -13,8 +13,7 @@ fn look(source: u16, block: u16) -> BlockLook {
 }
 
 fn tilesets() -> Tilesets {
-    let own = |id, block_source| Tileset {
-        id,
+    let own = |block_source| Tileset {
         looks: (0..0x300).map(|block| look(2, block)).collect(),
         block_source,
         ..Tileset::default()
@@ -23,10 +22,17 @@ fn tilesets() -> Tilesets {
         shared: SharedElements {
             looks: (0..SHARED_BLOCKS).map(|block| look(1, block)).collect(),
         },
-        sets: Vec::from([
-            own(BRINSTAR, BlockSource::SharedThenOwn),
-            own(CERES, BlockSource::Own),
-        ]),
+        sets: types::keyed::Table::new(Vec::from([
+            types::keyed::Row {
+                key: CERES,
+                value: own(BlockSource::Own),
+            },
+            types::keyed::Row {
+                key: BRINSTAR,
+                value: own(BlockSource::SharedThenOwn),
+            },
+        ]))
+        .unwrap(),
     }
 }
 
@@ -59,11 +65,79 @@ fn tileset_and_cell_encodings_round_trip_named_fields() {
         let bytes = canonical::try_to_bytes(&cell).unwrap();
         assert_eq!(canonical::from_bytes(&bytes), Ok(cell));
         let tileset = Tileset {
-            id: BRINSTAR,
             block_source,
             ..Tileset::default()
         };
         let encoded_tileset = canonical::try_to_bytes(&tileset).unwrap();
         assert_eq!(canonical::from_bytes(&encoded_tileset), Ok(tileset));
     }
+}
+
+#[test]
+fn a_sparse_tileset_table_uses_its_keys_and_refuses_repeated_keys_on_load() {
+    use types::keyed::{Row, Table};
+    let row = || Row {
+        key: CERES_ESCAPE,
+        value: Tileset::default(),
+    };
+    let sets = Table::new(Vec::from([row()])).unwrap();
+    assert_eq!(sets.get(BRINSTAR), None);
+    assert_eq!(sets.get(CERES_ESCAPE), Some(&Tileset::default()));
+    let repeated = Vec::from([row(), row()]);
+    let bytes = canonical::try_to_bytes(&repeated).unwrap();
+    assert_eq!(
+        Table::new(repeated),
+        Err(types::keyed::TableError::DuplicateKey)
+    );
+    assert_eq!(
+        canonical::from_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&bytes),
+        Err(canonical::DecodeError::Refused)
+    );
+}
+
+#[test]
+fn cartridge_tilesets_require_every_original_key_and_no_others() {
+    use types::keyed::{Row, Table};
+    let extra = rooms::loader::TilesetId(700);
+    let rows = |key| Row {
+        key,
+        value: Tileset::default(),
+    };
+    let sets = Table::new(
+        super::TILESETS
+            .into_iter()
+            .chain([extra])
+            .map(rows)
+            .collect(),
+    )
+    .unwrap();
+    assert_eq!(
+        Tilesets {
+            sets,
+            ..Tilesets::default()
+        }
+        .check_cartridge_keys(),
+        Err(extra)
+    );
+    assert_eq!(tilesets().check_cartridge_keys(), Err(CERES_ESCAPE));
+}
+
+#[test]
+fn the_tileset_codec_orders_supplied_rows_and_preserves_values() {
+    use types::keyed::{Row, Table};
+    let sets = tilesets().sets;
+    let mut rows: Vec<Row<_, _>> = sets.iter().cloned().collect();
+    rows.reverse();
+    let wire = canonical::try_to_bytes(&rows).unwrap();
+    let loaded: Table<rooms::loader::TilesetId, Tileset> = canonical::from_bytes(&wire).unwrap();
+    assert_eq!(loaded, sets);
+    let ordered = canonical::try_to_bytes(&sets).unwrap();
+    assert_ne!(wire, ordered);
+    assert_eq!(canonical::try_to_bytes(&loaded).unwrap(), ordered);
+    let mut short = ordered.into_vec();
+    let _ = short.pop();
+    assert_eq!(
+        canonical::from_raw_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&short),
+        Err(canonical::DecodeError::UnexpectedEnd)
+    );
 }

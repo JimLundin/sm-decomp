@@ -64,16 +64,16 @@ fn art(ink: u8) -> warning::Content {
 
 fn encounter_content() -> Content {
     let original = content();
-    let mut rooms = data::assets::Rooms {
-        world: warning_world(&original.rooms.world),
-        ..original.rooms
-    };
     let black = render::RowColours(repeat(render::Colour::BLACK));
     let render::TileColours(rows) = render::TileColours(repeat(black));
-    rooms.tilesets.sets.push(data::assets::tilesets::Tileset {
-        palettes: rows.to_vec().into(),
-        ..Default::default()
-    });
+    let mut rooms = data::assets::Rooms {
+        world: warning_world(&original.rooms.world),
+        tilesets: super::fixture_tilesets(data::assets::tilesets::Tileset {
+            palettes: rows.to_vec().into(),
+            ..Default::default()
+        }),
+        ..original.rooms
+    };
     rooms
         .samus
         .beams

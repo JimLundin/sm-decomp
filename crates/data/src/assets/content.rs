@@ -189,7 +189,7 @@ impl Rooms {
         self.validate_start_places()?;
         check_reactions(&self.reactions)?;
         self.tilesets
-            .validate_registry()
+            .check_cartridge_keys()
             .map_err(InvalidContent::Tileset)?;
         self.actors
             .validate_registry()
@@ -246,7 +246,7 @@ impl Rooms {
         version: &world::Version,
     ) -> Result<(), InvalidContent> {
         check_geometry(room, index, version)?;
-        if matches!(self.tilesets.get(version.tileset), Some(set) if set.id == version.tileset) {
+        if self.tilesets.get(version.tileset).is_some() {
             self.validate_species(version)
         } else {
             Err(InvalidContent::Tileset(version.tileset))

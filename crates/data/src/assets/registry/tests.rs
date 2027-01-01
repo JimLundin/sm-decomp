@@ -26,7 +26,6 @@ fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>)
 fn stable_names_resolve_to_unique_keys() {
     check_registry(&ROOMS);
     check_registry(&DOORWAYS);
-    check_registry(&TILESETS);
     check_registry(&SPECIES);
     check_registry(&crate::assets::samus::looks::FIGURES);
 }
@@ -45,9 +44,9 @@ fn numbered_keys_count_up_from_zero() {
             .collect::<Vec<_>>()
     );
     assert_eq!(
-        TILESETS.ids(),
+        TILESETS.as_slice(),
         (0..)
-            .take(TILESETS.count())
+            .take(TILESETS.len())
             .map(TilesetId)
             .collect::<Vec<_>>()
     );

@@ -678,20 +678,19 @@ fn smaller_grid(content: super::Content, id: rooms::loader::RoomId) -> super::Co
             ..plan
         },
     );
-    let mut prepared = super::Content {
+    let tilesets = super::fixture_tilesets(data::assets::tilesets::Tileset {
+        sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
+            Tile(std::array::repeat(std::array::repeat(1))),
+            192,
+        ))),
+        ..data::assets::tilesets::Tileset::default()
+    });
+    super::Content {
         loader: plans.prepare(),
+        rooms: data::assets::Rooms {
+            tilesets,
+            ..content.rooms
+        },
         ..content
-    };
-    prepared
-        .rooms
-        .tilesets
-        .sets
-        .push(data::assets::tilesets::Tileset {
-            sheet: data::assets::art::TileSheet(Vec::from_iter(std::iter::repeat_n(
-                Tile(std::array::repeat(std::array::repeat(1))),
-                192,
-            ))),
-            ..data::assets::tilesets::Tileset::default()
-        });
-    prepared
+    }
 }

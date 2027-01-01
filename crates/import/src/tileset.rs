@@ -58,18 +58,23 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
         looks: looks(&raw_shared(rom)?)
             .ok_or_else(|| Refused::new("shared tileset block looks", Why::Layout))?,
     };
-    let sets = TILESETS
-        .ids()
+    let rows = TILESETS
         .into_iter()
-        .map(|id| tileset(rom, world, id))
-        .collect::<Result<Vec<Tileset>, Refused>>()?;
+        .map(|key| {
+            Ok(types::keyed::Row {
+                key,
+                value: tileset(rom, world, key)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Refused>>()?;
+    let sets =
+        types::keyed::Table::new(rows).map_err(|_| Refused::new("tileset keys", Why::Layout))?;
     Ok(Tilesets { shared, sets })
 }
 
 fn tileset(rom: Lorom<'_>, world: &World, id: TilesetId) -> Result<Tileset, Refused> {
     let raw = raw(rom, id)?;
     Ok(Tileset {
-        id,
         sheet: sheet(&raw.tiles, Depth::Four)
             .ok_or_else(|| tileset_fault(id, "tiles", Why::Layout))?,
         looks: looks(&raw.tile_table)
