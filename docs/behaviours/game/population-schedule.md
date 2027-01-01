@@ -177,7 +177,11 @@ WithCannon still visits its owner once.
 Use the optional WeaponOpportunity offer and `Option<types::weapons::FiringDirection>`
 from [TransitionFiringAim](../samus/samus-movement.md#transitionfiringaim).
 Projectiles owns [ShotSpacing](../weapons/weapons-projectiles.md#shotspacing) and its
-update state. This order grants no target, hit, HUD, audio, or passage weapon visit.
+update state. This order grants no target, hit, HUD or passage weapon visit.
+In prepared ordinary Power work, [RoomSoundWork](shot-audio-order.md#roomsoundwork)
+receives the ordered `Vec<projectiles::Event>` from this same validated visit.
+The room caller discards its staged sound and other local candidates on refusal.
+This introduces no second update, service or wider rollback.
 
 The constructed comparisons use the shared invented Power setup in the vector file.
 Use that setup as the receiver's entering state, content and world answers. Overlay

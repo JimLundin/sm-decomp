@@ -17,6 +17,9 @@ decides which offers join the queue. [Audio transport](../audio/audio-transport.
 delivers the oldest queued cue and waits for its reply. Flow admits gameplay work and service.
 Projectile rules, collision rules and sprite encoding keep their own work.
 The separately admitted shot and block effects keep their own producers and comparisons.
+In ordinary prepared work, each firing and impact event gives its own
+`sound::EffectOffer` to the room. The accepted result keeps all weapon events
+and the room's ordered `sound::EffectOfferResult` values.
 The [room turn](room-work.md#roomwork) determines which owners participate.
 
 | Exchange | Receiver and type |
@@ -64,6 +67,32 @@ selects a projectile receiver from the live room.
 - kind: timing
 - summary: a room sound can take a waiting place before Samus's next sound.
 - switch: none
+- In ordinary prepared Power work, [the admitted weapon
+  visit](population-schedule.md#prepopulationweapons) returns its events once.
+  Give each firing and impact offer to [Sound](../audio/audio-sender.md#effectjoins)
+  unchanged, in weapon event order, before delivering the prepared population.
+  When a shot and an opening door both sound, the shot comes first. A shot
+  bursting in the same turn gives its burst after its release. A carried shot
+  can burst with no new release. Preserve repeated offers and keep non-sound
+  events in the returned sequence without giving them to Sound
+  [R-release-before-door, C-release-and-burst, C-two-impacts, C-supplied-shot-cue].
+- The population or movement is held → keep the admitted weapon offers.
+  The weapon visit is absent or gives no sound → keep the independent actor
+  offers. A door marking a carried shot supplies no impact sound
+  [C-shot-without-actors, C-impact-last-place, C-carried-shot-silent,
+  C-quiet-weapon].
+- An offer takes the last waiting place → a later offer to that queue reads
+  the new count. Retain the results of refused admission due to a limit or
+  permission and continue the other work
+  [C-impact-last-place, C-weapon-limit, C-shot-muted].
+- Preparation or the weapon update refuses → give no weapon or actor offers.
+  An invalid weapon sound → report the first sound refusal before delivering
+  the population or movement. A later refusal, including service, publishes
+  none of the attempted work. Discard the working sender and all other local
+  candidates on every refusal. A retry from the unchanged entering state
+  gives the uninterrupted result once. The returned event sequence describes
+  work already offered. A continuation grants no repeat
+  [C-weapon-room-retry].
 - In ordinary play, give the offers from the room actors' turns before the
   player's stride, clip and touchdown sounds. Early actor offers include a
   Ceres door opening, Ridley's roar and tail swish, the escape warning's
@@ -129,7 +158,8 @@ selects a projectile receiver from the live room.
   published sound results at their starting values. A valid retry gives
   its offers once [C-room-service-refused, C-room-service-retried].
 - checked: oracle (R-door-then-land, R-actor-sound-moments,
-  R-warning-before-drawing, R-door-quieting, R-hall-silent, R-shaft-audible);
+  R-warning-before-drawing, R-door-quieting, R-hall-silent, R-shaft-audible,
+  R-release-before-door);
   constructed (the C cases above).
 
 Offer order is part of the Play schedule. Actors supply the occasion at
@@ -140,6 +170,63 @@ that candidate, including prior accepted offers, using the same admission
 that produces the ordered receipts. Camera and the early mini-map retain
 their samples. The existing selected producer and Sound refusal rules
 still apply.
+
+### Ordinary Power examples
+
+The `weapon_offer_order` cases exercise the prepared ordinary schedule. The
+weapon receiver supplies the listed events from one successful update.
+The recorded comparison covers the order and admission of the two offers,
+and each queue before service. Its test receiver and non-sound events are
+constructed. All other examples, including impact timing and malformed-input
+priority, are constructed.
+
+Use the [sender rows](../audio/audio-sender.md#the-senders-rows) for Beam,
+BeamImpact, Door, ShaftExplosion, Hurt and Land at their usual occasions.
+Start with
+the listed waiting cues in order, every omitted queue empty, all senders ready
+and request lines absent. There is no demo or explosion suppression. Use
+the stated sound permission. Withhold service unless a trial says otherwise.
+The actor turn supplies its listed offers. Movement and later work are quiet.
+
+`WithCannon` and `ShotsOnly` give one running weapon opportunity of the named
+mode. `Held` gives none. In the event lists, `Fire` gives
+`projectiles::Event::FireSound` with Beam, `Impact` gives
+`projectiles::Event::ImpactSound` with BeamImpact, both on shot zero.
+`OtherImpact` uses shot one. `Protect` gives ten frames of protection and
+`Aim` gives `PendingAimConsumed`. `SubstituteFire` changes only the offer of
+`Fire` to BeamImpact to check forwarding at the receiving boundary. No
+ordinary firing producer is claimed to make that substitution. Compare the
+whole returned event stream, including slots and supplied offers. Count owner
+visits independently. Compare all offer results in order, all waiting queues,
+unchanged service progress and the absence of writes when withheld.
+
+Start each trial with the invented `weapon_setup.before` from the
+[population examples](population-schedule.md#population-turn-exchange)
+and the pending direction UpFacingRight. The test weapon receiver changes
+the working cooldown from fifteen to fourteen and supplies the given events.
+Compare the full pool and direction. Only a successful weapon visit clears
+the direction. When `mark` requests it, the population consumes shot zero.
+Only its consumption changes. These receiver inputs exercise the handoff
+without requiring a particular terrain or firing decision.
+
+In the retry example use ordinary service with all replies absent. Compare
+the writes by group. Each written cue becomes that group's request and
+awaited reply. The old cues leave first. The new ones remain in order.
+At movement entry, including before a movement refusal, compare the working
+batch's complete offer results before service.
+
+For each refusal, use a fresh copy of the same entering state. The named
+owner refuses when visited. Make the update refusal after the local cooldown
+change. For `FireOccasion` and `ImpactOccasion`, substitute `Touchdown` on
+that event only. For `Service`, replace Action's absent reply with Door.
+Compare the first refusal and the attempted visits. Keep the entire entering
+sender, shot pool, pending aim, actor and movement state and previous
+published output. Return no candidate, new events, receipts or writes.
+Discard the local work. Remove only the injected fault and compare retry
+with uninterrupted success, including complete state and both event and
+offer order. Apply the specified continuation to each accepted result with
+no further work or service. Keep the sender and shot state unchanged.
+No sound is offered again.
 
 ## What the examples prove
 

@@ -726,3 +726,228 @@ offers = [
   ["RidleyGetaway", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
 ]
 after = { Ambient = ["RidleyGetaway"] }
+
+# Ordinary prepared Power work. The sender starts enabled unless specified.
+# Each event is receiver input. Every expected event is a separate observation.
+# Offer results follow the existing room order tuple layout.
+[[weapon_offer_order]]
+id = "R-release-before-door"
+entries = ["RoomSoundWork"]
+source = "recorded"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Enabled"
+before = {}
+events = ["Fire", "Protect"]
+actors = ["Door"]
+expected_events = ["Fire", "Protect"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [
+  ["Beam", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+]
+after = { Action = ["Beam"], Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-release-and-burst"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Enabled"
+before = {}
+events = ["Fire", "Protect", "Impact"]
+actors = ["Door"]
+expected_events = ["Fire", "Protect", "Impact"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [
+  ["Beam", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["BeamImpact", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+]
+after = { Action = ["Beam"], Ambient = ["BeamImpact"], Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-impact-last-place"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "ShotsOnly"
+population = "Admitted"
+movement = "Held"
+permission = "Enabled"
+before = { Ambient = ["ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion"] }
+events = ["Impact"]
+actors = ["ShaftExplosion"]
+expected_events = ["Impact"]
+expected_visits = ["Prepare", "Weapons", "Population"]
+offers = [
+  ["BeamImpact", "Usual", "Ambient", "Six", 5, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", "Six", 6, "Enabled", "AtLimit"],
+]
+after = { Ambient = ["ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "BeamImpact"] }
+
+[[weapon_offer_order]]
+id = "C-shot-without-actors"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Held"
+movement = "Admitted"
+permission = "Enabled"
+before = {}
+events = ["Fire", "Protect", "Impact"]
+actors = []
+expected_events = ["Fire", "Protect", "Impact"]
+expected_visits = ["Weapons", "Movement"]
+offers = [
+  ["Beam", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["BeamImpact", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
+]
+after = { Action = ["Beam"], Ambient = ["BeamImpact"] }
+
+[[weapon_offer_order]]
+id = "C-carried-shot-silent"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "Held"
+population = "Admitted"
+movement = "Held"
+permission = "Enabled"
+before = { Action = ["Beam"] }
+events = []
+actors = ["Door"]
+mark = "First"
+expected_mark = "Consumed"
+expected_events = []
+expected_visits = ["Prepare", "Population"]
+offers = [["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"]]
+after = { Action = ["Beam"], Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-two-impacts"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "ShotsOnly"
+population = "Admitted"
+movement = "Held"
+permission = "Enabled"
+before = {}
+events = ["OtherImpact", "Impact"]
+actors = ["Door"]
+expected_events = ["OtherImpact", "Impact"]
+expected_visits = ["Prepare", "Weapons", "Population"]
+offers = [
+  ["BeamImpact", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
+  ["BeamImpact", "Usual", "Ambient", "Six", 1, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+]
+after = { Ambient = ["BeamImpact", "BeamImpact"], Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-shot-muted"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Disabled"
+before = { Contact = ["Door"] }
+events = ["Fire", "Protect", "Impact"]
+actors = ["Door"]
+expected_events = ["Fire", "Protect", "Impact"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [
+  ["Beam", "Usual", "Action", "Fifteen", 0, "Disabled", "Disabled"],
+  ["BeamImpact", "Usual", "Ambient", "Six", 0, "Disabled", "Disabled"],
+  ["Door", "Usual", "Contact", "Six", 1, "Disabled", "Disabled"],
+]
+after = { Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-weapon-limit"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "ShotsOnly"
+population = "Admitted"
+movement = "Held"
+permission = "Enabled"
+before = { Ambient = ["ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion"] }
+events = ["Impact"]
+actors = ["Door"]
+expected_events = ["Impact"]
+expected_visits = ["Prepare", "Weapons", "Population"]
+offers = [
+  ["BeamImpact", "Usual", "Ambient", "Six", 6, "Enabled", "AtLimit"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+]
+after = { Ambient = ["ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion", "ShaftExplosion"], Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-quiet-weapon"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Enabled"
+before = {}
+events = ["Aim"]
+actors = ["Door"]
+expected_events = ["Aim"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"]]
+after = { Contact = ["Door"] }
+
+[[weapon_offer_order]]
+id = "C-weapon-room-retry"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Enabled"
+before = { Action = ["Hurt"], Ambient = ["ShaftExplosion"], Contact = ["Land"] }
+events = ["Fire", "Protect", "Impact"]
+actors = ["Door"]
+expected_events = ["Fire", "Protect", "Impact"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [
+  ["Beam", "Usual", "Action", "Fifteen", 1, "Enabled", "Joined"],
+  ["BeamImpact", "Usual", "Ambient", "Six", 1, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
+]
+after = { Action = ["Beam"], Ambient = ["BeamImpact"], Contact = ["Door"] }
+service = "Ordinary"
+writes = { Action = "Hurt", Ambient = "ShaftExplosion", Contact = "Land" }
+refusals = [
+  { inject = "Preparation", reason = "Preparation", visits = ["Prepare"] },
+  { inject = "Update", reason = "Update", visits = ["Prepare", "Weapons"] },
+  { inject = "FireOccasion", reason = "UnknownOccasion", visits = ["Prepare", "Weapons"] },
+  { inject = "ImpactOccasion", reason = "UnknownOccasion", visits = ["Prepare", "Weapons"] },
+  { inject = "Population", reason = "Population", visits = ["Prepare", "Weapons", "Population"] },
+  { inject = "Movement", reason = "Movement", visits = ["Prepare", "Weapons", "Population", "Movement"] },
+  { inject = "Service", reason = "WrongQueue", visits = ["Prepare", "Weapons", "Population", "Movement"] },
+]
+continuation = { weapon = "Held", population = "Held", movement = "Held", expected_visits = [], expected_events = [], offers = [], writes = {}, after = { Action = ["Beam"], Ambient = ["BeamImpact"], Contact = ["Door"] } }
+
+# A deliberately substituted producer offer tests the receiving boundary.
+[[weapon_offer_order]]
+id = "C-supplied-shot-cue"
+entries = ["RoomSoundWork"]
+source = "constructed"
+weapon = "WithCannon"
+population = "Admitted"
+movement = "Admitted"
+permission = "Enabled"
+before = {}
+events = ["SubstituteFire"]
+actors = ["Door"]
+expected_events = ["SubstituteFire"]
+expected_visits = ["Prepare", "Weapons", "Population", "Movement"]
+offers = [
+  ["BeamImpact", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+]
+after = { Ambient = ["BeamImpact"], Contact = ["Door"] }
