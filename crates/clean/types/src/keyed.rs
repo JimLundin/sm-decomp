@@ -7,8 +7,10 @@ pub struct Row<K, V> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("duplicate key")]
-pub struct DuplicateKey;
+pub enum TableError {
+    #[error("duplicate key")]
+    DuplicateKey,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
@@ -17,13 +19,13 @@ pub struct Table<K, V> {
 }
 
 impl<K: Ord + Copy, V> Table<K, V> {
-    pub fn new(mut rows: Vec<Row<K, V>>) -> Result<Self, DuplicateKey> {
+    pub fn new(mut rows: Vec<Row<K, V>>) -> Result<Self, TableError> {
         rows.sort_unstable_by_key(|row| row.key);
         if rows
             .chunk_by(|a, b| a.key == b.key)
             .any(|group| group.len() > 1)
         {
-            return Err(DuplicateKey);
+            return Err(TableError::DuplicateKey);
         }
         Ok(Self { rows })
     }

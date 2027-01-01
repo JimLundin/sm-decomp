@@ -1,27 +1,29 @@
-use super::{DuplicateKey, Row, Table};
+use super::{Row, Table, TableError};
 use serde::Deserialize;
 use serde::de::value::{Error, MapDeserializer, SeqDeserializer};
 
 struct Value(u8);
 
 #[test]
-fn empty_without_defaults() -> Result<(), DuplicateKey> {
+fn empty_without_defaults() -> Result<(), TableError> {
     type Empty = Table<crate::DoorwayId, Value>;
-    for table in [Empty::default(), Empty::new(Vec::new())?] {
-        assert!(table.is_empty());
+    let input = Vec::new();
+    let expected_empty = input.is_empty();
+    for table in [Empty::default(), Empty::new(input)?] {
+        assert_eq!(table.is_empty(), expected_empty);
         assert_eq!(table.len(), 0);
-        assert!(table.iter().next().is_none());
-        assert!(table.get(crate::DoorwayId(4)).is_none());
+        assert_eq!(table.iter().next().map(|row| row.value.0), None);
+        assert_eq!(table.get(crate::DoorwayId(4)).map(|value| value.0), None);
     }
     Ok(())
 }
 
 #[test]
-fn single_unconstrained_value() -> Result<(), DuplicateKey> {
-    let table = Table::new(vec![Row {
+fn single_unconstrained_value() -> Result<(), TableError> {
+    let table = Table::new(Vec::from([Row {
         key: 7,
         value: Value(3),
-    }])?;
+    }]))?;
     assert_eq!(table.len(), 1);
     assert_eq!(table.get(7).map(|value| value.0), Some(3));
     Ok(())
@@ -39,15 +41,18 @@ fn load(rows: &[Row<u8, u8>]) -> Result<Table<u8, u8>, Error> {
 }
 
 #[test]
-fn sparse_rows_have_one_canonical_order() -> Result<(), Box<dyn std::error::Error>> {
-    let input = vec![row(90, 3), row(2, 7), row(40, 1)];
-    let sorted = vec![row(2, 7), row(40, 1), row(90, 3)];
-    let loaded = load(&input)?;
+fn sparse_rows_have_one_canonical_order() -> Result<(), TableError> {
+    let input = Vec::from([row(90, 3), row(2, 7), row(40, 1)]);
+    let sorted = Vec::from([row(2, 7), row(40, 1), row(90, 3)]);
+    let loaded = load(&input).unwrap();
     let table = Table::new(input)?;
     assert_eq!(loaded, table);
-    assert!(table.iter().eq(&sorted));
+    assert_eq!(
+        table.iter().collect::<Vec<_>>(),
+        sorted.iter().collect::<Vec<_>>()
+    );
+    assert_eq!(table.is_empty(), sorted.is_empty());
     assert_eq!(table, Table::new(sorted)?);
-    assert!(!table.is_empty());
     assert_eq!(table.len(), 3);
     assert_eq!(table.get(2), Some(&7));
     assert_eq!(table.get(40), Some(&1));
@@ -60,12 +65,12 @@ fn sparse_rows_have_one_canonical_order() -> Result<(), Box<dyn std::error::Erro
 fn repeats_fail_on_construction_and_load() {
     for value in [1, 2] {
         for rows in [
-            vec![row(5, 1), row(5, value)],
-            vec![row(5, 1), row(3, 9), row(5, value)],
-            vec![row(5, 1), row(5, value), row(5, 1)],
+            Vec::from([row(5, 1), row(5, value)]),
+            Vec::from([row(5, 1), row(3, 9), row(5, value)]),
+            Vec::from([row(5, 1), row(5, value), row(5, 1)]),
         ] {
-            assert!(load(&rows).is_err());
-            assert_eq!(Table::new(rows), Err(DuplicateKey));
+            assert_eq!(load(&rows).ok(), None);
+            assert_eq!(Table::new(rows), Err(TableError::DuplicateKey));
         }
     }
 }
