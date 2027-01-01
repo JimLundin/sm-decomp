@@ -44,10 +44,7 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     .unwrap();
     assert_eq!(restored.world(), production.world());
     assert_eq!(restored.advance(reports.as_slice().into()), Ok(expected));
-    assert_eq!(
-        restored.world().progress.as_ref().unwrap().zebetites.get(),
-        2
-    );
+    assert_eq!(restored.progress().unwrap().zebetites.get(), 2);
 }
 
 #[test]
@@ -103,4 +100,29 @@ fn missing_audio_after_progress_rolls_back_the_whole_turn() {
         ))
     );
     assert_eq!(run.save().unwrap(), before);
+}
+
+#[test]
+fn progress_view_reflects_stored_state_even_when_audio_alone_runs() {
+    use super::fixtures;
+    for progress in [None, Some(session::progress::Progress::default())] {
+        let content = fixtures::audio_system_content(fixtures::audio_content());
+        let run = Production::admit_world(
+            State {
+                audio: Some(Box::new(fixtures::transport())),
+                progress: progress.clone(),
+                ..State::default()
+            },
+            types::set_of([System::Audio]),
+            content.clone(),
+            Rules::default(),
+        )
+        .unwrap();
+        let saved = run.save().unwrap();
+        let fresh = Production::restore(&saved, content, Rules::default()).unwrap();
+        let local = run.restore_from(&saved).unwrap();
+        for receiver in [&run, &fresh, &local] {
+            assert_eq!(receiver.progress(), progress.as_ref());
+        }
+    }
 }

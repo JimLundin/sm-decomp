@@ -1491,6 +1491,11 @@ impl super::Production {
     }
 
     #[must_use]
+    pub const fn progress(&self) -> Option<&Progress> {
+        self.state.progress.as_ref()
+    }
+
+    #[must_use]
     pub const fn world(&self) -> &State<OpeningMusicState> {
         &self.state
     }

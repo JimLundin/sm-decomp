@@ -517,7 +517,7 @@ fn check_item_percentage(population: &Population) {
         })
         .collect();
     let _ = production.advance(reports.as_slice().into()).unwrap();
-    let progress = production.world().progress.as_ref().unwrap();
+    let progress = production.progress().unwrap();
     assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
     assert_ne!(progress, &Progress::default());
 }
