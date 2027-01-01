@@ -140,8 +140,8 @@ fn tilesets_sort_source_rows_but_refuse_unordered_encoded_rows() {
     let wire = canonical::try_to_bytes(&supplied).unwrap();
     assert_eq!(Table::new(supplied).unwrap(), sets);
     assert_eq!(
-        canonical::from_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&wire).ok(),
-        None
+        canonical::from_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&wire),
+        Err(canonical::DecodeError::Refused)
     );
     let ordered = canonical::try_to_bytes(&sets).unwrap();
     assert_eq!(canonical::from_bytes(&ordered), Ok(sets));
