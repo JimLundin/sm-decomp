@@ -709,66 +709,73 @@ pub(in crate::replay::played) fn check_escape_receivers(
     let sender = first.restored;
     let before = sender.save().unwrap();
     drop(sender);
-    let restored = resume(receiver, different_rules, &before);
-    assert!(restored.blackout().is_some());
+    let receivers = Receivers {
+        receiver,
+        different_rules,
+    };
+    let restored = receivers.resume(&before);
+    assert_ne!(restored.blackout(), None);
     check_replayed(restored, &direct, &first.input, &first.output);
 
-    check_station_receiver((receiver, different_rules), direct, &mut rows, first.cut)
+    receivers.check_station(direct, &mut rows, first.cut)
 }
 
-fn check_station_receiver(
-    (receiver, different_rules): (&game::production::Production, &game::production::Production),
-    mut direct: game::production::Production,
-    rows: &mut super::Rows<'_>,
-    entry: u64,
-) -> Result<(), super::Outcome> {
-    use game::production::SceneFrame;
-    let saved = direct.save().unwrap();
-    let current = rows.record(entry)?;
-    let cut = entry.saturating_add(1);
-    let next = rows.successor(cut, &current)?;
-    let observed = crate::replay::departure::ReceivingCut {
-        previous: &current,
-        current: &next,
-        cut,
-    };
-    let input = super::departure_input(&direct, observed, &rows.extra_finished()?)?;
-    let output = direct
-        .advance(SceneFrame::Departure(&input).into())
-        .unwrap();
-    let expected = direct.save().unwrap();
-    drop(direct);
-    let mut restored = resume(receiver, different_rules, &saved);
-    assert!(restored.departure().is_some());
-    let replayed = restored
-        .advance(SceneFrame::Departure(&input).into())
-        .unwrap();
-    assert!(replayed == output, "post-blackout output at {cut}");
-    assert!(
-        restored.save().unwrap() == expected,
-        "post-blackout state at {cut}"
-    );
-    Ok(())
+struct Receivers<'a> {
+    receiver: &'a game::production::Production,
+    different_rules: &'a game::production::Production,
 }
 
-fn resume(
-    receiver: &game::production::Production,
-    different_rules: &game::production::Production,
-    saved: &game::production::SavedProduction,
-) -> game::production::Production {
-    let before = different_rules.save().unwrap();
-    assert_eq!(
-        different_rules.restore_from(saved).err(),
-        Some(game::production::AdmissionFault::RulesChanged)
-    );
-    assert!(
-        different_rules.save().unwrap() == before,
-        "refusal preserves the receiver"
-    );
-    let restored = receiver.restore_from(saved).unwrap();
-    assert!(
-        &restored.save().unwrap() == saved,
-        "fresh receiver preserves the checkpoint"
-    );
-    restored
+impl Receivers<'_> {
+    fn check_station(
+        &self,
+        mut direct: game::production::Production,
+        rows: &mut super::Rows<'_>,
+        entry: u64,
+    ) -> Result<(), super::Outcome> {
+        use game::production::SceneFrame;
+        let saved = direct.save().unwrap();
+        let current = rows.record(entry)?;
+        let cut = entry.saturating_add(1);
+        let next = rows.successor(cut, &current)?;
+        let observed = crate::replay::departure::ReceivingCut {
+            previous: &current,
+            current: &next,
+            cut,
+        };
+        let input = super::departure_input(&direct, observed, &rows.extra_finished()?)?;
+        let output = direct
+            .advance(SceneFrame::Departure(&input).into())
+            .unwrap();
+        let expected = direct.save().unwrap();
+        drop(direct);
+        let mut restored = self.resume(&saved);
+        assert_ne!(restored.departure(), None);
+        let replayed = restored
+            .advance(SceneFrame::Departure(&input).into())
+            .unwrap();
+        assert!(replayed == output, "post-blackout output at {cut}");
+        assert!(
+            restored.save().unwrap() == expected,
+            "post-blackout state at {cut}"
+        );
+        Ok(())
+    }
+
+    fn resume(&self, saved: &game::production::SavedProduction) -> game::production::Production {
+        let before = self.different_rules.save().unwrap();
+        assert_eq!(
+            self.different_rules.restore_from(saved).err(),
+            Some(game::production::AdmissionFault::RulesChanged)
+        );
+        assert!(
+            self.different_rules.save().unwrap() == before,
+            "refusal preserves the receiver"
+        );
+        let restored = self.receiver.restore_from(saved).unwrap();
+        assert!(
+            &restored.save().unwrap() == saved,
+            "fresh receiver preserves the checkpoint"
+        );
+        restored
+    }
 }
