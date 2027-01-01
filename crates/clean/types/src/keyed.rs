@@ -28,12 +28,13 @@ impl<K: Ord + Copy, V> Table<K, V> {
     }
 
     fn from_sorted(rows: Vec<Row<K, V>>) -> Result<Self, TableError> {
-        rows.array_windows::<2>()
-            .try_for_each(|[left, right]| match left.key.cmp(&right.key) {
+        for [left, right] in rows.array_windows() {
+            match left.key.cmp(&right.key) {
                 Ordering::Less => Ok(()),
                 Ordering::Equal => Err(TableError::DuplicateKey),
                 Ordering::Greater => Err(TableError::UnorderedKeys),
-            })?;
+            }?;
+        }
         Ok(Self { rows })
     }
 
