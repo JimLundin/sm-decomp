@@ -6461,9 +6461,9 @@ trials = [
   { centre = [265, 0], policy = "ProcessOffScreen", participation = "Selected" },
   { centre = [265, 0], bypass = "Room", participation = "Selected" },
   { centre = [265, 0], bypass = "Frozen", participation = "Selected" },
-  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "Vacant", participation = "Excluded" },
-  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "Removed", participation = "Excluded" },
-  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "RoomAndFrozen", occupant = "RespawnReserved", participation = "Excluded" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "Both", occupant = "Vacant", participation = "Excluded" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "Both", occupant = "Removed", participation = "Excluded" },
+  { centre = [0, 0], policy = "ProcessOffScreen", bypass = "Both", occupant = "RespawnReserved", participation = "Excluded" },
 ]
 
 [[vector]]
@@ -6498,7 +6498,7 @@ receipt_conditions = ["Enabled", "Enabled", "Running", "Running", "Present"]
 trials = [
   { centres = [[300, 100], [200, 100]], half_sizes = [[8, 32], [8, 32]], policy = "ProcessOffScreen", visits = [[0, 0, 0, "Box", "Miss"], [1, 1, 0, "Box", 0]], expected_boxes = [{ slot = 0, centre = [300, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }] },
   { centres = [[300, 100], [200, 100]], half_sizes = [[8, 32], [7, 29]], policy = "ViewportOnly", visits = [[1, 0, 0, "Box", 0]], expected_boxes = [{ slot = 1, centre = [200, 100], half_sizes = [7, 29] }] },
-  { centres = [[205, 100], [200, 100]], half_sizes = [[8, 32], [8, 32]], policy = "ProcessOffScreen", visits = [[0, 0, 0, "Box", 0], [1, 1, 0, "Box", 0]], shot_at_second_visit = "Consumed", expected_boxes = [{ slot = 0, centre = [205, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }] },
+  { centres = [[205, 100], [200, 100]], half_sizes = [[8, 32], [8, 32]], policy = "ProcessOffScreen", visits = [[0, 0, 0, "Box", 0], [1, 1, 0, "Box", 0]], second_visit_shot = "Consumed", expected_boxes = [{ slot = 0, centre = [205, 100], half_sizes = [8, 32] }, { slot = 1, centre = [200, 100], half_sizes = [8, 32] }] },
 ]
 # Each case uses the existing station seed by its ID above or below in this file.
 # Check selected and visited slot-to-occupant pairs rather than slot numbers alone.
