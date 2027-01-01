@@ -88,6 +88,43 @@ fn progress_checkpoint_contains_only_the_selected_payload() {
 }
 
 #[test]
+fn a_repeated_location_refuses_restore_without_changing_live_progress() {
+    use session::progress::{LocationId, Progress, Report};
+
+    let mut run = progress_production();
+    let reports = [Report::ZebetiteDestroyed];
+    let _ = run.advance(reports.as_slice().into()).unwrap();
+    let before = run.save().unwrap();
+    let progress = run.progress().unwrap();
+    // A sequence with two equal entries occupies the wire position of the emptied set.
+    let repeated = Vec::from([LocationId(7), LocationId(7)]);
+    let mut candidate = before.clone();
+    candidate.state = canonical::try_to_bytes(&(
+        &progress.inventory,
+        &progress.events,
+        progress.zebetites,
+        &progress.defeated,
+        repeated,
+        &progress.opened,
+        &progress.maps,
+        &progress.stations,
+        progress.items_placed,
+    ))
+    .unwrap();
+    assert_eq!(
+        run.restore_from(&candidate),
+        Err(super::AdmissionFault::Checkpoint(
+            canonical::DecodeError::NonCanonical {
+                type_name: std::any::type_name::<Box<Progress>>(),
+            }
+        ))
+    );
+    assert_eq!(run.save().unwrap(), before);
+    let _ = run.advance(reports.as_slice().into()).unwrap();
+    assert_eq!(run.progress().unwrap().zebetites.get(), 2);
+}
+
+#[test]
 fn missing_audio_after_progress_rolls_back_the_whole_turn() {
     use super::fixtures;
     let mut run = Production::admit_world(

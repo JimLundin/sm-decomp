@@ -26,6 +26,13 @@ fn a_map_refuses_a_repeated_key_with_a_new_value() {
 }
 
 #[test]
+fn a_set_refuses_unordered_elements() {
+    type Set = BTreeSet<u8>;
+    let wire = try_to_bytes(&Vec::from([2_u8, 1])).unwrap();
+    assert_eq!(from_bytes::<Set>(&wire), Err(noncanonical::<Set>()));
+}
+
+#[test]
 fn a_set_refuses_three_identical_elements() {
     type Set = BTreeSet<u8>;
     let wire = try_to_bytes(&Vec::from([4_u8, 4, 4])).unwrap();
