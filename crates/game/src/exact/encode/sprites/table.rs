@@ -226,7 +226,11 @@ impl Tables {
         if let Some(history) = previous {
             let mut entries = tables.prepared.entries().to_vec();
             let count = history.entries().len().min(entries.len());
-            let (prefix, _) = entries.split_at_mut_checked(count).ok_or(Refusal::Pieces)?;
+            let (prefix, tail) = entries.split_at_mut_checked(count).ok_or(Refusal::Pieces)?;
+            tail.fill(admitted(
+                encoded_entry(OamEntry::default(), None),
+                setting(1),
+            )?);
             let (carried, _) = history
                 .entries()
                 .split_at_checked(count)

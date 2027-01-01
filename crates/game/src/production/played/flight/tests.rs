@@ -710,6 +710,11 @@ fn replace_flight_output(run: &mut crate::production::Production) {
     video.upload_cgram();
     let mut image = crate::state::video::Oam::default();
     image.high.fill(u8::MAX);
+    image.low.fill(crate::state::video::OamEntry {
+        tile: 127,
+        attributes: 73,
+        ..Default::default()
+    });
     video.batch.stage_oam(&image);
     video.upload_oam();
 }
@@ -724,4 +729,82 @@ fn published_bytes_cannot_supply_a_restored_flight_picture() {
     assert_eq!(altered.advance_flight(finished()).unwrap(), report);
     assert_eq!(altered.flight(), live.flight());
     assert_eq!(altered.video(), live.video());
+}
+
+fn arriving_from_short_flight() -> crate::production::Production {
+    use crate::production::flight_admission::Rules;
+    let mut live = admit(
+        scene(),
+        Rules {
+            sprites: budget::Rules {
+                slots: budget::TableSize::new(16).unwrap(),
+            },
+            ..Rules::REFERENCE
+        },
+    );
+    let _ = (0..1000)
+        .map(|_| live.advance_flight(finished()).unwrap().scene.unwrap())
+        .find(scenes::flight::FlightReport::has_arrived)
+        .unwrap();
+    let _ = live.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    live
+}
+
+#[test]
+fn a_wider_room_keeps_the_flight_tail_hidden_across_restore() {
+    use crate::production::{RoomAdmission, played};
+    let rooms = RoomAdmission::new(
+        played::tests::sprite_budget::with_station_start(),
+        played::tests::rules(),
+    )
+    .unwrap();
+    let mut flight = arriving_from_short_flight();
+    let expected = flight.video().unwrap().memory.oam;
+    let mut altered = flight.restore_from(&flight.save().unwrap()).unwrap();
+    replace_flight_output(&mut altered);
+    rooms.after_flight(&mut flight).unwrap();
+    rooms.after_flight(&mut altered).unwrap();
+    assert_eq!(flight.mode(), altered.mode());
+    let restored = altered.restore_from(&altered.save().unwrap()).unwrap();
+    for run in [&flight, &altered, &restored] {
+        let shown = run
+            .video_state()
+            .unwrap()
+            .room()
+            .unwrap()
+            .sprite_tables
+            .as_ref()
+            .unwrap();
+        assert_eq!(shown.prepared, shown.published);
+        assert_eq!(shown.published.rules(), budget::Rules::REFERENCE);
+        assert_eq!(
+            crate::exact::sprites::table::encode(&shown.published, &Default::default()),
+            expected
+        );
+    }
+}
+
+#[test]
+fn an_unencodable_room_leaves_the_outgoing_flight_intact() {
+    use crate::production::{RoomAdmission, played};
+    let rules = played::Rules {
+        sprites: budget::Rules {
+            slots: budget::TableSize::new(256).unwrap(),
+        },
+        ..played::tests::rules()
+    };
+    let rooms =
+        RoomAdmission::new(played::tests::sprite_budget::with_station_start(), rules).unwrap();
+    let mut flight = arriving_from_short_flight();
+    let before = flight.save().unwrap();
+    let error = rooms.after_flight(&mut flight).unwrap_err();
+    assert_eq!(
+        error,
+        crate::production::AdmissionFault::Played(played::Fault::Sprites(
+            crate::production::sprite_budget::Refusal::Unencodable(
+                crate::exact::sprites::Unencodable::OutsideTheTable
+            )
+        ))
+    );
+    assert_eq!(flight.save().unwrap(), before);
 }
