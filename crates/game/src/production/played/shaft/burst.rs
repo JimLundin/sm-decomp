@@ -92,7 +92,9 @@ impl BurstArt {
         batch
             .append_sprite_request(
                 &data::assets::actors::BASE_COLOURS,
-                &burst_picture(&picture.sprites, origin).ok_or(Fault::Escape)?,
+                &burst_picture(&picture.sprites, origin).ok_or(Fault::Sprites(
+                    crate::production::sprite_budget::Refusal::Pieces,
+                ))?,
             )
             .map_err(Fault::Sprites)
     }
