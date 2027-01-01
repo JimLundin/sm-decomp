@@ -624,6 +624,20 @@ fn shown_picture() -> CountdownPicture {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct MissingArt;
+
+struct ArtCounter {
+    reads: u8,
+}
+
+impl ArtCounter {
+    fn lookup(&mut self) -> Result<CountdownArt, MissingArt> {
+        self.reads = self.reads.strict_add(1);
+        Err(MissingArt)
+    }
+}
+
 #[test]
 fn requests_read_art_once_unless_kept() {
     for (picture, expected_reads) in [
@@ -631,16 +645,13 @@ fn requests_read_art_once_unless_kept() {
         (CountdownPicture::Absent, 1),
         (shown_picture(), 1),
     ] {
-        let mut reads = 0_u8;
-        let result = picture.sprite_requests(|| {
-            reads = reads.strict_add(1);
-            Err::<CountdownArt, _>("missing")
-        });
-        assert_eq!(reads, expected_reads);
+        let mut counter = ArtCounter { reads: 0 };
+        let result = picture.sprite_requests(|| counter.lookup());
+        assert_eq!(counter.reads, expected_reads);
         let expected = match picture {
             CountdownPicture::Kept => Ok(None),
             CountdownPicture::Absent | CountdownPicture::Shown { .. } => {
-                Err(CountdownRefusal::Art("missing"))
+                Err(CountdownRefusal::Art(MissingArt))
             }
         };
         assert_eq!(result, expected);
@@ -657,7 +668,7 @@ fn requests_refuse_excess_total_before_placement() {
     }
     .resolve()
     .unwrap();
-    let result = shown_picture().sprite_requests(|| Ok::<_, ()>(&art));
+    let result = shown_picture().sprite_requests(|| Ok::<_, MissingArt>(&art));
     assert_eq!(result, Err(CountdownRefusal::TooManyPieces));
 }
 
@@ -673,32 +684,36 @@ fn expected_request(x: i16, figure: SpriteFigure) -> SpriteDrawRequest {
     }
 }
 
+struct ExpectedRow {
+    x: i16,
+    number: u16,
+}
+
+impl ExpectedRow {
+    fn request(self) -> SpriteDrawRequest {
+        let piece = plain_piece(SpritePicture::new(self.number).unwrap());
+        let figure = SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap();
+        expected_request(self.x, figure)
+    }
+}
+
 #[test]
 fn requests_keep_the_word_and_each_digit_in_layout_order() {
     let art = Content::OnePieceEach.resolve().unwrap();
     let requests = shown_picture()
-        .sprite_requests(|| Ok::<_, ()>(&art))
+        .sprite_requests(|| Ok::<_, MissingArt>(&art))
         .unwrap()
         .unwrap();
     let expected = [
-        (128, 10),
-        (100, 1),
-        (108, 2),
-        (124, 3),
-        (132, 4),
-        (148, 5),
-        (156, 6),
+        ExpectedRow { x: 128, number: 10 },
+        ExpectedRow { x: 100, number: 1 },
+        ExpectedRow { x: 108, number: 2 },
+        ExpectedRow { x: 124, number: 3 },
+        ExpectedRow { x: 132, number: 4 },
+        ExpectedRow { x: 148, number: 5 },
+        ExpectedRow { x: 156, number: 6 },
     ];
-    assert_eq!(
-        requests,
-        Vec::from(expected.map(|(x, number)| {
-            let piece = plain_piece(SpritePicture::new(number).unwrap());
-            expected_request(
-                x,
-                SpriteFigure::new(Vec::from([piece]), Vec::new()).unwrap(),
-            )
-        }))
-    );
+    assert_eq!(requests, Vec::from(expected.map(ExpectedRow::request)));
     compare_placement(&art, &requests);
 }
 
@@ -714,7 +729,7 @@ fn compare_placement(art: &CountdownArt, requests: &[SpriteDrawRequest]) {
     let order = SpriteFrameOrder::only(SpriteLayer::Countdown);
     for from in [SlotsUsed(3), SlotsUsed(RULES.slots.slots().strict_sub(2))] {
         let expected = contribution(inputs, &order, from, requests).unwrap();
-        let actual = shown_picture().sprite_contribution(|| Ok::<_, ()>(art), inputs, from);
+        let actual = shown_picture().sprite_contribution(|| Ok::<_, MissingArt>(art), inputs, from);
         assert_eq!(actual, Ok(CountdownContribution::Placed(expected)));
     }
 }
@@ -726,7 +741,7 @@ fn empty_figures_still_make_seven_requests_and_a_placed_contribution() {
         digits: EnumMap::from_fn(no_digit_art),
     };
     let requests = shown_picture()
-        .sprite_requests(|| Ok::<_, ()>(&art))
+        .sprite_requests(|| Ok::<_, MissingArt>(&art))
         .unwrap()
         .unwrap();
     assert_eq!(
