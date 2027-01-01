@@ -126,10 +126,7 @@ impl Content {
             beacon: actors.beacon.effect().map_err(|_| ImportFault::Beacon)?,
             rooms: assets.rooms.clone(),
             hud: hud_pictures(assets.screens.hud),
-            opening_hud: match intake.opening_hud {
-                OpeningHud::Load => Some(opening(&assets.screens.opening)?),
-                OpeningHud::Omit => None,
-            },
+            opening_hud: intake.opening_hud.load(&assets.screens.opening)?,
             map: area_map(&assets.screens.maps, intake.area),
             start: station_start(assets)?,
             ridley,
@@ -249,6 +246,15 @@ const fn preview_cell(glyph: Option<types::Look>) -> hud::PreviewCell {
     match glyph {
         Some(look) => hud::PreviewCell::Shows(look),
         None => hud::PreviewCell::Empty,
+    }
+}
+
+impl OpeningHud {
+    fn load(self, asset: &data::assets::start::Hud) -> Result<Option<OpeningHudArt>, ImportFault> {
+        match self {
+            Self::Load => opening(asset).map(Some),
+            Self::Omit => Ok(None),
+        }
     }
 }
 

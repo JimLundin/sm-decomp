@@ -27,7 +27,13 @@ pub struct Binding {
     room: RoomId,
     version: Version,
     successor: String,
-    definition: Option<(String, Content)>,
+    definition: Option<NamedWarning>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct NamedWarning {
+    name: String,
+    art: Content,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,6 +44,15 @@ pub struct Settings {
     key: Option<AreaBoss>,
 }
 
+#[derive(Serialize)]
+struct RuleIdentity<'a> {
+    delay: u8,
+    track: &'a sound::MusicTrack,
+    minutes: u8,
+    seconds: u8,
+    defeat: actors::bosses::ridley::outcome::CeresDefeat,
+}
+
 impl Serialize for Settings {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let rules = self
@@ -45,14 +60,14 @@ impl Serialize for Settings {
             .warning_rules()
             .map_err(|_| serde::ser::Error::custom("unadmitted warning"))?;
         let start = rules.activation();
-        (
-            u8::from(self.timing == Some(WarningTimingChoice::NextEligibleTurn)),
-            rules.track(),
-            start.countdown.minutes,
-            start.countdown.seconds,
-            start.defeat,
-        )
-            .serialize(serializer)
+        RuleIdentity {
+            delay: u8::from(self.timing == Some(WarningTimingChoice::NextEligibleTurn)),
+            track: rules.track(),
+            minutes: start.countdown.minutes,
+            seconds: start.countdown.seconds,
+            defeat: start.defeat,
+        }
+        .serialize(serializer)
     }
 }
 
@@ -95,36 +110,44 @@ pub(crate) struct Sources<'a> {
     pub rules: &'a played::Rules,
 }
 
+struct WarningModels<'a> {
+    reference: &'a Content,
+    base: &'a actors::warning::picture::WarningContent<'a, Tile>,
+    definitions: &'a [WarningDefinition<'a, Tile>],
+}
+
 fn with_admitted<R>(
     reference: &Content,
-    Encounter {
-        candidate,
-        definition,
-    }: Encounter<'_>,
+    request: Encounter<'_>,
     available: impl Fn(WarningResource<'_>) -> bool,
     run: impl FnOnce(&WarningEncounter<'_, Tile>, &Content) -> Result<R, played::Fault>,
 ) -> Result<R, played::Fault> {
-    reference.with_model(|base| {
-        let admit = |definitions: &[WarningDefinition<'_, Tile>]| {
-            let selected = WarningEncounter::admit(candidate, base, definitions, available)
-                .map_err(played::Fault::Encounter)?;
-            let source = definition
-                .filter(|entry| entry.name == selected.successor())
-                .map(|entry| entry.art)
-                .unwrap_or(reference);
-            run(&selected, source)
-        };
-        match definition {
-            None => admit(&[]),
-            Some(entry) => entry.art.with_model(|model| {
-                admit(&[WarningDefinition {
-                    name: entry.name,
-                    family: entry.family,
-                    immediate_successor: entry.immediate_successor,
-                    content: model,
-                }])
-            }),
-        }
+    reference.with_model(|base| match request.definition {
+        None => request.admit(
+            WarningModels {
+                reference,
+                base,
+                definitions: &[],
+            },
+            available,
+            run,
+        ),
+        Some(entry) => entry.art.with_model(|model| {
+            request.admit(
+                WarningModels {
+                    reference,
+                    base,
+                    definitions: &[WarningDefinition {
+                        name: entry.name,
+                        family: entry.family,
+                        immediate_successor: entry.immediate_successor,
+                        content: model,
+                    }],
+                },
+                available,
+                run,
+            )
+        }),
     })
 }
 
@@ -135,47 +158,92 @@ impl RoomAdmission {
         encounter: Encounter<'_>,
         music: &sound::MusicBank,
     ) -> Result<Self, AdmissionFault> {
-        let Encounter {
-            candidate,
-            definition,
-        } = encounter;
-        let mut content = self.content().clone();
-        let mut rules = self.rules().clone();
+        let content = self.content();
         let reference = content
             .warning
             .as_ref()
             .ok_or_else(|| refused(WarningRefusal::MissingDefinition))?;
-        let head = available(&content, destination)?;
-        let check = |resource: WarningResource<'_>| match resource {
-            WarningResource::HeadSlot => head.as_ref().and_then(StationActors::ridley).is_some(),
-            WarningResource::Track(track) => music.resolve_track(track).is_some(),
-        };
-        let successor = with_admitted(reference, encounter, check, |selected, _| {
-            Ok(selected.successor().to_owned())
-        })
+        let head = available(content, destination)?;
+        let successor = with_admitted(
+            reference,
+            encounter,
+            |resource| match resource {
+                WarningResource::HeadSlot => {
+                    head.as_ref().and_then(StationActors::ridley).is_some()
+                }
+                WarningResource::Track(track) => music.resolve_track(track).is_some(),
+            },
+            |selected, _| Ok(selected.successor().to_owned()),
+        )
         .map_err(AdmissionFault::Played)?;
-        rules.encounter = Settings {
-            timing: candidate.replacement_timing,
-            music: candidate.music,
-            countdown: candidate.countdown_seconds,
-            key: candidate.progress_key,
+        let settings = encounter.settings();
+        let binding = encounter.bind(destination, successor, settings)?;
+        let rules = played::Rules {
+            encounter: binding.as_ref().map(|_| settings).unwrap_or_default(),
+            ..self.rules().clone()
         };
-        content.encounter = if definition.is_none()
+        Self::new(
+            played::Content {
+                encounter: binding,
+                ..content.clone()
+            },
+            rules,
+        )
+    }
+}
+
+impl Encounter<'_> {
+    fn admit<R>(
+        self,
+        WarningModels {
+            reference,
+            base,
+            definitions,
+        }: WarningModels<'_>,
+        available: impl Fn(WarningResource<'_>) -> bool,
+        run: impl FnOnce(&WarningEncounter<'_, Tile>, &Content) -> Result<R, played::Fault>,
+    ) -> Result<R, played::Fault> {
+        let selected = WarningEncounter::admit(self.candidate, base, definitions, available)
+            .map_err(played::Fault::Encounter)?;
+        let source = self
+            .definition
+            .filter(|entry| entry.name == selected.successor())
+            .map(|entry| entry.art)
+            .unwrap_or(reference);
+        run(&selected, source)
+    }
+
+    const fn settings(self) -> Settings {
+        Settings {
+            timing: self.candidate.replacement_timing,
+            music: self.candidate.music,
+            countdown: self.candidate.countdown_seconds,
+            key: self.candidate.progress_key,
+        }
+    }
+    fn bind(
+        self,
+        destination: RoomVersion,
+        successor: String,
+        settings: Settings,
+    ) -> Result<Option<Binding>, AdmissionFault> {
+        if self.definition.is_none()
             && successor == REFERENCE_WARNING
-            && rules.encounter.warning().map_err(AdmissionFault::Played)? == WarningRules::REFERENCE
-            && candidate.replacement_timing != Some(WarningTimingChoice::NextEligibleTurn)
+            && settings.warning().map_err(AdmissionFault::Played)? == WarningRules::REFERENCE
+            && settings.timing != Some(WarningTimingChoice::NextEligibleTurn)
         {
-            rules.encounter = Settings::default();
-            None
-        } else {
-            Some(Binding {
-                room: destination.room,
-                version: destination.version,
-                successor,
-                definition: definition.map(|item| (item.name.to_owned(), item.art.clone())),
-            })
-        };
-        Self::new(content, rules)
+            return Ok(None);
+        }
+        let definition = self.definition.map(|item| NamedWarning {
+            name: item.name.to_owned(),
+            art: item.art.clone(),
+        });
+        Ok(Some(Binding {
+            room: destination.room,
+            version: destination.version,
+            successor,
+            definition,
+        }))
     }
 }
 
@@ -231,19 +299,8 @@ impl played::Content {
     }
 }
 
-impl Sources<'_> {
-    pub(crate) fn selected<R>(
-        self,
-        destination: RoomVersion,
-        occupants: Option<&StationActors>,
-        run: impl FnOnce(&WarningEncounter<'_, Tile>, &Content) -> Result<R, played::Fault>,
-    ) -> Result<R, played::Fault> {
-        let settings = self.rules.encounter;
-        let reference = self
-            .content
-            .warning
-            .as_ref()
-            .ok_or(played::Fault::Encounter(WarningRefusal::MissingDefinition))?;
+impl<'a> Sources<'a> {
+    fn for_room(self, destination: RoomVersion, settings: Settings) -> Encounter<'a> {
         let binding = self
             .content
             .encounter
@@ -261,18 +318,32 @@ impl Sources<'_> {
         };
         let alternate = binding
             .and_then(|entry| entry.definition.as_ref())
-            .map(|(name, art)| Definition {
-                name,
+            .map(|stored| Definition {
+                name: &stored.name,
                 family: WarningSuccessorFamily::Warning,
                 immediate_successor: None,
-                art,
+                art: &stored.art,
             });
+        Encounter {
+            candidate,
+            definition: alternate,
+        }
+    }
+    pub(crate) fn selected<R>(
+        self,
+        destination: RoomVersion,
+        occupants: Option<&StationActors>,
+        run: impl FnOnce(&WarningEncounter<'_, Tile>, &Content) -> Result<R, played::Fault>,
+    ) -> Result<R, played::Fault> {
+        let settings = self.rules.encounter;
+        let reference = self
+            .content
+            .warning
+            .as_ref()
+            .ok_or(played::Fault::Encounter(WarningRefusal::MissingDefinition))?;
         with_admitted(
             reference,
-            Encounter {
-                candidate,
-                definition: alternate,
-            },
+            self.for_room(destination, settings),
             |resource| match resource {
                 WarningResource::HeadSlot => {
                     occupants.and_then(StationActors::last_ridley).is_some()
@@ -286,7 +357,9 @@ impl Sources<'_> {
     }
 }
 
-pub(crate) fn check_patches(art: &data::assets::ridley_warning::Art) -> Option<()> {
+pub(crate) fn checked_art(
+    art: data::assets::ridley_warning::Art,
+) -> Option<data::assets::ridley_warning::Art> {
     let patches = art
         .sprites
         .iter()
@@ -295,5 +368,5 @@ pub(crate) fn check_patches(art: &data::assets::ridley_warning::Art) -> Option<(
         let _ = crate::exact::encode::tiles::warning_sheet_span(patch)
             .filter(|span| span.end <= crate::state::video::VRAM_WORDS)?;
     }
-    Some(())
+    Some(art)
 }

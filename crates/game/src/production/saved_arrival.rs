@@ -5,6 +5,7 @@ use super::{
     Bus, Content, Context, FrameInput, Identity, Production, ProductionFault, RoomOutput,
     SceneContent, SceneFrame, SceneOutputs, System, Unsupported, systems,
 };
+use crate::content::encounter::Sources;
 use crate::{ModeState, VideoState};
 use scenes::arrival::{SavedArrivalBegun, SavedArrivalStation};
 use session::progress::{DoorId, Inventory, LocationId, MapStatus, Progress, Remembered};
@@ -75,7 +76,14 @@ impl Production {
             pending,
             staging: screens.enemy_staging,
         };
-        let arrival = played_arrival(candidate, arriving, cut.content, cut.rules)?;
+        let arrival = played_arrival(
+            candidate,
+            arriving,
+            Sources {
+                content: cut.content,
+                rules: cut.rules,
+            },
+        )?;
         self.enter_played(arrival, input, cut)
     }
 
@@ -161,8 +169,7 @@ struct PendingArrival {
 fn played_arrival(
     mut candidate: crate::State<OpeningMusicState>,
     arriving: PendingArrival,
-    content: &played::Content,
-    rules: &played::Rules,
+    sources: Sources<'_>,
 ) -> Result<Arrival, ProductionFault> {
     let wrong = ProductionFault::WrongScope;
     let mut video = candidate
@@ -174,9 +181,9 @@ fn played_arrival(
     let current = crate::exact::encode::colours::read_palette(&video.memory.cgram).ok_or(wrong)?;
     let begun = arriving
         .pending
-        .begin(&content.start, current.clone())
+        .begin(&sources.content.start, current.clone())
         .map_err(|_| wrong)?;
-    video.batch.begin_sprite_table(rules.sprites);
+    video.batch.begin_sprite_table(sources.rules.sprites);
     let owned = owners_once_lit(&mut video, &begun).ok_or(wrong)?;
     let station = begun.station;
     let saved = played::start::SavedStart {
@@ -186,13 +193,8 @@ fn played_arrival(
         energy: owned.energy,
         staging: Some(arriving.staging),
     };
-    let started = played::State::saved_arrival(
-        saved,
-        crate::content::encounter::Sources { content, rules },
-        &owned.progress,
-        clock,
-    )
-    .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
+    let started = played::State::saved_arrival(saved, sources, &owned.progress, clock)
+        .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault)))?;
     Ok(Arrival {
         state: Box::new(crate::State {
             mode: Some(ModeState::Played(Box::new(started.room))),

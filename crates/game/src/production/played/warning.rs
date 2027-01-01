@@ -40,12 +40,12 @@ impl Content {
         }
     }
 
-    fn admitted(art: Art, language: Language) -> Option<Self> {
+    fn admitted(input: Art, language: Language) -> Option<Self> {
         let _ = crate::exact::encode::tiles::warning_text_span(
-            art.heading.first,
-            art.heading.cells.len(),
+            input.heading.first,
+            input.heading.cells.len(),
         )?;
-        crate::content::encounter::check_patches(&art)?;
+        let art = crate::content::encounter::checked_art(input)?;
         let heading = positioned_line(&art.heading)?;
         Some(Self {
             glow: heading_glow(warning_owner(WarningPalette::HeadingText), &art.glow).ok()?,

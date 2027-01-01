@@ -20,8 +20,6 @@ fn walls_and_warning_keep_their_slots_across_live_station_turns() {
 }
 
 fn delayed_flyby(row: &str) {
-    use actors::population::encounter::{WarningCandidate, WarningTimingChoice, WarningWait};
-    use game::content::encounter::Encounter;
     let fixture = super::RoomFixture::load().unwrap();
     let RoomPlayback {
         mut run,
@@ -30,7 +28,18 @@ fn delayed_flyby(row: &str) {
     } = at_station(&fixture, row, 1157..=1272);
     let mut replay = rows::Replay::new(playback);
     replay.advance_before(&mut rows, &mut run, 1270).unwrap();
-    let mut delayed = run.restore_room(1269).unwrap();
+    let mut delayed = waiting_run(run.restore_room(1269).unwrap());
+    let last = replay.turn_at(&mut rows, 1270).unwrap();
+    assert_eq!(
+        last.advance_checked(&mut run).unwrap(),
+        last.advance_checked(&mut delayed).unwrap()
+    );
+    compare_warning(&mut run, &mut delayed, &mut replay, &mut rows);
+}
+
+fn waiting_run(delayed: Run<'_>) -> Run<'_> {
+    use actors::population::encounter::{WarningCandidate, WarningTimingChoice};
+    use game::content::encounter::Encounter;
     let snapshot = delayed.room_snapshot();
     let here = &snapshot.room.passage.room;
     let candidate = WarningCandidate {
@@ -41,7 +50,7 @@ fn delayed_flyby(row: &str) {
         candidate,
         definition: None,
     };
-    delayed.played = run
+    let played = delayed
         .played
         .with_encounter(
             rooms::loader::RoomVersion {
@@ -52,26 +61,31 @@ fn delayed_flyby(row: &str) {
             &data::assets::music::bank().unwrap(),
         )
         .unwrap();
-    delayed.production = delayed.played.begin_encounter(snapshot).unwrap();
-    let last = replay.turn_at(&mut rows, 1270).unwrap();
-    assert_eq!(
-        last.advance_checked(&mut run).unwrap(),
-        last.advance_checked(&mut delayed).unwrap()
-    );
+    let production = played.begin_encounter(snapshot).unwrap();
+    Run {
+        production,
+        played,
+        ..delayed
+    }
+}
+
+fn compare_warning(
+    run: &mut Run,
+    delayed: &mut Run,
+    replay: &mut rows::Replay,
+    rows: &mut rows::Rows,
+) {
+    use actors::population::encounter::WarningWait;
     let returned = delayed.room_snapshot();
     assert_eq!(returned.room.station.warning_wait, WarningWait::new(0));
     assert_eq!(
         returned.room.station.actors,
         run.room_snapshot().room.station.actors
     );
-    let first = replay.turn_at(&mut rows, 1271).unwrap();
-    let expected = first
-        .advance_checked(&mut run)
-        .unwrap()
-        .station
-        .warning
-        .unwrap();
-    let extra = delayed_turn(&mut delayed, first);
+
+    let first = replay.turn_at(rows, 1271).unwrap();
+    let expected = first.advance_checked(run).unwrap().station.warning.unwrap();
+    let extra = delayed_turn(delayed, first);
     assert_eq!(extra.station.warning, None);
     let waited = delayed.room_snapshot();
     assert_eq!(waited.room.station.warning_wait, WarningWait::new(1));
@@ -86,8 +100,20 @@ fn delayed_flyby(row: &str) {
         waited.room.passage.room.entry
     );
     let reference = run.room_snapshot();
-    let span =
-        game::exact::encode::tiles::warning_sheet_span(expected.art.first().unwrap()).unwrap();
+    let next = replay.turn_at(rows, 1272).unwrap();
+    let shown = delayed_turn(delayed, next);
+    assert_eq!(shown.station.warning.unwrap().art, expected.art);
+    let visible = delayed.room_snapshot();
+    assert_eq!(visible.room.station.warning_wait, None);
+    compare_upload(&expected.art, &reference, [&returned, &waited, &visible]);
+}
+
+fn compare_upload(
+    art: &[data::assets::ridley_warning::SheetPatch],
+    reference: &game::production::RoomSnapshot,
+    [returned, waited, visible]: [&game::production::RoomSnapshot; 3],
+) {
+    let span = game::exact::encode::tiles::warning_sheet_span(art.first().unwrap()).unwrap();
     let patch = |picture: &game::production::RoomSnapshot| {
         picture
             .video
@@ -99,14 +125,9 @@ fn delayed_flyby(row: &str) {
             .unwrap()
             .to_vec()
     };
-    assert_eq!(patch(&returned), patch(&waited));
-    assert_ne!(patch(&reference), patch(&waited));
-    let next = replay.turn_at(&mut rows, 1272).unwrap();
-    let shown = delayed_turn(&mut delayed, next);
-    assert_eq!(shown.station.warning.unwrap().art, expected.art);
-    let visible = delayed.room_snapshot();
-    assert_eq!(patch(&reference), patch(&visible));
-    assert_eq!(visible.room.station.warning_wait, None);
+    assert_eq!(patch(returned), patch(waited));
+    assert_ne!(patch(reference), patch(waited));
+    assert_eq!(patch(reference), patch(visible));
 }
 
 fn delayed_turn(run: &mut Run, turn: &rows::Turn) -> Outputs {

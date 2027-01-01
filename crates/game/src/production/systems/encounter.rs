@@ -27,10 +27,31 @@ impl Content {
     }
 }
 
-pub(in crate::production) type Selected<'a> = (
-    &'a WarningEncounter<'a, Tile>,
-    Option<WarningVisit<'a, Tile>>,
-);
+#[derive(Clone, Copy)]
+pub(in crate::production) struct Selected<'a> {
+    pub encounter: &'a WarningEncounter<'a, Tile>,
+    pub visit: Option<WarningVisit<'a, Tile>>,
+}
+
+fn selected_visit<'a>(
+    selected: &'a WarningEncounter<'a, Tile>,
+    art: &warning::Content,
+    mode: WarningTurnMode,
+    state: &State,
+) -> Result<Selected<'a>, Fault> {
+    let actors = &state.station.actors;
+    let visit = if actors.warning().is_some()
+        || matches!(actors.ridley(),Some(head) if head.phase.is_warning_ready())
+    {
+        Some(warning::visit(art, selected.definition(), mode, state)?)
+    } else {
+        None
+    };
+    Ok(Selected {
+        encounter: selected,
+        visit,
+    })
+}
 
 pub(in crate::production) fn advance<R>(
     state: &State,
@@ -45,15 +66,6 @@ pub(in crate::production) fn advance<R>(
     sources.selected(
         state.passage.room.destination(),
         Some(actors),
-        |selected, art| {
-            let visit = if actors.warning().is_some()
-                || matches!(actors.ridley(),Some(head) if head.phase.is_warning_ready())
-            {
-                Some(warning::visit(art, selected.definition(), mode, state)?)
-            } else {
-                None
-            };
-            run(Some((selected, visit)))
-        },
+        |selected, art| run(Some(selected_visit(selected, art, mode, state)?)),
     )
 }

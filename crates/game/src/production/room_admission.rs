@@ -182,10 +182,7 @@ impl RoomAdmission {
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
-            Sources {
-                content: &self.content,
-                rules: &self.rules,
-            },
+            self.sources(),
             played::start::NewGame {
                 arrival,
                 brightness: light,
@@ -228,10 +225,7 @@ impl RoomAdmission {
         };
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
-            Sources {
-                content: &self.content,
-                rules: &self.rules,
-            },
+            self.sources(),
             played::start::NewGame {
                 arrival: state.arrival,
                 brightness,
@@ -282,6 +276,13 @@ impl RoomAdmission {
         }
     }
 
+    fn sources(&self) -> Sources<'_> {
+        Sources {
+            content: &self.content,
+            rules: &self.rules,
+        }
+    }
+
     pub fn begin_encounter(
         &self,
         mut snapshot: RoomSnapshot,
@@ -292,7 +293,7 @@ impl RoomAdmission {
                 ActorFault::STATION_STATE,
             )));
         }
-        station.warning_wait = self
+        let wait = self
             .content
             .begin_encounter(
                 snapshot.room.passage.room.destination(),
@@ -300,6 +301,7 @@ impl RoomAdmission {
                 &station.actors,
             )
             .map_err(AdmissionFault::Played)?;
+        station.begin_warning(wait);
         self.admit(snapshot)
     }
 
@@ -971,22 +973,28 @@ fn check_roster(
     let station = &state.station;
     let content = sources.content;
     if station.actors.last_ridley().is_none() || content.warning.is_none() {
-        if station.warning_wait.is_some() {
-            return Err(played::Fault::Actor(ActorFault::STATION_STATE));
-        }
-        return Ok(admit_roster(station, content, None));
+        return match station.warning_wait {
+            Some(_) => Err(played::Fault::Actor(ActorFault::STATION_STATE)),
+            None => Ok(admit_roster(station, content, None)),
+        };
     }
     sources.selected(
         state.passage.room.destination(),
         Some(&station.actors),
-        |encounter, _| {
-            let check = admit_roster(station, content, Some(encounter.definition()));
-            if check.is_ok() {
-                let _ = encounter.restore(station.saved_encounter())?;
-            }
-            Ok(check)
-        },
+        |encounter, _| check_active_roster(station, content, encounter),
     )
+}
+
+fn check_active_roster(
+    station: &played::station::State,
+    content: &played::Content,
+    encounter: &actors::population::encounter::WarningEncounter<'_, data::assets::art::Tile>,
+) -> Result<Result<(), actors::population::ActorRestoreRefusal>, played::Fault> {
+    let check = admit_roster(station, content, Some(encounter.definition()));
+    if check.is_ok() {
+        let _ = encounter.restore(station.saved_encounter())?;
+    }
+    Ok(check)
 }
 
 fn station_admitted(

@@ -645,7 +645,7 @@ impl Visit<'_> {
         leaving: Leaving<'_>,
         stage: Stage,
     ) -> Result<LoadedRoom, Fault> {
-        let mut loaded = load(
+        let loaded = load(
             &LoadTurn {
                 load: request,
                 content: &self.content.loader,
@@ -660,12 +660,15 @@ impl Visit<'_> {
                 stage,
             },
         )?;
-        loaded.warning_wait = self.content.begin_encounter(
+        let warning_wait = self.content.begin_encounter(
             loaded.room.destination(),
             self.rules,
             &loaded.placing.actors,
         )?;
-        Ok(loaded)
+        Ok(LoadedRoom {
+            warning_wait,
+            ..loaded
+        })
     }
 }
 

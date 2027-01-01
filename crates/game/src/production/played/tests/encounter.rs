@@ -64,23 +64,10 @@ fn art(ink: u8) -> warning::Content {
 
 fn encounter_content() -> Content {
     let original = content();
-    let mut rooms = original.rooms;
-    let mut room = rooms.world.rooms().next().unwrap().clone();
-    let entrance = *rooms.world.doorways().next().unwrap();
-    let other = Doorway {
-        id: DoorwayId(1),
-        ..entrance
+    let mut rooms = data::assets::Rooms {
+        world: warning_world(&original.rooms.world),
+        ..original.rooms
     };
-    room.default.population = Vec::from([
-        seed_entry(actors::ActorFamily::Ridley),
-        seed_entry(actors::ActorFamily::RidleyDoor),
-    ]);
-    room.default.setup = RoomSetup::CeresRidleyHaze;
-    room.conditional.push(Conditional {
-        condition: Condition::EnteredBy(other.id),
-        version: room.default.clone(),
-    });
-    rooms.world = World::new(Vec::from([room]), Vec::from([entrance, other])).unwrap();
     let black = render::RowColours(repeat(render::Colour::BLACK));
     let render::TileColours(rows) = render::TileColours(repeat(black));
     rooms.tilesets.sets.push(data::assets::tilesets::Tileset {
@@ -100,6 +87,34 @@ fn encounter_content() -> Content {
         warning: Some(art(3)),
         ..original
     }
+}
+
+fn warning_world(world: &World) -> World {
+    use data::assets::world;
+    let room = world.rooms().next().unwrap().clone();
+    let entrance = *world.doorways().next().unwrap();
+    let other = Doorway {
+        id: DoorwayId(1),
+        ..entrance
+    };
+    let default = world::Version {
+        population: Vec::from([
+            seed_entry(actors::ActorFamily::Ridley),
+            seed_entry(actors::ActorFamily::RidleyDoor),
+        ]),
+        setup: RoomSetup::CeresRidleyHaze,
+        ..room.default
+    };
+    let conditional = Conditional {
+        condition: Condition::EnteredBy(other.id),
+        version: default.clone(),
+    };
+    let prepared = world::Room {
+        conditional: Vec::from([conditional]),
+        default,
+        ..room
+    };
+    World::new(Vec::from([prepared]), Vec::from([entrance, other])).unwrap()
 }
 
 fn bank() -> MusicBank {
@@ -200,24 +215,8 @@ fn room_selection_delays_replacement_by_one_eligible_turn() {
         let snapshot = ready(&entry, door);
         assert_eq!(snapshot.room.passage.room.version, version);
         let mut game = entry.begin_encounter(snapshot).unwrap();
-        let before = restore(&entry, &game);
         if version == Version::Conditional(0) {
-            assert_eq!(before.room.station.warning_wait, WarningWait::new(0));
-            let held =
-                sound_admission::advance(&mut game, &completing_passage(), RoomDisplay::Encode)
-                    .unwrap();
-            assert_eq!(held.station.warning, None);
-            assert_eq!(
-                before.room.station.actors,
-                restore(&entry, &game).room.station.actors
-            );
-            let spent =
-                sound_admission::advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
-            assert_eq!(spent.station.warning, None);
-            assert_eq!(
-                restore(&entry, &game).room.station.warning_wait,
-                WarningWait::new(1)
-            );
+            check_wait(&entry, &mut game);
         }
         let first = sound_admission::advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
         assert_eq!(first.station.warning.unwrap().art, Vec::from([sheet(ink)]));
@@ -231,6 +230,24 @@ fn room_selection_delays_replacement_by_one_eligible_turn() {
         let _ = shown.room.station.actors.warning().unwrap();
         assert_eq!(shown.room.station.warning_wait, None);
     }
+}
+
+fn check_wait(entry: &RoomAdmission, game: &mut Production) {
+    let before = restore(entry, game);
+
+    assert_eq!(before.room.station.warning_wait, WarningWait::new(0));
+    let held = sound_admission::advance(game, &completing_passage(), RoomDisplay::Encode).unwrap();
+    assert_eq!(held.station.warning, None);
+    assert_eq!(
+        before.room.station.actors,
+        restore(entry, game).room.station.actors
+    );
+    let spent = sound_admission::advance(game, &passing(), RoomDisplay::Encode).unwrap();
+    assert_eq!(spent.station.warning, None);
+    assert_eq!(
+        restore(entry, game).room.station.warning_wait,
+        WarningWait::new(1)
+    );
 }
 
 fn retry(game: &mut Production) -> super::Outputs {
@@ -270,107 +287,110 @@ fn pending_and_spent_wait_are_bound_to_the_selected_version_and_retry() {
         assert_eq!(pending.room.station.warning_wait, WarningWait::new(waited));
         assert_eq!(entry.begin_encounter(pending).err(), refused);
         let saved = game.save().unwrap();
-        for candidate in [
-            WarningCandidate {
-                replacement_timing: Some(WarningTimingChoice::WhenReady),
-                ..alternate()
-            },
-            WarningCandidate {
-                music: Some(WarningMusic::Escape),
-                ..alternate()
-            },
-            WarningCandidate {
-                countdown_seconds: Some(WarningCountdownInput::Whole(44)),
-                ..alternate()
-            },
-            WarningCandidate {
-                countdown_seconds: Some(WarningCountdownInput::Whole(60)),
-                ..alternate()
-            },
-            WarningCandidate {
-                progress_key: Some(CeresDefeat::MainBoss.boss()),
-                ..alternate()
-            },
-        ] {
-            let other = entry
-                .with_encounter(
-                    destination(),
-                    Encounter {
-                        candidate,
-                        definition: Some(definition(&art(5))),
-                    },
-                    &bank(),
-                )
-                .unwrap();
-            assert_eq!(
-                other.restore(&saved).err(),
-                Some(AdmissionFault::RulesChanged)
-            );
-        }
-        let swapped = RoomVersion {
-            version: Version::Default,
-            ..destination()
-        };
-        let moved = entry
+        check_changed_settings(&entry, &saved);
+        check_changed_art(&entry, &saved);
+        let output = retry(&mut game);
+        assert_eq!(output.station.warning.is_some(), waited == 1);
+    }
+    let shown = restore(&entry, &game);
+    assert_eq!(shown.room.station.warning_wait, None);
+    let _ = shown.room.station.actors.warning().unwrap();
+    let station = super::station::State {
+        warning_wait: WarningWait::new(1),
+        ..shown.room.station
+    };
+    let room = super::State {
+        station,
+        ..shown.room
+    };
+    let invalid = entry.save(&RoomSnapshot { room, ..shown }).unwrap();
+    assert_eq!(game.restore_from(&invalid).err(), refused);
+    assert_eq!(entry.restore(&invalid).err(), refused);
+}
+
+fn changes() -> [WarningCandidate<'static>; 5] {
+    [
+        WarningCandidate {
+            replacement_timing: Some(WarningTimingChoice::WhenReady),
+            ..alternate()
+        },
+        WarningCandidate {
+            music: Some(WarningMusic::Escape),
+            ..alternate()
+        },
+        WarningCandidate {
+            countdown_seconds: Some(WarningCountdownInput::Whole(44)),
+            ..alternate()
+        },
+        WarningCandidate {
+            countdown_seconds: Some(WarningCountdownInput::Whole(60)),
+            ..alternate()
+        },
+        WarningCandidate {
+            progress_key: Some(CeresDefeat::MainBoss.boss()),
+            ..alternate()
+        },
+    ]
+}
+
+fn check_changed_settings(entry: &RoomAdmission, saved: &crate::production::SavedProduction) {
+    for candidate in changes() {
+        let other = entry
             .with_encounter(
-                swapped,
+                destination(),
                 Encounter {
-                    candidate: alternate(),
+                    candidate,
                     definition: Some(definition(&art(5))),
                 },
                 &bank(),
             )
             .unwrap();
         assert_eq!(
-            moved.restore(&saved).err(),
-            Some(AdmissionFault::ContentChanged)
+            other.restore(saved).err(),
+            Some(AdmissionFault::RulesChanged)
         );
-        let other = entry
-            .with_encounter(
-                destination(),
-                Encounter {
-                    candidate: alternate(),
-                    definition: Some(definition(&art(6))),
-                },
-                &bank(),
-            )
-            .unwrap();
-        assert_eq!(
-            other.restore(&saved).err(),
-            Some(AdmissionFault::ContentChanged)
-        );
-        let output = retry(&mut game);
-        assert_eq!(output.station.warning.is_some(), waited == 1);
     }
-    let mut shown = restore(&entry, &game);
-    assert_eq!(shown.room.station.warning_wait, None);
-    let _ = shown.room.station.actors.warning().unwrap();
-    shown.room.station.warning_wait = WarningWait::new(1);
-    let invalid = entry.save(&shown).unwrap();
-    assert_eq!(game.restore_from(&invalid).err(), refused);
-    assert_eq!(entry.restore(&invalid).err(), refused);
+}
+
+fn check_changed_art(entry: &RoomAdmission, saved: &crate::production::SavedProduction) {
+    let swapped = RoomVersion {
+        version: Version::Default,
+        ..destination()
+    };
+    let moved = entry
+        .with_encounter(
+            swapped,
+            Encounter {
+                candidate: alternate(),
+                definition: Some(definition(&art(5))),
+            },
+            &bank(),
+        )
+        .unwrap();
+    assert_eq!(
+        moved.restore(saved).err(),
+        Some(AdmissionFault::ContentChanged)
+    );
+    let other = entry
+        .with_encounter(
+            destination(),
+            Encounter {
+                candidate: alternate(),
+                definition: Some(definition(&art(6))),
+            },
+            &bank(),
+        )
+        .unwrap();
+    assert_eq!(
+        other.restore(saved).err(),
+        Some(AdmissionFault::ContentChanged)
+    );
 }
 
 #[test]
 fn admission_checks_unvisited_definitions_slots_and_music_before_play() {
     use actors::population::encounter::WarningRefusal;
-    let entry = RoomAdmission::new(encounter_content(), rules()).unwrap();
-    let absent = MusicBank::from_arrays([], []).unwrap();
     let resource = art(4);
-    let refuse = |candidate, definition, bank: &MusicBank, reason| {
-        let result = entry.with_encounter(
-            destination(),
-            Encounter {
-                candidate,
-                definition,
-            },
-            bank,
-        );
-        assert_eq!(
-            result.err(),
-            Some(AdmissionFault::Played(super::Fault::Encounter(reason)))
-        );
-    };
     refuse(
         alternate(),
         None,
@@ -395,10 +415,36 @@ fn admission_checks_unvisited_definitions_slots_and_music_before_play() {
         &bank(),
         WarningRefusal::UnsupportedSlot,
     );
+    check_missing_resources(&resource);
+}
+
+fn refuse(
+    candidate: WarningCandidate<'_>,
+    definition: Option<Definition<'_>>,
+    bank: &MusicBank,
+    reason: actors::population::encounter::WarningRefusal,
+) {
+    let entry = RoomAdmission::new(encounter_content(), rules()).unwrap();
+    let result = entry.with_encounter(
+        destination(),
+        Encounter {
+            candidate,
+            definition,
+        },
+        bank,
+    );
+    assert_eq!(
+        result.err(),
+        Some(AdmissionFault::Played(super::Fault::Encounter(reason)))
+    );
+}
+
+fn check_missing_resources(resource: &warning::Content) {
+    use actors::population::encounter::WarningRefusal;
     refuse(
         alternate(),
-        Some(definition(&resource)),
-        &absent,
+        Some(definition(resource)),
+        &MusicBank::from_arrays([], []).unwrap(),
         WarningRefusal::UnavailableMusic,
     );
     let room = RoomAdmission::new(
@@ -417,7 +463,7 @@ fn admission_checks_unvisited_definitions_slots_and_music_before_play() {
         empty,
         Encounter {
             candidate: alternate(),
-            definition: Some(definition(&resource)),
+            definition: Some(definition(resource)),
         },
         &bank(),
     );
@@ -466,38 +512,10 @@ fn omitted_and_explicit_reference_settings_share_a_checkpoint_and_picture() {
 #[test]
 fn selected_music_countdown_and_defeat_survive_the_return_passage() {
     use crate::production::shaft_entry::Haze;
-    use sound::{MusicChange, MusicRequest};
     use types::{Area, BossKind};
     let entry = entry();
     let mut game = entry.begin_encounter(ready(&entry, DoorwayId(1))).unwrap();
-    let mut tracks = Vec::new();
-    for turn in 1..=160 {
-        let frame = sound_admission::advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
-        let Some(warning) = frame.station.warning else {
-            continue;
-        };
-        if turn == 15 {
-            assert_eq!(warning.art, Vec::from([sheet(5)]));
-            assert_eq!(warning.text.len(), 1);
-            assert_eq!(
-                warning.music,
-                Some(MusicRequest::usual(MusicChange::Track(
-                    MusicTrack::STATION_THEME
-                )))
-            );
-        }
-        tracks.extend(warning.music);
-        if let Some(activation) = warning.activation {
-            assert_eq!(activation.defeat, CeresDefeat::MiniBoss);
-            break;
-        }
-    }
-    assert_eq!(
-        tracks,
-        Vec::from([MusicRequest::usual(MusicChange::Track(
-            MusicTrack::STATION_THEME
-        ))])
-    );
+    assert_eq!(run_to_escape(&mut game), Some(CeresDefeat::MiniBoss));
     let escaped = restore(&entry, &game);
     let remaining = match escaped.room.hud.countdown {
         hud::Countdown::Begun(started) => Some(started.time_left),
@@ -509,11 +527,13 @@ fn selected_music_countdown_and_defeat_survive_the_return_passage() {
     let mut expected = types::Set::default();
     expected.insert(BossKind::MiniBoss);
     assert_eq!(escaped.progress.defeated[Area::Ceres], expected);
-    let mut transfer = escaped.clone();
-    transfer.room = super::with_doors(
-        transfer.room,
-        super::doors_at(rooms::doors::Phase::BUILDING),
-    );
+    let transfer = RoomSnapshot {
+        room: super::with_doors(
+            escaped.room.clone(),
+            super::doors_at(rooms::doors::Phase::BUILDING),
+        ),
+        ..escaped.clone()
+    };
     let mut moving = entry.admit(transfer).unwrap();
     let _ = sound_admission::advance(&mut moving, &passing(), RoomDisplay::Encode).unwrap();
     let returned = restore(&entry, &moving);
@@ -526,41 +546,74 @@ fn selected_music_countdown_and_defeat_survive_the_return_passage() {
     assert_eq!(returned.room.station.warning_wait, None);
 }
 
+fn run_to_escape(game: &mut Production) -> Option<CeresDefeat> {
+    use sound::{MusicChange, MusicRequest};
+    let track = MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
+    for turn in 1..=160 {
+        let frame = sound_admission::advance(game, &passing(), RoomDisplay::Encode).unwrap();
+        let warning = frame.station.warning;
+        let expected = if turn == 15 { Some(&track) } else { None };
+        assert_eq!(
+            warning.as_ref().and_then(|output| output.music.as_ref()),
+            expected
+        );
+        if turn == 15 {
+            let shown = warning.as_ref().unwrap();
+            assert_eq!(shown.art, Vec::from([sheet(5)]));
+            assert_eq!(shown.text.len(), 1);
+        }
+        if let Some(activation) = warning.and_then(|output| output.activation) {
+            return Some(activation.defeat);
+        }
+    }
+    None
+}
+
 fn check_locked_door(entry: &RoomAdmission, marked: &Progress) {
-    use actors::door::{DoorVariant, phase::Phase};
+    use actors::door::phase::Phase;
     use types::{Area, BossKind};
     let mut reference = Progress::default();
     reference.defeated[Area::Ceres].insert(BossKind::MainBoss);
-    for (progress, expected) in [(marked, Phase::Closed), (&reference, Phase::Locked)] {
-        let door = super::held_door(
-            DoorVariant::RidleyDoor,
-            Phase::Locked,
-            1,
-            seed_entry(actors::ActorFamily::RidleyDoor).place,
-        );
-        let mut room = grounded();
-        room.station = super::calm_station(Vec::from([door]), Stage::Calm);
-        let snapshot = quiet_snapshot(&room, &RoomVideo::default(), progress);
-        let mut live = entry.admit(snapshot).unwrap();
-        let _ = sound_admission::advance(&mut live, &passing(), RoomDisplay::Encode).unwrap();
-        let state = restore(entry, &live);
-        let actual = state.room.station.actors.doors().next().unwrap();
-        assert_eq!(
-            actual
-                .presentation(&entry.content().door_program)
-                .unwrap()
-                .phase,
-            expected
-        );
-        assert_eq!(actual.cursor.hold.get(), 2);
-    }
+    check_door(entry, marked, Phase::Closed);
+    check_door(entry, &reference, Phase::Locked);
+}
+
+fn check_door(entry: &RoomAdmission, progress: &Progress, expected: actors::door::phase::Phase) {
+    use actors::door::{DoorVariant, phase::Phase};
+    let door = super::held_door(
+        DoorVariant::RidleyDoor,
+        Phase::Locked,
+        1,
+        seed_entry(actors::ActorFamily::RidleyDoor).place,
+    );
+    let room = super::State {
+        station: super::calm_station(Vec::from([door]), Stage::Calm),
+        ..grounded()
+    };
+    let snapshot = quiet_snapshot(&room, &RoomVideo::default(), progress);
+    let mut live = entry.admit(snapshot).unwrap();
+    let _ = sound_admission::advance(&mut live, &passing(), RoomDisplay::Encode).unwrap();
+    let state = restore(entry, &live);
+    let actual = state.room.station.actors.doors().next().unwrap();
+    assert_eq!(
+        actual
+            .presentation(&entry.content().door_program)
+            .unwrap()
+            .phase,
+        expected
+    );
+    assert_eq!(actual.cursor.hold.get(), 2);
 }
 
 #[test]
 fn incompatible_art_and_a_stale_text_position_cannot_start_or_restore() {
     use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
     let mut invalid = drawing(5);
-    invalid.sprites.first_mut().unwrap().first = TileRef(1024);
+    let patch = invalid.sprites.first_mut().unwrap();
+    *patch = SheetPatch {
+        first: TileRef(1024),
+        ..patch.clone()
+    };
     assert_eq!(warning::Content::new(invalid, Language::English), None);
     let entry = entry();
     let mut snapshot = ready(&entry, DoorwayId(1));

@@ -235,6 +235,7 @@ impl From<PopulationRefusal> for Fault {
     }
 }
 
+#[derive(Clone, Copy)]
 struct EnemyVisit {
     running: Running,
     position: Position,
@@ -423,6 +424,10 @@ impl State {
         self.actors.has_lights()
     }
 
+    pub(in crate::production) const fn begin_warning(&mut self, wait: Option<WarningWait>) {
+        self.warning_wait = wait;
+    }
+
     pub(in crate::production) fn is_shaft_consistent(&self) -> bool {
         self.actors.can_accept_shaft(
             self.stage,
@@ -528,10 +533,8 @@ impl Population<'_> {
         selected: Option<encounter::Selected<'_>>,
     ) -> Result<Option<StationRun>, Fault> {
         let station = &self.state.station;
-        let Some((encounter, visit)) = selected else {
-            let scheduled = station.actors.schedule();
-            let turn = take_population_turn(scheduled, &station.supplementary, start, &inputs)?;
-            return self.translate(turn, None).map(Some);
+        let Some(encounter::Selected { encounter, visit }) = selected else {
+            return self.scheduled_population(start, &inputs).map(Some);
         };
         let mut live = encounter.restore(station.saved_encounter())?;
         let turn = live.advance(
@@ -544,6 +547,21 @@ impl Population<'_> {
         )?;
         turn.map(|result| self.translate(result, live.waited()))
             .transpose()
+    }
+
+    fn scheduled_population(
+        &self,
+        start: ScopedFrameStart,
+        inputs: &TurnInputs<'_, Tile>,
+    ) -> Result<StationRun, Fault> {
+        let station = &self.state.station;
+        let turn = take_population_turn(
+            station.actors.schedule(),
+            &station.supplementary,
+            start,
+            inputs,
+        )?;
+        self.translate(turn, None)
     }
 
     fn translate(
@@ -602,21 +620,18 @@ impl Population<'_> {
 
     fn enemies(
         self,
-        EnemyVisit {
-            running,
-            position,
-            scope,
-        }: EnemyVisit,
+        visit: EnemyVisit,
         owners: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
-        let station = &room.station;
+        let running = visit.running;
         let passage = running.passage(self.timing);
-        let opening = self.frame_start(position, passage.samus, owners.random.number.word())?;
+        let opening =
+            self.frame_start(visit.position, passage.samus, owners.random.number.word())?;
         let drawn = owners.random.number.next_draw().word();
         let start = ScopedFrameStart {
             start: opening,
-            scope,
+            scope: visit.scope,
         };
         let Some(StationRun {
             population,
@@ -638,7 +653,7 @@ impl Population<'_> {
             warning,
             warning_wait,
             shaft,
-            shaft_actors: overlay.filter(|_| station.escape_shaft.is_some()),
+            shaft_actors: overlay.filter(|_| room.station.escape_shaft.is_some()),
             ..Enemies::none(quake)
         }
         .receipt(population)
