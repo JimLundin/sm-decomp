@@ -340,7 +340,9 @@ struct BudgetRow {
 }
 
 #[derive(Debug, PartialEq)]
-struct PictureRow(FlightPictureRequest);
+struct PictureRow {
+    request: FlightPictureRequest,
+}
 
 impl<'de> Deserialize<'de> for PictureRow {
     fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
@@ -356,15 +358,15 @@ impl<'de> Deserialize<'de> for PictureRow {
 
         let request = match Notation::deserialize(decoder)? {
             Notation::Label(label) => match label.as_str() {
-                "InstallFlightArt" => FlightPictureRequest::InstallFlightArt,
-                "StopColourEffects" => FlightPictureRequest::ColourEffect(Request::StopAll),
-                _ => return Err(serde::de::Error::custom(label)),
-            },
+                "InstallFlightArt" => Ok(FlightPictureRequest::InstallFlightArt),
+                "StopColourEffects" => Ok(FlightPictureRequest::ColourEffect(Request::StopAll)),
+                _ => Err(<D::Error as serde::de::Error>::custom(label)),
+            }?,
             Notation::Start {
                 start_colour_effect,
             } => FlightPictureRequest::ColourEffect(Request::Start(start_colour_effect)),
         };
-        Ok(Self(request))
+        Ok(Self { request })
     }
 }
 
@@ -373,7 +375,7 @@ fn check_picture_requests(vector: &Vector, report: &FlightReport) {
         .output
         .iter()
         .flat_map(|output| &output.picture_requests)
-        .map(|row| row.0)
+        .map(|row| row.request)
         .collect();
     assert_eq!(report.picture_requests, expected, "{}", vector.id);
 }
