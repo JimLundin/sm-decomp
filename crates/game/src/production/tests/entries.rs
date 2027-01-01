@@ -93,7 +93,7 @@ fn repeated_location(progress: &session::progress::Progress) -> canonical::Check
     use types::{Area, BossKind, Event, Set, StationId};
 
     #[derive(serde::Serialize)]
-    struct ProgressWithRepeatedLocation<'a> {
+    struct RepeatedLocation<'a> {
         inventory: &'a Inventory,
         events: &'a Set<Event>,
         zebetites: ZebetiteCount,
@@ -105,7 +105,7 @@ fn repeated_location(progress: &session::progress::Progress) -> canonical::Check
         items_placed: core::num::Wrapping<u16>,
     }
 
-    canonical::try_to_bytes(&ProgressWithRepeatedLocation {
+    canonical::try_to_bytes(&RepeatedLocation {
         inventory: &progress.inventory,
         events: &progress.events,
         zebetites: progress.zebetites,

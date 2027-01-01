@@ -263,7 +263,10 @@ fn world_blocks_keeps_a_door_mark_past_the_list_for_solid_motion() {
     let mut source = blank_level_room(rooms::MORPH_BALL_ROOM);
     let past = BlockKind::new(9, u8::try_from(source.doors.len()).unwrap());
     let first = source.default.level.first_mut().unwrap();
-    first.kind = past;
+    *first = Block {
+        kind: past,
+        ..*first
+    };
     let world = World::new(Vec::from([source]), Vec::from([INTO_FALLING_TILE])).unwrap();
     let room = world.room(rooms::MORPH_BALL_ROOM).unwrap();
     let loaded = room.level(room.conditional.len()).unwrap();
