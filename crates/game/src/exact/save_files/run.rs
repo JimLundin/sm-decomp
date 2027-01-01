@@ -784,13 +784,10 @@ impl Format {
             .collect()
     }
 
-    pub(super) fn encode_run(&self, run: &RunSnapshot) -> EncodedRun {
+    pub(super) fn encode_run(&self, run: &RunSnapshot) -> Result<EncodedRun, Unencodable> {
+        let profile = profile_words(&run.profile, &binding_words(&run.profile)?);
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
-        let profile = match binding_words(&run.profile) {
-            Ok(bindings) => profile_words(&run.profile, &bindings),
-            Err(Unencodable(_)) => [0; PROFILE],
-        };
         copy_prefix(words, &profile);
         write(words, 170, destination_word(run.restart.destination));
         let StationId(station) = run.restart.station;
@@ -813,7 +810,7 @@ impl Format {
         for (word, pair) in words.iter_mut().zip(pairs) {
             *word = u16::from_le_bytes(pair);
         }
-        payload
+        Ok(payload)
     }
 }
 

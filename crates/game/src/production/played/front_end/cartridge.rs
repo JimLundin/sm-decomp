@@ -2,7 +2,7 @@ use super::{
     Answers, Content, Fault, FileSelect, FileStart, FrameInput, FrameReport, FrameStep,
     OpeningRules, Screen, Screens, Session, State, frame,
 };
-use crate::exact::save_files::{Format, writable};
+use crate::exact::save_files::{Format, Unencodable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use flow::modes::IntroCutTiming;
@@ -151,9 +151,6 @@ impl Cartridge {
             CutEnd::Finished => SaveFrameEnd::Finished,
         };
         let work = owner.end_frame(frame, end).map_err(cartridge_fault)?;
-        if let (SaveWork::PayloadWritten | SaveWork::Saved, Some(run)) = (&work, &owner.state.run) {
-            writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
-        }
         if let SaveWork::Inspected(report) = &work {
             self.files = report.valid_files();
             self.cursor = Some(report.cursor);
@@ -164,10 +161,14 @@ impl Cartridge {
 }
 
 fn cartridge_fault(refusal: Refusal) -> Fault {
-    if refusal == Refusal::UnfinishedFrame {
-        Fault::CartridgeReceipt
-    } else {
-        Fault::Cartridge(refusal.into())
+    match refusal {
+        Refusal::UnfinishedFrame => Fault::CartridgeReceipt,
+        Refusal::UnencodableButton(button) => Fault::Cartridge(Unencodable(button).into()),
+        Refusal::ActionPending
+        | Refusal::MenuUninspected
+        | Refusal::NoActiveSlot
+        | Refusal::NoRunStarted
+        | Refusal::NothingToComplete => Fault::Cartridge(refusal.into()),
     }
 }
 

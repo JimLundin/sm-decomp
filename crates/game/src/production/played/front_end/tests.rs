@@ -1196,3 +1196,37 @@ impl Screen {
         }
     }
 }
+
+#[test]
+fn a_restored_first_write_finishes_even_after_the_binding_becomes_unencodable() {
+    use save_files::{FlightFrame, FrameOfWork, SaveWork};
+    use scenes::cut::CutEnd::{Finished, Unfinished};
+
+    let format = crate::exact::save_files::Format::test_format();
+    let hands_on = FrameOfWork::Flight(FlightFrame::HandsOn);
+    let mut cartridge = rebound_after_refusal(&format, hands_on);
+    let mut complete = cartridge.clone();
+    complete.frame_end(&format, hands_on, Finished).unwrap();
+    assert_eq!(
+        cartridge.frame_end_report(&format, hands_on, Unfinished),
+        Ok(SaveWork::PayloadWritten)
+    );
+    let bytes = canonical::try_to_bytes(&cartridge).unwrap();
+    drop(cartridge);
+    let mut resumed: super::Cartridge = canonical::from_bytes(&bytes).unwrap();
+    let started = resumed.started().unwrap().clone();
+    let invalid = shooting_with(started, ControllerButton::Start);
+    resumed.state.hold_run(invalid.clone());
+    complete.state.hold_run(invalid);
+    let held = resumed.clone();
+    assert_eq!(
+        resumed.frame_end_report(&format, hands_on, Unfinished),
+        Ok(SaveWork::Nothing)
+    );
+    assert_eq!(resumed, held);
+    assert_eq!(
+        resumed.frame_end_report(&format, hands_on, Finished),
+        Ok(SaveWork::Nothing)
+    );
+    assert_eq!(resumed, complete);
+}

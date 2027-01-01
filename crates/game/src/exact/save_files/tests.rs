@@ -20,7 +20,7 @@ fn opaque_payload_and_battery_round_trip() {
             .collect(),
     )
     .unwrap();
-    assert_eq!(format.encode(&format.decode(&payload)), payload);
+    assert_eq!(format.encode(&format.decode(&payload)), Ok(payload));
 }
 
 fn marked_cell(area: Area, cell: usize) -> u8 {
@@ -69,7 +69,7 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
         restart,
         tail,
     };
-    let payload = format.encode(&run);
+    let payload = format.encode(&run).unwrap();
     assert_eq!(
         payload.as_slice().get(174..176),
         Some([0x2211, 0x4411].as_slice())
@@ -117,7 +117,7 @@ fn recognized_and_opaque_supply_words_round_trip() {
                     capacity: 10,
                 }
             );
-            assert_eq!(format.encode(&run), payload);
+            assert_eq!(format.encode(&run).unwrap(), payload);
         }
     }
 }
@@ -154,7 +154,7 @@ fn destination_and_area_words_round_trip_even_when_unnamed() {
             let run = format.decode(&payload);
             assert_eq!(run.restart.destination, destination);
             assert_eq!(run.restart.area, area);
-            assert_eq!(format.encode(&run), payload);
+            assert_eq!(format.encode(&run).unwrap(), payload);
         }
     }
 }
@@ -269,4 +269,52 @@ fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
     );
     marked.insert(Pair { x: 0, y: 1 });
     assert_eq!(explored_cells(&marked).to_bitmap().get(4), Some(&0x80));
+}
+
+fn raw_start_words() -> EncodedRun {
+    let mut payload = EncodedRun::zeroed();
+    for offset in [4, 8] {
+        payload
+            .as_mut_slice()
+            .get_mut(offset..=offset)
+            .unwrap()
+            .fill(0x1000);
+    }
+    payload
+}
+
+#[test]
+fn typed_start_is_refused_while_its_opaque_word_is_preserved() {
+    use ::save_files::{MoveDirection, PlayerProfile};
+    use types::ControllerButton;
+    use types::save_files::{Binding, Control, OpaqueValue};
+
+    let format = Format::test_format();
+    let payload = raw_start_words();
+    let run = format.decode(&payload);
+    let raw = Binding::Unrecognized(OpaqueValue::Word(0x1000));
+    assert_eq!(run.profile.controls[Control::Shoot], raw);
+    assert_eq!(run.profile.directions[MoveDirection::Up], raw);
+    assert_eq!(format.encode(&run).unwrap(), payload);
+    let start = Binding::Button(ControllerButton::Start);
+    let mut controls = run.profile.controls;
+    controls[Control::Shoot] = start;
+    let mut directions = run.profile.directions;
+    directions[MoveDirection::Up] = start;
+    for profile in [
+        PlayerProfile {
+            controls,
+            ..run.profile.clone()
+        },
+        PlayerProfile {
+            directions,
+            ..run.profile.clone()
+        },
+    ] {
+        let invalid = RunSnapshot {
+            profile,
+            ..run.clone()
+        };
+        assert_eq!(format.encode(&invalid), Err(ControllerButton::Start));
+    }
 }

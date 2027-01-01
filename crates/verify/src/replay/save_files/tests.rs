@@ -56,7 +56,7 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     mark(&mut run.maps[Area::Crateria], selected, 0xac);
     mark(&mut run.maps[Area::Crateria], unselected, 0x56);
     mark(&mut run.maps[Area::Ceres], selected, 0xfe);
-    let payload = format.encode(&run);
+    let payload = format.encode(&run).unwrap();
     let packed = payload.as_slice().get(174).copied().expect("packed maps");
     assert_eq!(packed.to_le_bytes()[0], 0xac);
     let decoded = format.decode(&payload);

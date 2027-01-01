@@ -71,8 +71,8 @@ impl SaveFormat for Format {
         self.0.incomplete
     }
 
-    fn encode(&self, run: &RunSnapshot) -> EncodedRun {
-        self.encode_run(run)
+    fn encode(&self, run: &RunSnapshot) -> Result<EncodedRun, types::ControllerButton> {
+        self.encode_run(run).map_err(|Unencodable(button)| button)
     }
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
