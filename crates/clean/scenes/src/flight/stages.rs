@@ -22,6 +22,7 @@ use types::program::clip;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlightPictureRequest {
     InstallFlightArt,
+    ShowGunshipRear,
     ColourEffect(Request),
 }
 
@@ -186,6 +187,7 @@ impl State {
         };
         StageEvents {
             picture_requests: Vec::from([
+                FlightPictureRequest::ShowGunshipRear,
                 FlightPictureRequest::ColourEffect(Request::Start(turn.engine_accent)),
                 FlightPictureRequest::ColourEffect(Request::Start(turn.navigation_light)),
             ]),

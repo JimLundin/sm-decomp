@@ -360,6 +360,7 @@ impl<'de> Deserialize<'de> for PictureRow {
         let request = match Notation::deserialize(decoder)? {
             Notation::Label(label) => match label.as_str() {
                 "InstallFlightArt" => Ok(FlightPictureRequest::InstallFlightArt),
+                "ShowGunshipRear" => Ok(FlightPictureRequest::ShowGunshipRear),
                 "StopColourEffects" => Ok(FlightPictureRequest::ColourEffect(Request::StopAll)),
                 _ => Err(D::Error::custom(label)),
             }?,
@@ -809,6 +810,7 @@ fn frame_differences(vector: &Vector, expected: &State) -> Vec<String> {
         Some(format!("state: expected {expected:?}, got {actual:?}"))
     };
     check_picture_requests(vector, &report);
+    assert_eq!(report.flash, expected.flash, "{}", vector.id);
     let music_difference = music_difference(vector.output.as_ref(), &report.music);
     let output_differences = vector
         .output
@@ -1417,6 +1419,7 @@ fn malformed_picture_requests_are_rejected() {
         "{ StartColourEffect = 4, extra = 1 }",
         "{ StopColourEffects = {} }",
         "{ InstallFlightArt = 1 }",
+        "{ ShowGunshipRear = {} }",
     ] {
         let row = format!("picture_requests = [{request}]");
         assert!(toml::from_str::<OutputRow>(&row).is_err(), "{row}");
