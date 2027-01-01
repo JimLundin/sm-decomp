@@ -610,8 +610,14 @@ fn station_entry_and_later_letters_restore_on_both_sides_of_a_hold() {
     ]));
     let before = live.save().unwrap();
     let mut held = live.restore_from(&before).unwrap();
-    let unsupported = cut(FrameEnd::TwoFinished([types::Set::default(); 2]));
-    assert!(held.advance_flight(unsupported).is_err());
+    let empty = types::Set::default();
+    let unsupported = cut(FrameEnd::TwoFinished([empty, empty]));
+    assert_eq!(
+        held.advance_flight(unsupported).err(),
+        Some(crate::production::flight_admission::AdvanceFault::Journey(
+            Fault::Opening(flow::modes::OpeningCutRefusal::TimingCoverage)
+        ))
+    );
     assert_eq!(held.save().unwrap(), before);
     let _ = held.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
     assert_eq!(station_page(&held), station_page(&live));
