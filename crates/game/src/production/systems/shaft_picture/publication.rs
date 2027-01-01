@@ -29,8 +29,11 @@ struct Prepared {
 }
 
 impl Sprites {
-    pub(crate) fn has_rules(&self, rules: Rules) -> bool {
+    pub(crate) fn has_rules(&self, rules: Rules, tables: Option<&blackout::Tables>) -> bool {
         match self {
+            Self::Deferred(state) if tables.is_none() => {
+                state.shown.is_none() && state.prepared.is_none()
+            }
             Self::Deferred(state) => match &state.prepared {
                 Some(draw) => draw.cursor.rules == rules,
                 None => true,
@@ -61,8 +64,8 @@ impl Sprites {
         platform: &mut Option<Platform>,
         tables: Option<&blackout::Tables>,
     ) {
-        if let (Self::Deferred(state), Some(history)) = (&*self, tables) {
-            *self = state.resume((video, platform), history);
+        if let Self::Deferred(state) = &*self {
+            *self = state.resume((video, platform), tables);
         }
     }
     fn defer(&mut self, batch: &NmiBatch, platform: &mut Option<Platform>) {
@@ -172,24 +175,24 @@ impl Deferred {
     fn resume(
         &self,
         (video, platform): (&mut Video, &mut Option<Platform>),
-        tables: &blackout::Tables,
+        tables: Option<&blackout::Tables>,
     ) -> Sprites {
         use crate::exact::sprites::table::encode;
-        if self.shown.is_some() {
+        if let (Some(()), Some(history)) = (self.shown, tables) {
             video
                 .batch
-                .stage_oam(&encode(&tables.published, &video.batch.oam));
+                .stage_oam(&encode(&history.published, &video.batch.oam));
             video.batch.restart_sprites();
             video.upload_oam();
         }
         video.publish_samus_tiles(self.art.each_ref().map(Option::as_ref));
         video.batch.queue_standing_strips(self.standing);
-        let Some(prepared) = &self.prepared else {
+        let (Some(prepared), Some(history)) = (&self.prepared, tables) else {
             return Sprites::Published;
         };
         video
             .batch
-            .stage_oam(&encode(&tables.prepared, &video.batch.oam));
+            .stage_oam(&encode(&history.prepared, &video.batch.oam));
         video.batch.reserve_sprites(prepared.cursor.used);
         platform.clone_from(&prepared.platform);
         Sprites::Pending

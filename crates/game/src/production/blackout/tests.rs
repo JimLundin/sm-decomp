@@ -192,6 +192,11 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         Some(render::Palette(std::array::repeat(grey))),
         PassagePublication::Held,
     );
+    state
+        .sprites
+        .prepared
+        .horizontal(render::budget::SlotsUsed::NONE, 41)
+        .unwrap();
     publish_after_hold(&mut state, &mut machine, &content, grey);
     let run = &state.owners.run;
     let saved = &machine.cartridge.state.cartridge.slots[types::file_select::Slot::Second];
@@ -290,7 +295,7 @@ fn with_queued_last(machine: &Machine, word: u16) -> Machine {
     }
 }
 
-fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
+fn assert_interrupted(state: &mut State, machine: &mut Machine, content: &Content) {
     assert_eq!(
         state
             .advance(
@@ -307,17 +312,30 @@ fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Co
         None,
         "an interrupted cut must not dispatch"
     );
+}
+fn assert_dispatches_once(state: &mut State, machine: &mut Machine, content: &Content) {
+    assert_interrupted(state, machine, content);
     state
         .colours
         .install(Some(render::Palette::BLACK), PassagePublication::Held);
     let grey = render::Colour::from_channels([16; 3]);
     let mut greyed = with_queued_last(&with_shown_last(machine, 0x8000), 0x1234);
+    state
+        .sprites
+        .prepared
+        .horizontal(render::budget::SlotsUsed::NONE, 17)
+        .unwrap();
+    greyed
+        .video
+        .memory
+        .show_oam(crate::state::video::Oam::default());
     let dispatch = state
         .advance(&mut greyed, NEW_CUT, content)
         .unwrap()
         .dispatch
         .unwrap();
     assert_eq!(dispatch.colours.0.last(), Some(&grey));
+    assert_eq!(dispatch.sprites.entries().first().unwrap().column, 41);
     assert_eq!(
         state.advance(machine, NEW_CUT, content).unwrap().dispatch,
         None,

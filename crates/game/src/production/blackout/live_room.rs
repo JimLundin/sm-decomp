@@ -187,19 +187,17 @@ impl LiveRoom {
 
     pub fn into_blackout(
         self,
-        RoomDeparture {
-            room,
-            room_video,
-            progress,
-        }: RoomDeparture<'_>,
+        departure: RoomDeparture<'_>,
         cartridge: &front_end::Cartridge,
         hud: LockedHud,
     ) -> Result<Transferred, TransferFault> {
         if self.is_awaiting_blank() && self.standing.is_some() {
-            let location = SaveLocation {
-                area: room.passage.room.area,
-                station: room.passage.station,
-            };
+            let RoomDeparture {
+                room,
+                room_video,
+                progress,
+            } = departure;
+            let location = shaft_location(room);
             let capture = cartridge
                 .capture_shaft_save(room, progress, location)
                 .map_err(TransferFault::Cartridge)?;
@@ -214,10 +212,7 @@ impl LiveRoom {
                 },
                 colours: departing_colours(room, room_video)?,
                 cursor: room_video.video.batch.sprites,
-                sprites: room_video
-                    .sprite_tables
-                    .take()
-                    .ok_or(TransferFault::MissingSprites)?,
+                sprites: departing_sprites(room_video)?,
                 platform: room_video.pending_platform(),
                 hud: Some(hud),
             };
@@ -229,6 +224,20 @@ impl LiveRoom {
             Err(TransferFault::Phase)
         }
     }
+}
+
+const fn shaft_location(room: &played::State) -> SaveLocation {
+    SaveLocation {
+        area: room.passage.room.area,
+        station: room.passage.station,
+    }
+}
+
+fn departing_sprites(video: &mut RoomVideo) -> Result<super::Tables, TransferFault> {
+    video
+        .sprite_tables
+        .take()
+        .ok_or(TransferFault::MissingSprites)
 }
 
 fn departing_colours(

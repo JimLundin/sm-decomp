@@ -219,7 +219,6 @@ pub(crate) fn read(
     format: &Format,
     entry: super::Entry,
 ) -> Result<StartOwners, Outcome> {
-    let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(|| start_fault(r))?;
     let slot = active_slot(r)?;
     let files = start_files(r, format, &capture, slot)?;
@@ -238,11 +237,11 @@ pub(crate) fn read(
         sprites: admitted_tables(r, &video)?,
         owners: Owners {
             scene,
-            countdown: hud::countdown_origin(ram)?,
+            countdown: hud::countdown_origin(&r.wram)?,
             run,
             live_map: capture.live_map,
             location: capture.location,
-            health: health_tail::decode(ram, Some(r.index))?,
+            health: health_tail::decode(&r.wram, Some(r.index))?,
         },
         platform,
         hud: None,
@@ -251,7 +250,7 @@ pub(crate) fn read(
         state,
         video: Box::new(video),
         cartridge: Box::new(files),
-        clock: crate::replay::played::frame::seed(ram)?,
+        clock: crate::replay::played::frame::seed(&r.wram)?,
     })
 }
 
@@ -272,7 +271,6 @@ pub(crate) fn entry_hud(r: &FrameRecord) -> Result<EntryHud, Outcome> {
 }
 
 pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
-    let ram = &r.wram;
     let capture = Capture::from_record(r)
         .ok_or_else(|| data_failure(Some(r.index), "blackout ordinary HUD inputs"))?;
     let facing = hud::facing(ram)?;

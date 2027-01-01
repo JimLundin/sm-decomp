@@ -104,6 +104,16 @@ fn show(room: &mut RoomVideo, content: &Content) {
 }
 
 #[test]
+fn an_empty_discard_resumes_before_the_first_draw() {
+    let fresh = RoomVideo::default();
+    let mut hidden = fresh.clone();
+    hidden.route_shaft_sprites(Some(RoomDisplay::Discard));
+    let mut resumed = restore(hidden);
+    resumed.route_shaft_sprites(Some(RoomDisplay::Encode));
+    assert_eq!(resumed, fresh);
+}
+
+#[test]
 fn restoring_discarded_sprites_retains_the_shown_art_and_pending_draw_separately() {
     let content = content();
     let mut live = RoomVideo::default();

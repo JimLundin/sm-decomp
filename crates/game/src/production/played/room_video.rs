@@ -227,7 +227,9 @@ impl RoomVideo {
 
     pub(in crate::production) fn has_sprite_rules(&self, rules: render::budget::Rules) -> bool {
         self.video.has_sprite_rules(rules)
-            && self.sprite_pending.has_rules(rules)
+            && self
+                .sprite_pending
+                .has_rules(rules, self.sprite_tables.as_ref())
             && self
                 .sprite_tables
                 .as_ref()

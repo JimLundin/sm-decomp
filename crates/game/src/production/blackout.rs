@@ -483,6 +483,18 @@ impl Step<'_> {
         Ok(requests)
     }
 
+    fn draw_countdown(
+        &mut self,
+        content: &Content,
+        timer: CountdownPicture,
+    ) -> Result<Vec<scenes::blackout::TimerSprite>, Fault> {
+        picture::draw(
+            &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
+            (&mut self.state.sprites.prepared, &mut self.state.cursor),
+            &content.figures,
+            timer,
+        )
+    }
     fn room(
         &mut self,
         pass: &RoomPass,
@@ -501,16 +513,13 @@ impl Step<'_> {
             .sprites
             .iter()
             .try_fold(PassPictures::NONE, |prepared, sprite| match sprite {
-                PassSprite::Countdown => picture::draw(
-                    &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
-                    (&mut self.state.sprites.prepared, &mut self.state.cursor),
-                    &content.figures,
-                    timer,
-                )
-                .map(|timer_sprites| PassPictures {
-                    timer: PreparedPicture { timer_sprites },
-                    ..prepared
-                }),
+                PassSprite::Countdown => {
+                    self.draw_countdown(content, timer)
+                        .map(|timer_sprites| PassPictures {
+                            timer: PreparedPicture { timer_sprites },
+                            ..prepared
+                        })
+                }
                 PassSprite::StandingPicture => {
                     self.standing(cut.standing, content)
                         .map(|standing| PassPictures {
