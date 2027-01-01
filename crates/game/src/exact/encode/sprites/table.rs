@@ -201,8 +201,11 @@ use crate::state::video::Video;
 use render::budget::{Cursor, SlotsUsed};
 pub type Tables = crate::exact::encode::staged::Staged<SpriteTable, SpriteTable>;
 
+pub(crate) fn blank(rules:Rules)->Result<SpriteTable,Refusal>{
+    admit(rules,&Oam::default())
+}
 pub(crate) fn empty(rules: Rules) -> Result<Tables, Refusal> {
-    let prepared = admit(rules, &Oam::default())?;
+    let prepared = blank(rules)?;
     Ok(Tables {
         published: prepared.clone(),
         prepared,
@@ -218,6 +221,19 @@ pub(crate) fn check_rules(table: &SpriteTable, rules: Rules) -> Result<(), Refus
 }
 
 impl Tables {
+    pub(crate) fn arrival(previous:Option<&SpriteTable>,rules:Rules)->Result<Self,Refusal>{
+        let mut tables=empty(rules)?;
+        if let Some(history)=previous {
+            let mut entries=tables.prepared.entries().to_vec();
+            let count=history.entries().len().min(entries.len());
+            let (prefix,_)=entries.split_at_mut(count);
+            let (carried,_)=history.entries().split_at(count);
+            prefix.copy_from_slice(carried);
+            let prepared=SpriteTable::restore(rules,entries).map_err(|_|Refusal::InvalidCursor)?;
+            tables.install(Some(prepared),rooms::doors::PassagePublication::Publishes);
+        }
+        Ok(tables)
+    }
     pub(crate) fn continuing(previous: Option<&Self>, rules: Rules) -> Result<Self, Refusal> {
         match previous {
             Some(history) => Ok(history.clone()),

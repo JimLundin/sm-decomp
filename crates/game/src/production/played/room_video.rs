@@ -192,13 +192,8 @@ impl RoomVideo {
         self.pending_platform
     }
 
-    pub fn admit_sprites(&mut self) -> Result<(), Fault> {
-        use crate::exact::sprites::table::admit;
-        let rules = self.video.batch.sprites.rules;
-        self.sprite_tables = Some(crate::production::blackout::Tables {
-            prepared: admit(rules, &self.video.batch.oam).map_err(Fault::Sprites)?,
-            published: admit(rules, &self.video.memory.oam).map_err(Fault::Sprites)?,
-        });
+    pub(in crate::production) fn arrive_with(&mut self,sprites:Option<&render::sprite::SpriteTable>)->Result<(),Fault>{
+        self.sprite_tables=Some(crate::production::blackout::Tables::arrival(sprites,self.video.batch.sprites.rules).map_err(Fault::Sprites)?);
         Ok(())
     }
 

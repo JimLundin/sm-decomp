@@ -234,10 +234,8 @@ impl RoomAdmission {
         };
         flight.check_unarmed_scene()?;
         same_format(content.format(), &self.content.cartridge_format)?;
-        let outgoing = flight.video().ok_or(AdmissionFault::WrongScope)?;
         let colours = render::Palettes {
-            current: crate::exact::encode::colours::read_palette(&outgoing.memory.cgram)
-                .ok_or(AdmissionFault::WrongScope)?,
+            current: state.palette.clone(),
             target: state.goal.colours(),
         };
         let current = flight.composed().ok_or(AdmissionFault::WrongScope)?;
@@ -259,7 +257,7 @@ impl RoomAdmission {
             .and_then(crate::VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
         video.install_arrival_image(platform, brightness, self.rules.sprites);
-        video.admit_sprites().map_err(AdmissionFault::Played)?;
+        video.arrive_with(state.sprites.as_ref()).map_err(AdmissionFault::Played)?;
         world.arrived(room, video, clock);
         flight.commit(self.admit_arrived(world, flight)?);
         Ok(())
