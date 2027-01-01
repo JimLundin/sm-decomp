@@ -279,6 +279,11 @@ fn label_rows(video: &mut Video) -> Result<&mut [[u16; MAP_SIDE]], VideoFault> {
     Ok(cells.as_chunks_mut::<MAP_SIDE>().0)
 }
 
+pub(crate) fn clear_label(video: &mut Video) -> Result<(), VideoFault> {
+    label_rows(video)?.fill([0; MAP_SIDE]);
+    Ok(())
+}
+
 pub(crate) fn station_letter(
     video: &mut Video,
     letter: scenes::flight::state::TypedLetter,

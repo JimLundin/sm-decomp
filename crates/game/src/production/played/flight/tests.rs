@@ -205,7 +205,7 @@ fn picture(scene: Scene) -> data::assets::flight::CeresFlight {
         let _ = effects.insert(reference, effect);
     }
     let art = data::assets::flight::Art {
-        letters: std::collections::BTreeMap::new(),
+        letters: station_cells(),
         sprite_tiles: TileSheet(std::iter::repeat_n(Tile::default(), SCENE_SHEET_TILES).collect()),
         palette: render::Palette::BLACK,
         effects,
@@ -508,4 +508,145 @@ fn the_turn_lights_hold_their_order_and_resume_together() {
     );
     let _ = live.advance_flight(finished()).unwrap();
     assert_eq!(resumed.video(), live.video());
+}
+
+fn station_cells() -> std::collections::BTreeMap<char, data::assets::art::Cell> {
+    let cell = data::assets::art::Cell::from_tilemap_word(0xad33);
+    std::collections::BTreeMap::from([('Q', cell)])
+}
+
+fn begin_label(
+    steps: Vec<Step<types::program::clip::Clip<Keystroke>>>,
+) -> crate::production::Production {
+    use crate::production::{Production, flight_admission};
+    use scenes::flight::state::FlightStage;
+    let initial = waiting_owners();
+    let pose = render::plane::PlanePose {
+        zoom: PlaneZoom::new(8192).unwrap(),
+        ..render::plane::PlanePose::CLEARED
+    };
+    let journey = Journey {
+        stage: Stage::Flight(State {
+            stage: FlightStage::FlyingAway,
+            pose,
+            ..State::begins()
+        }),
+        ..initial.journey
+    };
+    let owners = flight_admission::Continuation { journey, ..initial };
+    let art = Scene {
+        label: Program(steps),
+        ..scene()
+    };
+    let mut run = Production::seed_flight(
+        owners,
+        crate::production::played::tests::clock(),
+        checkpoint_content(art, flight_admission::Rules::REFERENCE),
+    )
+    .unwrap();
+    dirty_station_map(&mut run);
+    run
+}
+
+fn dirty_station_map(run: &mut crate::production::Production) {
+    let video = run
+        .state
+        .video
+        .as_mut()
+        .and_then(crate::VideoState::platform_mut)
+        .unwrap();
+    video
+        .memory
+        .vram
+        .as_mut_slice()
+        .get_mut(0x5bff..0x6001)
+        .unwrap()
+        .fill(0xace);
+}
+
+fn station_page(run: &crate::production::Production) -> &[u16] {
+    run.video()
+        .unwrap()
+        .memory
+        .vram
+        .as_slice()
+        .get(0x5bff..0x6001)
+        .unwrap()
+}
+
+#[test]
+fn station_entry_clears_the_label_even_without_a_first_letter() {
+    use types::program::clip::show;
+    for steps in [
+        Vec::from([Step::End]),
+        Vec::from([show(Keystroke::Pause, Frames::ONE), Step::End]),
+    ] {
+        let mut run = begin_label(steps);
+        let _ = run.advance_flight(finished()).unwrap();
+        let page = station_page(&run);
+        assert_eq!(page[0], 0xace);
+        assert_eq!(page[1..961].iter().find(|&&word| word != 0), None);
+        assert_eq!(page[961..].iter().find(|&&word| word != 0xace), None);
+    }
+}
+
+fn station_show(column: u16, row: u16) -> Step<types::program::clip::Clip<Keystroke>> {
+    use scenes::flight::state::{LabelPlace, TypedLetter};
+    types::program::clip::show(
+        Keystroke::Letter(TypedLetter {
+            letter: 'Q',
+            place: LabelPlace { column, row },
+        }),
+        Frames::ONE,
+    )
+}
+
+#[test]
+fn station_entry_and_later_letters_restore_on_both_sides_of_a_hold() {
+    let mut live = begin_label(Vec::from([
+        station_show(31, 29),
+        station_show(0, 0),
+        Step::End,
+    ]));
+    let before = live.save().unwrap();
+    let mut held = live.restore_from(&before).unwrap();
+    let unsupported = cut(FrameEnd::TwoFinished([types::Set::default(); 2]));
+    assert!(held.advance_flight(unsupported).is_err());
+    assert_eq!(held.save().unwrap(), before);
+    let _ = held.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    assert_eq!(station_page(&held), station_page(&live));
+    let mut resumed = held.restore_from(&held.save().unwrap()).unwrap();
+    let release = Cut {
+        work: session::modes::WorkStart::Continues,
+        ..finished()
+    };
+    let _ = resumed.advance_flight(release).unwrap();
+    let _ = live.advance_flight(finished()).unwrap();
+    assert_eq!(station_page(&resumed), station_page(&live));
+    let mut expected = [0xace; 1026];
+    expected.get_mut(1..961).unwrap().fill(0);
+    expected.get_mut(960..961).unwrap().fill(0xad33);
+    assert_eq!(station_page(&resumed), expected);
+    let mut next = live.restore_from(&resumed.save().unwrap()).unwrap();
+    let _ = next.advance_flight(cut(FrameEnd::NoneFinished)).unwrap();
+    assert_eq!(station_page(&next), expected);
+    let mut continued = next.restore_from(&next.save().unwrap()).unwrap();
+    let _ = continued.advance_flight(release).unwrap();
+    expected.get_mut(1..2).unwrap().fill(0xad33);
+    assert_eq!(station_page(&continued), expected);
+}
+
+#[test]
+fn station_letter_outside_the_label_refuses_the_whole_entry() {
+    use crate::exact::art::VideoFault;
+    use crate::production::flight_admission::AdvanceFault;
+    for (column, row) in [(32, 0), (0, 30)] {
+        let mut run = begin_label(Vec::from([station_show(column, row), Step::End]));
+        let before = run.save().unwrap();
+        assert_eq!(
+            run.advance_flight(finished()).err(),
+            Some(AdvanceFault::Picture(VideoFault::OutsideVram))
+        );
+        assert_eq!(run.save().unwrap(), before);
+    }
 }

@@ -379,6 +379,10 @@ impl CheckpointContent {
                 let _ = initial.replace(self.art.palette.clone());
                 Ok(None)
             }
+            FlightPictureRequest::ClearStationLabel => {
+                tiles::clear_label(video).map_err(AdvanceFault::Picture)?;
+                Ok(None)
+            }
             FlightPictureRequest::ShowGunshipRear => {
                 video.batch.registers.enable_gunship_flash();
                 tiles::station_drawing(
