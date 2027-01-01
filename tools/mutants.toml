@@ -2945,10 +2945,24 @@ case = "ridley/alternate-warning"
 [[fault]]
 name = "ceres-samus-restarts-sprite-table"
 responsibility = "ceres"
-file = "crates/game/src/exact/encode/sprites.rs"
-before = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {'''
-after = '''    pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
-        self.restart_sprites();'''
+file = "crates/game/src/production/played/ridley_picture.rs"
+before = '''        let frame = batch
+            .compose_frame(sets, &order, &requests)
+            .map_err(Fault::Sprites)?;
+        Ok(Spans {
+            samus: samus.map(|_| span(&frame, visible)),'''
+after = '''        let frame = batch
+            .compose_frame(sets, &order, &requests)
+            .map_err(Fault::Sprites)?;
+        let mut drawn = samus.map(|_| span(&frame, visible.clone()));
+        if let Some(range) = &mut drawn {
+            let restarted = batch
+                .compose_frame(sets, &order, &requests[start..])
+                .map_err(Fault::Sprites)?;
+            range.end = span(&restarted, 0..visible.len()).end;
+        }
+        Ok(Spans {
+            samus: drawn,'''
 case = "ridley/ordinary-picture"
 
 [[fault]]
