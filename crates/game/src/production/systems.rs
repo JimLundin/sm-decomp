@@ -73,16 +73,6 @@ pub struct Rules {
     pub ceres_flight: Option<flight_admission::Rules>,
 }
 
-impl Rules {
-    pub(super) fn after_opening(&self) -> Self {
-        Self {
-            front_end: None,
-            flashback: flashback::Rules::REFERENCE,
-            ..self.clone()
-        }
-    }
-}
-
 impl Default for Rules {
     fn default() -> Self {
         Self {

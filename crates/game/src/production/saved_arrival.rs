@@ -1,9 +1,10 @@
+use super::content::SceneInputs;
 use flow::modes::OpeningMusicState;
 
 use super::played::{self, front_end};
 use super::{
-    Bus, Content, Context, FrameInput, Identity, Production, ProductionFault, RoomOutput,
-    SceneContent, SceneFrame, SceneOutputs, System, Unsupported, systems,
+    Bus, FrameInput, Production, ProductionFault, RoomOutput, SceneContent, SceneFrame,
+    SceneOutputs, System, Unsupported, systems,
 };
 use crate::content::encounter::Sources;
 use crate::{ModeState, VideoState};
@@ -95,32 +96,27 @@ impl Production {
     ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
         let mut arrived = arrival.state;
-        let content = Content {
-            scene: Some(SceneContent::Played(Box::new(cut.content.clone()))),
-            ..self.context.content.clone()
-        };
-        let rules = super::Rules {
-            played: Some(cut.rules.clone()),
-            ..self.context.rules.after_opening()
-        };
         let selection = self.selection();
-        systems::validate(&arrived, selection, &content, &rules).map_err(|_| wrong)?;
-        let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
+        let context = self
+            .context
+            .for_scene(
+                SceneInputs::station(Box::new(cut.content.clone()), cut.rules.clone()),
+                self.context.rules.departure,
+            )
+            .map_err(|_| wrong)?;
+        systems::validate(&arrived, selection, &context.content, &context.rules)
+            .map_err(|_| wrong)?;
         let played_input = FrameInput {
             scene: Some(SceneFrame::Played(cut.frame.into())),
             ..input
         };
-        let bus = systems::FrameWork::systems(&mut arrived, &content, &rules)
+        let bus = systems::FrameWork::systems(&mut arrived, &context.content, &context.rules)
             .advance(selection, played_input)?
             .for_saved_arrival(arrival.station)?;
         self.commit(Self {
             admitted: systems::Admitted::new(arrived, selection, None),
             journey: None,
-            context: Box::new(Context {
-                content,
-                rules,
-                identity,
-            }),
+            context: Box::new(context),
         });
         Ok(bus)
     }

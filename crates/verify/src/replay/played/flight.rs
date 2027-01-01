@@ -252,7 +252,7 @@ pub(super) fn initial_effects() -> render::colour_effects::ColourEffectsState {
     )
 }
 
-fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
+pub(super) fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     let frame = frame::seed(&seed.wram)?;
     let journey = if super::is_finished(seed) {
         flight::Journey::start()

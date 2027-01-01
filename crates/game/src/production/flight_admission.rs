@@ -1,3 +1,4 @@
+use super::content::SceneInputs;
 use super::played::{flight, front_end, room_video::EnemyStaging};
 use super::{
     AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
@@ -510,35 +511,25 @@ pub const fn save_work(before: flight::Stage, after: flight::Stage) -> ::save_fi
     }
 }
 
-struct FlightScope {
-    content: Content,
-    rules: super::Rules,
-}
-
 impl super::Context {
     pub(super) fn restore_flight_context(
         &self,
         flight: &CheckpointContent,
     ) -> Result<Box<Self>, AdmissionFault> {
-        let FlightScope { content, rules } = self.for_flight(flight);
-        let identity = super::Identity::new(&content, &rules)?;
-        Ok(Box::new(Self {
-            content,
-            rules,
-            identity,
-        }))
-    }
-
-    fn for_flight(&self, flight: &CheckpointContent) -> FlightScope {
-        let rules = super::Rules {
-            ceres_flight: Some(flight.rules()),
-            ..self.rules.after_opening()
-        };
-        let content = Content {
-            scene: Some(SceneContent::CeresFlight(Box::new(flight.clone()))),
-            ..self.content.clone()
-        };
-        FlightScope { content, rules }
+        self.for_scene(
+            SceneInputs {
+                content: Content {
+                    scene: Some(SceneContent::CeresFlight(Box::new(flight.clone()))),
+                    ..Content::default()
+                },
+                rules: super::Rules {
+                    ceres_flight: Some(flight.rules()),
+                    ..super::Rules::default()
+                },
+            },
+            self.rules.departure,
+        )
+        .map(Box::new)
     }
 }
 
@@ -578,8 +569,8 @@ impl Production {
             .profile
             .follow_controls(controls);
         flight.begin_video(&mut world)?;
-        let FlightScope { content, rules } = self.context.for_flight(flight);
-        let next = Self::admit(world, self.selection(), content, rules)?;
+        let context = self.context.restore_flight_context(flight)?;
+        let next = context.admit(world, self.selection())?;
         self.commit(next);
         Ok(())
     }

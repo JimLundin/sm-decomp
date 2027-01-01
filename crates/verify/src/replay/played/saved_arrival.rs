@@ -308,16 +308,17 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
-    let opening_scenes = imported.assets.scenes.intro.scene.clone();
-    let content = borrowed.played.content().clone();
-    let rules = borrowed.played.rules().clone();
     let battery = ::save_files::BatteryImage::new(native.sram.clone()).unwrap();
     let arrival = ArrivalFixture {
         room_seed: borrowed.room,
         native,
-        played: content,
-        rules,
-        opening_scenes,
+        played: borrowed.played.content().clone(),
+        rules: borrowed.played.rules().clone(),
+        opening_scenes: imported.assets.scenes.intro.scene.clone(),
+        flight: game::production::flight_admission::CheckpointContent::from_cartridge(
+            &imported.assets,
+            crate::replay::music_request::bank()?,
+        ),
     };
     let SelectedRun {
         slot,
@@ -423,6 +424,7 @@ fn invented_progress(progress: ::save_files::Progress) -> ::save_files::Progress
 }
 
 struct ArrivalFixture {
+    flight: game::production::flight_admission::CheckpointContent,
     room_seed: Option<super::seed::Room>,
     native: oracle_record::FrameRecord,
     played: played::Content,
@@ -431,6 +433,42 @@ struct ArrivalFixture {
 }
 
 impl ArrivalFixture {
+    fn check_station_identity(&self, saved_arrival: &Production) -> Result<(), Outcome> {
+        let sources = tests::sources();
+        let lock = super::read_lock(&sources)?;
+        let seed = super::open_rows(&sources, &lock, "any-fly-to-ceres")?.record(0)?;
+        let mut start = super::flight::seeded(&seed)?;
+        start
+            .owners
+            .journey
+            .arrive_in(render::light::ScreenLight::FULL);
+        let mut flight =
+            Production::seed_flight(start.owners, start.frame, self.flight.clone()).unwrap();
+        let rooms =
+            game::production::RoomAdmission::new(self.played.clone(), self.rules.clone()).unwrap();
+        rooms.after_flight(&mut flight).unwrap();
+        tests::check_active_rules(
+            saved_arrival,
+            Rules {
+                played: Some(self.rules.clone()),
+                ..Rules::default()
+            },
+        );
+        let saved = saved_arrival.save().unwrap();
+        let restored = flight
+            .restore_from(&saved)
+            .expect("flight and saved arrival share Station identity");
+        assert!(restored.eq(saved_arrival), "Flight restores the saved room");
+        let snapshot = rooms
+            .restore(&saved)
+            .expect("direct admission shares Station identity");
+        assert!(
+            rooms.admit(snapshot).unwrap().eq(saved_arrival),
+            "direct admission restores the saved room"
+        );
+        Ok(())
+    }
+
     fn exercise(
         &self,
         standard_bg3: &[u16],
@@ -463,11 +501,7 @@ impl ArrivalFixture {
         opening(&mut production, language, first_cut)?;
         let saved = selected(&production, &self.played, battery, language)?;
         let restored = first_room(&mut production, first_cut, &saved, standard_bg3)?;
-        let active = Rules {
-            played: Some(self.rules.clone()),
-            ..Rules::default()
-        };
-        tests::check_active_rules(&production, active);
+        self.check_station_identity(&production)?;
         continue_in_rooms(&mut production, restored, first_cut, &saved)?;
         Ok(saved.run)
     }
@@ -519,7 +553,10 @@ fn boot(
             ))),
             ..Content::default()
         },
-        tests::one_hit_opening(),
+        Rules {
+            ceres_flight: Some(game::production::flight_admission::Rules::REFERENCE),
+            ..tests::one_hit_opening()
+        },
     )
     .unwrap()
 }

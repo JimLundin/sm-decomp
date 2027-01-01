@@ -1,4 +1,5 @@
 use super::contacts;
+use super::content::SceneInputs;
 use super::played::room_video::RoomVideo;
 use super::{
     AdmissionFault, Content, Context, Identity, Production, Rules, SavedProduction, SceneContent,
@@ -110,10 +111,9 @@ impl RoomAdmission {
 
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
         content.check_encounter(&rules)?;
-        let identity = Identity::new(
-            &context_content(Box::new(content.clone())),
-            &context_rules(rules.clone()),
-        )?;
+        let identity = SceneInputs::station(Box::new(content.clone()), rules.clone())
+            .context()?
+            .identity;
         Ok(Self {
             content: Box::new(content),
             rules: Box::new(rules),
@@ -160,6 +160,7 @@ impl RoomAdmission {
         contacts::Beam { power, rules }: contacts::Beam,
         door_contacts: Option<contacts::Policy>,
     ) -> Result<Production, AdmissionFault> {
+        let inputs = self.inputs();
         Production::admit_world(
             crate::State {
                 projectiles: Some(snapshot.shots),
@@ -168,12 +169,12 @@ impl RoomAdmission {
             systems::scene_selection(),
             Content {
                 projectiles: Some(super::ProjectileContent::Ordinary(power)),
-                ..context_content(self.content.clone())
+                ..inputs.content
             },
             Rules {
                 projectiles: rules,
                 door_contacts,
-                ..context_rules(self.rules.as_ref().clone())
+                ..inputs.rules
             },
         )
     }
@@ -268,26 +269,25 @@ impl RoomAdmission {
         world: Box<crate::State<OpeningMusicState>>,
         flight: &Production,
     ) -> Result<Production, AdmissionFault> {
-        let scene_content = Content {
-            scene: Some(SceneContent::Played(self.content.clone())),
-            ..flight.context.content.clone()
-        };
-        let rules = Rules {
-            ceres_flight: None,
-            played: Some(self.rules.as_ref().clone()),
-            ..flight.context.rules.clone()
-        };
-        Production::admit(world, flight.selection(), scene_content, rules)
+        flight
+            .context
+            .for_scene(self.inputs(), flight.context.rules.departure)?
+            .admit(world, flight.selection())
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
         room_snapshot(*production.admitted.into_world())
     }
 
+    fn inputs(&self) -> SceneInputs {
+        SceneInputs::station(self.content.clone(), self.rules.as_ref().clone())
+    }
+
     pub(super) fn context(&self) -> Context {
+        let SceneInputs { content, rules } = self.inputs();
         Context {
-            content: context_content(self.content.clone()),
-            rules: context_rules(self.rules.as_ref().clone()),
+            content,
+            rules,
             identity: self.identity,
         }
     }
@@ -419,9 +419,11 @@ impl Production {
         admitted: crate::State<OpeningMusicState>,
         content: super::escape_departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        let loaded = self.context.content.clone().with_escape(content);
-        let rules = self.context.rules.for_escape(self.played_rules()?.sprites);
-        let next = Self::admit_world(admitted, self.selection(), loaded, rules)
+        let sprites = self.played_rules()?.sprites;
+        let next = self
+            .context
+            .escape_context(content, sprites)
+            .and_then(|context| context.admit(Box::new(admitted), self.selection()))
             .map_err(ShaftAdmissionFault::Admission)?;
         self.commit(next);
         Ok(())
@@ -490,33 +492,25 @@ impl Context {
     ) -> Result<Box<Self>, AdmissionFault> {
         let rooms = &cartridge.rooms;
         let escape = hud.departure_content(&rooms.content, &rooms.rules, &cartridge.departure);
-        let content = self.content.clone().with_escape(escape);
-        let rules = self.rules.after_opening().for_escape(rooms.rules.sprites);
-        let identity = Identity::new(&content, &rules)?;
-        Ok(Box::new(Self {
-            content,
-            rules,
-            identity,
-        }))
+        self.escape_context(escape, rooms.rules.sprites)
+            .map(Box::new)
     }
-}
 
-impl Content {
-    fn with_escape(self, escape: super::escape_departure::Content) -> Self {
-        Self {
-            scene: Some(SceneContent::Escape(Box::new(escape))),
-            ..self
-        }
-    }
-}
-
-impl Rules {
-    fn for_escape(&self, sprites: render::budget::Rules) -> Self {
-        Self {
-            departure: self.departure.with_sprites(sprites),
-            played: None,
-            ..self.clone()
-        }
+    fn escape_context(
+        &self,
+        escape: super::escape_departure::Content,
+        sprites: render::budget::Rules,
+    ) -> Result<Self, AdmissionFault> {
+        self.for_scene(
+            SceneInputs {
+                content: Content {
+                    scene: Some(SceneContent::Escape(Box::new(escape))),
+                    ..Content::default()
+                },
+                rules: Rules::default(),
+            },
+            self.rules.departure.with_sprites(sprites),
+        )
     }
 }
 
@@ -955,20 +949,6 @@ const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
         | front_end::Fault::IntroCoverage(_)
         | front_end::Fault::Opening(_)
         | front_end::Fault::Intro(_) => played::Fault::CartridgeReceipt,
-    }
-}
-
-fn context_content(content: Box<played::Content>) -> Content {
-    Content {
-        scene: Some(SceneContent::Played(content)),
-        ..Content::default()
-    }
-}
-
-fn context_rules(rules: played::Rules) -> Rules {
-    Rules {
-        played: Some(rules),
-        ..Rules::default()
     }
 }
 

@@ -1,4 +1,4 @@
-use super::AdmissionFault;
+use super::{AdmissionFault, Content, Rules, SceneContent, played};
 use crate::exact::checkpoint_identity::Identity;
 use data::assets::samus::{MovementPoses, PoseContent, PoseContentFault};
 use player::pose::Pose;
@@ -82,6 +82,81 @@ pub(super) struct Context {
     pub content: super::Content,
     pub rules: super::Rules,
     pub identity: Identity,
+}
+
+pub(super) struct SceneInputs {
+    pub content: Content,
+    pub rules: Rules,
+}
+
+impl SceneInputs {
+    pub(super) fn station(content: Box<played::Content>, rules: played::Rules) -> Self {
+        Self {
+            content: Content {
+                scene: Some(SceneContent::Played(content)),
+                ..Content::default()
+            },
+            rules: Rules {
+                played: Some(rules),
+                ..Rules::default()
+            },
+        }
+    }
+
+    pub(super) fn context(self) -> Result<Context, AdmissionFault> {
+        let identity = Identity::new(&self.content, &self.rules)?;
+        Ok(Context {
+            content: self.content,
+            rules: self.rules,
+            identity,
+        })
+    }
+}
+
+impl Context {
+    pub(super) fn for_scene(
+        &self,
+        next: SceneInputs,
+        departure: played::departure::Rules,
+    ) -> Result<Self, AdmissionFault> {
+        let content = &self.content;
+        let rules = &self.rules;
+        SceneInputs {
+            content: Content {
+                movement: content.movement.clone(),
+                appearance: content.appearance.clone(),
+                audio: content.audio.clone(),
+                projectiles: content.projectiles.clone(),
+                authored: content.authored.clone(),
+                scene: next.content.scene,
+            },
+            rules: Rules {
+                movement: rules.movement.clone(),
+                appearance: rules.appearance.clone(),
+                camera: rules.camera,
+                progress: rules.progress.clone(),
+                projectiles: rules.projectiles,
+                door_contacts: rules.door_contacts.clone(),
+                zebes: rules.zebes,
+                departure,
+                ..next.rules
+            },
+        }
+        .context()
+    }
+
+    pub(super) fn admit(
+        self,
+        state: Box<crate::State<flow::modes::OpeningMusicState>>,
+        selection: super::systems::Selection,
+    ) -> Result<super::Production, AdmissionFault> {
+        super::systems::validate(&state, selection, &self.content, &self.rules)?;
+        Ok(super::Production {
+            admitted: super::systems::Admitted::new(state, selection, None),
+            journey: None,
+            context: Box::new(self),
+        })
+    }
 }
 
 #[cfg(test)]
