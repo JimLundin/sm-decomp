@@ -130,16 +130,21 @@ fn check_owner_refusal(
         contribution(
             SpriteFrameInputs { rules, sets },
             order,
-            SlotsUsed(4),
+            SlotsUsed::restore(rules, 4).unwrap(),
             &accepted_then_refused
         ),
         Err(SpriteContributionRefused::NoOwnerSet(error))
     );
-    let invalid = SlotsUsed(u16::MAX);
+    let invalid = u16::MAX;
     assert_eq!(
-        contribution(SpriteFrameInputs { rules, sets }, order, invalid, requests),
+        render::sprite::contribution_raw(
+            SpriteFrameInputs { rules, sets },
+            order,
+            invalid,
+            requests
+        ),
         Err(SpriteContributionRefused::InvalidCursor(InvalidCursor {
-            raw: invalid.0
+            raw: invalid
         }))
     );
 }

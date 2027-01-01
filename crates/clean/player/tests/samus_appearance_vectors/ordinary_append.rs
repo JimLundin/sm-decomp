@@ -301,7 +301,7 @@ fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
             sets: &sets,
         },
         &order,
-        SlotsUsed(start),
+        SlotsUsed::restore(Rules::REFERENCE, start).unwrap(),
         &requests,
     )
     .expect("expected the contribution to be placed")
@@ -518,7 +518,7 @@ fn check_empty_case(vector: &AppendVector, opportunity: Opportunity, art: GivenA
             let start = vector.start.unwrap();
             let appended = appended(&draws, start);
             assert_eq!(appended.writes.len(), 0, "{id}: an empty map takes no slot");
-            assert_eq!(appended.next, SlotsUsed(start), "{id}: the cursor stays");
+            assert_eq!(appended.next().count(), start, "{id}: the cursor stays");
             EmptyCase::Known
         }
         _ => EmptyCase::Unknown,

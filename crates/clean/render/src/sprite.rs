@@ -9,7 +9,7 @@ pub use figure::{SpriteFigure, SpritePiece};
 pub use frame::{
     SpriteContribution, SpriteContributionRefused, SpriteFrame, SpriteFrameInputs,
     SpritePieceIndex, SpritePlacedPiece, SpriteRequestIndex, SpriteRequestOutcome, contribution,
-    frame,
+    contribution_raw, frame,
 };
 pub use look::{
     SpriteArtBase, SpriteColours, SpriteLook, SpritePicture, SpritePriority, SpriteSize,

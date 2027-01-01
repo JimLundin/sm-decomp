@@ -92,8 +92,8 @@ fn check(
         requests,
     )
     .map_err(|_| SetupError::Frame)?;
-    assert_eq!(result.rules, rules);
-    assert_eq!(result.next, SlotsUsed(next));
+    assert_eq!(result.rules(), rules);
+    assert_eq!(result.next().count(), next);
     assert_eq!(
         result.hidden.map(|range| ExpectedHidden {
             first: range.first.get(),
@@ -283,5 +283,27 @@ fn check_refused_trial(requests: &[SpriteDrawRequest]) -> Result<(), SetupError>
         ),
         Err(SpriteContributionRefused::PastTheReach { outcomes })
     );
+    Ok(())
+}
+
+#[test]
+fn a_larger_budget_cannot_admit_a_cursor_for_a_smaller_one() -> Result<(), SetupError> {
+    let rules = small()?;
+    let mut used = SlotsUsed::restore(Rules::REFERENCE, 18).unwrap();
+    let invalid = render::budget::InvalidCursor { raw: 18 };
+    assert_eq!(
+        contribution(
+            SpriteFrameInputs { rules, sets: &SETS },
+            &SpriteFrameOrder::only(SpriteLayer::Effects),
+            used,
+            &[],
+        ),
+        Err(SpriteContributionRefused::InvalidCursor(invalid))
+    );
+    assert_eq!(
+        render::budget::finish_checked(rules, &mut used),
+        Err(invalid)
+    );
+    assert_eq!(used.count(), 18);
     Ok(())
 }

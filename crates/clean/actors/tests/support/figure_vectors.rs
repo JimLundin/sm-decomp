@@ -568,9 +568,9 @@ struct PartDrawVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BudgetRun {
-    start: SlotsUsed,
+    start: u16,
     destinations: Vec<Destination>,
-    next: SlotsUsed,
+    next: u16,
 }
 
 #[derive(Deserialize)]
@@ -734,7 +734,7 @@ impl PartDrawVector {
                     sets: &sprite_sets(),
                 },
                 order,
-                run.start,
+                SlotsUsed::restore(budget, run.start).unwrap(),
                 requests,
             )
             .unwrap();
@@ -748,7 +748,7 @@ impl PartDrawVector {
                 .map(|piece| Destination::of(piece.placement))
                 .collect();
             assert_eq!(destinations, run.destinations);
-            assert_eq!(result.next, run.next);
+            assert_eq!(result.next().count(), run.next);
         }
     }
 

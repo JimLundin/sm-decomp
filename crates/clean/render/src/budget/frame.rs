@@ -20,11 +20,32 @@ pub struct InvalidCursor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "SavedCursor")]
 pub struct Cursor {
-    pub rules: Rules,
-    pub used: SlotsUsed,
+    rules: Rules,
+    used: SlotsUsed,
 }
 
 impl Cursor {
+    pub const fn restore(rules: Rules, raw: u16) -> Result<Self, InvalidCursor> {
+        match SlotsUsed::restore(rules, raw) {
+            Ok(used) => Ok(Self { rules, used }),
+            Err(error) => Err(error),
+        }
+    }
+
+    #[must_use]
+    pub const fn rules(self) -> Rules {
+        self.rules
+    }
+
+    #[must_use]
+    pub const fn used(self) -> SlotsUsed {
+        self.used
+    }
+
+    pub(crate) fn place(&mut self, mode: Placing) -> Result<Option<Placement>, PastTheReach> {
+        self.used.place(self.rules, mode)
+    }
+
     #[must_use]
     pub const fn start(rules: Rules) -> Self {
         Self {
@@ -44,21 +65,14 @@ impl TryFrom<SavedCursor> for Cursor {
     type Error = InvalidCursor;
 
     fn try_from(SavedCursor { rules, used }: SavedCursor) -> Result<Self, Self::Error> {
-        Ok(Self {
-            rules,
-            used: SlotsUsed::restore(rules, used)?,
-        })
+        Self::restore(rules, used)
     }
 }
 
 impl SlotsUsed {
-    pub(crate) fn place(
-        &mut self,
-        rules: Rules,
-        mode: Placing,
-    ) -> Result<Option<Placement>, PastTheReach> {
+    fn place(&mut self, rules: Rules, mode: Placing) -> Result<Option<Placement>, PastTheReach> {
         let raw = self.0;
-        let placement = match (rules.slots.next(Self(raw)), mode) {
+        let placement = match (rules.slots.next(*self), mode) {
             (Next::Free(slot), _) => Ok(Some(Placement::Slot(slot))),
             (Next::PastTheEnd(_) | Next::AtTheReach, Placing::Capped) => Ok(None),
             (Next::PastTheEnd(setting), _) => Ok(Some(Placement::Beyond(setting))),
@@ -75,24 +89,11 @@ impl SlotsUsed {
     }
 
     pub const fn restore(rules: Rules, raw: u16) -> Result<Self, InvalidCursor> {
-        Self(raw).checked(rules)
-    }
-
-    pub(crate) const fn checked(self, rules: Rules) -> Result<Self, InvalidCursor> {
-        let Self(raw) = self;
         if raw <= rules.slots.reach() {
-            Ok(self)
+            Ok(Self(raw))
         } else {
             Err(InvalidCursor { raw })
         }
-    }
-}
-
-impl TryFrom<u16> for SlotsUsed {
-    type Error = InvalidCursor;
-
-    fn try_from(raw: u16) -> Result<Self, InvalidCursor> {
-        Self::restore(Rules::REFERENCE, raw)
     }
 }
 
@@ -148,8 +149,15 @@ pub const fn finish_checked(
     rules: Rules,
     used: &mut SlotsUsed,
 ) -> Result<Option<HiddenSlots>, InvalidCursor> {
-    match used.checked(rules) {
+    match SlotsUsed::restore(rules, used.count()) {
         Ok(_) => Ok(finish_frame(rules, used)),
         Err(invalid) => Err(invalid),
     }
+}
+
+pub fn finish_raw(rules: Rules, raw: &mut u16) -> Result<Option<HiddenSlots>, InvalidCursor> {
+    let mut used = SlotsUsed::restore(rules, *raw)?;
+    let hidden = finish_frame(rules, &mut used);
+    *raw = used.count();
+    Ok(hidden)
 }

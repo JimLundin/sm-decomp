@@ -182,7 +182,7 @@ impl GroupRow {
                     Rules::REFERENCE.slots,
                     &requests,
                 );
-                accepted.next
+                accepted.next()
             }
             Some(ReachRefusal::PastTheReach) => {
                 assert_eq!(
@@ -196,7 +196,7 @@ impl GroupRow {
                 previous
             }
         };
-        assert_eq!(next, SlotsUsed(self.next), "{id}");
+        assert_eq!(next.count(), self.next, "{id}");
         next
     }
 }
@@ -303,7 +303,7 @@ impl OrderedVector {
             &requests,
         );
         let next = call.check_result(result, cursor, &self.id);
-        assert_eq!(next, SlotsUsed(call.next), "{}", self.id);
+        assert_eq!(next.count(), call.next, "{}", self.id);
         next
     }
 }
@@ -344,7 +344,7 @@ impl CallRow {
                 .flat_map(PlacementRun::placements),
         );
         assert_eq!(actual, expected, "{id}");
-        accepted.next
+        accepted.next()
     }
 }
 
@@ -420,11 +420,11 @@ struct FinishRow {
 impl CursorRow {
     fn check(&self, id: &str) {
         let rules = rules(Some(self.slots));
-        let start = SlotsUsed(self.start);
+        let start = self.start;
         let mut next = start;
         let restored = SlotsUsed::restore(rules, self.start);
         assert_eq!(
-            restored,
+            restored.map(SlotsUsed::count),
             if self.restore == FixtureCheck::Yes {
                 Ok(start)
             } else {
@@ -432,7 +432,7 @@ impl CursorRow {
             },
             "{id}"
         );
-        let finished = finish_checked(rules, &mut next);
+        let finished = render::budget::finish_raw(rules, &mut next);
         match self.finish.refusal {
             None => {
                 let hidden = finished.unwrap().map(hidden_range);
@@ -447,26 +447,26 @@ impl CursorRow {
                 assert_eq!(self.finish.hidden, None, "{id}");
             }
         }
-        assert_eq!(next, SlotsUsed(self.finish.next), "{id}");
+        assert_eq!(next, self.finish.next, "{id}");
         self.check_append(rules, start, id);
     }
 
-    fn check_append(&self, rules: Rules, start: SlotsUsed, id: &str) {
+    fn check_append(&self, rules: Rules, start: u16, id: &str) {
         let layer = SpriteLayer::SceneObjects;
         let order = SpriteFrameOrder::only(layer);
         let sets = super::vector_sets();
         let inputs = SpriteFrameInputs { rules, sets: &sets };
-        let empty = contribution(inputs, &order, start, &[]);
+        let empty = render::sprite::contribution_raw(inputs, &order, start, &[]);
         self.check_empty(empty, start, id);
         let figure = SpriteFigure::new(Vec::from([PLAIN.piece()]), Vec::new()).unwrap();
         let request =
             SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, Placing::Lone);
-        let lone = contribution(inputs, &order, start, &[request]);
+        let lone = render::sprite::contribution_raw(inputs, &order, start, &[request]);
         match self.lone_refusal {
             None => assert_eq!(lone.as_ref().err(), None, "{id}: {lone:?}"),
             Some(LoneRefusal::InvalidCursor) => assert_eq!(
                 lone.unwrap_err(),
-                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start.0 }),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start }),
                 "{id}"
             ),
             Some(LoneRefusal::PastTheReach) => {
@@ -479,8 +479,12 @@ impl CursorRow {
                 );
                 assert_eq!(
                     PastTheReach,
-                    render::budget::draw(rules, &mut { start }, render::budget::Draw::Lone)
-                        .unwrap_err()
+                    render::budget::draw(
+                        rules,
+                        &mut SlotsUsed::restore(rules, start).unwrap(),
+                        render::budget::Draw::Lone
+                    )
+                    .unwrap_err()
                 );
             }
         }
@@ -489,18 +493,18 @@ impl CursorRow {
     fn check_empty(
         &self,
         empty: Result<SpriteContribution, SpriteContributionRefused>,
-        start: SlotsUsed,
+        start: u16,
         id: &str,
     ) {
         if self.accepts_empty == FixtureCheck::Yes {
             let vacant = empty.unwrap();
             assert_eq!(vacant.writes.as_slice(), &[], "{id}");
             assert_eq!(vacant.outcomes.as_slice(), &[], "{id}");
-            assert_eq!(vacant.next, start, "{id}");
+            assert_eq!(vacant.next().count(), start, "{id}");
         } else {
             assert_eq!(
                 empty.unwrap_err(),
-                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start.0 }),
+                SpriteContributionRefused::InvalidCursor(InvalidCursor { raw: start }),
                 "{id}"
             );
         }

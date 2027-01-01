@@ -126,7 +126,7 @@ impl SpriteTable {
         if frame.refusal().is_some() {
             return Err(SpriteTableError::Reach);
         }
-        let hidden = self.cleanup(frame.rules, frame.next)?;
+        let hidden = self.cleanup(frame.rules(), frame.next())?;
         if hidden != frame.hidden {
             return Err(SpriteTableError::Outside);
         }
@@ -139,7 +139,7 @@ impl SpriteTable {
         plan: &SpriteContribution,
         settings: SpritePublication<'_>,
     ) -> Result<(), SpriteTableError> {
-        let _ = self.cleanup(plan.rules, plan.next)?;
+        let _ = self.cleanup(plan.rules(), plan.next())?;
         self.apply(&plan.writes, settings)
     }
     pub fn finish(&mut self, next: SlotsUsed) -> Result<(), SpriteTableError> {
@@ -171,13 +171,9 @@ impl SpriteTable {
             entry.reset();
         }
     }
-    pub fn horizontal(
-        &mut self,
-        SlotsUsed(next): SlotsUsed,
-        left: u8,
-    ) -> Result<(), SpriteTableError> {
+    pub fn horizontal(&mut self, next: SlotsUsed, left: u8) -> Result<(), SpriteTableError> {
         self.entries
-            .get_mut(usize::from(next))
+            .get_mut(usize::from(next.count()))
             .ok_or(SpriteTableError::Outside)?
             .horizontal(left);
         Ok(())

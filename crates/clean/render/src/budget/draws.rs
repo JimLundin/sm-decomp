@@ -36,9 +36,8 @@ impl Draw {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(try_from = "u16")]
-pub struct SlotsUsed(pub u16);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct SlotsUsed(pub(super) u16);
 
 impl SlotsUsed {
     pub const NONE: Self = Self(0);

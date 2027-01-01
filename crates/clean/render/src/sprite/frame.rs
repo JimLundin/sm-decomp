@@ -7,8 +7,8 @@ use super::order::{SpriteFrameOrder, SpriteRank};
 use super::plane::{SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
-    self, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules, SlotIndex,
-    SlotsUsed,
+    self, Cursor, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules,
+    SlotIndex, SlotsUsed,
 };
 use crate::palette::{NoOwnerSet, OwnerSets};
 
@@ -43,14 +43,23 @@ pub enum SpriteRequestOutcome {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteFrame {
-    pub rules: Rules,
-    pub next: SlotsUsed,
+    cursor: Cursor,
     pub writes: Vec<SpritePlacedPiece>,
     pub outcomes: Vec<SpriteRequestOutcome>,
     pub hidden: Option<HiddenSlots>,
 }
 
 impl SpriteFrame {
+    #[must_use]
+    pub const fn rules(&self) -> Rules {
+        self.cursor.rules()
+    }
+
+    #[must_use]
+    pub const fn next(&self) -> SlotsUsed {
+        self.cursor.used()
+    }
+
     #[must_use]
     pub fn refusal(&self) -> Option<PastTheReach> {
         refusal(&self.outcomes)
@@ -77,10 +86,21 @@ fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &Sp
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteContribution {
-    pub rules: Rules,
+    cursor: Cursor,
     pub writes: Vec<SpritePlacedPiece>,
     pub outcomes: Vec<SpriteRequestOutcome>,
-    pub next: SlotsUsed,
+}
+
+impl SpriteContribution {
+    #[must_use]
+    pub const fn rules(&self) -> Rules {
+        self.cursor.rules()
+    }
+
+    #[must_use]
+    pub const fn next(&self) -> SlotsUsed {
+        self.cursor.used()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,19 +122,15 @@ pub fn frame(
     order: &SpriteFrameOrder,
     requests: &[SpriteDrawRequest],
 ) -> Result<SpriteFrame, NoOwnerSet> {
-    let mut used = SlotsUsed::NONE;
-    used.begin_frame();
     let SpriteContribution {
         writes,
         outcomes,
-        next,
-        ..
-    } = plan(SpriteFrameInputs { rules, sets }, order, used, requests)?;
-    used = next;
+        cursor,
+    } = plan(sets, order, Cursor::start(rules), requests)?;
+    let mut used = cursor.used();
     let hidden = budget::finish_frame(rules, &mut used);
     Ok(SpriteFrame {
-        rules,
-        next,
+        cursor,
         writes,
         outcomes,
         hidden,
@@ -127,11 +143,19 @@ pub fn contribution(
     from: SlotsUsed,
     requests: &[SpriteDrawRequest],
 ) -> Result<SpriteContribution, SpriteContributionRefused> {
-    let used = from
-        .checked(inputs.rules)
-        .map_err(SpriteContributionRefused::InvalidCursor)?;
-    let planned =
-        plan(inputs, order, used, requests).map_err(SpriteContributionRefused::NoOwnerSet)?;
+    contribution_raw(inputs, order, from.count(), requests)
+}
+
+pub fn contribution_raw(
+    inputs: SpriteFrameInputs<'_>,
+    order: &SpriteFrameOrder,
+    raw: u16,
+    requests: &[SpriteDrawRequest],
+) -> Result<SpriteContribution, SpriteContributionRefused> {
+    let cursor =
+        Cursor::restore(inputs.rules, raw).map_err(SpriteContributionRefused::InvalidCursor)?;
+    let planned = plan(inputs.sets, order, cursor, requests)
+        .map_err(SpriteContributionRefused::NoOwnerSet)?;
     match refusal(&planned.outcomes) {
         Some(PastTheReach) => Err(SpriteContributionRefused::PastTheReach {
             outcomes: planned.outcomes,
@@ -152,19 +176,18 @@ fn refusal(outcomes: &[SpriteRequestOutcome]) -> Option<PastTheReach> {
 }
 
 fn plan(
-    inputs: SpriteFrameInputs<'_>,
+    sets: &OwnerSets,
     order: &SpriteFrameOrder,
-    used: SlotsUsed,
+    cursor: Cursor,
     requests: &[SpriteDrawRequest],
 ) -> Result<SpriteContribution, NoOwnerSet> {
     let mut drawing = Drawing {
-        rules: inputs.rules,
-        used,
+        cursor,
         writes: Vec::new(),
     };
     let drawn = scheduled(order, requests)
         .into_iter()
-        .filter_map(|draw| drawing.draw(&draw, inputs.sets, requests))
+        .filter_map(|draw| drawing.draw(&draw, sets, requests))
         .collect::<Result<Vec<_>, _>>()?;
     let outcomes = (0..requests.len())
         .map(|index| {
@@ -176,10 +199,9 @@ fn plan(
         })
         .collect();
     Ok(SpriteContribution {
-        rules: inputs.rules,
+        cursor: drawing.cursor,
         writes: drawing.writes,
         outcomes,
-        next: drawing.used,
     })
 }
 
@@ -201,8 +223,7 @@ struct ScheduledDraw {
 }
 
 struct Drawing {
-    rules: Rules,
-    used: SlotsUsed,
+    cursor: Cursor,
     writes: Vec<SpritePlacedPiece>,
 }
 
@@ -253,7 +274,7 @@ fn draw_pieces(
     for (number, piece) in request.figure.pieces().iter().enumerate() {
         match spot(request.clip, request.place, piece) {
             None => tally.clip_one(),
-            Some(decoded) => match drawing.used.place(drawing.rules, request.placing) {
+            Some(decoded) => match drawing.cursor.place(request.placing) {
                 Ok(Some(placement)) => {
                     tally.write_one();
                     drawing.writes.push(SpritePlacedPiece {

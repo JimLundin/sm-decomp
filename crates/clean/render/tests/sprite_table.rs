@@ -131,7 +131,7 @@ fn horizontal_reuse_reset_and_cleanup() {
     assert_eq!(displayed, table());
 }
 fn prepare_horizontal_slot(t: &mut SpriteTable) {
-    t.horizontal(SlotsUsed(0), 0).unwrap();
+    t.horizontal(SlotsUsed::NONE, 0).unwrap();
     assert_eq!(
         t.entries().first(),
         Some(&SpriteEntry {
@@ -149,7 +149,7 @@ fn append_reset(t: &mut SpriteTable) -> SlotsUsed {
             sets: &SETS,
         },
         &order(),
-        SlotsUsed(0),
+        SlotsUsed::NONE,
         &[request(Placing::Lone, 2, 20, 18)],
     )
     .unwrap();
@@ -160,8 +160,8 @@ fn append_reset(t: &mut SpriteTable) -> SlotsUsed {
         Some(&drawn(276, 18, SpriteSize::Large))
     );
     assert_eq!(t.entries().get(1), Some(&drawn(20, 18, SpriteSize::Small)));
-    assert_eq!(plan.next, SlotsUsed(2));
-    plan.next
+    assert_eq!(plan.next().count(), 2);
+    plan.next()
 }
 
 fn check_cleanup(t: &mut SpriteTable, next: SlotsUsed) {
@@ -220,7 +220,10 @@ fn refusal_and_restore() {
         t.apply_frame(&plan, SpriteSettings::Fresh.into()),
         Err(SpriteTableError::Reach)
     );
-    assert_eq!(t.finish(SlotsUsed(18)), Err(SpriteTableError::Reach));
+    assert_eq!(
+        t.finish(SlotsUsed::restore(Rules::REFERENCE, 18).unwrap()),
+        Err(SpriteTableError::Reach)
+    );
     assert_eq!(t, table());
 }
 
@@ -228,7 +231,7 @@ fn run(rules: Rules, start: u16, draw: SpriteDrawRequest) -> SpriteContribution 
     contribution(
         SpriteFrameInputs { rules, sets: &SETS },
         &order(),
-        SlotsUsed(start),
+        SlotsUsed::restore(rules, start).unwrap(),
         &[draw],
     )
     .unwrap()
@@ -253,7 +256,7 @@ fn wrapping_joins_replaced_settings_before_hiding() {
     );
     assert_eq!(t, table());
     t.append(&plan, publication(&[WRAP])).unwrap();
-    t.finish(plan.next).unwrap();
+    t.finish(plan.next()).unwrap();
     assert_eq!(t.entries(), wrapped_expected());
 }
 const fn wrapped_expected() -> [SpriteEntry; 16] {
@@ -379,7 +382,8 @@ fn reset_between_wrap_and_reuse_keeps_new_size() {
 #[test]
 fn invalid_tail_preserves_prepared_slots() {
     let mut t = table();
-    t.horizontal(SlotsUsed(1), 42).unwrap();
+    t.horizontal(SlotsUsed::restore(t.rules(), 1).unwrap(), 42)
+        .unwrap();
     let prepared = t.clone();
     let mut plan = run(t.rules(), 0, request(Placing::Capped, 1, 20, 18));
     let outside = run(Rules::REFERENCE, 16, request(Placing::Capped, 1, 27, 19));
@@ -399,7 +403,7 @@ fn wrapping_publication_joins_the_second_column() {
         BOTH, FAR, NEAR, NEAR, NEAR, FAR, NEAR, NEAR, FAR, FAR, NEAR, NEAR, NEAR, NEAR, NEAR, NEAR,
     ];
     t.append(&plan, publication(&[supplied])).unwrap();
-    t.finish(plan.next).unwrap();
+    t.finish(plan.next()).unwrap();
     check_second_column(&t);
 }
 

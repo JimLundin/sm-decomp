@@ -454,7 +454,7 @@ fn check_placed(
         .map(admitted_cap)
         .sum::<Option<u16>>()
         .expect("each countdown request is admitted");
-    let SlotsUsed(next) = placed.next;
+    let next = placed.next().count();
     [
         same(
             "written pieces",
@@ -566,7 +566,7 @@ fn check(vector: &CountdownVector) -> Vec<String> {
 
 fn check_picture(vector: &CountdownVector, content: &Content) -> Vec<String> {
     let kind = vector.picture.unwrap_or(PictureKind::Shown);
-    let from = SlotsUsed(vector.start.unwrap_or(0));
+    let from = SlotsUsed::restore(RULES, vector.start.unwrap_or(0)).unwrap();
     let run = run(picture_of(kind, vector), content, from);
     let read = check_reads(kind, &run);
     let answer = check_answer(vector, &run);
@@ -727,7 +727,8 @@ fn compare_placement(art: &CountdownArt, requests: &[SpriteDrawRequest]) {
         sets: &sets,
     };
     let order = SpriteFrameOrder::only(SpriteLayer::Countdown);
-    for from in [SlotsUsed(3), SlotsUsed(RULES.slots.slots().strict_sub(2))] {
+    for raw in [3, RULES.slots.slots().strict_sub(2)] {
+        let from = SlotsUsed::restore(RULES, raw).unwrap();
         let expected = contribution(inputs, &order, from, requests).unwrap();
         let actual = shown_picture().sprite_contribution(|| Ok::<_, MissingArt>(art), inputs, from);
         assert_eq!(actual, Ok(CountdownContribution::Placed(expected)));

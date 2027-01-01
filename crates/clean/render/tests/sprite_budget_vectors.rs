@@ -182,7 +182,8 @@ fn run_refused_draw(rules: Rules, used: &mut SlotsUsed, request: Draw) -> Result
         Err(_) if *used == before => Ok(()),
         Err(_) => Err(format!(
             "{request:?}: refusal changed used from {} to {}",
-            before.0, used.0
+            before.count(),
+            used.count()
         )),
     }
 }
@@ -223,7 +224,8 @@ fn run(vector: &Vector) -> Result<(), String> {
     } else {
         Err(format!(
             "after: used {}, expected {}",
-            used.0, vector.after.used
+            used.count(),
+            vector.after.used
         ))
     }
 }
@@ -240,7 +242,7 @@ fn every_vector_passes() {
 
 fn check_refusal(source: &str, expected: &str) {
     let step: Step = toml::from_str(source).unwrap();
-    let before = SlotsUsed(1);
+    let before = SlotsUsed::restore(Rules::REFERENCE, 1).unwrap();
     let mut used = before;
     assert_eq!(
         run_step(Rules::REFERENCE, &mut used, &step)
@@ -309,7 +311,7 @@ fn explicit_zero_is_a_valid_count() {
 fn finish_compares_empty_and_singleton_hidden_ranges() {
     let rules = Rules::REFERENCE;
     let last = rules.slots.slots().strict_sub(1);
-    let mut used = SlotsUsed(last);
+    let mut used = SlotsUsed::restore(rules, last).unwrap();
     let singleton = toml::from_str(&format!(
         "kind = 'Finish'\nhidden = {{ from = {last}, to = {last} }}"
     ))
@@ -317,7 +319,7 @@ fn finish_compares_empty_and_singleton_hidden_ranges() {
     assert_eq!(run_step(rules, &mut used, &singleton), Ok(()));
     assert_eq!(used, SlotsUsed::NONE);
 
-    let mut full = SlotsUsed(rules.slots.slots());
+    let mut full = SlotsUsed::restore(rules, rules.slots.slots()).unwrap();
     let empty = toml::from_str("kind = 'Finish'\nhidden = {}").unwrap();
     assert_eq!(run_step(rules, &mut full, &empty), Ok(()));
     assert_eq!(full, SlotsUsed::NONE);
