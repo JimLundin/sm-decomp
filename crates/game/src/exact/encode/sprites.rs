@@ -215,9 +215,7 @@ impl NmiBatch {
 
     fn write_placed(&mut self, pieces: &[SpritePlacedPiece], reset: Option<usize>) {
         for piece in pieces {
-            if reset == Some(piece.request.0) {
-                self.oam.reset_settings(piece.placement);
-            }
+            self.oam.reset_settings(piece, reset);
             let PlanePosition { column, row } = piece.decoded.encoded_position();
             let [x, _] = column.to_le_bytes();
             let look = attributes(piece.look);
@@ -332,8 +330,11 @@ impl Oam {
         }
     }
 
-    fn reset_settings(&mut self, placement: Placement) {
-        if let Some(slot) = placement.slot() {
+    fn reset_settings(&mut self, piece: &SpritePlacedPiece, reset: Option<usize>) {
+        if reset != Some(piece.request.0) {
+            return;
+        }
+        if let Some(slot) = piece.placement.slot() {
             let start = usize::from(slot.get());
             clear_high_slots(self, start..start.saturating_add(1));
         }

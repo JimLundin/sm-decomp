@@ -369,8 +369,8 @@ fn a_wrapping_door_keeps_the_pre_and_post_draw_cursor() {
     let mut batch = short_room_frame();
     let spans =
         super::State::encode_ordinary_sprites(&mut batch, None, draws, &test_owner_sets()).unwrap();
-    let door = spans.door.unwrap();
-    assert_eq!([door.start, door.end], [15, 0]);
+    let range = spans.door.unwrap();
+    assert_eq!([range.start, range.end], [15, 0]);
     assert_eq!(batch.oam.low.get(15).unwrap().tile, 23);
 }
 
