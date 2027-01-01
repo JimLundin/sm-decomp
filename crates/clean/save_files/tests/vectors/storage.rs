@@ -1,8 +1,23 @@
-use super::*;
-use save_files::{MapContribution, MenuInspection as Inspection, RestartPoint, SaveFrameEnd};
+use super::{Action, SlotLabel, Vector, loaded};
+use enum_map::EnumMap;
+use save_files::{
+    Cartridge, CheckValue, ChoiceProgress, ChoiceStage, Completion, Destination, FlightFrame,
+    FrameOfWork, Gear, LiveRun, MoveDirection, PendingAction, PlayerProfile, Refusal,
+    RetainedCheck, RunSnapshot, SaveCut, SaveFiles, SaveFilesState, SaveWork, SlotRecord,
+    StorageRules, Stored, StoredArea, StoredRun, UnnamedParts, WorkingRun, WriteStage,
+};
+use save_files::{MapContribution, RestartPoint, RetainedWords, SaveFrameEnd};
+use serde::Deserialize;
 use std::collections::BTreeSet;
 use types::Set;
+use types::file_select::Slot;
+use types::options::Settings;
 use types::save_files::Control;
+use types::save_files::{Binding, ExploredCells, OpaqueValue};
+use types::supplies::ReserveMode;
+use types::supplies::Stock;
+use types::{Area, ControllerButton, StationId};
+use vector_file::NonEmpty;
 
 macro_rules! kinds {
  ($($name:ident { $($item:ident),+ })+) => {$(
@@ -79,142 +94,221 @@ impl Group {
         }
     }
 }
-pub(crate) fn validate(vectors: &NonEmpty<Vector>) {
-    let groups: Vec<_> = vectors
-        .iter()
-        .filter_map(|v| {
-            if let Action::Storage(g) = &v.action {
-                Some(g)
-            } else {
-                None
-            }
-        })
-        .collect();
-    assert_eq!(groups.len(), 8);
-    let ids: BTreeSet<_> = vectors.iter().map(|v| &v.id).collect();
-    assert_eq!(ids.len(), vectors.len());
-    let mut inputs = BTreeSet::new();
-    let mut families = BTreeSet::new();
-    for group in groups {
-        assert!(
-            families.insert(
-                group
-                    .storage
-                    .family()
-                    .expect("compatible storage dimensions")
-            )
-        );
-        for c in group.cases() {
-            let t = c.t;
-            check_trial(c);
-            let key = (
-                c.slot,
-                c.save,
-                c.copy,
-                c.mark,
-                t.start,
-                t.spare,
-                t.energy.unwrap_or(57),
-                t.items.unwrap_or(19),
-                t.earlier.unwrap_or(5),
-                t.retained.unwrap_or(0),
-                t.edit.unwrap_or(5),
-                t.omitted.unwrap_or(7),
-            );
-            assert!(inputs.insert(key), "{key:?}");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Input {
+    start: Start,
+    spare: Option<u16>,
+    energy: Option<u16>,
+    items: Option<u16>,
+    earlier: Option<u8>,
+    retained: Option<u16>,
+    edit: Option<u8>,
+    omitted: Option<u8>,
+}
+impl Trial {
+    fn input(self) -> Input {
+        let Self {
+            start,
+            spare,
+            energy,
+            items,
+            earlier,
+            retained,
+            edit,
+            omitted,
+            ..
+        } = self;
+        Input {
+            start,
+            spare,
+            energy,
+            items,
+            earlier,
+            retained,
+            edit,
+            omitted,
         }
     }
-    assert_eq!(inputs.len(), 314);
 }
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-enum Family {
-    Retained,
-    Collision,
-    Cleared,
-    Whole,
-    History,
-    Reload,
-    ReturnWithSpare,
-    ReturnBoth,
+const SUPPLY: Input = Input {
+    start: Start::Supply,
+    spare: None,
+    energy: None,
+    items: None,
+    earlier: None,
+    retained: None,
+    edit: None,
+    omitted: None,
+};
+fn supplied(spare: u16) -> Input {
+    Input {
+        spare: Some(spare),
+        ..SUPPLY
+    }
 }
-
-impl Grid {
-    fn family(&self) -> Option<Family> {
-        let slots: BTreeSet<_> = self.slot.iter().copied().collect();
-        let copies: BTreeSet<_> = self.copy.iter().copied().collect();
-        let starts: BTreeSet<_> = self.trial.iter().map(|t| t.start).collect();
-        assert_eq!(self.save.len(), 2);
-        let all: BTreeSet<_> = [SlotLabel::A, SlotLabel::B, SlotLabel::C].into();
-        let independent: BTreeSet<_> = [Copies::Primary, Copies::Mirror].into();
-        let supply: BTreeSet<_> = [Start::Supply].into();
-        let returns: BTreeSet<_> = [Start::Keep, Start::Reread].into();
-        Some(match (self.mark, self.trial.len()) {
-            (Mark::Incomplete, 9) if slots == all && copies == independent && starts == supply => {
-                Family::Retained
-            }
-            (Mark::Incomplete, 1)
-                if slots == [SlotLabel::B].into()
-                    && copies == [Copies::Mirror].into()
-                    && starts == supply =>
-            {
-                Family::Collision
-            }
-            (Mark::Completed, 3) if slots == all && copies == independent && starts == supply => {
-                Family::Cleared
-            }
-            (Mark::Completed, 1)
-                if slots == all
-                    && copies == [Copies::Both, Copies::Broken].into()
-                    && starts == supply =>
-            {
-                Family::Whole
-            }
-            (Mark::Other, 8) if slots == all && copies == independent && starts == supply => {
-                Family::History
-            }
-            (Mark::Incomplete, 2)
-                if slots == all && copies == independent && starts == [Start::Reload].into() =>
-            {
-                Family::Reload
-            }
-            (Mark::Incomplete, 2) if slots == all && copies == independent && starts == returns => {
-                Family::ReturnWithSpare
-            }
-            (Mark::Incomplete, 2)
-                if slots == all && copies == [Copies::Both].into() && starts == returns =>
-            {
-                Family::ReturnBoth
-            }
-            _ => return None,
+fn retained_inputs() -> BTreeSet<Input> {
+    (86..=88)
+        .flat_map(|spare| {
+            (57..=59).map(move |energy| Input {
+                energy: Some(energy),
+                ..supplied(spare)
+            })
         })
+        .collect()
+}
+fn collision() -> Input {
+    Input {
+        energy: Some(58),
+        items: Some(18),
+        ..supplied(86)
     }
 }
-fn check_trial(c: Case) {
-    let t = c.t;
-    assert_eq!(
-        t.spare.is_some(),
-        matches!(c.copy, Copies::Primary | Copies::Mirror)
-    );
-    if t.start == Start::Supply {
-        assert!(t.edit.is_none() || t.earlier.is_some());
-        assert!(t.items.is_none() || t.energy.is_some());
-    } else {
-        assert!(
-            t.earlier.is_some() && t.energy.is_none() && t.items.is_none() && t.omitted.is_none()
-        );
-        assert_eq!(t.start == Start::Reload, t.edit.is_some());
-        assert_eq!(t.start == Start::Reload, t.retained.is_some());
+fn history_inputs() -> BTreeSet<Input> {
+    [
+        collision(),
+        Input {
+            energy: Some(58),
+            ..supplied(86)
+        },
+        Input {
+            retained: Some(1),
+            ..supplied(86)
+        },
+        Input {
+            omitted: Some(6),
+            ..supplied(86)
+        },
+        Input {
+            earlier: Some(2),
+            ..supplied(82)
+        },
+        Input {
+            earlier: Some(2),
+            ..supplied(83)
+        },
+        Input {
+            earlier: Some(2),
+            edit: Some(9),
+            ..supplied(94)
+        },
+        Input {
+            earlier: Some(2),
+            edit: Some(9),
+            ..supplied(95)
+        },
+    ]
+    .into()
+}
+fn reload_inputs() -> BTreeSet<Input> {
+    let first = Input {
+        start: Start::Reload,
+        earlier: Some(1),
+        retained: Some(1),
+        edit: Some(9),
+        ..supplied(95)
+    };
+    [
+        first,
+        Input {
+            earlier: Some(2),
+            retained: Some(0),
+            ..first
+        },
+    ]
+    .into()
+}
+fn returns(spare: Option<u16>) -> BTreeSet<Input> {
+    [Start::Keep, Start::Reread]
+        .map(|start| Input {
+            start,
+            earlier: Some(1),
+            spare,
+            ..SUPPLY
+        })
+        .into()
+}
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Coverage {
+    slots: BTreeSet<SlotLabel>,
+    copies: BTreeSet<Copies>,
+    mark: Mark,
+    inputs: BTreeSet<Input>,
+}
+fn independent(mark: Mark, inputs: BTreeSet<Input>) -> Coverage {
+    Coverage {
+        slots: [SlotLabel::A, SlotLabel::B, SlotLabel::C].into(),
+        copies: [Copies::Primary, Copies::Mirror].into(),
+        mark,
+        inputs,
     }
 }
-fn blank() -> RunSnapshot {
-    use save_files::{ContentFlags, NO_PLAY_TIME, Progress, RetainedWords};
-    use types::supplies::Stock;
+fn required() -> BTreeSet<Coverage> {
+    [
+        independent(Mark::Incomplete, retained_inputs()),
+        Coverage {
+            slots: [SlotLabel::B].into(),
+            copies: [Copies::Mirror].into(),
+            mark: Mark::Incomplete,
+            inputs: [collision()].into(),
+        },
+        independent(Mark::Completed, [86, 0, 402].map(supplied).into()),
+        Coverage {
+            copies: [Copies::Both, Copies::Broken].into(),
+            ..independent(Mark::Completed, [SUPPLY].into())
+        },
+        independent(Mark::Other, history_inputs()),
+        independent(Mark::Incomplete, reload_inputs()),
+        independent(Mark::Incomplete, returns(Some(82))),
+        Coverage {
+            copies: [Copies::Both].into(),
+            ..independent(Mark::Incomplete, returns(None))
+        },
+    ]
+    .into()
+}
+impl Grid {
+    fn coverage(&self) -> Coverage {
+        let saves: BTreeSet<Save> = self.save.iter().copied().collect();
+        assert_eq!(saves, [Save::Arrival, Save::Escape].into());
+        assert_eq!(self.save.len(), saves.len());
+        let group = Coverage {
+            slots: self.slot.iter().copied().collect(),
+            copies: self.copy.iter().copied().collect(),
+            mark: self.mark,
+            inputs: self.trial.iter().map(|t| t.input()).collect(),
+        };
+        assert_eq!(group.slots.len(), self.slot.len());
+        assert_eq!(group.copies.len(), self.copy.len());
+        assert_eq!(group.inputs.len(), self.trial.len());
+        group
+    }
+}
+fn storage_group(v: &Vector) -> Option<&Group> {
+    match &v.action {
+        Action::Storage(g) => Some(g),
+        Action::Boundary(_) | Action::Work(_) | Action::Single(..) | Action::Observed { .. } => {
+            None
+        }
+    }
+}
+pub(crate) fn validate(vectors: &NonEmpty<Vector>) {
+    let ids: BTreeSet<&String> = vectors.iter().map(|v| &v.id).collect();
+    assert_eq!(ids.len(), vectors.len());
+    let groups: Vec<&Group> = vectors.iter().filter_map(storage_group).collect();
+    assert_eq!(groups.len(), 8);
+    let actual: BTreeSet<Coverage> = groups.iter().map(|g| g.storage.coverage()).collect();
+    assert_eq!(actual, required());
+    assert_eq!(groups.iter().flat_map(|g| g.cases()).count(), 314);
+}
+fn blank_profile() -> PlayerProfile {
+    use save_files::NO_PLAY_TIME;
     let gear = Gear {
         items: Set::default(),
         beams: Set::default(),
         unnamed: UnnamedParts::NONE,
     };
-    let profile = PlayerProfile {
+    PlayerProfile {
         owned: gear,
         in_use: gear,
         controls: types::save_files::default_controls(),
@@ -236,8 +330,12 @@ fn blank() -> RunSnapshot {
         play_time: NO_PLAY_TIME,
         placement_disabled: 0,
         startup_word: 0,
-        retained: RetainedWords(vec![]),
-    };
+        retained: RetainedWords(Vec::new()),
+    }
+}
+fn blank() -> RunSnapshot {
+    use save_files::{ContentFlags, Progress};
+    let profile = blank_profile();
     let progress = Progress {
         events: Set::default(),
         bosses: EnumMap::default(),
@@ -248,7 +346,7 @@ fn blank() -> RunSnapshot {
         stations: ContentFlags::default(),
         elevators: ContentFlags::default(),
         maps_collected: Set::default(),
-        pass_through: RetainedWords(vec![]),
+        pass_through: RetainedWords(Vec::new()),
     };
     RunSnapshot {
         profile,
@@ -259,8 +357,8 @@ fn blank() -> RunSnapshot {
             area: StoredArea::Known(Area::Crateria),
             station: StationId(0),
         },
-        tail: RetainedWords(vec![]),
-        history: vec![],
+        tail: RetainedWords(Vec::new()),
+        history: Vec::new(),
     }
 }
 fn cleared() -> StoredRun {
@@ -282,7 +380,8 @@ fn cells(visible: u8, omitted: u8) -> ExploredCells {
     let mut map = ExploredCells::zeroed();
     let a = map.as_mut_slice().first_mut().unwrap();
     *a = visible;
-    *map.as_mut_slice().get_mut(1).unwrap() = omitted;
+    let second = map.as_mut_slice().get_mut(1).unwrap();
+    *second = omitted;
     map
 }
 fn visible(run: &RunSnapshot) -> u8 {
@@ -317,12 +416,15 @@ fn project(run: &RunSnapshot) -> Result<StoredRun, ControllerButton> {
         return Err(ControllerButton::Start);
     }
     let cell = visible(run);
-    let mut stored = run.clone();
-    stored.maps = save_files::blank_maps();
-    stored.maps[Area::Crateria] = cells(cell, 0);
-    if run.history.last().map(|h| h.value) != Some(cell) {
-        stored.history = history(cell, cell);
-    }
+    let stored = RunSnapshot {
+        maps: maps(cell, 0),
+        history: if run.history.last().map(|h| h.value) == Some(cell) {
+            run.history.clone()
+        } else {
+            history(cell, cell)
+        },
+        ..run.clone()
+    };
     let sum = stored
         .history
         .iter()
@@ -367,19 +469,40 @@ fn valid(payload: StoredRun) -> SlotRecord {
     }
 }
 fn ordinary() -> SlotRecord {
-    let mut run = blank();
-    run.profile.energy.count = 41;
-    run.profile.energy.capacity = 99;
-    run.restart.destination = Destination::Unrecognized(OpaqueValue::Word(401));
+    let base = blank();
+    let run = RunSnapshot {
+        profile: PlayerProfile {
+            energy: Stock {
+                count: 41,
+                capacity: 99,
+            },
+            ..base.profile
+        },
+        restart: RestartPoint {
+            destination: Destination::Unrecognized(OpaqueValue::Word(401)),
+            ..base.restart
+        },
+        ..base
+    };
     valid(StoredRun {
         run,
         check: CheckValue(401),
     })
 }
-const fn milestone(stage: WriteStage) -> (SaveFrameEnd, SaveWork) {
+struct Milestone {
+    end: SaveFrameEnd,
+    work: SaveWork,
+}
+const fn milestone(stage: WriteStage) -> Milestone {
     match stage {
-        WriteStage::PayloadWritten => (SaveFrameEnd::FirstMilestone, SaveWork::PayloadWritten),
-        WriteStage::ChecksWritten => (SaveFrameEnd::Finished, SaveWork::Saved),
+        WriteStage::PayloadWritten => Milestone {
+            end: SaveFrameEnd::FirstMilestone,
+            work: SaveWork::PayloadWritten,
+        },
+        WriteStage::ChecksWritten => Milestone {
+            end: SaveFrameEnd::Finished,
+            work: SaveWork::Saved,
+        },
     }
 }
 impl Save {
@@ -400,7 +523,7 @@ impl Save {
     fn write(self, o: &mut Owner, stage: WriteStage) {
         match self {
             Self::Arrival => {
-                let (end, work) = milestone(stage);
+                let Milestone { end, work } = milestone(stage);
                 assert_eq!(o.end_frame(HAND, end), Ok(work));
             }
             Self::Escape => {
@@ -428,101 +551,178 @@ fn choose(o: &mut Owner, slot: Slot) -> RunSnapshot {
     let valid: Set<Slot> = report.valid_files();
     assert_eq!(
         o.state.menu,
-        Inspection::Inspected {
+        save_files::MenuInspection::Inspected {
             valid,
             cursor: report.cursor
         }
     );
     loaded(o.choose_file(slot, ChoiceStage::ChoiceLoaded).unwrap()).run
 }
+
+fn maps(value: u8, omitted: u8) -> EnumMap<Area, ExploredCells> {
+    save_files::blank_maps().map(|area, empty| {
+        if area == Area::Crateria {
+            cells(value, omitted)
+        } else {
+            empty
+        }
+    })
+}
+fn replace_record(mut records: Cartridge, slot: Slot, record: SlotRecord) -> Cartridge {
+    let (_, target) = records
+        .slots
+        .iter_mut()
+        .find(|(key, _)| *key == slot)
+        .unwrap();
+    *target = record;
+    records
+}
+fn edit_visible(o: &mut Owner, value: u8) {
+    let run = o.state.run.as_mut().unwrap();
+    let first = run.maps[Area::Crateria].as_mut_slice().first_mut().unwrap();
+    *first = value;
+}
+fn assert_omitted(o: &Owner, t: Trial) {
+    let run = o.state.run.as_ref().unwrap();
+    let expected = match t.start {
+        Start::Supply => t.omitted.unwrap_or(7),
+        Start::Reload | Start::Keep | Start::Reread => 0,
+    };
+    assert_eq!(run.maps[Area::Crateria].as_slice().get(1), Some(&expected));
+}
 impl Case {
-    fn initial(self) -> Owner {
+    fn snapshot(self) -> RunSnapshot {
+        let t = self.t;
+        let base = blank();
+        let supplied = t.start == Start::Supply;
+        RunSnapshot {
+            profile: PlayerProfile {
+                energy: Stock {
+                    count: t.energy.unwrap_or(57),
+                    capacity: 100,
+                },
+                ..base.profile
+            },
+            progress: save_files::Progress {
+                item_count: t.items.unwrap_or(19),
+                ..base.progress
+            },
+            tail: RetainedWords(Vec::from([t.retained.unwrap_or(0)])),
+            history: history(t.earlier.unwrap_or(5), 5),
+            maps: maps(5, if supplied { t.omitted.unwrap_or(7) } else { 0 }),
+            restart: if supplied {
+                base.restart
+            } else {
+                self.save.restart()
+            },
+        }
+    }
+    fn records(self, run: &RunSnapshot) -> Cartridge {
         let slot = self.slot.slot();
         let t = self.t;
-        let mut run = blank();
-        run.profile.energy.count = t.energy.unwrap_or(57);
-        run.profile.energy.capacity = 100;
-        run.progress.item_count = t.items.unwrap_or(19);
-        run.tail = save_files::RetainedWords(vec![t.retained.unwrap_or(0)]);
-        run.history = history(t.earlier.unwrap_or(5), 5);
-        run.maps[Area::Crateria] = cells(5, t.omitted.unwrap_or(7));
-        let mark = match self.mark {
-            Mark::Completed => Completion::Completed,
-            Mark::Incomplete => Completion::Incomplete,
-            Mark::Other => Completion::Other,
-        };
-        let mut records = Cartridge {
+        let records = Cartridge {
             slots: EnumMap::from_fn(|_| ordinary()),
             selection: Some(slot),
-            mark,
+            mark: match self.mark {
+                Mark::Completed => Completion::Completed,
+                Mark::Incomplete => Completion::Incomplete,
+                Mark::Other => Completion::Other,
+            },
         };
         if t.start == Start::Supply {
-            assert!(t.edit.is_none() || t.earlier.is_some());
-            assert!(t.items.is_none() || t.energy.is_some());
-        } else {
-            run.restart = self.save.restart();
-            run.maps[Area::Crateria] = cells(5, 0);
-            let check = CheckValue(
-                [
-                    57,
-                    19,
-                    u16::from(t.earlier.unwrap()),
-                    5,
-                    t.retained.unwrap_or(0),
-                ]
-                .into_iter()
-                .sum(),
-            );
-            records.slots[slot] = valid(StoredRun {
+            return records;
+        }
+        let check = CheckValue(
+            [
+                57,
+                19,
+                u16::from(t.earlier.unwrap()),
+                5,
+                t.retained.unwrap_or(0),
+            ]
+            .into_iter()
+            .sum(),
+        );
+        replace_record(
+            records,
+            slot,
+            valid(StoredRun {
                 run: run.clone(),
                 check,
-            });
+            }),
+        )
+    }
+    fn returned(self, mut o: Owner) -> Owner {
+        let slot = self.slot.slot();
+        edit_visible(&mut o, 9);
+        assert_omitted(&o, self.t);
+        let mut writer = SaveFiles::new(Rules::Capture, o.state);
+        self.save.write(&mut writer, WriteStage::ChecksWritten);
+        let middle = &writer.state.cartridge.slots[slot];
+        assert_eq!(middle.payload.run.history, history(9, 9));
+        assert_eq!(middle.payload.check, CheckValue(94));
+        assert_eq!(*middle, valid(middle.payload.clone()));
+        let mut next = intermediate(writer, slot, self.t);
+        edit_visible(&mut next, 5);
+        next
+    }
+    fn checks(self, old: SlotRecord) -> SlotRecord {
+        let spare = || RetainedCheck::Complete(CheckValue(self.t.spare.unwrap()));
+        match self.copy {
+            Copies::Primary => SlotRecord {
+                primary: spare(),
+                ..old
+            },
+            Copies::Mirror => SlotRecord {
+                mirror: spare(),
+                ..old
+            },
+            Copies::Both => old,
+            Copies::Broken => SlotRecord {
+                primary: RetainedCheck::Malformed,
+                mirror: RetainedCheck::Malformed,
+                ..old
+            },
         }
-        let mut o = mount(records);
+    }
+    fn initial(self) -> Owner {
+        let slot = self.slot.slot();
+        let run = self.snapshot();
+        let mut o = mount(self.records(&run));
         let started = choose(&mut o, slot);
-        if t.start == Start::Supply {
+        if self.t.start == Start::Supply {
             o.state.hold_run(run);
         } else {
             assert_eq!(started, run);
         }
-        if matches!(t.start, Start::Keep | Start::Reread) {
-            o.state.run.as_mut().unwrap().maps[Area::Crateria] = cells(9, 0);
-            o.rules = Rules::Capture;
-            self.save.write(&mut o, WriteStage::ChecksWritten);
-            let middle = &o.state.cartridge.slots[slot];
-            assert_eq!(middle.payload.run.history, history(9, 9));
-            assert_eq!(middle.payload.check, CheckValue(94));
-            assert_eq!(*middle, valid(middle.payload.clone()));
-            o = intermediate(o, slot, t);
-            o.state.run.as_mut().unwrap().maps[Area::Crateria] = cells(5, 0);
-        } else if let Some(edit) = t.edit {
-            o.state.run.as_mut().unwrap().maps[Area::Crateria] =
-                cells(edit, t.omitted.unwrap_or(0));
+        if matches!(self.t.start, Start::Keep | Start::Reread) {
+            o = self.returned(o);
         }
-        let r = &mut o.state.cartridge.slots[slot];
-        match self.copy {
-            Copies::Primary => r.primary = RetainedCheck::Complete(CheckValue(t.spare.unwrap())),
-            Copies::Mirror => r.mirror = RetainedCheck::Complete(CheckValue(t.spare.unwrap())),
-            Copies::Both => {}
-            Copies::Broken => {
-                r.primary = RetainedCheck::Malformed;
-                r.mirror = RetainedCheck::Malformed;
-            }
+        if let Some(edit) = self.t.edit {
+            edit_visible(&mut o, edit);
         }
-        o
+        let record = self.checks(o.state.cartridge.slots[slot].clone());
+        SaveFiles::new(
+            Rules::Capture,
+            SaveFilesState {
+                cartridge: replace_record(o.state.cartridge, slot, record),
+                ..o.state
+            },
+        )
     }
     fn expected(self, live: &RunSnapshot) -> StoredRun {
-        let mut run = live.clone();
-        run.restart = self.save.restart();
         let value = self.t.edit.unwrap_or(5);
-        run.maps = save_files::blank_maps();
-        run.maps[Area::Crateria] = cells(value, 0);
         let first = if self.t.start == Start::Reread || value != 5 {
             value
         } else {
             self.t.earlier.unwrap_or(5)
         };
-        run.history = history(first, value);
+        let run = RunSnapshot {
+            restart: self.save.restart(),
+            maps: maps(value, 0),
+            history: history(first, value),
+            ..live.clone()
+        };
         StoredRun {
             run,
             check: CheckValue(self.t.class),
@@ -531,14 +731,20 @@ impl Case {
     fn exercise(self) {
         let mut o = self.initial();
         let slot = self.slot.slot();
-        let mut partial = o.state.clone();
-        let captured = self.expected(partial.run.as_ref().unwrap());
-        partial.cartridge.slots[slot].payload = captured.clone();
-        partial.pending = PendingAction::Write {
-            slot,
-            check: captured.check,
+        let captured = self.expected(o.state.run.as_ref().unwrap());
+        let record = SlotRecord {
+            payload: captured.clone(),
+            ..o.state.cartridge.slots[slot].clone()
         };
-        o.rules = Rules::Capture;
+        let partial = SaveFilesState {
+            cartridge: replace_record(o.state.cartridge.clone(), slot, record),
+            pending: PendingAction::Write {
+                slot,
+                check: captured.check,
+            },
+            ..o.state.clone()
+        };
+        assert_omitted(&o, self.t);
         self.save.write(&mut o, WriteStage::PayloadWritten);
 
         assert_eq!(o.state, partial, "{self:?}");
@@ -574,10 +780,32 @@ fn intermediate(o: Owner, slot: Slot, t: Trial) -> Owner {
 }
 fn change(o: &mut Owner) {
     let run = o.state.run.as_mut().unwrap();
-    run.profile.energy.count = 2;
-    run.progress.item_count = 28;
-    run.maps[Area::Crateria] = cells(3, 0);
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Start);
+
+    let controls = run.profile.controls.map(|key, old| {
+        if key == Control::Shoot {
+            Binding::Button(ControllerButton::Start)
+        } else {
+            old
+        }
+    });
+    let profile = PlayerProfile {
+        energy: Stock {
+            count: 2,
+            ..run.profile.energy
+        },
+        controls,
+        ..run.profile.clone()
+    };
+    let progress = save_files::Progress {
+        item_count: 28,
+        ..run.progress.clone()
+    };
+    *run = RunSnapshot {
+        profile,
+        progress,
+        maps: maps(3, 0),
+        ..run.clone()
+    };
 }
 fn finish(mut source: Owner, slot: Slot, captured: &StoredRun, timing: Timing) {
     let before = timing == Timing::Before;
@@ -591,28 +819,7 @@ fn finish(mut source: Owner, slot: Slot, captured: &StoredRun, timing: Timing) {
         change(&mut o);
         expected.run.clone_from(&o.state.run);
     }
-    assert_eq!(
-        o.end_frame(HAND, SaveFrameEnd::FirstMilestone),
-        Ok(SaveWork::Nothing)
-    );
-    assert_eq!(o.state, expected);
-    assert_eq!(o.frame_of_work(HAND), Err(Refusal::ActionPending));
-    let run = o.state.run.clone().unwrap();
-    let direct = LiveRun {
-        snapshot: &run,
-        explored: &run.maps[Area::Ceres],
-    };
-    assert_eq!(
-        o.write_file(SaveCut::CeresArrival, direct, WriteStage::ChecksWritten),
-        Err(Refusal::ActionPending)
-    );
-    assert_eq!(o.menu_files(), Err(Refusal::ActionPending));
-    assert_eq!(o.read_slot(slot), Err(Refusal::ActionPending));
-    assert_eq!(
-        o.choose_file(slot, ChoiceStage::ChoiceLoaded),
-        Err(Refusal::ActionPending)
-    );
-    assert_eq!(o.state, expected);
+    refusals(&mut o, slot, &expected);
     if before {
         o.continue_write().unwrap();
     } else {
@@ -621,11 +828,14 @@ fn finish(mut source: Owner, slot: Slot, captured: &StoredRun, timing: Timing) {
             Ok(SaveWork::Nothing)
         );
     }
-    expected.cartridge.slots[slot] = valid(captured.clone());
-    expected.pending = PendingAction::Idle;
-    assert_eq!(o.state, expected);
+    let completed = SaveFilesState {
+        cartridge: replace_record(expected.cartridge, slot, valid(captured.clone())),
+        pending: PendingAction::Idle,
+        ..expected
+    };
+    assert_eq!(o.state, completed);
     assert_eq!(o.continue_write(), Err(Refusal::NothingToComplete));
-    assert_eq!(o.state, expected);
+    assert_eq!(o.state, completed);
 
     let mut fresh = reopen(o);
     assert_eq!(choose(&mut fresh, slot), captured.run);
@@ -634,7 +844,7 @@ fn finish(mut source: Owner, slot: Slot, captured: &StoredRun, timing: Timing) {
 }
 fn uninspected(o: &mut Owner, slot: Slot) {
     let before = o.state.clone();
-    assert_eq!(before.menu, Inspection::Uninspected);
+    assert_eq!(before.menu, save_files::MenuInspection::Uninspected);
     assert_eq!(
         o.choose_file(slot, ChoiceStage::ChoiceLoaded),
         Err(Refusal::MenuUninspected)
@@ -677,43 +887,51 @@ fn inspect(mut o: Owner, case: Case, scan: Scan, captured: &StoredRun) {
     assert_eq!(o.state.cartridge.selection, Some(slot));
     uninspected(&mut o, slot);
     let saved = result == ResultKind::Saved;
-    let mut records = o.state.cartridge.clone();
+    let records = o.state.cartridge.clone();
     if boot {
         startup(&mut o, slot, result);
     }
     let cleared_first = boot && slot == Slot::First && !saved;
     let present = saved || (cleared_first && result == ResultKind::Cleared);
-    let report = o.menu_files().unwrap();
-    let valid = Set::from_fn(|key| key != slot || present);
-    assert_eq!(report.valid_files(), valid);
-    assert_eq!(report.cursor, slot);
-    let menu = Inspection::Inspected {
-        valid,
-        cursor: slot,
+    let copied = if cleared_first {
+        cleared()
+    } else {
+        captured.clone()
     };
-    assert_eq!(o.state.menu, menu);
-    let receipt = report.receipts.iter().find(|r| r.slot == slot).unwrap();
-    assert_eq!(
-        receipt.copied,
-        if cleared_first {
-            cleared()
-        } else {
-            captured.clone()
-        }
-    );
-    if !saved {
-        records.slots[slot].payload = cleared();
-    }
-    assert_eq!(o.state.cartridge, records);
+    let valid = if present {
+        Set::from_fn(|_| true)
+    } else {
+        Set::from_fn(|key| key != slot)
+    };
+    let menu = verify_menu(&mut o, slot, valid, &copied);
+    let after = after_scan(records, slot, result);
+    assert_eq!(o.state.cartridge, after);
     let last = if slot == Slot::Third && !present {
         Slot::Second
     } else {
         Slot::Third
     };
-    assert_eq!(o.state.working, working(&records.slots[last].payload.run));
-    let mut pending = o.state.clone();
-    pending.active = Some(slot);
-    pending.pending = PendingAction::Choice(slot);
+    assert_eq!(o.state.working, working(&after.slots[last].payload.run));
+    verify_choice(o, case, &after, menu);
+}
+fn after_scan(records: Cartridge, slot: Slot, result: ResultKind) -> Cartridge {
+    if result == ResultKind::Saved {
+        return records;
+    }
+    let record = SlotRecord {
+        payload: cleared(),
+        ..records.slots[slot].clone()
+    };
+    replace_record(records, slot, record)
+}
+fn verify_choice(mut o: Owner, case: Case, records: &Cartridge, menu: save_files::MenuInspection) {
+    let slot = case.slot.slot();
+    let result = case.t.result;
+    let pending = SaveFilesState {
+        active: Some(slot),
+        pending: PendingAction::Choice(slot),
+        ..o.state.clone()
+    };
     assert_eq!(
         o.choose_file(slot, ChoiceStage::SelectionWritten),
         Ok(ChoiceProgress::SelectionWritten)
@@ -725,15 +943,7 @@ fn inspect(mut o: Owner, case: Case, scan: Scan, captured: &StoredRun) {
     assert_eq!(start.receipt.copied, records.slots[slot].payload);
     assert_eq!(start.receipt.is_valid(), result != ResultKind::Fresh);
     if result == ResultKind::Fresh {
-        let mut fresh = blank();
-        fresh.profile.energy.count = 99;
-        fresh.profile.energy.capacity = 99;
-        fresh.profile.startup_word = 1;
-        fresh.profile.placement_disabled = 1;
-        fresh
-            .profile
-            .retained
-            .clone_from(&pending.working.profile.retained);
+        let fresh = fresh_run(&pending.working);
         assert_eq!(start.run, fresh);
     } else {
         assert_eq!(start.run, records.slots[slot].payload.run);
@@ -744,7 +954,7 @@ fn inspect(mut o: Owner, case: Case, scan: Scan, captured: &StoredRun) {
     let later = restored.read_slot(slot).unwrap();
     assert_eq!(later, start.receipt);
     assert_eq!(restored.state.menu, menu);
-    assert_eq!(restored.state.cartridge, records);
+    assert_eq!(&restored.state.cartridge, records);
     assert_eq!(restored.state.working, working(&start.run));
 
     let _ = restored.boot_files().unwrap();
@@ -761,27 +971,104 @@ fn checkpoint_keeps_the_pending_value_separate_from_the_record() {
     });
     let _ = choose(&mut o, slot);
     let check = CheckValue(1234);
-    o.state.cartridge.slots[slot].primary = RetainedCheck::Complete(CheckValue(16));
-    o.state.cartridge.slots[slot].mirror = RetainedCheck::Complete(CheckValue(17));
-    o.state.pending = PendingAction::Write { slot, check };
-    o.state.activate(Slot::First);
-    let mut expected = o.state.clone();
-    let mut restored = transfer(o);
+    let mut state = checkpoint(
+        o.state,
+        slot,
+        [CheckValue(16), CheckValue(17)],
+        PendingAction::Write { slot, check },
+    );
+    state.activate(Slot::First);
+    let expected = state.clone();
+    let mut restored = transfer(SaveFiles::new(o.rules, state));
     assert_eq!(restored.state, expected);
     assert_eq!(
         restored.state.menu,
-        Inspection::Inspected {
+        save_files::MenuInspection::Inspected {
             valid: Set::from_fn(|_| true),
             cursor: Slot::Third
         }
     );
     assert_eq!(restored.state.cartridge.selection, Some(slot));
-    expected.cartridge.slots[slot].primary = RetainedCheck::Complete(check);
-    expected.cartridge.slots[slot].mirror = RetainedCheck::Complete(check);
-    expected.pending = PendingAction::Idle;
+    let completed = checkpoint(expected, slot, [check, check], PendingAction::Idle);
     restored.complete_pending().unwrap();
-    assert_eq!(restored.state, expected);
+    assert_eq!(restored.state, completed);
     let receipt = restored.read_slot(slot).unwrap();
     assert_eq!(receipt.copied.check, CheckValue(401));
-    assert!(!receipt.is_valid());
+    assert_eq!(receipt.is_valid(), receipt.copied.check == check);
+}
+fn refusals(o: &mut Owner, slot: Slot, expected: &SaveFilesState) {
+    assert_eq!(
+        o.end_frame(HAND, SaveFrameEnd::FirstMilestone),
+        Ok(SaveWork::Nothing)
+    );
+    assert_eq!(&o.state, expected);
+    assert_eq!(o.frame_of_work(HAND), Err(Refusal::ActionPending));
+    let run = o.state.run.clone().unwrap();
+    let direct = LiveRun {
+        snapshot: &run,
+        explored: &run.maps[Area::Ceres],
+    };
+    assert_eq!(
+        o.write_file(SaveCut::CeresArrival, direct, WriteStage::ChecksWritten),
+        Err(Refusal::ActionPending)
+    );
+    assert_eq!(o.menu_files(), Err(Refusal::ActionPending));
+    assert_eq!(o.read_slot(slot), Err(Refusal::ActionPending));
+    assert_eq!(
+        o.choose_file(slot, ChoiceStage::ChoiceLoaded),
+        Err(Refusal::ActionPending)
+    );
+    assert_eq!(&o.state, expected);
+}
+
+fn fresh_run(working: &WorkingRun) -> RunSnapshot {
+    let base = blank();
+    RunSnapshot {
+        profile: PlayerProfile {
+            energy: Stock {
+                count: 99,
+                capacity: 99,
+            },
+            startup_word: 1,
+            placement_disabled: 1,
+            retained: working.profile.retained.clone(),
+            ..base.profile
+        },
+        ..base
+    }
+}
+fn checkpoint(
+    state: SaveFilesState,
+    slot: Slot,
+    [primary, mirror]: [CheckValue; 2],
+    pending: PendingAction,
+) -> SaveFilesState {
+    let record = SlotRecord {
+        primary: RetainedCheck::Complete(primary),
+        mirror: RetainedCheck::Complete(mirror),
+        ..state.cartridge.slots[slot].clone()
+    };
+    SaveFilesState {
+        cartridge: replace_record(state.cartridge, slot, record),
+        pending,
+        ..state
+    }
+}
+fn verify_menu(
+    o: &mut Owner,
+    slot: Slot,
+    valid: Set<Slot>,
+    copied: &StoredRun,
+) -> save_files::MenuInspection {
+    let report = o.menu_files().unwrap();
+    assert_eq!(report.valid_files(), valid);
+    assert_eq!(report.cursor, slot);
+    let menu = save_files::MenuInspection::Inspected {
+        valid,
+        cursor: slot,
+    };
+    assert_eq!(o.state.menu, menu);
+    let receipt = report.receipts.iter().find(|r| r.slot == slot).unwrap();
+    assert_eq!(&receipt.copied, copied);
+    menu
 }

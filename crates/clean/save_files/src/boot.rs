@@ -30,7 +30,7 @@ impl<F: StorageRules> SaveFiles<F> {
             ControlFlow::Continue(inspected) => {
                 self.state
                     .cartridge
-                    .record_mark(crate::Completion::Incomplete);
+                    .record_mark(crate::state::Completion::Incomplete);
                 Ok(BootReport {
                     inspected,
                     demos: DemoCount::Three,
@@ -53,7 +53,7 @@ impl<F: StorageRules> SaveFiles<F> {
     }
 
     fn demos_by_mark(&self) -> DemoCount {
-        if self.state.cartridge.mark == crate::Completion::Completed {
+        if self.state.cartridge.mark == crate::state::Completion::Completed {
             DemoCount::Four
         } else {
             DemoCount::Three

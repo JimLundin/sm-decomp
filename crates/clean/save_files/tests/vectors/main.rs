@@ -8,7 +8,11 @@ use core::fmt::Write;
 
 use enum_map::EnumMap;
 mod image;
-use image::*;
+use image::{
+    BatteryImage, CheckPair, CompletionMark, EncodedRun, IMAGE_BYTES, ImageData, ImageSlot,
+    PAYLOAD_WORDS, RETAINED_BYTES, RememberedSelection, RetainedBytes, RetainedCartridgeData,
+    SPARE_WORDS,
+};
 use save_files::{
     Cartridge, CheckValue, Completion, Destination, Gear, MoveDirection, PendingAction,
     PlayerProfile, RetainedCheck, RunSnapshot, SaveFilesState, SlotRecord, StorageRules, Stored,
@@ -1160,20 +1164,7 @@ fn resume_choice(vector: &Vector) -> Facts {
     let before = owner.state.cartridge.clone();
     let menu = menu_facts(&mut owner);
     let mut continuous = owner.clone();
-    let progress = owner
-        .choose_file(slot, ChoiceStage::SelectionWritten)
-        .unwrap();
-    let choice_stage = match progress {
-        ChoiceProgress::SelectionWritten => ChoiceStage::SelectionWritten,
-        ChoiceProgress::Loaded(_) => ChoiceStage::ChoiceLoaded,
-    };
-    let saved_selection = owner.state.cartridge.selection;
-    let pending = Facts {
-        choice_stage: Some(choice_stage),
-        pending_selection: Some(selection_words(saved_selection)),
-        pending_digest: Some(digest(&vector.setup, &owner.state.cartridge)),
-        ..menu
-    };
+    let pending = record_choice(vector, &mut owner, slot, menu);
     let mut restored_owner = restored(owner);
     let start = restored_owner.continue_choice().unwrap();
     let whole = loaded(
@@ -1634,11 +1625,13 @@ fn image_mark(mark: Completion) -> CompletionMark {
     })
 }
 fn selection_words(selection: Option<Slot>) -> [u16; 2] {
-    let n = match selection {
-        Some(Slot::First) => 0,
-        Some(Slot::Second) => 1,
-        Some(Slot::Third) => 2,
-        None => return NO_SELECTION,
+    let Some(slot) = selection else {
+        return NO_SELECTION;
+    };
+    let n = match slot {
+        Slot::First => 0,
+        Slot::Second => 1,
+        Slot::Third => 2,
     };
     [n, !n]
 }
@@ -1703,15 +1696,9 @@ impl Setup {
                 check_word,
             }
         };
-        let slots = raw.slots.map(|slot, old| {
-            let r = &state.slots[slot];
-            let payload = render_payload(format, old.payload, &r.payload);
-            ImageSlot {
-                payload,
-                primary: old.primary.update(r.primary),
-                mirror: old.mirror.update(r.mirror),
-            }
-        });
+        let slots = raw
+            .slots
+            .map(|slot, old| render_slot(format, old, &state.slots[slot]));
         ImageData {
             slots,
             selection,
@@ -1727,5 +1714,34 @@ fn render_payload(format: Fixture, old: EncodedRun, r: &StoredRun) -> EncodedRun
         EncodedRun::zeroed()
     } else {
         format.encode(&r.run).unwrap()
+    }
+}
+
+fn record_choice(
+    vector: &Vector,
+    owner: &mut SaveFiles<Fixture>,
+    slot: Slot,
+    menu: Facts,
+) -> Facts {
+    let progress = owner
+        .choose_file(slot, ChoiceStage::SelectionWritten)
+        .unwrap();
+    let choice_stage = match progress {
+        ChoiceProgress::SelectionWritten => ChoiceStage::SelectionWritten,
+        ChoiceProgress::Loaded(_) => ChoiceStage::ChoiceLoaded,
+    };
+    let saved_selection = owner.state.cartridge.selection;
+    Facts {
+        choice_stage: Some(choice_stage),
+        pending_selection: Some(selection_words(saved_selection)),
+        pending_digest: Some(digest(&vector.setup, &owner.state.cartridge)),
+        ..menu
+    }
+}
+fn render_slot(format: Fixture, old: ImageSlot, r: &SlotRecord) -> ImageSlot {
+    ImageSlot {
+        payload: render_payload(format, old.payload, &r.payload),
+        primary: old.primary.update(r.primary),
+        mirror: old.mirror.update(r.mirror),
     }
 }

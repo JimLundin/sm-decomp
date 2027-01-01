@@ -278,7 +278,7 @@ fn base_profile(stored: Settings) -> PlayerProfile {
         reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: 0,
         ammunition: EnumMap::from_array(std::array::repeat(NO_STOCK)),
-        weapon: Stored::Known(Some(SELECTED_WEAPON)),
+        weapon: Some(Stored::Known(SELECTED_WEAPON)),
         play_time: NO_PLAY_TIME,
         placement_disabled: 0,
         startup_word: 0,
@@ -403,6 +403,7 @@ fn saved_start(vector: &SavedVector) -> SavedStart {
             maps: remembered,
             restart: location.restart(destination(vector.selected)),
             tail: RetainedWords(Vec::new()),
+            history: Vec::new(),
         }),
         settings: final_settings(vector),
     }

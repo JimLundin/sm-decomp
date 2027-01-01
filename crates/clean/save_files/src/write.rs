@@ -156,7 +156,7 @@ impl SlotRecord {
     }
 
     const fn commit_checks(&mut self, check: CheckValue) {
-        self.primary = crate::RetainedCheck::Complete(check);
+        self.primary = crate::state::RetainedCheck::Complete(check);
         self.mirror = self.primary;
     }
 }

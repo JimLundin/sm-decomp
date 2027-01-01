@@ -1,4 +1,8 @@
-use super::image::*;
+use super::image::{
+    BatteryImage, CheckPair, CompletionMark, EncodedRun, ImageData, ImageSlot, MARK_BYTES,
+    PAYLOAD_WORDS, RETAINED_BYTES, RememberedSelection, RetainedBytes, RetainedCartridgeData,
+    SPARE_WORDS,
+};
 use enum_map::{Enum, EnumMap};
 use save_files::MoveDirection;
 use save_files::{
@@ -238,11 +242,14 @@ struct PayloadWords {
 }
 
 fn payload_words(payload: &EncodedRun) -> PayloadWords {
-    let words: [u16; PAYLOAD_WORDS] = payload
+    let words: &[u16; PAYLOAD_WORDS] = payload
         .as_slice()
         .try_into()
         .expect("a complete save payload");
-    let [
+    unpack(words)
+}
+fn unpack(words: &[u16; PAYLOAD_WORDS]) -> PayloadWords {
+    let &[
         energy,
         capacity,
         destination,
