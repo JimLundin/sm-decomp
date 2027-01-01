@@ -12,6 +12,7 @@ mod contact_box_offsets;
 pub use contact_box_offsets::ContactBoxOffsets;
 pub mod file_select;
 pub mod item_controls;
+pub mod keyed;
 pub mod motion;
 pub mod options;
 pub mod program;
