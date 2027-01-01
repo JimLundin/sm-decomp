@@ -210,6 +210,16 @@ impl Production {
     }
 
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
+        match systems::Scope::bind(self)? {
+            systems::Scope::Progress(progress) => progress.advance(active_input),
+            systems::Scope::Remaining(run) => run.advance_selected(active_input),
+        }
+    }
+
+    fn advance_selected(
+        &mut self,
+        active_input: super::FrameInput,
+    ) -> Result<Bus, ProductionFault> {
         let mut state = self.state.clone();
         let Context { content, rules, .. } = self.context.as_ref();
         let mut bus = systems::FrameWork::systems(&mut state, content, rules)

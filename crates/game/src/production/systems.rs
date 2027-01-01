@@ -955,6 +955,60 @@ fn advance_escape(
     }
 }
 
+pub(super) enum Scope<'a> {
+    Progress(ProgressScope<'a>),
+    Remaining(&'a mut super::Production),
+}
+
+impl<'a> Scope<'a> {
+    pub(super) fn bind(run: &'a mut super::Production) -> Result<Self, ProductionFault> {
+        if run.selection.contains(System::Progress)
+            && run.journey.is_none()
+            && FrameWork::selected(run.selection)
+                .turns()
+                .eq([System::Progress])
+        {
+            ProgressScope::bind(&mut run.state, &run.context.rules).map(Self::Progress)
+        } else {
+            Ok(Self::Remaining(run))
+        }
+    }
+}
+
+pub(super) struct ProgressScope<'a> {
+    state: &'a mut Progress,
+    rules: &'a session::progress::Rules,
+}
+
+impl<'a> ProgressScope<'a> {
+    fn bind(
+        world: &'a mut State<OpeningMusicState>,
+        rules: &'a Rules,
+    ) -> Result<Self, ProductionFault> {
+        Ok(Self {
+            state: world.progress.as_mut().ok_or(ProductionFault::WrongScope)?,
+            rules: &rules.progress,
+        })
+    }
+
+    pub(super) fn advance(self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
+        if matches!(input.movement_audio, MovementAudioWork::Touchdown(_)) {
+            return Err(ProductionFault::WrongScope);
+        }
+        Ok(Bus {
+            progress: Some(self.step(input)?),
+            ..Bus::default()
+        })
+    }
+
+    fn step(self, borrowed: FrameInput<'_>) -> Result<session::progress::Asked, ProductionFault> {
+        let Self { state, rules } = self;
+        let missing =
+            ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Progress));
+        Ok(state.apply(rules, borrowed.progress.ok_or(missing)?))
+    }
+}
+
 pub(super) struct FrameWork<'a> {
     world: &'a mut State<OpeningMusicState>,
     content: &'a Content,
@@ -1021,7 +1075,7 @@ impl FrameWork<'_> {
             progress: Some(reports),
             ..FrameInput::default()
         };
-        Self::step_progress(state, rules, borrowed)
+        ProgressScope { state, rules }.step(borrowed)
     }
 
     pub(super) fn advance(
@@ -1087,14 +1141,7 @@ impl FrameWork<'_> {
             }),
             System::Camera => self.camera_bus(borrowed, bus),
             System::Progress => Ok(Bus {
-                progress: Some(Self::step_progress(
-                    self.world
-                        .progress
-                        .as_mut()
-                        .ok_or(ProductionFault::WrongScope)?,
-                    &self.rules.progress,
-                    borrowed,
-                )?),
+                progress: Some(ProgressScope::bind(self.world, self.rules)?.step(borrowed)?),
                 ..bus
             }),
             System::Audio => self.step_audio(
@@ -1156,16 +1203,6 @@ impl FrameWork<'_> {
     ) -> Result<camera::Camera, ProductionFault> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Camera));
         Ok(state.step(rules, &borrowed.camera.ok_or(missing)?))
-    }
-
-    fn step_progress(
-        state: &mut Progress,
-        rules: &session::progress::Rules,
-        borrowed: FrameInput<'_>,
-    ) -> Result<session::progress::Asked, ProductionFault> {
-        let missing =
-            ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Progress));
-        Ok(state.apply(rules, borrowed.progress.ok_or(missing)?))
     }
 
     fn step_movement(
