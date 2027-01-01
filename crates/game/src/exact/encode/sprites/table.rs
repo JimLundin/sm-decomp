@@ -151,24 +151,28 @@ fn admitted(entry: OamEntry, setting: SpriteSetting) -> Result<SpriteEntry, Refu
 pub fn admit(rules: Rules, oam: &Oam) -> Result<SpriteTable, Refusal> {
     check_table(rules)?;
     let mut settings = oam.high.into_iter().flat_map(unpack);
-    let mut entries = Vec::new();
-    for entry in oam.low.iter().take(usize::from(rules.slots.slots())) {
-        let setting = settings.next().ok_or(Refusal::Pieces)?;
-        entries.push(admitted(*entry, setting)?);
-    }
+    let entries = oam
+        .low
+        .iter()
+        .take(usize::from(rules.slots.slots()))
+        .map(|&entry| admitted(entry, settings.next().ok_or(Refusal::Pieces)?))
+        .collect::<Result<Vec<_>, _>>()?;
     SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)
 }
 
 fn encoded_entry(previous: OamEntry, entry: Option<&SpriteEntry>) -> OamEntry {
-    if let Some(sprite) = entry {
-        let [x, _] = sprite.column.to_le_bytes();
-        low_entry(x, sprite.row, attributes(sprite.look))
-    } else {
-        let [x, _] = super::OFFSCREEN_COLUMN.to_le_bytes();
-        OamEntry {
-            x,
-            y: super::HIDDEN_Y,
-            ..previous
+    match entry {
+        Some(sprite) => {
+            let [x, _] = sprite.column.to_le_bytes();
+            low_entry(x, sprite.row, attributes(sprite.look))
+        }
+        None => {
+            let [x, _] = super::OFFSCREEN_COLUMN.to_le_bytes();
+            OamEntry {
+                x,
+                y: super::HIDDEN_Y,
+                ..previous
+            }
         }
     }
 }
