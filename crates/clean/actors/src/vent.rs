@@ -145,7 +145,7 @@ impl Vent {
 
     #[must_use]
     pub const fn is_in_view(self, camera: Pair<Px>) -> bool {
-        crate::clock::in_window(self.position, camera, VENT_HALF_WIDTH)
+        crate::clock::is_in_window(self.position, camera, VENT_HALF_WIDTH)
     }
 
     #[must_use]

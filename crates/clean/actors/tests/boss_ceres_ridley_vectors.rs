@@ -3771,6 +3771,7 @@ fn check_station_cases(file: &VectorFile) {
 
 fn check_ridley_vectors(file: &VectorFile) {
     let vectors = &file.vector;
+    visits::coverage(vectors);
     assert_eq!(vectors.len(), 407);
     assert_eq!(
         vectors
@@ -3786,14 +3787,13 @@ fn check_ridley_vectors(file: &VectorFile) {
             .count(),
         12
     );
-    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        if let Some(case) = &vector.door_visits {
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| match &vector.door_visits {
+        Some(case) => {
             assert_eq!(vector.source.as_deref(), Some("constructed"));
             case.check(&file.station);
             case_result(None)
-        } else {
-            case_result(check(vector, &file.warning_reference))
         }
+        None => case_result(check(vector, &file.warning_reference)),
     }))
     .expect("every vector case passes");
 }

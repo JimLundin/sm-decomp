@@ -361,8 +361,16 @@ pub struct Preparation {
     pub facts: ContactFacts,
 }
 
-/// Preparation fixes the entering view. The receiver owns the selection and
-/// consumes it once with the local weapon candidate.
+pub struct PreparationInput<I> {
+    pub inputs: I,
+    pub preparation: Preparation,
+}
+struct Prepared<T, V> {
+    offer: PopulationOffer,
+    facts: ContactFacts,
+    selection: T,
+    receive: V,
+}
 pub struct PreparedPopulation<B, V> {
     pub prepare: B,
     pub visit: V,
@@ -376,40 +384,86 @@ pub struct PopulationVisit<'a, T> {
     pub pending_aim: Option<types::weapons::FiringDirection>,
 }
 
-type PreparedResult<I, C, D, R, W, A, P> =
-    Result<RunningWeaponCandidates<I, C, D, R>, RunningWeaponRefusal<W, A, P>>;
+impl<B, V> ScheduledTurn<PreparedPopulation<B, V>> {
+    fn select<I, T, AR>(
+        self,
+        offer: PopulationOffer,
+        local: &mut PreparationInput<I>,
+    ) -> Result<Option<Prepared<T, V>>, AR>
+    where
+        B: FnOnce(PopulationOffer, Position, &mut I) -> Result<T, AR>,
+    {
+        match self {
+            Self::Held => Ok(None),
+            Self::Admitted(owner) => {
+                let selection =
+                    (owner.prepare)(offer, local.preparation.camera, &mut local.inputs)?;
+                Ok(Some(Prepared {
+                    selection,
+                    receive: owner.visit,
+                    offer,
+                    facts: local.preparation.facts,
+                }))
+            }
+        }
+    }
+}
+impl<T, V> Prepared<T, V> {
+    fn deliver<I, C, D, AR>(
+        self,
+        weapons: &mut RunningWeapons,
+        inputs: &mut I,
+    ) -> Result<PopulationReceipt<C, D>, AR>
+    where
+        V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
+    {
+        let current = self.facts.visit(self.offer, self.selection, weapons);
+        (self.receive)(current, inputs)
+    }
+}
+impl<W, A, P> RunningWeaponRefusal<W, A, P> {
+    const fn population(reason: A) -> Self {
+        Self::Running(RunningRefusal::Population(reason))
+    }
+}
 impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
-    pub fn run_prepared<I, T, C, D, R, AR, PR, W, S, F>(
+    pub fn run_prepared<
+        I,
+        T,
+        C,
+        D,
+        R,
+        AR,
+        PR,
+        W,
+        E: From<RunningWeaponRefusal<W, AR, PR>>,
+        S: FnOnce() -> WeaponInput,
+        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+    >(
         self,
         visit: WeaponVisit<'_, S, F>,
-        local: (I, Preparation),
+        mut local: PreparationInput<I>,
         sound: &mut RoomSound,
-    ) -> PreparedResult<I, C, D, R, W, AR, PR>
+    ) -> Result<RunningWeaponCandidates<I, C, D, R>, E>
     where
         B: FnOnce(PopulationOffer, Position, &mut I) -> Result<T, AR>,
         V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
-        S: FnOnce() -> WeaponInput,
-        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
     {
-        let (mut inputs, Preparation { camera, facts }) = local;
         let offer = running_offer(self.start, self.contact_geometry);
-        let prepared = match self.population {
-            ScheduledTurn::Held => None,
-            ScheduledTurn::Admitted(owner) => {
-                let selection = (owner.prepare)(offer, camera, &mut inputs)
-                    .map_err(RunningRefusal::Population)?;
-                Some((selection, owner.visit))
-            }
-        };
+        let prepared = self
+            .population
+            .select(offer, &mut local)
+            .map_err(RunningWeaponRefusal::population)?;
         let mut weapons = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
-        let receipt = if let Some((selection, receive)) = prepared {
-            let current = facts.visit(offer, selection, &mut weapons);
-            Some(receive(current, &mut inputs).map_err(RunningRefusal::Population)?)
-        } else {
-            None
-        };
-        let running = self.player.finish(inputs, receipt, sound)?;
+        let receipt = prepared
+            .map(|owner| owner.deliver(&mut weapons, &mut local.inputs))
+            .transpose()
+            .map_err(RunningWeaponRefusal::population)?;
+        let running = self
+            .player
+            .finish(local.inputs, receipt, sound)
+            .map_err(RunningWeaponRefusal::Running)?;
         Ok(RunningWeaponCandidates { weapons, running })
     }
 }

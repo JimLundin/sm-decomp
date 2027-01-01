@@ -3,6 +3,54 @@ use collision::{ActorUpdates, ContactTime, Interactions};
 use play::{ContactFacts, PopulationVisit, PreparedPopulation};
 
 use types::Parts;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ShotSample {
+    Available,
+    Consumed,
+    Free,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ClockSetting {
+    Running,
+    Stopped,
+    None,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Receiver {
+    Population,
+    Weapons,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Reply {
+    Accepted,
+    Refused,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Outcome {
+    Accepted,
+    WeaponRefusal,
+    PopulationRefusal,
+    MovementRefusal,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Cause {
+    None,
+    WeaponReceiver,
+    PopulationReceiver,
+    MovementReceiver,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Presence {
+    Present,
+    Absent,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Visit {
+    PreparePopulation,
+    Weapons,
+    Population,
+    Movement,
+}
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -16,13 +64,13 @@ struct Receipt {
 #[serde(deny_unknown_fields)]
 struct Payload {
     shot: u8,
-    state: String,
+    state: ShotConsumption,
 }
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Sample {
     shot: u8,
-    state: String,
+    state: ShotSample,
     count: u16,
     shot_x: Option<u32>,
     hold: Option<u16>,
@@ -32,10 +80,18 @@ struct Sample {
 fn sample(shots: &projectiles::State, aim: Option<FiringDirection>) -> Sample {
     let zero = &shots.slots[ShotSlot::Slot0];
     let state = match zero {
-        ShotState::Free { .. } => "Free".into(),
-        ShotState::Impact { .. } => panic!(),
-        ShotState::Flying { consumed, .. } => format!("{consumed:?}"),
-    };
+        ShotState::Free { .. } => Some(ShotSample::Free),
+        ShotState::Impact { .. } => None,
+        ShotState::Flying {
+            consumed: ShotConsumption::Consumed,
+            ..
+        } => Some(ShotSample::Consumed),
+        ShotState::Flying {
+            consumed: ShotConsumption::Available,
+            ..
+        } => Some(ShotSample::Available),
+    }
+    .expect("a flying or free shot");
     Sample {
         shot: 0,
         state,
@@ -43,9 +99,10 @@ fn sample(shots: &projectiles::State, aim: Option<FiringDirection>) -> Sample {
         shot_x: zero.body().map(|b| b.position.x.0),
         hold: zero.body().map(|b| b.remaining_hold.counter_word()),
         cooldown: shots.cooldown.frames(),
-        pending: aim
-            .map(AimPublication::Heading)
-            .unwrap_or(AimPublication::Absent(Absent::Absent)),
+        pending: match aim {
+            Some(heading) => AimPublication::Heading(heading),
+            None => AimPublication::Absent(Absent::Absent),
+        },
     }
 }
 #[derive(Deserialize)]
@@ -61,22 +118,22 @@ struct Trial {
     interactions: Option<Interactions>,
     expected_updates: Option<ActorUpdates>,
     expected_interactions: Option<Interactions>,
-    expected_geometry: Option<String>,
+    expected_geometry: Option<ContactGeometry>,
     player_contact_clock: Option<ContactTime>,
     population_contact_clock: Option<ContactTime>,
     expected_player_clock: Option<ContactTime>,
     expected_population_clock: Option<ContactTime>,
     contact_receipts: Option<Vec<Receipt>>,
     expected_receipts: Option<Vec<Receipt>>,
-    receiver: Option<String>,
-    movement_reply: Option<String>,
-    outcome: Option<String>,
-    cause: Option<String>,
-    candidate: Option<String>,
-    visits: Option<Vec<String>>,
+    receiver: Option<Receiver>,
+    movement_reply: Option<Reply>,
+    outcome: Option<Outcome>,
+    cause: Option<Cause>,
+    candidate: Option<Presence>,
+    visits: Option<Vec<Visit>>,
     selection_view_x: Option<u16>,
     shot_x: Option<u32>,
-    staged: Option<String>,
+    staged: Option<Presence>,
     returned_receipts: Option<Vec<Receipt>>,
     returned_deferred: Option<Vec<Payload>>,
     receiver_marks: Option<Vec<u8>>,
@@ -88,7 +145,7 @@ struct Trial {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Case {
+pub(crate) struct Case {
     id: String,
     entries: Vec<String>,
     source: VectorSource,
@@ -97,11 +154,11 @@ pub(super) struct Case {
     interactions: Interactions,
     population: Admission,
     player: Admission,
-    contact_geometry: String,
+    contact_geometry: ContactGeometry,
     entering_view_x: u16,
     later_view_x: u16,
     mode: WeaponMode,
-    cannon_clock: String,
+    cannon_clock: ClockSetting,
     player_contact_clock: Option<ContactTime>,
     population_contact_clock: Option<ContactTime>,
     expected: Option<Trial>,
@@ -124,90 +181,167 @@ pub(super) struct Case {
     expected_on_accept: Option<Sample>,
     expected_next_update: Option<Sample>,
 }
-type Candidate = play::RunningWeaponCandidates<(), Vec<Receipt>, Vec<Payload>, ()>;
+#[derive(Debug, PartialEq, Eq)]
+struct Candidate {
+    weapons: RunningWeapons,
+    population: Option<OwnerCandidate<Vec<Receipt>, Vec<Payload>>>,
+    encounter: PopulationEncounter,
+    player: Option<Movement>,
+}
+#[derive(Debug, PartialEq, Eq)]
+struct Movement;
+#[derive(Debug)]
+struct WeaponReceiver;
+#[derive(Debug)]
+struct PopulationReceiver;
+#[derive(Debug)]
+struct MovementReceiver;
+struct Selection {
+    view: Position,
+    offer: PopulationOffer,
+}
+#[derive(Clone, Copy)]
+struct Stage;
+struct WeaponInputView<'a> {
+    setup: &'a WeaponBefore,
+    entering: &'a RunningWeapons,
+}
+
+struct Attempt<'a> {
+    case: &'a Case,
+    trial: &'a Trial,
+    entering: &'a RunningWeapons,
+    trace: &'a Sender<Visit>,
+    stage: Sender<Stage>,
+    later: std::sync::mpsc::Receiver<u16>,
+}
+struct Mark<'a> {
+    marks: &'a [u8],
+    before: &'a Sample,
+    after: &'a Sample,
+    accepted: &'a Sample,
+    next: &'a Sample,
+    offer: Option<WeaponOffer>,
+}
 impl Case {
     fn offer(&self) -> Option<WeaponOffer> {
-        self.mode.offer(match self.cannon_clock.as_str() {
-            "Running" | "None" => CannonClock::Running,
-            "Stopped" => CannonClock::Stopped,
-            _ => panic!(),
+        self.mode.offer(match self.cannon_clock {
+            ClockSetting::Running | ClockSetting::None => CannonClock::Running,
+            ClockSetting::Stopped => CannonClock::Stopped,
         })
     }
-
-    fn receive(
-        &self,
-        t: &Trial,
-        entering: &RunningWeapons,
-        v: &mut PopulationVisit<'_, (Position, PopulationOffer)>,
-    ) -> Result<PopulationReceipt<Vec<Receipt>, Vec<Payload>>, &'static str> {
-        let expected = if t.visits.is_some() {
-            t
-        } else {
-            self.expected.as_ref().unwrap()
-        };
-        let geometry = match self.contact_geometry.as_str() {
-            "Available" => ContactGeometry::Available,
-            "Withheld" => ContactGeometry::Withheld,
-            _ => panic!(),
-        };
-        let movement = t.movement_reply.is_some();
-        assert_eq!(v.offer, v.selection.1);
-        assert_eq!(v.offer.view.presence, PlayerPresence::Ordinary(geometry));
-        if let Some(g) = &t.expected_geometry {
-            assert_eq!(&format!("{geometry:?}"), g);
-        }
-        assert_eq!(
-            v.facts,
-            ContactFacts {
-                actor_updates: t.expected_updates.unwrap_or(self.actor_updates),
-                interactions: t.expected_interactions.unwrap_or(self.interactions),
+    fn preparation(&self, t: &Trial) -> play::Preparation {
+        play::Preparation {
+            camera: Pair {
+                x: types::px(Wrapping(self.entering_view_x)),
+                y: types::px(Wrapping(0)),
+            },
+            facts: ContactFacts {
+                actor_updates: t.actor_updates.unwrap_or(self.actor_updates),
+                interactions: t.interactions.unwrap_or(self.interactions),
                 samus_time: t
-                    .expected_player_clock
+                    .player_contact_clock
                     .or(self.player_contact_clock)
                     .unwrap(),
                 enemies_time: t
-                    .expected_population_clock
+                    .population_contact_clock
                     .or(self.population_contact_clock)
-                    .unwrap()
-            }
-        );
-        let observed = sample(v.shots, v.pending_aim);
-        if let Some(x) = expected.selection_view_x {
-            assert_eq!(v.selection.0.x.pixel().0, x);
+                    .unwrap(),
+            },
         }
-        if let Some(x) = expected.shot_x {
-            assert_eq!(observed.shot_x.unwrap() >> 16, x);
-        }
-        if self.offer().is_none() {
-            assert_eq!(v.shots, &entering.shots);
-            assert_eq!(v.pending_aim, entering.pending_aim);
-        }
-        if t.receiver.as_deref() == Some("Population") {
-            return Err("PopulationReceiver");
-        }
-        let (reports, payload, marks, before, after) = if movement {
-            (
-                self.staged_receipts.as_ref().unwrap(),
-                self.staged_payload.clone().unwrap(),
-                &self.receiver_marks,
-                &self.expected_at_visit,
-                &self.expected_after_mark,
-            )
-        } else {
-            (
-                t.contact_receipts
-                    .as_ref()
-                    .unwrap_or(&self.contact_receipts),
-                vec![],
-                &t.receiver_marks,
-                &t.expected_at_visit,
-                &t.expected_after_mark,
-            )
+    }
+    fn attempt(
+        &self,
+        setup: &WeaponBefore,
+        entering: &RunningWeapons,
+        t: &Trial,
+    ) -> Option<Candidate> {
+        let (trace, log) = channel();
+        let (stage, staged) = channel();
+        let (advance, later) = channel();
+        let inputs = Attempt {
+            case: self,
+            trial: t,
+            entering,
+            trace: &trace,
+            stage,
+            later,
         };
-        if let Some(s) = before {
-            assert_eq!(&observed, s);
+        let result = inputs.execute(setup, &advance);
+        let expected = self.expected.as_ref().unwrap_or(t);
+        assert_eq!(
+            log.try_iter().collect::<Vec<_>>(),
+            *expected.visits.as_ref().unwrap(),
+            "{}",
+            self.id
+        );
+        let candidate = expected.returned(result, staged.try_recv().ok());
+        self.check_streams(t, candidate.as_ref());
+        if let Some(c) = &candidate {
+            self.accepted(t, WeaponInputView { setup, entering }, &c.weapons);
         }
-        for &index in marks.iter().flatten() {
+        candidate
+    }
+    fn check_streams(&self, t: &Trial, candidate: Option<&Candidate>) {
+        let owner = candidate.and_then(|c| c.population.as_ref());
+        let receipts = if t.movement_reply.is_some() {
+            t.returned_receipts.as_ref().unwrap()
+        } else {
+            t.expected_receipts
+                .as_ref()
+                .unwrap_or(&self.expected_receipts)
+        };
+        assert_eq!(
+            owner.map(|o| o.candidate.as_slice()).unwrap_or_default(),
+            receipts
+        );
+        assert_eq!(
+            owner.map(|o| o.deferred.as_slice()).unwrap_or_default(),
+            t.returned_deferred.as_deref().unwrap_or_default()
+        );
+    }
+    fn mark<'a>(&'a self, t: &'a Trial) -> Option<Mark<'a>> {
+        if t.movement_reply.is_some() {
+            Some(Mark {
+                marks: self.receiver_marks.as_ref().unwrap(),
+                before: self.expected_at_visit.as_ref().unwrap(),
+                after: self.expected_after_mark.as_ref().unwrap(),
+                accepted: self.expected_on_accept.as_ref().unwrap(),
+                next: self.expected_next_update.as_ref().unwrap(),
+                offer: self.offer(),
+            })
+        } else if t.receiver_marks.is_some() {
+            let next = t.next_offer.as_ref().unwrap();
+            Some(Mark {
+                marks: t.receiver_marks.as_ref().unwrap(),
+                before: t.expected_at_visit.as_ref().unwrap(),
+                after: t.expected_after_mark.as_ref().unwrap(),
+                accepted: t.expected_on_accept.as_ref().unwrap(),
+                next: t.expected_next_update.as_ref().unwrap(),
+                offer: next.mode.offer(next.cannon_clock),
+            })
+        } else {
+            None
+        }
+    }
+    fn accepted(
+        &self,
+        t: &Trial,
+        WeaponInputView { setup, entering }: WeaponInputView<'_>,
+        w: &RunningWeapons,
+    ) {
+        match self.mark(t) {
+            Some(mark) => mark.check(setup, w),
+            None if self.offer().is_none() => assert_eq!(w, entering),
+            None => {}
+        }
+    }
+}
+impl Mark<'_> {
+    fn apply(&self, v: &mut PopulationVisit<'_, Selection>) {
+        assert_eq!(self.marks, [0]);
+        assert_eq!(&sample(v.shots, v.pending_aim), self.before);
+        for &index in self.marks {
             v.shots.consume(
                 ShotSlot::DESCENDING
                     .into_iter()
@@ -216,290 +350,467 @@ impl Case {
                     .unwrap(),
             );
         }
-        if let Some(s) = after {
-            assert_eq!(&sample(v.shots, v.pending_aim), s);
+        assert_eq!(&sample(v.shots, v.pending_aim), self.after);
+    }
+    fn check(&self, setup: &WeaponBefore, w: &RunningWeapons) {
+        assert_eq!(&sample(&w.shots, w.pending_aim), self.accepted);
+        let update = WeaponVisit::new(
+            w,
+            self.offer,
+            || setup.input.input(),
+            |input, shots| setup.update(input, shots),
+        );
+        let held = RunningCut {
+            population: scheduled(Admission::Held, unexpected_population),
+            player: scheduled_player(Admission::Held, |_, _| Ok::<_, Infallible>(Movement)),
+            start: start(),
+            contact_geometry: ContactGeometry::Available,
+        };
+        let next = held
+            .run_with_weapons::<_, _, _, _, _, _, _, RunningWeaponRefusal<_, _, _>, _, _>(
+                update,
+                PopulationSample::Held,
+                &mut weapon_schedule_sound(&shaft_bank()),
+            )
+            .unwrap()
+            .weapons;
+        assert_eq!(&sample(&next.shots, next.pending_aim), self.next);
+    }
+}
+fn prepare(
+    offer: PopulationOffer,
+    view: Position,
+    a: &mut Attempt<'_>,
+) -> Result<Selection, PopulationReceiver> {
+    a.trace
+        .send(Visit::PreparePopulation)
+        .map_err(|_| PopulationReceiver)?;
+    assert_eq!(offer.view.start, start());
+    Ok(Selection { view, offer })
+}
+fn receive(
+    mut v: PopulationVisit<'_, Selection>,
+    a: &mut Attempt<'_>,
+) -> Result<PopulationReceipt<Vec<Receipt>, Vec<Payload>>, PopulationReceiver> {
+    a.trace.send(Visit::Population).unwrap();
+    assert_eq!(
+        a.later.try_recv().ok(),
+        a.case.offer().map(|_| a.case.later_view_x)
+    );
+    a.observe(&v);
+    let t = a.trial;
+    let case = a.case;
+    if t.receiver == Some(Receiver::Population) {
+        Err(PopulationReceiver)
+    } else {
+        if let Some(mark) = case.mark(t) {
+            mark.apply(&mut v);
         }
+        let owner = case.owner(t);
+        a.stage.send(Stage).unwrap();
         Ok(PopulationReceipt {
-            owner: OwnerCandidate {
-                candidate: reports.clone(),
-                deferred: payload,
-            },
+            owner,
             encounter: PopulationEncounter::QUIET,
             sounds: sound::PopulationSoundOffers::default(),
         })
     }
-    fn accepted(
-        &self,
-        t: &Trial,
-        (setup, entering): (&WeaponBefore, &RunningWeapons),
-        w: &RunningWeapons,
-    ) {
-        if let Some(s) = t
-            .expected_on_accept
-            .as_ref()
-            .or(self.expected_on_accept.as_ref())
-        {
-            assert_eq!(&sample(&w.shots, w.pending_aim), s);
-
-            let offer = match &t.next_offer {
-                Some(o) => o.mode.offer(o.cannon_clock),
-                None => self.offer(),
-            };
-            let update = WeaponVisit::new(
-                w,
-                offer,
-                || setup.input.input(),
-                |input, shots| setup.update(input, shots),
-            );
-            let held = RunningCut {
-                population: scheduled_weapon_population(Admission::Held, unexpected_population),
-                player: scheduled_player(Admission::Held, |_, _| Ok::<_, Infallible>(())),
-                start: start(),
-                contact_geometry: ContactGeometry::Available,
-            };
-            let next = held
-                .run_with_weapons::<_, _, _, _, _, _, _, RunningWeaponRefusal<_, _, _>, _, _>(
-                    update,
-                    PopulationSample::Held,
-                    &mut weapon_schedule_sound(&shaft_bank()),
-                )
-                .unwrap()
-                .weapons;
-            assert_eq!(
-                Some(&sample(&next.shots, next.pending_aim)),
-                t.expected_next_update
+}
+impl Case {
+    fn owner(&self, t: &Trial) -> OwnerCandidate<Vec<Receipt>, Vec<Payload>> {
+        if t.movement_reply.is_some() {
+            OwnerCandidate {
+                candidate: self.staged_receipts.clone().unwrap(),
+                deferred: self.staged_payload.clone().unwrap(),
+            }
+        } else {
+            OwnerCandidate {
+                candidate: t
+                    .contact_receipts
                     .as_ref()
-                    .or(self.expected_next_update.as_ref())
-            );
-        } else if self.offer().is_none() {
-            assert_eq!(w, entering);
+                    .unwrap_or(&self.contact_receipts)
+                    .clone(),
+                deferred: Vec::new(),
+            }
         }
     }
-    fn returned(
+}
+impl<'a> Attempt<'a> {
+    fn weapons(
         &self,
-        t: &Trial,
-        result: Result<Candidate, RunningWeaponRefusal<&str, &str, &str>>,
-        staged: Option<()>,
-    ) -> Option<Candidate> {
-        let expected = if t.visits.is_some() {
-            t
-        } else {
-            self.expected.as_ref().unwrap()
-        };
-        let (outcome, cause) = match &result {
-            Ok(_) => ("Accepted", "None"),
-            Err(RunningWeaponRefusal::Weapons(e)) => ("WeaponRefusal", *e),
-            Err(RunningWeaponRefusal::Running(RunningRefusal::Population(e))) => {
-                ("PopulationRefusal", *e)
-            }
-            Err(RunningWeaponRefusal::Running(RunningRefusal::Player(e))) => {
-                ("MovementRefusal", *e)
-            }
-            _ => panic!(),
-        };
-        assert_eq!(expected.outcome.as_deref(), Some(outcome));
-        if let Some(e) = &expected.cause {
-            assert_eq!(e, cause);
-        }
-        assert_eq!(
-            expected.candidate.as_deref(),
-            Some(if result.is_ok() { "Present" } else { "Absent" })
-        );
-        if let Some(s) = &t.staged {
-            assert_eq!(
-                s,
-                if staged.is_some() {
-                    "Present"
-                } else {
-                    "Absent"
-                }
-            );
-        }
-        let candidate = result.ok();
-        let owner = candidate
-            .as_ref()
-            .and_then(|c| c.running.population.as_ref());
-        assert_eq!(
-            owner.map(|o| o.candidate.as_slice()).unwrap_or_default(),
-            t.returned_receipts
-                .as_ref()
-                .or(t.expected_receipts.as_ref())
-                .unwrap_or(&self.expected_receipts)
-        );
-        assert_eq!(
-            owner.map(|o| o.deferred.as_slice()).unwrap_or_default(),
-            t.returned_deferred.as_deref().unwrap_or_default()
-        );
-        candidate
-    }
-    fn attempt(
-        &self,
-        setup: &WeaponBefore,
-        entering: &RunningWeapons,
-        t: &Trial,
-    ) -> Option<Candidate> {
-        let expected = if t.visits.is_some() {
-            t
-        } else {
-            self.expected.as_ref().unwrap()
-        };
-
-        let (trace, log) = channel();
-        let (stage, staged) = channel();
-        let (advance, later) = channel();
-        let facts = ContactFacts {
-            actor_updates: t.actor_updates.unwrap_or(self.actor_updates),
-            interactions: t.interactions.unwrap_or(self.interactions),
-            samus_time: t
-                .player_contact_clock
-                .or(self.player_contact_clock)
-                .unwrap(),
-            enemies_time: t
-                .population_contact_clock
-                .or(self.population_contact_clock)
-                .unwrap(),
-        };
-        let geometry = match self.contact_geometry.as_str() {
-            "Available" => ContactGeometry::Available,
-            "Withheld" => ContactGeometry::Withheld,
-            _ => panic!(),
-        };
-        let owner = PreparedPopulation {
-            prepare: |offer: PopulationOffer, view: Position, (): &mut ()| {
-                trace.send("PreparePopulation").unwrap();
-                assert_eq!(offer.view.start, start());
-                Ok((view, offer))
-            },
-            visit: |mut v: PopulationVisit<'_, (Position, PopulationOffer)>, (): &mut ()| {
-                trace.send("Population").unwrap();
-
-                assert_eq!(
-                    later.try_recv().ok(),
-                    self.offer().map(|_| self.later_view_x)
-                );
-                let reply = self.receive(t, entering, &mut v)?;
-                stage.send(()).unwrap();
-                Ok(reply)
-            },
-        };
-        let cut = RunningCut {
-            population: scheduled(self.population, owner),
-            player: scheduled(
-                self.player,
-                |_: &PopulationEncounter, _: &mut sound::EffectBatch| {
-                    trace.send("Movement").unwrap();
-
-                    t.movement()
-                },
-            ),
-            start: start(),
-            contact_geometry: geometry,
-        };
-        let visit = WeaponVisit::new(
-            entering,
-            self.offer(),
+        setup: &'a WeaponBefore,
+        advance: &'a Sender<u16>,
+    ) -> WeaponVisit<
+        'a,
+        impl FnOnce() -> play::WeaponInput + use<'a>,
+        impl FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), WeaponReceiver>
+        + use<'a>,
+    > {
+        let trace = self.trace;
+        let case = self.case;
+        let t = self.trial;
+        WeaponVisit::new(
+            self.entering,
+            case.offer(),
             || setup.input.input(),
-            |input, shots| {
-                trace.send("Weapons").unwrap();
-
-                advance.send(self.later_view_x).unwrap();
+            move |input, shots| {
+                trace.send(Visit::Weapons).unwrap();
+                advance.send(case.later_view_x).unwrap();
                 t.weapon()?;
                 setup.update(input, shots).unwrap();
                 Ok(())
             },
-        );
-        let result = cut.run_prepared(
-            visit,
-            (
-                (),
-                play::Preparation {
-                    camera: Pair {
-                        x: types::px(Wrapping(self.entering_view_x)),
-                        y: types::px(Wrapping(0)),
-                    },
-                    facts,
+        )
+    }
+
+    fn execute(
+        self,
+        setup: &'a WeaponBefore,
+        advance: &'a Sender<u16>,
+    ) -> Result<Candidate, RunningWeaponRefusal<WeaponReceiver, PopulationReceiver, MovementReceiver>>
+    {
+        let case = self.case;
+        let trace = self.trace;
+        let t = self.trial;
+        let cut = RunningCut {
+            population: scheduled(
+                case.population,
+                PreparedPopulation {
+                    prepare,
+                    visit: receive,
                 },
             ),
+            player: scheduled_player(case.player, |_, _| {
+                trace.send(Visit::Movement).unwrap();
+                t.movement()
+            }),
+            start: start(),
+            contact_geometry: case.contact_geometry,
+        };
+        let visit = self.weapons(setup, advance);
+        cut.run_prepared(
+            visit,
+            play::PreparationInput {
+                inputs: self,
+                preparation: case.preparation(t),
+            },
             &mut weapon_schedule_sound(&shaft_bank()),
-        );
-        assert_eq!(
-            log.try_iter().collect::<Vec<_>>(),
-            *expected.visits.as_ref().unwrap(),
-            "{}",
-            self.id
-        );
+        )
+        .map(Candidate::from_cut)
+    }
 
-        let candidate = self.returned(t, result, staged.try_recv().ok());
-        if let Some(c) = &candidate {
-            self.accepted(t, (setup, entering), &c.weapons);
+    fn observe(&self, v: &PopulationVisit<'_, Selection>) {
+        let t = self.trial;
+        let case = self.case;
+        let expected = case.expected.as_ref().unwrap_or(t);
+        assert_eq!(v.offer, v.selection.offer);
+        assert_eq!(
+            v.offer.view.presence,
+            PlayerPresence::Ordinary(case.contact_geometry)
+        );
+        if let Some(g) = &t.expected_geometry {
+            assert_eq!(&case.contact_geometry, g);
         }
-        candidate
+        assert_eq!(
+            v.facts,
+            ContactFacts {
+                actor_updates: t.expected_updates.unwrap_or(case.actor_updates),
+                interactions: t.expected_interactions.unwrap_or(case.interactions),
+                samus_time: t
+                    .expected_player_clock
+                    .or(case.player_contact_clock)
+                    .unwrap(),
+                enemies_time: t
+                    .expected_population_clock
+                    .or(case.population_contact_clock)
+                    .unwrap()
+            }
+        );
+        self.observe_shots(v, expected);
+    }
+    fn observe_shots(&self, v: &PopulationVisit<'_, Selection>, expected: &Trial) {
+        let case = self.case;
+        if self.trial.movement_reply.is_none() {
+            assert_eq!(
+                v.selection.view.x.pixel().0,
+                expected.selection_view_x.unwrap()
+            );
+            assert_eq!(
+                sample(v.shots, v.pending_aim).shot_x.unwrap() >> 16,
+                expected.shot_x.unwrap()
+            );
+        }
+        if case.offer().is_none() {
+            assert_eq!(v.shots, &self.entering.shots);
+            assert_eq!(v.pending_aim, self.entering.pending_aim);
+        }
     }
 }
-
 impl Trial {
-    fn movement(&self) -> Result<(), &'static str> {
-        if self.movement_reply.as_deref() == Some("Refused") {
-            Err("MovementReceiver")
+    fn movement(&self) -> Result<Movement, MovementReceiver> {
+        if self.movement_reply == Some(Reply::Refused) {
+            Err(MovementReceiver)
+        } else {
+            Ok(Movement)
+        }
+    }
+    fn weapon(&self) -> Result<(), WeaponReceiver> {
+        if self.receiver == Some(Receiver::Weapons) {
+            Err(WeaponReceiver)
         } else {
             Ok(())
         }
     }
-    fn weapon(&self) -> Result<(), &'static str> {
-        if self.receiver.as_deref() == Some("Weapons") {
-            Err("WeaponReceiver")
-        } else {
-            Ok(())
+    fn returned(
+        &self,
+        result: Result<
+            Candidate,
+            RunningWeaponRefusal<WeaponReceiver, PopulationReceiver, MovementReceiver>,
+        >,
+        stage: Option<Stage>,
+    ) -> Option<Candidate> {
+        if self.movement_reply.is_some() {
+            assert_eq!(
+                self.staged,
+                Some(if stage.is_some() {
+                    Presence::Present
+                } else {
+                    Presence::Absent
+                })
+            );
+        }
+        assert_eq!(
+            self.candidate,
+            Some(if result.is_ok() {
+                Presence::Present
+            } else {
+                Presence::Absent
+            })
+        );
+        match result {
+            Ok(c) => {
+                self.outcome(Outcome::Accepted, Cause::None);
+                Some(c)
+            }
+            Err(reason) => {
+                self.refused(&reason);
+                None
+            }
+        }
+    }
+    fn refused(
+        &self,
+        reason: &RunningWeaponRefusal<WeaponReceiver, PopulationReceiver, MovementReceiver>,
+    ) {
+        match reason {
+            RunningWeaponRefusal::Weapons(WeaponReceiver) => {
+                self.outcome(Outcome::WeaponRefusal, Cause::WeaponReceiver);
+            }
+            RunningWeaponRefusal::Running(RunningRefusal::Population(PopulationReceiver)) => {
+                self.outcome(Outcome::PopulationRefusal, Cause::PopulationReceiver);
+            }
+            RunningWeaponRefusal::Running(RunningRefusal::Player(MovementReceiver)) => {
+                self.outcome(Outcome::MovementRefusal, Cause::MovementReceiver);
+            }
+            RunningWeaponRefusal::Running(RunningRefusal::Sound(error)) => {
+                assert_eq!(Some(error), None, "unexpected sound refusal");
+            }
+        }
+    }
+    fn outcome(&self, outcome: Outcome, cause: Cause) {
+        assert_eq!(self.outcome, Some(outcome));
+        if self.receiver.is_some() || self.movement_reply.is_some() {
+            assert_eq!(self.cause, Some(cause));
+        }
+    }
+}
+impl Candidate {
+    fn from_cut(
+        c: play::RunningWeaponCandidates<Attempt<'_>, Vec<Receipt>, Vec<Payload>, Movement>,
+    ) -> Self {
+        Self {
+            weapons: c.weapons,
+            population: c.running.population,
+            encounter: c.running.encounter,
+            player: c.running.player,
         }
     }
 }
 #[test]
 fn prepared_order() {
     let file = vectors();
-    for case in file.running_contact_order {
-        check_case(&case, &file.weapon_setup.before);
-    }
-}
-fn check_case(case: &Case, setup: &WeaponBefore) {
-    assert_eq!(case.source, VectorSource::Constructed);
-    assert_eq!(case.entries, ["RunningPopulation"]);
-    let entering = RunningWeapons {
-        shots: setup.state.state(),
-        pending_aim: case.pending,
-    };
-    let saved = entering.clone();
-    let quiet = Trial::default();
-    if case.expected.is_some() && case.clock_cases.is_empty() {
-        let _ = case.attempt(setup, &entering, &quiet).unwrap();
-    }
-    for t in case
-        .carried_hit
+    assert_eq!(file.running_contact_order.len(), 5);
+    let routes = file
+        .running_contact_order
         .iter()
-        .chain(&case.permission_cases)
-        .chain(&case.clock_cases)
-        .chain(&case.refusal_cases)
-        .chain(&case.staged_cases)
-    {
-        let result = case.attempt(setup, &entering, t);
-        assert_eq!(entering, saved);
-        if result.is_none() {
-            let accepted = case
-                .staged_cases
-                .iter()
-                .find(|r| r.movement_reply.as_deref() == Some("Accepted"))
-                .unwrap();
-            assert_eq!(
-                case.attempt(setup, &entering, accepted),
-                case.attempt(setup, &saved, accepted)
+        .map(|case| case.check(&file.weapon_setup.before))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(routes.len(), 5);
+}
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Route {
+    Selection,
+    Pad,
+    Permissions,
+    Clocks,
+    Refusals,
+}
+impl Case {
+    fn check(&self, setup: &WeaponBefore) -> Route {
+        assert_eq!(self.source, VectorSource::Constructed);
+        assert_eq!(self.entries, ["RunningPopulation"]);
+        let entering = RunningWeapons {
+            shots: setup.state.state(),
+            pending_aim: self.pending,
+        };
+        let saved = entering.clone();
+        let route = self.route();
+        if self.expected.is_some() && self.clock_cases.is_empty() {
+            let _ = self.attempt(setup, &entering, &Trial::default()).unwrap();
+            assert_eq!(entering, saved);
+        }
+        for t in self
+            .carried_hit
+            .iter()
+            .chain(&self.permission_cases)
+            .chain(&self.clock_cases)
+            .chain(&self.refusal_cases)
+            .chain(&self.staged_cases)
+        {
+            self.check_trial(
+                WeaponInputView {
+                    setup,
+                    entering: &entering,
+                },
+                &saved,
+                t,
             );
         }
+        route
+    }
+    fn check_trial(
+        &self,
+        WeaponInputView { setup, entering }: WeaponInputView<'_>,
+        saved: &RunningWeapons,
+        t: &Trial,
+    ) {
+        let result = self.attempt(setup, entering, t);
+        assert_eq!(entering, saved);
+        if result.is_none() {
+            self.retry(setup, entering, saved);
+        }
+    }
+    fn retry(&self, setup: &WeaponBefore, entering: &RunningWeapons, saved: &RunningWeapons) {
+        let accepted = self
+            .staged_cases
+            .iter()
+            .find(|r| r.movement_reply == Some(Reply::Accepted))
+            .unwrap();
+        let retry = self.attempt(setup, entering, accepted).unwrap();
+        assert_eq!(retry, self.attempt(setup, saved, accepted).unwrap());
+        assert_eq!(entering, saved);
+    }
+    fn route(&self) -> Route {
+        match self.mode {
+            WeaponMode::None => self.pad(),
+            WeaponMode::WithCannon if self.pending.is_some() => self.refusals(),
+            WeaponMode::WithCannon => {
+                let _ = self.expected.as_ref().unwrap();
+                Route::Selection
+            }
+            WeaponMode::ShotsOnly if self.cannon_clock == ClockSetting::Stopped => self.clocks(),
+            WeaponMode::ShotsOnly => self.permissions(),
+        }
+    }
+    fn pad(&self) -> Route {
+        let hit = self.carried_hit.as_ref().unwrap();
+        assert_eq!(hit.receiver_marks.as_deref(), Some([0].as_slice()));
+        assert_eq!(hit.expected_receipts.as_ref().unwrap().len(), 1);
+        assert_eq!(hit.contact_receipts.as_ref().unwrap().len(), 1);
+        Route::Pad
+    }
+    fn refusals(&self) -> Route {
+        assert_eq!(
+            self.refusal_cases
+                .iter()
+                .map(|t| t.receiver.unwrap())
+                .collect::<Vec<_>>(),
+            [Receiver::Weapons, Receiver::Population]
+        );
+        assert_eq!(
+            self.staged_cases
+                .iter()
+                .map(|t| t.movement_reply.unwrap())
+                .collect::<Vec<_>>(),
+            [Reply::Refused, Reply::Accepted]
+        );
+        for t in &self.staged_cases {
+            let _ = t.returned_receipts.as_ref().unwrap();
+            let _ = t.returned_deferred.as_ref().unwrap();
+        }
+        assert_eq!(self.staged_payload.as_ref().unwrap().len(), 1);
+        assert_eq!(self.staged_receipts.as_ref().unwrap().len(), 2);
+        Route::Refusals
+    }
+    fn clocks(&self) -> Route {
+        use ContactTime::{Running, Stopped};
+        assert_eq!(
+            self.clock_cases
+                .iter()
+                .map(|t| t.player_contact_clock.unwrap())
+                .collect::<Vec<_>>(),
+            [Stopped, Running]
+        );
+        assert_eq!(
+            self.clock_cases
+                .iter()
+                .map(|t| t.population_contact_clock.unwrap())
+                .collect::<Vec<_>>(),
+            [Running, Stopped]
+        );
+        for t in &self.clock_cases {
+            let _ = t.expected_player_clock.unwrap();
+            let _ = t.expected_population_clock.unwrap();
+        }
+        Route::Clocks
+    }
+    fn permissions(&self) -> Route {
+        assert_eq!(
+            self.permission_cases
+                .iter()
+                .map(|t| t.actor_updates.unwrap())
+                .collect::<Vec<_>>(),
+            [
+                ActorUpdates::Enabled,
+                ActorUpdates::Enabled,
+                ActorUpdates::Disabled
+            ]
+        );
+        assert_eq!(
+            self.permission_cases
+                .iter()
+                .map(|t| t.interactions.unwrap())
+                .collect::<Vec<_>>(),
+            [
+                Interactions::Enabled,
+                Interactions::Disabled,
+                Interactions::Enabled
+            ]
+        );
+        for t in &self.permission_cases {
+            let _ = t.expected_updates.unwrap();
+            let _ = t.expected_interactions.unwrap();
+            let _ = t.expected_geometry.as_ref().unwrap();
+        }
+        let disabled = self.permission_cases.last().unwrap();
+        assert_eq!(disabled.contact_receipts.as_ref().unwrap().len(), 0);
+        assert_eq!(disabled.expected_receipts.as_ref().unwrap().len(), 0);
+        Route::Permissions
     }
 }
-
 fn unexpected_population(
     _: PopulationOffer,
     _: &RunningWeapons,
     _: &mut PopulationSample,
-) -> Result<PopulationReceipt<CarriedPopulation, NoDeferredDraws>, Infallible> {
-    panic!("held population received a visit")
+) -> Result<PopulationReceipt<CarriedPopulation, NoDeferredDraws>, PopulationReceiver> {
+    Err(PopulationReceiver)
 }

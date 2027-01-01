@@ -66,8 +66,7 @@ const SPAN: i16 = 256;
 const ABOVE: i16 = 8;
 const BELOW: i16 = 248;
 
-/// Each edge compares the signed difference after the entire sum wraps.
-pub(crate) const fn in_window(actor: Pair<Px>, camera: Pair<Px>, width: u16) -> bool {
+pub(crate) const fn is_in_window(actor: Pair<Px>, camera: Pair<Px>, width: u16) -> bool {
     let w = width.cast_signed();
     !is_pixel_below(shifted_pixel(actor.x, w), camera.x)
         && !is_pixel_below(shifted_pixel(shifted_pixel(camera.x, SPAN), w), actor.x)

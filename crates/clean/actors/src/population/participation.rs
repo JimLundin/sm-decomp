@@ -3,6 +3,8 @@ use super::roster::{
     ActorTurn, ActorsFrame, DoorRules, FrameStart, RoomActor, ScheduledActors, StationActor,
     StationActors,
 };
+use crate::clock::is_in_window;
+use crate::door::CeresDoor;
 use crate::slots::{Occupied, Slot};
 use collision::{
     ActorUpdates, ContactConditions, ContactTime, DoorContact, Interactions, ProcessingMembership,
@@ -10,9 +12,25 @@ use collision::{
 };
 use types::{Pair, Parts, Position, Px, Radius};
 
-use super::roster::TurnParticipation;
-use crate::clock::in_window;
-use crate::door::CeresDoor;
+use super::roster::{Advancement, TurnParticipation};
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoorRecord {
+    pub slot: Slot,
+    pub state: DoorState,
+}
+pub struct Configuration {
+    pub state: DoorState,
+    pub response: Response,
+}
+pub struct VisitContext<'a> {
+    pub start: &'a FrameStart,
+    pub permissions: Permissions,
+}
+struct Occurrence {
+    shape: DoorContact,
+    slot: Slot,
+    number: usize,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 pub enum DoorParticipationPolicy {
@@ -21,16 +39,16 @@ pub enum DoorParticipationPolicy {
     ViewportOnly,
 }
 
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 pub enum Bypass {
     #[default]
     None,
     Room,
     Frozen,
-    RoomAndFrozen,
+    Both,
 }
 
-#[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
 pub enum Occupancy {
     #[default]
     Eligible,
@@ -48,8 +66,8 @@ pub struct Window {
 
 impl Window {
     #[must_use]
-    pub const fn contains(&self) -> bool {
-        in_window(self.centre, self.camera, self.width.0)
+    pub const fn is_inside(&self) -> bool {
+        is_in_window(self.centre, self.camera, self.width.0)
     }
 }
 
@@ -63,11 +81,11 @@ impl DoorParticipationPolicy {
     }
 
     #[must_use]
-    pub const fn selects(self, occupancy: Occupancy, bypass: Bypass, window: Window) -> bool {
+    pub const fn is_selected(self, occupancy: Occupancy, bypass: Bypass, window: Window) -> bool {
         matches!(occupancy, Occupancy::Eligible)
             && (matches!(self, Self::ProcessOffScreen)
-                || !matches!(bypass, Bypass::None)
-                || window.contains())
+                || matches!(bypass, Bypass::Room | Bypass::Frozen | Bypass::Both)
+                || window.is_inside())
     }
 }
 
@@ -103,7 +121,7 @@ pub struct ContactPopulation<'a> {
     rules: DoorRules<'a>,
     actors: StationActors,
     policy: DoorParticipationPolicy,
-    doors: Vec<(Slot, DoorState)>,
+    doors: Vec<DoorRecord>,
 }
 
 #[derive(Clone, Copy)]
@@ -130,12 +148,10 @@ impl DoorContactReceipt {
     }
 }
 
-/// The scheduled roster is private and moves with its selection. Only arrivals
-/// into free slots can change membership before the next pass.
 pub struct PopulationSelection<'a> {
     scheduled: ScheduledActors,
     selected: Vec<Slot>,
-    doors: Vec<(Slot, DoorState)>,
+    doors: Vec<DoorRecord>,
     policy: DoorParticipationPolicy,
     rules: DoorRules<'a>,
 }
@@ -167,19 +183,23 @@ impl<'a> ContactPopulation<'a> {
         actors: StationActors,
         policy: Option<DoorParticipationPolicy>,
         rules: DoorRules<'a>,
-        mut configure: impl FnMut(Slot, Radius) -> (DoorState, Response),
+        mut configure: impl FnMut(Slot, Radius) -> Configuration,
     ) -> Result<Self, Refusal> {
-        let mut doors = Vec::new();
-        for Occupied {
-            slot,
-            occupant: door,
-        } in actors.door_slots()
-        {
-            validate(door, rules)?;
-            let (state, response) = configure(slot, rules.rules.door_radii[door.kind()]);
-            supported(response)?;
-            doors.push((slot, state));
-        }
+        let doors = actors
+            .door_slots()
+            .map(
+                |Occupied {
+                     slot,
+                     occupant: door,
+                 }| {
+                    validate(door, rules)?;
+                    let Configuration { state, response } =
+                        configure(slot, rules.rules.door_radii[door.kind()]);
+                    supported(response)?;
+                    Ok(DoorRecord { slot, state })
+                },
+            )
+            .collect::<Result<Vec<_>, Refusal>>()?;
         Ok(Self {
             actors,
             rules,
@@ -195,7 +215,7 @@ impl<'a> ContactPopulation<'a> {
     pub const fn policy(&self) -> DoorParticipationPolicy {
         self.policy
     }
-    pub fn states(&self) -> impl Iterator<Item = (Slot, DoorState)> + '_ {
+    pub fn states(&self) -> impl Iterator<Item = DoorRecord> + '_ {
         self.doors.iter().copied()
     }
     pub fn restore(
@@ -204,28 +224,30 @@ impl<'a> ContactPopulation<'a> {
         requested: Option<&str>,
     ) -> Result<(), DoorParticipationRefusal> {
         let policy = DoorParticipationPolicy::admit(requested)?;
-        if policy != saved.policy {
-            return Err(DoorParticipationRefusal::DoorParticipationMismatch);
+        if policy == saved.policy {
+            self.clone_from(saved);
+            Ok(())
+        } else {
+            Err(DoorParticipationRefusal::DoorParticipationMismatch)
         }
-        self.clone_from(saved);
-        Ok(())
     }
     fn selected(
         &self,
         Occupied { slot, occupant }: Occupied<'_, StationActor>,
-        (camera, bypass): (Pair<Px>, Bypass),
+        camera: Pair<Px>,
+        bypass: Bypass,
     ) -> Result<Option<Slot>, Refusal> {
         let StationActor::Room(RoomActor::Door(door)) = occupant else {
             return Ok(Some(slot));
         };
         let rules = self.rules;
         validate(door, rules)?;
-        let width = match self.states().find(|(at, _)| *at == slot) {
-            Some((_, state)) => state.radius.x,
+        let width = match self.states().find(|record| record.slot == slot) {
+            Some(DoorRecord { state, .. }) => state.radius.x,
             None => rules.rules.door_radii[door.kind()].x,
         };
         Ok(
-            if self.policy.selects(
+            if self.policy.is_selected(
                 Occupancy::Eligible,
                 bypass,
                 Window {
@@ -240,7 +262,6 @@ impl<'a> ContactPopulation<'a> {
             },
         )
     }
-    /// A held grant supplies no camera and makes no replacement or selection.
     pub fn prepare(
         &self,
         grant: Option<Position>,
@@ -249,14 +270,15 @@ impl<'a> ContactPopulation<'a> {
         let Some(camera) = grant else { return Ok(None) };
         let rules = self.rules;
         let scheduled = self.actors.schedule();
-        let mut selected = Vec::new();
+
         let origin = Pair {
             x: camera.x.pixel(),
             y: camera.y.pixel(),
         };
-        for entry in scheduled.0.occupied() {
-            selected.extend(self.selected(entry, (origin, bypass))?);
-        }
+        let selected = scheduled
+            .occupied()
+            .filter_map(|entry| self.selected(entry, origin, bypass).transpose())
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Some(PopulationSelection {
             scheduled,
             selected,
@@ -287,16 +309,13 @@ impl DoorReceiver for projectiles::State {
 impl<'a> PopulationSelection<'a> {
     pub fn occupants(&self) -> impl Iterator<Item = Occupied<'_, StationActor>> {
         self.scheduled
-            .0
             .occupied()
             .filter(|entry| self.selected.contains(&entry.slot))
     }
-    /// Supply the current weapon candidate. Discard it with the population
-    /// if an actor or a later owner refuses the cut.
     pub fn visit(
         self,
-        (start, permissions): (&FrameStart, Permissions),
-        shots: &mut dyn DoorReceiver,
+        VisitContext { start, permissions }: VisitContext<'_>,
+        shots: &mut impl DoorReceiver,
         mut other: impl FnMut(
             Slot,
             &StationActor,
@@ -304,24 +323,18 @@ impl<'a> PopulationSelection<'a> {
             Option<super::roster::FrameHit>,
         ) -> Result<ActorTurn, PopulationRefusal>,
     ) -> Result<ContactTurn<'a>, Refusal> {
-        let Self {
-            scheduled,
-            selected,
-            mut doors,
-            policy,
-            rules,
-        } = self;
-        let mut visits = Vec::new();
-        let pass = Pass {
-            selected,
-            doors: &mut doors,
-            visits: &mut visits,
+        let scheduled = self.scheduled;
+        let rules = self.rules;
+        let mut pass = Pass {
+            selected: self.selected,
+            doors: self.doors,
+            visits: Vec::new(),
             shots,
             permissions,
             rules,
         };
         let turn = scheduled
-            .take_turns((start, rules), pass, |at, actor, random, hit| {
+            .take_turns((start, rules), &mut pass, |at, actor, random, hit| {
                 other(at, actor, random, hit)
             })
             .map_err(Refusal::Actor)?;
@@ -329,56 +342,87 @@ impl<'a> PopulationSelection<'a> {
             population: ContactPopulation {
                 actors: turn.actors,
                 rules,
-                doors,
-                policy,
+                doors: pass.doors,
+                policy: self.policy,
             },
             frame: turn.frame,
-            visits,
+            visits: pass.visits,
         })
     }
 }
-struct Pass<'a> {
+struct Pass<'a, R> {
     selected: Vec<Slot>,
-    doors: &'a mut [(Slot, DoorState)],
-    visits: &'a mut Vec<DoorContactReceipt>,
-    shots: &'a mut dyn DoorReceiver,
+    doors: Vec<DoorRecord>,
+    visits: Vec<DoorContactReceipt>,
+    shots: &'a mut R,
     permissions: Permissions,
     rules: DoorRules<'a>,
 }
 
-impl TurnParticipation for Pass<'_> {
+impl<R: DoorReceiver> TurnParticipation for Pass<'_, R> {
     fn blocking(
         &self,
         entry: Occupied<'_, CeresDoor>,
         doors: &DoorRules<'_>,
     ) -> Option<types::Hitbox> {
-        let mut local = doors.rules;
-        if let Some((_, state)) = self.doors.iter().find(|(at, _)| *at == entry.slot) {
-            local.door_radii[entry.occupant.kind()] = state.radius;
-        }
-        entry.occupant.blocking(&local, doors.program)
+        let hit = entry.occupant.blocking(&doors.rules, doors.program)?;
+        let radius = self
+            .doors
+            .iter()
+            .find(|record| record.slot == entry.slot)
+            .map(|record| record.state.radius)
+            .unwrap_or(hit.radius);
+        Some(types::Hitbox {
+            centre: hit.centre,
+            radius,
+        })
     }
-
-    fn advance(&mut self, slot: Slot, actor: &StationActor) -> bool {
+    fn decision(&mut self, slot: Slot, actor: &StationActor) -> Advancement {
         let permissions = self.permissions;
-        if !self.selected.contains(&slot) || permissions.actor_updates == ActorUpdates::Disabled {
-            return false;
+        if self.selected.contains(&slot) && permissions.actor_updates == ActorUpdates::Enabled {
+            self.contact(slot, actor)
+        } else {
+            Advancement::Hold
         }
+    }
+}
+impl<R: DoorReceiver> Pass<'_, R> {
+    fn contact(&mut self, slot: Slot, actor: &StationActor) -> Advancement {
+        let permissions = self.permissions;
         let StationActor::Room(RoomActor::Door(door)) = actor else {
-            return true;
+            return Advancement::Run;
         };
-        let Some((_, state)) = self.doors.iter_mut().find(|(at, _)| *at == slot) else {
-            return true;
+        let Some(DoorRecord { state, .. }) =
+            self.doors.iter_mut().find(|record| record.slot == slot)
+        else {
+            return Advancement::Run;
         };
-        let mut local = self.rules.rules;
-        local.door_radii[door.kind()] = state.radius;
-        let Some(shape) = door.shot_contact(&local, self.rules.program) else {
-            return true;
+        let Some(current) = door.shot_contact(&self.rules.rules, self.rules.program) else {
+            return Advancement::Run;
         };
-        self.visits
-            .push(state.meet((slot, self.visits.len()), shape, (permissions, self.shots)));
-        permissions.samus_time == ContactTime::Running
+        let shape = match current {
+            DoorContact::Box(hit) => DoorContact::Box(types::Hitbox {
+                centre: hit.centre,
+                radius: state.radius,
+            }),
+            DoorContact::Passable | DoorContact::WithoutFigure => current,
+        };
+        self.visits.push(state.meet(
+            Occurrence {
+                slot,
+                number: self.visits.len(),
+                shape,
+            },
+            permissions,
+            self.shots,
+        ));
+        if permissions.samus_time == ContactTime::Running
             && permissions.enemies_time == ContactTime::Running
+        {
+            Advancement::Run
+        } else {
+            Advancement::Hold
+        }
     }
 }
 
@@ -391,13 +435,15 @@ impl DoorState {
         }
     }
 
-    /// A tangible visit spends protection even when a stopped clock guards
-    /// contact. Collision sees the count from before that spend.
     fn meet(
         &mut self,
-        (slot, occurrence): (Slot, usize),
-        shape: DoorContact,
-        (permissions, shots): (Permissions, &mut dyn DoorReceiver),
+        Occurrence {
+            slot,
+            number: occurrence,
+            shape,
+        }: Occurrence,
+        permissions: Permissions,
+        shots: &mut impl DoorReceiver,
     ) -> DoorContactReceipt {
         let conditions = ContactConditions {
             actor_updates: permissions.actor_updates,
@@ -408,7 +454,10 @@ impl DoorState {
             protection_remaining: self.protection,
         };
         if shape != DoorContact::Passable {
-            self.protection.0 = self.protection.0.saturating_sub(1);
+            *self = Self {
+                protection: ProtectionFrames(self.protection.0.saturating_sub(1)),
+                radius: self.radius,
+            };
         }
         DoorContactReceipt {
             slot,

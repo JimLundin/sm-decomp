@@ -783,26 +783,32 @@ impl StationActors {
         mut turn: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
     ) -> Option<StationTurn> {
         self.schedule()
-            .take_turns((start, door_rules), AllActors, |at, actor, random, _| {
-                turn(at, actor, random).ok_or(PopulationRefusal::Station)
-            })
+            .take_turns(
+                (start, door_rules),
+                &mut AllActors,
+                |at, actor, random, _| turn(at, actor, random).ok_or(PopulationRefusal::Station),
+            )
             .ok()
     }
 }
 
-pub struct ScheduledActors(pub(super) StationActors);
+pub struct ScheduledActors(StationActors);
 
+pub(super) enum Advancement {
+    Run,
+    Hold,
+}
 pub(super) trait TurnParticipation {
     fn blocking(&self, entry: Occupied<'_, CeresDoor>, doors: &DoorRules<'_>) -> Option<Hitbox> {
         entry.occupant.blocking(&doors.rules, doors.program)
     }
-    fn advance(&mut self, slot: Slot, actor: &StationActor) -> bool;
+    fn decision(&mut self, slot: Slot, actor: &StationActor) -> Advancement;
 }
 
 struct AllActors;
 impl TurnParticipation for AllActors {
-    fn advance(&mut self, _: Slot, _: &StationActor) -> bool {
-        true
+    fn decision(&mut self, _: Slot, _: &StationActor) -> Advancement {
+        Advancement::Run
     }
 }
 
@@ -827,6 +833,9 @@ impl StationActor {
 }
 
 impl ScheduledActors {
+    pub(super) fn occupied(&self) -> impl Iterator<Item = Occupied<'_, StationActor>> {
+        self.0.occupied()
+    }
     #[must_use]
     pub fn warning_mode(&self, mode: WarningTurnMode) -> Option<WarningTurnMode> {
         self.0.warning().map(|_| mode)
@@ -838,7 +847,7 @@ impl ScheduledActors {
         doors: DoorRules<'_>,
         mut visit: impl FnMut(Slot, ActorVisit<'_>) -> Result<ActorTurn, PopulationRefusal>,
     ) -> Result<StationTurn, PopulationRefusal> {
-        self.take_turns((start, doors), AllActors, |at, actor, random, hit| {
+        self.take_turns((start, doors), &mut AllActors, |at, actor, random, hit| {
             visit(at, actor.visit(random, hit))
         })
     }
@@ -846,7 +855,7 @@ impl ScheduledActors {
     pub(super) fn take_turns(
         self,
         (start, door_rules): (&FrameStart, DoorRules<'_>),
-        mut participation: impl TurnParticipation,
+        participation: &mut impl TurnParticipation,
         mut turn_actor: impl FnMut(
             Slot,
             &mut StationActor,
@@ -859,7 +868,7 @@ impl ScheduledActors {
             count: candidate.slots.free(),
         };
         let mut offer = TurnOffer {
-            frame: candidate.start_frame(start, &door_rules, &participation),
+            frame: candidate.start_frame(start, &door_rules, participation),
             start: ContactStart::read(start),
             doors: door_rules,
             address: &mut turn_actor,
@@ -867,7 +876,9 @@ impl ScheduledActors {
             free,
         };
         candidate.slots.take_turns(|at, mut actor| Turned {
-            arrivals: if offer.status.is_ok() && participation.advance(at, &actor) {
+            arrivals: if offer.status.is_ok()
+                && matches!(participation.decision(at, &actor), Advancement::Run)
+            {
                 offer.visit(at, &mut actor).into_iter().flatten().collect()
             } else {
                 Vec::new()
