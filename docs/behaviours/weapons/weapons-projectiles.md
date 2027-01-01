@@ -17,11 +17,15 @@ outside this scope. [NewlyCreated](#newlycreated) owns initial shots and
 **Neighbours.** Samus movement supplies her integer centre, her preceding movement distances,
 pose change aim and whether the muzzle uses its moving offset. The pose content supplier
 supplies the muzzle descriptor below. Camera supplies its integer origin of view and vertical
-fractional speed. Equipment and the surrounding caller supply whether uncharged power-beam
-firing applies; this spec receives that eligibility as `shoot` after selection. W2 answers shot
-contacts and owns each block's
-response. C1/B8 report a shot consumed after its motion; enemy overlap, damage and vulnerability
-are theirs. Firing reports incoming-shot protection to contact as `collision::ProtectionFrames`.
+fractional speed. For a complete beam turn, the caller supplies `shoot` after checking
+weapon and pose eligibility. [OrdinaryPowerAdmission](#ordinarypoweradmission) instead
+receives the bound Shoot button before those checks. The caller supplies
+`projectiles::PowerAdmission` with the `hud::Selection` left by
+[Switching](../interface/interface-hud.md#switching), pose and equipment activity.
+This visit admits only Power beams in occupied shot slots and requires empty missile
+exhaust slots. W2 answers shot contacts and owns each block's response. C1/B8 report
+a shot consumed after its motion and own enemy overlap, damage and vulnerability.
+Firing reports incoming-shot protection to contact as `collision::ProtectionFrames`.
 AF3 imports muzzle descriptors, damage, clips and pictures in the named format below.
 Drawing supplies `FlickerPhase { Even, Odd }` for the current presentation and a
 `DrawView`: Normal carries `ScreenOrigin`; Rotating carries a complete map from live ShotSlot
@@ -133,15 +137,15 @@ Frame inputs also give update mode `WithCannon` or `ShotsOnly`, the cannon clock
 camera position and camera vertical fractional speed. Vector and scoped replay inputs record
 `shoot` as `Up` or `Held`, and each press as `None` or `New`. Drawing records the flicker phase
 as `Even` or `Odd`. The output reports pending aim consumption, and the caller remembers shoot
-history. `shoot` means held shoot after weapon and pose
-eligibility: standing, running, jumping without spinning, crouching, falling, moonwalking or
+history. In the complete beam turn, `shoot` means held Shoot after weapon and pose
+eligibility. Standing, running, jumping without spinning, crouching, falling, moonwalking or
 stopped by a wall may fire this power beam; spin jump, wall jump cannot fire. Knockback cannot
 fire. A pose change's input is eligible when it is a crouch/stand transition or an aiming
 transition; morphing suppresses it, as does unmorphing. Ground, jump and fall turns permit the
 ordinary cannon only while pending aim is present. Grabbed poses use their muzzle descriptor.
-The caller supplies whether the uncharged power-beam path applies; the item selection alone does
-not decide it. Active grapple suppresses this input. Those decisions are caller inputs, not
-something inferred from velocity or raw pose numbers.
+For this prequalified input the caller checks more than item selection. Active grapple
+suppresses Shoot. The scoped ordinary visit receives grapple activity separately and
+refuses an active grapple under [OrdinaryPowerAdmission](#ordinarypoweradmission).
 
 `World` receives a shot slot, heading, axis, centre, leading boundary, perpendicular start and
 cell count. It supplies an ordered `Blocks` or `Passes` response for each cell in the span,
@@ -245,7 +249,8 @@ mode update. Their helper observation operations do not prescribe public model f
   using the spent spacing. A world refusal during muzzle contact or flight preserves the
   entering candidate state and publishes no effects.
 - checked: constructed for the component flight and spacing rules (W-whole-flight-2, W-cooling).
-  The `ordinary_power_launch` exchange cases await owner execution.
+  HUD and Projectiles execute ten constructed `ordinary_power_launch` cases and retry
+  the refused flight. The adapter checks `missing-grapple-refuses` before the offer.
 
 Play supplies the existing offer and Projectiles reads its cannon clock. HUD supplies
 its full selection and control result. The adapter supplies the entering pose and
