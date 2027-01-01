@@ -60,10 +60,9 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     assert_eq!(restored.published, Vec::<super::ClockPiece>::new());
 }
 
-#[test]
-fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
+fn signed_figures() -> Figures {
     use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
-    let figures = Figures {
+    Figures {
         frame: Spritemap {
             entries: Vec::from([SpritemapEntry {
                 x: 511,
@@ -78,16 +77,19 @@ fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
             }]),
         },
         digits: Default::default(),
-    };
+    }
+}
+
+#[test]
+fn the_clock_encodes_signed_offsets_with_the_room_common_set() {
+    let figures = signed_figures();
     let draw = |sets: &render::OwnerSets| {
         ClockPicture::draw(&figures, zero(), sets, super::Rules::REFERENCE)
             .unwrap()
             .unwrap()
     };
     let ordinary = draw(&BASE_COLOURS);
-    let [piece] = ordinary.as_slice() else {
-        panic!("one clock piece")
-    };
+    let [piece]: [super::ClockPiece; 1] = ordinary.try_into().unwrap();
     assert_eq!(
         piece.place,
         render::sprite::SpriteDecodedPlace::Point(types::Pair { x: 127, y: 47 })

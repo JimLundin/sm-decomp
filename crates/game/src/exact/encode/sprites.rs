@@ -447,15 +447,23 @@ fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
     Ok(())
 }
 
+pub struct ClockEntry {
+    pub entry: OamEntry,
+    pub obj_bits: u8,
+}
+
 #[must_use]
-pub fn clock_entry(piece: ClockPiece) -> (OamEntry, u8) {
+pub fn clock_entry(piece: ClockPiece) -> ClockEntry {
     let PlanePosition { column, row } = piece.place.encoded_position();
     let [x, high] = column.to_le_bytes();
     let bits = match piece.mode {
         budget::Placing::Lone => 0,
         budget::Placing::Wrapping | budget::Placing::Capped => mapped_high(high, piece.look.size),
     };
-    (low_entry(x, row, attributes(piece.look)), bits)
+    ClockEntry {
+        entry: low_entry(x, row, attributes(piece.look)),
+        obj_bits: bits,
+    }
 }
 
 #[cfg(test)]

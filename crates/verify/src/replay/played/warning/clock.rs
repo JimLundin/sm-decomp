@@ -279,7 +279,8 @@ struct ComposedClock {
 }
 
 fn planned(piece: played::clock_picture::ClockPiece) -> Piece {
-    let (entry, obj_bits) = game::exact::sprites::clock_entry(piece);
+    let game::exact::sprites::ClockEntry { entry, obj_bits } =
+        game::exact::sprites::clock_entry(piece);
     Piece { entry, obj_bits }
 }
 

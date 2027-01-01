@@ -1424,8 +1424,12 @@ fn held_arrival(entry: &RoomAdmission) -> RoomSnapshot {
     };
     let game = entry.seed_arrival(seed, clock()).unwrap();
     let mut snapshot = RoomAdmission::into_room(game).unwrap();
-    snapshot.video.clock_picture.prepared = super::clock_picture::tests::sample(1);
-    snapshot.video.clock_picture.published = super::clock_picture::tests::sample(2);
+    snapshot
+        .video
+        .show_clock(super::clock_picture::ClockPicture {
+            prepared: super::clock_picture::tests::sample(1),
+            published: super::clock_picture::tests::sample(2),
+        });
     assert_eq!(
         snapshot.video.published_light.replace(ScreenLight::BLACK),
         Some(ScreenLight::FULL)

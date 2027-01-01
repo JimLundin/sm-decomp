@@ -144,12 +144,15 @@ fn check_clock_mutations(
         .memory
         .show_colours(flipped_colour(&unused.video.memory.cgram, 208, 1));
     flip_word(&mut unused.video.memory.vram, 0x100, 1);
-    let mut hidden = *unused
+    let original = *unused
         .clock_picture
         .published
         .first()
         .expect("published clock");
-    hidden.place = render::sprite::SpriteDecodedPlace::Parked;
+    let hidden = played::clock_picture::ClockPiece {
+        place: render::sprite::SpriteDecodedPlace::Parked,
+        ..original
+    };
     unused.clock_picture.published.insert(0, hidden);
     check(&unused)?;
 
@@ -172,15 +175,16 @@ fn check_clock_mutations(
 
 fn misplaced_clock(live: &played::room_video::RoomVideo) -> played::room_video::RoomVideo {
     let mut misplaced = live.clone();
-    let first = misplaced
-        .clock_picture
-        .published
-        .first_mut()
-        .expect("a published clock sprite");
-    let render::sprite::SpriteDecodedPlace::Point(ref mut point) = first.place else {
-        panic!("visible clock piece")
+    let first = misplaced.clock_picture.published.remove(0);
+    let point = first.place.point().expect("visible clock piece");
+    let shifted = played::clock_picture::ClockPiece {
+        place: render::sprite::SpriteDecodedPlace::Point(types::Pair {
+            x: point.x ^ 1,
+            ..point
+        }),
+        ..first
     };
-    point.x ^= 1;
+    misplaced.clock_picture.published.insert(0, shifted);
     misplaced
 }
 
