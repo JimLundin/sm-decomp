@@ -6,7 +6,6 @@ use super::{
 };
 use crate::content::{ImportFault, LoadFault, NewGameContent, PowerOnContent};
 use data::assets::samus::looks;
-use std::path::Path;
 use types::save_files::ControlBindings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,18 +150,18 @@ impl Production {
         front_end::Cartridge::power_on(format, &super::save_files::fresh_battery())
     }
 
-    pub fn load(file: &Path, look: Option<&Path>) -> Result<Self, LoadFault> {
-        let assets = data::cache::load(file).map_err(LoadFault::Base)?;
-        let mut run = Self::start_admitted(
+    pub fn load(bytes: &canonical::CheckpointBytes) -> Result<Self, LoadFault> {
+        let assets = data::cache::decode(bytes).map_err(LoadFault::Base)?;
+        Self::start_admitted(
             &assets,
             front_end::OpeningRules::REFERENCE,
             Self::fresh_files,
-        )?;
-        if let Some(path) = look {
-            let pack = data::cache::load_look(path).map_err(LoadFault::Pack)?;
-            run.switch_look(Some(&pack)).map_err(LoadFault::Look)?;
-        }
-        Ok(run)
+        )
+    }
+
+    pub fn load_look(&mut self, bytes: &[u8]) -> Result<(), LoadFault> {
+        let pack = data::cache::decode_look(bytes).map_err(LoadFault::Pack)?;
+        self.switch_look(Some(&pack)).map_err(LoadFault::Look)
     }
 
     fn start_admitted(

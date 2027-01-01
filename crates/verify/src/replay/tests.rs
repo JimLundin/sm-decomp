@@ -138,3 +138,15 @@ fn replay_lock() -> std::path::PathBuf {
     };
     path.into()
 }
+
+pub(super) fn installed_production(
+    file: &std::path::Path,
+    look: Option<&std::path::Path>,
+) -> Result<game::production::Production, game::content::LoadFault> {
+    let bytes = content_cache::read_base(file).unwrap();
+    let mut run = game::production::Production::load(&bytes)?;
+    if let Some(path) = look {
+        run.load_look(&content_cache::read_look(path).unwrap())?;
+    }
+    Ok(run)
+}

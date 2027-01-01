@@ -13,7 +13,7 @@ fn main() -> Result<(), String> {
     let None = args.next() else {
         return Err(USAGE.to_owned());
     };
-    let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
+    let file = content_cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
     let image = std::fs::read(PathBuf::from(rom)).map_err(|error| error.to_string())?;
     let imported = Rom::new(image).map_err(|error| format!("unsupported cartridge {error:?}"))?;
     cache::install(&imported, &file).map_err(|error| format!("content import {error:?}"))?;

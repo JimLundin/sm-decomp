@@ -160,7 +160,7 @@ impl Installer {
             canonical::try_to_bytes(&candidate).unwrap().as_slice(),
         )
         .unwrap();
-        game::production::Production::load(&self.path, None).err()
+        game::production::Production::load(&content_cache::read_base(&self.path).unwrap()).err()
     }
 
     fn reject(

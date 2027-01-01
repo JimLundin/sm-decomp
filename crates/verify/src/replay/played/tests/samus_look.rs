@@ -99,8 +99,8 @@ fn installations(assets: &data::assets::Content) -> Installations {
     };
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     Installations {
-        plain: Production::load(&base, None).unwrap(),
-        mounted: Production::load(&base, Some(&look)).unwrap(),
+        plain: crate::replay::tests::installed_production(&base, None).unwrap(),
+        mounted: crate::replay::tests::installed_production(&base, Some(&look)).unwrap(),
         pack,
     }
 }

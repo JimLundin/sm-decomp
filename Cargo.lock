@@ -23,7 +23,7 @@ dependencies = [
 name = "app"
 version = "0.1.0"
 dependencies = [
- "data",
+ "content_cache",
  "game",
 ]
 
@@ -81,6 +81,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "content_cache"
+version = "0.1.0"
+dependencies = [
+ "canonical",
+ "data",
+ "directories",
+ "libc",
+ "tempfile",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -129,9 +140,7 @@ version = "0.1.0"
 dependencies = [
  "actors",
  "canonical",
- "directories",
  "enum-map",
- "libc",
  "player",
  "projectiles",
  "render",
@@ -335,6 +344,7 @@ version = "0.1.0"
 dependencies = [
  "actors",
  "canonical",
+ "content_cache",
  "data",
  "enum-map",
  "player",
@@ -834,6 +844,7 @@ dependencies = [
  "camera",
  "canonical",
  "collision",
+ "content_cache",
  "data",
  "effects",
  "enum-map",

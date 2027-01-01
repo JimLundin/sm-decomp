@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/app", "crates/canonical", "crates/clean/*", "crates/data", "crates/game", "crates/import", "crates/oracle", "crates/oracle_record", "crates/vector_file", "crates/verify",
+    "crates/app", "crates/canonical", "crates/clean/*", "crates/content_cache", "crates/data", "crates/game", "crates/import", "crates/oracle", "crates/oracle_record", "crates/vector_file", "crates/verify",
 ]
 
 [workspace.package]

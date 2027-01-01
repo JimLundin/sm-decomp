@@ -11,7 +11,7 @@ name = "super-metroid"
 path = "src/main.rs"
 
 [dependencies]
-data = { path = "../data" }
+content_cache = { path = "../content_cache" }
 game = { path = "../game" }
 
 [lints]

@@ -11,6 +11,7 @@ description = "The importers: the player's ROM, read once at the edge, into our 
 path = "src/lib.rs"
 
 [dependencies]
+content_cache = { path = "../content_cache" }
 actors = { path = "../clean/actors" }
 data = { path = "../data" }
 player = { path = "../clean/player" }
