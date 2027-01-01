@@ -103,6 +103,13 @@ impl RoomSound {
         }
     }
 
+    pub(crate) fn weapons(&mut self, events: &[projectiles::Event]) -> Result<(), EffectRefusal> {
+        for offer in events.iter().filter_map(weapon_offer) {
+            let _ = self.sender.offer(offer)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn population(
         &mut self,
         sounds: PopulationSoundOffers,
@@ -139,6 +146,19 @@ impl RoomSound {
                 .collect();
         offer_all(&mut self.sender, &room_offers)?;
         service_room(self.sender, offers.service)
+    }
+}
+
+const fn weapon_offer(event: &projectiles::Event) -> Option<EffectOffer> {
+    use projectiles::Event;
+    match event {
+        Event::FireSound { offer, .. } | Event::ImpactSound { offer, .. } => Some(*offer),
+        Event::Protection(_)
+        | Event::PendingAimConsumed
+        | Event::Trail { .. }
+        | Event::MissileDebit
+        | Event::ClearSelection
+        | Event::PuffRequest { .. } => None,
     }
 }
 

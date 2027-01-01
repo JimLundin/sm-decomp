@@ -189,7 +189,8 @@ impl<
     'a,
     S: FnOnce() -> WeaponInput,
     W,
-    F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+    E: Default,
+    F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<E, W>,
 > WeaponVisit<'a, S, F>
 {
     pub const fn new(
@@ -206,13 +207,15 @@ impl<
         }
     }
 
-    fn stage(self) -> Result<RunningWeapons, W> {
+    fn stage(self) -> Result<(RunningWeapons, E), W> {
         let mut candidate = self.entering.clone();
-        if let Some(offer) = self.offer {
+        let events = if let Some(offer) = self.offer {
             let input = candidate.update_input(offer, (self.supply)());
-            candidate.update(input, self.receive)?;
-        }
-        Ok(candidate)
+            candidate.update(input, self.receive)?
+        } else {
+            E::default()
+        };
+        Ok((candidate, events))
     }
 }
 
@@ -231,6 +234,8 @@ impl<W, A, P> From<RunningRefusal<A, P>> for RunningWeaponRefusal<W, A, P> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct RunningWeaponCandidates<I, C, D, R> {
     pub weapons: RunningWeapons,
+    /// Prepared weapon events in visit order. `RoomSound` has already received their offers.
+    pub events: Vec<projectiles::Event>,
     pub running: RunningCandidates<I, C, D, R>,
 }
 
@@ -259,14 +264,18 @@ impl RunningWeapons {
         }
     }
 
-    fn update<W, F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>>(
+    fn update<
+        E,
+        W,
+        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<E, W>,
+    >(
         &mut self,
         input: projectiles::UpdateInput,
         receive: F,
-    ) -> Result<(), W> {
-        receive(input, &mut self.shots)?;
+    ) -> Result<E, W> {
+        let events = receive(input, &mut self.shots)?;
         self.pending_aim = None;
-        Ok(())
+        Ok(events)
     }
 }
 
@@ -292,13 +301,17 @@ impl<A, P> RunningCut<A, P> {
         A: FnOnce(PopulationOffer, &RunningWeapons, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
     {
-        let weapons = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        let (weapons, ()) = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
         let running = self
             .schedule(population, sound, |receive, offer, owner_inputs| {
                 receive(offer, &weapons, owner_inputs)
             })
             .map_err(RunningWeaponRefusal::Running)?;
-        Ok(RunningWeaponCandidates { weapons, running })
+        Ok(RunningWeaponCandidates {
+            weapons,
+            events: Vec::new(),
+            running,
+        })
     }
 }
 
@@ -414,7 +427,10 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
         visit: WeaponVisit<
             '_,
             impl FnOnce() -> WeaponInput,
-            impl FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+            impl FnOnce(
+                projectiles::UpdateInput,
+                &mut projectiles::State,
+            ) -> Result<Vec<projectiles::Event>, W>,
         >,
         mut local: PreparationInput<I>,
         sound: &mut RoomSound,
@@ -429,7 +445,8 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
             .population
             .select(offer, &mut local)
             .map_err(RunningWeaponRefusal::population)?;
-        let mut weapons = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        let (mut weapons, events) = visit.stage().map_err(RunningWeaponRefusal::Weapons)?;
+        sound.weapons(&events).map_err(RunningRefusal::Sound)?;
         let receipt = prepared
             .map(|owner| owner.deliver(&mut weapons, &mut local.inputs))
             .transpose()
@@ -438,6 +455,10 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
             .player
             .finish(local.inputs, receipt, sound)
             .map_err(RunningWeaponRefusal::Running)?;
-        Ok(O::from(RunningWeaponCandidates { weapons, running }))
+        Ok(O::from(RunningWeaponCandidates {
+            weapons,
+            events,
+            running,
+        }))
     }
 }

@@ -349,7 +349,7 @@ impl Mark<'_> {
             w,
             self.offer,
             || setup.input.input(),
-            |input, shots| setup.update(input, shots),
+            |input, shots| setup.update(input, shots).map(drop),
         );
         let held = RunningCut {
             population: scheduled(Admission::Held, unexpected_population),
@@ -430,33 +430,6 @@ impl Case {
     }
 }
 impl<'a> Attempt<'a> {
-    fn weapons(
-        &self,
-        setup: &'a WeaponBefore,
-        advance: &'a Sender<u16>,
-    ) -> WeaponVisit<
-        'a,
-        impl FnOnce() -> play::WeaponInput + use<'a>,
-        impl FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), WeaponReceiver>
-        + use<'a>,
-    > {
-        let trace = self.trace;
-        let case = self.case;
-        let t = self.trial;
-        WeaponVisit::new(
-            self.entering,
-            case.offer(),
-            || setup.input.input(),
-            move |input, shots| {
-                trace.send(Visit::Weapons).unwrap();
-                advance.send(case.later_view_x).unwrap();
-                t.weapon()?;
-                setup.update(input, shots).unwrap();
-                Ok(())
-            },
-        )
-    }
-
     fn execute(
         self,
         setup: &'a WeaponBefore,
@@ -481,7 +454,17 @@ impl<'a> Attempt<'a> {
             start: start(),
             contact_geometry: case.contact_geometry,
         };
-        let visit = self.weapons(setup, advance);
+        let visit = WeaponVisit::new(
+            self.entering,
+            case.offer(),
+            || setup.input.input(),
+            move |input, shots| {
+                trace.send(Visit::Weapons).unwrap();
+                advance.send(case.later_view_x).unwrap();
+                t.weapon()?;
+                Ok::<_, WeaponReceiver>(setup.update(input, shots).unwrap())
+            },
+        );
         cut.run_prepared(
             visit,
             play::PreparationInput {

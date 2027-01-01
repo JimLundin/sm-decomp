@@ -38,6 +38,7 @@ mod room_order;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
+    weapon_offer_order: vector_file::NonEmpty<WeaponOrderVector>,
     shot_work: vector_file::NonEmpty<ShotVector>,
     room_sound_work: vector_file::NonEmpty<RoomSoundVector>,
     room_offer_order: vector_file::NonEmpty<RoomOrderVector>,
@@ -1241,4 +1242,717 @@ fn a_refused_actor_offer_withholds_quieting_offers_and_hold() {
         Err(RoomSoundRefusal::Sender(EffectRefusal::UnknownCue))
     );
     assert_eq!(sender.state(), &before);
+}
+
+#[path = "room_order/weapon_setup.rs"]
+mod weapon_setup;
+
+use collision::{ActorUpdates, ContactFacts, ContactTime, Interactions, ProtectionFrames};
+use play::{
+    ContactGeometry, OwnerCandidate, PopulationEncounter, PopulationReceipt, PopulationVisit,
+    Preparation, PreparationInput, PreparedPopulation, RunningCut, RunningRefusal,
+    RunningWeaponCandidates, RunningWeaponRefusal, RunningWeapons, ScheduledTurn, WeaponOffer,
+    WeaponVisit,
+};
+use projectiles::{CannonClock, ShotConsumption, ShotCooldown, ShotState};
+use sound::{CueQueue, EffectBatch, SenderCheckpoint, SenderProgress};
+use std::collections::BTreeMap;
+use std::sync::mpsc;
+use types::weapons::{FiringDirection, UpdateMode};
+#[derive(Deserialize)]
+struct Companion {
+    weapon_setup: WeaponSetup,
+}
+#[derive(Deserialize)]
+struct WeaponSetup {
+    before: WeaponBefore,
+}
+#[derive(Deserialize)]
+struct WeaponBefore {
+    state: weapon_setup::ShotSetup,
+    input: weapon_setup::UpdateSetup,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Weapon {
+    Held,
+    ShotsOnly,
+    WithCannon,
+}
+impl Weapon {
+    fn offer(self) -> Option<WeaponOffer> {
+        let mode = match self {
+            Self::Held => return None,
+            Self::ShotsOnly => UpdateMode::ShotsOnly,
+            Self::WithCannon => UpdateMode::WithCannon,
+        };
+        Some(WeaponOffer {
+            mode,
+            clock: CannonClock::Running,
+        })
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Admission {
+    Held,
+    Admitted,
+}
+impl Admission {
+    fn schedule<T>(self, receiver: T) -> ScheduledTurn<T> {
+        match self {
+            Self::Held => ScheduledTurn::Held,
+            Self::Admitted => ScheduledTurn::Admitted(receiver),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Visit {
+    Prepare,
+    Weapons,
+    Population,
+    Movement,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Fault {
+    Preparation,
+    Update,
+    FireOccasion,
+    ImpactOccasion,
+    Population,
+    Movement,
+    Service,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Reason {
+    Preparation,
+    Update,
+    UnknownOccasion,
+    Population,
+    Movement,
+    WrongQueue,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Service {
+    Ordinary,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Mark {
+    First,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WeaponEvent {
+    Fire,
+    Protect,
+    Impact,
+    OtherImpact,
+    Aim,
+    SubstituteFire,
+}
+fn events(list: &[WeaponEvent]) -> Vec<Event> {
+    use ShotSlot::{Slot0, Slot1};
+    list.iter()
+        .map(|given| match given {
+            WeaponEvent::Fire => Event::FireSound {
+                slot: Slot0,
+                offer: EffectOffer::usual(CueId::Beam),
+            },
+            WeaponEvent::SubstituteFire => Event::FireSound {
+                slot: Slot0,
+                offer: EffectOffer::usual(CueId::BeamImpact),
+            },
+            WeaponEvent::Impact | WeaponEvent::OtherImpact => Event::ImpactSound {
+                slot: if *given == WeaponEvent::Impact {
+                    Slot0
+                } else {
+                    Slot1
+                },
+                offer: EffectOffer::usual(CueId::BeamImpact),
+            },
+            WeaponEvent::Protect => Event::Protection(ProtectionFrames(10)),
+            WeaponEvent::Aim => Event::PendingAimConsumed,
+        })
+        .collect()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Refusal {
+    inject: Fault,
+    reason: Reason,
+    visits: Vec<Visit>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Continuation {
+    weapon: Weapon,
+    population: Admission,
+    movement: Admission,
+    expected_visits: Vec<Visit>,
+    expected_events: Vec<WeaponEvent>,
+    offers: Vec<EffectOfferResult>,
+    writes: BTreeMap<SoundGroup, CueId>,
+    after: BTreeMap<SoundGroup, CueQueue>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WeaponOrderVector {
+    id: String,
+    entries: Vec<String>,
+    source: Source,
+    weapon: Weapon,
+    population: Admission,
+    movement: Admission,
+    permission: Sounds,
+    before: BTreeMap<SoundGroup, CueQueue>,
+    events: Vec<WeaponEvent>,
+    actors: Vec<CueId>,
+    mark: Option<Mark>,
+    expected_mark: Option<ShotConsumption>,
+    expected_events: Vec<WeaponEvent>,
+    expected_visits: Vec<Visit>,
+    offers: Vec<EffectOfferResult>,
+    after: BTreeMap<SoundGroup, CueQueue>,
+    service: Option<Service>,
+    writes: Option<BTreeMap<SoundGroup, CueId>>,
+    refusals: Option<Vec<Refusal>>,
+    continuation: Option<Continuation>,
+}
+
+fn weapon_bank() -> EffectBank {
+    use CueAllowance::{Fifteen, Six};
+    use CueId::{Beam, BeamImpact, Door, Hurt, Land, ShaftExplosion};
+    use SoundGroup::{Action, Ambient, Contact};
+    EffectBank::new(
+        &[
+            (Beam, Action, Fifteen),
+            (BeamImpact, Ambient, Six),
+            (Door, Contact, Six),
+            (ShaftExplosion, Ambient, Six),
+            (Hurt, Action, Six),
+            (Land, Contact, Six),
+        ]
+        .map(|(cue, group, limit)| EffectBankRow::new(cue, group, EffectOccasion::Usual, limit)),
+    )
+    .unwrap()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PreparedRoom {
+    sender: EffectSender,
+    weapons: RunningWeapons,
+    actor: u8,
+    movement: u8,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PublishedTurn {
+    room: PreparedRoom,
+    events: Vec<Event>,
+    offers: Vec<EffectOfferResult>,
+    writes: sound::EffectServiceResult,
+    receipt: Option<OwnerCandidate<u8, ()>>,
+    player: Option<u8>,
+    encounter: PopulationEncounter,
+}
+struct PreparedTurn<'a> {
+    setup: &'a WeaponBefore,
+    weapon: Weapon,
+    population: Admission,
+    movement: Admission,
+    events: &'a [WeaponEvent],
+    actors: &'a [CueId],
+    mark: Option<Mark>,
+    service: Option<Service>,
+    offers: &'a [EffectOfferResult],
+}
+fn receipt(actor: u8, cues: &[CueId]) -> PopulationReceipt<u8, ()> {
+    PopulationReceipt {
+        owner: OwnerCandidate {
+            candidate: actor,
+            deferred: (),
+        },
+        encounter: PopulationEncounter::QUIET,
+        sounds: PopulationSoundOffers {
+            turns: cues.iter().copied().map(EffectOffer::usual).collect(),
+            picture: vec![],
+            late_room: vec![],
+        },
+    }
+}
+fn preparation() -> Preparation {
+    Preparation {
+        camera: Pair { x: ZERO, y: ZERO },
+        facts: ContactFacts {
+            actor_updates: ActorUpdates::Enabled,
+            interactions: Interactions::Enabled,
+            samus_time: ContactTime::Running,
+            enemies_time: ContactTime::Running,
+        },
+    }
+}
+
+fn check_discard(room: &PreparedRoom, attempt: &RoomSound, fault: Fault) {
+    use CueId::{Beam, BeamImpact, Door};
+    let cues: &[CueId] = match fault {
+        Fault::Preparation | Fault::Update | Fault::FireOccasion => &[],
+        Fault::ImpactOccasion => &[Beam],
+        Fault::Population => &[Beam, BeamImpact],
+        Fault::Movement | Fault::Service => &[Beam, BeamImpact, Door],
+    };
+    // An unarmed turn builds the expected batch without using weapon forwarding or service.
+    let mut control = RoomSound::new(room.sender.clone());
+    let cut = RunningCut {
+        population: ScheduledTurn::Admitted(|_, (): &mut ()| Ok::<_, ()>(receipt(0, cues))),
+        player: ScheduledTurn::Admitted(|_: &PopulationEncounter, _: &mut EffectBatch| {
+            Ok::<_, ()>(())
+        }),
+        start: preparation().camera,
+        contact_geometry: ContactGeometry::Available,
+    };
+    let _ = cut.run((), &mut control).unwrap();
+    assert_eq!(attempt, &control, "{fault:?}");
+}
+
+struct WeaponAttempt<'a> {
+    room: &'a PreparedRoom,
+    fault: Option<Fault>,
+    trace: mpsc::Sender<Visit>,
+}
+impl WeaponAttempt<'_> {
+    fn visit(&self, visit: Visit, fault: Fault) -> Result<(), Fault> {
+        self.trace.send(visit).unwrap();
+        if self.fault == Some(fault) {
+            Err(fault)
+        } else {
+            Ok(())
+        }
+    }
+    fn update(
+        &self,
+        shots: &mut projectiles::State,
+        given: &[WeaponEvent],
+    ) -> Result<Vec<Event>, Fault> {
+        shots.restore_cooldown(ShotCooldown(14));
+        self.visit(Visit::Weapons, Fault::Update)?;
+        let mut supplied = events(given);
+        for event in &mut supplied {
+            inject_occasion(self.fault, event);
+        }
+        Ok(supplied)
+    }
+    fn service(&self, service: Option<Service>) -> RoomSoundService {
+        let mut replies = EnumMap::from_fn(|_| Request::Absent);
+        if self.fault == Some(Fault::Service) {
+            replies[SoundGroup::Action] = Request::Cue(CueId::Door);
+        }
+        RoomSoundService::All(match service {
+            None => EffectService::Withheld,
+            Some(Service::Ordinary) => EffectService::Ordinary(replies),
+        })
+    }
+}
+fn inject_occasion(fault: Option<Fault>, event: &mut Event) {
+    if let (Some(Fault::FireOccasion), Event::FireSound { offer, .. })
+    | (Some(Fault::ImpactOccasion), Event::ImpactSound { offer, .. }) = (fault, event)
+    {
+        offer.occasion = EffectOccasion::Touchdown;
+    }
+}
+fn refusal_reason(error: RunningWeaponRefusal<Fault, Fault, Fault>) -> Reason {
+    use RunningRefusal::{Player, Population, Sound};
+    use RunningWeaponRefusal::{Running, Weapons};
+    match error {
+        Weapons(f) => {
+            assert_eq!(f, Fault::Update);
+            Reason::Update
+        }
+        Running(Player(f)) => {
+            assert_eq!(f, Fault::Movement);
+            Reason::Movement
+        }
+        Running(Sound(f)) => {
+            assert_eq!(f, EffectRefusal::UnknownOccasion);
+            Reason::UnknownOccasion
+        }
+        Running(Population(Fault::Preparation)) => Reason::Preparation,
+        Running(Population(f)) => {
+            assert_eq!(f, Fault::Population);
+            Reason::Population
+        }
+    }
+}
+impl PreparedTurn<'_> {
+    fn population_visit(
+        &self,
+        a: &WeaponAttempt<'_>,
+        v: &mut PopulationVisit<'_, u8>,
+    ) -> Result<PopulationReceipt<u8, ()>, Fault> {
+        if self.mark.is_some() {
+            v.shots.consume(ShotSlot::Slot0);
+        }
+        a.visit(Visit::Population, Fault::Population)?;
+        Ok(receipt(v.selection.strict_add(1), self.actors))
+    }
+
+    fn schedule(
+        &self,
+        a: &WeaponAttempt<'_>,
+        sound: &mut RoomSound,
+    ) -> Result<RunningWeaponCandidates<(), u8, (), u8>, Reason> {
+        let owner = PreparedPopulation {
+            prepare: |_, _, (): &mut ()| {
+                a.visit(Visit::Prepare, Fault::Preparation)?;
+                Ok(a.room.actor)
+            },
+            visit: |mut v: PopulationVisit<'_, u8>, (): &mut ()| self.population_visit(a, &mut v),
+        };
+        let cut = RunningCut {
+            population: self.population.schedule(owner),
+            player: self
+                .movement
+                .schedule(|_: &PopulationEncounter, batch: &mut EffectBatch| {
+                    assert_eq!(batch.offers, self.offers);
+                    a.visit(Visit::Movement, Fault::Movement)?;
+                    Ok(a.room.movement.strict_add(1))
+                }),
+            start: preparation().camera,
+            contact_geometry: ContactGeometry::Available,
+        };
+        let visit = WeaponVisit::new(
+            &a.room.weapons,
+            self.weapon.offer(),
+            || self.setup.input.input(),
+            |input, shots| {
+                assert_eq!(input.cannon.pending_aim, a.room.weapons.pending_aim);
+                assert_eq!(
+                    Some(WeaponOffer {
+                        mode: input.mode,
+                        clock: input.clock
+                    }),
+                    self.weapon.offer()
+                );
+                a.update(shots, self.events)
+            },
+        );
+        cut.run_prepared(
+            visit,
+            PreparationInput {
+                inputs: (),
+                preparation: preparation(),
+            },
+            sound,
+        )
+        .map_err(|error| {
+            check_discard(a.room, sound, a.fault.unwrap());
+            refusal_reason(error)
+        })
+    }
+
+    fn attempt(&self, a: &WeaponAttempt<'_>) -> Result<PublishedTurn, Reason> {
+        let mut sound = RoomSound::new(a.room.sender.clone());
+        let candidate = self.schedule(a, &mut sound)?;
+        if a.fault == Some(Fault::Service) {
+            check_discard(a.room, &sound, Fault::Service);
+        }
+        let RoomSoundReport {
+            sender,
+            offers,
+            writes,
+        } = sound
+            .finish(
+                None,
+                &[],
+                OrdinarySoundOffers {
+                    warning: None,
+                    held_drawing: None,
+                    late_population: None,
+                    service: a.service(self.service),
+                },
+            )
+            .map_err(|error| {
+                assert_eq!(error, EffectRefusal::WrongQueue);
+                Reason::WrongQueue
+            })?;
+        let running = candidate.running;
+        Ok(PublishedTurn {
+            room: PreparedRoom {
+                sender,
+                weapons: candidate.weapons,
+                actor: running
+                    .population
+                    .as_ref()
+                    .map(|owner| owner.candidate)
+                    .unwrap_or(a.room.actor),
+                movement: running.player.unwrap_or(a.room.movement),
+            },
+            events: candidate.events,
+            offers,
+            writes,
+            receipt: running.population,
+            player: running.player,
+            encounter: running.encounter,
+        })
+    }
+
+    fn publish(
+        &self,
+        previous: &mut PublishedTurn,
+        fault: Option<Fault>,
+        visits: &[Visit],
+    ) -> Result<(), Reason> {
+        *previous = self.run(&previous.room, fault, visits)?;
+        Ok(())
+    }
+
+    fn run(
+        &self,
+        room: &PreparedRoom,
+        fault: Option<Fault>,
+        visits: &[Visit],
+    ) -> Result<PublishedTurn, Reason> {
+        let (trace, observed) = mpsc::channel();
+        let result = self.attempt(&WeaponAttempt { room, fault, trace });
+        assert_eq!(observed.into_iter().collect::<Vec<_>>(), visits);
+        result
+    }
+}
+fn expected_mark(shots: &mut projectiles::State, mark: ShotConsumption) {
+    let ShotState::Flying { consumed, .. } = &mut shots.slots[ShotSlot::Slot0] else {
+        panic!("expected carried shot")
+    };
+    assert_eq!(*consumed, ShotConsumption::Available);
+    *consumed = mark;
+}
+impl WeaponOrderVector {
+    fn entering(&self, setup: &WeaponBefore) -> PreparedRoom {
+        let mut state = SenderCheckpoint::new(OfferCurrent {
+            sounds: self.permission,
+            ..OfferCurrent::ENABLED
+        });
+        for (&group, queue) in &self.before {
+            state.senders[group].queue.clone_from(queue);
+        }
+        let shots = setup.state.state();
+        assert_eq!(shots.cooldown, ShotCooldown(15));
+        PreparedRoom {
+            sender: EffectSender::restore(&weapon_bank(), state).unwrap(),
+            weapons: RunningWeapons {
+                shots,
+                pending_aim: Some(FiringDirection::UpFacingRight),
+            },
+            actor: 3,
+            movement: 7,
+        }
+    }
+    fn check_weapons(&self, room: &PreparedRoom, result: &PublishedTurn) {
+        let mut expected = room.weapons.clone();
+        if self.weapon != Weapon::Held {
+            expected.shots.cooldown = ShotCooldown(14);
+            expected.pending_aim = None;
+        }
+        assert_eq!(self.mark.is_some(), self.expected_mark.is_some());
+        if let Some(mark) = self.expected_mark {
+            assert_eq!(mark, ShotConsumption::Consumed);
+            expected_mark(&mut expected.shots, mark);
+        }
+        assert_eq!(result.room.weapons, expected);
+        assert_eq!(result.events, events(&self.expected_events));
+        assert_eq!(
+            result.receipt,
+            match self.population {
+                Admission::Admitted => Some(OwnerCandidate {
+                    candidate: 4,
+                    deferred: ()
+                }),
+                Admission::Held => None,
+            }
+        );
+        assert_eq!(
+            result.player,
+            match self.movement {
+                Admission::Admitted => Some(8),
+                Admission::Held => None,
+            }
+        );
+        assert_eq!(result.encounter, PopulationEncounter::QUIET);
+    }
+    fn check_sound(&self, room: &PreparedRoom, result: &PublishedTurn) {
+        assert_eq!(result.offers, self.offers, "{}", self.id);
+        let after = result.room.sender.state();
+        assert_eq!(after.current, room.sender.state().current);
+        for group in SoundGroup::IN_TURN_ORDER {
+            let write = self.writes.as_ref().map(|writes| writes[&group]);
+            assert_eq!(result.writes[group], write.map(Request::Cue));
+            assert_eq!(
+                after.request_lines[group],
+                write.map(Request::Cue).unwrap_or(Request::Absent)
+            );
+            assert_eq!(
+                after.senders[group].progress,
+                write
+                    .map(SenderProgress::AwaitCue)
+                    .unwrap_or(SenderProgress::Ready)
+            );
+            assert_eq!(
+                after.senders[group].queue,
+                self.after.get(&group).cloned().unwrap_or_default()
+            );
+        }
+    }
+    fn check(&self, setup: &WeaponBefore) {
+        assert_eq!(self.entries, ["RoomSoundWork"]);
+        assert_ne!(self.id, "");
+        let room = self.entering(setup);
+        let turn = PreparedTurn {
+            setup,
+            weapon: self.weapon,
+            population: self.population,
+            movement: self.movement,
+            events: &self.events,
+            actors: &self.actors,
+            mark: self.mark,
+            service: self.service,
+            offers: &self.offers,
+        };
+        let accepted = turn.run(&room, None, &self.expected_visits).unwrap();
+        self.check_weapons(&room, &accepted);
+        self.check_sound(&room, &accepted);
+        match self.service {
+            None => assert!(
+                self.refusals.is_none() && self.continuation.is_none() && self.writes.is_none()
+            ),
+            Some(Service::Ordinary) => self.retry(&turn, &room, &accepted),
+        }
+    }
+    fn retry(&self, turn: &PreparedTurn<'_>, room: &PreparedRoom, accepted: &PublishedTurn) {
+        use Fault::{
+            FireOccasion, ImpactOccasion, Movement, Population, Preparation, Service, Update,
+        };
+        let faults = self.refusals.as_ref().unwrap();
+        let required = [
+            Preparation,
+            Update,
+            FireOccasion,
+            ImpactOccasion,
+            Population,
+            Movement,
+            Service,
+        ];
+        assert_eq!(faults.len(), required.len());
+        for fault in required {
+            assert!(faults.iter().any(|f| f.inject == fault));
+        }
+        let next = self.continuation.as_ref().unwrap();
+        next.check(turn.setup, accepted);
+        for refusal in faults {
+            let mut published = accepted.clone();
+            published.room.clone_from(room);
+            published.events = vec![Event::PendingAimConsumed];
+            published.offers.reverse();
+            published.writes = EnumMap::from_fn(|_| Some(Request::Absent));
+            published.receipt = Some(OwnerCandidate {
+                candidate: room.actor,
+                deferred: (),
+            });
+            published.player = Some(room.movement);
+            let original = published.clone();
+            assert_eq!(
+                turn.publish(&mut published, Some(refusal.inject), &refusal.visits),
+                Err(refusal.reason)
+            );
+            assert_eq!(published, original);
+            turn.publish(&mut published, None, &self.expected_visits)
+                .unwrap();
+            self.check_sound(room, &published);
+            assert_eq!(&published, accepted);
+            next.check(turn.setup, &published);
+        }
+    }
+}
+impl Continuation {
+    fn check(&self, setup: &WeaponBefore, accepted: &PublishedTurn) {
+        assert_eq!(self.weapon, Weapon::Held);
+        assert_eq!(
+            (self.population, self.movement),
+            (Admission::Held, Admission::Held)
+        );
+        assert!(
+            self.expected_visits.is_empty()
+                && self.expected_events.is_empty()
+                && self.offers.is_empty()
+                && self.writes.is_empty()
+        );
+        let turn = PreparedTurn {
+            setup,
+            weapon: self.weapon,
+            population: self.population,
+            movement: self.movement,
+            events: &[],
+            actors: &[],
+            mark: None,
+            service: None,
+            offers: &self.offers,
+        };
+        let next = turn
+            .run(&accepted.room, None, &self.expected_visits)
+            .unwrap();
+        assert_eq!(next.room, accepted.room);
+        assert_eq!(next.events, events(&self.expected_events));
+        assert_eq!(next.offers, self.offers);
+        assert_eq!(next.receipt, None);
+        assert_eq!(next.player, None);
+        for group in SoundGroup::IN_TURN_ORDER {
+            assert_eq!(next.writes[group], None);
+            assert_eq!(
+                next.room.sender.state().senders[group].queue,
+                self.after.get(&group).cloned().unwrap_or_default()
+            );
+        }
+    }
+}
+#[test]
+fn prepared_weapon_offers() {
+    let companion: Companion =
+        toml::from_str(&vector_file::companion("population-schedule").unwrap()).unwrap();
+    let cases = vectors().weapon_offer_order;
+    assert!(cases.iter().any(|case| case.population == Admission::Held));
+    assert!(cases.iter().any(|case| case.permission == Sounds::Disabled));
+    assert!(cases.iter().any(|case| case.events == [WeaponEvent::Aim]));
+    assert!(
+        cases
+            .iter()
+            .any(|case| case.events == [WeaponEvent::OtherImpact, WeaponEvent::Impact])
+    );
+    assert!(
+        cases
+            .iter()
+            .any(|case| case.events == [WeaponEvent::Fire, WeaponEvent::Protect])
+    );
+    assert!(cases.iter().any(|case| case.events
+        == [WeaponEvent::Fire, WeaponEvent::Protect, WeaponEvent::Impact]
+        && case.population == Admission::Admitted
+        && case.permission == Sounds::Enabled
+        && case.service.is_none()));
+    for cue in [CueId::BeamImpact, CueId::ShaftExplosion] {
+        assert!(
+            cases
+                .iter()
+                .flat_map(|case| &case.offers)
+                .any(|offer| offer.cue == cue && offer.result == EffectDisposition::AtLimit)
+        );
+    }
+    assert!(cases.iter().any(|case| case.source == Source::Recorded));
+    assert!(cases.iter().any(|case| case.service.is_some()));
+    assert!(
+        cases
+            .iter()
+            .any(|case| case.weapon == Weapon::Held && case.mark.is_some())
+    );
+    assert!(
+        cases
+            .iter()
+            .any(|case| case.events.contains(&WeaponEvent::SubstituteFire))
+    );
+    for case in cases {
+        case.check(&companion.weapon_setup.before);
+    }
 }
