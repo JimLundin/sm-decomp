@@ -296,18 +296,17 @@ impl CheckpointContent {
         places: &mut ColourEffectsState,
         report: &FlightReport,
     ) -> Result<(), AdvanceFault> {
-        let mut colours = colours::read_palette(&video.memory.cgram);
+        let mut initial = None;
         let mut requests = Vec::new();
         for request in &report.picture_requests {
             match request {
-                FlightPictureRequest::InstallFlightArt => {
-                    tiles::station_sprites(video, &self.art.sprite_tiles);
-                    colours = Some(self.art.palette.clone());
-                }
+                FlightPictureRequest::InstallFlightArt => initial = Some(self.install_art(video)),
                 FlightPictureRequest::ColourEffect(effect) => requests.push(*effect),
             }
         }
-        let mut palette = colours.ok_or(AdvanceFault::Checkpoint)?;
+        let mut palette = initial
+            .or_else(|| colours::read_palette(&video.memory.cgram))
+            .ok_or(AdvanceFault::Checkpoint)?;
         effects::palette::play_cut(
             places,
             &mut palette,
@@ -323,6 +322,11 @@ impl CheckpointContent {
         video.batch.stage_cgram(&colours::palette(&palette));
         video.upload_cgram();
         Ok(())
+    }
+
+    fn install_art(&self, video: &mut Video) -> render::Palette {
+        tiles::station_sprites(video, &self.art.sprite_tiles);
+        self.art.palette.clone()
     }
 
     fn next_cartridge(

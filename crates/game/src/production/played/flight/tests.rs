@@ -410,3 +410,48 @@ fn incompatible_flight_output_keeps_the_original_scene_and_unpublished_video() {
     assert_eq!(journey.save().unwrap(), before);
     assert_eq!(journey.video().unwrap().batch.sprites.rules, rules.sprites);
 }
+
+#[test]
+fn the_turn_lights_hold_their_order_and_resume_together() {
+    use crate::production::flight_admission;
+    use effects::palette::Request::Start;
+    use render::colour_effects::Place;
+    use scenes::flight::FlightPictureRequest::ColourEffect;
+
+    let scene = scene();
+    let turn = scene.turn;
+    let rules = flight_admission::Rules::REFERENCE;
+    let mut live = admit(scene, rules);
+    let _ = (0..1000)
+        .map(|_| live.advance_flight(finished()).unwrap().scene.unwrap())
+        .find(|report| {
+            report
+                .picture_requests
+                .contains(&ColourEffect(Start(turn.engine_accent)))
+        })
+        .expect("the turn starts the engine accent");
+    let state = &live.flight().unwrap().effects;
+    let running = state.places.iter().filter_map(|place| match place {
+        Place::Running(light) => Some(light.effect),
+        Place::Free => None,
+    });
+    assert_eq!(
+        running.collect::<Vec<_>>(),
+        [turn.engine_accent, turn.navigation_light]
+    );
+    let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
+    let held = restored
+        .advance_flight(cut(FrameEnd::NoneFinished))
+        .unwrap();
+    assert_eq!(held.scene, None);
+    assert_eq!(&restored.flight().unwrap().effects, state);
+    assert_eq!(restored.video(), live.video());
+    let mut resumed = live.restore_from(&restored.save().unwrap()).unwrap();
+    let _ = resumed.advance_flight(finished()).unwrap();
+    assert_eq!(
+        resumed.flight().unwrap().effects,
+        ColourEffectsState::all_free(rules.effects.places)
+    );
+    let _ = live.advance_flight(finished()).unwrap();
+    assert_eq!(resumed.video(), live.video());
+}
