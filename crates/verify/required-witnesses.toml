@@ -72,6 +72,10 @@ touchdown = [
     "replay::movement_touchdown::tests::incoherent_figure_refuses_and_restored_owner_plays_on",
 ]
 
+weapons = [
+    "replay::weapons::launch::tests::door_contact::the_scoped_launch_carries_through_door_contact_and_removal",
+]
+
 health_tail = [
     "replay::health_tail::tests::carried_protection_blocks_the_repeated_tail_offer",
     "replay::health_tail::tests::dormant_off_map_operands_leave_gauge_and_map_unchanged",
