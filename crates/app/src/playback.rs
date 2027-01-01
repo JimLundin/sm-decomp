@@ -54,7 +54,7 @@ pub fn play(
         &mut Player::new(game),
         &steps,
         |cut| {
-            let line = pads.get(cut).ok_or(Stop::EndOfInput)?;
+            let line = pads.get(cut).copied().ok_or(Stop::EndOfInput)?;
             movie_word(line).ok_or(Stop::InvalidController)
         },
         present,
@@ -62,16 +62,26 @@ pub fn play(
     .map_err(stopped)
 }
 
+pub trait Sample {
+    fn sample(&mut self, cut: usize) -> Result<u16, Stop>;
+}
+
+impl<Read: FnMut(usize) -> Result<u16, Stop>> Sample for Read {
+    fn sample(&mut self, cut: usize) -> Result<u16, Stop> {
+        self(cut)
+    }
+}
+
 pub fn run(
     player: &mut Player<'_>,
     schedule: &str,
-    mut sample: impl FnMut(usize) -> Result<u16, Stop>,
+    mut input: impl Sample,
     present: impl FnMut(usize, Frame<'_>),
 ) -> Result<usize, Stopped> {
     let steps = schedule.strip_suffix('\n').unwrap_or(schedule);
     player.play(
         steps.split('\n').map(timing),
-        |cut| pad::decode(sample(cut)?).ok_or(Stop::InvalidController),
+        |cut| pad::decode(input.sample(cut)?).ok_or(Stop::InvalidController),
         present,
     )
 }
@@ -84,21 +94,32 @@ pub enum BindingFault {
     MissingButton,
 }
 
-pub struct Bindings<Control>(BTreeMap<Control, u16>);
+pub struct Binding<Control> {
+    pub control: Control,
+    pub bit: u16,
+}
+
+pub struct Bindings<Control> {
+    buttons: BTreeMap<Control, u16>,
+}
 
 impl Default for Bindings<u16> {
     fn default() -> Self {
-        Self(pad::bits().map(|(_, bit)| (bit, bit)).collect())
+        Self {
+            buttons: pad::bits().map(|(_, bit)| (bit, bit)).collect(),
+        }
     }
 }
 
 impl<Control: Ord> Bindings<Control> {
-    pub fn new(entries: impl IntoIterator<Item = (Control, u16)>) -> Result<Self, BindingFault> {
-        let mut bound = Self(BTreeMap::new());
-        for (control, bit) in entries {
+    pub fn new(entries: impl IntoIterator<Item = Binding<Control>>) -> Result<Self, BindingFault> {
+        let mut bound = Self {
+            buttons: BTreeMap::new(),
+        };
+        for Binding { control, bit } in entries {
             bound.bind(control, bit)?;
         }
-        if bound.0.len() != pad::bits().len() {
+        if bound.buttons.len() != pad::bits().len() {
             return Err(BindingFault::MissingButton);
         }
         Ok(bound)
@@ -108,10 +129,10 @@ impl<Control: Ord> Bindings<Control> {
         if !pad::bits().any(|(_, button)| button == bit) {
             return Err(BindingFault::InvalidButton);
         }
-        if self.0.values().any(|&button| button == bit) {
+        if self.buttons.values().any(|&button| button == bit) {
             return Err(BindingFault::DuplicateButton);
         }
-        if self.0.insert(control, bit).is_some() {
+        if self.buttons.insert(control, bit).is_some() {
             return Err(BindingFault::DuplicateControl);
         }
         Ok(())
@@ -120,16 +141,38 @@ impl<Control: Ord> Bindings<Control> {
     fn word(&self, controls: impl IntoIterator<Item = Control>) -> Result<u16, Stop> {
         let mut held = 0;
         for control in controls {
-            held |= self.0.get(&control).ok_or(Stop::InvalidController)?;
+            held |= self.buttons.get(&control).ok_or(Stop::InvalidController)?;
         }
         Ok(held)
     }
 
-    pub fn sampler<Snapshot: IntoIterator<Item = Control>>(
+    pub const fn sampler<
+        Snapshot: IntoIterator<Item = Control>,
+        Read: FnMut(usize) -> Result<Snapshot, Stop>,
+    >(
         &self,
-        mut read: impl FnMut(usize) -> Result<Snapshot, Stop>,
-    ) -> impl FnMut(usize) -> Result<u16, Stop> {
-        move |cut| self.word(read(cut)?)
+        read: Read,
+    ) -> Sampler<'_, Control, Read> {
+        Sampler {
+            bindings: self,
+            read,
+        }
+    }
+}
+
+pub struct Sampler<'a, Control, Read> {
+    bindings: &'a Bindings<Control>,
+    read: Read,
+}
+
+impl<
+    Control: Ord,
+    Snapshot: IntoIterator<Item = Control>,
+    Read: FnMut(usize) -> Result<Snapshot, Stop>,
+> Sample for Sampler<'_, Control, Read>
+{
+    fn sample(&mut self, cut: usize) -> Result<u16, Stop> {
+        self.bindings.word((self.read)(cut)?)
     }
 }
 
