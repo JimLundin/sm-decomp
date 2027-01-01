@@ -9,6 +9,7 @@ description = "Room populations, ordered turns, bosses, doors, vents, warnings a
 [dependencies]
 thiserror = { workspace = true }
 collision = { path = "../collision" }
+projectiles = { path = "../projectiles" }
 render = { path = "../render" }
 shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }

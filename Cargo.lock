@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "collision",
  "enum-map",
+ "projectiles",
  "render",
  "serde",
  "shared_random",
@@ -419,6 +420,7 @@ name = "play"
 version = "0.1.0"
 dependencies = [
  "camera",
+ "collision",
  "enum-map",
  "hud",
  "player",

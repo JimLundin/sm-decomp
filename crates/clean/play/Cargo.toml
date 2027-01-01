@@ -8,6 +8,7 @@ description = "Clean room gameplay scheduling"
 
 [dependencies]
 camera = { path = "../camera" }
+collision = { path = "../collision" }
 enum-map.workspace = true
 tilemap = { path = "../tilemap" }
 hud = { path = "../hud" }
