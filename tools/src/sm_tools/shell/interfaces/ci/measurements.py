@@ -105,13 +105,13 @@ class Interval:
 
 
 def tag(span: Span, key: str, *, field: str = "stringValue") -> str:
-    [value] = (
-        pair.get("value").get(field)
+    [attribute] = (
+        pair.get("value")
         for pair in span.get("attributes")
         if pair.get("key") == key
     )
-    match value:
-        case str():
+    match attribute.get(field):
+        case str() as value:
             return value
         case _:
             raise ValueError

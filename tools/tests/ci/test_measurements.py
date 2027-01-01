@@ -7,6 +7,7 @@ import pytest
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Ok
+lazy from std.collections import OrderedSequence
 
 from sm_tools.shell.interfaces.ci.measurements import (
     MAX_FILE,
@@ -29,7 +30,7 @@ TRACE: Final = (
 )
 
 
-def configs() -> FrozenList[str]:
+def configs() -> OrderedSequence[str]:
     return FrozenList(
         f"{DEPENDENCY}{package}/{'a' * 40}/{'b' * 64}/.{'c' * 64}-tmp/pyrightconfig.json"
         for package in PACKAGES
@@ -98,7 +99,9 @@ def test_report_keeps_the_graph_and_matches_the_checks_key(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _ = (tmp_path / "keys").write_text("\n".join(reversed(configs())))
+    paths = configs()
+    keys = "\n".join(reversed(paths))
+    _ = (tmp_path / "keys").write_text(keys)
     mapper = tmp_path / "mapper"
     _ = mapper.write_text("#!/bin/sh\ncat keys >&2\necho graph\n")
     mapper.chmod(0o755)
@@ -115,5 +118,5 @@ print(code_graph(Path.cwd(),librarian='./mapper'),end='')
     )
     assert done.returncode == 0
     assert done.stdout == "graph\n"
-    dependency_summary(configs())
+    dependency_summary(paths)
     assert done.stderr == capsys.readouterr().err
