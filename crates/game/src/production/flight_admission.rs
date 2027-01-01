@@ -372,11 +372,11 @@ impl CheckpointContent {
                     &self.art.sprite_tiles,
                 )
                 .map_err(AdvanceFault::Picture)?;
-                *initial = Some(self.art.palette.clone());
+                let _ = initial.replace(self.art.palette.clone());
+                Ok(None)
             }
-            FlightPictureRequest::ColourEffect(effect) => return Ok(Some(effect)),
+            FlightPictureRequest::ColourEffect(effect) => Ok(Some(effect)),
         }
-        Ok(None)
     }
 
     fn next_cartridge(
