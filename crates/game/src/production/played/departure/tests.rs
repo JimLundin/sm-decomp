@@ -203,6 +203,19 @@ fn fly_finished_frame(
 }
 
 #[test]
+fn station_checkpoint_uses_the_scene_model_encoding() {
+    let room = super::super::tests::state(Vec::new());
+    let health = player::health::State::start_of_play(WholeEnergy::new(61).unwrap());
+    let station = completed_station(health, &room.palette.current);
+    let model = canonical::try_to_bytes(&station.model).unwrap();
+    assert_eq!(canonical::try_to_bytes(&station).unwrap(), model);
+    assert_eq!(
+        canonical::from_bytes::<super::explosion::State>(&model).unwrap(),
+        station
+    );
+}
+
+#[test]
 fn completed_station_and_restored_flight_refill_from_carried_progress() {
     use super::{DepartureState, Run, zebes};
     use crate::state::video::Video;

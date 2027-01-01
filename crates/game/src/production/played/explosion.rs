@@ -1,12 +1,10 @@
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
-use render::Palette;
-use render::colour_effects::ColourEffectsState;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
-use scenes::explosion::state::{ExplosionStage, ExplosionState, MapDrawing};
+use scenes::explosion::state::{ExplosionStage, MapDrawing};
 use scenes::explosion::{
     Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
@@ -16,7 +14,6 @@ use sound::MusicReply;
 use types::NamedStart;
 use types::Pair;
 
-use crate::exact::checkpoint::station::{SavedState, StoredStation};
 use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,8 +49,7 @@ impl Rules {
     };
 }
 
-#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
-#[serde(from = "SavedState<StoredStation<ExplosionState, Oam, Palette, ColourEffectsState>>")]
+#[derive(serde::Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub model: StationState<player::health::State, Oam>,
 }
