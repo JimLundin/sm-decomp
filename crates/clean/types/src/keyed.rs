@@ -1,3 +1,4 @@
+use core::cmp::Ordering;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,6 +11,8 @@ pub struct Row<K, V> {
 pub enum TableError {
     #[error("duplicate key")]
     DuplicateKey,
+    #[error("unordered keys")]
+    UnorderedKeys,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -21,11 +24,16 @@ pub struct Table<K, V> {
 impl<K: Ord + Copy, V> Table<K, V> {
     pub fn new(mut rows: Vec<Row<K, V>>) -> Result<Self, TableError> {
         rows.sort_unstable_by_key(|row| row.key);
-        if rows
-            .chunk_by(|a, b| a.key == b.key)
-            .any(|group| group.len() > 1)
-        {
-            return Err(TableError::DuplicateKey);
+        Self::from_sorted(rows)
+    }
+
+    fn from_sorted(rows: Vec<Row<K, V>>) -> Result<Self, TableError> {
+        for (left, right) in rows.iter().zip(rows.iter().skip(1)) {
+            match left.key.cmp(&right.key) {
+                Ordering::Less => (),
+                Ordering::Equal => return Err(TableError::DuplicateKey),
+                Ordering::Greater => return Err(TableError::UnorderedKeys),
+            }
         }
         Ok(Self { rows })
     }
@@ -61,7 +69,7 @@ impl<K, V> Default for Table<K, V> {
 
 impl<'de, K: Deserialize<'de> + Ord + Copy, V: Deserialize<'de>> Deserialize<'de> for Table<K, V> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Self::new(Vec::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+        Self::from_sorted(Vec::deserialize(deserializer)?).map_err(serde::de::Error::custom)
     }
 }
 

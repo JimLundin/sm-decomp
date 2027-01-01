@@ -29,11 +29,11 @@ fn single_unconstrained_value() -> Result<(), TableError> {
     Ok(())
 }
 
-fn row(key: u8, value: u8) -> Row<u8, u8> {
+fn row(key: u16, value: u16) -> Row<u16, u16> {
     Row { key, value }
 }
 
-fn load(rows: &[Row<u8, u8>]) -> Result<Table<u8, u8>, Error> {
+fn load(rows: &[Row<u16, u16>]) -> Result<Table<u16, u16>, Error> {
     let records = rows
         .iter()
         .map(|row| MapDeserializer::new([("key", row.key), ("value", row.value)].into_iter()));
@@ -44,7 +44,8 @@ fn load(rows: &[Row<u8, u8>]) -> Result<Table<u8, u8>, Error> {
 fn sparse_rows_have_one_canonical_order() -> Result<(), TableError> {
     let input = Vec::from([row(90, 3), row(2, 7), row(40, 1)]);
     let sorted = Vec::from([row(2, 7), row(40, 1), row(90, 3)]);
-    let loaded = load(&input).unwrap();
+    assert_eq!(load(&input).unwrap_err().to_string(), "unordered keys");
+    let loaded = load(&sorted).unwrap();
     let table = Table::new(input)?;
     assert_eq!(loaded, table);
     assert_eq!(
@@ -62,15 +63,39 @@ fn sparse_rows_have_one_canonical_order() -> Result<(), TableError> {
 }
 
 #[test]
+fn load_accepts_strictly_increasing_keys() -> Result<(), TableError> {
+    for rows in [
+        Vec::new(),
+        Vec::from([row(256, 1)]),
+        Vec::from([row(255, 1), row(256, 2)]),
+    ] {
+        assert_eq!(load(&rows).unwrap(), Table::new(rows)?);
+    }
+    Ok(())
+}
+
+#[test]
+fn load_rejects_inversions() {
+    for rows in [
+        Vec::from([row(256, 1), row(255, 2)]),
+        Vec::from([row(1, 1), row(2, 2), row(4, 3), row(3, 4)]),
+    ] {
+        assert_eq!(load(&rows).unwrap_err().to_string(), "unordered keys");
+    }
+}
+
+#[test]
 fn repeats_fail_on_construction_and_load() {
     for value in [1, 2] {
         for rows in [
             Vec::from([row(5, 1), row(5, value)]),
-            Vec::from([row(5, 1), row(3, 9), row(5, value)]),
             Vec::from([row(5, 1), row(5, value), row(5, 1)]),
         ] {
-            assert_eq!(load(&rows).ok(), None);
+            assert_eq!(load(&rows).unwrap_err().to_string(), "duplicate key");
             assert_eq!(Table::new(rows), Err(TableError::DuplicateKey));
         }
+        let separated = Vec::from([row(5, 1), row(9, 9), row(5, value)]);
+        assert_eq!(load(&separated).unwrap_err().to_string(), "unordered keys");
+        assert_eq!(Table::new(separated), Err(TableError::DuplicateKey));
     }
 }
