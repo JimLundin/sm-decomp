@@ -32,22 +32,18 @@ fn turn<B>(
 }
 
 pub(crate) fn is_ordered<T>(schedule: &[&[super::picture::WarningArtUpdate<'_, T>]]) -> bool {
-    use super::picture::WarningSheet::{Foreground, Sprites};
-    let mut joined = false;
-    for &run in schedule {
-        if run.iter().any(|batch| batch.tiles.is_empty()) {
-            return false;
-        }
-        match (joined, run) {
-            (false, [sprite]) if sprite.sheet == Sprites => {}
-            (false, [sprite, foreground])
-                if sprite.sheet == Sprites && foreground.sheet == Foreground =>
-            {
-                joined = true;
-            }
-            (true, [foreground]) if foreground.sheet == Foreground => {}
-            _ => return false,
-        }
-    }
-    joined
+    use super::picture::WarningSheet;
+
+    let mut runs = schedule.iter().copied();
+    let boundary =
+        runs.find(|run| !matches!(*run, [sprite] if sprite.sheet == WarningSheet::Sprites));
+    matches!(boundary, Some([sprite, foreground])
+        if sprite.sheet == WarningSheet::Sprites && foreground.sheet == WarningSheet::Foreground)
+        && runs
+            .all(|run| matches!(run, [foreground] if foreground.sheet == WarningSheet::Foreground))
+        && schedule
+            .iter()
+            .copied()
+            .flatten()
+            .all(|batch| !batch.tiles.is_empty())
 }
