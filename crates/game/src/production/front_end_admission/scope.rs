@@ -33,7 +33,7 @@ impl Snapshot<OpeningMusicState> {
     ) -> Result<Self, AdmissionFault> {
         let State {
             mode: Some(ModeState::FrontEnd(front)),
-            video: Some(VideoState::Platform(video)),
+            video,
             cartridge: Some(cartridge),
             frame_clock: clock,
             progress,
@@ -47,6 +47,11 @@ impl Snapshot<OpeningMusicState> {
         else {
             return Err(AdmissionFault::WrongScope);
         };
+        let video = video
+            .and_then(VideoState::into_platform)
+            .ok_or(AdmissionFault::FrontEnd(
+                front_end::Fault::CheckpointContent,
+            ))?;
         Ok(Self {
             front,
             video,
@@ -140,6 +145,26 @@ impl Snapshot<SavedOpeningMusic> {
     }
 }
 
+impl Snapshot<OpeningMusicState> {
+    fn advance(
+        &mut self,
+        scope: front_end::CheckpointScope<'_>,
+        cut: front_end::Cut,
+    ) -> Result<front_end::FrameReport, front_end::Fault> {
+        let front_end::ClockedReport { report, clock } = self.front.advance(
+            front_end::Machine {
+                video: &mut self.video,
+                cartridge: &mut self.cartridge,
+                clock: self.clock,
+            },
+            scope,
+            cut,
+        )?;
+        self.clock = clock;
+        Ok(report)
+    }
+}
+
 impl Opening {
     pub(in crate::production) fn advance(
         &mut self,
@@ -148,23 +173,14 @@ impl Opening {
         let SceneFrame::FrontEnd(cut) = input.scene_only()? else {
             return Err(ProductionFault::WrongScope);
         };
-        let state = &mut self.snapshot;
-        let front_end::ClockedReport { report, clock } = state
-            .front
-            .advance(
-                front_end::Machine {
-                    video: &mut state.video,
-                    cartridge: &mut state.cartridge,
-                    clock: state.clock,
-                },
-                front_end::CheckpointScope {
-                    content: &self.content,
-                    rules: &self.rules,
-                },
-                cut,
-            )
+        let scope = front_end::CheckpointScope {
+            content: &self.content,
+            rules: &self.rules,
+        };
+        let report = self
+            .snapshot
+            .advance(scope, cut)
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))?;
-        state.clock = clock;
         Ok(Bus {
             scene: Some(SceneOutputs::FrontEnd(Box::new(report))),
             ..Bus::default()

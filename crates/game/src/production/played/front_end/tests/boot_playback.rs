@@ -226,9 +226,11 @@ fn opening_refuses_room_bytes_with_its_own_identity_and_resumes() {
     };
     assert_eq!(live.composed(), None);
     let refused = live.restore_from(&foreign);
-    let Err(AdmissionFault::Checkpoint(_)) = &refused else {
-        unreachable!("expected the opening decoder to refuse room bytes")
-    };
+    let reason = canonical::from_bytes::<
+        crate::production::front_end_admission::scope::Snapshot<flow::modes::SavedOpeningMusic>,
+    >(&foreign.state)
+    .unwrap_err();
+    assert_eq!(refused, Err(AdmissionFault::Checkpoint(reason)));
     assert_eq!(
         refused,
         Production::restore(

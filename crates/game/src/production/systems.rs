@@ -967,10 +967,15 @@ fn is_selected_only(selection: Selection, turn: System) -> bool {
 }
 
 impl<'a> FrameInput<'a> {
-    pub(super) fn scene_only(self) -> Result<SceneFrame<'a>, ProductionFault> {
-        if matches!(self.movement_audio, MovementAudioWork::Touchdown(_)) {
-            return Err(ProductionFault::WrongScope);
+    fn require_separate(self) -> Result<(), ProductionFault> {
+        match self.movement_audio {
+            MovementAudioWork::Separate { .. } => Ok(()),
+            MovementAudioWork::Touchdown(_) => Err(ProductionFault::WrongScope),
         }
+    }
+
+    pub(super) fn scene_only(self) -> Result<SceneFrame<'a>, ProductionFault> {
+        self.require_separate()?;
         self.scene.ok_or(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Scene),
         ))
@@ -1075,9 +1080,7 @@ impl<'a> ProgressScope<'a> {
     }
 
     pub(super) fn advance(self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        if matches!(input.movement_audio, MovementAudioWork::Touchdown(_)) {
-            return Err(ProductionFault::WrongScope);
-        }
+        input.require_separate()?;
         Ok(Bus {
             progress: Some(self.step(input)?),
             ..Bus::default()
@@ -1256,9 +1259,7 @@ impl FrameWork<'_> {
         rules: &appearance::AppearanceRules,
         borrowed: FrameInput<'_>,
     ) -> Result<appearance::AppearanceUpdate, ProductionFault> {
-        if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_)) {
-            return Err(ProductionFault::WrongScope);
-        }
+        borrowed.require_separate()?;
         Self::animate(state, content, rules, borrowed.appearance)
     }
 
@@ -1294,9 +1295,7 @@ impl FrameWork<'_> {
         rules: &camera::Rules,
         borrowed: FrameInput<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
-        if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_)) {
-            return Err(ProductionFault::WrongScope);
-        }
+        borrowed.require_separate()?;
         Self::step_camera(state, rules, borrowed)
     }
 
