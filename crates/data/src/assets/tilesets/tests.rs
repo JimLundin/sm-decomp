@@ -132,17 +132,19 @@ fn cartridge_tilesets_require_every_original_key_and_no_others() {
 }
 
 #[test]
-fn the_tileset_codec_orders_supplied_rows_and_preserves_values() {
+fn tilesets_sort_source_rows_but_refuse_unordered_encoded_rows() {
     use types::keyed::{Row, Table};
     let sets = tilesets().sets;
-    let supplied: Vec<Row<_, _>> = sets.iter().cloned().collect();
-    let rows: Vec<_> = supplied.iter().rev().collect();
-    let wire = canonical::try_to_bytes(&rows).unwrap();
-    let loaded: Table<rooms::loader::TilesetId, Tileset> = canonical::from_bytes(&wire).unwrap();
-    assert_eq!(loaded, sets);
+    let mut supplied: Vec<Row<_, _>> = sets.iter().cloned().collect();
+    supplied.reverse();
+    let wire = canonical::try_to_bytes(&supplied).unwrap();
+    assert_eq!(Table::new(supplied).unwrap(), sets);
+    assert_eq!(
+        canonical::from_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&wire).ok(),
+        None
+    );
     let ordered = canonical::try_to_bytes(&sets).unwrap();
-    assert_ne!(wire, ordered);
-    assert_eq!(canonical::try_to_bytes(&loaded).unwrap(), ordered);
+    assert_eq!(canonical::from_bytes(&ordered), Ok(sets));
     let (_, short) = ordered.as_slice().split_last().unwrap();
     assert_eq!(
         canonical::from_raw_bytes::<Table<rooms::loader::TilesetId, Tileset>>(short),

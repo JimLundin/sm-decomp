@@ -133,7 +133,13 @@ fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
 
     let empty = canonical::try_to_bytes(&[0_u8; 0]).unwrap();
     let refused = Saved;
-    assert_eq!(canonical::from_bytes::<Saved>(&empty).unwrap(), refused);
+    assert_eq!(canonical::from_bytes::<()>(&empty), Ok(()));
+    assert_eq!(
+        canonical::from_bytes::<Saved>(&empty),
+        Err(canonical::DecodeError::NonCanonical {
+            type_name: std::any::type_name::<Saved>(),
+        })
+    );
     assert_eq!(
         super::flight::restored(&refused, 17, "test checkpoint", Ok),
         Err(Outcome::CheckpointFailure { cut: 17 })

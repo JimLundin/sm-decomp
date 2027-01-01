@@ -221,7 +221,10 @@ pub(super) fn play(
     Ok(rows.report(span.report_seed(SEED_HELD), held, stop))
 }
 
-pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(
+pub(crate) fn restored<
+    T: serde::Serialize + PartialEq,
+    Saved: serde::de::DeserializeOwned + serde::Serialize,
+>(
     original: &T,
     cut: u64,
     owner: &str,
