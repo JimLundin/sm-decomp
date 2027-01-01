@@ -150,16 +150,28 @@ fn admitted(entry: OamEntry, setting: SpriteSetting) -> Result<SpriteEntry, Refu
 
 pub fn admit(rules: Rules, oam: &Oam) -> Result<SpriteTable, Refusal> {
     check_table(rules)?;
-    let entries = oam
-        .low
-        .iter()
-        .zip(oam.high.into_iter().flat_map(unpack))
-        .take(usize::from(rules.slots.slots()))
-        .map(|(entry, setting)| admitted(*entry, setting))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut settings = oam.high.into_iter().flat_map(unpack);
+    let mut entries = Vec::new();
+    for entry in oam.low.iter().take(usize::from(rules.slots.slots())) {
+        let setting = settings.next().ok_or(Refusal::Pieces)?;
+        entries.push(admitted(*entry, setting)?);
+    }
     SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)
 }
 
+fn encoded_entry(previous: OamEntry, entry: Option<&SpriteEntry>) -> OamEntry {
+    if let Some(sprite) = entry {
+        let [x, _] = sprite.column.to_le_bytes();
+        low_entry(x, sprite.row, attributes(sprite.look))
+    } else {
+        let [x, _] = super::OFFSCREEN_COLUMN.to_le_bytes();
+        OamEntry {
+            x,
+            y: super::HIDDEN_Y,
+            ..previous
+        }
+    }
+}
 const fn pack_setting(packed: u8, entry: &SpriteEntry) -> u8 {
     let [_, high] = entry.column.to_le_bytes();
     (packed << 2) | mapped_high(high, entry.look.size)
@@ -170,21 +182,13 @@ pub fn encode(table: &SpriteTable, previous: &Oam) -> Oam {
         low: previous.low,
         high: [super::NEGATIVE_COLUMNS; super::OAM_HIGH_BYTES],
     };
-    for (low, entry) in result.low.iter_mut().zip(table.entries()) {
-        let [x, _] = entry.column.to_le_bytes();
-        *low = low_entry(x, entry.row, attributes(entry.look));
+    let mut entries = table.entries().iter();
+    for low in &mut result.low {
+        *low = encoded_entry(*low, entries.next());
     }
     let (groups, _) = table.entries().as_chunks::<4>();
     for (byte, group) in result.high.iter_mut().zip(groups) {
         *byte = group.iter().rev().fold(0, pack_setting);
-    }
-    for low in result.low.iter_mut().skip(table.entries().len()) {
-        let [x, _] = super::OFFSCREEN_COLUMN.to_le_bytes();
-        *low = OamEntry {
-            x,
-            y: super::HIDDEN_Y,
-            ..*low
-        };
     }
     result
 }
