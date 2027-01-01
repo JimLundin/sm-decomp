@@ -1,6 +1,6 @@
 use super::frame;
 use crate::production::flight_admission::Cut;
-use crate::production::sprite_budget::Refusal;
+
 use crate::state::video::Video;
 use flow::modes::{
     IntroCutTiming, Mode, OpeningCut, OpeningCutRefusal, OpeningMusicContext, OpeningMusicState,
@@ -162,14 +162,11 @@ const fn flight_music(work: &OpeningSceneWork) -> Result<&sound::MusicReply, Ope
     Ok(music)
 }
 
-pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {
-    let mut table=crate::exact::sprites::table::admit(video.batch.sprites.rules,&video.batch.oam)?;
-    crate::exact::sprites::table::apply(&mut table,&report.sprite_frame,None)?;
-    show(video,report,&table);
-    Ok(())
-}
-pub(in crate::production) fn show(video:&mut Video,report:&FlightReport,table:&render::sprite::SpriteTable){
-    video.batch.stage_oam(&crate::exact::sprites::table::encode(table,&video.batch.oam));
+pub fn show(video: &mut Video, report: &FlightReport, table: &render::sprite::SpriteTable) {
+    video.batch.stage_oam(&crate::exact::sprites::table::encode(
+        table,
+        &video.batch.oam,
+    ));
     video.batch.restart_sprites();
     video.upload_oam();
     crate::exact::encode::display::write_flight(&mut video.batch, report);

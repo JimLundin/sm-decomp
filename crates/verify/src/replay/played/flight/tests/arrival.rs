@@ -72,14 +72,15 @@ fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
     .unwrap()
 }
 
-fn arrival_seed(seed: Continuation, goal: RoomGoal,palette:Palette) -> Continuation {
+fn arrival_seed(seed: Continuation, goal: RoomGoal, palette: Palette) -> Continuation {
     let owners = seed.owners;
     let mut journey = owners.journey;
     journey.arrive_in(ScreenLight::FULL);
     Continuation {
         owners: flight_admission::Continuation {
             journey,
-            goal,palette,
+            goal,
+            palette,
             ..owners
         },
         ..seed
@@ -92,7 +93,7 @@ fn enter(
     goal: RoomGoal,
     outgoing: Colour,
 ) -> Result<Production, Outcome> {
-    let start = arrival_seed(seeded(seed)?, goal,Palette(std::array::repeat(outgoing)));
+    let start = arrival_seed(seeded(seed)?, goal, Palette(std::array::repeat(outgoing)));
     let initial = Video::default();
     let pending = initial.batch;
     let memory = initial.memory;
@@ -343,7 +344,7 @@ impl ArrivalReplay {
     }
 
     fn check_seeded_flight(&self, played: &RoomAdmission, goal: RoomGoal) -> Result<(), Outcome> {
-        let start = arrival_seed(seeded(&self.flight)?, goal,Palette::BLACK);
+        let start = arrival_seed(seeded(&self.flight)?, goal, Palette::BLACK);
         let mut seeded =
             Production::seed_flight(start.owners, start.frame, self.assets.clone()).unwrap();
         played.after_flight(&mut seeded).unwrap();

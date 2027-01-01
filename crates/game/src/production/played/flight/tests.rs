@@ -182,8 +182,9 @@ fn waiting_owners() -> crate::production::flight_admission::Continuation<Opening
         journey: Journey::start(),
         effects: ColourEffectsState::all_free(flight_admission::Rules::REFERENCE.effects.places),
         opening: OpeningMusicState::POWER_ON,
-        palette:render::Palette::BLACK,sprites:None,
-goal: flight_admission::RoomGoal::Fresh,
+        palette: render::Palette::BLACK,
+        sprites: None,
+        goal: flight_admission::RoomGoal::Fresh,
         arrival: flight_admission::ArrivalCarry {
             play_time: initial.play_time,
             language: types::options::Language::English,

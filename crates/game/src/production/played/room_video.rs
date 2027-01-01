@@ -192,8 +192,14 @@ impl RoomVideo {
         self.pending_platform
     }
 
-    pub(in crate::production) fn arrive_with(&mut self,sprites:Option<&render::sprite::SpriteTable>)->Result<(),Fault>{
-        self.sprite_tables=Some(crate::production::blackout::Tables::arrival(sprites,self.video.batch.sprites.rules).map_err(Fault::Sprites)?);
+    pub(in crate::production) fn arrive_with(
+        &mut self,
+        sprites: Option<&render::sprite::SpriteTable>,
+    ) -> Result<(), Fault> {
+        self.sprite_tables = Some(
+            crate::production::blackout::Tables::arrival(sprites, self.video.batch.sprites.rules)
+                .map_err(Fault::Sprites)?,
+        );
         Ok(())
     }
 

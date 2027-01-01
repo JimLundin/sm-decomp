@@ -1189,16 +1189,22 @@ fn seeded_video(
         room_video.restore_video(admitted);
     }
     seed::room_picture(seed, &mut room_video, room, station.stage)?;
-    let tables=seed_tables(&room_video.video)?;
-    let _=room_video.sprite_tables.insert(tables);
+    let tables = seed_tables(&room_video.video)?;
+    let _ = room_video.sprite_tables.insert(tables);
     Ok(Box::new(room_video))
 }
 
-fn seed_tables(video:&game::state::video::Video)->Result<game::production::blackout::Tables,Outcome>{
+fn seed_tables(
+    video: &game::state::video::Video,
+) -> Result<game::production::blackout::Tables, Outcome> {
     use game::exact::sprites::table::admit;
-    let rules=video.batch.sprites.rules;
-    let read=|oam|admit(rules,oam).map_err(|why|seed_contents_failure(played::Fault::Sprites(why)));
-    Ok(game::production::blackout::Tables{prepared:read(&video.batch.oam)?,published:read(&video.memory.oam)?})
+    let rules = video.batch.sprites.rules;
+    let read =
+        |oam| admit(rules, oam).map_err(|why| seed_contents_failure(played::Fault::Sprites(why)));
+    Ok(game::production::blackout::Tables {
+        prepared: read(&video.batch.oam)?,
+        published: read(&video.memory.oam)?,
+    })
 }
 
 struct SeededParts {
