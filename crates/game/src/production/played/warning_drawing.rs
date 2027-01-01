@@ -20,7 +20,7 @@ const ENGLISH: std::ops::Range<usize> = 81..84;
 const HEADING: std::ops::Range<usize> = 97..100;
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct TextColours(crate::exact::encode::staged::Staged<[[Colour; 3]; 2]>);
+pub struct TextColours(crate::exact::encode::staged::DoubleBuffer<[[Colour; 3]; 2]>);
 
 impl Default for TextColours {
     fn default() -> Self {

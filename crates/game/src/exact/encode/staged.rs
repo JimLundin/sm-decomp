@@ -2,12 +2,14 @@ use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Staged<T, Visible = T> {
+pub struct Staged<T, Visible> {
     pub prepared: T,
     pub published: Visible,
 }
 
-impl<T: Clone> Staged<T> {
+pub type DoubleBuffer<T> = Staged<T, T>;
+
+impl<T: Clone> DoubleBuffer<T> {
     pub(crate) fn install(&mut self, next: Option<T>, timing: PassagePublication) {
         if let Some(prepared) = next {
             self.prepared = prepared;

@@ -2994,9 +2994,9 @@ case = "blackout/elevator-through-dispatch"
 name = "published-room-back-scroll-shifts"
 rule = "world-background-picture/ShaftBackgroundTravels"
 responsibility = "camera"
-file = "crates/game/src/production/played/room_video.rs"
-before = "            self.video.publish_back_scroll(publishable);"
-after = "            self.video.publish_back_scroll(publishable);\n            self.video.committed.scroll[1].x ^= 1;"
+file = "crates/game/src/exact/encode/display.rs"
+before = "        video.publish_back_scroll(*published);"
+after = "        video.publish_back_scroll(*published);\n        video.committed.scroll[1].x ^= 1;"
 case = "world-background-picture/shaft-slide-scroll"
 
 [[fault]]

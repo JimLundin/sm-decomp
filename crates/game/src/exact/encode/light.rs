@@ -63,7 +63,7 @@ pub(crate) fn carry_room_publication(
     }
 }
 
-pub(crate) type StagedLight = super::staged::Staged<ScreenLight>;
+pub(crate) type StagedLight = super::staged::DoubleBuffer<ScreenLight>;
 
 pub(crate) const fn encode_live_blackout(
     video: &mut Video,
