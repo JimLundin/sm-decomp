@@ -158,6 +158,6 @@ pub const fn finish_checked(
 pub fn finish_raw(rules: Rules, raw: &mut u16) -> Result<Option<HiddenSlots>, InvalidCursor> {
     let mut used = SlotsUsed::restore(rules, *raw)?;
     let hidden = finish_frame(rules, &mut used);
-    *raw = used.count();
+    let _ = std::mem::replace(raw, used.count());
     Ok(hidden)
 }
