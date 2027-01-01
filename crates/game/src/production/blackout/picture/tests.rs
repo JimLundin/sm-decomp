@@ -38,8 +38,7 @@ fn the_carried_timer_keeps_only_admitted_pieces_in_draw_order() {
         let mut table = crate::exact::sprites::table::admit(rules, &batch.oam).unwrap();
         let carried = draw(
             &mut batch,
-            &mut table,
-            &mut cursor,
+            (&mut table, &mut cursor),
             &figures(border),
             picture,
         )

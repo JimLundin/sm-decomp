@@ -54,8 +54,7 @@ pub(crate) const fn dust_draw(dust: DustPlacement) -> Option<ShaftDraw> {
 }
 
 pub(crate) fn encode(
-    batch: &mut NmiBatch,
-    table: &mut render::sprite::SpriteTable,
+    (batch, table): (&mut NmiBatch, &mut render::sprite::SpriteTable),
     draws: Vec<ShaftDraw>,
     content: &Content,
     sets: &OwnerSets,
@@ -69,7 +68,7 @@ pub(crate) fn encode(
     for draw in draws {
         picture.add(draw, &art)?;
     }
-    picture.draw(batch, table, sets)
+    picture.draw((batch, table), sets)
 }
 
 struct ShaftEncoding<'a> {
@@ -172,15 +171,14 @@ impl Picture {
     fn encode(self, batch: &mut NmiBatch, sets: &OwnerSets) -> Result<(), Fault> {
         let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam)
             .map_err(Fault::Sprites)?;
-        self.draw(batch, &mut table, sets)?;
+        self.draw((batch, &mut table), sets)?;
         batch.stage_oam(&crate::exact::sprites::table::encode(&table, &batch.oam));
         Ok(())
     }
 
     fn draw(
         self,
-        batch: &mut NmiBatch,
-        table: &mut render::sprite::SpriteTable,
+        (batch, table): (&mut NmiBatch, &mut render::sprite::SpriteTable),
         sets: &OwnerSets,
     ) -> Result<(), Fault> {
         let layers = self

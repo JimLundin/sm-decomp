@@ -182,13 +182,12 @@ impl State {
             return Ok(Spans::default());
         }
         room_video.prepare_ordinary_sprites(|batch, table| {
-            Self::encode_ordinary_sprites(batch, table, samus, sampled.unwrap_or_default(), sets)
+            Self::encode_ordinary_sprites((batch, table), samus, sampled.unwrap_or_default(), sets)
         })
     }
 
     fn encode_ordinary_sprites(
-        batch: &mut NmiBatch,
-        table: &mut render::sprite::SpriteTable,
+        (batch, table): (&mut NmiBatch, &mut render::sprite::SpriteTable),
         samus: Option<&[player::appearance::BodyDraw]>,
         OrdinaryActorDraws { early, body, late }: OrdinaryActorDraws,
         sets: &OwnerSets,
@@ -215,10 +214,12 @@ impl State {
             .chain(body)
             .chain(late.into_requests())
             .collect::<Vec<_>>();
-        let frame = batch
-            .compose_frame(sets, &order, &requests)
+        let frame = render::sprite::frame(batch.sprites.rules, sets, &order, &requests)
+            .map_err(crate::production::sprite_budget::Refusal::NoOwnerSet)
             .map_err(Fault::Sprites)?;
         crate::exact::sprites::table::apply(table, &frame, None).map_err(Fault::Sprites)?;
+        batch.reserve_sprites(frame.next);
+        batch.stage_oam(&crate::exact::sprites::table::encode(table, &batch.oam));
         Ok(Spans {
             samus: samus.map(|_| span(&frame, visible)),
             door: door.map(|index| span(&frame, index..index.saturating_add(1))),

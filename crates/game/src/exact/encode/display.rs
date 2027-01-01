@@ -482,3 +482,14 @@ impl Registers {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) const fn blackout_light(video: Option<&mut Video>, light: ScreenLight) {
+    if let Some(output) = video {
+        crate::exact::light::write(&mut output.batch.registers, light);
+    }
+}
+pub(crate) fn stage_blackout_sprites(video: Option<&mut Video>) {
+    if let Some(output) = video {
+        blackout_sprites_only(output);
+    }
+}

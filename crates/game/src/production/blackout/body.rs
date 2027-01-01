@@ -57,8 +57,10 @@ fn whole_pixels(at: Position) -> Pair<i32> {
 
 pub(crate) fn prepare(
     batch: &mut NmiBatch,
-    table: &mut render::sprite::SpriteTable,
-    cursor: &mut render::budget::Cursor,
+    (table, cursor): (
+        &mut render::sprite::SpriteTable,
+        &mut render::budget::Cursor,
+    ),
     frame: StandingFrame,
     art: &Standing,
 ) -> Result<(), Fault> {

@@ -7,7 +7,7 @@ use render::sprite::{
     SpriteSize, SpriteTable,
 };
 
-fn setting(bits: u8) -> SpriteSetting {
+const fn setting(bits: u8) -> SpriteSetting {
     SpriteSetting {
         size: if bits & 2 == 0 {
             SpriteSize::Small
@@ -30,11 +30,15 @@ fn replacement(piece: &SpritePlacedPiece) -> SpriteReplacement {
     let place = piece.decoded.encoded_position();
     let [x, _] = place.column.to_le_bytes();
     let [tile, attributes] = attributes(piece.look).word().to_le_bytes();
-    [x, place.row, tile, attributes]
-        .map(unpack)
-        .as_flattened()
-        .try_into()
-        .expect("four groups of four settings")
+    let [
+        [x0, x1, x2, x3],
+        [y0, y1, y2, y3],
+        [tile0, tile1, tile2, tile3],
+        [attr0, attr1, attr2, attr3],
+    ] = [x, place.row, tile, attributes].map(unpack);
+    [
+        x0, x1, x2, x3, y0, y1, y2, y3, tile0, tile1, tile2, tile3, attr0, attr1, attr2, attr3,
+    ]
 }
 
 #[derive(Default)]
@@ -47,13 +51,16 @@ impl Settings {
     fn plan(writes: &[SpritePlacedPiece], reset: Option<usize>) -> Self {
         let mut settings = Self::default();
         for (index, piece) in writes.iter().enumerate() {
-            match piece.placement {
-                Placement::Beyond(_) => settings.groups.push(replacement(piece)),
-                Placement::Slot(_) if Some(piece.request.0) == reset => settings.resets.push(index),
-                Placement::Slot(_) => {}
-            }
+            settings.record(index, piece, reset);
         }
         settings
+    }
+    fn record(&mut self, index: usize, piece: &SpritePlacedPiece, reset: Option<usize>) {
+        match piece.placement {
+            Placement::Beyond(_) => self.groups.push(replacement(piece)),
+            Placement::Slot(_) if Some(piece.request.0) == reset => self.resets.push(index),
+            Placement::Slot(_) => {}
+        }
     }
 
     fn publication<'a>(&'a self, initial: SpriteSettings<'a>) -> SpritePublication<'a> {
@@ -80,8 +87,10 @@ pub(crate) fn apply(
 
 pub(crate) fn stage(
     batch: &mut crate::state::video::NmiBatch,
-    table: &mut SpriteTable,
-    cursor: &mut render::budget::Cursor,
+    (table, cursor): (
+        &mut render::sprite::SpriteTable,
+        &mut render::budget::Cursor,
+    ),
     group: &SpriteContribution,
     reset: std::ops::Range<usize>,
 ) -> Result<(), Refusal> {
@@ -105,17 +114,17 @@ fn append(
 ) -> Result<(), Refusal> {
     check_table(group.rules)?;
     check_placed(group.rules, &group.writes)?;
-    let reset = reset
+    let slots = reset
         .map(u16::try_from)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| Refusal::InvalidCursor)?;
     let settings = Settings::plan(&group.writes, None);
     table
-        .append(group, settings.publication(SpriteSettings::Reset(&reset)))
+        .append(group, settings.publication(SpriteSettings::Reset(&slots)))
         .map_err(|_| Refusal::InvalidCursor)
 }
 
-fn admitted(entry: &OamEntry, setting: SpriteSetting) -> Result<SpriteEntry, Refusal> {
+fn admitted(entry: OamEntry, setting: SpriteSetting) -> Result<SpriteEntry, Refusal> {
     let high = match setting.half {
         SpriteHalf::Near => 0,
         SpriteHalf::Far => 1,
@@ -140,7 +149,7 @@ pub fn admit(rules: Rules, oam: &Oam) -> Result<SpriteTable, Refusal> {
         .iter()
         .zip(oam.high.into_iter().flat_map(unpack))
         .take(usize::from(rules.slots.slots()))
-        .map(|(entry, setting)| admitted(entry, setting))
+        .map(|(entry, setting)| admitted(*entry, setting))
         .collect::<Result<Vec<_>, _>>()?;
     SpriteTable::restore(rules, entries).map_err(|_| Refusal::InvalidCursor)
 }
@@ -171,4 +180,58 @@ pub fn encode(table: &SpriteTable, previous: &Oam) -> Oam {
         };
     }
     result
+}
+
+use crate::state::video::Video;
+use render::budget::{Cursor, SlotsUsed};
+pub type Tables = crate::exact::encode::staged::Staged<SpriteTable, SpriteTable>;
+
+pub(crate) fn empty(rules: Rules) -> Result<Tables, Refusal> {
+    let prepared = admit(rules, &Oam::default())?;
+    Ok(Tables {
+        published: prepared.clone(),
+        prepared,
+    })
+}
+
+pub(crate) fn check_rules(table: &SpriteTable, rules: Rules) -> Result<(), Refusal> {
+    if table.rules() == rules {
+        check_table(rules)
+    } else {
+        Err(Refusal::InvalidCursor)
+    }
+}
+
+impl Tables {
+    pub(crate) fn continuing(previous: Option<&Self>, rules: Rules) -> Result<Self, Refusal> {
+        match previous {
+            Some(history) => Ok(history.clone()),
+            None => empty(rules),
+        }
+    }
+    pub(crate) fn install_pending(previous: Option<&mut Self>) {
+        if let Some(history) = previous {
+            history.install(None, rooms::doors::PassagePublication::Publishes);
+        }
+    }
+    pub(crate) fn has_rules(&self, rules: Rules) -> bool {
+        self.published.rules() == rules && self.prepared.rules() == rules
+    }
+
+    pub(crate) fn accepts(&self, video: Option<&Video>, cursor: Cursor) -> bool {
+        self.has_rules(cursor.rules)
+            && matches!(video,Some(image) if image.batch.sprites==cursor && image.is_valid_image())
+    }
+
+    pub(crate) fn publish(&mut self, cursor: &mut Cursor) -> Result<(), Refusal> {
+        check_rules(&self.prepared, cursor.rules)?;
+        if cursor.used != SlotsUsed::NONE {
+            self.prepared
+                .finish(cursor.used)
+                .map_err(|_| Refusal::InvalidCursor)?;
+        }
+        self.install(None, rooms::doors::PassagePublication::Publishes);
+        *cursor = Cursor::start(cursor.rules);
+        Ok(())
+    }
 }

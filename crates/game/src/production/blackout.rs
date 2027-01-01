@@ -223,10 +223,7 @@ impl State {
             || is_retired(s.phase)
                 && !is_prepared(&s.pass)
                 && s.published.light != ScreenLight::BLACK
-            || self.sprites.published.rules() != self.cursor.rules
-            || self.sprites.prepared.rules() != self.cursor.rules
-            || !video.is_some_and(|image| image.batch.sprites == self.cursor)
-            || !Video::has_valid_image(video)
+            || !self.sprites.accepts(video, self.cursor)
         {
             Err(Fault::State)
         } else {
@@ -260,8 +257,7 @@ impl State {
     /// Continue suspended work without producing a display image.
     pub fn resume_suspended(
         &mut self,
-        cartridge: &mut Cartridge,
-        clock: &mut frame::State,
+        (cartridge, clock): (&mut Cartridge, &mut frame::State),
         cut: Cut,
         content: &Content,
     ) -> Result<Vec<Request>, Fault> {
@@ -339,9 +335,7 @@ impl Step<'_> {
             Work::SaveCompleted => self.part(BlackoutCut::SaveCompleted, cut)?,
         };
         let dispatch = self.fulfill_all(&requests, content)?;
-        if let Some(video) = self.video.as_deref_mut() {
-            crate::exact::light::write(&mut video.batch.registers, self.state.owners.scene.light);
-        }
+        display::blackout_light(self.video.as_deref_mut(), self.state.owners.scene.light);
         let PublishedVideo { standing, regular } = self.publish(cut, content)?;
         Ok(Output {
             requests,
@@ -378,9 +372,7 @@ impl Step<'_> {
         let o = &mut self.state.owners;
         match request {
             Request::PrepareSpriteOnly => {
-                if let Some(video) = self.video.as_deref_mut() {
-                    display::blackout_sprites_only(video);
-                }
+                display::stage_blackout_sprites(self.video.as_deref_mut());
                 Ok(None)
             }
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
@@ -511,8 +503,7 @@ impl Step<'_> {
             .try_fold(PassPictures::NONE, |prepared, sprite| match sprite {
                 PassSprite::Countdown => picture::draw(
                     &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
-                    &mut self.state.sprites.prepared,
-                    &mut self.state.cursor,
+                    (&mut self.state.sprites.prepared, &mut self.state.cursor),
                     &content.figures,
                     timer,
                 )
@@ -597,8 +588,7 @@ impl Step<'_> {
         let frame = standing.ok_or(Fault::StandingPicture)?;
         body::prepare(
             &mut self.video.as_deref_mut().ok_or(Fault::State)?.batch,
-            &mut self.state.sprites.prepared,
-            &mut self.state.cursor,
+            (&mut self.state.sprites.prepared, &mut self.state.cursor),
             frame,
             art,
         )?;
@@ -615,8 +605,11 @@ impl Step<'_> {
             return Ok(PublishedVideo::default());
         }
         self.state.colours.install(None, cut.publication);
-        picture::publish(&mut self.state.sprites, &mut self.state.cursor)?;
-        let platform = self.state.platform.take();
+        self.state
+            .sprites
+            .publish(&mut self.state.cursor)
+            .map_err(Fault::Sprites)?;
+        let pending_platform = self.state.platform.take();
         let Some(video) = self.video.as_deref_mut() else {
             return Ok(PublishedVideo::default());
         };
@@ -628,7 +621,7 @@ impl Step<'_> {
         video.publish_blackout_display().map_err(Fault::Sprites)?;
         let standing = video.publish_standing_strips(content.standing.as_ref())?;
         let regular = video.process_vram_writes();
-        if let Some(platform) = platform {
+        if let Some(platform) = pending_platform {
             platform.publish(video)?;
         }
         Ok(PublishedVideo { standing, regular })

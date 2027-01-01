@@ -58,7 +58,7 @@ pub(crate) fn queue(
             &[request],
         )
         .map_err(Fault::Sprites)?;
-    super::sprites::table::stage(batch, table, cursor, &group, start..end)
+    super::sprites::table::stage(batch, (table, cursor), &group, start..end)
         .map_err(Fault::Sprites)?;
     batch.queue_standing_strips(strips);
     Ok(())

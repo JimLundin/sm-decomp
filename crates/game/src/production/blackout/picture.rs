@@ -1,5 +1,6 @@
 use super::Fault;
 use crate::exact::sprites::attributes;
+pub use crate::exact::sprites::table::Tables;
 use crate::production::hud::countdown_art;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, Video, VramWord};
@@ -9,10 +10,9 @@ use data::assets::shaft::PlatformTile;
 use hud::{CountdownContribution, CountdownPicture};
 use render::budget::SlotsUsed;
 use render::sprite::SpriteFrameInputs;
-use render::sprite::SpriteTable;
+
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
-pub type Tables = crate::exact::encode::staged::Staged<SpriteTable, SpriteTable>;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Platform {
@@ -29,8 +29,10 @@ impl Platform {
 
 pub(super) fn draw(
     batch: &mut NmiBatch,
-    table: &mut render::sprite::SpriteTable,
-    cursor: &mut render::budget::Cursor,
+    (table, cursor): (
+        &mut render::sprite::SpriteTable,
+        &mut render::budget::Cursor,
+    ),
     figures: &Figures,
     picture: CountdownPicture,
 ) -> Result<Vec<TimerSprite>, Fault> {
@@ -53,28 +55,13 @@ pub(super) fn draw(
     let CountdownContribution::Placed(placed) = planned else {
         return Err(Fault::Timer);
     };
-    crate::exact::sprites::table::stage(batch, table, cursor, &placed, 0..placed.writes.len())
+    crate::exact::sprites::table::stage(batch, (table, cursor), &placed, 0..placed.writes.len())
         .map_err(Fault::Sprites)?;
     Ok(placed
         .writes
         .iter()
         .map(|write| TimerSprite(attributes(write.look).word()))
         .collect())
-}
-
-pub(super) fn publish(
-    tables: &mut Tables,
-    cursor: &mut render::budget::Cursor,
-) -> Result<(), Fault> {
-    if cursor.used != SlotsUsed::NONE {
-        tables
-            .prepared
-            .finish(cursor.used)
-            .map_err(|_| Fault::Picture)?;
-    }
-    tables.install(None, super::PassagePublication::Publishes);
-    *cursor = render::budget::Cursor::start(cursor.rules);
-    Ok(())
 }
 
 #[cfg(test)]

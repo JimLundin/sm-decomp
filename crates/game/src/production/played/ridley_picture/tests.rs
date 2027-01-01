@@ -245,8 +245,8 @@ fn submission_reports_the_attached_role_independently_of_the_budget() {
         ..Default::default()
     };
     let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
-    let spans =
-        super::State::encode_ordinary_sprites(&mut batch, &mut table, None, draws, &sets).unwrap();
+    let spans = super::State::encode_ordinary_sprites((&mut batch, &mut table), None, draws, &sets)
+        .unwrap();
     assert_eq!(spans.door, Some(2..3));
     assert_eq!(spans.samus, None);
     assert_eq!(batch.sprites.used, render::budget::SlotsUsed(3));
@@ -351,8 +351,7 @@ fn an_attached_door_follows_the_wrapped_destination_of_earlier_draws() {
     let mut batch = short_room_frame();
     let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
-        &mut batch,
-        &mut table,
+        (&mut batch, &mut table),
         None,
         draws,
         &test_owner_sets(),
@@ -378,8 +377,7 @@ fn a_wrapping_door_keeps_the_pre_and_post_draw_cursor() {
     let mut batch = short_room_frame();
     let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
-        &mut batch,
-        &mut table,
+        (&mut batch, &mut table),
         None,
         draws,
         &test_owner_sets(),
@@ -406,8 +404,7 @@ fn samus_starts_after_a_complete_wrap_and_an_empty_door_uses_no_slots() {
     let mut batch = short_room_frame();
     let mut table = crate::exact::sprites::table::admit(batch.sprites.rules, &batch.oam).unwrap();
     let spans = super::State::encode_ordinary_sprites(
-        &mut batch,
-        &mut table,
+        (&mut batch, &mut table),
         Some(&samus_picture()),
         draws,
         &test_owner_sets(),

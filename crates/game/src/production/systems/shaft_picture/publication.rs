@@ -41,8 +41,7 @@ impl Sprites {
 
     pub(crate) fn route(
         &mut self,
-        video: &mut Video,
-        platform: &mut Option<Platform>,
+        (video, platform): (&mut Video, &mut Option<Platform>),
         shaft: Option<RoomDisplay>,
         tables: Option<&blackout::Tables>,
     ) {
@@ -50,16 +49,22 @@ impl Sprites {
             Some(RoomDisplay::Discard) => {
                 self.defer(&video.batch, platform);
             }
-            Some(RoomDisplay::Encode) => {
-                if let (Self::Deferred(state), Some(history)) = (&*self, tables) {
-                    *self = state.resume(video, platform, history);
-                }
-            }
+            Some(RoomDisplay::Encode) => self.resume(video, platform, tables),
             None if matches!(self, Self::Deferred(_)) => *self = Self::Published,
             None => {}
         }
     }
 
+    fn resume(
+        &mut self,
+        video: &mut Video,
+        platform: &mut Option<Platform>,
+        tables: Option<&blackout::Tables>,
+    ) {
+        if let (Self::Deferred(state), Some(history)) = (&*self, tables) {
+            *self = state.resume((video, platform), history);
+        }
+    }
     fn defer(&mut self, batch: &NmiBatch, platform: &mut Option<Platform>) {
         if matches!(self, Self::Deferred(_)) || batch.check_sprite_table().is_err() {
             return;
@@ -130,7 +135,7 @@ impl Deferred {
         self.apply_standing(content)
     }
 
-    fn seed(&self, next: &mut NmiBatch) {
+    const fn seed(&self, next: &mut NmiBatch) {
         next.queue_standing_strips(self.standing);
     }
 
@@ -166,8 +171,7 @@ impl Deferred {
 
     fn resume(
         &self,
-        video: &mut Video,
-        platform: &mut Option<Platform>,
+        (video, platform): (&mut Video, &mut Option<Platform>),
         tables: &blackout::Tables,
     ) -> Sprites {
         use crate::exact::sprites::table::encode;

@@ -858,13 +858,13 @@ fn typed_groups_follow_their_planned_writes_and_keep_upper_attributes() {
         rank: SpriteRank::of::<0>(),
         placing: Placing::Capped,
         figure: small_copies(large, large.look.picture),
-        ..lone.clone()
+        ..lone
     };
     let other = SpriteDrawRequest {
         rank: SpriteRank::of::<2>(),
         place: Pair { x: 49, y: 112 },
         figure: SpriteFigure::new(Vec::from([piece(3, 2, SpriteSize::Small)]), Vec::new()).unwrap(),
-        ..lone.clone()
+        ..lone
     };
     let order = SpriteFrameOrder::only(lone.layer);
     let plan = frame(
@@ -894,7 +894,7 @@ fn a_contribution_refuses_a_changed_cursor_before_staging() {
         .unwrap();
     let mut table = super::table::admit(plan.rules, &output.oam).unwrap();
     let original = table.clone();
-    let result = super::table::stage(&mut output, &mut table, &mut cursor, &plan, 4..5);
+    let result = super::table::stage(&mut output, (&mut table, &mut cursor), &plan, 4..5);
     assert_eq!(result, Err(super::Refusal::InvalidCursor));
     assert_eq!(table, original);
     assert_eq!(output, batch(4));

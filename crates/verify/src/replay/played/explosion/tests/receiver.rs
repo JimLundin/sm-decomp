@@ -21,6 +21,7 @@ fn escape_restores_a_pending_write_then_consumes_recorded_music() -> Result<(), 
     *files = game::production::played::front_end::Cartridge::from_saved_state(files.state.clone());
     let mut control = shaft::admit_owned(seed.world, seed.content, 13_311)?;
     let mut receiver = control.clone();
+    let mut suspended = Suspended::from_run(&control);
     let extra = rows.extra_finished()?;
     for cut in 13_312..=13_600 {
         let current = rows.successor(cut, &previous)?;
@@ -31,7 +32,7 @@ fn escape_restores_a_pending_write_then_consumes_recorded_music() -> Result<(), 
         };
         let input = departure_input(&control, observed, &extra)?;
         let waiting = stage(&receiver) == Some(ExplosionStage::WaitingForMusic);
-        receiver = check_turn(&mut control, receiver, &input, cut)?;
+        receiver = check_turn((&mut control, &mut suspended), receiver, &input, cut)?;
         if waiting && stage(&receiver) == Some(ExplosionStage::Revealing) {
             return Ok(());
         }
@@ -57,14 +58,17 @@ fn restart(sender: Production) -> Production {
 }
 
 fn check_turn(
-    control: &mut Production,
+    (control, suspended): (&mut Production, &mut Suspended),
     sender: Production,
     input: &Input,
     cut: u64,
 ) -> Result<Production, Outcome> {
     let expected = advance(control, input);
     if matches!(cut, 13_312 | 13_313) {
-        check_without_video(&sender, control, input, &expected)?;
+        suspended.check(control, input, &expected)?;
+        if cut == 13_312 {
+            suspended.restore();
+        }
     }
     let waiting = stage(&sender) == Some(ExplosionStage::WaitingForMusic);
     let mut run = if waiting { restart(sender) } else { sender };
@@ -90,28 +94,52 @@ fn check_turn(
     Ok(receiver)
 }
 
-fn check_without_video(
-    sender: &Production,
-    control: &Production,
-    input: &Input,
-    expected: &Bus,
-) -> Result<(), Outcome> {
-    let (Input::Shaft { work, .. }, Some(game::production::SceneContent::Escape(content))) =
-        (input, sender.content().scene.as_ref())
-    else {
-        return Err(crate::replay::data_failure(None, "suspended shaft"));
-    };
-    let mut state = sender.blackout().unwrap().clone();
-    let mut cartridge = sender.cartridge().unwrap().clone();
-    let mut clock = sender.frame_clock().unwrap();
-    let report = state
-        .resume_suspended(&mut cartridge, &mut clock, *work, &content.shaft)
-        .unwrap();
-    assert_eq!(report, requests(expected));
-    assert!(Some(&state) == control.blackout(), "suspended owners");
-    assert!(Some(&cartridge) == control.cartridge(), "suspended save");
-    assert_eq!(Some(clock), control.frame_clock());
-    Ok(())
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Suspended {
+    state: game::production::blackout::State,
+    cartridge: game::production::played::front_end::Cartridge,
+    clock: game::production::played::frame::State,
+}
+impl Suspended {
+    fn from_run(run: &Production) -> Self {
+        Self {
+            state: run.blackout().unwrap().clone(),
+            cartridge: run.cartridge().unwrap().clone(),
+            clock: run.frame_clock().unwrap(),
+        }
+    }
+    fn restore(&mut self) {
+        let saved = canonical::try_to_bytes(self).unwrap();
+        *self = canonical::from_bytes(&saved).unwrap();
+    }
+    fn check(
+        &mut self,
+        control: &Production,
+        input: &Input,
+        expected: &Bus,
+    ) -> Result<(), Outcome> {
+        let (Input::Shaft { work, .. }, Some(game::production::SceneContent::Escape(content))) =
+            (input, control.content().scene.as_ref())
+        else {
+            return Err(crate::replay::data_failure(None, "suspended shaft"));
+        };
+        let report = self
+            .state
+            .resume_suspended(
+                (&mut self.cartridge, &mut self.clock),
+                *work,
+                &content.shaft,
+            )
+            .unwrap();
+        assert_eq!(report, requests(expected));
+        assert!(Some(&self.state) == control.blackout(), "suspended owners");
+        assert!(
+            Some(&self.cartridge) == control.cartridge(),
+            "suspended save"
+        );
+        assert_eq!(Some(self.clock), control.frame_clock());
+        Ok(())
+    }
 }
 
 fn check_completion(

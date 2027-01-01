@@ -133,9 +133,9 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Station, rules: CinematicRules) -> Result<(), Fault> {
-        if self.model.carried.destination == NamedStart::LandingSite
-            && self.model.carried.sprites.rules() == rules.sprites
-        {
+        crate::exact::sprites::table::check_rules(&self.model.carried.sprites, rules.sprites)
+            .map_err(Fault::Sprites)?;
+        if self.model.carried.destination == NamedStart::LandingSite {
             self.model
                 .validate_bursts(Some(&content.scene.tracks))
                 .map_err(Fault::Scene)?;

@@ -2,7 +2,7 @@ use super::{Fault, StandingFrame, standing_art, standing_frame};
 fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Standing) -> Result<(), Fault> {
     let mut cursor = batch.sprites;
     let mut table = crate::exact::sprites::table::admit(cursor.rules, &batch.oam).unwrap();
-    crate::production::blackout::body::prepare(batch, &mut table, &mut cursor, frame, art)
+    crate::production::blackout::body::prepare(batch, (&mut table, &mut cursor), frame, art)
 }
 use crate::state::video::{NmiBatch, Oam, StandingStrips};
 use data::assets::samus::body::{Standing, StandingStripId};
