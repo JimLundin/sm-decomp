@@ -71,10 +71,10 @@ fn prepare_mounted_vents(
     video: &mut Video,
     art: &actors::vent::figures::VentFigures,
 ) -> Result<(), Outcome> {
-    let invalid = || crate::replay::data_failure(Some(current.index), "mounted vents prefix");
-    let used =
-        SlotsUsed::restore(video.batch.sprites.rules(), PREFIX_SLOTS).map_err(|_| invalid())?;
-    video.batch.reserve_sprites(used).map_err(|_| invalid())?;
+    let invalid = data_failure(Some(current.index), "mounted vents prefix");
+    let used = SlotsUsed::restore(video.batch.sprites.rules(), PREFIX_SLOTS)
+        .map_err(|_| invalid.clone())?;
+    video.batch.reserve_sprites(used).map_err(|_| invalid)?;
     video.batch.clear_high_oam();
     for ObservedPuff {
         facing,

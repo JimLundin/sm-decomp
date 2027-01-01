@@ -48,11 +48,12 @@ pub(crate) fn cursor_at(frame: &SpriteFrame, index: usize) -> Result<SlotsUsed, 
         .take(index)
         .map(written)
         .sum::<usize>();
-    let next = frame.writes.get(ordinal);
-    let count = match next.map(|write| write.placement) {
-        Some(Placement::Slot(slot)) => slot.get(),
-        Some(Placement::Beyond(setting)) => frame.rules().slots.slots().strict_add(setting.get()),
-        None => return Ok(frame.next()),
+    let Some(next) = frame.writes.get(ordinal) else {
+        return Ok(frame.next());
+    };
+    let count = match next.placement {
+        Placement::Slot(slot) => slot.get(),
+        Placement::Beyond(setting) => frame.rules().slots.slots().strict_add(setting.get()),
     };
     SlotsUsed::restore(frame.rules(), count).map_err(|_| super::Refusal::InvalidCursor)
 }

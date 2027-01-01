@@ -251,12 +251,12 @@ impl InputCut {
 }
 
 fn insertion_cursor(cut: u64, bytes: u16) -> Result<render::budget::Cursor, Outcome> {
-    let refused = || data_failure(Some(cut), "scoped shot insertion cursor");
+    let refused = data_failure(Some(cut), "scoped shot insertion cursor");
     if !bytes.is_multiple_of(4) {
-        return Err(refused());
+        return Err(refused);
     }
     render::budget::Cursor::restore(render::budget::Rules::REFERENCE, bytes / 4)
-        .map_err(|_| refused())
+        .map_err(|_| refused)
 }
 
 #[test]
@@ -265,8 +265,12 @@ fn shot_insertion_requires_alignment_and_a_reachable_slot() {
     let bytes = end.strict_mul(4);
     let cursor = insertion_cursor(1, bytes).unwrap();
     assert_eq!(cursor.used().count(), end);
-    assert!(insertion_cursor(1, bytes.strict_sub(1)).is_err());
-    assert!(insertion_cursor(1, bytes.strict_add(4)).is_err());
+    for invalid in [bytes.strict_sub(1), bytes.strict_add(4)] {
+        assert_eq!(
+            insertion_cursor(1, invalid),
+            Err(data_failure(Some(1), "scoped shot insertion cursor"))
+        );
+    }
 }
 
 #[derive(Deserialize)]
