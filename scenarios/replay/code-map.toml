@@ -964,6 +964,10 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningArt"
 targets = [
+  { role = "model", path = "crates/clean/actors/src/population/encounter.rs" },
+  { role = "adapter", path = "crates/game/src/content/encounter.rs" },
+  { role = "adapter", path = "crates/game/src/production/systems/encounter.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/played/tests/station_slots.rs" },
   { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning.rs" },
   { role = "adapter", path = "crates/game/src/production/played/warning_drawing.rs" },
@@ -998,6 +1002,9 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/WarningEnds"
 targets = [
+  { role = "model", path = "crates/clean/actors/src/population/encounter.rs" },
+  { role = "adapter", path = "crates/game/src/production/room_admission.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/passage.rs" },
   { role = "model", path = "crates/clean/actors/src/warning.rs" },
   { role = "model", path = "crates/clean/actors/src/population.rs" },
   { role = "adapter", path = "crates/game/src/production/played/station.rs" },
@@ -1280,6 +1287,7 @@ targets = [
 [[rule]]
 id = "boss-ceres-ridley/RidleyPlaced"
 targets = [
+  { role = "model", path = "crates/clean/actors/src/population/encounter.rs" },
   { role = "model", path = "crates/clean/actors/src/bosses/ridley.rs" },
   { role = "model", path = "crates/clean/actors/src/population/placing.rs" },
   { role = "adapter", path = "crates/game/src/production/played/passage.rs" },

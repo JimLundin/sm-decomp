@@ -72,7 +72,7 @@ fn delayed_flyby(row: &str) {
         .warning
         .unwrap();
     let extra = delayed_turn(&mut delayed, first);
-    assert!(extra.station.warning.is_none());
+    assert_eq!(extra.station.warning, None);
     let waited = delayed.room_snapshot();
     assert_eq!(waited.room.station.warning_wait, WarningWait::new(1));
     assert_eq!(
@@ -106,7 +106,7 @@ fn delayed_flyby(row: &str) {
     assert_eq!(shown.station.warning.unwrap().art, expected.art);
     let visible = delayed.room_snapshot();
     assert_eq!(patch(&reference), patch(&visible));
-    assert!(visible.room.station.warning_wait.is_none());
+    assert_eq!(visible.room.station.warning_wait, None);
 }
 
 fn delayed_turn(run: &mut Run, turn: &rows::Turn) -> Outputs {

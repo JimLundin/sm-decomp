@@ -4,8 +4,10 @@ use super::{
     quiet_snapshot, rules, seed_entry, set_station_head, sound_admission,
 };
 use crate::content::encounter::{Definition, Encounter};
-use crate::production::played::warning;
+use crate::production::AdmissionFault;
+use crate::production::played::{station::ActorFault, warning};
 use actors::bosses::ridley::outcome::CeresDefeat;
+use actors::population::ActorRestoreRefusal;
 use actors::population::encounter::{
     WarningCandidate, WarningCountdownInput, WarningMusic, WarningSuccessorFamily,
     WarningTimingChoice, WarningWait,
@@ -28,16 +30,16 @@ use types::{DoorwayId, Pair};
 fn sheet(ink: u8) -> SheetPatch {
     SheetPatch {
         first: TileRef(1),
-        tiles: TileSheet(vec![Tile(repeat(repeat(ink)))]),
+        tiles: TileSheet(Vec::from([Tile(repeat(repeat(ink)))])),
     }
 }
 
 fn drawing(ink: u8) -> Art {
     let english = WarningEnglishProgram {
-        cells: Program(vec![
+        cells: Program(Vec::from([
             clip::show(WarningEnglishCell::Blank(Pair { x: 0, y: 0 }), Frames::ONE),
             Step::End,
-        ]),
+        ])),
         terminal_rest: WarningTerminalRest::new(0).unwrap(),
     };
     Art {
@@ -48,7 +50,7 @@ fn drawing(ink: u8) -> Art {
         }),
         heading: Line {
             first: Place { column: 2, row: 3 },
-            cells: vec![Cell::from_tilemap_word(u16::from(ink))],
+            cells: Vec::from([Cell::from_tilemap_word(u16::from(ink))]),
         },
         subtitle: WarningSubtitle::new(Frames::ONE, Vec::new()),
         english,
@@ -69,20 +71,20 @@ fn encounter_content() -> Content {
         id: DoorwayId(1),
         ..entrance
     };
-    room.default.population = vec![
+    room.default.population = Vec::from([
         seed_entry(actors::ActorFamily::Ridley),
         seed_entry(actors::ActorFamily::RidleyDoor),
-    ];
+    ]);
     room.default.setup = RoomSetup::CeresRidleyHaze;
     room.conditional.push(Conditional {
         condition: Condition::EnteredBy(other.id),
         version: room.default.clone(),
     });
-    rooms.world = World::new(vec![room], vec![entrance, other]).unwrap();
+    rooms.world = World::new(Vec::from([room]), Vec::from([entrance, other])).unwrap();
     let black = render::RowColours(repeat(render::Colour::BLACK));
-    let palette = render::TileColours(repeat(black));
+    let render::TileColours(rows) = render::TileColours(repeat(black));
     rooms.tilesets.sets.push(data::assets::tilesets::Tileset {
-        palettes: palette.0.to_vec().into(),
+        palettes: rows.to_vec().into(),
         ..Default::default()
     });
     rooms
@@ -204,21 +206,21 @@ fn room_selection_delays_replacement_by_one_eligible_turn() {
             let held =
                 sound_admission::advance(&mut game, &completing_passage(), RoomDisplay::Encode)
                     .unwrap();
-            assert!(held.station.warning.is_none());
+            assert_eq!(held.station.warning, None);
             assert_eq!(
                 before.room.station.actors,
                 restore(&entry, &game).room.station.actors
             );
             let spent =
                 sound_admission::advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
-            assert!(spent.station.warning.is_none());
+            assert_eq!(spent.station.warning, None);
             assert_eq!(
                 restore(&entry, &game).room.station.warning_wait,
                 WarningWait::new(1)
             );
         }
         let first = sound_admission::advance(&mut game, &passing(), RoomDisplay::Encode).unwrap();
-        assert_eq!(first.station.warning.unwrap().art, vec![sheet(ink)]);
+        assert_eq!(first.station.warning.unwrap().art, Vec::from([sheet(ink)]));
         let shown = restore(&entry, &game);
         let words = shown.video.video.memory.vram.as_slice();
         let span = crate::exact::encode::tiles::warning_sheet_span(&sheet(ink)).unwrap();
@@ -226,8 +228,8 @@ fn room_selection_delays_replacement_by_one_eligible_turn() {
             words.get(span).unwrap(),
             crate::exact::art::planar_words(&sheet(ink).tiles)
         );
-        assert!(shown.room.station.actors.warning().is_some());
-        assert!(shown.room.station.warning_wait.is_none());
+        let _ = shown.room.station.actors.warning().unwrap();
+        assert_eq!(shown.room.station.warning_wait, None);
     }
 }
 
@@ -254,17 +256,19 @@ fn retry(game: &mut Production) -> super::Outputs {
 
 #[test]
 fn pending_and_spent_wait_are_bound_to_the_selected_version_and_retry() {
-    use crate::production::AdmissionFault;
     let entry = entry();
     let ready = ready(&entry, DoorwayId(1));
     let missing = entry.save(&ready).unwrap();
     let mut game = entry.begin_encounter(ready).unwrap();
-    assert!(game.restore_from(&missing).is_err());
-    assert!(entry.restore(&missing).is_err());
+    let refused = Some(AdmissionFault::Played(super::Fault::Actor(
+        ActorFault::STATION_STATE,
+    )));
+    assert_eq!(game.restore_from(&missing).err(), refused);
+    assert_eq!(entry.restore(&missing).err(), refused);
     for waited in [0, 1] {
         let pending = restore(&entry, &game);
         assert_eq!(pending.room.station.warning_wait, WarningWait::new(waited));
-        assert!(entry.begin_encounter(pending).is_err());
+        assert_eq!(entry.begin_encounter(pending).err(), refused);
         let saved = game.save().unwrap();
         for candidate in [
             WarningCandidate {
@@ -273,6 +277,10 @@ fn pending_and_spent_wait_are_bound_to_the_selected_version_and_retry() {
             },
             WarningCandidate {
                 music: Some(WarningMusic::Escape),
+                ..alternate()
+            },
+            WarningCandidate {
+                countdown_seconds: Some(WarningCountdownInput::Whole(44)),
                 ..alternate()
             },
             WarningCandidate {
@@ -335,17 +343,16 @@ fn pending_and_spent_wait_are_bound_to_the_selected_version_and_retry() {
         assert_eq!(output.station.warning.is_some(), waited == 1);
     }
     let mut shown = restore(&entry, &game);
-    assert!(shown.room.station.warning_wait.is_none());
-    assert!(shown.room.station.actors.warning().is_some());
+    assert_eq!(shown.room.station.warning_wait, None);
+    let _ = shown.room.station.actors.warning().unwrap();
     shown.room.station.warning_wait = WarningWait::new(1);
     let invalid = entry.save(&shown).unwrap();
-    assert!(game.restore_from(&invalid).is_err());
-    assert!(entry.restore(&invalid).is_err());
+    assert_eq!(game.restore_from(&invalid).err(), refused);
+    assert_eq!(entry.restore(&invalid).err(), refused);
 }
 
 #[test]
 fn admission_checks_unvisited_definitions_slots_and_music_before_play() {
-    use crate::production::AdmissionFault;
     use actors::population::encounter::WarningRefusal;
     let entry = RoomAdmission::new(encounter_content(), rules()).unwrap();
     let absent = MusicBank::from_arrays([], []).unwrap();
@@ -470,7 +477,7 @@ fn selected_music_countdown_and_defeat_survive_the_return_passage() {
             continue;
         };
         if turn == 15 {
-            assert_eq!(warning.art, vec![sheet(5)]);
+            assert_eq!(warning.art, Vec::from([sheet(5)]));
             assert_eq!(warning.text.len(), 1);
             assert_eq!(
                 warning.music,
@@ -487,19 +494,21 @@ fn selected_music_countdown_and_defeat_survive_the_return_passage() {
     }
     assert_eq!(
         tracks,
-        vec![MusicRequest::usual(MusicChange::Track(
+        Vec::from([MusicRequest::usual(MusicChange::Track(
             MusicTrack::STATION_THEME
-        ))]
+        ))])
     );
     let escaped = restore(&entry, &game);
-    let hud::Countdown::Begun(started) = escaped.room.hud.countdown else {
-        panic!("escape clock did not start")
+    let remaining = match escaped.room.hud.countdown {
+        hud::Countdown::Begun(started) => Some(started.time_left),
+        hud::Countdown::Dormant => None,
     };
-    assert_eq!(started.time_left, hud::TimeLeft::new(0, 45, 0).unwrap());
+    assert_eq!(remaining, Some(hud::TimeLeft::new(0, 45, 0).unwrap()));
     assert_eq!(escaped.room.station.stage, Stage::Escape);
     check_locked_door(&entry, &escaped.progress);
-    assert!(escaped.progress.defeated[Area::Ceres].contains(BossKind::MiniBoss));
-    assert!(!escaped.progress.defeated[Area::Ceres].contains(BossKind::MainBoss));
+    let mut expected = types::Set::default();
+    expected.insert(BossKind::MiniBoss);
+    assert_eq!(escaped.progress.defeated[Area::Ceres], expected);
     let mut transfer = escaped.clone();
     transfer.room = super::with_doors(
         transfer.room,
@@ -511,10 +520,10 @@ fn selected_music_countdown_and_defeat_survive_the_return_passage() {
     assert_eq!(returned.progress, escaped.progress);
     assert_eq!(returned.room.passage.room.version, Version::Default);
     assert_eq!(returned.room.passage.room.entry.haze, Haze::Red);
-    assert!(returned.room.station.actors.last_ridley().is_none());
+    assert_eq!(returned.room.station.actors.last_ridley(), None);
     assert_eq!(returned.room.station.stage, Stage::Escape);
     assert_eq!(returned.room.station.actors.doors().count(), 1);
-    assert!(returned.room.station.warning_wait.is_none());
+    assert_eq!(returned.room.station.warning_wait, None);
 }
 
 fn check_locked_door(entry: &RoomAdmission, marked: &Progress) {
@@ -530,7 +539,7 @@ fn check_locked_door(entry: &RoomAdmission, marked: &Progress) {
             seed_entry(actors::ActorFamily::RidleyDoor).place,
         );
         let mut room = grounded();
-        room.station = super::calm_station(vec![door], Stage::Calm);
+        room.station = super::calm_station(Vec::from([door]), Stage::Calm);
         let snapshot = quiet_snapshot(&room, &RoomVideo::default(), progress);
         let mut live = entry.admit(snapshot).unwrap();
         let _ = sound_admission::advance(&mut live, &passing(), RoomDisplay::Encode).unwrap();
@@ -552,7 +561,7 @@ fn incompatible_art_and_a_stale_text_position_cannot_start_or_restore() {
     use actors::warning::state::{WarningPhase, WarningState, WarningTypingProgress};
     let mut invalid = drawing(5);
     invalid.sprites.first_mut().unwrap().first = TileRef(1024);
-    assert!(warning::Content::new(invalid, Language::English).is_none());
+    assert_eq!(warning::Content::new(invalid, Language::English), None);
     let entry = entry();
     let mut snapshot = ready(&entry, DoorwayId(1));
     let early = WarningTypingProgress::EarlyEnd(WarningTerminalRest::new(1).unwrap());
@@ -568,7 +577,15 @@ fn incompatible_art_and_a_stale_text_position_cannot_start_or_restore() {
         },
     );
     let saved = entry.save(&snapshot).unwrap();
-    assert!(entry.begin_encounter(snapshot.clone()).is_err());
-    assert!(entry.admit(snapshot).is_err());
-    assert!(entry.restore(&saved).is_err());
+    let refused = Some(AdmissionFault::Played(super::Fault::ActorRestore(
+        ActorRestoreRefusal::WarningPhase,
+    )));
+    assert_eq!(
+        entry.begin_encounter(snapshot.clone()).err(),
+        Some(AdmissionFault::Played(super::Fault::Actor(
+            ActorFault::WARNING_STATE
+        )))
+    );
+    assert_eq!(entry.admit(snapshot).err(), refused);
+    assert_eq!(entry.restore(&saved).err(), refused);
 }

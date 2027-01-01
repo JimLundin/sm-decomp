@@ -171,27 +171,6 @@ impl RoomAdmission {
         })
     }
 
-    pub fn begin_encounter(
-        &self,
-        mut snapshot: RoomSnapshot,
-    ) -> Result<Production, AdmissionFault> {
-        let station = &mut snapshot.room.station;
-        if station.warning_wait.is_some() {
-            return Err(AdmissionFault::Played(played::Fault::Actor(
-                ActorFault::STATION_STATE,
-            )));
-        }
-        station.warning_wait = self
-            .content
-            .begin_encounter(
-                snapshot.room.passage.room.destination(),
-                &self.rules,
-                &station.actors,
-            )
-            .map_err(AdmissionFault::Played)?;
-        self.admit(snapshot)
-    }
-
     pub fn seed_arrival(
         &self,
         ArrivalSeed {
@@ -301,6 +280,27 @@ impl RoomAdmission {
             rules: context_rules(self.rules.as_ref().clone()),
             identity: self.identity,
         }
+    }
+
+    pub fn begin_encounter(
+        &self,
+        mut snapshot: RoomSnapshot,
+    ) -> Result<Production, AdmissionFault> {
+        let station = &mut snapshot.room.station;
+        if station.warning_wait.is_some() {
+            return Err(AdmissionFault::Played(played::Fault::Actor(
+                ActorFault::STATION_STATE,
+            )));
+        }
+        station.warning_wait = self
+            .content
+            .begin_encounter(
+                snapshot.room.passage.room.destination(),
+                &self.rules,
+                &station.actors,
+            )
+            .map_err(AdmissionFault::Played)?;
+        self.admit(snapshot)
     }
 
     pub fn save(&self, snapshot: &RoomSnapshot) -> Result<SavedProduction, canonical::EncodeError> {

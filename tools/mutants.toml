@@ -100,7 +100,11 @@ file = "crates/game/src/production/played/station.rs"
 before = '''        let frame = &population.station;'''
 after = '''        let mut again = room.clone();
         again.station.actors = population.actors;
-        let population = Population { state: &again, ..self }.population_turn(start, running, drawn)?.population;
+        again.station.warning_wait = warning_wait;
+        let Some(repeated) = (Population { state: &again, ..self }).population_turn(start, running, drawn)? else {
+            return Ok(Enemies::none(room.quake).held_receipt());
+        };
+        let population = repeated.population;
         let frame = &population.station;'''
 case = "chain-any-0003-DFD7/0-41"
 
