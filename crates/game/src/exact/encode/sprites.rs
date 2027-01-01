@@ -11,7 +11,7 @@ use data::spritemap::SpriteAttributes;
 #[cfg(test)]
 use player::appearance::BodyDraw;
 use render::OwnerSets;
-use render::budget::{self, HiddenSlots, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
+use render::budget::{self, HiddenSlots, Placement, Rules, SettingIndex, SlotIndex};
 use render::sprite::{
     self, PlanePosition, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest,
     SpriteFrame, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
@@ -50,11 +50,9 @@ impl NmiBatch {
         check_frame(frame)?;
         check_table(frame.rules())?;
         self.check_sprite_rules(frame.rules())?;
-        let used = SlotsUsed::restore(frame.rules(), frame.next().count())
-            .map_err(|_| Refusal::InvalidCursor)?;
+        self.reserve_sprites(frame.next())?;
         self.clear_high_oam();
         self.write_placed(&frame.writes, reset);
-        self.reserve_sprites(used)?;
         self.hide_unused_sprites(frame.hidden);
         Ok(())
     }
@@ -173,15 +171,12 @@ impl NmiBatch {
         self.check_sprite_rules(contribution.rules())?;
         self.check_sprite_table()?;
         check_placed(contribution.rules(), &contribution.writes)?;
-        let next_slots = contribution.next().count();
         if reset.start > reset.end || reset.end > usize::from(self.sprites.rules().slots.slots()) {
             Err(Refusal::Unencodable(Unencodable::OutsideTheTable))
         } else {
-            let next = SlotsUsed::restore(self.sprites.rules(), next_slots)
-                .map_err(|_| Refusal::InvalidCursor)?;
+            self.reserve_sprites(contribution.next())?;
             clear_high_slots(&mut self.oam, reset);
             self.write_placed(&contribution.writes, None);
-            self.reserve_sprites(next)?;
             Ok(())
         }
     }
@@ -457,10 +452,7 @@ fn insert_clock_piece(
 
 fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
     check_table(contribution.rules())?;
-    check_placed(contribution.rules(), &contribution.writes)?;
-    let _ = SlotsUsed::restore(contribution.rules(), contribution.next().count())
-        .map_err(|_| Refusal::InvalidCursor)?;
-    Ok(())
+    check_placed(contribution.rules(), &contribution.writes)
 }
 
 pub struct ClockEntry {

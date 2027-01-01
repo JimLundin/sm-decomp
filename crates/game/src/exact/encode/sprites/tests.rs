@@ -556,29 +556,20 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
 }
 
 #[test]
-fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
-    use crate::production::sprite_budget::Refusal;
-    use render::budget::Rules;
-    use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
-
-    let mut batch = batch(Rules::REFERENCE.slots.reach().strict_add(1));
+fn refused_reservation_keeps_the_previous_cursor_for_empty_groups() {
+    let mut batch = batch(4);
     let before = batch.clone();
-    let figure = SpriteFigure::new(Vec::new(), Vec::new()).unwrap();
-    let request = SpriteDrawRequest::unclipped(
-        SpriteLayer::Samus,
-        figure,
-        Pair { x: 0, y: 0 },
-        render::budget::Placing::Wrapping,
-    );
+    let extended = Rules {
+        slots: render::budget::TableSize::new(256).unwrap(),
+    };
+    let foreign =
+        SlotsUsed::restore(extended, Rules::REFERENCE.slots.reach().strict_add(1)).unwrap();
     assert_eq!(
-        batch.append_sprite_request(&BASE_COLOURS, &request),
-        Err(Refusal::InvalidCursor)
+        batch.reserve_sprites(foreign),
+        Err(super::Refusal::InvalidCursor)
     );
     assert_eq!(batch, before);
-    assert_eq!(
-        batch.append_requests(&BASE_COLOURS, &[]),
-        Err(Refusal::InvalidCursor)
-    );
+    batch.append_requests(&BASE_COLOURS, &[]).unwrap();
     assert_eq!(batch, before);
 }
 

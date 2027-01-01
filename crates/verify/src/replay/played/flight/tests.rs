@@ -90,7 +90,7 @@ fn station_report(
         .step(state, &crate::replay::music_request::READY_IN_SILENCE)
         .unwrap();
     let mut table =
-        game::exact::sprites::table::admit(report.sprite_frame.rules, &video.batch.oam).unwrap();
+        game::exact::sprites::table::admit(report.sprite_frame.rules(), &video.batch.oam).unwrap();
     game::exact::sprites::table::apply(&mut table, &report.sprite_frame, None).unwrap();
     game::production::played::flight::show(video, &report, &table);
     if report.view == scenes::flight::FlightView::StationTiles {
