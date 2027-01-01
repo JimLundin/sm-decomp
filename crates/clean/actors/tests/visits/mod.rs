@@ -1,11 +1,12 @@
 use super::*;
 use actors::population::participation::{
     Bypass, Configuration, ContactPopulation, ContactTurn, DoorContactReceipt,
-    DoorParticipationPolicy, DoorParticipationRefusal, DoorReceiver, DoorState, Occupancy,
-    Permissions, Refusal, Response, VisitContext, Window,
+    DoorParticipationPolicy, DoorParticipationRefusal, DoorReceiver, DoorState, Occupancy, Refusal,
+    Response, VisitContext, Window,
 };
 use collision::{
-    ActorUpdates, ContactTime, DoorContact, Interactions, ProcessingMembership, ProtectionFrames,
+    ActorUpdates, ContactFacts, ContactTime, DoorContact, Interactions, ProcessingMembership,
+    ProtectionFrames,
 };
 use projectiles::{ShotConsumption, ShotSlot, ShotState};
 use types::weapons::FiringDirection;
@@ -298,8 +299,8 @@ fn camera([x, y]: XY) -> types::Position {
         y: types::px(Wrapping(y)),
     }
 }
-fn permissions(t: &Row) -> Permissions {
-    Permissions {
+fn permissions(t: &Row) -> ContactFacts {
+    ContactFacts {
         actor_updates: t.actor_updates.unwrap_or(ActorUpdates::Enabled),
         interactions: t.interactions.unwrap_or(Interactions::Enabled),
         samus_time: t.samus_time.unwrap_or(ContactTime::Running),
@@ -914,7 +915,7 @@ impl RunningTrial<'_> {
         }
         let mut receive = RecordingPool {
             shots,
-            seen: Vec::new(),
+            shots_at_receiver_entry: Vec::new(),
         };
         let result = selection
             .visit(
@@ -964,16 +965,19 @@ impl RunningTrial<'_> {
 
 struct RecordingPool {
     shots: projectiles::State,
-    seen: Vec<ShotState>,
+    shots_at_receiver_entry: Vec<ShotState>,
 }
 impl RecordingPool {
     fn check(&self, t: &Row, result: &ContactTurn<'_>) {
-        assert_eq!(self.seen.len(), result.visits.len());
+        assert_eq!(self.shots_at_receiver_entry.len(), result.visits.len());
         for visit in &result.visits {
             check_blocking(visit, &result.frame.blocking);
         }
-        if let Some(name) = &t.second_visit_shot {
-            assert_eq!(Some(*name), consumption(self.seen.get(1).unwrap()));
+        if let Some(expected_consumption) = &t.second_visit_shot {
+            assert_eq!(
+                Some(*expected_consumption),
+                consumption(self.shots_at_receiver_entry.get(1).unwrap())
+            );
         }
     }
 }
@@ -983,7 +987,8 @@ impl DoorReceiver for RecordingPool {
         conditions: collision::ContactConditions,
         shape: DoorContact,
     ) -> Option<ShotSlot> {
-        self.seen.push(self.shots.slots[ShotSlot::Slot0].clone());
+        self.shots_at_receiver_entry
+            .push(self.shots.slots[ShotSlot::Slot0].clone());
         self.shots.contact(conditions, shape)
     }
 }

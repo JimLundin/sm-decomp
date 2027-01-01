@@ -1,6 +1,7 @@
 use super::*;
+use collision::ContactFacts;
 use collision::{ActorUpdates, ContactTime, Interactions};
-use play::{ContactFacts, PopulationVisit, PreparedPopulation};
+use play::{PopulationVisit, PreparedPopulation};
 
 use types::Parts;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -489,7 +490,6 @@ impl<'a> Attempt<'a> {
             },
             &mut weapon_schedule_sound(&shaft_bank()),
         )
-        .map(Candidate::from_cut)
     }
 
     fn observe(&self, v: &PopulationVisit<'_, Selection>) {
@@ -630,8 +630,10 @@ impl Trial {
         }
     }
 }
-impl Candidate {
-    fn from_cut(
+impl From<play::RunningWeaponCandidates<Attempt<'_>, Vec<Receipt>, Vec<Payload>, Movement>>
+    for Candidate
+{
+    fn from(
         c: play::RunningWeaponCandidates<Attempt<'_>, Vec<Receipt>, Vec<Payload>, Movement>,
     ) -> Self {
         Self {

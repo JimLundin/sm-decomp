@@ -7,7 +7,7 @@ use crate::clock::is_in_window;
 use crate::door::CeresDoor;
 use crate::slots::{Occupied, Slot};
 use collision::{
-    ActorUpdates, ContactConditions, ContactTime, DoorContact, Interactions, ProcessingMembership,
+    ActorUpdates, ContactConditions, ContactFacts, ContactTime, DoorContact, ProcessingMembership,
     ProtectionFrames,
 };
 use types::{Pair, Parts, Position, Px, Radius};
@@ -24,7 +24,7 @@ pub struct Configuration {
 }
 pub struct VisitContext<'a> {
     pub start: &'a FrameStart,
-    pub permissions: Permissions,
+    pub permissions: ContactFacts,
 }
 struct Occurrence {
     shape: DoorContact,
@@ -122,14 +122,6 @@ pub struct ContactPopulation<'a> {
     actors: StationActors,
     policy: DoorParticipationPolicy,
     doors: Vec<DoorRecord>,
-}
-
-#[derive(Clone, Copy)]
-pub struct Permissions {
-    pub actor_updates: ActorUpdates,
-    pub interactions: Interactions,
-    pub samus_time: ContactTime,
-    pub enemies_time: ContactTime,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -358,7 +350,7 @@ struct Pass<'a, R> {
     doors: Vec<DoorRecord>,
     visits: Vec<DoorContactReceipt>,
     shots: &'a mut R,
-    permissions: Permissions,
+    permissions: ContactFacts,
     rules: DoorRules<'a>,
 }
 
@@ -445,7 +437,7 @@ impl DoorState {
             number: occurrence,
             shape,
         }: Occurrence,
-        permissions: Permissions,
+        permissions: ContactFacts,
         shots: &mut impl DoorReceiver,
     ) -> DoorContactReceipt {
         let conditions = ContactConditions {

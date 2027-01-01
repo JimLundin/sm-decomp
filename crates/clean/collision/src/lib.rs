@@ -78,6 +78,14 @@ pub enum ProcessingMembership {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContactFacts {
+    pub actor_updates: ActorUpdates,
+    pub interactions: Interactions,
+    pub samus_time: ContactTime,
+    pub enemies_time: ContactTime,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactConditions {
     pub actor_updates: ActorUpdates,
     pub interactions: Interactions,

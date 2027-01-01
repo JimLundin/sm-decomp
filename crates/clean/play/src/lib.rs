@@ -42,9 +42,9 @@ pub use room_work::{
 };
 pub use running_frame::{EarlyMiniMap, Running};
 pub use running_population::{
-    ContactFacts, PopulationVisit, Preparation, PreparationInput, PreparedPopulation,
-    RunningCandidates, RunningCut, RunningRefusal, RunningWeaponCandidates, RunningWeaponRefusal,
-    RunningWeapons, ScheduledTurn, WeaponInput, WeaponVisit, bind_cannon_controls,
+    PopulationVisit, Preparation, PreparationInput, PreparedPopulation, RunningCandidates,
+    RunningCut, RunningRefusal, RunningWeaponCandidates, RunningWeaponRefusal, RunningWeapons,
+    ScheduledTurn, WeaponInput, WeaponVisit, bind_cannon_controls,
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{

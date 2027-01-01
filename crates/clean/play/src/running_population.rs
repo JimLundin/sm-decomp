@@ -1,5 +1,6 @@
 use crate::room_admission::{RoomPlayerAdmission, WeaponOffer};
 use crate::room_sound::RoomSound;
+use collision::ContactFacts;
 use sound::{EffectBatch, EffectRefusal};
 use types::Position;
 
@@ -331,31 +332,6 @@ pub fn bind_cannon_controls(
     Ok(())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ContactFacts {
-    pub actor_updates: collision::ActorUpdates,
-    pub interactions: collision::Interactions,
-    pub samus_time: collision::ContactTime,
-    pub enemies_time: collision::ContactTime,
-}
-
-impl ContactFacts {
-    const fn visit<T>(
-        self,
-        offer: PopulationOffer,
-        selection: T,
-        weapons: &mut RunningWeapons,
-    ) -> PopulationVisit<'_, T> {
-        PopulationVisit {
-            offer,
-            selection,
-            facts: self,
-            shots: &mut weapons.shots,
-            pending_aim: weapons.pending_aim,
-        }
-    }
-}
-
 pub struct Preparation {
     pub camera: Position,
     pub facts: ContactFacts,
@@ -417,7 +393,13 @@ impl<T, V> Prepared<T, V> {
     where
         V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
     {
-        let current = self.facts.visit(self.offer, self.selection, weapons);
+        let current = PopulationVisit {
+            offer: self.offer,
+            selection: self.selection,
+            facts: self.facts,
+            shots: &mut weapons.shots,
+            pending_aim: weapons.pending_aim,
+        };
         (self.receive)(current, inputs)
     }
 }
@@ -427,25 +409,18 @@ impl<W, A, P> RunningWeaponRefusal<W, A, P> {
     }
 }
 impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
-    pub fn run_prepared<
-        I,
-        T,
-        C,
-        D,
-        R,
-        AR,
-        PR,
-        W,
-        E: From<RunningWeaponRefusal<W, AR, PR>>,
-        S: FnOnce() -> WeaponInput,
-        F: FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
-    >(
+    pub fn run_prepared<I, T, C, D, R, AR, PR, W, O>(
         self,
-        visit: WeaponVisit<'_, S, F>,
+        visit: WeaponVisit<
+            '_,
+            impl FnOnce() -> WeaponInput,
+            impl FnOnce(projectiles::UpdateInput, &mut projectiles::State) -> Result<(), W>,
+        >,
         mut local: PreparationInput<I>,
         sound: &mut RoomSound,
-    ) -> Result<RunningWeaponCandidates<I, C, D, R>, E>
+    ) -> Result<O, RunningWeaponRefusal<W, AR, PR>>
     where
+        O: From<RunningWeaponCandidates<I, C, D, R>>,
         B: FnOnce(PopulationOffer, Position, &mut I) -> Result<T, AR>,
         V: FnOnce(PopulationVisit<'_, T>, &mut I) -> Result<PopulationReceipt<C, D>, AR>,
         P: FnOnce(&PopulationEncounter, &mut EffectBatch) -> Result<R, PR>,
@@ -464,6 +439,6 @@ impl<B, V, P> RunningCut<PreparedPopulation<B, V>, P> {
             .player
             .finish(local.inputs, receipt, sound)
             .map_err(RunningWeaponRefusal::Running)?;
-        Ok(RunningWeaponCandidates { weapons, running })
+        Ok(O::from(RunningWeaponCandidates { weapons, running }))
     }
 }
