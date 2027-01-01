@@ -25,12 +25,7 @@ pub(crate) fn queue(
         Vec::new(),
     )
     .ok_or(Fault::StandingPicture)?;
-    let strips = StandingStrips {
-        upper_first: body.strips[BodyRow::UpperFirst].copied(),
-        upper_second: body.strips[BodyRow::UpperSecond].copied(),
-        lower_first: body.strips[BodyRow::LowerFirst].copied(),
-        lower_second: body.strips[BodyRow::LowerSecond].copied(),
-    };
+    let strips = standing_strips(body);
     if batch.is_overflowing(figure.count()) || !strips.has_matching_upload(art) {
         Err(Fault::StandingPicture)
     } else {
@@ -52,6 +47,15 @@ pub(crate) fn queue(
             .map_err(Fault::Sprites)?;
         batch.stage_standing_strips(strips);
         Ok(())
+    }
+}
+
+fn standing_strips(body: &ElevatorBody<&StandingStripId>) -> StandingStrips {
+    StandingStrips {
+        upper_first: body.strips[BodyRow::UpperFirst].copied(),
+        upper_second: body.strips[BodyRow::UpperSecond].copied(),
+        lower_first: body.strips[BodyRow::LowerFirst].copied(),
+        lower_second: body.strips[BodyRow::LowerSecond].copied(),
     }
 }
 
