@@ -147,9 +147,7 @@ pub(crate) fn actual(
         return Err(data_failure(None, "station actual scope"));
     };
     let progress = production
-        .world()
-        .progress
-        .as_ref()
+        .progress()
         .ok_or_else(|| data_failure(None, "station actual progress"))?;
     let clock = production
         .world()
