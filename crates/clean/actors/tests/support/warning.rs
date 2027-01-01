@@ -254,12 +254,12 @@ pub(crate) enum EnglishCellRow {
     Blank(u16, u16),
 }
 
-#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 enum EscapeStageRow {
     Escape,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WarningEffectsRow {
     colour_copy: Option<Vec<[u8; 4]>>,
@@ -278,17 +278,34 @@ pub(crate) struct WarningEffectsRow {
 }
 
 impl WarningEffectsRow {
-    pub(crate) fn implicit_reference(&mut self, expected: &Self) {
-        if expected.music_track.is_none()
-            && self.music_track.as_deref() == Some(MusicTrack::ESCAPE.name())
-        {
-            self.music_track = None;
+    pub(crate) fn expand_reference(&mut self) {
+        if self.music_delay.is_some() && self.music_track.is_none() {
+            self.music_track = Some(MusicTrack::ESCAPE.name().to_owned());
         }
-        if expected.defeat_area.is_none() && self.defeat_area == Some(types::Area::Ceres) {
-            self.defeat_area = None;
+        if self.defeat.is_some() && self.defeat_area.is_none() {
+            self.defeat_area = Some(types::Area::Ceres);
         }
     }
 }
+
+#[test]
+fn companion_fields_require_observed_reference_values() {
+    for actual in [
+        WarningEffectsRow {
+            music_delay: Some(8),
+            ..Default::default()
+        },
+        WarningEffectsRow {
+            defeat: Some(CeresDefeat::MainBoss),
+            ..Default::default()
+        },
+    ] {
+        let mut expected = actual.clone();
+        expected.expand_reference();
+        assert_ne!(actual, expected);
+    }
+}
+
 pub(crate) const fn foreground() -> WarningForeground {
     WarningForeground {
         palette_zero: WarningColourPair {
@@ -463,7 +480,7 @@ pub(crate) fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
                 tiles: &[Art::BackgroundB],
             },
             Art::DoorA => WarningArtUpdate {
-                sheet: WarningSheet::Sprites,
+                sheet: WarningSheet::Foreground,
                 first_tile,
                 tiles: &[Art::DoorA],
             },

@@ -2686,12 +2686,12 @@ fn check_warning(
     expected: &WarningRow,
     reference: &WarningReference,
 ) -> Option<String> {
-    let mut observation = observe_warning(vector, reference);
-    let expected_effects = vector.warning_effects.as_ref().unwrap();
-    observation.effects.implicit_reference(expected_effects);
+    let observation = observe_warning(vector, reference);
+    let mut expected_effects = vector.warning_effects.clone().unwrap();
+    expected_effects.expand_reference();
     let actual = observation.state;
     let effects = observation.effects;
-    if &actual == expected && &effects == expected_effects {
+    if &actual == expected && effects == expected_effects {
         None
     } else {
         Some(format!(

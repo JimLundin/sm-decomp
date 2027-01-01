@@ -12,7 +12,7 @@ use actors::population::{
 };
 use actors::warning::{
     WarningRules,
-    picture::{PositionedGlyph, WarningArtUpdate, WarningContent},
+    picture::{PositionedGlyph, WarningArtUpdate, WarningContent, WarningSheet},
     state::WarningPhase,
 };
 use support::population::ProgressKey;
@@ -313,6 +313,11 @@ fn warning_output(
     successor: Option<String>,
     effects: &actors::warning::WarningEffects<Art>,
 ) -> Output {
+    for update in effects.picture.art {
+        if update.tiles.contains(&Art::DoorA) {
+            assert_eq!(update.sheet, WarningSheet::Foreground);
+        }
+    }
     Output {
         turns,
         successor,
@@ -450,23 +455,13 @@ fn check_refusal(
     }
 }
 
-fn play(
-    fallback: &WarningContent<'_, Art>,
-    encounter: &WarningEncounter<'_, Art>,
+fn play<'a>(
+    fallback: &'a WarningContent<'a, Art>,
+    (encounter, live): (&'a WarningEncounter<'a, Art>, LiveWarningEncounter<'a, Art>),
     before: &Before,
     steps: &[Step],
 ) -> Output {
-    let actors = before.roster();
     assert_ne!(steps.len(), 0);
-    let live = match before.waited {
-        Some(waited) => encounter
-            .restore(SavedWarningEncounter {
-                actors,
-                waited: Some(waited),
-            })
-            .unwrap(),
-        None => encounter.begin(actors),
-    };
     let mut playback = Playback {
         fallback,
         live,
@@ -662,13 +657,20 @@ impl Sequence {
             |_| true,
         )
         .unwrap();
-        let observed = play(common, &selected, &self.before, &self.steps);
+        let selected_live = selected.begin(self.before.roster()).unwrap();
+        let observed = play(
+            common,
+            (&selected, selected_live),
+            &self.before,
+            &self.steps,
+        );
         match &self.control_steps {
             Some(steps) => {
                 assert_ne!(self.control_successor, None);
                 assert_eq!(steps.len(), control.definition().schedule.len());
                 assert_eq!(self.steps.len(), selected.definition().schedule.len());
-                let other = play(common, &control, &self.before, steps);
+                let control_live = control.begin(self.before.roster()).unwrap();
+                let other = play(common, (&control, control_live), &self.before, steps);
                 assert_ne!(observed.art, other.art);
             }
             None => self.check_timing(&control, actors, &observed),
@@ -683,7 +685,7 @@ impl Sequence {
     ) {
         assert_eq!(self.control_successor, None);
         assert_eq!(self.steps.len(), 1);
-        let mut live = control.begin(actors);
+        let mut live = control.begin(actors).unwrap();
         let Observation {
             progress,
             output: other,
@@ -1016,6 +1018,15 @@ impl BadRestore {
             })
             .unwrap();
         let saved = live.save();
+        assert_eq!(
+            admitted
+                .restore(SavedWarningEncounter {
+                    actors: self.actors(&self.ready),
+                    waited: None
+                })
+                .err(),
+            Some(actors::population::PopulationRefusal::Station)
+        );
         assert_eq!(self.reject.len(), 6);
         assert_eq!(
             self.reject
@@ -1036,7 +1047,13 @@ impl Restore {
     fn check(&self, common: &WarningContent<Art>, defs: &[WarningDefinition<Art>]) {
         let encounter =
             WarningEncounter::admit(self.rules.candidate(), common, defs, |_| true).unwrap();
-        let _ = play(common, &encounter, &self.before, &self.steps);
+        let live = encounter
+            .restore(SavedWarningEncounter {
+                actors: self.before.roster(),
+                waited: self.before.waited,
+            })
+            .unwrap();
+        let _ = play(common, (&encounter, live), &self.before, &self.steps);
     }
 }
 
@@ -1261,4 +1278,118 @@ fn reported_defeat_reaches_the_locked_door() {
             );
         }
     }
+}
+
+#[test]
+fn admission_checks_each_run() {
+    with_content(&vector_file().warning_reference, &[], |common, defs| {
+        let sprite = WarningArtUpdate {
+            sheet: WarningSheet::Sprites,
+            first_tile: 0,
+            tiles: &[Art::SpriteA],
+        };
+        let foreground = WarningArtUpdate {
+            sheet: WarningSheet::Foreground,
+            first_tile: 0,
+            tiles: &[Art::BackgroundA],
+        };
+        let check = |schedule: &[&[WarningArtUpdate<Art>]]| {
+            let content = WarningContent {
+                schedule,
+                ..*common
+            };
+            WarningEncounter::admit(WarningCandidate::default(), &content, defs, |_| true).err()
+        };
+        check_runs(sprite, foreground, check);
+    });
+}
+
+fn check_runs(
+    sprite: WarningArtUpdate<Art>,
+    foreground: WarningArtUpdate<Art>,
+    check: impl Fn(&[&[WarningArtUpdate<Art>]]) -> Option<WarningRefusal>,
+) {
+    let join = &[sprite, foreground][..];
+    let prefix = &[sprite][..];
+    let suffix = &[foreground][..];
+    let empty = WarningArtUpdate {
+        tiles: &[],
+        ..sprite
+    };
+    assert_eq!(check(&[join]), None);
+    assert_eq!(check(&[prefix, join, suffix]), None);
+    let blank = WarningArtUpdate {
+        tiles: &[],
+        ..foreground
+    };
+    let missing: &[&[WarningArtUpdate<Art>]] = &[];
+    for schedule in [
+        missing,
+        &[&[]],
+        &[prefix],
+        &[suffix],
+        &[prefix, suffix],
+        &[join, &[]],
+        &[&[foreground, sprite]],
+        &[join, join],
+        &[join, prefix],
+        &[&[sprite, sprite], join],
+        &[join, &[foreground, foreground]],
+        &[&[sprite, foreground, sprite]],
+        &[&[sprite, sprite, foreground]],
+        &[&[empty, foreground]],
+        &[join, &[blank]],
+    ] {
+        assert_eq!(check(schedule), Some(WarningRefusal::IncompatibleArt));
+    }
+}
+
+#[test]
+fn existing_warning_must_fit_selected_art() {
+    with_content(&vector_file().warning_reference, &[], |common, defs| {
+        let actors = after_first_run(common);
+        let saved = SavedWarningEncounter {
+            actors: actors.clone(),
+            waited: None,
+        };
+        let long =
+            WarningEncounter::admit(WarningCandidate::default(), common, defs, |_| true).unwrap();
+        assert_eq!(long.begin(actors.clone()).unwrap().save(), saved);
+        assert_eq!(long.restore(saved.clone()).unwrap().save(), saved);
+        let join = common.schedule.iter().find(|run| run.len() == 2).unwrap();
+        let short = WarningContent {
+            schedule: &[*join],
+            ..*common
+        };
+        let definition = WarningDefinition {
+            name: "Short",
+            family: WarningSuccessorFamily::Warning,
+            immediate_successor: None,
+            content: &short,
+        };
+        let candidate = WarningCandidate {
+            successor: Some("Short"),
+            ..WarningCandidate::default()
+        };
+        let selected = WarningEncounter::admit(candidate, common, &[definition], |_| true).unwrap();
+        assert_eq!(
+            selected.begin(actors).err(),
+            Some(actors::population::PopulationRefusal::Warning)
+        );
+        assert_eq!(
+            selected.restore(saved).err(),
+            Some(actors::population::PopulationRefusal::Warning)
+        );
+    });
+}
+
+fn after_first_run(common: &WarningContent<Art>) -> StationActors {
+    let mut state = WarningState::ready();
+    state.phase = WarningPhase::SettingArt(
+        actors::warning::state::WarningArtProgress::new(1, common.schedule.len()).unwrap(),
+    );
+    station_actors(vec![StationActor::Head(Box::new(HeadActor::Warning {
+        state,
+        last: returned_ridley(),
+    }))])
 }

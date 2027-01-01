@@ -313,18 +313,16 @@ impl<'a, T> WarningEncounter<'a, T> {
             && matches!(actors.ridley(), Some(ridley) if ridley.phase.is_warning_ready())
     }
 
-    #[must_use]
-    pub fn begin(&self, actors: StationActors) -> LiveWarningEncounter<'_, T> {
+    pub fn begin(
+        &self,
+        actors: StationActors,
+    ) -> Result<LiveWarningEncounter<'_, T>, PopulationRefusal> {
         let waited = if self.should_wait(&actors) {
             Some(WarningWait::PENDING)
         } else {
             None
         };
-        LiveWarningEncounter {
-            encounter: self,
-            actors,
-            waited,
-        }
+        self.live(actors, waited)
     }
 
     fn restored_wait(
@@ -342,13 +340,21 @@ impl<'a, T> WarningEncounter<'a, T> {
         SavedWarningEncounter { actors, waited }: SavedWarningEncounter,
     ) -> Result<LiveWarningEncounter<'_, T>, PopulationRefusal> {
         let progress = self.restored_wait(&actors, waited)?;
+        self.live(actors, progress)
+    }
+
+    fn live(
+        &self,
+        actors: StationActors,
+        waited: Option<WarningWait>,
+    ) -> Result<LiveWarningEncounter<'_, T>, PopulationRefusal> {
         if matches!(actors.warning(), Some(state) if !self.content.can_accept(state)) {
             return Err(PopulationRefusal::Warning);
         }
         Ok(LiveWarningEncounter {
             encounter: self,
             actors,
-            waited: progress,
+            waited,
         })
     }
 }
