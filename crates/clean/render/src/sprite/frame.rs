@@ -44,6 +44,7 @@ pub enum SpriteRequestOutcome {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteFrame {
     pub rules: Rules,
+    pub next: SlotsUsed,
     pub writes: Vec<SpritePlacedPiece>,
     pub outcomes: Vec<SpriteRequestOutcome>,
     pub hidden: Option<HiddenSlots>,
@@ -106,12 +107,14 @@ pub fn frame(
     let SpriteContribution {
         writes,
         outcomes,
-        mut next,
+        next,
         ..
     } = plan(SpriteFrameInputs { rules, sets }, order, used, requests)?;
-    let hidden = budget::finish_frame(rules, &mut next);
+    used = next;
+    let hidden = budget::finish_frame(rules, &mut used);
     Ok(SpriteFrame {
         rules,
+        next,
         writes,
         outcomes,
         hidden,
