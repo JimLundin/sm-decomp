@@ -674,8 +674,7 @@ impl Run {
 
     fn clock(&self) -> Result<game::production::played::frame::State, Outcome> {
         self.published()
-            .state()
-            .frame_clock
+            .frame_clock()
             .ok_or_else(|| data_failure(None, "expected a flight clock"))
     }
 
@@ -813,7 +812,7 @@ impl Run {
         observed: crate::replay::departure::ReceivingCut<'_>,
     ) -> Result<(), Outcome> {
         let crate::replay::departure::ReceivingCut { current, cut, .. } = observed;
-        let Some(cartridge) = self.published().state().cartridge.as_deref() else {
+        let Some(cartridge) = self.published().cartridge() else {
             return Ok(());
         };
         let Arrival::Running(witness) = &self.arrival else {

@@ -45,7 +45,7 @@ impl Production {
             count: hud::FrameCount(frame_count),
             finished_frames,
             ..
-        } = self.world().frame_clock.ok_or(Unsupported::Unpublished)?;
+        } = self.frame_clock().ok_or(Unsupported::Unpublished)?;
         Ok(Frame {
             frame_count,
             finished_frames,
@@ -54,11 +54,7 @@ impl Production {
     }
 
     fn opening_picture(&self) -> Result<Picture, Unsupported> {
-        let room = self
-            .world()
-            .video
-            .as_ref()
-            .and_then(crate::VideoState::room);
+        let room = self.video_state().and_then(crate::VideoState::room);
         let video = room.ok_or(Unsupported::Scene)?;
         let bar = video.opening_bar.as_ref().ok_or(Unsupported::Scene)?;
         let graphics = self

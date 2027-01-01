@@ -235,7 +235,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         altered.execute(1).err(),
         Some(Outcome::Difference { cut: 1, field })
     );
-    assert_eq!(altered.production.state(), reference.production.state());
+    assert_eq!(altered.production, reference.production);
     let audio_tape = altered
         .expected
         .audio_mut()

@@ -246,7 +246,8 @@ fn advance(game: &mut Production, blocks: Run) -> Outputs {
 }
 
 fn current(game: &Production) -> &State {
-    game.state()
+    game.composed()
+        .unwrap()
         .mode
         .as_ref()
         .and_then(crate::ModeState::played)

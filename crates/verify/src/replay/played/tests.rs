@@ -1286,7 +1286,7 @@ pub(super) fn queued_audio(room: &game::production::Production) -> QueuedAudio {
             progress: SenderProgress::Ready,
         },
     );
-    let starting_world = room.state().clone();
+    let starting_world = room.composed().unwrap().clone();
     let world = game::State {
         audio: Some(Box::new(audio)),
         ..starting_world
@@ -1402,9 +1402,7 @@ fn started_controls(
     production: &game::production::Production,
 ) -> types::save_files::ControlBindings {
     production
-        .state()
-        .cartridge
-        .as_deref()
+        .cartridge()
         .and_then(game::production::played::front_end::Cartridge::started)
         .unwrap()
         .profile

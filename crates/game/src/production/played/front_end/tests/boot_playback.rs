@@ -28,14 +28,18 @@ impl Seen {
             cut,
             pad: frame.pad,
             report: frame.report,
-            state: frame.game.state().clone(),
+            state: frame.game.composed().unwrap().clone(),
         }
     }
 
     fn check(&self, cut: usize, frame: &Frame<'_>) {
         assert_eq!(cut, self.cut);
         assert_eq!(frame.pad, self.pad, "pad at {cut}");
-        assert_eq!(frame.game.state(), &self.state, "state at {cut}");
+        assert_eq!(
+            frame.game.composed().unwrap(),
+            &self.state,
+            "state at {cut}"
+        );
         assert_eq!(frame.report, self.report, "events at {cut}");
     }
 }

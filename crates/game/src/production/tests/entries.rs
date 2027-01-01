@@ -42,38 +42,48 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
         crate::production::Rules::default(),
     )
     .unwrap();
-    assert_eq!(restored.world(), production.world());
+    assert_eq!(restored.progress(), production.progress());
     assert_eq!(restored.advance(reports.as_slice().into()), Ok(expected));
     assert_eq!(restored.progress().unwrap().zebetites.get(), 2);
 }
 
 #[test]
-fn progress_preserves_unselected_state_and_matches_both_restore_paths() {
-    let rules = Rules::default();
+fn progress_refuses_unrelated_state_instead_of_discarding_it() {
     let world = State {
         progress: Some(session::progress::Progress::default()),
         movement: Some(super::fixtures::samus()),
         ..State::default()
     };
-    let mut run = Production::admit_world(
-        world.clone(),
-        types::set_of([System::Progress]),
-        Content::default(),
-        rules.clone(),
-    )
-    .unwrap();
-    let before = run.save().unwrap();
+    assert_eq!(
+        Production::admit_world(
+            world,
+            types::set_of([System::Progress]),
+            Content::default(),
+            Rules::default()
+        ),
+        Err(super::super::AdmissionFault::WrongScope)
+    );
+}
+
+#[test]
+fn progress_checkpoint_contains_only_the_selected_payload() {
+    let mut run = progress_production();
     let reports = [session::progress::Report::ZebetiteDestroyed];
     let input = reports.as_slice().into();
     let _ = run.advance(input).unwrap();
-    let expected = run.save().unwrap();
-    assert_eq!(run.state().movement, world.movement);
-    let mut fresh = Production::restore(&before, Content::default(), rules).unwrap();
-    let mut local = run.restore_from(&before).unwrap();
+    let saved = run.save().unwrap();
+    assert_eq!(run.composed(), None);
+    assert_eq!(
+        saved.state,
+        canonical::try_to_bytes(run.progress().unwrap()).unwrap()
+    );
+    let mut fresh = Production::restore(&saved, Content::default(), Rules::default()).unwrap();
+    let mut local = run.restore_from(&saved).unwrap();
+    let _ = run.advance(input).unwrap();
     for receiver in [&mut fresh, &mut local] {
-        assert_eq!(receiver.save().unwrap(), before);
+        assert_eq!(receiver.save().unwrap(), saved);
         let _ = receiver.advance(input).unwrap();
-        assert_eq!(receiver.save().unwrap(), expected);
+        assert_eq!(receiver, &run);
     }
 }
 
@@ -139,13 +149,30 @@ fn progress_turn_ownership_survives_commit_and_both_restore_paths() {
     let fresh = Production::restore(&saved, Content::default(), Rules::default()).unwrap();
     let local = receiver.restore_from(&saved).unwrap();
     for turn in [&receiver, &fresh, &local] {
-        assert_eq!(turn.clone().admitted.remaining_world_mut(), None);
+        assert_eq!(turn.clone().admitted.composed_mut(), None);
         assert_eq!(turn.save().unwrap(), saved);
     }
     receiver.commit(audio.clone());
     assert_eq!(
-        receiver.admitted.remaining_world_mut().as_deref(),
-        Some(audio.state())
+        receiver.admitted.composed_mut().as_deref(),
+        Some(audio.composed().unwrap())
     );
     assert_eq!(receiver, audio);
+}
+
+#[test]
+fn progress_refuses_whole_world_checkpoints_on_both_restore_paths() {
+    let run = progress_production();
+    let old = State {
+        progress: run.progress().cloned(),
+        ..State::default()
+    };
+    let saved = super::super::SavedProduction {
+        state: crate::exact::checkpoint::save_world(&old).unwrap(),
+        ..run.save().unwrap()
+    };
+    let local = run.restore_from(&saved);
+    let fresh = Production::restore(&saved, Content::default(), Rules::default());
+    assert_eq!(local, fresh);
+    assert_eq!(local.ok(), None);
 }

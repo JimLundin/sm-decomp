@@ -217,7 +217,7 @@ fn blocked(run: &played::Run, turn: &Turn, power: &weapons::Content, history: Hi
         assert_eq!(last.conditions.samus_time, denied.samus_time);
         assert_eq!(last.conditions.enemies_time, ContactTime::Running);
         assert_eq!(last.consumed, None);
-        let shots = fork.production.state().projectiles.as_deref().unwrap();
+        let shots = fork.production.projectiles().unwrap();
         let shot = &shots.slots[projectiles::ShotSlot::Slot0];
         assert_eq!(
             shot,

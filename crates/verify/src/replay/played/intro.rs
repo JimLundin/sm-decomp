@@ -900,8 +900,7 @@ impl Run {
     }
 
     fn intro(&self, cut: u64) -> Result<&intro::Playback<OpeningMusicState>, Outcome> {
-        let Some(ModeState::Intro(game::IntroState::Script(state))) = &self.selected.world().mode
-        else {
+        let Some(ModeState::Intro(game::IntroState::Script(state))) = self.selected.mode() else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         Ok(state)

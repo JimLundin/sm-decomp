@@ -181,7 +181,7 @@ impl RoomAdmission {
 
     pub fn into_power_room(production: Production) -> Result<PowerRoomSnapshot, AdmissionFault> {
         systems::check_scope(production.selection(), systems::scene_selection())?;
-        let mut world = production.admitted.into_world();
+        let mut world = production.admitted.into_world()?;
         let shots = world.projectiles.take().ok_or(AdmissionFault::WrongScope)?;
         Ok(PowerRoomSnapshot {
             room: room_snapshot(*world)?,
@@ -240,7 +240,7 @@ impl RoomAdmission {
                 .ok_or(AdmissionFault::WrongScope)?,
             target: state.goal.colours(),
         };
-        let current = flight.state();
+        let current = flight.composed().ok_or(AdmissionFault::WrongScope)?;
         let mut clock = current.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let played::start::StartedRoom { room, mut video } = played::State::new_game(
             self.sources(),
@@ -276,7 +276,7 @@ impl RoomAdmission {
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
-        room_snapshot(*production.admitted.into_world())
+        room_snapshot(*production.admitted.into_world()?)
     }
 
     fn inputs(&self) -> SceneInputs {
@@ -329,7 +329,7 @@ impl RoomAdmission {
         saved.require_scoped()?;
         let world =
             Production::restore_admitted(saved, &self.context(), systems::scene_selection())?;
-        room_snapshot(*world)
+        room_snapshot(*world.into_world()?)
     }
 }
 
@@ -345,7 +345,7 @@ pub enum ShaftAdmissionFault {
 
 impl Production {
     fn check_unarmed_scene(&self) -> Result<(), AdmissionFault> {
-        if self.state().projectiles.is_some() {
+        if self.projectiles().is_some() {
             return Err(AdmissionFault::WrongScope);
         }
         systems::check_scope(self.selection(), systems::scene_selection())
@@ -365,7 +365,7 @@ impl Production {
     ) -> Result<EscapeHud, ShaftAdmissionFault> {
         self.check_unarmed_scene()
             .map_err(|_| ShaftAdmissionFault::Scope)?;
-        let mut world = self.state().clone();
+        let mut world = self.composed().ok_or(ShaftAdmissionFault::Scope)?.clone();
         let Some(crate::ModeState::Played(mut room)) = world.mode.take() else {
             return Err(ShaftAdmissionFault::Scope);
         };

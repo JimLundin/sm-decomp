@@ -96,7 +96,7 @@ pub(crate) fn advance(
         .advance(MovementFrame { inputs, world }.into())
         .unwrap();
     let outcome = bus.movement.expect("movement output");
-    let movement = owner.world().movement.expect("movement owner");
+    let movement = owner.movement().copied().expect("movement owner");
     MovementTurn {
         samus: movement,
         reached: outcome.reached_touches(),

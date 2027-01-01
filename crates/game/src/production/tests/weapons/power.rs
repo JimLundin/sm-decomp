@@ -146,7 +146,7 @@ fn vacant(cooldown: u16) -> Production {
 }
 
 fn shots(game: &Production) -> &State {
-    game.state().projectiles.as_deref().unwrap()
+    game.projectiles().unwrap()
 }
 
 fn visit(game: &mut Production, input: &Input) -> Result<Bus, ProductionFault> {
@@ -163,10 +163,10 @@ fn result(bus: &Bus) -> &Output {
 
 fn unchanged(game: &mut Production, input: &Input, reason: ProductionFault) {
     let saved = game.save().unwrap();
-    let before = game.state().clone();
+    let before = game.composed().unwrap().clone();
     let borrowed = input.clone();
     assert_eq!(visit(game, input), Err(reason));
-    assert_eq!(&before, game.state());
+    assert_eq!(&before, game.composed().unwrap());
     assert_eq!(game.save().unwrap(), saved);
     assert_eq!(borrowed.hud, input.hud);
     assert_eq!(borrowed.pending_aim, input.pending_aim);
@@ -236,7 +236,7 @@ fn check_retry(game: &mut Production, input: &Input, reference: &Production, bus
     let mut restored = game.restore_from(&game.save().unwrap()).unwrap();
     for retry in [game, &mut restored] {
         assert_eq!(visit(retry, input).unwrap(), *bus);
-        assert_eq!(retry.state(), reference.state());
+        assert_eq!(retry.composed().unwrap(), reference.composed().unwrap());
         assert_eq!(retry.save().unwrap(), reference.save().unwrap());
     }
 }

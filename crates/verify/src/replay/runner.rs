@@ -464,7 +464,7 @@ fn settled(
     write: SaveWrite,
     failed: Outcome,
 ) -> Result<SaveWrite, Outcome> {
-    if restored.production.state() != proof.production.state()
+    if !restored.production.has_same_state(&proof.production)
         || !has_touchdown_agreement(&proof.inputs, &restored.actual, &proof.actual)
     {
         Err(failed)
@@ -549,7 +549,7 @@ fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outc
 
 fn pending_write(production: &Production) -> SaveWrite {
     if production.scoped_blackout().is_some()
-        && matches!(production.world().cartridge.as_deref(), Some(cartridge)
+        && matches!(production.cartridge(), Some(cartridge)
             if matches!(cartridge.state.pending, ::save_files::PendingAction::Write { .. }))
     {
         SaveWrite::Pending

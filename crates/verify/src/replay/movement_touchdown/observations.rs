@@ -254,10 +254,9 @@ struct StateFields {
 impl StateFields {
     fn read(owner: &Production) -> Result<Self, Outcome> {
         let missing = || data_failure(None, "touchdown projection scope");
-        let world = owner.world();
-        let samus = world.movement.as_ref().ok_or_else(missing)?;
-        let shown_figure = world.figure.ok_or_else(missing)?;
-        let audio = world.audio.as_deref().ok_or_else(missing)?;
+        let samus = owner.movement().ok_or_else(missing)?;
+        let shown_figure = owner.figure().ok_or_else(missing)?;
+        let audio = owner.transport().ok_or_else(missing)?;
         let fields = state_fields(samus, audio)?;
         Ok(Self {
             shown_figure,

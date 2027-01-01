@@ -50,7 +50,10 @@ fn a_room_snapshot_keeps_the_consumed_shot() {
         let expected = snapshot(shots);
         let live = admit(&entry, expected.clone());
         let saved = live.save().unwrap();
-        assert_eq!(live.state().projectiles.as_ref(), Some(&expected.shots));
+        assert_eq!(
+            live.composed().unwrap().projectiles.as_ref(),
+            Some(&expected.shots)
+        );
         assert_eq!(
             RoomAdmission::into_room(live.clone()).err(),
             Some(AdmissionFault::WrongScope)
@@ -69,7 +72,7 @@ fn a_room_snapshot_keeps_the_consumed_shot() {
             let extracted = RoomAdmission::into_power_room(run).unwrap();
             assert_eq!(extracted, expected);
             let resumed = admit(&entry, extracted);
-            assert_eq!(resumed.state(), live.state());
+            assert_eq!(resumed.composed().unwrap(), live.composed().unwrap());
             assert_eq!(resumed.save().unwrap(), saved);
         }
     }
@@ -103,8 +106,8 @@ fn next_position(direct: &mut Production, resumed: &mut Production) -> Option<Pa
     let world = super::world();
     let events = super::quiet_turn(direct, &input, &world).unwrap();
     assert_eq!(super::quiet_turn(resumed, &input, &world), Ok(events));
-    assert_eq!(resumed.state(), direct.state());
-    let pool = resumed.state().projectiles.as_deref().unwrap();
+    assert_eq!(resumed.composed().unwrap(), direct.composed().unwrap());
+    let pool = resumed.projectiles().unwrap();
     pool.slots[ShotSlot::Slot0].body().map(|shot| shot.position)
 }
 
@@ -116,7 +119,7 @@ fn only_an_ordinary_pool_and_its_own_assets_can_share_the_room() {
     let mixed = types::set_of([System::Scene, System::Projectiles]);
     let no_shots = crate::State {
         projectiles: None,
-        ..live.state().clone()
+        ..live.composed().unwrap().clone()
     };
     let no_assets = Content {
         projectiles: None,
@@ -128,9 +131,9 @@ fn only_an_ordinary_pool_and_its_own_assets_can_share_the_room() {
     };
     for (selection, state, assets) in [
         (scene, &no_shots, live.content()),
-        (scene, live.state(), &no_assets),
-        (scene, live.state(), &missiles),
-        (mixed, live.state(), live.content()),
+        (scene, live.composed().unwrap(), &no_assets),
+        (scene, live.composed().unwrap(), &missiles),
+        (mixed, live.composed().unwrap(), live.content()),
     ] {
         assert_eq!(
             Production::admit_world(
@@ -155,7 +158,7 @@ fn restore_checks_the_power_assets_rules_and_pool() {
     };
     let invalid_world = crate::State {
         projectiles: Some(Box::new(invalid)),
-        ..live.state().clone()
+        ..live.composed().unwrap().clone()
     };
     let saved = live.save().unwrap();
     let corrupted = crate::production::SavedProduction {

@@ -238,7 +238,7 @@ fn check_dispatch_owners(
     use game::production::played::departure::Scene;
     use game::production::{SceneContent, SceneFrame};
 
-    let mut world = shaft.world().clone();
+    let mut world = shaft.composed().unwrap().clone();
     let Some(game::VideoState::Platform(video)) = &mut world.video else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
@@ -262,7 +262,7 @@ fn check_dispatch_owners(
             return Err(crate::replay::data_failure(Some(cut), "station dispatch"));
         };
         assert_eq!(station.model.carried.palette.0[PROBE].bits(), expected);
-        preserved.check(production.world());
+        preserved.check(production.composed().unwrap());
     }
     assert_eq!(
         live, restored,
@@ -412,7 +412,7 @@ fn publication_assets(
 ) -> Result<&game::production::escape_departure::Content, super::Outcome> {
     use game::production::SceneContent;
 
-    let Some(game::VideoState::Platform(video)) = &live.world().video else {
+    let Some(game::VideoState::Platform(video)) = &live.composed().unwrap().video else {
         return Err(crate::replay::data_failure(
             Some(cut),
             "shaft publication video",
@@ -448,7 +448,7 @@ fn refuse_publication(
         },
         departure: assets.departure.clone(),
     });
-    let mut refused = admit_escape(live.world().clone(), missing, cut)?;
+    let mut refused = admit_escape(live.composed().unwrap().clone(), missing, cut)?;
     let before = saved_at(&refused, cut)?;
     let frame = SceneFrame::Departure(input);
     assert_eq!(
@@ -463,11 +463,12 @@ fn refuse_publication(
         "refused cut {cut} changed checkpoint"
     );
     assert_eq!(
-        refused.world(),
-        live.world(),
+        refused.composed(),
+        live.composed(),
         "refused cut {cut} changed world"
     );
-    admit_escape(refused.world().clone(), Box::new(assets.clone()), cut)
+    let world = refused.composed().unwrap().clone();
+    admit_escape(world, Box::new(assets.clone()), cut)
 }
 
 fn saved_at(
@@ -503,13 +504,17 @@ fn check_retried_publication(
     let wanted = direct.advance(frame.into()).unwrap();
     let retried_output = retried.advance(frame.into()).unwrap();
     assert_eq!(retried_output, wanted, "retried publication at {cut}");
-    assert_eq!(retried.world(), direct.world(), "retried world at {cut}");
+    assert_eq!(
+        retried.composed().unwrap(),
+        direct.composed().unwrap(),
+        "retried world at {cut}"
+    );
     let checkpoint = retried.save().map_err(fail)?;
     let resumed = Production::restore(&checkpoint, direct.content().clone(), Rules::default())
         .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
     assert_eq!(
-        resumed.world(),
-        direct.world(),
+        resumed.composed().unwrap(),
+        direct.composed().unwrap(),
         "retried checkpoint at {cut}"
     );
     Ok(wanted)

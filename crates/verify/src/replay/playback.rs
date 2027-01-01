@@ -649,8 +649,7 @@ pub(crate) fn actual(
     production: &Production,
     report: CutReport,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(&ModeState::Intro(IntroState::Playback(phase))) = production.world().mode.as_ref()
-    else {
+    let Some(&ModeState::Intro(IntroState::Playback(phase))) = production.mode() else {
         return Err(data_failure(None, "playback owned scope"));
     };
     let mut fields = PlaybackState::actual(phase).fields()?;

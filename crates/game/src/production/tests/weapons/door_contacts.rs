@@ -149,7 +149,8 @@ fn with_power(
 }
 
 fn room(live: &Production) -> &played::State {
-    live.state()
+    live.composed()
+        .unwrap()
         .mode
         .as_ref()
         .and_then(crate::ModeState::played)
@@ -157,7 +158,7 @@ fn room(live: &Production) -> &played::State {
 }
 
 fn shots(live: &Production) -> &projectiles::State {
-    live.state().projectiles.as_deref().unwrap()
+    live.projectiles().unwrap()
 }
 
 #[test]

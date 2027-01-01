@@ -209,7 +209,7 @@ impl Inputs {
     }
 
     fn advance_scheduled(&self, production: &mut Production, cut: u64) -> Result<Bus, Outcome> {
-        let Some(state) = production.world().movement.as_ref() else {
+        let Some(state) = production.movement() else {
             return Err(data_failure(Some(cut), "native search owned scope"));
         };
         let initial_pose = state.pose;

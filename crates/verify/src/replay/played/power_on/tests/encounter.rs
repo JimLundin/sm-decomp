@@ -95,7 +95,7 @@ fn room_play(run: &Production, cut: u64) -> Option<flashback::RoomPlay> {
 }
 
 fn parity_before(run: &Production) -> Parity {
-    let frames = run.world().frame_clock.unwrap().finished_frames;
+    let frames = run.frame_clock().unwrap().finished_frames;
     scenes::intro::encounter_parity(played::platform::parity(frames))
 }
 
@@ -119,7 +119,7 @@ fn compare_turn(
 ) {
     assert_eq!(phase(run), expected);
     let _ = scope.advance(input.into()).unwrap();
-    let selected = match &scope.world().mode {
+    let selected = match &scope.composed().unwrap().mode {
         Some(ModeState::Intro(IntroState::Flashback(state))) => state.brain,
         _ => None,
     };

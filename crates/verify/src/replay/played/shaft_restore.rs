@@ -249,7 +249,7 @@ fn refuse_corrupt_cursor(live: &Run) {
         .save(&game::production::RoomSnapshot {
             room: corrupt,
             video: Box::new(current.video.clone()),
-            cartridge: live.production.state().cartridge.clone(),
+            cartridge: live.production.cartridge().cloned().map(Box::new),
             clock: current.clock,
             progress: current.progress.clone(),
         })

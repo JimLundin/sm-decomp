@@ -215,17 +215,17 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let world = empty_world();
     let frame = || movement_frame(stimuli(), &world);
     let first = carried.advance(frame()).unwrap();
-    let after_first = carried.world().movement.as_ref().unwrap();
+    let after_first = carried.movement().unwrap();
     let first_y = after_first.position.y;
     assert_eq!(first_y, fixtures::samus().position.y);
     assert_eq!(after_first.vertical.speed, Wrapping(0x1C00));
     let mut restored = Production::restore(&carried.save().unwrap(), content, rules).unwrap();
-    assert_eq!(restored.state(), carried.state());
+    assert_eq!(restored.composed().unwrap(), carried.composed().unwrap());
     let second = carried.advance(frame()).unwrap();
     let continued = restored.advance(frame()).unwrap();
     assert_eq!(second, continued);
-    assert_eq!(carried.state(), restored.state());
-    let after_second = carried.world().movement.as_ref().unwrap();
+    assert_eq!(carried.composed().unwrap(), restored.composed().unwrap());
+    let after_second = carried.movement().unwrap();
     assert_eq!(after_second.position.y, types::fixed(Wrapping(100), 0x1C00));
     assert_ne!(first, second);
 }
@@ -237,7 +237,7 @@ fn unknown_movement_pose_refuses_without_committing() {
         content,
         ..
     } = movement();
-    let world = production.admitted.remaining_world_mut().unwrap();
+    let world = production.admitted.composed_mut().unwrap();
     let samus = world.movement.as_mut().unwrap();
     samus.face(types::Facing::Screen);
     let missing = samus.pose;
@@ -264,7 +264,7 @@ fn unknown_movement_pose_refuses_without_committing() {
                 missing
             ))),
         );
-        assert_eq!(production.state(), before.state());
+        assert_eq!(production.composed().unwrap(), before.composed().unwrap());
         assert_eq!(production.save().unwrap(), saved);
     }
 }
@@ -415,7 +415,7 @@ fn restore_accepts_independently_admitted_equal_contexts() {
 #[test]
 fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     let MovementFixture { production, .. } = movement();
-    let world = production.state();
+    let world = production.composed().unwrap();
     let selection = production.selection();
     let saved = production.save().unwrap();
 
@@ -476,7 +476,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         let outputs = production
             .advance(pressed_frame(button, current_world))
             .unwrap();
-        let after = production.world().movement.as_ref().unwrap();
+        let after = production.movement().unwrap();
         let movement = outputs.movement.unwrap();
         let seeded = seed.pose;
         assert_eq!(after.pose, player::pose::Pose { aim, ..seeded });

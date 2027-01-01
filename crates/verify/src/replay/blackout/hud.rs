@@ -119,7 +119,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let state = production.blackout().ok_or_else(bad)?;
     let hud = state.hud.as_ref().ok_or_else(bad)?;
     let video = production.video().ok_or_else(bad)?;
-    let clock = production.world().frame_clock.ok_or_else(bad)?;
+    let clock = production.frame_clock().ok_or_else(bad)?;
     let pending = match video.batch.vram.as_slice() {
         [] => Ok(Vec::new()),
         [

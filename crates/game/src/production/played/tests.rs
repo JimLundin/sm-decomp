@@ -2251,12 +2251,12 @@ fn ordinary_clock_refusal_precedes_doors_and_leaves_the_turn_available() {
             .unwrap()
             .admit(snapshot.clone())
             .unwrap();
-        let before = game.state().clone();
+        let before = game.composed().unwrap().clone();
         assert_eq!(
             advance_clock_turn(&mut game),
             Err(ProductionFault::Unsupported(Unsupported::Played(fault)))
         );
-        assert_eq!(game.state(), &before);
+        assert_eq!(game.composed().unwrap(), &before);
         let mut retry = Production {
             context: clean_context.clone(),
             ..game

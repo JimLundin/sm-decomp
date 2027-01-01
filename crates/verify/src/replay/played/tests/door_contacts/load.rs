@@ -193,10 +193,10 @@ fn stopped_comparison(run: &played::Run, turn: &Turn, power: &weapons::Content) 
         stopped.view().unwrap().state.station.actors,
         run.view().unwrap().state.station.actors
     );
-    let shots = stopped.production.state().projectiles.as_deref().unwrap();
+    let shots = stopped.production.projectiles().unwrap();
     let index = projectiles::ShotSlot::Slot0;
     let shot = &shots.slots[index];
-    let prior = &run.production.state().projectiles.as_deref().unwrap().slots[index];
+    let prior = &run.production.projectiles().unwrap().slots[index];
     assert_ne!(
         shot.body().unwrap().position,
         prior.body().unwrap().position
@@ -212,7 +212,7 @@ fn stopped_comparison(run: &played::Run, turn: &Turn, power: &weapons::Content) 
 
 fn check_shot(run: &played::Run, turn: &Turn, power: &weapons::Content) {
     super::compare_doors(run, &turn.current.wram);
-    let shots = run.production.state().projectiles.as_deref().unwrap();
+    let shots = run.production.projectiles().unwrap();
     let actual = weapons::initial(shots).unwrap();
     let expected = weapons::expected(&turn.current.wram, power).unwrap();
     assert_eq!(super::compared(turn.cut, &expected, &actual), Ok(()));

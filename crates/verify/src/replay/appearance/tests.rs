@@ -69,7 +69,7 @@ struct Showing {
 }
 
 fn at_step(run: &Production, figure: Figure) -> Showing {
-    let state = run.state().appearance.unwrap();
+    let state = run.composed().unwrap().appearance.unwrap();
     let clips = run.content().appearance.as_deref().unwrap();
     let look = BodyLook {
         figure,
@@ -432,7 +432,7 @@ fn advance_alike(plain: &mut Production, other: &mut Production, turn: FrameInpu
         "the paired runs advance alike"
     );
     assert!(
-        plain.state() == other.state(),
+        plain.composed().unwrap() == other.composed().unwrap(),
         "the paired runs reach the same state"
     );
 }
@@ -449,7 +449,7 @@ fn restored_with(plain: &Production, content_of: &Production) -> Production {
 fn assert_matches_record(plain: &Production, now: &oracle_record::FrameRecord, content: &Content) {
     let cut = now.index;
     assert!(
-        actual(&plain.state().appearance.unwrap(), content).unwrap()
+        actual(&plain.composed().unwrap().appearance.unwrap(), content).unwrap()
             == expected(&now.wram, content).unwrap(),
         "cut {cut}"
     );

@@ -389,7 +389,7 @@ pub(crate) fn actual(
     projection: &Projection,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.world().mode.as_ref() else {
+    let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.mode() else {
         return Err(data_failure(None, "discovery owned state"));
     };
     let content = prod.content();

@@ -41,8 +41,7 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         .departure()
         .ok_or_else(|| data_failure(None, "departure scoped state"))?;
     let clock = production
-        .world()
-        .frame_clock
+        .frame_clock()
         .ok_or_else(|| data_failure(None, "departure clock"))?;
     observed(
         clock.random.number.value(),

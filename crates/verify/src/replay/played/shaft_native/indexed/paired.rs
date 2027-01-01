@@ -191,7 +191,7 @@ impl FrontScrollEvidence {
 
 impl Witness {
     fn new(run: &Run, cut: u64, front: Option<FrontScrollEvidence>) -> Result<Self, Outcome> {
-        match run.production.state().cartridge {
+        match run.production.cartridge() {
             Some(_) => Err(Outcome::CheckpointFailure { cut }),
             None => Ok(Self {
                 right: run.production.clone(),

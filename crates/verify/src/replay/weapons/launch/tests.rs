@@ -63,7 +63,7 @@ fn different(expected: &[Observation], actual: &[Observation]) {
 }
 
 fn shots(game: &Production) -> &projectiles::State {
-    game.state().projectiles.as_deref().unwrap()
+    game.projectiles().unwrap()
 }
 
 fn first(game: &Production) -> &projectiles::ShotBody {

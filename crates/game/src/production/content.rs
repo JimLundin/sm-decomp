@@ -152,7 +152,7 @@ impl Context {
     ) -> Result<super::Production, AdmissionFault> {
         super::systems::validate(&state, selection, &self.content, &self.rules)?;
         Ok(super::Production {
-            admitted: super::systems::Admitted::new(state, selection, None),
+            admitted: super::systems::Admitted::new(state, selection)?,
             journey: None,
             context: Box::new(self),
         })

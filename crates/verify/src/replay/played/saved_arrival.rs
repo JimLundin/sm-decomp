@@ -25,7 +25,7 @@ fn room(production: &Production) -> &played::State {
 }
 
 fn cartridge(production: &Production) -> &front_end::Cartridge {
-    production.state().cartridge.as_deref().unwrap()
+    production.cartridge().unwrap()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -609,7 +609,7 @@ fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome>
             "pending Arrival worked on the report cut",
         ));
     };
-    let Some(VideoState::Platform(video)) = &production.state().video else {
+    let Some(VideoState::Platform(video)) = &production.composed().unwrap().video else {
         return Err(data_failure(
             None,
             "pending Arrival worked on the report cut",
@@ -707,10 +707,10 @@ fn first_room(
 ) -> Result<Production, Outcome> {
     let mut restored = checkpoint(production, "saved pending checkpoint");
     assert!(
-        production.state().video.as_ref().unwrap().image() == saved.inherited_video.as_ref(),
+        production.video().unwrap() == saved.inherited_video.as_ref(),
         "saved pending video equals the inherited image"
     );
-    let before_clock = production.state().frame_clock.unwrap();
+    let before_clock = production.frame_clock().unwrap();
 
     let cut = SceneFrame::SavedArrival(first_cut);
     refuse_wrong_format(production, &restored, first_cut);
@@ -797,7 +797,7 @@ fn check_first_room(
         "saved capacity"
     );
     assert_eq!(
-        production.state().frame_clock.unwrap().finished_frames,
+        production.frame_clock().unwrap().finished_frames,
         before_finished
     );
     assert_eq!(cartridge(production).state.active, Some(saved.run.slot));
@@ -1079,7 +1079,7 @@ fn check_saved_hud(
 }
 
 fn check_full_light(production: &Production, cut: usize) {
-    let video = production.state().video.as_ref().unwrap().image();
+    let video = production.video().unwrap();
     assert_eq!(
         game::exact::encode::light::read(&video.committed),
         Some(render::light::ScreenLight::FULL),

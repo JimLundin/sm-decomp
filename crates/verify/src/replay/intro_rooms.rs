@@ -529,18 +529,17 @@ impl ActorView {
 
 pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "intro room owned scope");
-    let world = production.world();
-    let Some(game::ModeState::Intro(game::IntroState::Rooms(state))) = &world.mode else {
+    let Some(game::ModeState::Intro(game::IntroState::Rooms(state))) = production.mode() else {
         return Err(missing());
     };
     let backed = state
         .grid()
         .ok_or_else(|| data_failure(None, "intro room mirror scope"))?;
     let mut fields = grid(backed)?;
-    let movement = world.movement.as_ref().ok_or_else(missing)?;
-    let appearance = world.appearance.as_ref().ok_or_else(missing)?;
+    let movement = production.movement().ok_or_else(missing)?;
+    let appearance = production.appearance().ok_or_else(missing)?;
     let energy = state.energy();
-    let shots = world.projectiles.as_deref().ok_or_else(missing)?;
+    let shots = production.projectiles().ok_or_else(missing)?;
     fields.extend(actor_fields(
         movement,
         appearance,

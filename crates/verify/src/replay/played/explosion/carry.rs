@@ -234,8 +234,7 @@ pub(crate) fn check(
         .progress()
         .ok_or_else(|| data_failure(Some(cut), "departure progress"))?;
     let clock = production
-        .world()
-        .frame_clock
+        .frame_clock()
         .ok_or_else(|| data_failure(Some(cut), "departure clock"))?;
     check_room(run, clock, record, cut)?;
     if progress == &crate::replay::progress::decode(&record.wram)? {

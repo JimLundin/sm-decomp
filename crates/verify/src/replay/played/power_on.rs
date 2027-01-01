@@ -536,9 +536,7 @@ impl Run<'_> {
 
     fn cartridge(&self) -> Result<&Cartridge, Outcome> {
         self.production
-            .world()
-            .cartridge
-            .as_deref()
+            .cartridge()
             .ok_or_else(|| data_failure(None, "expected a front end cartridge"))
     }
 
@@ -948,8 +946,7 @@ impl Run<'_> {
         let asked = self.asked(observed, sound_queues)?;
         let frame = self
             .production
-            .world()
-            .frame_clock
+            .frame_clock()
             .ok_or(Outcome::CheckpointFailure { cut })?;
         let mut pairs = screens::compared(record, after, frame, asked)
             .map_err(|outcome| super::at(cut, outcome))?;

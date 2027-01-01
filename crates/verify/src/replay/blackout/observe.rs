@@ -439,8 +439,7 @@ fn carried_video(prod: &Production) -> Result<&game::state::video::Video, Outcom
 }
 
 fn carried_clock(prod: &Production) -> Result<game::production::played::frame::State, Outcome> {
-    prod.world()
-        .frame_clock
+    prod.frame_clock()
         .ok_or_else(|| data_failure(None, "blackout frame clock"))
 }
 

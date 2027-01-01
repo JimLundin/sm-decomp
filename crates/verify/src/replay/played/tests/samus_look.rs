@@ -608,7 +608,7 @@ fn check_published_restore(
     let without_look = base.restore_from(&post_publication).unwrap();
     for restored in [with_look, without_look] {
         assert!(
-            restored.world() == mounted.world(),
+            restored.composed().unwrap() == mounted.composed().unwrap(),
             "published look changes on restore"
         );
         assert!(
@@ -849,7 +849,7 @@ fn copy_samus_tiles(vram: &mut [u16], seed: &[u16]) {
 fn same_gameplay(base: &Run, other: &Run, cut: u64) {
     let without_video = |run: &Run| game::State {
         video: None,
-        ..run.production.world().clone()
+        ..run.production.composed().unwrap().clone()
     };
     assert!(
         without_video(base) == without_video(other),

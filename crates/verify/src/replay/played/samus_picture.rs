@@ -246,7 +246,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
     run.admit_snapshot(game::production::RoomSnapshot {
         room: live.state.clone(),
         video: Box::new(video),
-        cartridge: run.production.world().cartridge.clone(),
+        cartridge: run.production.cartridge().cloned().map(Box::new),
         clock: live.clock,
         progress: live.progress.clone(),
     })

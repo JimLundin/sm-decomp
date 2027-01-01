@@ -47,14 +47,14 @@ fn before() -> Production {
         },
     )
     .unwrap();
-    let blank = game.state().video.clone();
+    let blank = game.composed().unwrap().video.clone();
     let _ = continue_room(&mut game);
     assert_eq!(shots(&game).cooldown, projectiles::ShotCooldown(1));
     assert_eq!(
         room(&game).station.contacts.as_ref().unwrap().pending_aim,
         Some(types::weapons::FiringDirection::Right)
     );
-    assert_ne!(game.state().video, blank);
+    assert_ne!(game.composed().unwrap().video, blank);
     game
 }
 
@@ -250,12 +250,15 @@ fn retry(flight: Flight, terrain: &QuietBeamWorld) {
                 played::Fault::Sound(EffectRefusal::WrongQueue)
             )))
         );
-        assert_eq!(attempt.state(), original.state());
+        assert_eq!(attempt.composed().unwrap(), original.composed().unwrap());
         assert_eq!(attempt.save().unwrap(), saved);
         assert_eq!(launch(attempt, terrain, Request::Absent).unwrap(), accepted);
         assert_eq!(attempt.save().unwrap(), after);
         assert_eq!(quiet(attempt), continuation);
-        assert_eq!(attempt.state(), uninterrupted.state());
+        assert_eq!(
+            attempt.composed().unwrap(),
+            uninterrupted.composed().unwrap()
+        );
     }
 }
 

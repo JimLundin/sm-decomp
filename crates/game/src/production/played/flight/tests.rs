@@ -586,7 +586,7 @@ fn begin_label(
 }
 
 fn dirty_station_map(run: &mut crate::production::Production) {
-    let world = run.admitted.remaining_world_mut().unwrap();
+    let world = run.admitted.composed_mut().unwrap();
     let video = world
         .video
         .as_mut()

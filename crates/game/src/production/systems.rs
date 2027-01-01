@@ -947,8 +947,8 @@ fn advance_escape(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Admitted {
-    Progress(Box<State<OpeningMusicState>>),
-    Remaining {
+    Progress(Box<Progress>),
+    Composed {
         world: Box<State<OpeningMusicState>>,
         selection: Selection,
     },
@@ -958,44 +958,61 @@ impl Admitted {
     pub(super) fn new(
         world: Box<State<OpeningMusicState>>,
         selection: Selection,
-        journey: Option<&super::journey::Journey>,
-    ) -> Self {
+    ) -> Result<Self, AdmissionFault> {
         if selection == types::set_of([System::Progress])
-            && journey.is_none()
             && FrameWork::selected(selection)
                 .turns()
                 .eq([System::Progress])
         {
-            Self::Progress(world)
+            let State {
+                progress,
+                movement: None,
+                figure: None,
+                mode: None,
+                appearance: None,
+                camera: None,
+                projectiles: None,
+                audio: None,
+                video: None,
+                cartridge: None,
+                frame_clock: None,
+            } = *world
+            else {
+                return Err(AdmissionFault::WrongScope);
+            };
+            let state = progress.ok_or(AdmissionFault::MissingSystemState(System::Progress))?;
+            Ok(Self::Progress(Box::new(state)))
         } else {
-            Self::Remaining { world, selection }
+            Ok(Self::Composed { world, selection })
         }
     }
 
     pub(super) fn selection(&self) -> Selection {
         match self {
             Self::Progress(_) => types::set_of([System::Progress]),
-            Self::Remaining { selection, .. } => *selection,
+            Self::Composed { selection, .. } => *selection,
         }
     }
 
-    pub(super) const fn world(&self) -> &State<OpeningMusicState> {
+    pub(super) fn save(&self) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
         match self {
-            Self::Progress(world) | Self::Remaining { world, .. } => world,
+            Self::Progress(state) => canonical::try_to_bytes(state),
+            Self::Composed { world, .. } => crate::exact::checkpoint::save_world(world),
         }
     }
 
     #[cfg(test)]
-    pub(super) fn remaining_world_mut(&mut self) -> Option<&mut State<OpeningMusicState>> {
+    pub(super) fn composed_mut(&mut self) -> Option<&mut State<OpeningMusicState>> {
         match self {
             Self::Progress(_) => None,
-            Self::Remaining { world, .. } => Some(world),
+            Self::Composed { world, .. } => Some(world),
         }
     }
 
-    pub(super) fn into_world(self) -> Box<State<OpeningMusicState>> {
+    pub(super) fn into_world(self) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
         match self {
-            Self::Progress(world) | Self::Remaining { world, .. } => world,
+            Self::Progress(_) => Err(AdmissionFault::WrongScope),
+            Self::Composed { world, .. } => Ok(world),
         }
     }
 }
@@ -1006,6 +1023,10 @@ pub(super) struct ProgressScope<'a> {
 }
 
 impl<'a> ProgressScope<'a> {
+    pub(super) const fn new(state: &'a mut Progress, rules: &'a session::progress::Rules) -> Self {
+        Self { state, rules }
+    }
+
     pub(super) fn bind(
         world: &'a mut State<OpeningMusicState>,
         rules: &'a Rules,
@@ -1461,6 +1482,37 @@ impl FrameWork<'_> {
 }
 
 impl super::Production {
+    #[must_use]
+    pub const fn composed(&self) -> Option<&State<OpeningMusicState>> {
+        match &self.admitted {
+            Admitted::Progress(_) => None,
+            Admitted::Composed { world, .. } => Some(world),
+        }
+    }
+
+    #[must_use]
+    pub fn has_same_state(&self, other: &Self) -> bool {
+        self.admitted == other.admitted
+    }
+
+    pub(super) fn restore_state(
+        saved: &super::SavedProduction,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<Admitted, AdmissionFault> {
+        if saved.selection == types::set_of([System::Progress]) {
+            saved.require_scoped()?;
+            canonical::from_bytes(&saved.state)
+                .map(Admitted::Progress)
+                .map_err(AdmissionFault::Checkpoint)
+        } else {
+            let seed =
+                crate::exact::checkpoint::restore_seed(content, &saved.state, saved.selection)?;
+            validate(&seed, saved.selection, content, rules)?;
+            Admitted::new(seed, saved.selection)
+        }
+    }
+
     pub(super) fn admit_known_scene(
         world: State<OpeningMusicState>,
         context: super::Context,
@@ -1468,7 +1520,7 @@ impl super::Production {
         let selection = scene_selection();
         validate(&world, selection, &context.content, &context.rules)?;
         Ok(Self {
-            admitted: Admitted::new(Box::new(world), selection, None),
+            admitted: Admitted::new(Box::new(world), selection)?,
             context: Box::new(context),
             journey: None,
         })
@@ -1516,11 +1568,9 @@ impl super::Production {
 
     #[must_use]
     pub const fn progress(&self) -> Option<&Progress> {
-        self.state().progress.as_ref()
-    }
-
-    #[must_use]
-    pub const fn world(&self) -> &State<OpeningMusicState> {
-        self.state()
+        match &self.admitted {
+            Admitted::Progress(state) => Some(state),
+            Admitted::Composed { world, .. } => world.progress.as_ref(),
+        }
     }
 }

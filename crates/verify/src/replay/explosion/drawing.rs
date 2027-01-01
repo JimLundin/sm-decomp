@@ -150,8 +150,7 @@ pub(crate) fn actual(
         .progress()
         .ok_or_else(|| data_failure(None, "station actual progress"))?;
     let clock = production
-        .world()
-        .frame_clock
+        .frame_clock()
         .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.model.scene;
     Ok(Vec::from([

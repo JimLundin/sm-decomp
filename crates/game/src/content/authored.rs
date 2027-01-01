@@ -233,11 +233,7 @@ impl Run {
             .animation
             .showing(self.cursor)
             .ok_or(ProductionFault::WrongScope)?;
-        let player = self
-            .game
-            .world()
-            .movement
-            .ok_or(ProductionFault::WrongScope)?;
+        let player = self.game.movement().ok_or(ProductionFault::WrongScope)?;
         let at = Pair {
             x: player.position.x.words().pixel.cast_signed(),
             y: player.position.y.words().pixel.cast_signed(),

@@ -113,7 +113,8 @@ pub(super) fn advance(
 
 fn sender(game: &Production) -> &SenderCheckpoint {
     &game
-        .state()
+        .composed()
+        .unwrap()
         .mode
         .as_ref()
         .and_then(crate::ModeState::played)
@@ -323,7 +324,7 @@ fn discarding_display_preserves_room_turn_and_queued_sound() {
         };
         assert_eq!(expected, skipped);
         assert_eq!(sender(&encoded), sender(&discarded));
-        assert_eq!(encoded.state().mode, discarded.state().mode);
+        assert_eq!(encoded.mode(), discarded.mode());
     }
 }
 

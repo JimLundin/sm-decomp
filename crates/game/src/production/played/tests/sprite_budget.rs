@@ -54,8 +54,8 @@ fn begin(entry: &RoomAdmission) -> Production {
 }
 
 pub(in crate::production::played) fn same_gameplay(normal: &Production, short: &Production) {
-    let left = normal.world();
-    let right = short.world();
+    let left = normal.composed().unwrap();
+    let right = short.composed().unwrap();
     assert_eq!(left.mode, right.mode);
     assert_eq!(left.frame_clock, right.frame_clock);
     assert_eq!(left.progress, right.progress);

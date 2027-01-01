@@ -57,9 +57,7 @@ impl Expected {
 
 pub(crate) fn held(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let shots = production
-        .state()
-        .projectiles
-        .as_deref()
+        .projectiles()
         .ok_or_else(|| data_failure(None, "ordinary shot state"))?;
     Ok(Vec::from([super::project_shots(shots)?]))
 }

@@ -478,7 +478,7 @@ impl PageChange {
 
     fn applied(&self, production: &Production, cut: u64) -> Production {
         let &Self { word, mask, field } = self;
-        let mut world = production.world().clone();
+        let mut world = production.composed().unwrap().clone();
         let found = super::platform_video(&mut world.video);
         assert_ne!(found, None, "departure video at cut {cut}");
         let video = found.expect("a departure platform video");

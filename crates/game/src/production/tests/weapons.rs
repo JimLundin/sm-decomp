@@ -400,7 +400,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
             .projectiles
             .and_then(ProjectileOutputs::contact)
             .expect("projectile contact");
-        let held = production.world().projectiles.as_deref().unwrap();
+        let held = production.projectiles().unwrap();
         let first = &held.slots[projectiles::ShotSlot::Slot0];
         check_contact(response, first, &output.events);
     }
@@ -496,13 +496,13 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             ..state(128, 2)
         });
         let mut production = fixture.production;
-        let before = production.state().clone();
+        let before = production.composed().unwrap().clone();
         let saved = production.save().unwrap();
         assert_eq!(
             muzzle_advance(&mut production, &refused_world),
             Err(REACTIVE_WORLD)
         );
-        assert_eq!(production.state(), &before);
+        assert_eq!(production.composed().unwrap(), &before);
         assert_eq!(production.save().unwrap(), saved);
 
         let mut restored = Production::restore(&saved, fixture.content, fixture.rules).unwrap();
@@ -511,10 +511,10 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             muzzle_advance(&mut restored, &accepted_world),
             Ok(retry.clone())
         );
-        assert_eq!(production.state(), restored.state());
+        assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
         assert_eq!(production.save().unwrap(), restored.save().unwrap());
         assert_muzzle_retry(retry.projectiles);
-        assert_impact_held(production.world().projectiles.as_deref().unwrap());
+        assert_impact_held(production.projectiles().unwrap());
     }
 }
 
@@ -612,7 +612,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     };
     let saved = production.save().unwrap();
     assert_eq!(production.advance(attempt.into()), Err(REACTIVE_WORLD));
-    assert_eq!(production.state(), &start);
+    assert_eq!(production.composed().unwrap(), &start);
     assert_eq!(production.save().unwrap(), saved);
 
     let good_world = world();
@@ -623,7 +623,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let mut restored = Production::restore(&saved, content, rules).unwrap();
     let output = production.advance(retry.into()).unwrap();
     assert_eq!(restored.advance(retry.into()), Ok(output.clone()));
-    assert_eq!(production.state(), restored.state());
+    assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
     assert_point_contact(output.projectiles);
     assert_missile_spent(&production);
 }
@@ -716,7 +716,7 @@ fn left_missile_input() -> projectiles::UpdateInput {
 
 fn assert_missile_spent(production: &Production) {
     use crate::ModeState;
-    let mode = production.state().mode.as_ref();
+    let mode = production.composed().unwrap().mode.as_ref();
     let held = mode
         .and_then(ModeState::intro_missiles)
         .expect("intro missile state");
@@ -805,7 +805,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         .and_then(ProjectileOutputs::contact)
         .expect("projectile contact");
     assert_late_receipts(&output, &contacts);
-    let held = production.world().projectiles.as_deref().unwrap();
+    let held = production.projectiles().unwrap();
     assert_eq!(
         held.slots[projectiles::ShotSlot::Slot0],
         projectiles::ShotState::Flying {
@@ -817,8 +817,8 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         Production::restore(&production.save().unwrap(), fixture.content, fixture.rules).unwrap();
     let next = quiet_turn(&mut production, &input, &world).unwrap();
     assert_eq!(quiet_turn(&mut restored, &input, &world), Ok(next));
-    assert_eq!(production.state(), restored.state());
-    let shots = production.world().projectiles.as_deref().unwrap();
+    assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
+    let shots = production.projectiles().unwrap();
     assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
     assert_eq!(shots.count.0, 0);
 }
@@ -952,7 +952,7 @@ fn muzzle_clearance_waits_for_spacing_and_rolls_back_only_a_real_launch() {
         .and_then(ProjectileOutputs::contact)
         .unwrap();
     assert_eq!(output.events, []);
-    let held = edge.world().projectiles.as_deref().unwrap();
+    let held = edge.projectiles().unwrap();
     assert_eq!(held.count, projectiles::ShotCount(0));
     assert_eq!(held.cooldown, projectiles::ShotCooldown(1));
 
@@ -966,10 +966,7 @@ fn muzzle_clearance_waits_for_spacing_and_rolls_back_only_a_real_launch() {
     let retry = quiet_turn(&mut edge, &held_right(128), &world).unwrap();
     assert_eq!(quiet_turn(&mut inside, &held_right(128), &world), Ok(retry));
     assert_eq!(edge.save().unwrap(), inside.save().unwrap());
-    assert_eq!(
-        edge.world().projectiles.as_deref().unwrap().count,
-        projectiles::ShotCount(1)
-    );
+    assert_eq!(edge.projectiles().unwrap().count, projectiles::ShotCount(1));
 }
 
 #[test]
@@ -1004,7 +1001,7 @@ fn full_slots_fly_without_checking_an_ineligible_muzzle() {
     };
     let mut production = admit(full).production;
     let _ = quiet_turn(&mut production, &held_right(255), &world()).unwrap();
-    let held = production.world().projectiles.as_deref().unwrap();
+    let held = production.projectiles().unwrap();
     assert_eq!(held.count, projectiles::ShotCount(5));
     for shot in held.slots.values() {
         assert_eq!(

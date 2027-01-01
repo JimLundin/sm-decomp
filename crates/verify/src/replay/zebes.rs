@@ -378,8 +378,7 @@ pub(crate) fn actual(
     let capacity = capacity(production)?;
     let state = state(production)?;
     let clock = production
-        .world()
-        .frame_clock
+        .frame_clock()
         .ok_or_else(|| data_failure(None, "flight actual clock"))?;
     let scene = scene_fields(state, output)?;
     let flight = [
@@ -830,8 +829,9 @@ pub(crate) fn assert_admitted_picture(rom: &std::path::Path, seed: &FrameRecord)
         "the lag cut holds its finished picture"
     );
     assert_eq!(held_zebes.scene.requests, scenes::zebes::Requests::NONE);
-    assert!(
-        restored.state() == live.state(),
+    assert_eq!(
+        restored.composed().unwrap(),
+        live.composed().unwrap(),
         "the lag cut holds its finished state"
     );
 }

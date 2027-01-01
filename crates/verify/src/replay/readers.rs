@@ -221,7 +221,7 @@ fn advance_movement(
     content: &super::ordinary::Content,
     cut: u64,
 ) -> Result<Bus, Outcome> {
-    let Some(samus) = production.world().movement.as_ref() else {
+    let Some(samus) = production.movement() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let initial_pose = samus.pose;
@@ -275,7 +275,7 @@ fn movement_actual(
     outputs: &player::movement::Outcome,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(state) = production.world().movement.as_ref() else {
+    let Some(state) = production.movement() else {
         return Err(data_failure(Some(cut), "movement owned scope"));
     };
     let fields = movement_state_fields(state)?;
@@ -526,7 +526,7 @@ fn movement_turn(
 }
 
 fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let Some(state) = production.world().movement.as_ref() else {
+    let Some(state) = production.movement() else {
         return Err(data_failure(None, "movement null scope"));
     };
     let fields = movement_state_fields(state)?;

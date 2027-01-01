@@ -1069,7 +1069,7 @@ fn restored_boot_position(
     });
     restore_checkpoint(
         opening,
-        opening.world().clone(),
+        opening.composed().unwrap().clone(),
         super::Continuation { state },
     )
     .map(|restored| restored.front_end().and_then(State::boot))
@@ -1114,7 +1114,7 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
     use crate::production::AdmissionFault;
 
     let opening = power_on_production();
-    let mut world = opening.world().clone();
+    let mut world = opening.composed().unwrap().clone();
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.activate(Slot::First);
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);

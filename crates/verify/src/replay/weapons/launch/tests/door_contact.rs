@@ -169,7 +169,7 @@ impl<'a> Turn<'a> {
         let bus = self.advance(game, contacts);
         for copy in restored {
             assert_eq!(self.advance(copy, contacts), bus);
-            assert_eq!(copy.state(), game.state());
+            assert_eq!(copy.composed().unwrap(), game.composed().unwrap());
             assert_eq!(copy.save().unwrap(), game.save().unwrap());
         }
         bus

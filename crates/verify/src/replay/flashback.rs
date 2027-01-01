@@ -94,8 +94,7 @@ pub(crate) fn actual(
     projection: Option<Projection<'_>>,
 ) -> Result<Vec<Observation>, Outcome> {
     let cut = projection.map(|projected| projected.cut);
-    let Some(ModeState::Intro(IntroState::Flashback(state))) = production.world().mode.as_ref()
-    else {
+    let Some(ModeState::Intro(IntroState::Flashback(state))) = production.mode() else {
         return Err(data_failure(cut, "flashback owned scope"));
     };
     let semantics = expected::state(state)?;

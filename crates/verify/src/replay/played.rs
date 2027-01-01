@@ -851,14 +851,14 @@ fn restored_production(live: &Production, cut: u64) -> Result<Production, Outcom
 }
 
 fn room(production: &Production) -> Result<Room<'_>, Outcome> {
-    match production.state() {
-        game::State {
+    match production.composed() {
+        Some(game::State {
             mode: Some(ModeState::Played(state)),
             video: Some(VideoState::Room(video)),
             frame_clock: Some(frame_clock),
             progress: Some(progress),
             ..
-        } => {
+        }) => {
             let &clock = frame_clock;
             Ok(Room {
                 state,
@@ -1413,9 +1413,7 @@ impl Run<'_> {
         let language = match &origin {
             Start::Live(production, _) => {
                 production
-                    .state()
-                    .cartridge
-                    .as_deref()
+                    .cartridge()
                     .and_then(played::front_end::Cartridge::started)
                     .ok_or_else(|| data_failure(None, "expected a started file at the station"))?
                     .profile
@@ -1629,7 +1627,7 @@ impl Run<'_> {
     }
 
     fn compare_cartridge(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(cartridge) = &self.production.state().cartridge else {
+        let Some(cartridge) = self.production.cartridge() else {
             return Ok(());
         };
         let witness = self
@@ -1649,9 +1647,7 @@ impl Run<'_> {
         let live = self.view()?;
         let Some(started) = self
             .production
-            .state()
-            .cartridge
-            .as_deref()
+            .cartridge()
             .and_then(game::production::played::front_end::Cartridge::started)
         else {
             return Ok(());
@@ -1865,7 +1861,7 @@ impl Run<'_> {
     }
 
     fn check_next_mode(&self, turn: &rows::Turn, outputs: &played::Outputs) -> Result<(), Outcome> {
-        if self.production.state().cartridge.is_some()
+        if self.production.cartridge().is_some()
             && arrival::handoff(&turn.previous, &turn.current)? != outputs.next_mode
         {
             Err(Outcome::Difference {

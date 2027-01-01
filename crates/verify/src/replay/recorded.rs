@@ -789,14 +789,14 @@ impl Actual {
         production: &Production,
         Projection { outputs, cut }: Projection,
     ) -> Result<Vec<Observation>, Outcome> {
-        match (self, production.state(), &outputs) {
-            (actual @ (Self::Weapons | Self::ShotDrawing), world, bus) => {
-                actual.projectile(world, bus.projectiles.as_ref(), cut)
+        match (self, &outputs) {
+            (actual @ (Self::Weapons | Self::ShotDrawing), bus) => {
+                actual.projectile(production, bus.projectiles.as_ref(), cut)
             }
-            (actual @ (Self::Camera | Self::Appearance | Self::Progress), _, _) => {
+            (actual @ (Self::Camera | Self::Appearance | Self::Progress), _) => {
                 actual.initial(source, production)
             }
-            (Self::ColourEffects, _, output)
+            (Self::ColourEffects, output)
                 if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) =>
             {
                 let state = production
@@ -804,8 +804,8 @@ impl Actual {
                     .ok_or_else(|| data_failure(Some(cut), "flight scope"))?;
                 zebes_colours(state, Some(cut))
             }
-            (Self::Explosion, _, output) => explosion(production, output, cut),
-            (Self::Departure, _, output)
+            (Self::Explosion, output) => explosion(production, output, cut),
+            (Self::Departure, output)
                 if matches!(
                     output.escape(),
                     Some(
@@ -821,13 +821,12 @@ impl Actual {
 
     fn projectile(
         self,
-        world: &game::State<OpeningMusicState>,
+        production: &Production,
         output: Option<&ProjectileOutputs>,
         cut: u64,
     ) -> Result<Vec<Observation>, Outcome> {
-        let state = world
-            .projectiles
-            .as_deref()
+        let state = production
+            .projectiles()
             .ok_or_else(|| data_failure(Some(cut), "recorded projectile state"))?;
         match (self, output) {
             (Self::Weapons, Some(ProjectileOutputs::Contact(outputs))) => {
@@ -845,42 +844,37 @@ impl Actual {
         source: &Inputs,
         production: &Production,
     ) -> Result<Vec<Observation>, Outcome> {
-        match (self, production.state()) {
-            (Self::Weapons, world) => world
-                .projectiles
-                .as_deref()
+        match self {
+            Self::Weapons => production
+                .projectiles()
                 .ok_or_else(|| data_failure(None, "recorded projectile state"))
                 .and_then(weapons::initial),
-            (Self::ShotDrawing, world) => world
-                .projectiles
-                .as_deref()
+            Self::ShotDrawing => production
+                .projectiles()
                 .ok_or_else(|| data_failure(None, "recorded projectile state"))
                 .and_then(super::shot_drawing::held),
-            (Self::Camera, world) => world
-                .camera
-                .as_ref()
+            Self::Camera => production
+                .camera()
                 .map(camera::initial)
                 .ok_or_else(|| data_failure(None, "recorded camera state")),
-            (Self::Appearance, world) => world
-                .appearance
-                .as_ref()
+            Self::Appearance => production
+                .appearance()
                 .ok_or_else(|| data_failure(None, "recorded appearance state"))
                 .and_then(|state| appearance::actual(state, source.recipe.appearance(None)?)),
-            (Self::Progress, world) => world
-                .progress
-                .as_ref()
+            Self::Progress => production
+                .progress()
                 .ok_or_else(|| data_failure(None, "recorded progress state"))
                 .and_then(progress::actual),
-            (Self::ColourEffects, _) => zebes_colours(
+            Self::ColourEffects => zebes_colours(
                 production
                     .escape()
                     .ok_or_else(|| data_failure(None, "flight scope"))?,
                 None,
             ),
-            (Self::Explosion, _) => {
+            Self::Explosion => {
                 super::explosion::scoped::actual(production, None, station(production)?)
             }
-            (Self::Departure, _) => super::departure::scoped::actual(production),
+            Self::Departure => super::departure::scoped::actual(production),
         }
     }
 }

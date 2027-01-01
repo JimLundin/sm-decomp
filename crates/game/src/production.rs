@@ -167,7 +167,7 @@ impl Production {
         systems::validate(&state, selection, &content, &rules)?;
         let identity = Identity::new(&content, &rules)?;
         Ok(Self {
-            admitted: systems::Admitted::new(state, selection, None),
+            admitted: systems::Admitted::new(state, selection)?,
             journey: None,
             context: Box::new(Context {
                 content,
@@ -179,12 +179,12 @@ impl Production {
 
     #[must_use]
     pub fn video(&self) -> Option<&crate::state::video::Video> {
-        self.world().video.as_ref().map(crate::VideoState::image)
+        self.video_state().map(crate::VideoState::image)
     }
 
     #[must_use]
     pub fn escape(&self) -> Option<&escape_departure::State> {
-        let crate::ModeState::Escape(state) = self.world().mode.as_ref()? else {
+        let crate::ModeState::Escape(state) = self.mode()? else {
             return None;
         };
         Some(state)
@@ -192,7 +192,7 @@ impl Production {
 
     #[must_use]
     pub fn scoped_blackout(&self) -> Option<&blackout::State> {
-        let crate::ModeState::Blackout(state) = self.world().mode.as_ref()? else {
+        let crate::ModeState::Blackout(state) = self.mode()? else {
             return None;
         };
         Some(state)
@@ -232,7 +232,7 @@ impl Production {
 
     #[must_use]
     pub fn battery(&self) -> Option<::save_files::BatteryImage> {
-        let cartridge = self.world().cartridge.as_deref()?;
+        let cartridge = self.cartridge()?;
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
             return self
@@ -247,8 +247,48 @@ impl Production {
     }
 
     #[must_use]
-    pub const fn state(&self) -> &State<OpeningMusicState> {
-        self.admitted.world()
+    pub fn cartridge(&self) -> Option<&played::front_end::Cartridge> {
+        self.composed()?.cartridge.as_deref()
+    }
+
+    #[must_use]
+    pub fn frame_clock(&self) -> Option<played::frame::State> {
+        self.composed()?.frame_clock
+    }
+
+    #[must_use]
+    pub fn mode(&self) -> Option<&crate::ModeState<OpeningMusicState>> {
+        self.composed()?.mode.as_ref()
+    }
+
+    #[must_use]
+    pub fn movement(&self) -> Option<&player::movement::Samus> {
+        self.composed()?.movement.as_ref()
+    }
+
+    #[must_use]
+    pub fn camera(&self) -> Option<&camera::Camera> {
+        self.composed()?.camera.as_ref()
+    }
+
+    #[must_use]
+    pub fn appearance(&self) -> Option<&player::appearance::Appearance> {
+        self.composed()?.appearance.as_ref()
+    }
+
+    #[must_use]
+    pub fn figure(&self) -> Option<player::appearance::Figure> {
+        self.composed()?.figure
+    }
+
+    #[must_use]
+    pub fn projectiles(&self) -> Option<&projectiles::State> {
+        self.composed()?.projectiles.as_deref()
+    }
+
+    #[must_use]
+    pub fn video_state(&self) -> Option<&crate::VideoState> {
+        self.composed()?.video.as_ref()
     }
 
     #[must_use]
@@ -258,12 +298,12 @@ impl Production {
 
     #[must_use]
     pub fn transport(&self) -> Option<&sound::State> {
-        self.state().audio.as_deref()
+        self.composed()?.audio.as_deref()
     }
 
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
         Ok(SavedProduction {
-            state: checkpoint::save_world(self.state())?,
+            state: self.admitted.save()?,
             file: self.journey.as_ref().map(journey::Journey::save),
             selection: self.selection(),
             identity: self.context.identity,
@@ -278,9 +318,9 @@ impl Production {
         saved.identity.check_content(ContentDigest::of(&content)?)?;
         saved.identity.check_rules(RulesDigest::of(&rules)?)?;
         saved.require_scoped()?;
-        let state = Self::restore_state(saved, &content, &rules)?;
+        let admitted = Self::restore_state(saved, &content, &rules)?;
         Ok(Self {
-            admitted: systems::Admitted::new(state, saved.selection, None),
+            admitted,
             journey: None,
             context: Box::new(Context {
                 content,
@@ -294,21 +334,11 @@ impl Production {
         saved: &SavedProduction,
         context: &Context,
         selection: Selection,
-    ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
+    ) -> Result<systems::Admitted, AdmissionFault> {
         let identity = context.identity;
         saved.identity.check_content(identity.content)?;
         saved.identity.check_rules(identity.rules)?;
         systems::check_scope(saved.selection, selection)?;
         Self::restore_state(saved, &context.content, &context.rules)
-    }
-
-    fn restore_state(
-        saved: &SavedProduction,
-        content: &Content,
-        rules: &Rules,
-    ) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
-        let seed = checkpoint::restore_seed(content, &saved.state, saved.selection)?;
-        systems::validate(&seed, saved.selection, content, rules)?;
-        Ok(seed)
     }
 }

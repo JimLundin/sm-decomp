@@ -120,9 +120,9 @@ impl Production {
             Some(run) => run.context()?,
             None => self.context.clone(),
         };
-        let world = Self::restore_admitted(saved, &context, self.selection())?;
+        let admitted = Self::restore_admitted(saved, &context, self.selection())?;
         Ok(Self {
-            admitted: systems::Admitted::new(world, saved.selection, journey.as_ref()),
+            admitted,
             context,
             journey,
         })
@@ -179,9 +179,7 @@ impl Production {
             (Some(SceneFrame::SavedArrival(cut)), None) => self.start_saved_arrival(borrowed, cut),
             (Some(SceneFrame::Station { pad, passing }), Some(File::Station)) => {
                 let file = self
-                    .state()
-                    .cartridge
-                    .as_deref()
+                    .cartridge()
                     .and_then(front_end::Cartridge::started)
                     .ok_or(ProductionFault::WrongScope)?;
                 let station = self.station_turn(pad, &file.profile.controls)?;
@@ -202,7 +200,7 @@ impl Production {
             (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
                 Err(ProductionFault::WrongScope)
             }
-            (_, Some(_)) if matches!(self.state().mode, Some(crate::ModeState::Played(_))) => {
+            (_, Some(_)) if matches!(self.mode(), Some(crate::ModeState::Played(_))) => {
                 Err(ProductionFault::WrongScope)
             }
             _ => self.advance_active(borrowed),
@@ -212,14 +210,14 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
-            systems::Admitted::Progress(world) => {
-                systems::ProgressScope::bind(world, rules)?.advance(active_input)
+            systems::Admitted::Progress(state) => {
+                systems::ProgressScope::new(state, &rules.progress).advance(active_input)
             }
-            systems::Admitted::Remaining { world, selection } => {
+            systems::Admitted::Composed { world, selection } => {
                 let mut candidate = world.clone();
                 let bus = systems::FrameWork::systems(&mut candidate, content, rules)
                     .advance(*selection, active_input)?;
-                let previous = systems::Admitted::Remaining {
+                let previous = systems::Admitted::Composed {
                     world: std::mem::replace(world, candidate),
                     selection: *selection,
                 };
@@ -254,9 +252,7 @@ impl Production {
 
     fn check_new_file(&self) -> Result<(), ProductionFault> {
         let _ = self
-            .state()
-            .cartridge
-            .as_deref()
+            .cartridge()
             .and_then(front_end::Cartridge::new_file)
             .ok_or(ProductionFault::WrongScope)?;
         Ok(())
@@ -313,7 +309,7 @@ impl Production {
         use super::played::HudFrame;
         use hud::CountdownRuns;
         let wrong = ProductionFault::WrongScope;
-        let Some(crate::ModeState::Played(room)) = self.state().mode.as_ref() else {
+        let Some(crate::ModeState::Played(room)) = self.mode() else {
             return Err(wrong);
         };
         let actions = pad
@@ -321,7 +317,7 @@ impl Production {
             .map_err(ProductionFault::UnrecognizedBinding)?;
         let buttons = hud::bound_item_controls(&pad, controls)
             .map_err(ProductionFault::UnrecognizedBinding)?;
-        let clock = self.state().frame_clock.ok_or(wrong)?;
+        let clock = self.frame_clock().ok_or(wrong)?;
         let progress = self.progress().ok_or(wrong)?;
         let inputs = station_inputs(
             actions,

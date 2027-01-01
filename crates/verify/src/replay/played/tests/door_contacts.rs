@@ -180,7 +180,7 @@ fn last_tangible_visit(run: &played::Run, report: &contacts::Output, launch: &pr
     assert_eq!(last.slot.ordinal(), 1);
     assert_eq!(last.consumed, None);
     assert_eq!(
-        run.production.state().projectiles.as_deref().unwrap().count,
+        run.production.projectiles().unwrap().count,
         projectiles::ShotCount(0)
     );
     let later = run
@@ -314,7 +314,7 @@ fn run_until(policy: Option<&str>, last: u64) {
         match cut {
             157 => {
                 launch_offers(&run, &report);
-                launch = run.production.state().projectiles.clone();
+                launch = run.production.projectiles().cloned().map(Box::new);
             }
             177 => last_tangible_visit(&run, &report, launch.as_deref().unwrap()),
             _ => {}
@@ -328,8 +328,7 @@ fn run_until(policy: Option<&str>, last: u64) {
             compare_doors(&run, &turn.current.wram);
         }
         let expected = weapons::expected(&turn.current.wram, &power).unwrap();
-        let actual =
-            weapons::initial(run.production.state().projectiles.as_deref().unwrap()).unwrap();
+        let actual = weapons::initial(run.production.projectiles().unwrap()).unwrap();
         assert_eq!(compared(cut, &expected, &actual), Ok(()));
     }
 }

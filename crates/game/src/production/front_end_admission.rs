@@ -37,7 +37,7 @@ impl Production {
 
     #[must_use]
     pub fn front_end(&self) -> Option<&front_end::State<OpeningMusicState>> {
-        let crate::ModeState::FrontEnd(front) = self.world().mode.as_ref()? else {
+        let crate::ModeState::FrontEnd(front) = self.mode()? else {
             return None;
         };
         Some(&front.state)
@@ -45,7 +45,7 @@ impl Production {
 
     #[must_use]
     pub fn played(&self) -> Option<&super::played::State> {
-        let crate::ModeState::Played(room) = self.world().mode.as_ref()? else {
+        let crate::ModeState::Played(room) = self.mode()? else {
             return None;
         };
         Some(room)

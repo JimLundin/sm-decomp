@@ -61,7 +61,7 @@ impl Production {
         input: FrameInput<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.state().clone();
+        let mut candidate = self.composed().ok_or(ProductionFault::WrongScope)?.clone();
         let wrong = ProductionFault::WrongScope;
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(wrong);
@@ -114,7 +114,7 @@ impl Production {
             .advance(selection, played_input)?
             .for_saved_arrival(arrival.station)?;
         self.commit(Self {
-            admitted: systems::Admitted::new(arrived, selection, None),
+            admitted: systems::Admitted::new(arrived, selection).map_err(|_| wrong)?,
             journey: None,
             context: Box::new(context),
         });

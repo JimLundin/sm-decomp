@@ -22,7 +22,7 @@ pub(crate) fn check_receiving(
     let Scene::Flight(flight) = &run.scene else {
         return Err(missing());
     };
-    let clock = production.world().frame_clock.ok_or_else(missing)?;
+    let clock = production.frame_clock().ok_or_else(missing)?;
     let video = production.video().ok_or_else(missing)?;
     if !run.is_loading()
         || word(current, 0x0998)? != 6

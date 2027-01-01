@@ -297,8 +297,7 @@ fn carry_flight(
         return Err(missing());
     };
     let run = landing_run(state, &last, &crateria, departure)?;
-    let world = production.world();
-    let carried_clock = world.frame_clock.ok_or_else(missing)?;
+    let carried_clock = production.frame_clock().ok_or_else(missing)?;
     let clock = game::production::played::frame::State {
         random,
         ..carried_clock
@@ -308,9 +307,9 @@ fn carry_flight(
             mode: Some(game::ModeState::Escape(Box::new(
                 escape_departure::State::LandingSite(Box::new(run)),
             ))),
-            video: world.video.clone(),
+            video: production.video_state().cloned(),
             frame_clock: Some(clock),
-            progress: world.progress.clone(),
+            progress: production.progress().cloned(),
             ..game::State::default()
         },
         last,
@@ -598,9 +597,8 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
     let Some(escape_departure::State::LandingSite(run)) = production.escape() else {
         return Err(missing());
     };
-    let world = production.world();
-    let clock = world.frame_clock.ok_or_else(missing)?;
-    let progress = world.progress.as_ref().ok_or_else(missing)?;
+    let clock = production.frame_clock().ok_or_else(missing)?;
+    let progress = production.progress().ok_or_else(missing)?;
     let loader = &run.loader;
     let maps = loader
         .maps()

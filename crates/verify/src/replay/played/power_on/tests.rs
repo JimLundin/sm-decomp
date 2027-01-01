@@ -85,7 +85,7 @@ fn with_opening(
             super::front_end::Continuation { state },
         ))),
         frame_clock,
-        ..run.current().world().clone()
+        ..run.current().composed().unwrap().clone()
     };
     Production::admit_scene_state(
         world,
@@ -223,7 +223,7 @@ fn hidden_front_end(
         playing_intro(&mut constructed).scene.intro.fight,
         FightVisibility::InFront
     );
-    let mut world = with_opening(run, constructed, run.production.world().frame_clock);
+    let mut world = with_opening(run, constructed, run.production.frame_clock());
     let _ = world.advance_front_end(input).unwrap();
     world.front_end().unwrap().clone()
 }
@@ -369,7 +369,7 @@ fn check_scoped_restoration(run: &super::Run) {
     use game::production::AdmissionFault::{ContentChanged, RulesChanged, WrongScope};
     let live = &run.production;
     let saved = live.save().unwrap();
-    let scoped = with_opening(run, run.state().unwrap().clone(), live.world().frame_clock);
+    let scoped = with_opening(run, run.state().unwrap().clone(), live.frame_clock());
     let rules = Rules {
         front_end: Some(super::RULES.screens),
         ..Rules::default()
@@ -403,7 +403,7 @@ fn check_scoped_restoration(run: &super::Run) {
 fn check_battle_restore(run: &super::Run) {
     use game::production::AdmissionFault;
     let saved = run.production.save().unwrap();
-    let mut world = run.production.world().clone();
+    let mut world = run.production.composed().unwrap().clone();
     let entry = front_end_mode(&mut world).expect("expected the opening");
     let battle = intro_actors(&mut entry.state).battle.as_mut().unwrap();
     let brain = battle.encounter.brain.as_mut().unwrap();
@@ -430,7 +430,7 @@ fn check_battle_restore(run: &super::Run) {
 
 fn check_title_sequence(production: &Production, cut: u64) {
     if let Some(expected) = title_random(cut) {
-        let clock = production.world().frame_clock.unwrap();
+        let clock = production.frame_clock().unwrap();
         assert_eq!(clock.random.number.0, expected, "title cut {cut}");
         if cut == 271 {
             assert_eq!(clock.finished_frames, 1);
@@ -466,13 +466,14 @@ fn check_flight_entry(
     let expected = *health;
     let exited = run.outgoing.as_ref().unwrap();
     check_flying_run(&run.production);
-    let opening = with_opening(run, state, exited.world().frame_clock);
+    let opening = with_opening(run, state, exited.frame_clock());
     refuse_retired_intro(&opening);
     let assets = flight_content(&run.production).expect("missing admitted flight");
     let mut flight = opening.clone();
     flight.enter_flight(handoff, assets).unwrap();
     let controls = flight
-        .state()
+        .composed()
+        .unwrap()
         .cartridge
         .as_ref()
         .unwrap()
@@ -639,7 +640,7 @@ fn arrived_world(
     trial: &Production,
     seed: &oracle_record::FrameRecord,
 ) -> game::State<OpeningMusicState> {
-    let mut world = trial.world().clone();
+    let mut world = trial.composed().unwrap().clone();
     let state = flight_mode(&mut world).expect("flight state");
     assert_eq!(
         state.goal,
@@ -658,7 +659,10 @@ fn check_restored_room(restored: &Production, trial: &Production) {
     use crate::replay::played;
     assert_eq!(restored.transport(), trial.transport());
     assert_eq!(restored.content().audio, trial.content().audio);
-    assert_eq!(restored.state().cartridge, trial.state().cartridge);
+    assert_eq!(
+        restored.composed().unwrap().cartridge,
+        trial.composed().unwrap().cartridge
+    );
     assert_eq!(restored.video(), trial.video());
     let target = &played::room(restored).unwrap().state.palette.target;
     assert_eq!([target.0[145], target.0[177]], [render::Colour::BLACK; 2]);
@@ -973,7 +977,7 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     let poses = actor.turns.poses;
     let stock = actors.entry.supplies.ammunition;
 
-    let mut world = with_opening(run, state, run.production.world().frame_clock);
+    let mut world = with_opening(run, state, run.production.frame_clock());
     let _ = world.advance_front_end(input).unwrap();
     let mut front_end = world.front_end().unwrap().clone();
 
@@ -1725,7 +1729,7 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
         assert!(frame.pad == controller.pad(), "controller at {cut}");
         let _ = opening.advance(current, cut);
         assert!(
-            frame.game.state() == opening.run.current().state(),
+            frame.game.composed().unwrap() == opening.run.current().composed().unwrap(),
             "boot state at {cut}"
         );
     }
@@ -1734,7 +1738,7 @@ fn headless_boot_matches_each_recorded_cut_until_the_upload_reply() {
     let stopped = player.step(Some(boot_timing(&next)), || Err(Stop::EndOfInput));
     assert_eq!(stopped.err(), Some(Stop::SoundDriverUpload));
     assert!(
-        game.state() == opening.run.current().state(),
+        game.composed().unwrap() == opening.run.current().composed().unwrap(),
         "refused boot cut advanced"
     );
 }

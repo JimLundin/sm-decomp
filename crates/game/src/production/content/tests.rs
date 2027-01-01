@@ -55,8 +55,8 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let world = empty_world();
     let input = || aiming_up(&world);
     let _ = control.advance(input()).unwrap();
-    let initial = admitted.world().movement.as_ref().unwrap().pose;
-    let selected = control.world().movement.as_ref().unwrap().pose;
+    let initial = admitted.movement().unwrap().pose;
+    let selected = control.movement().unwrap().pose;
     let aimed = player::pose::Pose {
         aim: player::pose::Aim::Up,
         ..initial
