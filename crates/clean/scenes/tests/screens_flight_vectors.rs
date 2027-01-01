@@ -361,6 +361,7 @@ impl<'de> Deserialize<'de> for PictureRow {
             Notation::Label(label) => match label.as_str() {
                 "InstallFlightArt" => Ok(FlightPictureRequest::InstallFlightArt),
                 "ShowGunshipRear" => Ok(FlightPictureRequest::ShowGunshipRear),
+                "ClearStationLabel" => Ok(FlightPictureRequest::ClearStationLabel),
                 "StopColourEffects" => Ok(FlightPictureRequest::ColourEffect(Request::StopAll)),
                 _ => Err(D::Error::custom(label)),
             }?,
@@ -1420,6 +1421,7 @@ fn malformed_picture_requests_are_rejected() {
         "{ StopColourEffects = {} }",
         "{ InstallFlightArt = 1 }",
         "{ ShowGunshipRear = {} }",
+        "{ ClearStationLabel = {} }",
     ] {
         let row = format!("picture_requests = [{request}]");
         assert!(toml::from_str::<OutputRow>(&row).is_err(), "{row}");

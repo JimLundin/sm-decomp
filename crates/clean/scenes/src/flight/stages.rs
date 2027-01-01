@@ -23,6 +23,7 @@ use types::program::clip;
 pub enum FlightPictureRequest {
     InstallFlightArt,
     ShowGunshipRear,
+    ClearStationLabel,
     ColourEffect(Request),
 }
 
@@ -103,7 +104,7 @@ impl State {
         rules: Rules,
     ) -> StageEvents {
         match self.stage {
-            FlightStage::FlyingAway => StageEvents::typing(self.fly_away(scene, rules)),
+            FlightStage::FlyingAway => self.fly_away(scene, rules),
             FlightStage::Label(progress) => {
                 StageEvents::typing(self.type_label(progress, &scene.label, rules))
             }
@@ -195,7 +196,7 @@ impl State {
         }
     }
 
-    fn fly_away(&mut self, scene: &Scene, rules: Rules) -> Option<TypedLetter> {
+    fn fly_away(&mut self, scene: &Scene, rules: Rules) -> StageEvents {
         self.flash = faded(self.flash);
         let pose = self.pose;
         let scroll = pose.scroll;
@@ -215,16 +216,20 @@ impl State {
             zoom: zoom.shifted(band.step),
             ..drifted
         };
-        None
+        StageEvents::NONE
     }
 
     fn start_station_label(
         &mut self,
         label: &Program<Clip<Keystroke>>,
         rules: Rules,
-    ) -> Option<TypedLetter> {
+    ) -> StageEvents {
         self.pose = PLANE_AT_REST;
-        self.type_label(clip::START, label, rules)
+        StageEvents {
+            picture_requests: vec![FlightPictureRequest::ClearStationLabel],
+            typed: self.type_label(clip::START, label, rules),
+            ..StageEvents::NONE
+        }
     }
 
     fn type_label(
