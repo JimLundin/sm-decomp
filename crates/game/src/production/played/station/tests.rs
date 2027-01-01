@@ -152,6 +152,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
                 sinks: PictureSinks::ENCODE,
             },
             &mut sound,
+            None,
         )
         .unwrap();
     assert_eq!(candidate.player.report.samus.position, position);

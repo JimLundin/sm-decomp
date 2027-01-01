@@ -129,6 +129,7 @@ impl Report {
 pub struct State {
     pub actors: StationActors,
     pub warning_wait: Option<WarningWait>,
+    pub contacts: Option<crate::production::contacts::Saved>,
     pub supplementary: actors::SupplementaryActors,
     pub pad_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
@@ -169,7 +170,7 @@ impl Running {
     }
 }
 
-pub(super) struct Enemies {
+pub(in crate::production) struct Enemies {
     pub(super) actors: Option<StationActors>,
     pub(super) warning_wait: Option<WarningWait>,
     supplementary: Option<actors::SupplementaryActors>,
@@ -183,14 +184,14 @@ pub(super) struct Enemies {
 }
 
 #[derive(Default)]
-pub(super) struct Deferred {
+pub(in crate::production) struct Deferred {
     doors: Vec<actors::door::Run>,
     lights: Option<Lights>,
     steam_hit: Option<Hit>,
 }
 
-pub(super) struct OwnerInputs {
-    pub(super) random: shared_random::RandomSequence,
+pub(in crate::production) struct OwnerInputs {
+    pub(in crate::production) random: shared_random::RandomSequence,
     pub(super) palette: Palettes,
 }
 
@@ -242,13 +243,13 @@ struct EnemyVisit {
     scope: PopulationScope,
 }
 
-pub(super) struct Population<'a> {
-    pub(super) state: &'a super::State,
-    pub(super) timing: Timing,
+pub(in crate::production) struct Population<'a> {
+    pub(in crate::production) state: &'a super::State,
+    pub(in crate::production) timing: Timing,
     pub(super) clock: super::frame::State,
     pub(super) progress: &'a Progress,
-    pub(super) content: &'a Content,
-    pub(super) rules: &'a Rules,
+    pub(in crate::production) content: &'a Content,
+    pub(in crate::production) rules: &'a Rules,
 }
 
 impl<'a> Population<'a> {
@@ -268,7 +269,7 @@ impl<'a> Population<'a> {
 }
 
 impl Population<'_> {
-    pub(super) fn turn(
+    pub(in crate::production) fn turn(
         self,
         offer: PopulationOffer,
         inputs: &mut OwnerInputs,
@@ -595,7 +596,7 @@ impl Population<'_> {
         }
     }
 
-    fn frame_start(
+    pub(in crate::production) fn frame_start(
         &self,
         position: Position,
         presence: SamusPresence,
@@ -656,6 +657,17 @@ impl Population<'_> {
             ..Enemies::none(quake)
         }
         .receipt(population)
+    }
+
+    pub(in crate::production) fn doors(
+        &self,
+        population: PopulationFrame,
+        owners: &mut OwnerInputs,
+    ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
+        owners.resume_random(shared_random::RandomNumber(population.station.random));
+        let quake = followed_quake(self.state, &population.station);
+        self.show_population_colours(&population, None, owners)?;
+        Enemies::none(quake).receipt(population)
     }
 
     fn show_population_colours(

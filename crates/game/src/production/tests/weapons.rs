@@ -11,6 +11,7 @@ use data::assets::{projectile, samus};
 use std::num::Wrapping;
 use types::weapons::FiringDirection;
 
+mod door_contacts;
 mod power;
 mod room;
 

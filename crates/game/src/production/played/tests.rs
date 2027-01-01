@@ -154,7 +154,7 @@ fn room() -> passage::Room {
     }
 }
 
-pub(super) fn state(doors: Vec<CeresDoor>) -> State {
+pub(in crate::production) fn state(doors: Vec<CeresDoor>) -> State {
     state_at_stage(doors, Stage::Calm)
 }
 
@@ -241,6 +241,7 @@ pub(in crate::production) fn blank_hud() -> hud::HudState {
 fn calm_station(doors: Vec<CeresDoor>, stage: Stage) -> station::State {
     station::State {
         warning_wait: None,
+        contacts: None,
         supplementary: actors::SupplementaryActors::empty(),
         actors: actors::population::roster::StationActors::new(
             doors
@@ -280,7 +281,7 @@ pub(super) fn clock() -> frame::State {
     }
 }
 
-pub(super) fn inputs(held: types::Buttons) -> Inputs {
+pub(in crate::production) fn inputs(held: types::Buttons) -> Inputs {
     physical_inputs(held, held)
 }
 
@@ -330,7 +331,7 @@ fn fixture_buttons(actions: types::Buttons) -> Set<types::ControllerButton> {
     })
 }
 
-pub(super) fn hud_frame() -> HudFrame {
+pub(in crate::production) fn hud_frame() -> HudFrame {
     HudFrame {
         buttons: hud::ItemButtons {
             select: SelectButton::NotPressed,
@@ -449,7 +450,7 @@ mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;
 mod scroll;
-mod sound_admission;
+pub(in crate::production) mod sound_admission;
 pub(super) mod sprite_budget;
 #[path = "../../../../clean/actors/tests/vent_fixture/mod.rs"]
 mod vent_fixture;
@@ -462,7 +463,7 @@ fn depths() -> data::assets::actors::DrawingDepths {
     }
 }
 
-pub(super) fn held_door(
+pub(in crate::production) fn held_door(
     variant: actors::door::DoorVariant,
     phase: actors::door::phase::Phase,
     hold: u16,
@@ -764,7 +765,7 @@ pub(in crate::production) fn doors_at(phase: rooms::doors::Phase) -> Doors {
     })
 }
 
-pub(super) fn passing() -> Passing {
+pub(in crate::production) fn passing() -> Passing {
     Passing {
         timing: Timing {
             work_begun: session::modes::WorkStart::Began,

@@ -63,6 +63,7 @@ impl super::rows::Rows<'_> {
             .expect("a handoff sampled at the cut")
     }
 }
+mod door_contacts;
 mod station_slots;
 
 pub(super) fn flip_word(vram: &mut game::state::video::Vram, at: usize, bits: u16) {

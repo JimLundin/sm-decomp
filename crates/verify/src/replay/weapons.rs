@@ -287,6 +287,27 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
         .map_err(|_| unsupported("weapons terrain production capability"))
 }
 
+pub(crate) fn contact_facts(wram: &[u8]) -> Result<collision::ContactFacts, Outcome> {
+    Ok(collision::ContactFacts {
+        actor_updates: match word(wram, 0x0e4c)? {
+            0 => ActorUpdates::Disabled,
+            _ => ActorUpdates::Enabled,
+        },
+        interactions: match word(wram, 0x0e12)? {
+            0 => Interactions::Enabled,
+            _ => Interactions::Disabled,
+        },
+        samus_time: match word(wram, 0x0a78)? {
+            0 => ContactTime::Running,
+            _ => ContactTime::Stopped,
+        },
+        enemies_time: match word(wram, 0x185e)? {
+            0 => ContactTime::Running,
+            _ => ContactTime::Stopped,
+        },
+    })
+}
+
 fn opportunity(
     wram: &[u8],
     occurrence: usize,
@@ -297,27 +318,16 @@ fn opportunity(
     let w = |at: usize| word(wram, at.saturating_add(offset));
     watched_door(wram, offset)?;
     let door = door_contact(wram, offset, radius)?;
+    let facts = contact_facts(wram)?;
     Ok(DoorOpportunity {
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(slot),
         door,
         conditions: collision::ContactConditions {
-            actor_updates: match word(wram, 0x0e4c)? {
-                0 => ActorUpdates::Disabled,
-                _ => ActorUpdates::Enabled,
-            },
-            interactions: match word(wram, 0x0e12)? {
-                0 => Interactions::Enabled,
-                _ => Interactions::Disabled,
-            },
-            samus_time: match word(wram, 0x0a78)? {
-                0 => ContactTime::Running,
-                _ => ContactTime::Stopped,
-            },
-            enemies_time: match word(wram, 0x185e)? {
-                0 => ContactTime::Running,
-                _ => ContactTime::Stopped,
-            },
+            actor_updates: facts.actor_updates,
+            interactions: facts.interactions,
+            samus_time: facts.samus_time,
+            enemies_time: facts.enemies_time,
             processing_membership: collision::ProcessingMembership::Present,
             protection_remaining: collision::ProtectionFrames(w(0x0fa0)?),
         },

@@ -6,7 +6,7 @@ use crate::production::{AdmissionFault, PowerRoomSnapshot, RoomAdmission, power}
 use projectiles::{FixedPosition, PixelFraction, ShotSlot, State};
 use types::Pair;
 
-fn flying() -> State {
+pub(super) fn flying() -> State {
     let shot = super::holding(projectiles::ShotBody {
         position: Pair {
             x: FixedPosition::from_parts(128, PixelFraction(1)),

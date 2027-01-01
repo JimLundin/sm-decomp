@@ -1,4 +1,5 @@
 use flow::modes::OpeningMusicState;
+pub mod contacts;
 pub(super) mod encounter;
 pub(super) mod intro_timing;
 pub mod power;
@@ -62,6 +63,7 @@ pub struct Rules {
     pub camera: camera::Rules,
     pub progress: session::progress::Rules,
     pub projectiles: projectiles::Rules,
+    pub door_contacts: Option<contacts::Policy>,
     pub flashback: flashback::Rules,
     pub intro: scenes::intro::Rules,
     pub departure: departure::Rules,
@@ -89,6 +91,7 @@ impl Default for Rules {
             camera: camera::Rules::REFERENCE,
             progress: session::progress::Rules::default(),
             projectiles: projectiles::Rules::REFERENCE,
+            door_contacts: None,
             flashback: flashback::Rules::REFERENCE,
             intro: scenes::intro::Rules::REFERENCE,
             departure: departure::Rules::REFERENCE,
@@ -184,6 +187,7 @@ pub enum SceneFrame<'a> {
     Zebes(played::zebes::Cut),
     LandingSite(landing_site::Work),
     Played(super::RoomCut<'a>),
+    DoorContacts(contacts::Cut<'a>),
     Station {
         pad: player::controls::ControllerSample,
         passing: &'a played::passage::Passing,
@@ -213,6 +217,7 @@ pub enum SceneOutputs {
     Intro(Option<Box<scenes::intro::IntroReport>>),
     Escape(escape_departure::Output),
     Played(Box<super::RoomOutput>),
+    DoorContacts(Box<contacts::Output>),
     RidleyFlyby(Box<played::station::FlybyOutput>),
     FrontEnd(Box<front_end::FrameReport>),
     SavedArrival(Box<super::saved_arrival::Started>),
@@ -600,7 +605,8 @@ fn validate_scene(
             validate_escape(state, world, escape, rules)
         }
         (Some(ModeState::Played(state)), Some(SceneContent::Played(played))) => {
-            validate_played(world, state, played, rules)
+            validate_played(world, state, played, rules)?;
+            contacts::validate(world, state, played, rules)
                 .and_then(|()| validate_room_shots(world, selection, content.projectiles.as_ref()))
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
@@ -754,7 +760,7 @@ fn advance_video_mode(
             }
         }
         (_, Some(SceneContent::Played(content)), SceneFrame::Played(cut)) => {
-            super::room_admission::advance_room(world, cut, content, rules.played.as_ref())
+            super::room_admission::advance_room(world, cut, content, rules.played.as_ref(), None)
                 .map(|out| SceneOutputs::Played(Box::new(out)))
         }
         (
@@ -1026,6 +1032,8 @@ impl FrameWork<'_> {
         if selection.contains(System::Scene)
             && self.world.projectiles.is_some()
             && matches!(self.world.mode, Some(ModeState::Played(_)))
+            && (!matches!(borrowed.scene, Some(SceneFrame::DoorContacts(_)))
+                || borrowed.projectiles.is_some())
         {
             return Err(ProductionFault::Unsupported(Unsupported::Power(
                 power::Refusal::UnsupportedVisit,
@@ -1288,6 +1296,11 @@ impl FrameWork<'_> {
                 frame,
             )
             .map(SceneOutputs::Escape),
+            (
+                Some(ModeState::Played(_)),
+                Some(SceneContent::Played(room)),
+                SceneFrame::DoorContacts(cut),
+            ) => contacts::advance(self.world, self.content, self.rules, room, cut),
             (_, content, scene_input) => {
                 advance_video_mode(self.world, content, self.rules, scene_input)
             }

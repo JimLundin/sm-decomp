@@ -1,4 +1,5 @@
 use self::room_video::RoomVideo;
+use super::contacts;
 use session::progress::Progress;
 pub mod arrival;
 mod camera;
@@ -140,15 +141,6 @@ pub struct Content {
     pub ridley_picture: Option<actors::bosses::ridley::art::RidleyArt>,
 }
 
-const fn admitted_population<
-    Turn,
-    A: FnOnce(play::PopulationOffer, &mut station::OwnerInputs) -> Turn,
->(
-    population: A,
-) -> play::ScheduledTurn<A> {
-    play::ScheduledTurn::Admitted(population)
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Rules {
     pub sprites: render::budget::Rules,
@@ -255,6 +247,7 @@ pub enum Fault {
     CartridgeReceipt,
     Actor(station::ActorFault),
     Encounter(actors::population::encounter::WarningRefusal),
+    DoorContacts(contacts::Refusal),
     ActorRestore(actors::population::ActorRestoreRefusal),
     ArrivalGraphics,
     DoorEnemyGraphics,
@@ -433,6 +426,14 @@ impl State {
     }
 
     pub fn step(&mut self, work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
+        self.step_room(work, None)
+    }
+
+    pub(super) fn step_room(
+        &mut self,
+        work: frame::RoomTurnFrame<'_>,
+        contacts: Option<&mut contacts::Work<'_>>,
+    ) -> Result<Outputs, Fault> {
         let room_video = work.room_video;
         let sinks = work.sinks;
         let content = work.content;
@@ -442,11 +443,12 @@ impl State {
         room_video.route_shaft_sprites(self.station.escape_shaft.as_ref().map(|_| sinks));
         let passing = work.turn.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
+        contacts::check_turn(&self.station, turn, contacts.as_deref())?;
         let mut room_frame = frame::RoomTurnFrame { room_video, ..work };
         let output = match turn {
             play::RoomTurn::Preparation => self.prepare(&mut room_frame),
             play::RoomTurn::Passage => self.pass(room_frame),
-            play::RoomTurn::Play => self.play(room_frame),
+            play::RoomTurn::Play => self.play(room_frame, contacts),
         }?;
         sinks.display.receive((), || {
             self.prepare_station(room_video, &output.station, content)
@@ -531,13 +533,17 @@ impl State {
         Ok(())
     }
 
-    fn play(&mut self, mut work: frame::RoomTurnFrame<'_>) -> Result<Outputs, Fault> {
+    fn play(
+        &mut self,
+        mut work: frame::RoomTurnFrame<'_>,
+        contacts: Option<&mut contacts::Work<'_>>,
+    ) -> Result<Outputs, Fault> {
         let admitted = &work.turn.passing.admitted;
         let Suit::Power = work.turn.inputs.items.suit() else {
             return Err(Fault::Suit);
         };
         let mut sound = play::RoomSound::new(self.effect_sender(work.content)?);
-        let candidates = self.run_room_turn(&work, &mut sound)?;
+        let candidates = self.run_room_turn(&work, &mut sound, contacts)?;
         let prepared = self.prepare_ordinary_candidate(candidates, work.content)?;
         let chosen = self.choose_doors(&work, prepared.candidate)?;
         let drawn = self.draw_room(&mut work, chosen.doors)?;
@@ -813,6 +819,7 @@ impl State {
         &self,
         work: &frame::RoomTurnFrame<'_>,
         sound: &mut play::RoomSound,
+        contacts: Option<&mut contacts::Work<'_>>,
     ) -> Result<OrdinaryCandidates, Fault> {
         let Frame {
             inputs, passing, ..
@@ -825,13 +832,14 @@ impl State {
             content: work.content,
             rules: work.rules,
         };
-        let turn = admission
-            .running_cut(
-                admitted_population(|offer, owners| population.turn(offer, owners)),
-                |encounter, batch| moving.turn(encounter, batch),
-                self.samus.movement.position,
-            )
-            .run(self.owner_inputs(*work.clock, passing.timing), sound)?;
+        let turn = contacts::schedule(
+            contacts,
+            admission,
+            population,
+            self.owner_inputs(*work.clock, passing.timing),
+            |encounter, batch| moving.turn(encounter, batch),
+            sound,
+        )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
             samus::RoomTurn::from_admission(turn.player, self.samus, admission, passing.timing);

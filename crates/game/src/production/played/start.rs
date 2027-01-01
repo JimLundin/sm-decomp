@@ -144,6 +144,7 @@ fn calm_station(
     super::station::State {
         actors: placed.actors,
         warning_wait,
+        contacts: None,
         supplementary: placed.supplementary,
         pad_cover: crate::production::shaft::GONE,
         escape_shaft: None,

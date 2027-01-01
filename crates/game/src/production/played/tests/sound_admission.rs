@@ -188,7 +188,7 @@ fn suppressed_spin(waiting: u8) -> EffectOfferResult {
     }
 }
 
-pub(super) fn service(opportunity: EffectService) -> Passing {
+pub(in crate::production) fn service(opportunity: EffectService) -> Passing {
     let Passing { timing, admitted } = passing();
     let audio = admitted.audio;
     Passing {
@@ -203,7 +203,7 @@ pub(super) fn service(opportunity: EffectService) -> Passing {
     }
 }
 
-pub(super) fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
+pub(in crate::production) fn replies(ambient: Request) -> EnumMap<SoundGroup, Request> {
     EnumMap::from_array([Request::Absent, ambient, Request::Absent])
 }
 

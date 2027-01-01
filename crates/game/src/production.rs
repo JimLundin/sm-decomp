@@ -43,12 +43,12 @@ use content::Context;
 pub use content::MovementContent;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
-pub use systems::power;
 pub use systems::{
     AudioFrame, Bus, Content, FrameInput, MovementAudioWork, MovementFrame, ObservedAppearance,
     ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame,
     SceneOutputs, Selection, System,
 };
+pub use systems::{contacts, power};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum AdmissionFault {
