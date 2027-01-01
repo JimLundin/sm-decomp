@@ -210,6 +210,19 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
+            systems::Admitted::Appearance(state) => {
+                let update = systems::FrameWork::advance_appearance(
+                    *state,
+                    content.appearance.as_deref(),
+                    &rules.appearance,
+                    active_input,
+                )?;
+                self.admitted = systems::Admitted::Appearance(update.after);
+                Ok(Bus {
+                    appearance: Some(update.outputs),
+                    ..Bus::default()
+                })
+            }
             systems::Admitted::Camera(state) => {
                 let next = systems::FrameWork::advance_camera(*state, &rules.camera, active_input)?;
                 self.admitted = systems::Admitted::Camera(next);

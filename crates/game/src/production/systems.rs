@@ -947,6 +947,7 @@ fn advance_escape(
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Admitted {
+    Appearance(appearance::Appearance),
     Camera(camera::Camera),
     Progress(Box<Progress>),
     Composed {
@@ -964,15 +965,16 @@ impl Admitted {
         world: Box<State<OpeningMusicState>>,
         selection: Selection,
     ) -> Result<Self, AdmissionFault> {
+        let appearance_only = is_selected_only(selection, System::Appearance);
         let camera_only = is_selected_only(selection, System::Camera);
-        if !camera_only && !is_selected_only(selection, System::Progress) {
+        if !appearance_only && !camera_only && !is_selected_only(selection, System::Progress) {
             return Ok(Self::Composed { world, selection });
         }
         let State {
             movement: None,
             figure: None,
             mode: None,
-            appearance: None,
+            appearance,
             camera,
             progress,
             projectiles: None,
@@ -984,15 +986,19 @@ impl Admitted {
         else {
             return Err(AdmissionFault::WrongScope);
         };
-        match (camera, progress) {
-            (Some(state), None) if camera_only => Ok(Self::Camera(state)),
-            (None, Some(state)) if !camera_only => Ok(Self::Progress(Box::new(state))),
+        match (appearance, camera, progress) {
+            (Some(state), None, None) if appearance_only => Ok(Self::Appearance(state)),
+            (None, Some(state), None) if camera_only => Ok(Self::Camera(state)),
+            (None, None, Some(state)) if !appearance_only && !camera_only => {
+                Ok(Self::Progress(Box::new(state)))
+            }
             _ => Err(AdmissionFault::WrongScope),
         }
     }
 
     pub(super) fn selection(&self) -> Selection {
         match self {
+            Self::Appearance(_) => types::set_of([System::Appearance]),
             Self::Camera(_) => types::set_of([System::Camera]),
             Self::Progress(_) => types::set_of([System::Progress]),
             Self::Composed { selection, .. } => *selection,
@@ -1001,6 +1007,7 @@ impl Admitted {
 
     pub(super) fn save(&self) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
         match self {
+            Self::Appearance(state) => canonical::try_to_bytes(state),
             Self::Camera(state) => canonical::try_to_bytes(state),
             Self::Progress(state) => canonical::try_to_bytes(state),
             Self::Composed { world, .. } => crate::exact::checkpoint::save_world(world),
@@ -1010,14 +1017,16 @@ impl Admitted {
     #[cfg(test)]
     pub(super) fn composed_mut(&mut self) -> Option<&mut State<OpeningMusicState>> {
         match self {
-            Self::Camera(_) | Self::Progress(_) => None,
+            Self::Appearance(_) | Self::Camera(_) | Self::Progress(_) => None,
             Self::Composed { world, .. } => Some(world),
         }
     }
 
     pub(super) fn into_world(self) -> Result<Box<State<OpeningMusicState>>, AdmissionFault> {
         match self {
-            Self::Camera(_) | Self::Progress(_) => Err(AdmissionFault::WrongScope),
+            Self::Appearance(_) | Self::Camera(_) | Self::Progress(_) => {
+                Err(AdmissionFault::WrongScope)
+            }
             Self::Composed { world, .. } => Ok(world),
         }
     }
@@ -1183,12 +1192,7 @@ impl FrameWork<'_> {
                 ..bus
             }),
             System::Appearance => Ok(Bus {
-                appearance: Some(self.step_appearance(
-                    borrowed,
-                    ProductionFault::Unsupported(Unsupported::MissingSystemInput(
-                        System::Appearance,
-                    )),
-                )?),
+                appearance: Some(self.step_appearance(borrowed)?),
                 ..bus
             }),
             System::Camera => self.camera_bus(borrowed, bus),
@@ -1223,19 +1227,44 @@ impl FrameWork<'_> {
     fn step_appearance(
         &mut self,
         borrowed: FrameInput<'_>,
-        missing: ProductionFault,
     ) -> Result<appearance::FrameOutputs, ProductionFault> {
-        let wrong = ProductionFault::WrongScope;
-        let state = self.world.appearance.ok_or(wrong)?;
-        let content = self.appearance.take().ok_or(wrong)?;
-        let frame = borrowed.appearance.ok_or(missing)?;
-        let model = player::appearance::AppearanceModel {
-            content: content.content(),
-            rules: &self.rules.appearance,
-        };
-        let updated = animation::play(state, &model, frame).map_err(ProductionFault::Appearance)?;
+        let updated = Self::animate(
+            self.world.appearance.ok_or(ProductionFault::WrongScope)?,
+            self.appearance.take(),
+            &self.rules.appearance,
+            borrowed.appearance,
+        )?;
         self.world.hold_appearance(updated.after);
         Ok(updated.outputs)
+    }
+
+    pub(super) fn advance_appearance(
+        state: appearance::Appearance,
+        content: Option<&AppearanceContent>,
+        rules: &appearance::AppearanceRules,
+        borrowed: FrameInput<'_>,
+    ) -> Result<appearance::AppearanceUpdate, ProductionFault> {
+        if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_)) {
+            return Err(ProductionFault::WrongScope);
+        }
+        Self::animate(state, content, rules, borrowed.appearance)
+    }
+
+    fn animate(
+        state: appearance::Appearance,
+        content: Option<&AppearanceContent>,
+        rules: &appearance::AppearanceRules,
+        frame: Option<ObservedAppearance<'_>>,
+    ) -> Result<appearance::AppearanceUpdate, ProductionFault> {
+        let clips = content.ok_or(ProductionFault::WrongScope)?;
+        let observed = frame.ok_or(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Appearance),
+        ))?;
+        let model = appearance::AppearanceModel {
+            content: clips.content(),
+            rules,
+        };
+        animation::play(state, &model, observed).map_err(ProductionFault::Appearance)
     }
 
     fn camera_bus(&mut self, borrowed: FrameInput<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
@@ -1500,7 +1529,7 @@ impl super::Production {
     #[must_use]
     pub(crate) const fn composed(&self) -> Option<&State<OpeningMusicState>> {
         match &self.admitted {
-            Admitted::Camera(_) | Admitted::Progress(_) => None,
+            Admitted::Appearance(_) | Admitted::Camera(_) | Admitted::Progress(_) => None,
             Admitted::Composed { world, .. } => Some(world),
         }
     }
@@ -1515,7 +1544,16 @@ impl super::Production {
         content: &Content,
         rules: &Rules,
     ) -> Result<Admitted, AdmissionFault> {
-        if is_selected_only(saved.selection, System::Camera) {
+        if is_selected_only(saved.selection, System::Appearance) {
+            saved.require_scoped()?;
+            let _ = content
+                .appearance
+                .as_ref()
+                .ok_or(AdmissionFault::MissingSystemContent(System::Appearance))?;
+            canonical::from_bytes(&saved.state)
+                .map(Admitted::Appearance)
+                .map_err(AdmissionFault::Checkpoint)
+        } else if is_selected_only(saved.selection, System::Camera) {
             saved.require_scoped()?;
             canonical::from_bytes(&saved.state)
                 .map(Admitted::Camera)
@@ -1587,10 +1625,19 @@ impl super::Production {
     }
 
     #[must_use]
+    pub const fn appearance(&self) -> Option<&appearance::Appearance> {
+        match &self.admitted {
+            Admitted::Appearance(state) => Some(state),
+            Admitted::Camera(_) | Admitted::Progress(_) => None,
+            Admitted::Composed { world, .. } => world.appearance.as_ref(),
+        }
+    }
+
+    #[must_use]
     pub const fn camera(&self) -> Option<&camera::Camera> {
         match &self.admitted {
             Admitted::Camera(state) => Some(state),
-            Admitted::Progress(_) => None,
+            Admitted::Appearance(_) | Admitted::Progress(_) => None,
             Admitted::Composed { world, .. } => world.camera.as_ref(),
         }
     }
@@ -1598,7 +1645,7 @@ impl super::Production {
     #[must_use]
     pub const fn progress(&self) -> Option<&Progress> {
         match &self.admitted {
-            Admitted::Camera(_) => None,
+            Admitted::Appearance(_) | Admitted::Camera(_) => None,
             Admitted::Progress(state) => Some(state),
             Admitted::Composed { world, .. } => world.progress.as_ref(),
         }

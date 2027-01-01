@@ -267,11 +267,6 @@ impl Production {
     }
 
     #[must_use]
-    pub fn appearance(&self) -> Option<&player::appearance::Appearance> {
-        self.composed()?.appearance.as_ref()
-    }
-
-    #[must_use]
     pub fn figure(&self) -> Option<player::appearance::Figure> {
         self.composed()?.figure
     }
