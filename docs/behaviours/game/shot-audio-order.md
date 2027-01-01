@@ -239,3 +239,12 @@ opportunity. The existing Ambient shaft service may
 use its admitted reply; other groups can be tested at the offer boundary.
 Proving passage readiness to continue loading and proving driver clip
 playback are separate dependencies.
+
+## Source references
+
+- [Ordinary running](../../../crates/clean/play/src/running_population.rs)
+  passes the single prepared visit's events to `RoomSoundWork` in
+  `RunningCut::run_prepared` before delivering the population.
+- [Room sound](../../../crates/clean/play/src/room_sound.rs)
+  implements `RoomSoundWork` with `RoomSound::weapons`, `weapon_offer`,
+  `RoomSound::population` and `RoomSound::finish`.
