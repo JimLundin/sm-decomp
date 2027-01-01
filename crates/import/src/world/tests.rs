@@ -253,11 +253,12 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
 }
 
-fn escape(version: &Version) -> bool {
+fn escape_tileset(version: &Version) -> Option<rooms::loader::TilesetId> {
     matches!(
         version.tileset,
         tilesets::CERES_ESCAPE | tilesets::CERES_ELEVATOR_ESCAPE | tilesets::CERES_RIDLEY_ESCAPE
     )
+    .then_some(version.tileset)
 }
 
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
@@ -352,8 +353,16 @@ fn each_room_holds_what_the_decoder_reads() {
         check_versions(cartridge.lorom(), id, room, &decoded);
         if room.place.area == data::room::Area::Ceres {
             let first = room.conditional.first().expect("a conditional state");
-            assert!(escape(&first.version), "escape variant for {id:?}");
-            assert!(!escape(&room.default), "ordinary variant for {id:?}");
+            assert_ne!(
+                escape_tileset(&first.version),
+                None,
+                "escape variant for {id:?}"
+            );
+            assert_eq!(
+                escape_tileset(&room.default),
+                None,
+                "ordinary variant for {id:?}"
+            );
         }
         check_conditions(id, room, &decoded);
     }

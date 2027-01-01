@@ -112,6 +112,10 @@ fn every_registered_tileset_imports_from_the_rom() {
         };
         assert_eq!(tileset.block_source, expected, "{id:?}");
     }
+    check_imported_blocks(&tilesets);
+}
+
+fn check_imported_blocks(tilesets: &Tilesets) {
     for number in 0..0x400 {
         assert_ne!(
             tilesets.block(BRINSTAR, number),

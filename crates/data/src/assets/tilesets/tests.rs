@@ -126,18 +126,17 @@ fn cartridge_tilesets_require_every_original_key_and_no_others() {
 fn the_tileset_codec_orders_supplied_rows_and_preserves_values() {
     use types::keyed::{Row, Table};
     let sets = tilesets().sets;
-    let mut rows: Vec<Row<_, _>> = sets.iter().cloned().collect();
-    rows.reverse();
+    let supplied: Vec<Row<_, _>> = sets.iter().cloned().collect();
+    let rows: Vec<_> = supplied.into_iter().rev().collect();
     let wire = canonical::try_to_bytes(&rows).unwrap();
     let loaded: Table<rooms::loader::TilesetId, Tileset> = canonical::from_bytes(&wire).unwrap();
     assert_eq!(loaded, sets);
     let ordered = canonical::try_to_bytes(&sets).unwrap();
     assert_ne!(wire, ordered);
     assert_eq!(canonical::try_to_bytes(&loaded).unwrap(), ordered);
-    let mut short = ordered.into_vec();
-    let _ = short.pop();
+    let (_, short) = ordered.as_slice().split_last().unwrap();
     assert_eq!(
-        canonical::from_raw_bytes::<Table<rooms::loader::TilesetId, Tileset>>(&short),
+        canonical::from_raw_bytes::<Table<rooms::loader::TilesetId, Tileset>>(short),
         Err(canonical::DecodeError::UnexpectedEnd)
     );
 }
