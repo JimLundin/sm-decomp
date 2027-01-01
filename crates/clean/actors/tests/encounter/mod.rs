@@ -1318,9 +1318,9 @@ fn check_runs(
     foreground: WarningArtUpdate<Art>,
     check: impl Fn(&[&[WarningArtUpdate<Art>]]) -> Option<WarningRefusal>,
 ) {
-    let join: &[_] = &[sprite, foreground];
-    let prefix: &[_] = &[sprite];
-    let suffix: &[_] = &[foreground];
+    let join: &[WarningArtUpdate<Art>] = &[sprite, foreground];
+    let prefix: &[WarningArtUpdate<Art>] = &[sprite];
+    let suffix: &[WarningArtUpdate<Art>] = &[foreground];
     let empty = WarningArtUpdate {
         tiles: &[],
         ..sprite
