@@ -437,20 +437,25 @@ pub(crate) fn planned_clock(
             let slots = plan
                 .writes
                 .into_iter()
-                .try_fold(prefix, |mut slots, piece| {
-                    let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
-                    if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
-                        *destination = ClockPiece {
-                            place: piece.decoded,
-                            mode: piece.mode,
-                            look: piece.look,
-                        };
-                    }
-                    Ok(slots)
-                })?;
+                .try_fold(prefix, insert_clock_piece)?;
             Ok(Some(slots))
         }
     }
+}
+
+fn insert_clock_piece(
+    mut slots: Vec<ClockPiece>,
+    piece: SpritePlacedPiece,
+) -> Result<Vec<ClockPiece>, Refusal> {
+    let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
+    if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
+        *destination = ClockPiece {
+            place: piece.decoded,
+            mode: piece.mode,
+            look: piece.look,
+        };
+    }
+    Ok(slots)
 }
 
 fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
