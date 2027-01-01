@@ -259,16 +259,20 @@ def run_checks(
     cwd: Path | None,
 ) -> int:
     dashboard = (cwd or current_directory()) / "dashboard"
-    if dashboard.is_dir() and (
-        installed_ui := streamed(
-            "npm", "ci", "--ignore-scripts", cwd=dashboard, env=environment
+    if dashboard.is_dir():
+        with measured("ci dashboard-dependencies"):
+            if installed_ui := streamed(
+                "npm", "ci", "--ignore-scripts", cwd=dashboard, env=environment
+            ):
+                return installed_ui
+    with measured("ci checks-run"):
+        status = stream_checks(
+            checks_command(standards, "run"), cwd=cwd, env=environment
         )
-    ):
-        return installed_ui
-    status = stream_checks(
-        checks_command(standards, "run"), cwd=cwd, env=environment
-    )
-    return status or verified_status(standards, environment, cwd=cwd)
+    if status != 0:
+        return status
+    with measured("ci checks-verify"):
+        return verified_status(standards, environment, cwd=cwd)
 
 
 def checks(

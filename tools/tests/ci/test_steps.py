@@ -678,6 +678,18 @@ echo build >> '{tmp_path / "actions"}'
         }),
     )
     assert done.returncode == 0, done.stderr
+    timings = FrozenList(
+        label
+        for label, _, _ in (
+            line.partition(" seconds=") for line in done.stderr.splitlines()
+        )
+        if label.startswith("TIMING ci ")
+    )
+    assert timings[-3:] == (
+        "TIMING ci dashboard-dependencies",
+        "TIMING ci checks-run",
+        "TIMING ci checks-verify",
+    )
     expected = "build\nrun\nverify\n" if isolated else "run\nverify\n"
     assert (tmp_path / "actions").read_text(encoding="utf-8") == expected
 
