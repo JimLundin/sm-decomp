@@ -411,11 +411,14 @@ impl<T> LiveWarningEncounter<'_, T> {
     }
 
     pub fn advance<'b>(
-        &'b mut self,
+        &mut self,
         supplementary: &SupplementaryActors,
         frame: ScopedFrameStart,
         inputs: &TurnInputs<'b, T>,
-    ) -> Result<Option<PopulationTurn<'b, T>>, PopulationRefusal> {
+    ) -> Result<Option<PopulationTurn<'b, T>>, PopulationRefusal>
+    where
+        Self: 'b,
+    {
         if matches!(&inputs.warning, Some(visit) if visit.mode == WarningTurnMode::Held) {
             return Ok(None);
         }

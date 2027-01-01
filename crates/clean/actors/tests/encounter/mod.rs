@@ -418,13 +418,21 @@ fn visit_with_content(
         ScopedFrameStart::room(start(progress)),
         &inputs,
     )?;
-    Ok(match turn {
+    Ok(observe_turn(turn, successor, progress))
+}
+
+fn observe_turn(
+    turn: Option<actors::population::PopulationTurn<'_, Art>>,
+    successor: Option<String>,
+    progress: StationProgress,
+) -> Observation {
+    match turn {
         Some(completed) => observe(completed, successor),
         None => Observation {
             progress,
             output: Output::default(),
         },
-    })
+    }
 }
 
 fn check_refusal(
