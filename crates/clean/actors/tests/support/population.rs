@@ -66,14 +66,12 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct PopulationVector {
-    #[serde(default)]
+struct PopulationRow {
     pub id: String,
-    #[serde(default)]
     pub entries: Vec<String>,
     stage: StageName,
     ridley_outcome: Option<RidleyOutcome>,
-    progress: Option<Vec<(types::Area, types::BossKind)>>,
+    progress: Option<Vec<ProgressKey>>,
     random: u16,
     population: Vec<EntryRow>,
     after: After,
@@ -413,22 +411,65 @@ impl ObservedPlacement {
     }
 }
 
-fn marked(
-    keys: &[(types::Area, types::BossKind)],
-) -> enum_map::EnumMap<types::Area, types::Set<types::BossKind>> {
-    enum_map::EnumMap::from_fn(|a| types::Set::from_fn(|b| keys.contains(&(a, b))))
+#[derive(Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ProgressKey {
+    pub area: types::Area,
+    pub boss: types::BossKind,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Placement {
+    stage: StageName,
+    ridley_outcome: Option<RidleyOutcome>,
+    progress: Option<Vec<ProgressKey>>,
+    random: u16,
+    population: Vec<EntryRow>,
+    after: After,
+}
+fn marked(keys: &[ProgressKey]) -> enum_map::EnumMap<types::Area, types::Set<types::BossKind>> {
+    enum_map::EnumMap::from_fn(|a| {
+        types::Set::from_fn(|b| keys.contains(&ProgressKey { area: a, boss: b }))
+    })
+}
+#[derive(Deserialize)]
+#[serde(from = "PopulationRow")]
+pub(crate) struct PopulationVector {
+    pub id: String,
+    pub entries: Vec<String>,
+    placement: Placement,
+}
+impl From<PopulationRow> for PopulationVector {
+    fn from(row: PopulationRow) -> Self {
+        Self {
+            id: row.id,
+            entries: row.entries,
+            placement: Placement {
+                stage: row.stage,
+                ridley_outcome: row.ridley_outcome,
+                progress: row.progress,
+                random: row.random,
+                population: row.population,
+                after: row.after,
+            },
+        }
+    }
 }
 impl PopulationVector {
     pub(crate) fn check(&self) -> Vec<String> {
-        self.check_rules(actors::warning::WarningRules::REFERENCE)
+        assert_ne!(self.id.len(), 0);
+        assert_ne!(self.entries.len(), 0);
+        self.placement
+            .check_rules(&self.id, actors::warning::WarningRules::REFERENCE)
     }
-    pub(crate) fn check_rules(&self, rules: actors::warning::WarningRules) -> Vec<String> {
-        let sets = colour_sets();
+}
+impl Placement {
+    fn population(&self) -> Population {
         let place = Pair {
             x: Wrapping(PLACE),
             y: Wrapping(PLACE),
         };
-        let population = Population {
+        Population {
             entries: self
                 .population
                 .iter()
@@ -438,14 +479,22 @@ impl PopulationVector {
                 })
                 .collect(),
             random: RandomNumber(self.random),
-        };
+        }
+    }
+    pub(crate) fn check_rules(
+        &self,
+        id: &str,
+        rules: actors::warning::WarningRules,
+    ) -> Vec<String> {
+        let sets = colour_sets();
+        let population = self.population();
         let station = match (&self.progress, self.ridley_outcome) {
             (None, Some(ridley)) => StationProgress {
                 stage: self.stage.stage(),
                 ridley,
             },
             (Some(keys), None) => rules.progress(self.stage.stage(), &marked(keys)),
-            _ => panic!("one progress source"),
+            _ => return Vec::from([String::from("expected one progress source")]),
         };
         let placing = answer_population(
             &population,
@@ -460,14 +509,12 @@ impl PopulationVector {
             }
             None => ObservedPlacement::unsupported(station.stage),
         };
-        observed.check(self, &sets)
+        observed.check(id, &self.after, &sets)
     }
 }
 
 impl ObservedPlacement {
-    fn check(self, vector: &PopulationVector, sets: &PopulationColourSets) -> Vec<String> {
-        let after = &vector.after;
-        let id = vector.id.as_str();
+    fn check(self, id: &str, after: &After, sets: &PopulationColourSets) -> Vec<String> {
         let expected_stage = after
             .stage
             .map(|expected| format!("{:?}", expected.stage()));

@@ -108,12 +108,12 @@ pub fn take_population_turn<'a, T>(
     population_turn(actors, *supplementary, frame, turns)
 }
 
-fn population_turn<T>(
+fn population_turn<'a, T>(
     actors: ScheduledActors,
     supplementary: SupplementaryActors,
     ScopedFrameStart { start, scope }: ScopedFrameStart,
-    mut turns: ActorTurns<'_, T>,
-) -> Result<PopulationTurn<'_, T>, PopulationRefusal> {
+    mut turns: ActorTurns<'_, 'a, T>,
+) -> Result<PopulationTurn<'a, T>, PopulationRefusal> {
     let StationTurn {
         actors: updated_actors,
         frame: station,
@@ -174,17 +174,41 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
 enum Replacement<'a, T> {
     Reference,
     Waiting,
-    Selected(&'a encounter::Encounter<'a, T>),
+    Selected {
+        content: &'a crate::warning::picture::WarningContent<'a, T>,
+        rules: crate::warning::WarningRules,
+    },
 }
 
-struct ActorTurns<'a, T> {
+impl<'a, T> Replacement<'a, T> {
+    fn step(
+        &self,
+        visit: &WarningVisit<'a, T>,
+        state: &mut crate::warning::state::WarningState,
+        finished: inputs::GameFrames,
+    ) -> WarningEffects<'a, T> {
+        let inputs = visit.inputs(finished);
+        match self {
+            Self::Selected { content, rules } => {
+                crate::warning::step_with_rules(state, inputs, content, *rules)
+            }
+            Self::Reference | Self::Waiting => crate::warning::step_with_rules(
+                state,
+                inputs,
+                visit.content,
+                crate::warning::WarningRules::REFERENCE,
+            ),
+        }
+    }
+}
+struct ActorTurns<'i, 'a, T> {
     replacement: Replacement<'a, T>,
-    inputs: &'a TurnInputs<'a, T>,
+    inputs: &'i TurnInputs<'a, T>,
     presence: SamusPresence,
     report: Option<HeadReport<'a, T>>,
 }
 
-impl<T> ActorTurns<'_, T> {
+impl<T> ActorTurns<'_, '_, T> {
     fn run(
         &mut self,
         actors: ScheduledActors,
@@ -240,18 +264,7 @@ impl<T> ActorTurns<'_, T> {
             HeadActor::Lights => inputs.lights_turn(at)?,
             HeadActor::Overlay(overlay) => inputs.overlay_turn(at, overlay)?,
             HeadActor::Ridley(_) if matches!(self.replacement, Replacement::Waiting) => {
-                ActorTurn::new(
-                    at,
-                    ActorAction::Ridley {
-                        shake: None,
-                        stage: None,
-                        placed: None,
-                        flyby: None,
-                        sounds: Vec::new(),
-                        picture_sound: None,
-                        late_room_sound: None,
-                    },
-                )
+                waiting_turn(at)
             }
             HeadActor::Ridley(ridley) => {
                 let run = ridley.run_in_slot(inputs, random)?;
@@ -261,7 +274,7 @@ impl<T> ActorTurns<'_, T> {
             }
             HeadActor::Warning { state, .. } => {
                 let visit = inputs.warning.as_ref().ok_or(PopulationRefusal::Warning)?;
-                let effects = visit.step(state, inputs.head.finished, &self.replacement);
+                let effects = self.replacement.step(visit, state, inputs.head.finished);
                 let turn = warning_turn(at, &effects);
                 self.report = Some(HeadReport::Warning {
                     state: *state,
@@ -274,6 +287,20 @@ impl<T> ActorTurns<'_, T> {
     }
 }
 
+const fn waiting_turn(at: Slot) -> ActorTurn {
+    ActorTurn::new(
+        at,
+        ActorAction::Ridley {
+            shake: None,
+            stage: None,
+            placed: None,
+            flyby: None,
+            sounds: Vec::new(),
+            picture_sound: None,
+            late_room_sound: None,
+        },
+    )
+}
 impl<T> TurnInputs<'_, T> {
     fn lights_turn(&self, at: Slot) -> Result<ActorTurn, PopulationRefusal> {
         let lights = self.lights.ok_or(PopulationRefusal::Station)?;

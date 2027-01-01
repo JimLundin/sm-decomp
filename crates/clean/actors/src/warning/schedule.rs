@@ -31,27 +31,22 @@ fn turn<B>(
     outgoing.into_iter().chain(incoming)
 }
 
-/// A batch can contain several updates. Door batches after the lettering
-/// may target sprites again, so the first foreground update marks the join.
-pub(crate) fn ordered<T>(schedule: &[&[super::picture::WarningArtUpdate<'_, T>]]) -> bool {
+pub(crate) fn is_ordered<T>(schedule: &[&[super::picture::WarningArtUpdate<'_, T>]]) -> bool {
     use super::picture::WarningSheet;
-    let mut lettering = false;
-    for run in schedule {
-        let Some(first) = run.first() else {
-            return false;
-        };
-        if run.iter().any(|update| update.tiles.is_empty()) {
-            return false;
-        }
-        if lettering {
-            continue;
-        }
-        if first.sheet != WarningSheet::Sprites {
-            return false;
-        }
-        lettering = run
-            .iter()
-            .any(|update| update.sheet == WarningSheet::Foreground);
+    if schedule
+        .iter()
+        .any(|run| run.is_empty() || run.iter().any(|update| update.tiles.is_empty()))
+    {
+        return false;
     }
-    lettering
+    let Some(join) = schedule.iter().position(|run| {
+        run.iter()
+            .any(|update| update.sheet == WarningSheet::Foreground)
+    }) else {
+        return false;
+    };
+    schedule
+        .iter()
+        .take(join.saturating_add(1))
+        .all(|run| matches!(run.first(), Some(first) if first.sheet == WarningSheet::Sprites))
 }

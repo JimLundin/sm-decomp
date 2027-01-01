@@ -2,7 +2,6 @@
 
 mod door_fixture;
 mod door_vectors;
-#[path = "support/encounter.rs"]
 mod encounter;
 mod pad_fixture;
 mod ridley_fixture;
@@ -206,7 +205,7 @@ impl VectorFile {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
-    placement: Option<PopulationVector>,
+    placement: Option<support::population::Placement>,
     encounter: Option<encounter::Sequence>,
     id: String,
     placing: Option<PlacementVisit>,
@@ -499,8 +498,13 @@ enum TurnName {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    #[serde(flatten)]
-    choices: encounter::Choices,
+    trigger: Option<actors::population::encounter::WarningTrigger>,
+    slot: Option<u8>,
+    replacement_timing: Option<actors::population::encounter::WarningTimingChoice>,
+    successor: Option<String>,
+    music: Option<actors::population::encounter::WarningMusic>,
+    countdown_seconds: Option<encounter::SecondsRow>,
+    progress_key: Option<support::population::ProgressKey>,
     reach: Option<u16>,
     poll: Option<u16>,
     hold: Option<u16>,
@@ -2696,15 +2700,31 @@ fn check_warning(
         ))
     }
 }
+impl RulesRow {
+    fn choices(&self) -> encounter::Choices {
+        encounter::Choices {
+            trigger: self.trigger,
+            slot: self.slot,
+            replacement_timing: self.replacement_timing,
+            successor: self.successor.clone(),
+            music: self.music,
+            countdown_seconds: self.countdown_seconds,
+            progress_key: self.progress_key,
+        }
+    }
+}
 fn observe_warning(
     vector: &Vector,
     reference: &WarningReference,
 ) -> support::warning::WarningTurnObservation {
     let inputs = warning_inputs(vector);
     let fallback = support::warning::fallback_art();
-    support::warning::run(
+    support::warning::WarningTurn {
+        inputs,
+        rules: vector.rules.choices().rules(),
+    }
+    .run(
         vector.warning.as_ref().unwrap(),
-        (inputs, vector.rules.choices.rules()),
         vector.art.as_deref().unwrap_or(&fallback),
         match &vector.text {
             Some(text) => text,
@@ -2736,14 +2756,13 @@ fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
 
 fn named_results(vector: &Vector, reference: &WarningReference) -> Vec<Option<String>> {
     [
-        vector
-            .placement
-            .as_ref()
-            .map(|p| differences_result(&p.check_rules(vector.rules.choices.rules())).err()),
-        vector.encounter.as_ref().map(|e| {
-            e.check(&vector.rules.choices, reference);
-            None
+        vector.placement.as_ref().map(|p| {
+            differences_result(&p.check_rules(&vector.id, vector.rules.choices().rules())).err()
         }),
+        vector
+            .encounter
+            .as_ref()
+            .map(|e| e.check(&vector.rules.choices(), reference)),
         vector.after.as_ref().map(|after| check_door(vector, after)),
         vector
             .shaft_after

@@ -580,6 +580,13 @@ fn english_letter(cells: &[PositionedGlyph], glyph_names: &[String]) -> GlyphRow
     }
 }
 
+pub(crate) fn track_name(request: &MusicRequest) -> &str {
+    let track = match &request.change {
+        MusicChange::Track(track) => Some(track),
+        MusicChange::Silence | MusicChange::Set(_) | MusicChange::SelectedTrack(_) => None,
+    };
+    track.expect("warning music is a track").name()
+}
 fn record_music(request: &MusicRequest) -> u16 {
     assert_eq!(
         request,
@@ -657,12 +664,10 @@ fn effects_row(
     let stroke = effects.stroke.map(record_stroke);
     let offered = WarningEffectsRow {
         music_delay,
-        music_track: effects.music.as_ref().map(|request| match &request.change {
-            MusicChange::Track(t) => t.name().to_owned(),
-            MusicChange::Silence | MusicChange::Set(_) | MusicChange::SelectedTrack(_) => {
-                panic!("track expected")
-            }
-        }),
+        music_track: effects
+            .music
+            .as_ref()
+            .map(|request| track_name(request).to_owned()),
         stroke,
         ..row
     };
@@ -719,39 +724,49 @@ pub(crate) fn fallback_art() -> [Vec<Art>; 1] {
     [Vec::from([Art::SpriteA])]
 }
 
-pub(crate) fn run(
-    before: &WarningRow,
-    (inputs, rules): (WarningInputs, actors::warning::WarningRules),
-    art: &[Vec<Art>],
-    text: &[EnglishCellRow],
-) -> WarningTurnObservation {
-    let pictures = Vec::from_iter(art.iter().map(|batch| art_run(batch)));
-    let schedule = Vec::from_iter(pictures.iter().map(Vec::as_slice));
-    let lettering = english_cells(text);
-    let heading = [PositionedGlyph {
-        cell: Pair { x: 11, y: 6 },
-        glyph: look(0),
-    }];
-    let subtitle: Vec<PositionedGlyph> = SUBTITLE_LINES.into_iter().flat_map(line_glyphs).collect();
-    let subtitle_program = WarningSubtitle::new(REFERENCE_SUBTITLE_DELAY, subtitle.clone());
-    let content = WarningContent {
-        schedule: &schedule,
-        heading: &heading,
-        subtitle: Some(&subtitle_program),
-        english: &lettering.english,
-        glow: &glow(),
-    };
-    let state = before.build(&content, &lettering);
-    let saved = toml::to_string(&state).unwrap();
-    let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
-    assert_eq!(restored, state);
-    let effects = actors::warning::step_with_rules(&mut restored, inputs, &content, rules);
-    WarningTurnObservation {
-        state: WarningRow::record(restored, &lettering),
-        effects: effects_row(&effects, &content, &lettering.glyph_names, &subtitle),
+pub(crate) struct WarningTurn {
+    pub inputs: WarningInputs,
+    pub rules: actors::warning::WarningRules,
+}
+impl WarningTurn {
+    pub(crate) fn run(
+        self,
+        before: &WarningRow,
+        art: &[Vec<Art>],
+        text: &[EnglishCellRow],
+    ) -> WarningTurnObservation {
+        let Self { inputs, rules } = self;
+        let pictures = Vec::from_iter(art.iter().map(|batch| art_run(batch)));
+        let schedule = Vec::from_iter(pictures.iter().map(Vec::as_slice));
+        let lettering = english_cells(text);
+        let heading = [PositionedGlyph {
+            cell: Pair { x: 11, y: 6 },
+            glyph: look(0),
+        }];
+        let subtitle: Vec<PositionedGlyph> =
+            SUBTITLE_LINES.into_iter().flat_map(line_glyphs).collect();
+        let subtitle_program = WarningSubtitle::new(REFERENCE_SUBTITLE_DELAY, subtitle.clone());
+        let content = WarningContent {
+            schedule: &schedule,
+            heading: &heading,
+            subtitle: Some(&subtitle_program),
+            english: &lettering.english,
+            glow: &glow(),
+        };
+        let state = before.build(&content, &lettering);
+        let saved = toml::to_string(&state).unwrap();
+        let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
+        assert_eq!(restored, state);
+        let effects = actors::warning::step_with_rules(&mut restored, inputs, &content, rules);
+        if let Some(request) = &effects.music {
+            assert_eq!(request.change, MusicChange::Track(rules.track().clone()));
+        }
+        WarningTurnObservation {
+            state: WarningRow::record(restored, &lettering),
+            effects: effects_row(&effects, &content, &lettering.glyph_names, &subtitle),
+        }
     }
 }
-
 const SPRITE_ART: [WarningArtUpdate<Art>; 1] = [WarningArtUpdate {
     sheet: WarningSheet::Sprites,
     first_tile: 0,
