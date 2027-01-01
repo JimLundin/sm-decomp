@@ -242,3 +242,27 @@ with bytes generated independently. The other 15,188 cuts all match,
 versus 263 for the fixed initial image. The two save opportunities and their
 interrupted completion points are supplied by the named scoped witness.
 Integrated production replay and authored timing remain open.
+
+## Typed encoding refusal
+
+[Approved scope in #1758](https://github.com/JimLundin/sm-decomp/issues/1758)
+and [synthetic baseline evidence in #1737](https://github.com/JimLundin/sm-decomp/issues/1737)
+cover a typed-input boundary. Recorded gameplay and its existing cuts remain the
+evidence for successful saves. No new RAM comparisons or masks are needed.
+
+The baseline accepted a partial profile through the encoder and the three writer
+routes with typed Start in Shoot or Up. A raw unrecognized binding word for Start
+could be preserved. The constructed cases exercise the two kinds of value
+separately. Use the actual preserved Start word in the integration controls. The
+clean fixture assigns its own words.
+
+Compare the complete owner state and all 8,192 battery bytes on each refusal,
+and after corrected retry against the corresponding fresh run. At a successful
+payload milestone compare all payload words, both old pairs and the pending pair.
+At completion compare both new pairs, the rest of the state and the full battery.
+Restore from the payload milestone and change the live profile before completing
+to detect accidental recapture. The Game frame controls also compare any state
+outside the save owner that is part of the caller's candidate publication.
+The baseline reproduction, exact-layout comparison, both Rust formats, indexed
+replay and planted runtime faults belong to the implementation and integration
+proof.

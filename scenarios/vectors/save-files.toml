@@ -462,3 +462,126 @@ want = { slot = "C", read = "Empty", destination = "Intro", kept_profile = 9, di
 [vector.setup]
 slot = "C"
 working = { kept_profile = 9, directions = ["A", "B", "X", "Y"], reserve_mode = "auto", spare_supply_word = 5, unnamed_gear = { owned = 1, in_use = 1 } }
+
+# The encoding-boundary action runs each case independently from the setup
+# below. "Direct" uses the supplied run, "EndFrame" reports the requested end,
+# and "FrameOfWork" runs a finished scene frame without completing pending work.
+# "GameDirect" and "GameFrame" are integration controls for the façade routes.
+# "First" means PayloadWritten or FirstMilestone; "Finished" means ChecksWritten
+# or Finished. Frame cases use Flight(HandsOn) unless scene = "Arrival".
+# Run energy is 42, capacity 99, and the slot is B unless active = "none".
+# Use A, B and C payloads [11], [22], [33], with the matching primary
+# pairs [11, 65524], [22, 65513], [33, 65502], and mirror pairs [1, 2],
+# [3, 4], [5, 6]. Use Other, selection [1, 65534], retained_fill = 165
+# and spare_word = 4660. Use the Ceres arrival capture on all writer
+# routes. Apply active/run overrides after preparing and restoring any
+# pending state. Compare full state and battery on refusal and full image
+# at each publication milestone.
+# "Raw" is an unrecognized fixture word (4096). It is independent of typed
+# Start. The encoding fixture adds binding words after settings only for these
+# cases. Use 1 for an assigned X in Shoot and 2 for an assigned Up in Up.
+# In the Raw variant use the raw word in the indicated binding while its
+# other binding stays assigned. The input snapshot and all comparisons use
+# zero for the remaining encoded fields, apart from the fixture defaults.
+# Retry with these valid bindings from the same state and compare with fresh
+# success at the same milestone.
+# "Write" pending fixtures first publish a valid payload. Restore that state
+# before changing the run binding. Completion must use the stored pair.
+# Every StoredPairCommitted observation also matches the complete state and
+# image from a fresh one-shot write after equalizing the caller-owned live
+# profile. The fresh write captures the original valid profile.
+# "Choice" pending fixtures retain a published choice of B and its working
+# profile. B has a matching primary check and loads without battery changes.
+# "MissingRun" means no started run in the owner, even when input is supplied.
+# Energy and word data are invented. Game integration uses its own exact
+# format and compares against independent baseline images for valid inputs.
+
+[[vector]]
+id = "C-encode-start"
+entries = ["EncodeRun"]
+action = { encoding_boundary = [
+  { route = "Encode", start_at = ["Shoot", "Up"], result = "UnencodableStart", payload = "Absent" },
+] }
+
+[[vector]]
+id = "C-encode-bindings"
+entries = ["EncodeRun", "WriteFile", "ArrivalSaves"]
+action = { encoding_boundary = [
+  { route = "Encode", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], result = "Encoded", payload = "Full" },
+  { route = "Direct", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "Written" },
+  { route = "EndFrame", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "Written" },
+  { route = "FrameOfWork", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], end = ["Finished"], result = "Written" },
+  { route = "GameDirect", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "Written" },
+  { route = "GameFrame", binding = ["Valid", "Raw"], binding_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "Written" },
+] }
+
+[[vector]]
+id = "C-write-refuses-start"
+entries = ["WriteFile"]
+action = { encoding_boundary = [
+  { route = "Direct", start_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "UnencodableStart", state = "Preserved", image = "Preserved", retry = "FreshSuccess" },
+] }
+
+[[vector]]
+id = "C-write-refusal-order"
+entries = ["WriteFile"]
+action = { encoding_boundary = [
+  { route = "Direct", start_at = ["Shoot", "Up"], end = ["First", "Finished"], active = "none", pending = ["Choice", "Write"], result = "ActionPending", state = "Preserved", image = "Preserved" },
+  { route = "Direct", start_at = ["Shoot", "Up"], end = ["First", "Finished"], active = "none", result = "NoActiveSlot", state = "Preserved", image = "Preserved" },
+  { route = "Direct", binding = ["Valid"], end = ["Finished"], run = "MissingRun", result = "Written" },
+] }
+
+[[vector]]
+id = "C-game-write-order"
+entries = ["WriteFile"]
+action = { encoding_boundary = [
+  { route = "GameDirect", start_at = ["Shoot", "Up"], end = ["First", "Finished"], active = "none", pending = ["Choice", "Write"], result = "UnencodableStart", state = "Preserved", image = "Preserved" },
+  { route = "GameDirect", start_at = ["Shoot", "Up"], end = ["First", "Finished"], active = "none", result = "UnencodableStart", state = "Preserved", image = "Preserved" },
+  { route = "GameDirect", start_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "UnencodableStart", state = "Preserved", image = "Preserved", retry = "FreshSuccess" },
+] }
+
+[[vector]]
+id = "C-frame-refuses-start"
+entries = ["ArrivalSaves", "WriteFile"]
+action = { encoding_boundary = [
+  { route = "EndFrame", start_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "UnencodableStart", state = "Preserved", image = "Preserved", retry = "FreshSuccess" },
+  { route = "FrameOfWork", start_at = ["Shoot", "Up"], end = ["Finished"], result = "UnencodableStart", state = "Preserved", image = "Preserved", retry = "FreshSuccess" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], end = ["First", "Finished"], result = "UnencodableStart", state = "Preserved", image = "Preserved", retry = "FreshSuccess" },
+] }
+
+[[vector]]
+id = "C-frame-refusal-order"
+entries = ["ArrivalSaves"]
+action = { encoding_boundary = [
+  { route = "EndFrame", run = "MissingRun", active = "none", end = ["First", "Finished"], result = "NoRunStarted", state = "Preserved", image = "Preserved" },
+  { route = "EndFrame", start_at = ["Shoot", "Up"], active = "none", end = ["First", "Finished"], result = "NoActiveSlot", state = "Preserved", image = "Preserved" },
+  { route = "FrameOfWork", run = "MissingRun", active = "none", pending = ["Idle", "Choice", "Write"], end = ["Finished"], result = "NoRunStarted", state = "Preserved", image = "Preserved" },
+  { route = "FrameOfWork", start_at = ["Shoot", "Up"], active = "none", pending = ["Choice", "Write"], end = ["Finished"], result = "ActionPending", state = "Preserved", image = "Preserved" },
+  { route = "FrameOfWork", start_at = ["Shoot", "Up"], active = "none", end = ["Finished"], result = "NoActiveSlot", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", run = "MissingRun", active = "none", end = ["First", "Finished"], result = "NoRunStarted", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], active = "none", end = ["First", "Finished"], result = "NoActiveSlot", state = "Preserved", image = "Preserved" },
+] }
+
+[[vector]]
+id = "C-frame-pending"
+entries = ["ArrivalSaves"]
+action = { encoding_boundary = [
+  { route = "EndFrame", run = "MissingRun", active = "none", pending = ["Choice", "Write"], end = ["First"], result = "Nothing", state = "Preserved", image = "Preserved" },
+  { route = "EndFrame", run = "MissingRun", active = "none", pending = ["Choice"], end = ["Finished"], result = "Nothing", state = "ChoiceCompleted", image = "Preserved" },
+  { route = "FrameOfWork", start_at = ["Shoot", "Up"], pending = ["Choice", "Write"], scene = "Arrival", end = ["Finished"], result = "Nothing", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], scene = "Arrival", end = ["First"], result = "Nothing", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", run = "MissingRun", active = "none", pending = ["Choice", "Write"], end = ["First"], result = "Nothing", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", run = "MissingRun", active = "none", pending = ["Choice"], end = ["Finished"], result = "Nothing", state = "ChoiceCompleted", image = "Preserved" },
+] }
+
+[[vector]]
+id = "C-write-resumes-unencodable"
+entries = ["WriteFile", "ArrivalSaves"]
+action = { encoding_boundary = [
+  { route = "FinishWrite", start_at = ["Shoot", "Up"], pending = ["Write"], result = "Completed", state = "StoredPairCommitted" },
+  { route = "EndFrame", start_at = ["Shoot", "Up"], pending = ["Write"], scene = "Arrival", end = ["Finished"], result = "Nothing", state = "StoredPairCommitted" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], scene = "Arrival", end = ["Finished"], result = "Nothing", state = "StoredPairCommitted" },
+  { route = "EndFrame", start_at = ["Shoot", "Up"], pending = ["Write"], end = ["Finished"], result = "Nothing", state = "StoredPairCommitted" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], end = ["First"], result = "Nothing", state = "Preserved", image = "Preserved" },
+  { route = "GameFrame", start_at = ["Shoot", "Up"], pending = ["Write"], end = ["Finished"], result = "Nothing", state = "StoredPairCommitted" },
+] }
