@@ -268,10 +268,22 @@ fn the_escape_restores_the_same_run_with_the_receivers_display_content_and_rules
     );
     let carried = room.escape_hud(&progress, ordinary());
     let original = carried.content(&content(), &rules());
-    let mut assets = content();
-    assets.hud.blank = hud::Picture::new(3).unwrap();
-    let mut receiving = rules();
-    receiving.hud.samus_blink = hud::Alternation { frames_each_way: 4 };
+    let base = content();
+    let assets = super::super::Content {
+        hud: hud::HudPictures {
+            blank: hud::Picture::new(3).unwrap(),
+            ..base.hud
+        },
+        ..base
+    };
+    let defaults = rules();
+    let receiving = super::super::Rules {
+        hud: hud::Rules {
+            samus_blink: hud::Alternation { frames_each_way: 4 },
+            ..defaults.hud
+        },
+        ..defaults
+    };
     let restored = carried.content(&assets, &receiving);
     assert_ne!(original.pictures, restored.pictures);
     assert_ne!(original.rules, restored.rules);

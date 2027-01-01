@@ -700,23 +700,33 @@ pub(in crate::replay::played) fn check_escape_receivers(
     different_rules: &game::production::Production,
     shaft: &game::production::SavedProduction,
 ) -> Result<(), super::Outcome> {
-    use game::production::SceneFrame;
-
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources)?;
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
     let previous = rows.record(13_311)?;
     let mut direct = receiver.restore_from(shaft).unwrap();
     let first = station_entry(&mut rows, &mut direct, previous)?;
-    let before = first.restored.save().unwrap();
-    drop(first.restored);
+    let sender = first.restored;
+    let before = sender.save().unwrap();
+    drop(sender);
     let restored = resume(receiver, different_rules, &before);
     assert!(restored.blackout().is_some());
     check_replayed(restored, &direct, &first.input, &first.output);
 
+    check_station_receiver(receiver, different_rules, direct, &mut rows, first.cut)
+}
+
+fn check_station_receiver(
+    receiver: &game::production::Production,
+    different_rules: &game::production::Production,
+    mut direct: game::production::Production,
+    rows: &mut super::Rows<'_>,
+    entry: u64,
+) -> Result<(), super::Outcome> {
+    use game::production::SceneFrame;
     let saved = direct.save().unwrap();
-    let current = rows.record(first.cut)?;
-    let cut = first.cut.saturating_add(1);
+    let current = rows.record(entry)?;
+    let cut = entry.saturating_add(1);
     let next = rows.successor(cut, &current)?;
     let observed = crate::replay::departure::ReceivingCut {
         previous: &current,

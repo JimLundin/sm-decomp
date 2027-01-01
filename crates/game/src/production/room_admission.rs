@@ -361,7 +361,8 @@ impl Production {
         &mut self,
         departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
-        self.start_shaft(departure).map(drop)
+        let _ = self.start_shaft(departure)?;
+        Ok(())
     }
 
     pub(super) fn start_shaft(
@@ -398,9 +399,7 @@ impl Production {
             room_video: &mut video,
             progress,
         };
-        let transferred = live
-            .into_blackout(leaving_room, cartridge, hud)
-            .map_err(ShaftAdmissionFault::Transfer)?;
+        let transferred = transfer(live, leaving_room, cartridge, hud)?;
         let shaft = departure_shaft(leaving, shadows, transferred.state);
         self.admit_departure(shaft_world(world, shaft, transferred.video), content)?;
         Ok(inputs)
@@ -433,6 +432,16 @@ impl Production {
         self.commit(next);
         Ok(())
     }
+}
+
+fn transfer(
+    live: LiveRoom,
+    room: blackout::RoomDeparture<'_>,
+    cartridge: &front_end::Cartridge,
+    hud: blackout::LockedHud,
+) -> Result<blackout::Transferred, ShaftAdmissionFault> {
+    live.into_blackout(room, cartridge, hud)
+        .map_err(ShaftAdmissionFault::Transfer)
 }
 
 fn ceres_departure(
@@ -484,13 +493,13 @@ impl Context {
         &self,
         hud: &EscapeHud,
         cartridge: &crate::content::NewGameContent,
-    ) -> Result<Box<Context>, AdmissionFault> {
+    ) -> Result<Box<Self>, AdmissionFault> {
         let rooms = &cartridge.rooms;
         let escape = hud.departure_content(&rooms.content, &rooms.rules, &cartridge.departure);
         let content = self.content.clone().with_escape(escape);
         let rules = self.rules.after_opening().for_escape(rooms.rules.sprites);
         let identity = Identity::new(&content, &rules)?;
-        Ok(Box::new(Context {
+        Ok(Box::new(Self {
             content,
             rules,
             identity,
