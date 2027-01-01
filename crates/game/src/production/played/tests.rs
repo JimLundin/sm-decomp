@@ -53,7 +53,7 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
     let mut quiet_video = absent_video.clone();
 
     let unchanged = room.prepare_back_scroll(&mut absent_video, None);
-    absent_video.back_scroll(unchanged, Held);
+    absent_video.back_scroll(unchanged, Held, super::RoomDisplay::Encode);
     let changed = room.prepare_back_scroll(
         &mut quiet_video,
         Some(Effects {
@@ -62,7 +62,7 @@ fn quiet_quake_prepares_back_scroll_and_absent_output_holds_it() {
             actor_shake: ActorShake::Unasked,
         }),
     );
-    quiet_video.back_scroll(changed, Held);
+    quiet_video.back_scroll(changed, Held, super::RoomDisplay::Encode);
 
     let prepared = Scroll {
         x: 0_u16.wrapping_sub(16),

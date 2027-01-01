@@ -380,6 +380,7 @@ fn publish_restored_shaft(restored_room: &mut RoomVideo, source: EnemyTileSource
             publishable: Some(restored_room.picture.prepared),
         },
         PassagePublication::Publishes,
+        super::super::RoomDisplay::Encode,
     );
     restored_room.publish_sprites().unwrap();
 }
@@ -602,4 +603,30 @@ fn a_new_receiver_cannot_supply_missing_room_light_from_its_registers() {
     assert_eq!(room.published_light(), None);
     crate::exact::light::publish(&mut room.video, ScreenLight::BLACK);
     assert_eq!(room.published_light(), None);
+}
+
+#[test]
+fn restoring_a_held_back_scroll_keeps_the_displayed_offset_until_release() {
+    use super::super::RoomDisplay::{Discard, Encode};
+    use PassagePublication::{Held, Publishes};
+    let mut room = RoomVideo::default();
+    let shown = Scroll { x: 18, y: 91 };
+    let update = |offset: Scroll| BackScroll {
+        prepared: Some(offset.pixels()),
+        publishable: Some(offset.pixels()),
+    };
+    room.back_scroll(update(shown), Publishes, Discard);
+    room.back_scroll(update(STAGED_BACK_SCROLL), Held, Discard);
+    assert_eq!(room.video.committed.scroll[1], Scroll::default());
+    assert_eq!(room.video.batch.registers.scroll[1], Scroll::default());
+    let mut resumed = restore(room);
+    let carried = BackScroll {
+        prepared: None,
+        publishable: Some(STAGED_BACK_SCROLL.pixels()),
+    };
+    resumed.back_scroll(carried, Held, Encode);
+    assert_eq!(resumed.video.batch.registers.scroll[1], STAGED_BACK_SCROLL);
+    assert_eq!(resumed.video.committed.scroll[1], shown);
+    resumed.back_scroll(carried, Publishes, Encode);
+    assert_eq!(resumed.video.committed.scroll[1], STAGED_BACK_SCROLL);
 }

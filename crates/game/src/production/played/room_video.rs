@@ -68,6 +68,7 @@ pub struct RoomVideo {
     pub video: Box<Video>,
     pub published_palette: Option<render::Palette>,
     pub published_light: Option<render::light::ScreenLight>,
+    pub published_back: Option<types::Pair<types::Px>>,
     pub(crate) pending_arrival_light: Option<render::light::ScreenLight>,
     pub(crate) opening_bar: Option<Box<crate::state::render::OpeningBar>>,
     pub clock_picture: super::clock_picture::ClockPicture,
@@ -91,6 +92,7 @@ impl Default for RoomVideo {
             video: Box::default(),
             published_palette: None,
             published_light: None,
+            published_back: None,
             pending_arrival_light: None,
             opening_bar: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
@@ -149,11 +151,24 @@ impl RoomVideo {
         self.clock_picture.install(drawn, publication);
     }
 
-    pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
-        if let Some(prepared) = scroll.prepared {
-            display::prepare_back_scroll(&mut self.video, prepared);
+    pub(super) fn back_scroll(
+        &mut self,
+        scroll: BackScroll,
+        publication: PassagePublication,
+        sink: super::RoomDisplay,
+    ) {
+        self.published_back = scroll
+            .publishable
+            .filter(|_| publication.should_publish())
+            .or(self.published_back);
+        if let Some(prepared) = scroll.publishable {
+            sink.stage(|| self.encode_back_scroll(prepared));
         }
-        if let Some(publishable) = scroll.publishable.filter(|_| publication.should_publish()) {
+    }
+
+    fn encode_back_scroll(&mut self, prepared: types::Pair<types::Px>) {
+        display::prepare_back_scroll(&mut self.video, prepared);
+        if let Some(publishable) = self.published_back {
             self.video.publish_back_scroll(publishable);
         }
     }

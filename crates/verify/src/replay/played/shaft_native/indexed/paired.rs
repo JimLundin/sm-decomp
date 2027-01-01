@@ -3,6 +3,7 @@
 mod blackout;
 mod palette;
 mod receiver;
+mod slide;
 use super::{PictureScope, Selection, check_hall_publication, picture};
 use crate::replay::played::room;
 use crate::replay::played::rows::RowLocation;
@@ -529,6 +530,7 @@ fn differs<T: PartialEq>(field: &str, left: &T, right: &T) -> Option<String> {
 #[ignore = "pinned record cache and player ROM"]
 fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
     let fixture = tests::RoomFixture::load()?;
+    slide::check_switches(&fixture)?;
     let (mut run, mut rows, previous) = fixture.start(super::super::HALL, 0)?;
     let controller = seed_controller(&previous)?;
     run.scope_pictures(PictureScope::ShaftActors);

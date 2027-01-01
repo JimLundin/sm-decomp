@@ -9,7 +9,7 @@ use render::level_lines::{
     BackPreparation, BackScroll, FrontDeparture, FrontLine, FrontPicture, FrontPreparation,
     LineAxis, PassagePicture, PictureCut, PictureRequest,
 };
-use rooms::doors::{EscapeContext, Exports, PassagePublication};
+use rooms::doors::{EscapeContext, Exports};
 use types::Cell;
 
 pub(super) struct PassageView<'a> {
@@ -20,7 +20,6 @@ pub(super) struct PassageView<'a> {
 
 struct RoomPicture {
     request: PictureRequest,
-    back_publication: PassagePublication,
     front_scroll: FrontScrollSink,
     slide_step: Option<types::Position>,
 }
@@ -47,13 +46,15 @@ impl super::State {
         let Exports { scene, report, .. } = exports;
         let cut = self.passage_cut(report, scene.camera);
         self.camera = self.camera.passed(ViewPosition(scene.camera), scene.seen);
+        let request = room_video.picture.step(&cut);
+        let publication = if report.back.is_some() {
+            timing.shaft_slide_latch
+        } else {
+            timing.publishes
+        };
+        room_video.back_scroll(request.back, publication, sinks.display);
         let picture = RoomPicture {
-            request: room_video.picture.step(&cut),
-            back_publication: if report.back.is_some() {
-                timing.shaft_slide_latch
-            } else {
-                timing.publishes
-            },
+            request,
             front_scroll: sinks.front_scroll,
             slide_step: report.layer_2,
         };
@@ -99,7 +100,6 @@ impl super::State {
         };
         let picture = RoomPicture {
             request: work.room_video.picture.step(&cut),
-            back_publication: PassagePublication::Held,
             front_scroll: work.sinks.front_scroll,
             slide_step: None,
         };
@@ -132,7 +132,6 @@ impl super::State {
         for line in picture.request.front_lines {
             self.expose_bg1(room_video, content, line);
         }
-        room_video.back_scroll(picture.request.back, picture.back_publication);
         if picture.slide_step.is_some() {
             commit_exposures(&mut room_video.video);
         }

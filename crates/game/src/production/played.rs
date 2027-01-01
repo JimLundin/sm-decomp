@@ -816,7 +816,7 @@ impl State {
         }
         self.station.ran(enemies);
         let back = self.prepare_back_scroll(work.room_video, Some(shaken));
-        display.stage(|| work.room_video.back_scroll(back, timing.publishes));
+        work.room_video.back_scroll(back, timing.publishes, display);
         self.quake = quake;
     }
 

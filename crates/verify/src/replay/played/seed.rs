@@ -67,7 +67,7 @@ pub(crate) fn room_picture(
     room: &played::passage::Room,
     stage: actors::population::stage::Stage,
 ) -> Result<(), Outcome> {
-    use game::state::video::{CgramWord, Scroll};
+    use game::state::video::CgramWord;
     let colours: [u16; render::PALETTE_SLOTS] = seed
         .cgram
         .as_slice()
@@ -86,19 +86,33 @@ pub(crate) fn room_picture(
     {
         admit_escape_objects(seed, &mut video.video, room.id)?;
     }
-    let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
     let shown = &mut video.video;
     shown.memory.show_colours(colours.map(CgramWord));
     shown.batch.registers.set_front_scroll(front);
     shown.batch.registers.set_back_scroll(back);
-    shown.committed.set_back_scroll(Scroll {
-        x: live_x,
-        y: live_y,
-    });
+    video.show_picture(picture);
+    admit_display(seed, video)
+}
+
+fn admit_display(
+    seed: &oracle_record::FrameRecord,
+    video: &mut played::room_video::RoomVideo,
+) -> Result<(), Outcome> {
+    let [_, [live_x, live_y], ..] = seed.ppu.bg_scroll;
+    video
+        .video
+        .committed
+        .set_back_scroll(game::state::video::Scroll {
+            x: live_x,
+            y: live_y,
+        });
     let _ = video
         .published_light
         .replace(super::arrival::screen_light(seed.ppu.inidisp)?);
-    video.show_picture(picture);
+    let _ = video.published_back.replace(types::Pair {
+        x: core::num::Wrapping(live_x),
+        y: core::num::Wrapping(live_y),
+    });
     Ok(())
 }
 
