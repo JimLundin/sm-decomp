@@ -1,9 +1,12 @@
+#![cfg(test)]
+
 use render::budget::{Placing, Rules, SlotsUsed, TableSize};
 use render::piece::PieceOffset;
 use render::sprite::{
-    SpriteDrawRequest, SpriteEntry, SpriteFigure, SpriteFrameInputs, SpriteFrameOrder, SpriteLayer,
-    SpriteLook, SpritePicture, SpritePiece, SpritePriority, SpriteSettings, SpriteSize,
-    SpriteTable, SpriteTableError, contribution, frame,
+    SpriteContribution, SpriteDrawRequest, SpriteEntry, SpriteFigure, SpriteFrameInputs,
+    SpriteFrameOrder, SpriteHalf, SpriteLayer, SpriteLook, SpritePicture, SpritePiece,
+    SpritePriority, SpritePublication, SpriteReplacement, SpriteSetting, SpriteSettings,
+    SpriteSize, SpriteTable, SpriteTableError, contribution, frame,
 };
 use render::{OwnerSets, SpriteSet};
 use types::{Flip, Pair};
@@ -16,7 +19,6 @@ const SETS: OwnerSets = OwnerSets {
     actors_by_number: Vec::new(),
 };
 
-type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const OLD: SpriteEntry = SpriteEntry {
     column: 265,
     row: 71,
@@ -28,88 +30,102 @@ const OLD: SpriteEntry = SpriteEntry {
         flip: Flip::None,
     },
 };
-fn table() -> Check<SpriteTable> {
-    Ok(SpriteTable::restore(
+fn table() -> SpriteTable {
+    SpriteTable::restore(
         Rules {
-            slots: TableSize::new(16).ok_or("size")?,
+            slots: TableSize::new(16).unwrap(),
         },
-        vec![OLD; 16],
-    )?)
+        std::iter::repeat_n(OLD, 16).collect(),
+    )
+    .unwrap()
 }
-fn request(mode: Placing, count: usize, x: i16, y: i16) -> Check<SpriteDrawRequest> {
+fn request(mode: Placing, count: usize, x: i16, y: i16) -> SpriteDrawRequest {
     let piece = SpritePiece {
-        offset: PieceOffset::new(0, 0).ok_or("offset")?,
+        offset: PieceOffset::new(0, 0).unwrap(),
         look: SpriteLook {
             size: SpriteSize::Small,
             picture: SpritePicture::from_wrapped(11),
             ..OLD.look
         },
     };
-    Ok(SpriteDrawRequest::unclipped(
+    SpriteDrawRequest::unclipped(
         SpriteLayer::Effects,
-        SpriteFigure::new(vec![piece; count], vec![]).ok_or("figure")?,
+        SpriteFigure::new(std::iter::repeat_n(piece, count).collect(), Vec::new()).unwrap(),
         Pair { x, y },
         mode,
-    ))
+    )
 }
 fn order() -> SpriteFrameOrder {
     SpriteFrameOrder::only(SpriteLayer::Effects)
 }
 #[test]
-fn lone_replaces_the_group_after_a_full_picture() -> Check {
-    let mut t = table()?;
+fn lone_replaces_the_group_after_a_full_picture() {
+    let mut t = table();
     let plan = frame(
         t.rules(),
         &SETS,
         &order(),
         &[
-            request(Placing::Capped, 16, 265, 71)?,
-            request(Placing::Lone, 1, 300, 26)?,
+            request(Placing::Capped, 16, 265, 71),
+            request(Placing::Lone, 1, 300, 26),
         ],
     )
-    .map_err(|_| "frame")?;
-    t.apply_frame(&plan, SpriteSettings::Carry)?;
-    let small = SpriteSize::Small;
-    let large = SpriteSize::Large;
-    let expected = [
-        (9, small),
-        (265, large),
-        (9, large),
-        (9, small),
-        (9, large),
-        (9, large),
-        (265, small),
-        (9, small),
-        (265, large),
-        (9, large),
-        (9, small),
-        (9, small),
-        (9, small),
-        (9, small),
-        (9, small),
-        (9, small),
-    ];
-    for (entry, (column, size)) in t.entries().iter().zip(expected) {
-        assert_eq!(
-            *entry,
-            SpriteEntry {
-                column,
-                row: 71,
-                look: SpriteLook {
-                    size,
-                    picture: SpritePicture::from_wrapped(11),
-                    ..OLD.look
-                }
-            }
-        );
+    .unwrap();
+
+    t.apply_frame(&plan, publication(&[LONE])).unwrap();
+    assert_eq!(t.entries(), lone_expected());
+}
+const NEAR: SpriteSetting = SpriteSetting {
+    half: SpriteHalf::Near,
+    size: SpriteSize::Small,
+};
+const FAR: SpriteSetting = SpriteSetting {
+    half: SpriteHalf::Far,
+    ..NEAR
+};
+const BIG: SpriteSetting = SpriteSetting {
+    size: SpriteSize::Large,
+    ..NEAR
+};
+const BOTH: SpriteSetting = SpriteSetting {
+    size: SpriteSize::Large,
+    ..FAR
+};
+const LONE: SpriteReplacement = [
+    NEAR, BOTH, BIG, NEAR, BIG, BIG, FAR, NEAR, BOTH, BIG, NEAR, NEAR, NEAR, NEAR, NEAR, NEAR,
+];
+fn publication(replacements: &[SpriteReplacement]) -> SpritePublication<'_> {
+    SpritePublication {
+        replacements,
+        ..SpriteSettings::Carry.into()
     }
-    Ok(())
+}
+const fn drawn(column: u16, row: u8, size: SpriteSize) -> SpriteEntry {
+    SpriteEntry {
+        column,
+        row,
+        look: SpriteLook {
+            size,
+            picture: SpritePicture::from_wrapped(11),
+            ..OLD.look
+        },
+    }
+}
+const fn lone_expected() -> [SpriteEntry; 16] {
+    let small = drawn(9, 71, SpriteSize::Small);
+    let large = drawn(9, 71, SpriteSize::Large);
+    let far = drawn(265, 71, SpriteSize::Small);
+    let both = drawn(265, 71, SpriteSize::Large);
+    [
+        small, both, large, small, large, large, far, small, both, large, small, small, small,
+        small, small, small,
+    ]
 }
 #[test]
-fn horizontal_reuse_reset_and_cleanup() -> Check {
-    let displayed = table()?;
+fn horizontal_reuse_reset_and_cleanup() {
+    let displayed = table();
     let mut t = displayed.clone();
-    t.horizontal(SlotsUsed(0), 0)?;
+    t.horizontal(SlotsUsed(0), 0).unwrap();
     assert_eq!(
         t.entries().first(),
         Some(&SpriteEntry {
@@ -125,36 +141,19 @@ fn horizontal_reuse_reset_and_cleanup() -> Check {
         },
         &order(),
         SlotsUsed(0),
-        &[request(Placing::Lone, 2, 20, 18)?],
+        &[request(Placing::Lone, 2, 20, 18)],
     )
-    .map_err(|_| "append")?;
-    t.append(&plan, SpriteSettings::Reset(&[1]))?;
-    let look = SpriteLook {
-        picture: SpritePicture::from_wrapped(11),
-        ..OLD.look
-    };
+    .unwrap();
+    t.append(&plan, SpriteSettings::Reset(&[1])).unwrap();
+
     assert_eq!(
         t.entries().first(),
-        Some(&SpriteEntry {
-            column: 276,
-            row: 18,
-            look
-        })
+        Some(&drawn(276, 18, SpriteSize::Large))
     );
-    assert_eq!(
-        t.entries().get(1),
-        Some(&SpriteEntry {
-            column: 20,
-            row: 18,
-            look: SpriteLook {
-                size: SpriteSize::Small,
-                ..look
-            }
-        })
-    );
+    assert_eq!(t.entries().get(1), Some(&drawn(20, 18, SpriteSize::Small)));
     assert_eq!(plan.next, SlotsUsed(2));
-    t.horizontal(plan.next, 255)?;
-    t.finish(plan.next)?;
+    t.horizontal(plan.next, 255).unwrap();
+    t.finish(plan.next).unwrap();
     assert_eq!(
         t.entries().get(2),
         Some(&SpriteEntry {
@@ -163,20 +162,19 @@ fn horizontal_reuse_reset_and_cleanup() -> Check {
             ..OLD
         })
     );
-    assert_eq!(displayed, table()?);
-    Ok(())
+    assert_eq!(displayed, table());
 }
 #[test]
-fn fresh_wrap_keeps_hidden_low_fields() -> Check {
-    let mut t = table()?;
+fn fresh_wrap_keeps_hidden_low_fields() {
+    let mut t = table();
     let plan = frame(
         t.rules(),
         &SETS,
         &order(),
-        &[request(Placing::Wrapping, 16, 27, 91)?],
+        &[request(Placing::Wrapping, 16, 27, 91)],
     )
-    .map_err(|_| "frame")?;
-    t.apply_frame(&plan, SpriteSettings::Fresh)?;
+    .unwrap();
+    t.apply_frame(&plan, SpriteSettings::Fresh).unwrap();
     assert_eq!(
         t.entries(),
         [SpriteEntry {
@@ -189,90 +187,273 @@ fn fresh_wrap_keeps_hidden_low_fields() -> Check {
             }
         }; 16]
     );
-    Ok(())
 }
 #[test]
-fn refusal_and_restore() -> Check {
-    let mut t = table()?;
-    let saved = toml::to_string(&t)?;
-    assert_eq!(toml::from_str::<SpriteTable>(&saved)?, t);
-    assert!(toml::from_str::<SpriteTable>(&saved.replace("slots = 16", "slots = 32")).is_err());
+fn refusal_and_restore() {
+    let mut t = table();
+    let saved = toml::to_string(&t).unwrap();
+    assert_eq!(toml::from_str::<SpriteTable>(&saved).unwrap(), t);
+    assert_eq!(
+        toml::from_str::<SpriteTable>(&saved.replace("slots = 16", "slots = 32")).ok(),
+        None
+    );
     let plan = frame(
         t.rules(),
         &SETS,
         &order(),
-        &[request(Placing::Lone, 18, 1, 2)?],
+        &[request(Placing::Lone, 18, 1, 2)],
     )
-    .map_err(|_| "frame")?;
+    .unwrap();
     assert_eq!(
         t.apply_frame(&plan, SpriteSettings::Fresh),
         Err(SpriteTableError::Reach)
     );
-    assert!(t.finish(SlotsUsed(18)).is_err());
-    assert_eq!(t, table()?);
-    Ok(())
+    assert_eq!(t.finish(SlotsUsed(18)), Err(SpriteTableError::Reach));
+    assert_eq!(t, table());
 }
 
-#[test]
-fn wrapping_joins_replaced_settings_before_hiding() -> Check {
-    let mut t = table()?;
-    let mut plan = contribution(
-        SpriteFrameInputs {
-            rules: t.rules(),
-            sets: &SETS,
-        },
+fn run(rules: Rules, start: u16, draw: SpriteDrawRequest) -> SpriteContribution {
+    contribution(
+        SpriteFrameInputs { rules, sets: &SETS },
         &order(),
-        SlotsUsed(16),
-        &[request(Placing::Wrapping, 2, 262, 7)?],
+        SlotsUsed(start),
+        &[draw],
     )
-    .map_err(|_| "append")?;
-    let first = plan.writes.first_mut().ok_or("write")?;
-    first.decoded = render::sprite::SpriteDecodedPlace::Point(Pair { x: 11, y: 4 });
-    first.look = SpriteLook {
-        picture: SpritePicture::from_wrapped(261),
-        colour_row: SpriteSet::of::<5>(),
-        priority: SpritePriority::from_wrapped(1),
-        flip: Flip::Down,
-        ..OLD.look
-    };
-    assert!(t.append(&plan, SpriteSettings::Reset(&[0, 16])).is_err());
-    assert_eq!(t, table()?);
-    t.append(&plan, SpriteSettings::Carry)?;
-    t.finish(plan.next)?;
-    assert_eq!(t.entries().first(), Some(&OLD));
+    .unwrap()
+}
+const WRAP: SpriteReplacement = [
+    BOTH, BIG, NEAR, NEAR, NEAR, FAR, NEAR, NEAR, FAR, FAR, NEAR, NEAR, BOTH, BIG, FAR, BIG,
+];
+
+#[test]
+fn wrapping_joins_replaced_settings_before_hiding() {
+    let mut t = table();
+    let plan = run(t.rules(), 16, request(Placing::Wrapping, 2, 262, 7));
     assert_eq!(
-        t.entries().get(1),
-        Some(&SpriteEntry {
-            column: 262,
-            row: 7,
-            look: SpriteLook {
-                picture: SpritePicture::from_wrapped(11),
-                ..OLD.look
+        t.append(
+            &plan,
+            SpritePublication {
+                initial: SpriteSettings::Reset(&[0, 16]),
+                ..publication(&[WRAP])
             }
-        })
+        ),
+        Err(SpriteTableError::Outside)
     );
+    assert_eq!(t, table());
+    t.append(&plan, publication(&[WRAP])).unwrap();
+    t.finish(plan.next).unwrap();
+    assert_eq!(t.entries(), wrapped_expected());
+}
+const fn wrapped_expected() -> [SpriteEntry; 16] {
     let hidden = SpriteEntry { row: 240, ..OLD };
     let near = SpriteEntry {
         column: 9,
         ..hidden
     };
+    let far = SpriteEntry {
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            ..OLD.look
+        },
+        ..hidden
+    };
+    let small = SpriteEntry { column: 9, ..far };
+    [
+        OLD,
+        drawn(262, 7, SpriteSize::Large),
+        small,
+        small,
+        small,
+        far,
+        small,
+        small,
+        far,
+        far,
+        small,
+        small,
+        hidden,
+        near,
+        far,
+        near,
+    ]
+}
+
+#[test]
+fn repeated_groups_require_one_replacement_per_visit() {
+    let mut t = table();
+    let mut plan = run(t.rules(), 15, request(Placing::Lone, 2, 20, 18));
+    plan.writes.push(*plan.writes.last().unwrap());
+    for replacements in [&[LONE][..], &[LONE, WRAP, LONE][..]] {
+        assert_eq!(
+            t.append(
+                &plan,
+                SpritePublication {
+                    initial: SpriteSettings::Fresh,
+                    ..publication(replacements)
+                }
+            ),
+            Err(SpriteTableError::Dimensions)
+        );
+        assert_eq!(t, table());
+    }
+    t.append(&plan, publication(&[LONE, WRAP])).unwrap();
+    assert_eq!(t.entries().get(15), Some(&drawn(20, 18, SpriteSize::Large)));
+}
+
+#[test]
+fn later_owner_can_reset_only_its_slot() {
+    let mut carried = table();
+    let first = run(carried.rules(), 0, request(Placing::Capped, 2, 265, 71));
+    carried.append(&first, SpriteSettings::Carry).unwrap();
+    let mut reset = carried.clone();
+    let second = run(reset.rules(), 0, request(Placing::Capped, 1, 20, 18));
+    carried.append(&second, SpriteSettings::Carry).unwrap();
+    reset.append(&second, SpriteSettings::Reset(&[0])).unwrap();
     assert_eq!(
-        t.entries().get(12..),
-        Some(
-            [
-                hidden,
-                near,
-                SpriteEntry {
-                    look: SpriteLook {
-                        size: SpriteSize::Small,
-                        ..OLD.look
-                    },
-                    ..hidden
-                },
-                near
-            ]
-            .as_slice()
-        )
+        carried.entries().first(),
+        Some(&drawn(276, 18, SpriteSize::Large))
     );
-    Ok(())
+    assert_eq!(
+        reset.entries().first(),
+        Some(&drawn(20, 18, SpriteSize::Small))
+    );
+    for t in [reset, carried] {
+        assert_eq!(t.entries().get(1), Some(&drawn(265, 71, SpriteSize::Large)));
+    }
+}
+
+#[test]
+fn reset_between_wrap_and_reuse_keeps_new_size() {
+    let mut t = table();
+    let mut plan = frame(
+        t.rules(),
+        &SETS,
+        &order(),
+        &[
+            request(Placing::Wrapping, 16, 265, 71),
+            request(Placing::Capped, 1, 20, 18),
+        ],
+    )
+    .unwrap();
+    let last = plan.writes.last_mut().unwrap();
+    *last = render::sprite::SpritePlacedPiece {
+        look: SpriteLook {
+            size: SpriteSize::Large,
+            ..last.look
+        },
+        ..*last
+    };
+    t.apply_frame(
+        &plan,
+        SpritePublication {
+            reset_before_write: &[16],
+            ..SpriteSettings::Fresh.into()
+        },
+    )
+    .unwrap();
+    assert_eq!(t.entries().first(), Some(&drawn(20, 18, SpriteSize::Large)));
+    assert_eq!(
+        t.entries().get(1),
+        Some(&drawn(265, 240, SpriteSize::Small))
+    );
+}
+
+#[test]
+fn invalid_tail_preserves_prepared_slots() {
+    let mut t = table();
+    t.horizontal(SlotsUsed(1), 42).unwrap();
+    let prepared = t.clone();
+    let mut plan = run(t.rules(), 0, request(Placing::Capped, 1, 20, 18));
+    let outside = run(Rules::REFERENCE, 16, request(Placing::Capped, 1, 27, 19));
+    plan.writes.extend(outside.writes);
+    assert_eq!(
+        t.append(&plan, SpriteSettings::Reset(&[0, 1])),
+        Err(SpriteTableError::Outside)
+    );
+    assert_eq!(t, prepared);
+}
+
+#[test]
+fn wrapping_publication_joins_the_second_column() {
+    let mut t = table();
+    let plan = run(t.rules(), 16, request(Placing::Wrapping, 2, 262, 7));
+    let supplied = [
+        BOTH, FAR, NEAR, NEAR, NEAR, FAR, NEAR, NEAR, FAR, FAR, NEAR, NEAR, NEAR, NEAR, NEAR, NEAR,
+    ];
+    t.append(&plan, publication(&[supplied])).unwrap();
+    t.finish(plan.next).unwrap();
+    let near = SpriteEntry {
+        column: 9,
+        row: 240,
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            ..OLD.look
+        },
+    };
+    let far = SpriteEntry {
+        column: 265,
+        ..near
+    };
+    assert_eq!(
+        t.entries(),
+        [
+            OLD,
+            drawn(262, 7, SpriteSize::Small),
+            near,
+            near,
+            near,
+            far,
+            near,
+            near,
+            far,
+            far,
+            near,
+            near,
+            near,
+            near,
+            near,
+            near
+        ]
+    );
+}
+
+#[test]
+fn reset_requires_an_ordinary_write() {
+    let mut t = table();
+    let plan = run(t.rules(), 15, request(Placing::Lone, 2, 20, 18));
+    for index in [1, 2] {
+        assert_eq!(
+            t.append(
+                &plan,
+                SpritePublication {
+                    initial: SpriteSettings::Fresh,
+                    reset_before_write: &[index],
+                    replacements: &[LONE]
+                }
+            ),
+            Err(SpriteTableError::Outside)
+        );
+        assert_eq!(t, table());
+    }
+}
+
+#[test]
+fn beyond_uses_the_selected_budget_group() {
+    let rules = Rules {
+        slots: TableSize::new(32).unwrap(),
+    };
+    let mut t = SpriteTable::restore(rules, std::iter::repeat_n(OLD, 32).collect()).unwrap();
+    let plan = run(rules, 33, request(Placing::Lone, 1, 300, 26));
+    t.append(&plan, publication(&[[NEAR; 16]])).unwrap();
+    let near = SpriteEntry {
+        column: 9,
+        look: SpriteLook {
+            size: SpriteSize::Small,
+            ..OLD.look
+        },
+        ..OLD
+    };
+    let (first, second) = t.entries().split_at_checked(16).unwrap();
+    assert_eq!(first, [OLD; 16]);
+    assert_eq!(second, [near; 16]);
 }

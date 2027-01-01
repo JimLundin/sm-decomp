@@ -19,4 +19,7 @@ pub use plane::{PlanePosition, SpriteDecodedPlace};
 pub use request::{SpriteClip, SpriteDrawRequest, SpriteSpan, SpriteWindow};
 
 mod table;
-pub use table::{SpriteEntry, SpriteSettings, SpriteTable, SpriteTableError};
+pub use table::{
+    SpriteEntry, SpriteHalf, SpritePublication, SpriteReplacement, SpriteSetting, SpriteSettings,
+    SpriteTable, SpriteTableError,
+};

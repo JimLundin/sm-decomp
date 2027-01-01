@@ -1,12 +1,12 @@
 use super::{
-    PlanePosition, SpriteContribution, SpriteFrame, SpriteLook, SpritePlacedPiece, SpriteSize,
+    frame::{SpriteContribution, SpriteFrame, SpritePlacedPiece},
+    look::{SpriteLook, SpriteSize},
 };
 use crate::{
     budget::{self, HiddenSlots, Placement, Placing, Rules, SlotsUsed},
     piece::PLANE_COLUMNS,
 };
 use serde::{Deserialize, Serialize};
-use types::Flip;
 
 const HALF: u16 = 256;
 const HIDDEN_ROW: u8 = 240;
@@ -24,6 +24,36 @@ pub enum SpriteSettings<'a> {
     Fresh,
     Carry,
     Reset(&'a [u16]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpriteHalf {
+    Near,
+    Far,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpriteSetting {
+    pub size: SpriteSize,
+    pub half: SpriteHalf,
+}
+pub type SpriteReplacement = [SpriteSetting; GROUP];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpritePublication<'a> {
+    pub initial: SpriteSettings<'a>,
+    pub replacements: &'a [SpriteReplacement],
+    pub reset_before_write: &'a [usize],
+}
+
+impl<'a> From<SpriteSettings<'a>> for SpritePublication<'a> {
+    fn from(initial: SpriteSettings<'a>) -> Self {
+        Self {
+            initial,
+            replacements: &[],
+            reset_before_write: &[],
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -55,6 +85,20 @@ impl TryFrom<SavedTable> for SpriteTable {
     }
 }
 
+#[derive(Clone, Copy)]
+enum OwnerSettings {
+    Reset,
+    Carry,
+}
+impl OwnerSettings {
+    fn at(index: usize, resets: &[usize]) -> Self {
+        if resets.contains(&index) {
+            Self::Reset
+        } else {
+            Self::Carry
+        }
+    }
+}
 impl SpriteTable {
     pub fn restore(rules: Rules, entries: Vec<SpriteEntry>) -> Result<Self, SpriteTableError> {
         if entries.len() != usize::from(rules.slots.slots()) {
@@ -74,10 +118,10 @@ impl SpriteTable {
         self.rules
     }
 
-    pub fn apply_frame(
+    pub fn apply_frame<'a>(
         &mut self,
         frame: &SpriteFrame,
-        settings: SpriteSettings<'_>,
+        settings: impl Into<SpritePublication<'a>>,
     ) -> Result<(), SpriteTableError> {
         if frame.refusal().is_some() {
             return Err(SpriteTableError::Reach);
@@ -86,17 +130,17 @@ impl SpriteTable {
         if hidden != frame.hidden {
             return Err(SpriteTableError::Outside);
         }
-        self.apply(&frame.writes, settings)?;
+        self.apply(&frame.writes, settings.into())?;
         self.hide(hidden);
         Ok(())
     }
-    pub fn append(
+    pub fn append<'a>(
         &mut self,
         plan: &SpriteContribution,
-        settings: SpriteSettings<'_>,
+        settings: impl Into<SpritePublication<'a>>,
     ) -> Result<(), SpriteTableError> {
         let _ = self.cleanup(plan.rules, plan.next)?;
-        self.apply(&plan.writes, settings)
+        self.apply(&plan.writes, settings.into())
     }
     pub fn finish(&mut self, next: SlotsUsed) -> Result<(), SpriteTableError> {
         let hidden = self.cleanup(self.rules, next)?;
@@ -114,39 +158,109 @@ impl SpriteTable {
         budget::finish_checked(rules, &mut next).map_err(|_| SpriteTableError::Reach)
     }
     fn hide(&mut self, hidden: Option<HiddenSlots>) {
-        let Some(range) = hidden else { return };
-        for entry in self.entries.iter_mut().skip(usize::from(range.first.get())) {
-            entry.row = HIDDEN_ROW;
+        let first = match hidden {
+            Some(range) => usize::from(range.first.get()),
+            None => self.entries.len(),
+        };
+        for entry in self.entries.iter_mut().skip(first) {
+            entry.hide();
         }
     }
-    /// `WallJumpDustPicture` leaves the cursor and both settings in place.
-    pub fn horizontal(&mut self, next: SlotsUsed, left: u8) -> Result<(), SpriteTableError> {
-        let entry = self
-            .entries
-            .get_mut(usize::from(next.0))
-            .ok_or(SpriteTableError::Outside)?;
-        entry.column = (entry.column & HALF) | u16::from(left);
-        entry.row = 0;
+    fn clear(&mut self) {
+        for entry in &mut self.entries {
+            entry.reset();
+        }
+    }
+    pub fn horizontal(
+        &mut self,
+        SlotsUsed(next): SlotsUsed,
+        left: u8,
+    ) -> Result<(), SpriteTableError> {
+        self.entries
+            .get_mut(usize::from(next))
+            .ok_or(SpriteTableError::Outside)?
+            .horizontal(left);
+        Ok(())
+    }
+    fn validate(
+        &self,
+        writes: &[SpritePlacedPiece],
+        publication: SpritePublication<'_>,
+    ) -> Result<(), SpriteTableError> {
+        if writes.iter().any(|w| {
+            !self.rules.slots.contains(w.placement)
+                || w.decoded.encoded_position().column >= PLANE_COLUMNS
+        }) || publication
+            .reset_before_write
+            .iter()
+            .any(|&i| writes.get(i).and_then(|w| w.placement.slot()).is_none())
+        {
+            return Err(SpriteTableError::Outside);
+        }
+        if writes
+            .iter()
+            .filter(|w| matches!(w.placement, Placement::Beyond(_)))
+            .count()
+            != publication.replacements.len()
+        {
+            return Err(SpriteTableError::Dimensions);
+        }
         Ok(())
     }
     fn apply(
         &mut self,
         writes: &[SpritePlacedPiece],
-        settings: SpriteSettings<'_>,
+        publication: SpritePublication<'_>,
     ) -> Result<(), SpriteTableError> {
-        if writes.iter().any(|w| {
-            !self.rules.slots.contains(w.placement)
-                || w.decoded.encoded_position().column >= PLANE_COLUMNS
-        }) {
-            return Err(SpriteTableError::Outside);
-        }
-        match settings {
-            SpriteSettings::Fresh => clear(&mut self.entries),
+        let SpritePublication {
+            initial,
+            replacements,
+            reset_before_write,
+        } = publication;
+        self.validate(writes, publication)?;
+        match initial {
+            SpriteSettings::Fresh => self.clear(),
             SpriteSettings::Carry => {}
             SpriteSettings::Reset(slots) => self.reset_slots(slots)?,
         }
-        for write in writes {
-            self.write(write)?;
+        let mut groups = replacements.iter();
+        for (index, write) in writes.iter().enumerate() {
+            let owner = OwnerSettings::at(index, reset_before_write);
+            match write.placement {
+                Placement::Slot(slot) => self.place(usize::from(slot.get()), write, owner)?,
+                Placement::Beyond(group) => self.replace_group(
+                    usize::from(group.get()),
+                    groups.next().ok_or(SpriteTableError::Dimensions)?,
+                )?,
+            }
+        }
+        Ok(())
+    }
+    fn place(
+        &mut self,
+        slot: usize,
+        write: &SpritePlacedPiece,
+        owner: OwnerSettings,
+    ) -> Result<(), SpriteTableError> {
+        let entry = self
+            .entries
+            .get_mut(slot)
+            .ok_or(SpriteTableError::Outside)?;
+        if matches!(owner, OwnerSettings::Reset) {
+            entry.reset();
+        }
+        entry.place(write);
+        Ok(())
+    }
+    fn replace_group(
+        &mut self,
+        index: usize,
+        settings: &SpriteReplacement,
+    ) -> Result<(), SpriteTableError> {
+        let (groups, _) = self.entries.as_chunks_mut::<GROUP>();
+        let entries = groups.get_mut(index).ok_or(SpriteTableError::Outside)?;
+        for (entry, setting) in entries.iter_mut().zip(settings) {
+            entry.replace(*setting);
         }
         Ok(())
     }
@@ -162,88 +276,49 @@ impl SpriteTable {
         }
         Ok(())
     }
-    fn write(&mut self, write: &SpritePlacedPiece) -> Result<(), SpriteTableError> {
-        let position = write.decoded.encoded_position();
-        match write.placement {
-            Placement::Slot(slot) => self
-                .entries
-                .get_mut(usize::from(slot.get()))
-                .ok_or(SpriteTableError::Outside)?
-                .place(position, write),
-            Placement::Beyond(group) => replace_group(
-                self.entries
-                    .get_mut(usize::from(group.get()).strict_mul(GROUP)..)
-                    .ok_or(SpriteTableError::Outside)?,
-                position,
-                write.look,
-            ),
-        }
-        Ok(())
-    }
 }
-fn clear(entries: &mut [SpriteEntry]) {
-    for entry in entries {
-        entry.reset();
-    }
-}
-
 impl SpriteEntry {
+    const fn hide(&mut self) {
+        self.row = HIDDEN_ROW;
+    }
+    fn horizontal(&mut self, left: u8) {
+        self.column = (self.column & HALF) | u16::from(left);
+        self.row = 0;
+    }
     const fn reset(&mut self) {
-        self.column %= HALF;
-        self.look.size = SpriteSize::Small;
+        self.replace(SpriteSetting {
+            half: SpriteHalf::Near,
+            size: SpriteSize::Small,
+        });
     }
-    fn place(&mut self, position: PlanePosition, write: &SpritePlacedPiece) {
-        let mut column = position.column;
-        let mut look = write.look;
-        if write.mode == Placing::Lone {
-            column %= HALF;
-            look.size = SpriteSize::Small;
-        }
-        self.column = (self.column & HALF) | column;
-        self.row = position.row;
-        if self.look.size == SpriteSize::Large {
-            look.size = SpriteSize::Large;
-        }
-        self.look = look;
+    const fn replace(&mut self, setting: SpriteSetting) {
+        let high = match setting.half {
+            SpriteHalf::Near => 0,
+            SpriteHalf::Far => HALF,
+        };
+        self.column = (self.column % HALF) | high;
+        self.look = SpriteLook {
+            size: setting.size,
+            ..self.look
+        };
     }
-}
-
-/// `PastTheEndLandsBeyond` replaces sixteen pairs in field order. The incoming
-/// size and column half are settings themselves and supply no replacement bits.
-fn replace_group(entries: &mut [SpriteEntry], position: PlanePosition, look: SpriteLook) {
-    const SIZE: u8 = 2;
-    let colour = look.colour_row.get();
-    let flip = match look.flip {
-        Flip::None => 0,
-        Flip::Across => 1,
-        Flip::Down => 2,
-        Flip::Both => 3,
-    };
-    let picture = look.picture.get();
-    let pairs = [
-        position.column.to_le_bytes()[0],
-        position.row,
-        picture.to_le_bytes()[0],
-    ]
-    .into_iter()
-    .flat_map(|field| {
-        (0..u8::BITS)
-            .step_by(usize::from(SIZE))
-            .map(move |shift| field >> shift)
-    })
-    .chain([
-        picture.to_le_bytes()[1] | colour << 1,
-        colour >> 1,
-        look.priority.get(),
-        flip,
-    ]);
-    for (entry, pair) in entries.iter_mut().zip(pairs) {
-        entry.reset();
-        if pair & 1 != 0 {
-            entry.column |= HALF;
-        }
-        if pair & SIZE != 0 {
-            entry.look.size = SpriteSize::Large;
-        }
+    fn place(&mut self, write: &SpritePlacedPiece) {
+        let position = write.decoded.encoded_position();
+        let lone = write.mode == Placing::Lone;
+        let column = if lone {
+            position.column % HALF
+        } else {
+            position.column
+        };
+        let size = if lone || self.look.size == SpriteSize::Large {
+            self.look.size
+        } else {
+            write.look.size
+        };
+        *self = Self {
+            column: (self.column & HALF) | column,
+            row: position.row,
+            look: SpriteLook { size, ..write.look },
+        };
     }
 }
