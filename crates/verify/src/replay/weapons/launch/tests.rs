@@ -210,3 +210,5 @@ fn only_the_comparator_needs_the_result_of_the_first_shot() {
         assert_eq!(compared(LAUNCH, &expected, &repeated), Ok(()));
     }
 }
+
+mod door_contact;
