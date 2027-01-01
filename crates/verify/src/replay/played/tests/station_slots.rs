@@ -320,7 +320,7 @@ fn refuse_sound(run: &mut Run, turn: &rows::Turn, refused: Fault) -> Result<(), 
     };
     let cut = RoomCut {
         frame,
-        pictures: played::PictureSinks::ENCODE,
+        pictures: played::RoomDisplay::Encode,
         language: Some(run.language),
     };
     let rejected = run.production.advance(SceneFrame::Played(cut).into());

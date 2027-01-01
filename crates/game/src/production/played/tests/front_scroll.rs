@@ -1,24 +1,16 @@
 use super::{
-    Content, Doors, Frame, Pair, PictureSinks, Progress, RoomDisplay, RoomSnapshot, RoomTurnFrame,
-    RoomVideo, Rules, ViewPosition, clock, content, hud_frame, inputs, passing, quiet_snapshot,
-    rules, state, with_doors,
+    Content, Doors, Frame, Pair, Progress, RoomDisplay, RoomSnapshot, RoomTurnFrame, RoomVideo,
+    Rules, ViewPosition, clock, content, hud_frame, inputs, passing, quiet_snapshot, rules, state,
+    with_doors,
 };
-use crate::production::played::{FrontScrollSink, RidleyBodySink, ShaftPictureSink};
 use crate::production::{RoomAdmission, RoomCut, SceneFrame, SceneOutputs};
 use render::level_lines::{BackgroundPicture, FrontLine};
 use rooms::doors::{BeforeSlideFrames, Phase};
 
-const SKIP: PictureSinks = PictureSinks {
-    display: RoomDisplay::Discard,
-    front_scroll: FrontScrollSink::Discard,
-    shaft: ShaftPictureSink::Discard,
-    ridley_body: RidleyBodySink::Discard,
-};
-
 #[derive(Clone, Copy)]
 struct Previous {
     offset: i16,
-    pictures: PictureSinks,
+    pictures: RoomDisplay,
 }
 
 impl Previous {
@@ -38,7 +30,7 @@ impl Previous {
             },
             content,
             rules,
-            sinks: self.pictures,
+            display: self.pictures,
         };
         room.prepare_play_picture(
             &mut work,
@@ -101,7 +93,7 @@ impl Passage {
         }
     }
 
-    fn advance(&self, mut before: RoomSnapshot, pictures: PictureSinks) -> Step {
+    fn advance(&self, mut before: RoomSnapshot, pictures: RoomDisplay) -> Step {
         let input = self.input(&before);
         let mut game = self.admission.admit(input).unwrap();
         let cut = RoomCut {
@@ -139,7 +131,7 @@ impl Passage {
     }
 }
 
-fn slide(previous: Previous, departure: PictureSinks, resume: Resume) -> [Turn; 2] {
+fn slide(previous: Previous, departure: RoomDisplay, resume: Resume) -> [Turn; 2] {
     let content = content();
     let rules = rules();
     let start = previous.before_departure(&content, &rules);
@@ -154,7 +146,7 @@ fn slide(previous: Previous, departure: PictureSinks, resume: Resume) -> [Turn; 
     let Step {
         snapshot: end,
         turn: second,
-    } = passage.advance(middle, PictureSinks::ENCODE);
+    } = passage.advance(middle, RoomDisplay::Encode);
     assert_eq!(first.lines.len(), 1);
     assert_eq!(
         first.picture.alignment.0.x.0,
@@ -180,7 +172,7 @@ fn departure_keeps_shaken_scroll_and_lines_across_skips_and_restore() {
 }
 
 fn compare_presentations(offset: i16) {
-    let encode = PictureSinks::ENCODE;
+    let encode = RoomDisplay::Encode;
     let baseline = slide(
         Previous {
             offset,
@@ -192,9 +184,9 @@ fn compare_presentations(offset: i16) {
     for resume in [Resume::Live, Resume::FromSave] {
         for [pictures, departure] in [
             [encode, encode],
-            [SKIP, encode],
-            [encode, SKIP],
-            [SKIP, SKIP],
+            [RoomDisplay::Discard, encode],
+            [encode, RoomDisplay::Discard],
+            [RoomDisplay::Discard, RoomDisplay::Discard],
         ] {
             assert_eq!(
                 slide(Previous { offset, pictures }, departure, resume),

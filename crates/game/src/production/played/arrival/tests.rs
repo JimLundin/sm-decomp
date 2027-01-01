@@ -3,7 +3,7 @@ use crate::production::played::frame::RoomTurnFrame;
 use crate::production::played::passage::{Admitted, Passing, Timing};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::tests::{clock, content, hud_frame, inputs, passing, rules, state};
-use crate::production::played::{Content, Fault, Frame, OpeningHudArt, Outputs, PictureSinks};
+use crate::production::played::{Content, Fault, Frame, OpeningHudArt, Outputs, RoomDisplay};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -87,7 +87,7 @@ impl ArrivalCut {
             },
             content,
             rules: &rules(),
-            sinks: PictureSinks::ENCODE,
+            display: RoomDisplay::Encode,
         })
     }
 
@@ -121,7 +121,7 @@ impl ArrivalCut {
             turn: frame,
             content,
             rules: &rules(),
-            sinks: PictureSinks::ENCODE,
+            display: RoomDisplay::Encode,
         })
     }
 

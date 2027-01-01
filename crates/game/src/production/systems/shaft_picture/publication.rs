@@ -1,6 +1,6 @@
-use super::{Content, Fault, NmiBatch, ShaftPictureSink};
+use super::{Content, Fault, NmiBatch};
 use crate::production::blackout::{self, Platform};
-use crate::production::played::{PictureSinks, RoomDisplay};
+use crate::production::played::RoomDisplay;
 use crate::state::video::{Oam, SAMUS_TILE_HALVES, SamusTileUploads, StandingStrips, Video};
 use data::assets::art::TileSheet;
 use data::assets::samus::{TileStrip, TileUpload};
@@ -44,23 +44,15 @@ impl Sprites {
         &mut self,
         video: &mut Video,
         platform: &mut Option<Platform>,
-        shaft: Option<PictureSinks>,
+        shaft: Option<RoomDisplay>,
     ) {
         match shaft {
-            Some(PictureSinks {
-                display: RoomDisplay::Discard,
-                shaft: ShaftPictureSink::Discard,
-                ..
-            }) => {
+            Some(RoomDisplay::Discard) => {
                 self.defer(&video.batch, platform);
             }
-            Some(PictureSinks {
-                display: RoomDisplay::Encode,
-                shaft: ShaftPictureSink::Encode,
-                ..
-            }) => self.resume(video, platform),
-            _ if matches!(self, Self::Deferred(_)) => *self = Self::Published,
-            _ => {}
+            Some(RoomDisplay::Encode) => self.resume(video, platform),
+            None if matches!(self, Self::Deferred(_)) => *self = Self::Published,
+            None => {}
         }
     }
 
@@ -92,19 +84,19 @@ impl Sprites {
 
     pub(crate) fn prepare(
         &mut self,
-        sink: ShaftPictureSink,
+        sink: RoomDisplay,
         (batch, platform): (&mut NmiBatch, &mut Option<Platform>),
         draw: impl FnOnce(&mut NmiBatch) -> Result<Option<Platform>, Fault>,
     ) -> Result<(), Fault> {
         let mut next = batch.shaft_sprite_scratch();
         match (sink, &mut *self) {
-            (ShaftPictureSink::Discard, Self::Deferred(state)) => {
+            (RoomDisplay::Discard, Self::Deferred(state)) => {
                 state.seed(&mut next);
                 let prepared = draw(&mut next)?;
                 state.stage(&next, prepared);
             }
-            (ShaftPictureSink::Discard, _) => {}
-            (ShaftPictureSink::Encode, _) => {
+            (RoomDisplay::Discard, _) => {}
+            (RoomDisplay::Encode, _) => {
                 platform.clone_from(&draw(&mut next)?);
                 batch.install_shaft_sprites(&next);
                 *self = Self::Pending;

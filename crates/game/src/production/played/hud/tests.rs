@@ -25,7 +25,7 @@ fn frame_of_play(
             },
             content: &content(),
             rules: &rules(),
-            sinks: crate::production::played::PictureSinks::ENCODE,
+            display: crate::production::played::RoomDisplay::Encode,
         })
         .unwrap();
     outputs.hud.unwrap()

@@ -2,7 +2,7 @@ use crate::production::blackout::StandingFrame;
 use crate::production::played::frame::{OrdinaryCandidate, OrdinaryReceivers};
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::{
-    BodyPictures, Content, Fault, RoomBody, ShaftPictureSink, State,
+    BodyPictures, Content, Fault, RoomBody, RoomDisplay, State,
     ridley_picture::{Spans, SpriteWork},
     samus_picture,
     station::Enemies,
@@ -26,7 +26,7 @@ use types::{Pair, Parts, Position};
 
 pub(in crate::production::played) struct ShaftWork<'a> {
     pub(in crate::production::played) room_video: &'a mut RoomVideo,
-    pub(in crate::production::played) sink: ShaftPictureSink,
+    pub(in crate::production::played) sink: RoomDisplay,
     pub(in crate::production::played) enemies: &'a mut Enemies,
     pub(in crate::production::played) content: &'a Content,
     pub(in crate::production::played) sets: &'a OwnerSets,
@@ -74,7 +74,7 @@ fn shaft_dust(
 }
 
 pub(in crate::production::played) struct SampledPicture {
-    pub(in crate::production::played) sink: ShaftPictureSink,
+    pub(in crate::production::played) sink: RoomDisplay,
     pub(in crate::production::played) platform: Option<AlternatingLook>,
     pub(in crate::production::played) draws: Vec<ShaftDraw>,
 }
@@ -131,8 +131,7 @@ impl State {
         Self::queue_ridley_ribs(work.room_video, work.enemies, work.content)?;
         let refresh = frame.refresh;
         let ordinary = self.prepare_play_sprites(&mut work, frame)?;
-        work.sinks
-            .display
+        work.display
             .receive((), || work.room_video.prepare_play_hud(hud))?;
         work.enemies.shake_ridley(refresh);
         Ok(ordinary)
@@ -146,7 +145,7 @@ impl State {
         if work.enemies.shaft.is_some() {
             let shaft = ShaftWork {
                 room_video: work.room_video,
-                sink: work.sinks.shaft,
+                sink: work.display,
                 enemies: work.enemies,
                 content: work.content,
                 sets: self.passage.room.owner_sets(work.content)?,
@@ -157,7 +156,7 @@ impl State {
             self.write_ordinary_sprites(
                 SpriteWork {
                     room_video: work.room_video,
-                    sinks: work.sinks,
+                    display: work.display,
                     enemies: work.enemies,
                     content: work.content,
                 },

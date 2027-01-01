@@ -10,7 +10,7 @@ pub(super) fn check_switches(fixture: &RoomFixture) -> Result<(), Outcome> {
         cursor.finish(turn.current);
     }
     let receiver = receiver::fresh(&run);
-    let discarded = Witness::new(&run, 169, None)?.sinks;
+    let discarded = Witness::new(&run, 169, None)?.display;
     let mut hidden = run.production.clone();
     for cut in 170..=233 {
         let turn = cursor.turn(rows.record(cut)?, cut, rows.place(cut)?);
@@ -20,10 +20,10 @@ pub(super) fn check_switches(fixture: &RoomFixture) -> Result<(), Outcome> {
         let _ = input.advance(&mut hidden, discarded).unwrap();
         let _ = input.advance(&mut disabled, discarded).unwrap();
         let _ = input
-            .advance(&mut enabled, played::PictureSinks::ENCODE)
+            .advance(&mut enabled, played::RoomDisplay::Encode)
             .unwrap();
         let _ = input
-            .advance(&mut run.production, played::PictureSinks::ENCODE)
+            .advance(&mut run.production, played::RoomDisplay::Encode)
             .unwrap();
         check_picture(&turn, &run, &enabled)?;
         for branch in [&enabled, &disabled, &hidden] {

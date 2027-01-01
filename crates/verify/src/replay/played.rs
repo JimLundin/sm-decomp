@@ -2046,7 +2046,7 @@ impl Run<'_> {
         self.run_room(
             game::production::SceneFrame::Played(game::production::RoomCut {
                 frame,
-                pictures: played::PictureSinks::ENCODE,
+                pictures: played::RoomDisplay::Encode,
                 language: Some(self.language),
             }),
             turn,

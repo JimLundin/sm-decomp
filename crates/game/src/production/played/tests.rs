@@ -1,8 +1,7 @@
 use super::passage::Timing;
 use super::{
-    Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing, PictureSinks, Progress,
-    RoomDisplay, RoomVideo, Rules, State, UnproducedInput, arrival, frame, front_end, passage,
-    station,
+    Content, Fault, Figure, HudFrame, Inputs, Outputs, Palettes, Passing, Progress, RoomDisplay,
+    RoomVideo, Rules, State, UnproducedInput, arrival, frame, front_end, passage, station,
 };
 use crate::production::FigureClip;
 use crate::production::RoomSnapshot;
@@ -753,7 +752,7 @@ pub(super) fn play_with(
         },
         content,
         rules: &rules(),
-        sinks: PictureSinks::ENCODE,
+        display: RoomDisplay::Encode,
     })
 }
 
@@ -867,7 +866,7 @@ impl RoomFixture {
                 },
                 content,
                 rules: &rules(),
-                sinks: PictureSinks::ENCODE,
+                display: RoomDisplay::Encode,
             })
             .unwrap()
     }
@@ -2132,7 +2131,7 @@ fn load_held(room: &mut State, video: &mut RoomVideo, content: &Content) {
             },
             content,
             rules: &rules(),
-            sinks: PictureSinks::ENCODE,
+            display: RoomDisplay::Encode,
         })
         .unwrap();
 }
@@ -2284,10 +2283,7 @@ fn physical_cut(
         hud: hud_frame(),
     };
     let cut = crate::production::RoomCut {
-        pictures: PictureSinks {
-            display,
-            ..PictureSinks::ENCODE
-        },
+        pictures: display,
         ..frame.into()
     };
     game.advance(SceneFrame::Played(cut).into())

@@ -20,26 +20,6 @@ use types::Pair;
 
 pub const HIDDEN_Y: u8 = 240;
 
-#[derive(Clone, Copy, Debug)]
-pub enum RidleyBodySink {
-    Encode,
-    Discard,
-}
-
-impl RidleyBodySink {
-    pub(crate) fn write(
-        self,
-        batch: &mut NmiBatch,
-        sets: &OwnerSets,
-        body: &[SpriteDrawRequest],
-    ) -> Result<(), Refusal> {
-        match self {
-            Self::Discard => Ok(()),
-            Self::Encode => batch.append_requests(sets, body),
-        }
-    }
-}
-
 const HIGH_BYTE_LANES: usize = OAM_SPRITES / OAM_HIGH_BYTES;
 const HIGH_SLOT_BITS: usize = 2;
 const HIGH_SLOT_MASK: u8 = (1 << HIGH_SLOT_BITS) - 1;
@@ -144,7 +124,7 @@ impl NmiBatch {
         self.append_sprite_writes(&placed)
     }
 
-    fn append_requests(
+    pub(crate) fn append_requests(
         &mut self,
         sets: &OwnerSets,
         requests: &[SpriteDrawRequest],

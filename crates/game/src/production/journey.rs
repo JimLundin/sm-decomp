@@ -193,7 +193,7 @@ impl Production {
                             passing,
                         },
                         language: Some(file.profile.settings.language),
-                        pictures: played::PictureSinks::ENCODE,
+                        pictures: played::RoomDisplay::Encode,
                     })),
                     ..borrowed
                 };

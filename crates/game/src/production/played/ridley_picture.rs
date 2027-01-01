@@ -69,11 +69,6 @@ struct OrdinaryActorDraws {
     late: SideDraws,
 }
 
-struct OrdinarySpriteEncoding<'a> {
-    sink: super::RidleyBodySink,
-    sets: &'a OwnerSets,
-}
-
 fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDrawn {
     let after = enemies
         .actors
@@ -89,7 +84,7 @@ fn late_room(enemies: &Enemies, view: Position, content: &Content) -> RoomAsDraw
 
 pub(super) struct SpriteWork<'a> {
     pub(super) room_video: &'a mut RoomVideo,
-    pub(super) sinks: super::PictureSinks,
+    pub(super) display: super::RoomDisplay,
     pub(super) enemies: &'a mut Enemies,
     pub(super) content: &'a Content,
 }
@@ -101,7 +96,7 @@ impl SpriteWork<'_> {
     ) -> SpriteWork<'work> {
         SpriteWork {
             room_video: frame.room_video,
-            sinks: frame.sinks,
+            display: frame.display,
             enemies,
             content: frame.content,
         }
@@ -183,7 +178,7 @@ impl State {
         &self,
         SpriteWork {
             room_video,
-            sinks,
+            display,
             enemies,
             content,
         }: SpriteWork<'_>,
@@ -191,15 +186,12 @@ impl State {
         view: Position,
     ) -> Result<Spans, Fault> {
         let sampled = self.ordinary_actor_draws(view, enemies, content)?;
-        sinks.display.receive(Spans::default(), || {
+        display.receive(Spans::default(), || {
             Self::prepare_ordinary_sprites(
                 room_video,
                 samus,
                 sampled,
-                OrdinarySpriteEncoding {
-                    sink: sinks.ridley_body,
-                    sets: self.passage.room.owner_sets(content)?,
-                },
+                self.passage.room.owner_sets(content)?,
             )
         })
     }
@@ -208,13 +200,13 @@ impl State {
         room_video: &mut RoomVideo,
         samus: Option<&[player::appearance::BodyDraw]>,
         sampled: Option<OrdinaryActorDraws>,
-        encoding: OrdinarySpriteEncoding<'_>,
+        sets: &OwnerSets,
     ) -> Result<Spans, Fault> {
         if sampled.is_none() && samus.is_none() {
             return Ok(Spans::default());
         }
         room_video.prepare_ordinary_sprites(|batch| {
-            Self::encode_ordinary_sprites(batch, samus, sampled.unwrap_or_default(), encoding)
+            Self::encode_ordinary_sprites(batch, samus, sampled.unwrap_or_default(), sets)
         })
     }
 
@@ -222,11 +214,11 @@ impl State {
         batch: &mut NmiBatch,
         samus: Option<&[player::appearance::BodyDraw]>,
         OrdinaryActorDraws { early, body, late }: OrdinaryActorDraws,
-        OrdinarySpriteEncoding { sink, sets }: OrdinarySpriteEncoding<'_>,
+        sets: &OwnerSets,
     ) -> Result<Spans, Fault> {
         let early_door = write_all(batch, sets, &early)?;
         let visible = samus.map(|figure| append_body(batch, figure)).transpose()?;
-        sink.write(batch, sets, &body).map_err(Fault::Sprites)?;
+        batch.append_requests(sets, &body).map_err(Fault::Sprites)?;
         let late_door = write_all(batch, sets, &late)?;
         Ok(Spans {
             samus: visible,

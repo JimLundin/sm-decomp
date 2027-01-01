@@ -24,7 +24,7 @@ pub(crate) fn standard_graphics(
     )
     .ok_or(VideoFault::ArtRejected)?;
     background.install(video, display);
-    if matches!(display, RoomDisplay::Encode) {
+    if display.encodes() {
         video.committed.set_tile_layout();
         video.batch.registers.set_tile_layout();
     }
@@ -59,9 +59,7 @@ impl StandardBackground {
     }
 
     pub(crate) fn install(self, video: &mut Video, display: RoomDisplay) {
-        if matches!(display, RoomDisplay::Encode) {
-            video.install_row(self.to, &self.words);
-        }
+        display.stage(|| video.install_row(self.to, &self.words));
     }
 }
 
@@ -77,9 +75,7 @@ pub(crate) fn tileset(
         .vram
         .as_mut_slice()
         .get_mut(start.checked_span(source.len())?)?;
-    if matches!(display, RoomDisplay::Encode) {
-        vram.copy_from_slice(&source);
-    }
+    display.stage(|| vram.copy_from_slice(&source));
     Some(source)
 }
 
@@ -94,7 +90,7 @@ pub(crate) fn opening_hud(
         .as_mut_slice()
         .get_mut(room_region(RoomRegion::OpeningHud))
         .ok_or(VideoFault::OutsideVram)?;
-    if matches!(display, RoomDisplay::Encode) {
+    if display.encodes() {
         let words: Vec<u16> = cells
             .into_iter()
             .take(region.len())
@@ -111,9 +107,8 @@ pub(crate) fn finish_standard_objects(
     display: RoomDisplay,
 ) -> Result<(), VideoFault> {
     if OBJECT_LAYOUT.can_accept(sheet) {
-        if matches!(display, RoomDisplay::Encode) {
-            video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet));
-        }
+        display
+            .stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), &planar_words(sheet)));
         Ok(())
     } else {
         Err(VideoFault::ArtRejected)

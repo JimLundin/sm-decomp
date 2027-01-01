@@ -78,9 +78,7 @@ pub(crate) fn install_overlay(
         .as_mut_slice()
         .get_mut(span)
         .ok_or(VideoFault::OutsideVram)?;
-    if matches!(display, RoomDisplay::Encode) {
-        words.copy_from_slice(&encoded);
-    }
+    display.stage(|| words.copy_from_slice(&encoded));
     Ok(())
 }
 

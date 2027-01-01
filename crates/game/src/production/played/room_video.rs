@@ -194,9 +194,9 @@ impl RoomVideo {
         self.pending_platform
     }
 
-    pub(super) fn route_shaft_sprites(&mut self, sinks: Option<super::PictureSinks>) {
+    pub(super) fn route_shaft_sprites(&mut self, display: Option<super::RoomDisplay>) {
         self.sprite_pending
-            .route(&mut self.video, &mut self.pending_platform, sinks);
+            .route(&mut self.video, &mut self.pending_platform, display);
     }
 
     pub(super) fn publish_deferred_shaft(&mut self, content: &Content) -> Result<(), Fault> {

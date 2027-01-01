@@ -46,7 +46,7 @@ impl RoomSnapshot {
 #[derive(Clone, Copy, Debug)]
 pub struct RoomCut<'a> {
     pub frame: played::Frame<'a>,
-    pub pictures: played::PictureSinks,
+    pub pictures: played::RoomDisplay,
     pub language: Option<types::options::Language>,
 }
 
@@ -54,7 +54,7 @@ impl<'a> From<played::Frame<'a>> for RoomCut<'a> {
     fn from(frame: played::Frame<'a>) -> Self {
         Self {
             frame,
-            pictures: played::PictureSinks::ENCODE,
+            pictures: played::RoomDisplay::Encode,
             language: None,
         }
     }
@@ -644,7 +644,7 @@ pub(super) fn advance_room(
     let content = sources.content;
     let held = HeldRoom::of(played.room, played.progress, played.cartridge.as_deref());
     let timing = cut.frame.passing.timing;
-    let reach = room_reach(*played.clock, timing, cut.pictures.display);
+    let reach = room_reach(*played.clock, timing, cut.pictures);
     let stepped = played.step(&cut, sources, contacts)?;
     let output = with_arrival_receipt(
         stepped,
@@ -692,7 +692,7 @@ impl PlayedWorld<'_> {
                     turn: cut.frame,
                     content,
                     rules,
-                    sinks: cut.pictures,
+                    display: cut.pictures,
                 },
                 contacts,
             )

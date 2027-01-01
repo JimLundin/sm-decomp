@@ -4,7 +4,7 @@ use crate::production::played::tests::{
     FrameAt, clock, content, hud_frame, inputs, passing, play, play_with, rules, set_station_head,
     state,
 };
-use crate::production::played::{Content, Fault, Frame, Outputs, PictureSinks};
+use crate::production::played::{Content, Fault, Frame, Outputs, RoomDisplay};
 use crate::production::tests::fixtures;
 use crate::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
 use crate::state::video::{Mode7, Mode7Select};
@@ -344,7 +344,7 @@ fn advance_shaft(
         },
         content: admission.content(),
         rules: admission.rules(),
-        sinks: PictureSinks::ENCODE,
+        display: RoomDisplay::Encode,
     })
 }
 

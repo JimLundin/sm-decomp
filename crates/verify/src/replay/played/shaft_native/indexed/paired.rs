@@ -22,7 +22,7 @@ pub(in crate::replay::played) struct Witness {
     right: Production,
     ordinary_turns: u64,
     dust_changes: u64,
-    sinks: played::PictureSinks,
+    display: played::RoomDisplay,
     front: Option<FrontScrollEvidence>,
     language: types::options::Language,
 }
@@ -72,10 +72,10 @@ impl PriorPicture {
     fn check_display(
         &self,
         cut: u64,
-        sinks: played::PictureSinks,
+        display: played::RoomDisplay,
         video: &played::room_video::RoomVideo,
     ) -> Result<(), Outcome> {
-        if matches!(sinks.display, played::RoomDisplay::Discard)
+        if matches!(display, played::RoomDisplay::Discard)
             && (video.video.batch.cgram != self.palette
                 || video.video.memory.cgram != self.published_colours
                 || video.video.memory.oam != self.published_oam)
@@ -197,12 +197,7 @@ impl Witness {
                 right: run.production.clone(),
                 ordinary_turns: 0,
                 dust_changes: 0,
-                sinks: played::PictureSinks {
-                    display: played::RoomDisplay::Discard,
-                    shaft: played::ShaftPictureSink::Discard,
-                    front_scroll: played::FrontScrollSink::Discard,
-                    ridley_body: played::RidleyBodySink::Discard,
-                },
+                display: played::RoomDisplay::Discard,
                 front,
                 language: run.language,
             }),
@@ -257,7 +252,7 @@ impl Witness {
         }
         check_progress(cut, rooms)?;
         let video = right.video;
-        before.check_display(cut, self.sinks, video)?;
+        before.check_display(cut, self.display, video)?;
         let scrolls = FrontScrollComparison {
             seed: before.scroll,
             enabled: first_scroll(&live.video.video),
@@ -285,7 +280,7 @@ impl Witness {
             .advance(
                 SceneFrame::Played(RoomCut {
                     frame,
-                    pictures: self.sinks,
+                    pictures: self.display,
                     language: Some(language),
                 })
                 .into(),

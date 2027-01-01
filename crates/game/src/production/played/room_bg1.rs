@@ -1,6 +1,6 @@
 use super::passage::{Room, Timing};
 use crate::exact::encode::tiles::{ExposureTarget, commit_exposures, expose};
-use crate::production::played::{FrontScrollSink, PictureSinks, room_video::RoomVideo};
+use crate::production::played::{RoomDisplay, room_video::RoomVideo};
 use camera::ViewPosition;
 use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
@@ -15,12 +15,11 @@ use types::Cell;
 pub(super) struct PassageView<'a> {
     pub exports: &'a Exports,
     pub timing: Timing,
-    pub sinks: PictureSinks,
+    pub display: RoomDisplay,
 }
 
 struct RoomPicture {
     request: PictureRequest,
-    front_scroll: FrontScrollSink,
     slide_step: Option<types::Position>,
 }
 
@@ -40,7 +39,7 @@ impl super::State {
         PassageView {
             exports,
             timing,
-            sinks,
+            display,
         }: PassageView<'_>,
     ) {
         let Exports { scene, report, .. } = exports;
@@ -52,15 +51,12 @@ impl super::State {
         } else {
             timing.publishes
         };
-        room_video.back_scroll(request.back, publication, sinks.display);
+        room_video.back_scroll(request.back, publication, display);
         let picture = RoomPicture {
             request,
-            front_scroll: sinks.front_scroll,
             slide_step: report.layer_2,
         };
-        sinks
-            .display
-            .stage(|| self.encode_room_picture(room_video, content, picture));
+        display.stage(|| self.encode_room_picture(room_video, content, picture));
     }
 
     pub(super) fn passage_cut(
@@ -100,11 +96,9 @@ impl super::State {
         };
         let picture = RoomPicture {
             request: work.room_video.picture.step(&cut),
-            front_scroll: work.sinks.front_scroll,
             slide_step: None,
         };
-        work.sinks
-            .display
+        work.display
             .stage(|| self.encode_room_picture(work.room_video, work.content, picture));
     }
 
@@ -135,9 +129,10 @@ impl super::State {
         if picture.slide_step.is_some() {
             commit_exposures(&mut room_video.video);
         }
-        picture
-            .front_scroll
-            .prepare(&mut room_video.video, room_video.picture.prepared_front);
+        crate::exact::encode::display::prepare_front_scroll(
+            &mut room_video.video,
+            room_video.picture.prepared_front,
+        );
     }
 
     const fn ordinary_picture_cut(&self) -> PictureCut {

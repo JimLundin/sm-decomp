@@ -1,7 +1,7 @@
 use super::Progress;
 use super::passage::Timing;
 use super::{
-    Content, Fault, Frame, PictureSinks, RoomVideo, Rules, passage, quake, ridley, samus, station,
+    Content, Fault, Frame, RoomDisplay, RoomVideo, Rules, passage, quake, ridley, samus, station,
     warning,
 };
 use ::hud::{FinishedFrames, FrameCount, FrameOutputs, HudState};
@@ -140,7 +140,7 @@ pub struct RoomTurnFrame<'a> {
     pub turn: Frame<'a>,
     pub content: &'a Content,
     pub rules: &'a Rules,
-    pub sinks: PictureSinks,
+    pub display: RoomDisplay,
 }
 
 pub(super) struct OrdinaryCandidate {

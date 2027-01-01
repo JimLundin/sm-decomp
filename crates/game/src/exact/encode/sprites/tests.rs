@@ -684,7 +684,6 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
 
 #[test]
 fn an_unassigned_sprite_owner_keeps_the_batch_intact() {
-    use super::RidleyBodySink;
     use crate::production::sprite_budget::Refusal;
 
     let accepted = capped_request(capped_down_figure());
@@ -702,7 +701,7 @@ fn an_unassigned_sprite_owner_keeps_the_batch_intact() {
     );
     assert_eq!(prepared, before);
     assert_eq!(
-        RidleyBodySink::Encode.write(&mut prepared, &BASE_COLOURS, &[accepted, refused]),
+        prepared.append_requests(&BASE_COLOURS, &[accepted, refused]),
         refusal
     );
     assert_eq!(prepared, before);

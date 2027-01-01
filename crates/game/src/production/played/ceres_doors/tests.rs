@@ -213,7 +213,7 @@ fn other_suit_room() -> crate::production::played::State {
 fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
     use crate::production::played::frame::RoomTurnFrame;
     use crate::production::played::room_video::RoomVideo;
-    use crate::production::played::{Frame, PictureSinks};
+    use crate::production::played::{Frame, RoomDisplay};
     use session::progress::Progress;
 
     let mut room = other_suit_room();
@@ -232,7 +232,7 @@ fn a_player_refusal_leaves_the_staged_door_turn_uncommitted() {
         },
         content: &content(),
         rules: &rules(),
-        sinks: PictureSinks::ENCODE,
+        display: RoomDisplay::Encode,
     });
     assert_eq!(
         received,

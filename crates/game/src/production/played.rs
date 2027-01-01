@@ -36,29 +36,10 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
+pub use crate::exact::encode::display::RoomDisplay;
 use crate::exact::encode::display::ShaftScroll;
-pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
 pub use crate::exact::encode::room::shaft::ShaftBackground;
-pub use crate::exact::encode::sprites::RidleyBodySink;
-pub use crate::production::systems::shaft_picture::ShaftPictureSink;
 pub use hud::{HudFrame, UnproducedInput};
-
-#[derive(Clone, Copy, Debug)]
-pub struct PictureSinks {
-    pub display: RoomDisplay,
-    pub shaft: ShaftPictureSink,
-    pub front_scroll: FrontScrollSink,
-    pub ridley_body: RidleyBodySink,
-}
-
-impl PictureSinks {
-    pub const ENCODE: Self = Self {
-        display: RoomDisplay::Encode,
-        shaft: ShaftPictureSink::Encode,
-        front_scroll: FrontScrollSink::Encode,
-        ridley_body: RidleyBodySink::Encode,
-    };
-}
 
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
@@ -441,12 +422,12 @@ impl State {
         contacts: Option<&mut contacts::Work<'_>>,
     ) -> Result<Outputs, Fault> {
         let room_video = work.room_video;
-        let sinks = work.sinks;
+        let display = work.display;
         let content = work.content;
         work.turn.inputs.validate_physical_controls()?;
         room_video.check_sprites(work.rules.sprites)?;
         self.station.validate_shaft_cursor(content)?;
-        room_video.route_shaft_sprites(self.station.escape_shaft.as_ref().map(|_| sinks));
+        room_video.route_shaft_sprites(self.station.escape_shaft.as_ref().map(|_| display));
         let passing = work.turn.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
         contacts::check_turn(&self.station, turn, contacts.as_deref())?;
@@ -456,34 +437,31 @@ impl State {
             play::RoomTurn::Passage => self.pass(room_frame),
             play::RoomTurn::Play => self.play(room_frame, contacts),
         }?;
-        sinks.display.receive((), || {
+        display.receive((), || {
             self.prepare_station(room_video, &output.station, content)
         })?;
         let result = if passing.timing.is_publishing() {
             room_video.publish_opening_bar(turn, &self.hud, &self.palette.current);
-            Self::published(room_video, content, sinks.display, output)?
+            Self::published(room_video, content, display, output)?
         } else {
             output
         };
-        self.carry_shaft(room_video, sinks, passing.timing);
+        self.carry_shaft(room_video, display, passing.timing);
         Ok(result)
     }
 
     fn carry_shaft(
         &self,
         room_video: &mut RoomVideo,
-        sinks: PictureSinks,
+        display: RoomDisplay,
         timing: passage::Timing,
     ) {
         let shaft_scroll = self.station.escape_shaft.as_ref().map(|_| ShaftScroll {
-            display: sinks.display,
             affine: self.passage.room.entry.view.room.affine,
             pixels: room_video.picture.prepared_front,
             publication: timing.publishes,
         });
-        sinks
-            .front_scroll
-            .carry_shaft(&mut room_video.video, shaft_scroll);
+        display.carry_shaft(&mut room_video.video, shaft_scroll);
     }
 
     fn published(
@@ -733,7 +711,7 @@ impl State {
             ..
         } = room;
         let timing = work.turn.passing.timing;
-        let display = work.sinks.display;
+        let display = work.display;
         self.prepare_room_palette(work.room_video, timing, display);
         self.health = selected.health.state;
         self.record_warning_progress(work.progress, selected.enemies.warning.as_ref())?;
@@ -810,7 +788,7 @@ impl State {
         }: ActorsFinish,
     ) {
         let timing = work.turn.passing.timing;
-        let display = work.sinks.display;
+        let display = work.display;
         if let Some(update) = shaft_update {
             self.passage.room.entry.apply_rotation(&update, timing);
         }
@@ -1020,7 +998,7 @@ impl State {
             shaft::composition::ShaftWork {
                 sets,
                 room_video: work.room_video,
-                sink: work.sinks.shaft,
+                sink: work.display,
                 enemies: &mut turn.enemies,
                 content: work.content,
             },
@@ -1073,7 +1051,7 @@ impl State {
             owners: &mut turn.owners,
             exports: &mut turn.exports,
             passing: work.turn.passing,
-            sinks: work.sinks,
+            display: work.display,
         })?;
         Self::queue_ridley_ribs(work.room_video, &turn.enemies, work.content)?;
         let ridley_placed = taken
@@ -1119,7 +1097,7 @@ impl State {
         );
         self.camera = self.camera.change_lead(leads);
         self.palette = owners.palette;
-        self.prepare_room_palette(room_video, passing.timing, work.sinks.display);
+        self.prepare_room_palette(room_video, passing.timing, work.display);
         work.clock.advance(report.finishing, owners.random);
         room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);
@@ -1136,7 +1114,7 @@ impl State {
             owners,
             exports,
             passing,
-            sinks,
+            display,
         }: PassagePresentation<'_>,
     ) -> Result<Option<passage::Taken>, Fault> {
         self.apply_passage_view(
@@ -1145,7 +1123,7 @@ impl State {
             room_bg1::PassageView {
                 exports,
                 timing: passing.timing,
-                sinks,
+                display,
             },
         );
         self.publish_passage(
@@ -1154,7 +1132,7 @@ impl State {
                 video: PassageVideo {
                     shaft_background: passing.admitted.shaft_background,
                     enemy_tiles: passing.admitted.enemy_tiles,
-                    display: sinks.display,
+                    display,
                 },
                 content,
                 owners,
@@ -1302,7 +1280,7 @@ struct PassagePresentation<'a> {
     owners: &'a mut station::OwnerInputs,
     exports: &'a mut Exports,
     passing: &'a Passing,
-    sinks: PictureSinks,
+    display: RoomDisplay,
 }
 
 struct QuakeTurn<'a> {

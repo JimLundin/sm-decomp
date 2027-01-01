@@ -65,9 +65,7 @@ impl Video {
         publication: rooms::doors::PassagePublication,
         display: crate::exact::encode::display::RoomDisplay,
     ) -> Result<(), crate::production::sprite_budget::Refusal> {
-        if matches!(display, crate::exact::encode::display::RoomDisplay::Encode)
-            && publication.should_publish()
-        {
+        if display.encodes() && publication.should_publish() {
             self.batch.check_sprite_table()?;
             self.batch.hide_sprite_tail();
             self.upload_oam();
@@ -146,7 +144,7 @@ impl Video {
         display: crate::exact::encode::display::RoomDisplay,
     ) -> Vec<VramTransfer> {
         let serviced = std::mem::take(&mut self.batch.vram);
-        if matches!(display, crate::exact::encode::display::RoomDisplay::Encode) {
+        if display.encodes() {
             self.publish_transfers(&serviced);
         }
         serviced

@@ -129,7 +129,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
     use crate::production::played::frame::RoomTurnFrame;
     use crate::production::played::room_video::RoomVideo;
     use crate::production::played::tests::{clock, hud_frame, inputs};
-    use crate::production::played::{Frame, PictureSinks};
+    use crate::production::played::{Frame, RoomDisplay};
     use session::progress::Progress;
 
     let room = locked_shaft_room();
@@ -149,7 +149,7 @@ fn a_locked_player_has_no_movement_receipt_but_the_population_runs_once() {
                 },
                 content: &data,
                 rules: &rules(),
-                sinks: PictureSinks::ENCODE,
+                display: RoomDisplay::Encode,
             },
             &mut sound,
             None,

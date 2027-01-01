@@ -1,7 +1,6 @@
 use super::{
-    Doors, Fault, Frame, Outputs, Pair, Passing, PictureSinks, Progress, RoomDisplay, RoomVideo,
-    State, clock, completing_passage, content, held_passage, hud_frame, inputs, passage, passing,
-    rules, state,
+    Doors, Fault, Frame, Outputs, Pair, Passing, Progress, RoomDisplay, RoomVideo, State, clock,
+    completing_passage, content, held_passage, hud_frame, inputs, passage, passing, rules, state,
 };
 use crate::production::RoomSnapshot;
 use crate::production::{
@@ -101,10 +100,7 @@ pub(super) fn advance(
         hud: hud_frame(),
     };
     let cut = RoomCut {
-        pictures: PictureSinks {
-            display,
-            ..PictureSinks::ENCODE
-        },
+        pictures: display,
         ..frame.into()
     };
     Ok(game
@@ -305,6 +301,25 @@ impl RoomSoundWork {
             Self::HeldOnPad => sound_start(SoundStart::OnPad),
             Self::Passage => sound_start(SoundStart::Crossing),
         }
+    }
+}
+
+#[test]
+fn discarding_display_preserves_room_turn_and_queued_sound() {
+    for work in [RoomSoundWork::HeldOnPad, RoomSoundWork::Passage] {
+        let mut encoded = begin(work.room());
+        let mut discarded = encoded.clone();
+        let drawn = advance(&mut encoded, &passing(), RoomDisplay::Encode).unwrap();
+        let skipped = advance(&mut discarded, &passing(), RoomDisplay::Discard).unwrap();
+        assert!(!drawn.effects.is_empty());
+        let expected = Outputs {
+            serviced_vram: Vec::new(),
+            samus_body: None,
+            ..drawn
+        };
+        assert_eq!(expected, skipped);
+        assert_eq!(sender(&encoded), sender(&discarded));
+        assert_eq!(encoded.state().mode, discarded.state().mode);
     }
 }
 

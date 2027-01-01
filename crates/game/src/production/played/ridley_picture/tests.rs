@@ -1,4 +1,4 @@
-use crate::production::played::RidleyBodySink;
+use crate::production::played::RoomDisplay;
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
@@ -82,7 +82,7 @@ fn without_ridley_only_samus_picture_is_written() {
         .write_ordinary_sprites(
             super::SpriteWork {
                 room_video: &mut RoomVideo::default(),
-                sinks: super::super::PictureSinks::ENCODE,
+                display: RoomDisplay::Encode,
                 enemies: &mut enemies,
                 content: &content(),
             },
@@ -175,7 +175,7 @@ fn ridley_clock(enemies: &Enemies) -> actors::clock::ActorClock {
 fn written_ridley(
     room: &super::super::State,
     enemies: &mut Enemies,
-    sink: RidleyBodySink,
+    sink: RoomDisplay,
 ) -> RoomVideo {
     let mut video = RoomVideo::default();
     let content = crate::production::played::Content {
@@ -186,10 +186,7 @@ fn written_ridley(
         .write_ordinary_sprites(
             super::SpriteWork {
                 room_video: &mut video,
-                sinks: super::super::PictureSinks {
-                    ridley_body: sink,
-                    ..super::super::PictureSinks::ENCODE
-                },
+                display: sink,
                 enemies,
                 content: &content,
             },
@@ -201,7 +198,7 @@ fn written_ridley(
 }
 
 #[test]
-fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
+fn discarding_the_frame_still_spends_ridleys_retained_shake() {
     use actors::clock::ActorClock;
 
     let mut room = state(Vec::new());
@@ -219,8 +216,8 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
         Enemies::with_ridley(room.quake, enabled.actors.clone(), enabled.ridley.clone());
     let unchanged = RoomVideo::default().video.batch.oam;
 
-    let enabled_video = written_ridley(&room, &mut enabled, RidleyBodySink::Encode);
-    let disabled_video = written_ridley(&room, &mut disabled, RidleyBodySink::Discard);
+    let enabled_video = written_ridley(&room, &mut enabled, RoomDisplay::Encode);
+    let disabled_video = written_ridley(&room, &mut disabled, RoomDisplay::Discard);
     assert_eq!(ridley_clock(&enabled), ActorClock { count: 1, shake: 1 });
     assert_eq!(ridley_clock(&disabled), ridley_clock(&enabled));
     assert_ne!(enabled_video.video.batch.oam, unchanged);
@@ -316,10 +313,7 @@ fn refused_ridley_owner_keeps_prepared_and_displayed_sprites() {
             body: Vec::new(),
             late: SideDraws::new(Vec::new(), Some(late)),
         }),
-        super::OrdinarySpriteEncoding {
-            sink: RidleyBodySink::Encode,
-            sets: &test_owner_sets(),
-        },
+        &test_owner_sets(),
     );
     assert_eq!(
         result.err(),

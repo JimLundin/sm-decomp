@@ -55,7 +55,7 @@ impl Input {
     pub(super) fn advance(
         &self,
         production: &mut Production,
-        pictures: played::PictureSinks,
+        pictures: played::RoomDisplay,
     ) -> Result<Bus, ProductionFault> {
         production.advance(
             SceneFrame::Played(RoomCut {

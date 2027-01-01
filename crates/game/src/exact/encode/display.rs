@@ -22,8 +22,12 @@ pub enum RoomDisplay {
 }
 
 impl RoomDisplay {
+    pub(crate) const fn encodes(self) -> bool {
+        matches!(self, Self::Encode)
+    }
+
     pub(crate) fn stage(self, write: impl FnOnce()) {
-        if matches!(self, Self::Encode) {
+        if self.encodes() {
             write();
         }
     }
@@ -40,30 +44,21 @@ impl RoomDisplay {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub enum FrontScrollSink {
-    Encode,
-    Discard,
-}
-
 #[derive(Clone, Copy)]
 pub(crate) struct ShaftScroll {
-    pub(crate) display: RoomDisplay,
     pub(crate) affine: AffineView,
     pub(crate) pixels: Pair<Px>,
     pub(crate) publication: rooms::doors::PassagePublication,
 }
 
-impl FrontScrollSink {
-    pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>) {
-        if matches!(self, Self::Encode) {
-            video
-                .batch
-                .registers
-                .scroll_front(Scroll::from_pixels(pixels));
-        }
-    }
+pub(crate) const fn prepare_front_scroll(video: &mut Video, pixels: Pair<Px>) {
+    video
+        .batch
+        .registers
+        .scroll_front(Scroll::from_pixels(pixels));
+}
 
+impl RoomDisplay {
     pub(crate) const fn carry_shaft(self, video: &mut Video, shaft: Option<ShaftScroll>) {
         if let Some(
             active @ ShaftScroll {
@@ -78,16 +73,13 @@ impl FrontScrollSink {
 }
 
 impl ShaftScroll {
-    const fn carry(self, sink: FrontScrollSink, video: &mut Video) {
+    const fn carry(self, sink: RoomDisplay, video: &mut Video) {
         if self.publication.should_publish() {
             video
                 .published
                 .scroll_front(Scroll::from_pixels(self.pixels).latched());
         }
-        if matches!(
-            (sink, self.display),
-            (FrontScrollSink::Encode, RoomDisplay::Encode)
-        ) {
+        if sink.encodes() {
             let [front, ..] = video.published.scroll;
             video.committed.scroll_front(front);
         }

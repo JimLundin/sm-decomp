@@ -17,12 +17,6 @@ use render::sprite::{
 };
 use types::Pair;
 
-#[derive(Clone, Copy, Debug)]
-pub enum ShaftPictureSink {
-    Encode,
-    Discard,
-}
-
 mod publication;
 pub(crate) use publication::Sprites;
 

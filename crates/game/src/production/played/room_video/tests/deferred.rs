@@ -1,19 +1,11 @@
 use super::{RoomVideo, move_first_sprite, restore};
-use crate::production::played::{
-    Content, PictureSinks, RoomDisplay, ShaftPictureSink, State, tests,
-};
+use crate::production::played::{Content, RoomDisplay, State, tests};
 use crate::state::video::{SamusTileUploads, StandingStrips};
 use data::assets::art::{TILE_SIDE, Tile, TileSheet};
 use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{TileStrip, TileUpload, TilesId};
 use player::appearance::{ArtDisplacement, ElevatorArt, StandingPoseArt};
 use render::budget::{Rules, SlotsUsed, TableSize};
-
-const DISCARD: PictureSinks = PictureSinks {
-    display: RoomDisplay::Discard,
-    shaft: ShaftPictureSink::Discard,
-    ..PictureSinks::ENCODE
-};
 
 fn strip(inks: &[u8]) -> TileStrip {
     let tiles = inks.iter().map(|&ink| solid(ink)).collect();
@@ -78,7 +70,7 @@ fn draw(
     Ok(None)
 }
 
-fn prepare(room: &mut RoomVideo, sink: ShaftPictureSink, x: u8, art: TilesId) {
+fn prepare(room: &mut RoomVideo, sink: RoomDisplay, x: u8, art: TilesId) {
     room.sprite_pending
         .prepare(
             sink,
@@ -104,21 +96,21 @@ fn restoring_discarded_sprites_retains_the_shown_art_and_pending_draw_separately
     let content = content();
     let mut live = RoomVideo::default();
     let mut hidden = live.clone();
-    hidden.route_shaft_sprites(Some(DISCARD));
+    hidden.route_shaft_sprites(Some(RoomDisplay::Discard));
     for (x, art) in [(12, TilesId(0)), (19, TilesId(1))] {
-        prepare(&mut live, ShaftPictureSink::Encode, x, art);
+        prepare(&mut live, RoomDisplay::Encode, x, art);
         show(&mut live, &content);
-        prepare(&mut hidden, ShaftPictureSink::Discard, x, art);
+        prepare(&mut hidden, RoomDisplay::Discard, x, art);
         hidden.publish_deferred_shaft(&content).unwrap();
     }
-    prepare(&mut live, ShaftPictureSink::Encode, 24, TilesId(2));
-    prepare(&mut hidden, ShaftPictureSink::Discard, 24, TilesId(2));
+    prepare(&mut live, RoomDisplay::Encode, 24, TilesId(2));
+    prepare(&mut hidden, RoomDisplay::Discard, 24, TilesId(2));
     let initial = RoomVideo::default();
     assert_eq!(hidden.video.memory, initial.video.memory);
     assert_eq!(hidden.video.batch.oam, initial.video.batch.oam);
     assert_eq!(hidden.video.batch.sprites, initial.video.batch.sprites);
     let mut resumed = restore(hidden);
-    resumed.route_shaft_sprites(Some(PictureSinks::ENCODE));
+    resumed.route_shaft_sprites(Some(RoomDisplay::Encode));
     assert_eq!(resumed.video.memory.oam.low[0].x, 19);
     assert_eq!(resumed.video.batch.oam.low[0].x, 24);
     assert_eq!(resumed, live);
@@ -134,8 +126,8 @@ fn the_discarded_pending_cursor_must_match_the_admitted_table() {
     let different = Rules {
         slots: TableSize::new(16).unwrap(),
     };
-    room.route_shaft_sprites(Some(DISCARD));
-    prepare(&mut room, ShaftPictureSink::Discard, 17, TilesId(0));
+    room.route_shaft_sprites(Some(RoomDisplay::Discard));
+    prepare(&mut room, RoomDisplay::Discard, 17, TilesId(0));
     let mut resumed = restore(room);
     assert_eq!(resumed.check_sprites(Rules::REFERENCE), Ok(()));
     resumed.video.batch.begin_sprite_table(different);
@@ -149,14 +141,14 @@ fn the_discarded_pending_cursor_must_match_the_admitted_table() {
 fn a_prepared_picture_can_publish_while_discarded_then_resume_without_another_draw() {
     let content = content();
     let mut live = RoomVideo::default();
-    prepare(&mut live, ShaftPictureSink::Encode, 33, TilesId(1));
+    prepare(&mut live, RoomDisplay::Encode, 33, TilesId(1));
     let mut hidden = live.clone();
-    hidden.route_shaft_sprites(Some(DISCARD));
+    hidden.route_shaft_sprites(Some(RoomDisplay::Discard));
     hidden.publish_deferred_shaft(&content).unwrap();
     assert_eq!(hidden.video.memory, live.video.memory);
     show(&mut live, &content);
     let mut resumed = restore(hidden);
-    resumed.route_shaft_sprites(Some(PictureSinks::ENCODE));
+    resumed.route_shaft_sprites(Some(RoomDisplay::Encode));
     assert_eq!(resumed, live);
 }
 
@@ -164,8 +156,8 @@ fn a_prepared_picture_can_publish_while_discarded_then_resume_without_another_dr
 fn leaving_the_shaft_stops_deferring_ordinary_uploads() {
     let content = content();
     let mut hidden = RoomVideo::default();
-    hidden.route_shaft_sprites(Some(DISCARD));
-    prepare(&mut hidden, ShaftPictureSink::Discard, 33, TilesId(1));
+    hidden.route_shaft_sprites(Some(RoomDisplay::Discard));
+    prepare(&mut hidden, RoomDisplay::Discard, 33, TilesId(1));
     hidden.publish_deferred_shaft(&content).unwrap();
     hidden.route_shaft_sprites(None);
     let queued = SamusTileUploads {

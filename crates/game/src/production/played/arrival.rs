@@ -97,7 +97,7 @@ impl super::State {
         frame: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Outputs, Fault> {
         let passing = frame.turn.passing;
-        let display = frame.sinks.display;
+        let display = frame.display;
         let mut arrival = self.arrival.arrival;
         let report = self.arrival_report(&mut arrival, frame)?;
         let status_bar_up = report.as_ref().and_then(|hud| hud.status_bar_up.as_ref());
@@ -137,7 +137,7 @@ impl super::State {
         opening: Option<&hud::NewFileHud>,
     ) -> Result<(), Fault> {
         let passing = frame.turn.passing;
-        let display = frame.sinks.display;
+        let display = frame.display;
         self.prepare_graphics(
             frame.room_video,
             GraphicsCut {
@@ -226,7 +226,7 @@ impl super::State {
         &mut self,
         work: &mut frame::RoomTurnFrame<'_>,
     ) -> Result<Option<Mode>, Fault> {
-        let display = work.sinks.display;
+        let display = work.display;
         let progress: &Progress = work.progress;
         let content = work.content;
         let rules = work.rules;

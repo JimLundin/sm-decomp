@@ -38,7 +38,7 @@ fn check_light(live: &Run, resumed: &Run, turn: &Turn) -> Result<(), Outcome> {
 
 pub(super) fn check_held_entry(run: &mut Run, turn: &Turn) -> Result<(), Outcome> {
     use super::receiver::{Input, fresh, transfer};
-    use game::production::played::PictureSinks;
+    use game::production::played::RoomDisplay;
     use render::light::ScreenLight;
     use rooms::doors::PassagePublication;
 
@@ -62,8 +62,8 @@ pub(super) fn check_held_entry(run: &mut Run, turn: &Turn) -> Result<(), Outcome
         let mut direct = run.played.admit(room).unwrap();
         let mut restored = transfer(direct.clone(), &receiver);
         assert!(
-            held.advance(&mut restored, PictureSinks::ENCODE).unwrap()
-                == held.advance(&mut direct, PictureSinks::ENCODE).unwrap(),
+            held.advance(&mut restored, RoomDisplay::Encode).unwrap()
+                == held.advance(&mut direct, RoomDisplay::Encode).unwrap(),
             "held blackout output"
         );
         check_release(restored, direct, &receiver, &input)?;
@@ -77,7 +77,7 @@ fn check_release(
     receiver: &game::production::RoomAdmission,
     input: &super::receiver::Input,
 ) -> Result<(), Outcome> {
-    use game::production::played::PictureSinks;
+    use game::production::played::RoomDisplay;
     use render::light::ScreenLight;
 
     let mut resumed = super::receiver::transfer(sender, receiver);
@@ -90,9 +90,9 @@ fn check_release(
         work_begun: super::played::passage::WorkStart::Continues,
         ..input.observed()
     });
-    let output = release.advance(&mut direct, PictureSinks::ENCODE).unwrap();
+    let output = release.advance(&mut direct, RoomDisplay::Encode).unwrap();
     assert!(
-        release.advance(&mut resumed, PictureSinks::ENCODE).unwrap() == output,
+        release.advance(&mut resumed, RoomDisplay::Encode).unwrap() == output,
         "released blackout output"
     );
     assert!(resumed == direct, "released blackout room");
@@ -105,11 +105,11 @@ fn check_release(
 }
 
 fn check_missing(mut missing: super::Production, held: &super::receiver::Input) {
-    use game::production::{ProductionFault, Unsupported, blackout::Fault, played::PictureSinks};
+    use game::production::{ProductionFault, Unsupported, blackout::Fault, played::RoomDisplay};
     let before = missing.save().unwrap();
     let refusal = ProductionFault::Unsupported(Unsupported::Blackout(Fault::Picture));
     assert!(
-        held.advance(&mut missing, PictureSinks::ENCODE).err() == Some(refusal),
+        held.advance(&mut missing, RoomDisplay::Encode).err() == Some(refusal),
         "missing brightness refuses the blackout picture"
     );
     assert!(
