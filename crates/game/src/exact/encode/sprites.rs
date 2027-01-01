@@ -429,13 +429,10 @@ pub(crate) fn planned_clock(
             let parked = ClockPiece {
                 place: sprite::SpriteDecodedPlace::Parked,
                 mode: budget::Placing::Capped,
-                look: sprite::SpriteLook {
-                    size: sprite::SpriteSize::Small,
-                    picture: sprite::SpritePicture::FIRST,
-                    colour_row: render::SpriteSet::FIRST,
-                    priority: sprite::SpritePriority::BEHIND_ALL,
-                    flip: types::Flip::None,
-                },
+                look: data::spritemap::SpritemapEntry::default()
+                    .wrapping_piece()
+                    .ok_or(Refusal::Pieces)?
+                    .look,
             };
             let mut slots = Vec::from_iter(core::iter::repeat_n(parked, plan.writes.len()));
             for piece in plan.writes {
