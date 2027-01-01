@@ -269,12 +269,26 @@ pub(crate) struct WarningEffectsRow {
     glyph: Option<GlyphRow>,
     glow_palette: Option<u8>,
     music_delay: Option<u16>,
+    music_track: Option<String>,
+    defeat_area: Option<types::Area>,
     stroke: Option<StrokeOffer>,
     stage: Option<EscapeStageRow>,
-    defeat: Option<CeresDefeat>,
+    pub(crate) defeat: Option<CeresDefeat>,
     countdown: Option<[u8; 2]>,
 }
 
+impl WarningEffectsRow {
+    pub(crate) fn implicit_reference(&mut self, expected: &Self) {
+        if expected.music_track.is_none()
+            && self.music_track.as_deref() == Some(MusicTrack::ESCAPE.name())
+        {
+            self.music_track = None;
+        }
+        if expected.defeat_area.is_none() && self.defeat_area == Some(types::Area::Ceres) {
+            self.defeat_area = None;
+        }
+    }
+}
 pub(crate) const fn foreground() -> WarningForeground {
     WarningForeground {
         palette_zero: WarningColourPair {
@@ -288,7 +302,7 @@ pub(crate) const fn foreground() -> WarningForeground {
     }
 }
 
-fn look(index: usize) -> Look {
+pub(crate) fn look(index: usize) -> Look {
     Look::unflipped(Picture::new(u16::try_from(index).unwrap()).unwrap())
 }
 
@@ -301,8 +315,8 @@ pub(crate) struct WarningReference {
     pub text: Vec<EnglishCellRow>,
 }
 
-struct CompactLettering {
-    english: WarningEnglishProgram,
+pub(crate) struct CompactLettering {
+    pub(crate) english: WarningEnglishProgram,
     glyph_names: Vec<String>,
     silent_after: Vec<StrokeBeat>,
 }
@@ -358,7 +372,7 @@ impl EnglishCellRow {
     }
 }
 
-fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
+pub(crate) fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering {
     let start = Lettering {
         glyph_names: Vec::new(),
         silent_after: Vec::from([StrokeBeat::Silent]),
@@ -396,7 +410,7 @@ const fn alternating_stroke(printed: usize) -> WarningStroke {
     }
 }
 
-#[derive(PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 pub(crate) enum Art {
     SpriteA,
     SpriteB,
@@ -423,7 +437,7 @@ impl fmt::Debug for Art {
     }
 }
 
-fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
+pub(crate) fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
     names
         .iter()
         .enumerate()
@@ -457,7 +471,7 @@ fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'_, Art>> {
         .collect()
 }
 
-fn glow() -> render::colour_effects::ColourEffect<render::ColourBand> {
+pub(crate) fn glow() -> render::colour_effects::ColourEffect<render::ColourBand> {
     actors::warning::picture::heading_glow(render::ActorOwner(7), &glow_palettes()).unwrap()
 }
 
@@ -570,7 +584,7 @@ fn record_music(request: &MusicRequest) -> u16 {
     assert_eq!(
         request,
         &MusicRequest {
-            change: MusicChange::Track(MusicTrack::ESCAPE),
+            change: request.change.clone(),
             delay: MusicPasses::new(8).expect("the usual delay"),
             admission: MusicAdmission::DropAtSeven,
         }
@@ -643,6 +657,12 @@ fn effects_row(
     let stroke = effects.stroke.map(record_stroke);
     let offered = WarningEffectsRow {
         music_delay,
+        music_track: effects.music.as_ref().map(|request| match &request.change {
+            MusicChange::Track(t) => t.name().to_owned(),
+            MusicChange::Silence | MusicChange::Set(_) | MusicChange::SelectedTrack(_) => {
+                panic!("track expected")
+            }
+        }),
         stroke,
         ..row
     };
@@ -663,6 +683,7 @@ fn escape_row(activation: EscapeActivation, row: WarningEffectsRow) -> WarningEf
     WarningEffectsRow {
         stage: Some(EscapeStageRow::Escape),
         defeat: Some(activation.defeat),
+        defeat_area: Some(activation.defeat.boss().area),
         countdown: Some([minutes, seconds]),
         ..row
     }
@@ -700,7 +721,7 @@ pub(crate) fn fallback_art() -> [Vec<Art>; 1] {
 
 pub(crate) fn run(
     before: &WarningRow,
-    inputs: WarningInputs,
+    (inputs, rules): (WarningInputs, actors::warning::WarningRules),
     art: &[Vec<Art>],
     text: &[EnglishCellRow],
 ) -> WarningTurnObservation {
@@ -724,7 +745,7 @@ pub(crate) fn run(
     let saved = toml::to_string(&state).unwrap();
     let mut restored = toml::from_str::<WarningState>(&saved).unwrap();
     assert_eq!(restored, state);
-    let effects = actors::warning::step_warning(&mut restored, inputs, &content);
+    let effects = actors::warning::step_with_rules(&mut restored, inputs, &content, rules);
     WarningTurnObservation {
         state: WarningRow::record(restored, &lettering),
         effects: effects_row(&effects, &content, &lettering.glyph_names, &subtitle),

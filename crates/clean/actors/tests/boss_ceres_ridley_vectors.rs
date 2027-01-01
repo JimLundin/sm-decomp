@@ -2,6 +2,8 @@
 
 mod door_fixture;
 mod door_vectors;
+#[path = "support/encounter.rs"]
+mod encounter;
 mod pad_fixture;
 mod ridley_fixture;
 #[cfg(test)]
@@ -124,6 +126,10 @@ use types::{Hit, Hitbox, Pair, Parts, Picture, PushFrames, Px, Side};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
+    encounter_restore: Vec<encounter::Restore>,
+    encounter_rejections: Vec<encounter::Rejections>,
+    encounter_restore_rejections: Vec<encounter::BadRestore>,
+    encounter_progress: Vec<encounter::Progress>,
     vector: Vec<Vector>,
     door_program: Vec<DoorProgramVector>,
     shaft_overlay: Vec<OverlayVector>,
@@ -200,6 +206,8 @@ impl VectorFile {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
+    placement: Option<PopulationVector>,
+    encounter: Option<encounter::Sequence>,
     id: String,
     placing: Option<PlacementVisit>,
     entries: Vec<String>,
@@ -491,6 +499,8 @@ enum TurnName {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
+    #[serde(flatten)]
+    choices: encounter::Choices,
     reach: Option<u16>,
     poll: Option<u16>,
     hold: Option<u16>,
@@ -2672,21 +2682,11 @@ fn check_warning(
     expected: &WarningRow,
     reference: &WarningReference,
 ) -> Option<String> {
-    let inputs = warning_inputs(vector);
-    let fallback = support::warning::fallback_art();
-    let support::warning::WarningTurnObservation {
-        state: actual,
-        effects,
-    } = support::warning::run(
-        vector.warning.as_ref().unwrap(),
-        inputs,
-        vector.art.as_deref().unwrap_or(&fallback),
-        match &vector.text {
-            Some(text) => text,
-            None => &reference.text,
-        },
-    );
+    let mut observation = observe_warning(vector, reference);
     let expected_effects = vector.warning_effects.as_ref().unwrap();
+    observation.effects.implicit_reference(expected_effects);
+    let actual = observation.state;
+    let effects = observation.effects;
     if &actual == expected && &effects == expected_effects {
         None
     } else {
@@ -2695,6 +2695,22 @@ fn check_warning(
             vector.id
         ))
     }
+}
+fn observe_warning(
+    vector: &Vector,
+    reference: &WarningReference,
+) -> support::warning::WarningTurnObservation {
+    let inputs = warning_inputs(vector);
+    let fallback = support::warning::fallback_art();
+    support::warning::run(
+        vector.warning.as_ref().unwrap(),
+        (inputs, vector.rules.choices.rules()),
+        vector.art.as_deref().unwrap_or(&fallback),
+        match &vector.text {
+            Some(text) => text,
+            None => &reference.text,
+        },
+    )
 }
 
 fn case_result(failure: Option<String>) -> Result<(), String> {
@@ -2720,6 +2736,14 @@ fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
 
 fn named_results(vector: &Vector, reference: &WarningReference) -> Vec<Option<String>> {
     [
+        vector
+            .placement
+            .as_ref()
+            .map(|p| differences_result(&p.check_rules(vector.rules.choices.rules())).err()),
+        vector.encounter.as_ref().map(|e| {
+            e.check(&vector.rules.choices, reference);
+            None
+        }),
         vector.after.as_ref().map(|after| check_door(vector, after)),
         vector
             .shaft_after
@@ -3682,6 +3706,7 @@ fn every_vector_passes() {
     let _ = vector_file::check_cases(file.later_cases().into_iter().map(case_result))
         .expect("every vector case passes");
     check_ridley_vectors(&file);
+    encounter::direct(&file);
 }
 
 fn differences_result(differences: &[String]) -> Result<(), String> {
@@ -3724,13 +3749,13 @@ fn check_station_cases(file: &VectorFile) {
 
 fn check_ridley_vectors(file: &VectorFile) {
     let vectors = &file.vector;
-    assert_eq!(vectors.len(), 387);
+    assert_eq!(vectors.len(), 396);
     assert_eq!(
         vectors
             .iter()
             .filter(|vector| vector.warning_after.is_some())
             .count(),
-        31
+        36
     );
     assert_eq!(
         vectors

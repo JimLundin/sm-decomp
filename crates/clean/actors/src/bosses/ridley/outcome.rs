@@ -5,6 +5,7 @@ use types::{Area, BossKind, Set};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CeresDefeat {
     MainBoss,
+    MiniBoss,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +18,10 @@ impl CeresDefeat {
     #[must_use]
     pub const fn boss(self) -> AreaBoss {
         match self {
+            Self::MiniBoss => AreaBoss {
+                area: Area::Ceres,
+                boss: BossKind::MiniBoss,
+            },
             Self::MainBoss => AreaBoss {
                 area: Area::Ceres,
                 boss: BossKind::MainBoss,

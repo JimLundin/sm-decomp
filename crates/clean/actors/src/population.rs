@@ -1,4 +1,5 @@
 mod admission;
+pub mod encounter;
 pub use admission::{ActorContent, ActorRestoreRefusal};
 pub mod contact;
 pub mod exchange;
@@ -95,14 +96,24 @@ pub struct PopulationFrame {
 pub fn take_population_turn<'a, T>(
     actors: ScheduledActors,
     supplementary: &SupplementaryActors,
-    ScopedFrameStart { start, scope }: ScopedFrameStart,
+    frame: ScopedFrameStart,
     inputs: &'a TurnInputs<'a, T>,
 ) -> Result<PopulationTurn<'a, T>, PopulationRefusal> {
-    let mut turns = ActorTurns {
+    let turns = ActorTurns {
         inputs,
-        presence: start.presence,
+        replacement: Replacement::Reference,
+        presence: frame.start.presence,
         report: None,
     };
+    population_turn(actors, *supplementary, frame, turns)
+}
+
+fn population_turn<T>(
+    actors: ScheduledActors,
+    supplementary: SupplementaryActors,
+    ScopedFrameStart { start, scope }: ScopedFrameStart,
+    mut turns: ActorTurns<'_, T>,
+) -> Result<PopulationTurn<'_, T>, PopulationRefusal> {
     let StationTurn {
         actors: updated_actors,
         frame: station,
@@ -160,7 +171,14 @@ fn collect_sound_offers(station: &ActorsFrame) -> PopulationSoundOffers {
     offers
 }
 
+enum Replacement<'a, T> {
+    Reference,
+    Waiting,
+    Selected(&'a encounter::Encounter<'a, T>),
+}
+
 struct ActorTurns<'a, T> {
+    replacement: Replacement<'a, T>,
     inputs: &'a TurnInputs<'a, T>,
     presence: SamusPresence,
     report: Option<HeadReport<'a, T>>,
@@ -221,6 +239,20 @@ impl<T> ActorTurns<'_, T> {
         let turn = match actor {
             HeadActor::Lights => inputs.lights_turn(at)?,
             HeadActor::Overlay(overlay) => inputs.overlay_turn(at, overlay)?,
+            HeadActor::Ridley(_) if matches!(self.replacement, Replacement::Waiting) => {
+                ActorTurn::new(
+                    at,
+                    ActorAction::Ridley {
+                        shake: None,
+                        stage: None,
+                        placed: None,
+                        flyby: None,
+                        sounds: Vec::new(),
+                        picture_sound: None,
+                        late_room_sound: None,
+                    },
+                )
+            }
             HeadActor::Ridley(ridley) => {
                 let run = ridley.run_in_slot(inputs, random)?;
                 let turn = ridley_turn(at, &run, inputs);
@@ -229,7 +261,7 @@ impl<T> ActorTurns<'_, T> {
             }
             HeadActor::Warning { state, .. } => {
                 let visit = inputs.warning.as_ref().ok_or(PopulationRefusal::Warning)?;
-                let effects = visit.step(state, inputs.head.finished);
+                let effects = visit.step(state, inputs.head.finished, &self.replacement);
                 let turn = warning_turn(at, &effects);
                 self.report = Some(HeadReport::Warning {
                     state: *state,

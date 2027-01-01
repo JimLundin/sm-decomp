@@ -67,10 +67,13 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PopulationVector {
+    #[serde(default)]
     pub id: String,
+    #[serde(default)]
     pub entries: Vec<String>,
     stage: StageName,
-    ridley_outcome: RidleyOutcome,
+    ridley_outcome: Option<RidleyOutcome>,
+    progress: Option<Vec<(types::Area, types::BossKind)>>,
     random: u16,
     population: Vec<EntryRow>,
     after: After,
@@ -240,7 +243,7 @@ fn door_set(set: ColourSet) -> SeenColours {
     }
 }
 
-pub(super) fn colour_sets() -> PopulationColourSets {
+pub(crate) fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
         doors: enum_map::EnumMap::from_fn(door_set),
         ridley_room: RidleyRoomColours {
@@ -410,8 +413,16 @@ impl ObservedPlacement {
     }
 }
 
+fn marked(
+    keys: &[(types::Area, types::BossKind)],
+) -> enum_map::EnumMap<types::Area, types::Set<types::BossKind>> {
+    enum_map::EnumMap::from_fn(|a| types::Set::from_fn(|b| keys.contains(&(a, b))))
+}
 impl PopulationVector {
     pub(crate) fn check(&self) -> Vec<String> {
+        self.check_rules(actors::warning::WarningRules::REFERENCE)
+    }
+    pub(crate) fn check_rules(&self, rules: actors::warning::WarningRules) -> Vec<String> {
         let sets = colour_sets();
         let place = Pair {
             x: Wrapping(PLACE),
@@ -428,9 +439,13 @@ impl PopulationVector {
                 .collect(),
             random: RandomNumber(self.random),
         };
-        let station = StationProgress {
-            stage: self.stage.stage(),
-            ridley: self.ridley_outcome,
+        let station = match (&self.progress, self.ridley_outcome) {
+            (None, Some(ridley)) => StationProgress {
+                stage: self.stage.stage(),
+                ridley,
+            },
+            (Some(keys), None) => rules.progress(self.stage.stage(), &marked(keys)),
+            _ => panic!("one progress source"),
         };
         let placing = answer_population(
             &population,
@@ -440,6 +455,7 @@ impl PopulationVector {
         );
         let observed = match placing {
             Some(PopulationAnswer { placement, reply }) => {
+                assert_eq!(placement.station.ridley, station.ridley);
                 ObservedPlacement::supported(&placement, reply)
             }
             None => ObservedPlacement::unsupported(station.stage),

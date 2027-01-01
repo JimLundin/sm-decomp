@@ -37,17 +37,53 @@ pub struct EscapeActivation {
     pub countdown: CountdownStart,
 }
 
-const START_ESCAPE: EscapeActivation = EscapeActivation {
-    stage: Stage::Escape,
-    defeat: CeresDefeat::MainBoss,
-    countdown: CountdownStart {
-        minutes: 1,
-        seconds: 0,
-        hundredths: 0,
-    },
-};
+const MINUTE: u16 = 60;
+const LAST_SECOND: u16 = 5999;
+pub(crate) type Seconds = types::bounded::Bounded<u16, 0, LAST_SECOND>;
 
-const WARNING_ART: MusicRequest = MusicRequest::usual(MusicChange::Track(MusicTrack::ESCAPE));
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WarningRules {
+    pub(crate) track: &'static MusicTrack,
+    pub(crate) countdown: CountdownStart,
+    pub(crate) defeat: CeresDefeat,
+}
+
+impl WarningRules {
+    pub const REFERENCE: Self = Self {
+        track: &MusicTrack::ESCAPE,
+        countdown: CountdownStart {
+            minutes: 1,
+            seconds: 0,
+            hundredths: 0,
+        },
+        defeat: CeresDefeat::MainBoss,
+    };
+
+    #[must_use]
+    pub const fn track(self) -> &'static MusicTrack {
+        self.track
+    }
+
+    #[must_use]
+    pub const fn activation(self) -> EscapeActivation {
+        EscapeActivation {
+            stage: Stage::Escape,
+            defeat: self.defeat,
+            countdown: self.countdown,
+        }
+    }
+}
+
+impl CountdownStart {
+    pub(crate) fn from_seconds(duration: Seconds) -> Option<Self> {
+        let seconds = duration.get();
+        Some(Self {
+            minutes: u8::try_from(seconds / MINUTE).ok()?,
+            seconds: u8::try_from(seconds % MINUTE).ok()?,
+            hundredths: 0,
+        })
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarningTurnMode {
@@ -99,13 +135,14 @@ impl<T> WarningEffects<'_, T> {
         self.stroke = stroke;
     }
 
-    const fn start_escape(&mut self) -> WarningPhase {
-        self.activation = Some(START_ESCAPE);
+    const fn start_escape(&mut self, rules: WarningRules) -> WarningPhase {
+        self.activation = Some(rules.activation());
         WarningPhase::Escape
     }
 }
 
 struct WarningStep<'a, T> {
+    rules: WarningRules,
     content: &'a WarningContent<'a, T>,
     effects: WarningEffects<'a, T>,
 }
@@ -123,7 +160,10 @@ impl<T> WarningStep<'_, T> {
                     palette: WarningPalette::HeadingText,
                     cells: self.content.heading,
                 });
-                self.effects.offer_music(WARNING_ART);
+                self.effects
+                    .offer_music(MusicRequest::usual(MusicChange::Track(
+                        self.rules.track.clone(),
+                    )));
                 WarningPhase::Heading(HeadingHold::FULL)
             }
         }
@@ -195,7 +235,7 @@ impl<T> WarningStep<'_, T> {
                 Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
                 None => WarningPhase::EscapeReady,
             },
-            WarningPhase::EscapeReady => self.effects.start_escape(),
+            WarningPhase::EscapeReady => self.effects.start_escape(self.rules),
             WarningPhase::Escape => WarningPhase::Escape,
         }
     }
@@ -207,7 +247,18 @@ pub fn step_warning<'a, T>(
     inputs: WarningInputs,
     content: &'a WarningContent<'a, T>,
 ) -> WarningEffects<'a, T> {
+    step_with_rules(state, inputs, content, WarningRules::REFERENCE)
+}
+
+#[must_use]
+pub fn step_with_rules<'a, T>(
+    state: &mut WarningState,
+    inputs: WarningInputs,
+    content: &'a WarningContent<'a, T>,
+    rules: WarningRules,
+) -> WarningEffects<'a, T> {
     let mut step = WarningStep {
+        rules,
         content,
         effects: WarningEffects::quiet(),
     };

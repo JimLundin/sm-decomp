@@ -6,7 +6,7 @@ use crate::passage_fade::FadeSteps;
 use crate::population::inputs::GameFrames;
 use crate::warning::picture::{WarningContent, WarningForeground};
 use crate::warning::state::WarningState;
-use crate::warning::{WarningEffects, WarningInputs, WarningTurnMode, step_warning};
+use crate::warning::{WarningEffects, WarningInputs, WarningTurnMode, step_with_rules};
 use types::options::Language;
 
 #[derive(Clone, Copy, Debug)]
@@ -27,11 +27,12 @@ pub struct WarningVisit<'a, T> {
 }
 
 impl<T> WarningVisit<'_, T> {
-    pub(super) fn step(
-        &self,
+    pub(super) fn step<'a>(
+        &'a self,
         state: &mut WarningState,
         finished: GameFrames,
-    ) -> WarningEffects<'_, T> {
+        replacement: &super::Replacement<'a, T>,
+    ) -> WarningEffects<'a, T> {
         let inputs = WarningInputs {
             mode: self.mode,
             finished,
@@ -39,7 +40,13 @@ impl<T> WarningVisit<'_, T> {
             language: self.language,
             foreground: self.foreground,
         };
-        step_warning(state, inputs, self.content)
+        let (content, rules) = match replacement {
+            super::Replacement::Selected(e) => (e.content, e.warning),
+            super::Replacement::Reference | super::Replacement::Waiting => {
+                (self.content, crate::warning::WarningRules::REFERENCE)
+            }
+        };
+        step_with_rules(state, inputs, content, rules)
     }
 }
 

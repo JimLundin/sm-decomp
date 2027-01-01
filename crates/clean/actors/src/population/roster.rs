@@ -767,6 +767,10 @@ impl StationActors {
         ScheduledActors(candidate)
     }
 
+    pub(super) fn schedule_wait(&self) -> ScheduledActors {
+        ScheduledActors(self.clone())
+    }
+
     #[must_use]
     pub fn blocking(&self, rules: &Rules, program: &DoorProgram) -> Vec<Hitbox> {
         blocking(self.doors(), rules, program)
