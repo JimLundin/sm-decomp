@@ -1,12 +1,15 @@
 import os
 import sys
+from functools import partial
 from pathlib import Path
 from queue import SimpleQueue
 from subprocess import CalledProcessError, TimeoutExpired
 from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Callable
 
+from checks.plan.receipts import IMPORTED, RECEIPT
 from checks.runtime.installed_tools import read_pins
+from checks.runtime.receipts import storage
 from standards_rust.rules.cargo_commands import PROPTEST_GATE
 from std.codec import Json, JsonValue, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -39,11 +42,13 @@ from sm_tools.shell.application.decoding import decoded, json_bytes, toml_bytes
 from sm_tools.shell.application.io import (
     current_directory,
     file_task,
+    is_file,
     read_bytes,
     resolved,
     temporary_directory,
     text_output,
 )
+from sm_tools.shell.application.lane.pyproject import standards_revision
 from sm_tools.shell.application.process import output, streamed, timed
 from sm_tools.shell.interfaces.ci import rust_report
 from sm_tools.shell.interfaces.ci.check_output import rust_audit, stream_checks
@@ -192,24 +197,38 @@ def fixture_checks(
     return supplied(run, pins, environment=clean, verify=True)
 
 
-def verify(*, pins: Pins = PINS) -> int:
+def verify(
+    *, pins: Pins = PINS, mode: Literal["verify", "plan"] = "verify"
+) -> int:
     checkout = current_directory()
     with build_lock(checkout):
         return fixture_checks(
-            publish_verification,
+            partial(publish_verification, mode=mode),
             checkout=checkout,
             environment=check_environment(),
             pins=pins,
         )
 
 
-def publish_verification(environment: OrderedMapping[str, str]) -> int:
+def publish_verification(
+    environment: OrderedMapping[str, str],
+    *,
+    mode: Literal["verify", "plan"] = "verify",
+) -> int:
+    if mode == "plan" and fresh_rust_tests(current_directory(), environment):
+        appended("GITHUB_OUTPUT", "run_checks=true\nrust_tests=true\n")
+        return 0
     result = verified_checks(variable("STANDARDS"), environment)
     if result is None:
         _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
         return 2
     build = "true" if result.rust_tests else "false"
-    appended("GITHUB_OUTPUT", f"missing={result.missing}\nrust_tests={build}\n")
+    decision = (
+        f"run_checks={str(result.missing > 0).lower()}"
+        if mode == "plan"
+        else f"missing={result.missing}"
+    )
+    appended("GITHUB_OUTPUT", f"{decision}\nrust_tests={build}\n")
     return 0
 
 
@@ -312,6 +331,32 @@ class SourceConfig(TypedDict, extra_items=TomlValue):
     part: FrozenList[SourcePart]
 
 
+LOCAL_RUST_TESTS: Final = "3adc5e3bf539a9256d440b76457ed3bdde463e67"
+
+
+def fresh_rust_tests(
+    checkout: Path, environment: OrderedMapping[str, str]
+) -> bool:
+    if (
+        environment.get("GITHUB_EVENT_NAME") != "pull_request"
+        or environment.get("GITHUB_RUN_ATTEMPT") != "1"
+        or environment.get("RUNNER_ENVIRONMENT") != "github-hosted"
+        or IMPORTED in environment
+        or environment.get("STANDARDS_TRIAL_PROFILES")
+    ):
+        return False
+    folder = storage(checkout)
+    if folder is None or is_file(folder / RECEIPT):
+        return False
+    if standards_revision(checkout / "pyproject.toml") != LOCAL_RUST_TESTS:
+        return False
+    document = source_config(checkout / "checks.toml")
+    return any(
+        part.get("language") == "rust" and "test" in part.get("checks", ())
+        for part in document.get("part")
+    )
+
+
 def rust_source_checks(part: SourcePart) -> FrozenList[str]:
     selected = FrozenList(
         check for check in part.get("checks", ()) if check != "test"
@@ -324,18 +369,21 @@ def rust_source_checks(part: SourcePart) -> FrozenList[str]:
     return selected
 
 
+def source_config(config: Path) -> SourceConfig:
+    return decoded(
+        toml_bytes(read_bytes(config), schema=SourceConfig),
+        "checks.toml",
+        refusal=SystemExit,
+    )
+
+
 def configure_source(
     checkout: Path,
     *,
     mode: Literal["fork", "rust-audit"],
 ) -> None:
     config = checkout / "checks.toml"
-    contents = read_bytes(config)
-    document = decoded(
-        toml_bytes(contents, schema=SourceConfig),
-        "checks.toml",
-        refusal=SystemExit,
-    )
+    document = source_config(config)
     parts = FrozenList(
         FrozenOrderedDict.of({
             **part,
@@ -775,6 +823,7 @@ def main() -> int:
             return report_step(arguments)
         case [
             "verify"
+            | "plan"
             | "build-tests"
             | "summary"
             | "current"
@@ -792,6 +841,7 @@ def main() -> int:
 def simple_step(command: object) -> int:
     handlers = FrozenOrderedDict.of({
         "verify": verify,
+        "plan": partial(verify, mode="plan"),
         "build-tests": build_tests,
         "rust-audit": audit,
         "named-cases": named_cases,

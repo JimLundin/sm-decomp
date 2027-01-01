@@ -8,11 +8,12 @@ lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST
 
-USAGE: Final = """usage: ci-steps verify | build-tests | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current | proven
+USAGE: Final = """usage: ci-steps verify | plan | build-tests | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current | proven
        ci-steps prune-caches FAMILY KEY
        ci-steps rust-compare BASE REPORT
 
 verify: write the missing count and whether Rust tests need a build to GITHUB_OUTPUT.
+plan: write whether to run checks and build Rust tests to GITHUB_OUTPUT.
 build-tests: compile the workspace test binaries before Standards runs the tests.
 named-cases: check Rust storage, parameters and serialization with the Standards compiler.
 rust-audit: run all Rust source rules on committed HEAD in isolation and write JSON Lines.

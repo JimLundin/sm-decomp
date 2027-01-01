@@ -100,21 +100,23 @@ jobs:
       - name: Fetch the locked Rust dependencies
         if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         run: cargo fetch --locked
-      - name: Find the units without a recorded pass
+      # On a fresh PR checkout the Rust test needs a build. Let checks run
+      # select missing units once, then verify all results as usual.
+      - name: Decide whether to build Rust tests and run checks
         if: github.event_name != 'schedule' && !inputs.nightly && steps.proven.outputs.passed != 'true'
         id: verify
-        run: uv run --project tools --locked ci-steps verify
+        run: uv run --project tools --locked ci-steps plan
       - uses: ./.github/actions/cargo-restore
         with:
           cache: checks
-      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
+      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.run_checks != 'false')
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
-      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
+      - if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.run_checks != 'false')
         uses: ./.github/actions/scc
       - name: Install Lua for the oracle protocol tests
-        if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.missing != '0')
+        if: github.event_name == 'schedule' || inputs.nightly || (steps.proven.outputs.passed != 'true' && steps.verify.outputs.run_checks != 'false')
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends lua5.2
@@ -123,7 +125,7 @@ jobs:
         if: steps.verify.outputs.rust_tests == 'true' && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps build-tests
       - name: Run and verify the configured checks
-        if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0' && steps.proven.outputs.passed != 'true'
+        if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.run_checks != 'false' && steps.proven.outputs.passed != 'true'
         run: uv run --project tools --locked ci-steps checks
       - name: Recheck every configured source unit in a fresh checkout
         if: github.event_name == 'schedule' || inputs.nightly

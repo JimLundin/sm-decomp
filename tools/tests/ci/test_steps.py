@@ -5,6 +5,7 @@ from sys import executable
 from typing import Final
 
 import pytest
+from checks.plan.receipts import IMPORTED, RECEIPT
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -25,8 +26,10 @@ from sm_tools.shell.interfaces.ci.replay_data import (
     sha256,
 )
 from sm_tools.shell.interfaces.ci.steps import (
+    LOCAL_RUST_TESTS,
     SourcePart,
     caches,
+    fresh_rust_tests,
     rust_source_checks,
     unit_of,
 )
@@ -234,6 +237,136 @@ def test_verify_requests_a_build_only_for_unproven_rust_tests(
     )
     assert done.returncode == 0, done.stderr
     assert report.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    FrozenList((
+        "receipt",
+        "imported",
+        "trial",
+        "other-pin",
+        "no-test",
+        "manual",
+        "main",
+        "local",
+    )),
+)
+def test_hosted_plan_preserves_a_possible_pass(
+    tmp_path: Path, scenario: str
+) -> None:
+    fixture_checkout(tmp_path)
+    plan_checkout(tmp_path, scenario)
+    event = FrozenOrderedDict.of({
+        "manual": "workflow_dispatch",
+        "main": "push",
+    }).get(scenario, "pull_request")
+    imported = (
+        FrozenOrderedDict.of({IMPORTED: "fixture"})
+        if scenario == "imported"
+        else FrozenOrderedDict[str, str]()
+    )
+    assert not fresh_rust_tests(
+        tmp_path,
+        FrozenOrderedDict.of({
+            **imported,
+            "GITHUB_EVENT_NAME": event,
+            "GITHUB_RUN_ATTEMPT": "1",
+            "RUNNER_ENVIRONMENT": "self-hosted"
+            if scenario == "local"
+            else "github-hosted",
+            "STANDARDS_TRIAL_PROFILES": "rust-format"
+            if scenario == "trial"
+            else "",
+        }),
+    )
+
+
+def plan_checkout(tmp_path: Path, scenario: str) -> None:
+    revision = "other" if scenario == "other-pin" else LOCAL_RUST_TESTS
+    _ = (tmp_path / "pyproject.toml").write_text(
+        f'[tool.uv.sources.checks]\nrev = "{revision}"\n', encoding="utf-8"
+    )
+    if scenario == "no-test":
+        config = tmp_path / "checks.toml"
+        _ = config.write_text(
+            config.read_text(encoding="utf-8").replace(
+                '["lint", "test"]', '["lint"]'
+            ),
+            encoding="utf-8",
+        )
+    if scenario == "receipt":
+        _ = (tmp_path / ".git" / RECEIPT).write_text("{}", encoding="utf-8")
+
+
+def plan_lookup(tmp_path: Path, scenario: str) -> None:
+    match scenario:
+        case "incomplete":
+            records, status = PASSED[:-1], 0
+        case "partial":
+            records, status = UNPROVEN, 1
+        case "rust":
+            records, status = (
+                (
+                    *PASSED[:4],
+                    line("test", "unproven", language="rust"),
+                    terminal("failed"),
+                ),
+                1,
+            )
+        case _:
+            records, status = PASSED, 0
+    listing = "\n".join(records)
+    write_executable(
+        tmp_path / "uv",
+        f"""#!/bin/sh
+[ "${{11}}" = verify ] || exit 99
+touch '{tmp_path / "invoked"}'
+printf '%s\\n' '{listing}'
+exit {status}
+""",
+    )
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected"),
+    FrozenList((
+        ("fresh", "run_checks=true\nrust_tests=true\n"),
+        ("retry", "run_checks=false\nrust_tests=false\n"),
+        ("partial", "run_checks=true\nrust_tests=false\n"),
+        ("rust", "run_checks=true\nrust_tests=true\n"),
+        ("incomplete", ""),
+    )),
+)
+def test_hosted_plan_decides_the_build_before_checks(
+    tmp_path: Path, scenario: str, expected: str
+) -> None:
+    fixture_checkout(tmp_path)
+    install = tmp_path / "installed"
+    pins = toy_install(install)
+    report = tmp_path / "output"
+    plan_checkout(tmp_path, scenario)
+    plan_lookup(tmp_path, scenario)
+    done = command(
+        tmp_path,
+        f"steps.verify(mode='plan', pins={pins!r})",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, install),
+            "GH_TOKEN": "fixture",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_OUTPUT": str(report),
+            "GITHUB_RUN_ATTEMPT": "1" if scenario == "fresh" else "2",
+            "RUNNER_ENVIRONMENT": "github-hosted",
+            "STANDARDS_TRIAL_PROFILES": "",
+        }),
+    )
+    assert (tmp_path / "invoked").exists() == (scenario != "fresh"), done.stderr
+    if expected:
+        assert done.returncode == 0, done.stderr
+        assert report.read_text(encoding="utf-8") == expected
+    else:
+        assert done.returncode == 2, done.stderr
+        assert not report.exists()
 
 
 def test_commands_use_the_current_standards_cli() -> None:
