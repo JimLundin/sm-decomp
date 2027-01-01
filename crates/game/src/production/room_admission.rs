@@ -181,7 +181,7 @@ impl RoomAdmission {
     pub fn into_power_room(
         mut production: Production,
     ) -> Result<PowerRoomSnapshot, AdmissionFault> {
-        systems::check_scope(production.selection, systems::scene_selection())?;
+        systems::check_scope(production.selection(), systems::scene_selection())?;
         let shots = production
             .state
             .projectiles
@@ -283,7 +283,7 @@ impl RoomAdmission {
             played: Some(self.rules.as_ref().clone()),
             ..flight.context.rules.clone()
         };
-        Production::admit(world, flight.selection, scene_content, rules)
+        Production::admit(world, flight.selection(), scene_content, rules)
     }
 
     pub fn into_room(production: Production) -> Result<RoomSnapshot, AdmissionFault> {
@@ -354,7 +354,7 @@ impl Production {
         if self.state.projectiles.is_some() {
             return Err(AdmissionFault::WrongScope);
         }
-        systems::check_scope(self.selection, systems::scene_selection())
+        systems::check_scope(self.selection(), systems::scene_selection())
     }
 
     pub fn enter_shaft(
@@ -427,7 +427,7 @@ impl Production {
     ) -> Result<(), ShaftAdmissionFault> {
         let loaded = self.context.content.clone().with_escape(content);
         let rules = self.context.rules.for_escape(self.played_rules()?.sprites);
-        let next = Self::admit_world(admitted, self.selection, loaded, rules)
+        let next = Self::admit_world(admitted, self.selection(), loaded, rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         self.commit(next);
         Ok(())

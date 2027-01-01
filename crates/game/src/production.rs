@@ -151,6 +151,10 @@ pub struct Production {
 }
 
 impl Production {
+    const fn selection(&self) -> Selection {
+        self.selection
+    }
+
     pub fn commit(&mut self, next: Self) {
         let Self {
             journey,
@@ -272,7 +276,7 @@ impl Production {
         Ok(SavedProduction {
             state: checkpoint::save_world(&self.state)?,
             file: self.journey.as_ref().map(journey::Journey::save),
-            selection: self.selection,
+            selection: self.selection(),
             identity: self.context.identity,
         })
     }

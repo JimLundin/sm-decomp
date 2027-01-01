@@ -416,7 +416,7 @@ fn restore_accepts_independently_admitted_equal_contexts() {
 fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     let MovementFixture { production, .. } = movement();
     let world = production.state();
-    let selection = production.selection;
+    let selection = production.selection();
     let saved = production.save().unwrap();
 
     assert_eq!(saved.state, canonical::try_to_bytes(world).unwrap());

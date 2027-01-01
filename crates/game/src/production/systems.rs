@@ -962,12 +962,7 @@ pub(super) enum Scope<'a> {
 
 impl<'a> Scope<'a> {
     pub(super) fn bind(run: &'a mut super::Production) -> Result<Self, ProductionFault> {
-        if run.selection.contains(System::Progress)
-            && run.journey.is_none()
-            && FrameWork::selected(run.selection)
-                .turns()
-                .eq([System::Progress])
-        {
+        if run.is_progress_only() {
             ProgressScope::bind(&mut run.state, &run.context.rules).map(Self::Progress)
         } else {
             Ok(Self::Remaining(run))
@@ -1436,6 +1431,15 @@ impl FrameWork<'_> {
 }
 
 impl super::Production {
+    fn is_progress_only(&self) -> bool {
+        let selection = self.selection();
+        selection.contains(System::Progress)
+            && self.journey.is_none()
+            && FrameWork::selected(selection)
+                .turns()
+                .eq([System::Progress])
+    }
+
     pub(super) fn admit_known_scene(
         world: State<OpeningMusicState>,
         context: super::Context,

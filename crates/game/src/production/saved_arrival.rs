@@ -65,7 +65,7 @@ impl Production {
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(wrong);
         };
-        arrival_scope(opening, &cut, self.selection)?;
+        arrival_scope(opening, &cut, self.selection())?;
         let screens = awaiting_screens(&mut candidate)?;
         let front_end::Screen::SavedArrival(pending) = screens.screen else {
             return Err(wrong);
@@ -103,19 +103,20 @@ impl Production {
             played: Some(cut.rules.clone()),
             ..self.context.rules.after_opening()
         };
-        systems::validate(&arrived, self.selection, &content, &rules).map_err(|_| wrong)?;
+        let selection = self.selection();
+        systems::validate(&arrived, selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
         let played_input = FrameInput {
             scene: Some(SceneFrame::Played(cut.frame.into())),
             ..input
         };
         let bus = systems::FrameWork::systems(&mut arrived, &content, &rules)
-            .advance(self.selection, played_input)?
+            .advance(selection, played_input)?
             .for_saved_arrival(arrival.station)?;
         self.commit(Self {
             state: arrived,
             journey: None,
-            selection: self.selection,
+            selection,
             context: Box::new(Context {
                 content,
                 rules,

@@ -551,7 +551,7 @@ impl Production {
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
         };
-        systems::check_scope(self.selection, systems::scene_selection())?;
+        systems::check_scope(self.selection(), systems::scene_selection())?;
         check_bank(opening, flight)?;
         let IntroHandoff {
             continuation,
@@ -579,7 +579,7 @@ impl Production {
             .follow_controls(controls);
         flight.begin_video(&mut world)?;
         let FlightScope { content, rules } = self.context.for_flight(flight);
-        let next = Self::admit(world, self.selection, content, rules)?;
+        let next = Self::admit(world, self.selection(), content, rules)?;
         self.commit(next);
         Ok(())
     }

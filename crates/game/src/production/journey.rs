@@ -121,7 +121,7 @@ impl Production {
             None => self.context.clone(),
         };
         Ok(Self {
-            state: Self::restore_admitted(saved, &context, self.selection)?,
+            state: Self::restore_admitted(saved, &context, self.selection())?,
             selection: saved.selection,
             context,
             journey,
@@ -223,7 +223,7 @@ impl Production {
         let mut state = self.state.clone();
         let Context { content, rules, .. } = self.context.as_ref();
         let mut bus = systems::FrameWork::systems(&mut state, content, rules)
-            .advance(self.selection, active_input)?;
+            .advance(self.selection(), active_input)?;
         let previous = std::mem::replace(&mut self.state, state);
         let journey = self.journey.take();
         let next = match &journey {
