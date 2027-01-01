@@ -157,3 +157,26 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
     );
     assert_eq!(restored_clock, before);
 }
+
+#[test]
+fn the_clock_publishes_only_destinations_in_its_fixed_prefix() {
+    let figures = numbered_figures();
+    let draw = |start| {
+        let contribution = zero()
+            .sprite_contribution(
+                || super::countdown_art(&figures),
+                super::SpriteFrameInputs {
+                    rules: super::Rules::REFERENCE,
+                    sets: &BASE_COLOURS,
+                },
+                super::SlotsUsed(start),
+            )
+            .unwrap();
+        super::planned_clock(contribution).unwrap().unwrap()
+    };
+    let direct = draw(0);
+    let shifted = draw(1);
+    let (gap, tail) = shifted.split_first().unwrap();
+    assert_eq!(gap.place, render::sprite::SpriteDecodedPlace::Parked);
+    assert_eq!(tail, direct.split_last().unwrap().1);
+}

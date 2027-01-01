@@ -425,16 +425,30 @@ pub(crate) fn planned_clock(
         hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
         hud::CountdownContribution::Placed(plan) => {
             check_clock(&plan)?;
-            Ok(Some(
-                plan.writes
-                    .into_iter()
-                    .map(|piece| ClockPiece {
+            // The clock publishes a fixed prefix. A later destination leaves a gap.
+            let parked = ClockPiece {
+                place: sprite::SpriteDecodedPlace::Parked,
+                mode: budget::Placing::Capped,
+                look: sprite::SpriteLook {
+                    size: sprite::SpriteSize::Small,
+                    picture: sprite::SpritePicture::FIRST,
+                    colour_row: render::SpriteSet::FIRST,
+                    priority: sprite::SpritePriority::BEHIND_ALL,
+                    flip: types::Flip::None,
+                },
+            };
+            let mut slots = Vec::from_iter(core::iter::repeat_n(parked, plan.writes.len()));
+            for piece in plan.writes {
+                let slot = piece.placement.slot().ok_or(Refusal::InvalidCursor)?;
+                if let Some(destination) = slots.get_mut(usize::from(slot.get())) {
+                    *destination = ClockPiece {
                         place: piece.decoded,
                         mode: piece.mode,
                         look: piece.look,
-                    })
-                    .collect(),
-            ))
+                    };
+                }
+            }
+            Ok(Some(slots))
         }
     }
 }
