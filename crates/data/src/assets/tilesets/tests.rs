@@ -127,7 +127,7 @@ fn the_tileset_codec_orders_supplied_rows_and_preserves_values() {
     use types::keyed::{Row, Table};
     let sets = tilesets().sets;
     let supplied: Vec<Row<_, _>> = sets.iter().cloned().collect();
-    let rows: Vec<_> = supplied.into_iter().rev().collect();
+    let rows: Vec<_> = supplied.iter().rev().collect();
     let wire = canonical::try_to_bytes(&rows).unwrap();
     let loaded: Table<rooms::loader::TilesetId, Tileset> = canonical::from_bytes(&wire).unwrap();
     assert_eq!(loaded, sets);

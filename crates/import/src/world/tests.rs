@@ -254,11 +254,12 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
 }
 
 fn escape_tileset(version: &Version) -> Option<rooms::loader::TilesetId> {
-    matches!(
-        version.tileset,
-        tilesets::CERES_ESCAPE | tilesets::CERES_ELEVATOR_ESCAPE | tilesets::CERES_RIDLEY_ESCAPE
-    )
-    .then_some(version.tileset)
+    match version.tileset {
+        tilesets::CERES_ESCAPE
+        | tilesets::CERES_ELEVATOR_ESCAPE
+        | tilesets::CERES_RIDLEY_ESCAPE => Some(version.tileset),
+        _ => None,
+    }
 }
 
 fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &room::Room) {
