@@ -9,10 +9,7 @@ use actors::{
         Displacement, DrawView, FigureId, FigureRequest, PreScrollView, ShaftPictureOrder,
     },
 };
-use data::assets::{
-    fingerprint::ContentFingerprint,
-    room_effects::{Picture, ShaftBurst},
-};
+use data::assets::room_effects::{Picture, ShaftBurst};
 use data::spritemap::Spritemap;
 use render::budget::Placing;
 use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
@@ -23,29 +20,17 @@ use types::{Pair, Px, program::Frames};
 pub struct BurstArt {
     art: ShaftBurst,
     clips: EffectClips,
-    fingerprint: ContentFingerprint,
-}
-
-#[derive(Serialize)]
-struct BurstArtWire<'art> {
-    art: &'art ShaftBurst,
-    fingerprint: &'art ContentFingerprint,
 }
 
 impl Serialize for BurstArt {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        BurstArtWire {
-            art: &self.art,
-            fingerprint: &self.fingerprint,
-        }
-        .serialize(serializer)
+        self.art.serialize(serializer)
     }
 }
 
 #[derive(Debug)]
 pub enum BurstArtEncoding {
     SmokeLength,
-    Fingerprint,
 }
 
 impl BurstArt {
@@ -58,13 +43,7 @@ impl BurstArt {
             effect_clip(0, smoke, smoke_rest),
             effect_clip(explosion_start, explosion, explosion_rest),
         ]);
-        let fingerprint =
-            ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding::Fingerprint)?;
-        Ok(Self {
-            art,
-            clips,
-            fingerprint,
-        })
+        Ok(Self { art, clips })
     }
 
     pub fn request(&self, figure: FigureRequest) -> Result<SpriteDrawRequest, Fault> {
@@ -154,7 +133,6 @@ fn effect_show(figure: u16, picture: &Picture) -> EffectShow {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShaftEffects {
     slots: EffectSlots,
-    art: Option<ContentFingerprint>,
 }
 
 impl ShaftEffects {
@@ -163,23 +141,14 @@ impl ShaftEffects {
         &self.slots
     }
 
-    const fn adopt_art(&mut self, art: ContentFingerprint) {
-        self.art = Some(art);
-    }
-
     fn has_no_bursts(&self) -> bool {
         self.slots().places().iter().all(Option::is_none)
     }
 
     pub(in crate::production) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
-        match (self.art, art) {
-            (None, _) if self.has_no_bursts() => Ok(()),
-            (Some(expected), Some(supplied))
-                if expected == supplied.fingerprint
-                    && self.slots.is_admitted_by(&supplied.clips) =>
-            {
-                Ok(())
-            }
+        match art {
+            None if self.has_no_bursts() => Ok(()),
+            Some(supplied) if self.slots.is_admitted_by(&supplied.clips) => Ok(()),
             _ => Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT)),
         }
     }
@@ -197,7 +166,6 @@ impl EscapeShaft {
             return Ok(());
         }
         let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
-        self.effects.adopt_art(effects.fingerprint);
         let arriving = arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,

@@ -1,7 +1,6 @@
 #![cfg(test)]
 
 use crate::replay::played::Run;
-use core::num::NonZeroU16;
 use game::production::played::station::ActorFault;
 
 impl Run<'_> {
@@ -58,6 +57,7 @@ fn checkpoint_bytes(
     );
     let bytes = canonical::try_to_bytes(&shaft.effects).unwrap();
     let mut snapshot = game::production::RoomAdmission::into_room(run.production.clone()).unwrap();
+    check_foreign_art(run, &snapshot);
     snapshot.room.station.actors.leave();
     assert_eq!(
         run.played.admit(snapshot).err(),
@@ -68,36 +68,43 @@ fn checkpoint_bytes(
     bytes
 }
 
-fn check_rejected_restores(
+fn check_foreign_art(run: &Run, snapshot: &game::production::RoomSnapshot) {
+    use data::assets::room_effects::{Picture, ShaftBurst};
+    use game::production::{AdmissionFault, RoomAdmission, played::shaft::BurstArt};
+
+    let blank = |_| Picture {
+        hold: core::num::NonZeroU16::MIN,
+        sprites: data::spritemap::Spritemap::default(),
+    };
+    let mut content = run.played.content().clone();
+    content.shaft_burst_art = Some(
+        BurstArt::new(ShaftBurst {
+            smoke: core::array::from_fn(blank),
+            small_explosion: core::array::from_fn(blank),
+        })
+        .unwrap(),
+    );
+    let foreign = RoomAdmission::new(content, run.played.rules().clone()).unwrap();
+    let saved = run.played.save(snapshot).unwrap();
+    assert_eq!(
+        foreign.restore(&saved).err(),
+        Some(AdmissionFault::ContentChanged)
+    );
+}
+
+fn check_missing_art(
     restored: &mut game::production::played::shaft::EscapeShaft,
     bytes: &canonical::CheckpointBytes,
 ) {
-    use data::{
-        assets::room_effects::{Picture, ShaftBurst},
-        spritemap::Spritemap,
-    };
-    use game::production::played::{Fault, shaft::BurstArt};
+    use game::production::played::Fault;
 
-    fn vacant_effect_slot(_: usize) -> Picture {
-        Picture {
-            hold: NonZeroU16::MIN,
-            sprites: Spritemap::default(),
-        }
-    }
     restored.clear_effects();
-    let foreign = BurstArt::new(ShaftBurst {
-        smoke: core::array::from_fn(vacant_effect_slot),
-        small_explosion: core::array::from_fn(vacant_effect_slot),
-    })
-    .unwrap();
-    for rejected in [None, Some(&foreign)] {
-        assert_eq!(
-            restored.restore_effects(bytes, rejected),
-            Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
-        );
-        let slots = restored.effects.slots();
-        assert_eq!(slots.places().iter().position(Option::is_some), None);
-    }
+    assert_eq!(
+        restored.restore_effects(bytes, None),
+        Err(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))
+    );
+    let slots = restored.effects.slots();
+    assert_eq!(slots.places().iter().position(Option::is_some), None);
 }
 
 struct PoolRestore<'shaft> {
@@ -121,7 +128,7 @@ fn restore_pool(
     }: &PoolRestore<'_>,
 ) {
     let restored = state.station.escape_shaft.as_mut().unwrap();
-    check_rejected_restores(restored, bytes);
+    check_missing_art(restored, bytes);
     restored.restore_effects(bytes, *art).unwrap();
     assert!(restored.effects == shaft.effects, "restored pool at {cut}");
     let reloaded = reloaded_video(&room.video, *cut);

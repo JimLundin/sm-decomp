@@ -324,10 +324,10 @@ occupied slot. It keeps no second picture index or countdown.
 | Cursor one entry past a visible picture | On that picture's show, native timer as its hold, no repeat count |
 | Cleared slot identity | No effect or cursor |
 
-Keep the AF3 fingerprint and the existing failure for absent or mismatched content.
-Validate the cursor against its kind's program on restore. The replay comparison still
-projects waiting as no frame field, and projects a showing cursor as the same frame index
-and remaining hold. Its observation bytes and the scope's baseline should stay unchanged.
+Room restore checks the content digest, which covers the shaft art. The pool refuses
+missing clips for occupied slots and checks each cursor against its kind's program. The replay
+comparison omits the frame field while waiting. For a showing cursor it compares the
+frame index and remaining hold.
 The vector fixtures keep their existing frame/remaining form and translate at the test
 edge. The fixture with no clip and no effect work still holds its saved slot.
 
@@ -343,9 +343,10 @@ reference above and production replay cover allocation, arrivals and output comp
 Use the shaft actor picture [indexed case](../../../../scenarios/replay/index.toml) and the required
 `live_bursts_restore_pending_fade_and_ordinary_room_effects` witness on import. The
 restores at joined cuts 241 and 285 cover pending publication and ordinary live effects,
-and reject foreign or missing art. A planted adapter fault that shortens an imported show
-hold must first change the slot receipt on its first surviving show. The existing
-arrival and drawing-order faults remain useful for their own rules.
+and check that the room refuses foreign art and the occupied pool refuses missing clips.
+A planted adapter fault that shortens an imported show hold must first change the slot
+receipt on its first surviving show. The existing arrival and drawing-order faults remain
+useful for their own rules.
 
 ### Complete return-shaft picture
 

@@ -5,7 +5,6 @@ pub mod authored;
 mod content;
 pub mod countdown;
 pub mod discovery;
-pub mod fingerprint;
 pub mod flashback;
 pub mod flight;
 pub mod hud;

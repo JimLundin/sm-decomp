@@ -1,7 +1,6 @@
 pub mod assets;
 pub mod blocks;
 pub mod cache;
-pub mod digest;
 pub mod id;
 pub mod level;
 pub mod map;

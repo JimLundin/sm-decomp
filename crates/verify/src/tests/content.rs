@@ -134,45 +134,25 @@ fn reject_missing(installer: &Installer, content: &data::assets::Content) {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Envelope {
     magic: [u8; 8],
-    rom: [u8; 32],
-    schema: [u8; 32],
-    importer: u32,
     payload: Vec<u8>,
 }
 
 struct Installer {
     path: std::path::PathBuf,
     magic: [u8; 8],
-    rom: [u8; 32],
-    schema: [u8; 32],
-    importer: u32,
 }
 
 impl Installer {
     fn new(path: std::path::PathBuf, content: &data::assets::Content) -> Self {
-        let Envelope {
-            magic,
-            rom,
-            schema,
-            importer,
-            payload,
-        } = canonical::from_bytes(&data::cache::encode(content).unwrap()).unwrap();
+        let Envelope { magic, payload } =
+            canonical::from_bytes(&data::cache::encode(content).unwrap()).unwrap();
         drop(payload);
-        Self {
-            path,
-            magic,
-            rom,
-            schema,
-            importer,
-        }
+        Self { path, magic }
     }
 
     fn installed(&self, trial: &data::assets::Content) -> Option<game::content::LoadFault> {
         let candidate = Envelope {
             magic: self.magic,
-            rom: self.rom,
-            schema: self.schema,
-            importer: self.importer,
             payload: canonical::try_to_bytes(trial).unwrap().into_vec(),
         };
         std::fs::write(
@@ -195,7 +175,7 @@ impl Installer {
         assert_eq!(data::cache::encode(&trial), Err(Fault::Content(expected)));
         assert_eq!(
             self.installed(&trial),
-            Some(game::content::LoadFault::Base(Fault::Content(expected)))
+            Some(game::content::LoadFault::Base(Fault::Fingerprint))
         );
     }
 }
