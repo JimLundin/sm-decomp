@@ -764,14 +764,13 @@ fn a_wider_room_keeps_the_flight_tail_hidden_across_restore() {
     replace_flight_output(&mut altered);
     rooms.after_flight(&mut flight).unwrap();
     rooms.after_flight(&mut altered).unwrap();
-    assert_eq!(flight.mode(), altered.mode());
+    assert_eq!(flight.played().unwrap(), altered.played().unwrap());
     let restored = altered.restore_from(&altered.save().unwrap()).unwrap();
     for run in [&flight, &altered, &restored] {
         let shown = run
-            .video_state()
+            .room_snapshot()
             .unwrap()
-            .room()
-            .unwrap()
+            .video
             .sprite_tables
             .as_ref()
             .unwrap();
