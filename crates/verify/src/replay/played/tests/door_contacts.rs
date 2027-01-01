@@ -8,6 +8,8 @@ use actors::population::participation::Bypass;
 use game::production::weapons::{ActorOccurrence, ActorSlotIdentity, DoorOpportunity, DoorReceipt};
 use game::production::{PowerRoomSnapshot, Production, Rules, SceneFrame, SceneOutputs, contacts};
 
+mod load;
+
 fn bypass(entering: &[u8]) -> Bypass {
     assert_eq!(weapons::word(entering, 0x183c).unwrap(), 0);
     for slot in ceres::doors(entering).unwrap() {
@@ -29,18 +31,21 @@ fn receipt(entry: &actors::DoorContactReceipt) -> DoorReceipt {
     }
 }
 
-fn observed_permissions(seed: &[u8]) -> contacts::Permissions {
-    let time = |offset| match weapons::word(seed, offset).unwrap() {
+fn observed_time(seed: &[u8], offset: usize) -> collision::ContactTime {
+    match weapons::word(seed, offset).unwrap() {
         0 => collision::ContactTime::Running,
         _ => collision::ContactTime::Stopped,
-    };
+    }
+}
+
+fn permissions(seed: &[u8], enemies_time: collision::ContactTime) -> contacts::Permissions {
     contacts::Permissions::PlacedDoors {
         interactions: match weapons::word(seed, 0x0e12).unwrap() {
             0 => collision::Interactions::Enabled,
             _ => collision::Interactions::Disabled,
         },
-        samus_time: time(0x0a78),
-        enemies_time: time(0x185e),
+        samus_time: observed_time(seed, 0x0a78),
+        enemies_time,
     }
 }
 
@@ -230,12 +235,12 @@ fn centred(
     Some(invented)
 }
 
-fn admit<'a>(
+fn admit(
     run: &mut played::Run,
     seed: &oracle_record::FrameRecord,
     power: &weapons::Content,
-    policy: Option<&'a str>,
-) -> Admission<'a> {
+    policy: Option<&str>,
+) {
     let initial = weapons::ordinary_input(&seed.wram, power, &[]).unwrap();
     let snapshot = PowerRoomSnapshot {
         room: run.room_snapshot(),
@@ -257,10 +262,6 @@ fn admit<'a>(
         )
         .unwrap();
     run.replace_production(live);
-    Admission {
-        policy,
-        permissions: observed_permissions(&seed.wram),
-    }
 }
 
 fn compare_visits(
@@ -285,6 +286,13 @@ fn compare_visits(
     }
 }
 
+fn observed_admission<'a>(seed: &[u8], policy: Option<&'a str>) -> Admission<'a> {
+    Admission {
+        policy,
+        permissions: permissions(seed, observed_time(seed, 0x185e)),
+    }
+}
+
 fn run_until(policy: Option<&str>, last: u64) {
     let sources = sources();
     let watched = Watched::load(&sources);
@@ -296,7 +304,8 @@ fn run_until(policy: Option<&str>, last: u64) {
     let witnesses = rows.witnesses().unwrap();
     let mut run = played::Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = played::seed_controller(&seed).unwrap();
-    let admission = admit(&mut run, &seed, &power, policy);
+    admit(&mut run, &seed, &power, policy);
+    let admission = observed_admission(&seed.wram, policy);
     let mut replay = Replay::new(Playback::new(seed, controller, 157..=last));
     let mut launch = None;
     for cut in replay.cuts() {
