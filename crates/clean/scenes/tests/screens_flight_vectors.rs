@@ -29,6 +29,7 @@ use scenes::flight::{
     PlaneOverflow, RandomDraws, Rules, State, hands_on,
 };
 use serde::Deserialize;
+use serde::de::Error;
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
 use types::program::clip::Clip;
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
@@ -360,7 +361,7 @@ impl<'de> Deserialize<'de> for PictureRow {
             Notation::Label(label) => match label.as_str() {
                 "InstallFlightArt" => Ok(FlightPictureRequest::InstallFlightArt),
                 "StopColourEffects" => Ok(FlightPictureRequest::ColourEffect(Request::StopAll)),
-                _ => Err(<D::Error as serde::de::Error>::custom(label)),
+                _ => Err(D::Error::custom(label)),
             }?,
             Notation::Start {
                 start_colour_effect,
