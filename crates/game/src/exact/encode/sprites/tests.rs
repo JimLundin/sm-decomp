@@ -45,9 +45,10 @@ fn look(tile: u16, palette: u8, priority: u8) -> SpriteAttributes {
 }
 
 fn piece(x: i16, y: i16, size: SpriteSize) -> sprite::SpritePiece {
+    let [row, _] = y.to_le_bytes();
     SpritemapEntry {
         x,
-        y: y.to_le_bytes()[0],
+        y: row,
         size,
         attributes: look(0x21, 1, 3),
     }

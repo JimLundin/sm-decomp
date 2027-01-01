@@ -11,14 +11,16 @@ use types::{Pair, Px};
 
 #[must_use]
 pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Vec<SpriteDrawRequest> {
-    let mut draw = Vec::new();
-    for picture in scenes::flashback::pictures(state, &content.scene) {
-        let clip = art_clip(picture.art, content);
-        if let Some(map) = data::assets::flashback::picture(clip, picture.image) {
-            draw.extend(place(map, picture, camera));
-        }
-    }
-    draw
+    scenes::flashback::pictures(state, &content.scene)
+        .into_iter()
+        .filter_map(|picture| drawing(picture, content, camera))
+        .collect()
+}
+
+fn drawing(picture: FightDrawing, content: &Scene, camera: Pair<Px>) -> Option<SpriteDrawRequest> {
+    let clip = art_clip(picture.art, content);
+    let map = data::assets::flashback::picture(clip, picture.image)?;
+    place(map, picture, camera)
 }
 
 const fn art_clip(art: Art, content: &Scene) -> &[Spritemap] {
@@ -57,11 +59,18 @@ fn place(map: &Spritemap, picture: FightDrawing, camera: Pair<Px>) -> Option<Spr
 }
 
 fn recoloured(
-    mut entry: data::spritemap::SpritemapEntry,
+    entry: data::spritemap::SpritemapEntry,
     palette: u8,
 ) -> Option<render::sprite::SpritePiece> {
-    entry.attributes.palette |= palette;
-    entry.wrapping_piece()
+    let attributes = data::spritemap::SpriteAttributes {
+        palette: entry.attributes.palette | palette,
+        ..entry.attributes
+    };
+    data::spritemap::SpritemapEntry {
+        attributes,
+        ..entry
+    }
+    .wrapping_piece()
 }
 
 pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {

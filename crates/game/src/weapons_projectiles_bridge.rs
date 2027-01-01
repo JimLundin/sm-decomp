@@ -244,17 +244,23 @@ pub(crate) fn draw_pictures(
     sheet: &SpriteSheet,
     pictures: &[projectiles::PictureIntent],
 ) -> Result<Vec<render::sprite::SpriteDrawRequest>, Fault> {
-    let mut draw = Vec::new();
-    for intent in pictures {
-        let placed = PlacedSprite::bind(sheet, intent.picture, intent.screen)?;
-        draw.push(render::sprite::SpriteDrawRequest::unclipped(
-            render::sprite::SpriteLayer::SamusShots,
-            placed.map.wrapping_figure().ok_or(Fault::Picture)?,
-            placed.screen,
-            render::budget::Placing::Wrapping,
-        ));
-    }
-    Ok(draw)
+    pictures
+        .iter()
+        .map(|intent| shot_request(sheet, intent))
+        .collect()
+}
+
+fn shot_request(
+    sheet: &SpriteSheet,
+    intent: &projectiles::PictureIntent,
+) -> Result<render::sprite::SpriteDrawRequest, Fault> {
+    let placed = PlacedSprite::bind(sheet, intent.picture, intent.screen)?;
+    Ok(render::sprite::SpriteDrawRequest::unclipped(
+        render::sprite::SpriteLayer::SamusShots,
+        placed.map.wrapping_figure().ok_or(Fault::Picture)?,
+        placed.screen,
+        render::budget::Placing::Wrapping,
+    ))
 }
 
 fn sprite(
