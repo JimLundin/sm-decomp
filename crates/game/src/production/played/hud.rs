@@ -1,9 +1,7 @@
 use super::{Content, Fault, Rules};
 use crate::content::encounter::Sources;
-use crate::production::{
-    hud::{self as production_hud, ControlsTurn, Frame, FrameFault},
-    ridley,
-};
+use crate::production::hud::{ControlsTurn, Frame, FrameFault, mini_map};
+use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
 use hud::{
     ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames, FrameOutputs,
@@ -174,22 +172,15 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> PassageInputs {
     }
 }
 
-fn hud_frame(
-    state: &super::State,
-    HudTurn {
+fn hud_frame(state: &super::State, turn: HudTurn) -> Frame {
+    let HudTurn {
         clock,
         supplies,
         hud,
-        after:
-            PostMoveHud {
-                pose,
-                unfitted_position: after_moves,
-                energy,
-                countdown_start,
-            },
-    }: HudTurn,
-) -> Frame {
+        after,
+    } = turn;
     let ItemButtons { select, cancel } = hud.buttons;
+    let countdown_start = after.countdown_start;
     Frame {
         count: clock.count,
         item_controls: ItemControlInputs {
@@ -201,18 +192,18 @@ fn hud_frame(
                 facing: state.samus.movement.pose.facing,
             },
         },
-        mini_map: production_hud::mini_map(
+        mini_map: mini_map(
             hud::MiniMapTurn::Runs,
             Pair {
-                x: after_moves.x.pixel(),
-                y: after_moves.y.pixel(),
+                x: after.unfitted_position.x.pixel(),
+                y: after.unfitted_position.y.pixel(),
             },
             state.passage.map_room,
             hud.map_collected,
         ),
-        energy,
+        energy: after.energy,
         supplies,
-        click_context: ClickContext::Action(pose.action),
+        click_context: ClickContext::Action(after.pose.action),
         countdown: CountdownInputs {
             runs: hud.countdown,
             start: countdown_start,
@@ -222,7 +213,7 @@ fn hud_frame(
 }
 
 pub(in crate::production) const fn moved_by(state: &super::State) -> hud::MovedBy {
-    production_hud::moved_by(state.elevator_lock().room_lock())
+    crate::production::hud::moved_by(state.elevator_lock().room_lock())
 }
 
 #[cfg(test)]

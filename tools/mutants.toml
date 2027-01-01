@@ -503,7 +503,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, work.rules
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
                     start: player.early_map_position,
-                    presence: play::PlayerPresence::Ordinary(if self.is_elevator_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
+                    presence: play::PlayerPresence::Ordinary(if self.elevator_lock().is_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
                 },
             },
             &mut inputs,

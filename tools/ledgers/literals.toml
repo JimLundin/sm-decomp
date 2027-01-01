@@ -34,9 +34,7 @@
 "const ENGLISH" = { "81" = 1, "84" = 1 }
 "const HEADING" = { "100" = 1, "97" = 1 }
 "fn row" = { "3" = 1 }
-"impl TextColours::fn live" = { "2" = 1, "3" = 1 }
-"impl TextColours::fn published" = { "2" = 1, "3" = 1 }
-"struct TextColours" = { "2" = 1, "3" = 1 }
+"type TextColourRows" = { "2" = 1, "3" = 1 }
 
 ["crates/game/src/production/ridley.rs"]
 "fn flyby_content" = { "2" = 1 }

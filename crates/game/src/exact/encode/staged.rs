@@ -7,9 +7,7 @@ pub struct Staged<T, Visible> {
     pub published: Visible,
 }
 
-pub type DoubleBuffer<T> = Staged<T, T>;
-
-impl<T: Clone> DoubleBuffer<T> {
+impl<T: Clone> Staged<T, T> {
     pub(crate) fn install(&mut self, next: Option<T>, timing: PassagePublication) {
         if let Some(prepared) = next {
             self.prepared = prepared;
@@ -27,7 +25,7 @@ impl<'a, T: Clone> Staged<&'a T, Option<&'a T>> {
         timing: PassagePublication,
     ) -> Self {
         if let Some(visible) = self::published(prepared, timing) {
-            *published = Some(visible.clone());
+            let _ = published.insert(visible.clone());
         }
         Self {
             prepared,

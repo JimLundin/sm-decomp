@@ -19,7 +19,7 @@ pub struct ClockPiece {
     pub look: render::sprite::SpriteLook,
 }
 
-pub type ClockPicture = crate::exact::encode::staged::DoubleBuffer<Vec<ClockPiece>>;
+pub type ClockPicture = crate::exact::encode::staged::Staged<Vec<ClockPiece>, Vec<ClockPiece>>;
 
 impl ClockPicture {
     pub(super) fn draw(
