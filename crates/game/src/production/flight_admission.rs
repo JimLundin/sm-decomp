@@ -81,6 +81,18 @@ struct IntroHandoff {
 }
 
 impl Continuation<OpeningMusicState> {
+    const fn starting_light(&self) -> Option<render::light::ScreenLight> {
+        let flight::Stage::Flight(scenes::flight::state::State {
+            stage: FlightStage::Starting,
+            brightness,
+            ..
+        }) = self.journey.stage
+        else {
+            return None;
+        };
+        Some(brightness)
+    }
+
     fn travelled(&mut self, journey: flight::Journey, opening: flow::modes::OpeningMusicState) {
         self.journey = journey;
         self.opening = opening;
@@ -412,16 +424,19 @@ impl CheckpointContent {
         Ok(candidate)
     }
 
-    fn begin_sprites(
+    fn begin_video(
         &self,
         world: &mut crate::State<OpeningMusicState>,
     ) -> Result<(), AdmissionFault> {
+        let Some(crate::ModeState::CeresFlight(owners)) = &world.mode else {
+            return Err(AdmissionFault::WrongScope);
+        };
         let video = world
             .video
             .as_mut()
             .and_then(crate::VideoState::platform_mut)
             .ok_or(AdmissionFault::WrongScope)?;
-        display::begin_ceres_flight(video, self.flight.sprite_budget);
+        display::begin_ceres_flight(video, self.flight.sprite_budget, owners.starting_light());
         Ok(())
     }
 
@@ -562,7 +577,7 @@ impl Production {
             .ok_or(AdmissionFault::WrongScope)?
             .profile
             .follow_controls(controls);
-        flight.begin_sprites(&mut world)?;
+        flight.begin_video(&mut world)?;
         let FlightScope { content, rules } = self.context.for_flight(flight);
         let next = Self::admit(world, self.selection, content, rules)?;
         self.commit(next);
@@ -578,18 +593,14 @@ impl Production {
             ceres_flight: Some(flight.rules()),
             ..super::Rules::default()
         };
-        let mut video = Box::<Video>::default();
-        display::begin_ceres_flight(&mut video, flight.rules().sprites);
-        Self::admit_scene_state(
-            crate::State {
-                mode: Some(crate::ModeState::CeresFlight(Box::new(owners))),
-                video: Some(video.into()),
-                frame_clock: Some(clock),
-                ..crate::State::default()
-            },
-            SceneContent::CeresFlight(Box::new(flight)),
-            rules,
-        )
+        let mut world = crate::State {
+            mode: Some(crate::ModeState::CeresFlight(Box::new(owners))),
+            video: Some(Box::<Video>::default().into()),
+            frame_clock: Some(clock),
+            ..crate::State::default()
+        };
+        flight.begin_video(&mut world)?;
+        Self::admit_scene_state(world, SceneContent::CeresFlight(Box::new(flight)), rules)
     }
 
     #[must_use]

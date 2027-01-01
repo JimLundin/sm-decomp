@@ -759,8 +759,8 @@ impl Run {
         };
         let video = self.video()?;
         match (journey, recorded_stage) {
-            (flight::Stage::Flight(state), Some(Stage::Starting)) => {
-                push_light_lanes(&mut lanes, &native, state.brightness);
+            (flight::Stage::Flight(_), Some(Stage::Starting)) => {
+                push_light_lanes(&mut lanes, &native, &video.committed);
             }
             _ => cinematic::observe(&mut lanes, current, &native, video).map_err(at)?,
         }
@@ -1727,12 +1727,22 @@ fn recorded(
 fn push_light_lanes(
     lanes: &mut ObservationLanes<Vec<Observation>>,
     native: &Registers,
-    brightness: ScreenLight,
+    committed: &Registers,
 ) {
-    let mut light = Registers::default();
-    game::exact::light::write(&mut light, brightness);
-    lanes.expected.push(cinematic::light(native));
-    lanes.actual.push(cinematic::light(&light));
+    lanes.expected.extend(starting_light(native));
+    lanes.actual.extend(starting_light(committed));
+}
+
+fn starting_light(registers: &Registers) -> [Observation; 3] {
+    let game::state::video::Brightness(level) = registers.brightness;
+    [
+        Observation::quantity(
+            "flight.forced-blank",
+            i64::from(registers.is_forced_blank()),
+        ),
+        Observation::quantity("flight.display-level", i64::from(level)),
+        cinematic::light(registers),
+    ]
 }
 
 #[cfg(test)]

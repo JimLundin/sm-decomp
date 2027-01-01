@@ -14,6 +14,7 @@ use super::super::{AdmittedFlight, Run, admit, seeded};
 const PICTURE_CUTS: [u64; 16] = [
     32, 84, 115, 116, 117, 120, 146, 147, 467, 468, 469, 484, 628, 644, 772, 801,
 ];
+const SETUP_CUTS: core::ops::RangeInclusive<u64> = 0..=31;
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
 #[test]
@@ -39,6 +40,8 @@ fn check_standalone() {
         0,
     )
     .unwrap();
+    let first = played::restored_production(&run.production, 0).unwrap();
+    check_flight_video(&previous, first.video().unwrap(), 0);
     let mut cursor = played::RoomTurnCursor::new(previous, controller);
     for cut in 1..=803 {
         let current = rows.joined(cut, &cursor.previous).unwrap();
@@ -70,7 +73,7 @@ fn check_after_intro() -> Result<(), Outcome> {
     let mut flight = played::open_rows(&sources, &lock, "any-fly-to-ceres")?;
     let opening = movie.record(0)?.video_frame;
     let start = u64::from(flight.record(0)?.video_frame.strict_sub(opening));
-    for local in PICTURE_CUTS {
+    for local in SETUP_CUTS.chain(PICTURE_CUTS) {
         let cut = start.strict_add(local);
         let _ = movie.samples.entry(cut).or_insert(None);
     }
@@ -79,10 +82,10 @@ fn check_after_intro() -> Result<(), Outcome> {
     assert_eq!(result.stop, played::Stop::End);
     assert_eq!(result.held, end);
     let fresh = Production::start(&fixture.content.assets, OpeningRules::REFERENCE).unwrap();
-    for local in PICTURE_CUTS {
+    for local in SETUP_CUTS.chain(PICTURE_CUTS) {
         let saved = &movie.handoff(start.strict_add(local)).saved;
         let restored = fresh.restore_from(saved).unwrap();
-        check_publication(&flight.record(local)?, restored.video().unwrap(), local);
+        check_flight_video(&flight.record(local)?, restored.video().unwrap(), local);
     }
     Ok(())
 }
@@ -91,14 +94,27 @@ fn advance_picture(run: &mut Run, input: flight_admission::Cut, observed: Receiv
     check_picture(run, input, observed);
     let cut = observed.cut;
     let _ = run.step(input, observed, Some(cut.strict_sub(1))).unwrap();
-    if PICTURE_CUTS.contains(&cut) {
+    if SETUP_CUTS.contains(&cut) || PICTURE_CUTS.contains(&cut) {
         let restored = played::restored_production(&run.production, cut).unwrap();
-        check_publication(observed.current, restored.video().unwrap(), cut);
+        check_flight_video(observed.current, restored.video().unwrap(), cut);
     }
 }
 
-fn check_publication(record: &FrameRecord, video: &Video, cut: u64) {
+fn check_flight_video(record: &FrameRecord, video: &Video, cut: u64) {
     let native = crate::ppu::registers(&record.ppu);
+    for view in [video.batch.registers, video.committed, video.published] {
+        assert_eq!(
+            view.forced_blank, native.forced_blank,
+            "Flight blank at cut {cut}"
+        );
+        assert_eq!(
+            view.brightness, native.brightness,
+            "Flight level at cut {cut}"
+        );
+    }
+    if SETUP_CUTS.contains(&cut) {
+        return;
+    }
     let picture = SpritePicture::published(&record.oam, &native).unwrap();
     let expected = object_ink(&picture, &record.vram, &record.cgram).unwrap();
     let actual = object_pixels(video);
@@ -187,6 +203,7 @@ fn rejects(result: Result<(), Outcome>, cut: u64, field: &str, edit: &PictureEdi
 #[derive(Debug)]
 enum PictureEdit {
     DarkRegisters,
+    HiddenLevel,
     M7Select(u8),
     Coefficient(AffineCoefficient),
     ScreenLight,
@@ -231,6 +248,13 @@ impl PictureEdit {
     fn edited(&self, record: &FrameRecord, previous: &FrameRecord) -> FrameRecord {
         match self {
             Self::DarkRegisters => dark_registers(record),
+            Self::HiddenLevel => with_ppu(
+                record,
+                PpuRegisters {
+                    inidisp: record.ppu.inidisp ^ 1,
+                    ..record.ppu
+                },
+            ),
             &Self::M7Select(mask) => with_ppu(record, m7_selected(record.ppu, mask)),
             Self::Coefficient(coefficient) => with_ppu(record, coefficient.registers(record.ppu)),
             Self::ScreenLight => with_ppu(record, light_flipped(record.ppu)),
@@ -335,6 +359,8 @@ enum ExpectedPicture {
 }
 
 enum VisibleField {
+    ForcedBlank,
+    Level,
     Transform,
     Orientation,
     Light,
@@ -346,6 +372,8 @@ enum VisibleField {
 impl VisibleField {
     fn label(&self) -> &str {
         match self {
+            Self::ForcedBlank => "flight.forced-blank",
+            Self::Level => "flight.display-level",
             Self::Transform => "cinematic.plane.transform",
             Self::Orientation => "cinematic.plane.orientation-and-edges",
             Self::Light => "cinematic.plane.light",
@@ -394,6 +422,11 @@ impl PictureControl {
     }
 }
 
+const SETUP: &[PictureControl] = &[
+    PictureControl::rejects(PictureEdit::ScreenLight, VisibleField::ForcedBlank),
+    PictureControl::rejects(PictureEdit::HiddenLevel, VisibleField::Level),
+];
+
 fn picture_controls(cut: u64) -> &'static [PictureControl] {
     use PictureEdit::{
         Coefficient, DarkRegisters, M7Select, MainScreen, PreviousOam, RemoveOam, ScreenLight,
@@ -424,6 +457,7 @@ fn picture_controls(cut: u64) -> &'static [PictureControl] {
         PictureControl::rejects(StationScroll, VisibleField::ScrollX),
     ];
     match cut {
+        1 | 31 => SETUP,
         32 | 41 | 802 | 803 => DARK,
         84 => REVEAL,
         117 => CARRY,

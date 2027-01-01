@@ -287,11 +287,51 @@ fn ceres_flight_keeps_its_sprite_layout_across_a_lagged_start_and_restore() {
     assert_eq!(held.scene, None);
     let mut restored = restored_production(&live.save().unwrap(), scene(), rules);
     let video = restored.video().unwrap();
-    assert_eq!(video.batch.registers.objects, ObjectSelect(3));
-    assert_eq!(video.committed.objects, ObjectSelect(3));
-    assert_eq!(video.published.objects, ObjectSelect(3));
+    for view in [video.batch.registers, video.committed, video.published] {
+        assert_eq!(view.objects, ObjectSelect(3));
+        assert_eq!(view.forced_blank, crate::state::video::ForcedBlank::Active);
+        assert_eq!(view.brightness, crate::state::video::Brightness(0));
+    }
     let _ = restored.advance_flight(finished()).unwrap();
     assert_eq!(restored.video().unwrap().committed.objects, ObjectSelect(3));
+}
+
+#[test]
+fn only_starting_flight_seeds_the_admitted_light() {
+    use crate::production::{Production, flight_admission};
+    use crate::state::video::{Brightness, ForcedBlank};
+    use render::light::Level;
+    use scenes::flight::state::FlightStage;
+    for (stage, level, blank) in [
+        (FlightStage::Starting, Brightness(15), ForcedBlank::Active),
+        (
+            FlightStage::WaitingForMusic,
+            Brightness(0),
+            ForcedBlank::Inactive,
+        ),
+    ] {
+        let initial = waiting_owners();
+        let journey = Journey {
+            stage: Stage::Flight(State {
+                stage,
+                brightness: ScreenLight::Blank(Level::FULL),
+                ..State::begins()
+            }),
+            ..initial.journey
+        };
+        let owners = flight_admission::Continuation { journey, ..initial };
+        let run = Production::seed_flight(
+            owners,
+            crate::production::played::tests::clock(),
+            checkpoint_content(scene(), flight_admission::Rules::REFERENCE),
+        )
+        .unwrap();
+        let video = run.video().unwrap();
+        for view in [video.batch.registers, video.committed, video.published] {
+            assert_eq!(view.brightness, level);
+            assert_eq!(view.forced_blank, blank);
+        }
+    }
 }
 
 fn check_gunship(live: &crate::production::Production, drawing: u16) {

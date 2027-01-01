@@ -254,10 +254,19 @@ pub(crate) fn landing(view: LandingView) -> DisplaySettings {
     }
 }
 
-pub(crate) const fn begin_ceres_flight(video: &mut Video, sprites: render::budget::Rules) {
+pub(crate) const fn begin_ceres_flight(
+    video: &mut Video,
+    sprites: render::budget::Rules,
+    light: Option<ScreenLight>,
+) {
     let objects = video::ObjectSelect::standard(0);
     video.batch.begin_sprite_table(sprites);
     video.seed_objects(objects);
+    if let Some(start) = light {
+        super::light::write(&mut video.batch.registers, start);
+        super::light::write(&mut video.committed, start);
+        super::light::write(&mut video.published, start);
+    }
 }
 
 pub(crate) fn write_flight(batch: &mut NmiBatch, report: &FlightReport) {
