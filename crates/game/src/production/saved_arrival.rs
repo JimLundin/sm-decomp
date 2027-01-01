@@ -3,8 +3,8 @@ use flow::modes::OpeningMusicState;
 
 use super::played::{self, front_end};
 use super::{
-    Bus, FrameInput, Production, ProductionFault, RoomOutput, SceneContent, SceneFrame,
-    SceneOutputs, System, Unsupported,
+    Bus, FrameInput, Production, ProductionFault, RoomOutput, SceneFrame, SceneOutputs, System,
+    Unsupported,
 };
 use crate::content::encounter::Sources;
 use crate::{ModeState, VideoState};
@@ -61,10 +61,13 @@ impl Production {
         input: FrameInput<'_>,
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.composed().ok_or(ProductionFault::WrongScope)?.clone();
         let wrong = ProductionFault::WrongScope;
-        let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
-            return Err(wrong);
+        let opening = self.front_end_content().ok_or(wrong)?;
+        let mut candidate = match self.opening() {
+            Some(scope) => scope
+                .snapshot
+                .handoff(ModeState::FrontEnd(scope.snapshot.front.clone())),
+            None => self.composed().ok_or(wrong)?.clone(),
         };
         arrival_scope(opening, &cut, self.selection())?;
         let screens = awaiting_screens(&mut candidate)?;

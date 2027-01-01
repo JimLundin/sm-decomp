@@ -1,8 +1,8 @@
 use crate::content::encounter::Sources;
 use crate::production::{
-    AdmissionFault, Bus, Content, Context, FrameInput, MovementAudioWork, Production,
-    ProductionFault, ProjectileContent, RoomAdmission, RoomSnapshot, SceneContent, SceneFrame,
-    System, Unsupported, contacts, played, power, room_admission, systems,
+    AdmissionFault, Bus, Content, Context, FrameInput, Production, ProductionFault,
+    ProjectileContent, RoomAdmission, RoomSnapshot, SceneContent, SceneFrame, Unsupported,
+    contacts, played, power, room_admission, systems,
 };
 use crate::{ModeState, State, VideoState};
 use flow::modes::OpeningMusicState;
@@ -182,12 +182,7 @@ impl Played {
                 power::Refusal::UnsupportedVisit,
             )));
         }
-        if matches!(input.movement_audio, MovementAudioWork::Touchdown(_)) {
-            return Err(ProductionFault::WrongScope);
-        }
-        let turn = input.scene.ok_or(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Scene),
-        ))?;
+        let turn = input.scene_only()?;
         let sources = self.admission.sources();
         let scene = match (&mut self.armed, turn) {
             (Some(armed), SceneFrame::DoorContacts(cut)) => {
@@ -234,6 +229,12 @@ impl Production {
         let mut context = self.context.clone();
         if let Some(scope) = self.room_scope() {
             context.install_room(scope);
+        } else if let Some(opening) = self.opening() {
+            let _ = context
+                .content
+                .scene
+                .insert(SceneContent::FrontEnd(Box::new((*opening.content).clone())));
+            let _ = context.rules.front_end.insert(opening.rules.screens);
         }
         context
     }
@@ -243,6 +244,10 @@ impl Production {
         let mut content = self.context.content.clone();
         if let Some(scope) = self.room_scope() {
             content.install_room(scope);
+        } else if let Some(opening) = self.opening() {
+            let _ = content
+                .scene
+                .insert(SceneContent::FrontEnd(Box::new((*opening.content).clone())));
         }
         content
     }

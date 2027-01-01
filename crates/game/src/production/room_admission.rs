@@ -589,7 +589,7 @@ impl systems::Admitted {
                     Some(_) => None,
                 }
             }
-            Self::Appearance(_) | Self::Progress(_) | Self::Camera(_) => None,
+            Self::FrontEnd(_) | Self::Appearance(_) | Self::Progress(_) | Self::Camera(_) => None,
         };
         Ok(*unarmed.ok_or(AdmissionFault::WrongScope)?)
     }

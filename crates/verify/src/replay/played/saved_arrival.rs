@@ -611,7 +611,7 @@ fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome>
             "pending Arrival worked on the report cut",
         ));
     };
-    let Some(VideoState::Platform(video)) = production.video_state() else {
+    let Some(video) = production.video() else {
         return Err(data_failure(
             None,
             "pending Arrival worked on the report cut",
@@ -625,7 +625,7 @@ fn reported_arrival(production: &Production) -> Result<ReportedArrival, Outcome>
     };
     Ok(ReportedArrival {
         start: pending.start.clone(),
-        video: video.clone(),
+        video: Box::new(video.clone()),
     })
 }
 

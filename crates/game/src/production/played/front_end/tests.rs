@@ -1033,24 +1033,23 @@ fn default_opening_keeps_the_original_checkpoint_rules() {
         ..production::Rules::default()
     };
     let saved = opening.save().unwrap();
-    let restored = Production::restore(&saved, opening.content().clone(), original).unwrap();
+    let restored = Production::restore(&saved, opening.checkpoint_content(), original).unwrap();
     assert!(restored.eq(&opening), "default opening checkpoint");
 }
 
 #[track_caller]
 fn restore_checkpoint(
     opening: &crate::production::Production,
-    world: crate::State<OpeningMusicState>,
+    world: crate::production::front_end_admission::scope::Snapshot<OpeningMusicState>,
     continuation: super::Continuation<OpeningMusicState>,
 ) -> Result<crate::production::Production, crate::production::AdmissionFault> {
-    let continued = crate::State {
-        mode: Some(crate::ModeState::FrontEnd(Box::new(continuation))),
+    let continued = crate::production::front_end_admission::scope::Snapshot {
+        front: Box::new(continuation),
         ..world
     };
     let opened = opening.save().expect("save the opening checkpoint");
     let saved = crate::production::SavedProduction {
-        state: crate::exact::checkpoint::save_world(&continued)
-            .expect("encode the checkpoint test world"),
+        state: canonical::try_to_bytes(&continued).expect("encode the checkpoint test world"),
         ..opened
     };
     opening.restore_from(&saved)
@@ -1066,7 +1065,7 @@ fn restored_boot_position(
     });
     restore_checkpoint(
         opening,
-        opening.composed().unwrap().clone(),
+        opening.opening().unwrap().snapshot.clone(),
         super::Continuation { state },
     )
     .map(|restored| restored.front_end().and_then(State::boot))
@@ -1111,8 +1110,8 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
     use crate::production::AdmissionFault;
 
     let opening = power_on_production();
-    let mut world = opening.composed().unwrap().clone();
-    let cartridge = world.cartridge.as_mut().unwrap();
+    let mut world = opening.opening().unwrap().snapshot.clone();
+    let cartridge = world.cartridge.as_mut();
     cartridge.state.activate(Slot::First);
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
     restore_pending(&opening, &mut world, valid).unwrap();
@@ -1126,15 +1125,15 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
 
 fn restore_pending(
     opening: &crate::production::Production,
-    world: &mut crate::State<OpeningMusicState>,
+    world: &mut crate::production::front_end_admission::scope::Snapshot<OpeningMusicState>,
     entry: scenes::arrival::SavedArrival,
 ) -> Result<(), crate::production::AdmissionFault> {
     let run = entry.start.run.as_ref().clone();
-    world.cartridge.as_mut().unwrap().state.hold_run(run);
+    world.cartridge.as_mut().state.hold_run(run);
     let state = super::Continuation {
         state: on_screen(Screen::SavedArrival(Box::new(entry))),
     };
-    world.start_clock(fixture_clock());
+    let _ = world.clock.insert(fixture_clock());
     restore_checkpoint(opening, world.clone(), state.clone())
         .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
 }

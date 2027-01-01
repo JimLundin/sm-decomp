@@ -2073,6 +2073,15 @@ pub(crate) fn seed_world(run: &game::production::Production) -> game::State<Open
         mode: run
             .room_snapshot()
             .map(|snapshot| game::ModeState::Played(Box::new(snapshot.room.clone())))
+            .or_else(|| {
+                run.front_end().map(|state| {
+                    game::ModeState::FrontEnd(Box::new(
+                        game::production::played::front_end::Continuation {
+                            state: state.clone(),
+                        },
+                    ))
+                })
+            })
             .or_else(|| run.mode().cloned()),
         appearance: run.appearance().copied(),
         camera: run.camera().copied(),
@@ -2082,7 +2091,13 @@ pub(crate) fn seed_world(run: &game::production::Production) -> game::State<Open
         video: run
             .room_snapshot()
             .map(|snapshot| game::VideoState::Room(snapshot.video.clone()))
-            .or_else(|| run.video_state().cloned()),
+            .or_else(|| run.video_state().cloned())
+            .or_else(|| {
+                run.video()
+                    .cloned()
+                    .map(Box::new)
+                    .map(game::VideoState::Platform)
+            }),
         cartridge: run.cartridge().cloned().map(Box::new),
         frame_clock: run.frame_clock(),
     }

@@ -19,7 +19,7 @@ struct Seen {
     cut: usize,
     pad: ControllerSample,
     report: FrameReport,
-    state: crate::State<OpeningMusicState>,
+    state: crate::production::front_end_admission::scope::Snapshot<OpeningMusicState>,
 }
 
 impl Seen {
@@ -28,7 +28,7 @@ impl Seen {
             cut,
             pad: frame.pad,
             report: frame.report,
-            state: frame.game.composed().unwrap().clone(),
+            state: frame.game.opening().unwrap().snapshot.clone(),
         }
     }
 
@@ -36,7 +36,7 @@ impl Seen {
         assert_eq!(cut, self.cut);
         assert_eq!(frame.pad, self.pad, "pad at {cut}");
         assert_eq!(
-            frame.game.composed().unwrap(),
+            &frame.game.opening().unwrap().snapshot,
             &self.state,
             "state at {cut}"
         );
@@ -208,4 +208,43 @@ fn resuming_a_schedule_keeps_the_next_poll_and_last_held_buttons() {
         },
     );
     assert_eq!(resumed, Ok(3));
+}
+
+#[test]
+fn opening_refuses_room_bytes_with_its_own_identity_and_resumes() {
+    use crate::production::played::tests::{content, ordinary_clock_snapshot, rules};
+    use crate::production::{AdmissionFault, Production, RoomAdmission, SavedProduction};
+    let room = RoomAdmission::new(content(), rules())
+        .unwrap()
+        .admit(ordinary_clock_snapshot())
+        .unwrap();
+    let mut live = power_on_production();
+    let before = live.save().unwrap();
+    let foreign = SavedProduction {
+        state: room.save().unwrap().state,
+        ..before.clone()
+    };
+    assert_eq!(live.composed(), None);
+    let refused = live.restore_from(&foreign);
+    let Err(AdmissionFault::Checkpoint(_)) = &refused else {
+        unreachable!("expected the opening decoder to refuse room bytes")
+    };
+    assert_eq!(
+        refused,
+        Production::restore(
+            &foreign,
+            live.checkpoint_content(),
+            live.full_context().rules
+        )
+    );
+    assert_eq!(live.save().unwrap(), before);
+    let mut resumed = live.restore_from(&before).unwrap();
+    let step = |run: &mut Production| {
+        Player::new(run)
+            .step(Some(READ), || Ok(set_of([])))
+            .unwrap()
+            .report
+    };
+    assert_eq!(step(&mut live), step(&mut resumed));
+    assert_eq!(live.save().unwrap(), resumed.save().unwrap());
 }

@@ -177,7 +177,7 @@ impl Production {
             .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
         Ok(Self {
             journey: Some(Journey {
-                opening: run.context.clone(),
+                opening: run.full_context(),
                 cartridge: continuation,
                 file: File::Opening,
             }),
@@ -245,6 +245,12 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
+            systems::Admitted::FrontEnd(scope) => {
+                let mut candidate = scope.clone();
+                let bus = candidate.advance(active_input)?;
+                let previous = systems::Admitted::FrontEnd(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
+            }
             systems::Admitted::Played(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(active_input)?;

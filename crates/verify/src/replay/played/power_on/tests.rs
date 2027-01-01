@@ -417,7 +417,7 @@ fn check_scoped_restoration(run: &super::Run) {
     assert_eq!(scoped.restore_from(&saved), Err(WrongScope));
     assert_eq!(live.restore_from(&scoped.save().unwrap()), Err(WrongScope));
     assert_eq!(
-        Production::restore(&saved, live.content().clone(), rules.clone()),
+        Production::restore(&saved, live.checkpoint_content(), rules.clone()),
         Err(WrongScope)
     );
     assert_eq!(
@@ -425,7 +425,7 @@ fn check_scoped_restoration(run: &super::Run) {
         Err(ContentChanged)
     );
     assert_eq!(
-        Production::restore(&saved, live.content().clone(), Rules::default()),
+        Production::restore(&saved, live.checkpoint_content(), Rules::default()),
         Err(RulesChanged)
     );
     let mut assets = run.content.assets.clone();

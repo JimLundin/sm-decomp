@@ -1,0 +1,193 @@
+use super::front_end;
+use crate::production::{
+    AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, SceneContent,
+    SceneFrame, SceneOutputs, Unsupported, played, scope::Carried, systems::Admitted,
+};
+use crate::state::video::Video;
+use crate::{ModeState, State, VideoState};
+use flow::modes::{OpeningMusicState, SavedOpeningMusic};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(in crate::production) struct Snapshot<Music> {
+    pub front: Box<front_end::Continuation<Music>>,
+    pub video: Box<Video>,
+    pub cartridge: Box<front_end::Cartridge>,
+    pub clock: Option<played::frame::State>,
+    pub carried: Carried,
+    pub progress: Option<session::progress::Progress>,
+    pub projectiles: Option<Box<projectiles::State>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::production) struct Opening {
+    pub snapshot: Snapshot<OpeningMusicState>,
+    pub content: Arc<front_end::CheckpointContent>,
+    pub rules: front_end::OpeningRules,
+}
+
+impl Snapshot<OpeningMusicState> {
+    pub(in crate::production) fn from_scene(
+        world: State<OpeningMusicState>,
+    ) -> Result<Self, AdmissionFault> {
+        let State {
+            mode: Some(ModeState::FrontEnd(front)),
+            video: Some(VideoState::Platform(video)),
+            cartridge: Some(cartridge),
+            frame_clock: clock,
+            progress,
+            projectiles,
+            movement,
+            appearance,
+            camera,
+            audio,
+            figure: None,
+        } = world
+        else {
+            return Err(AdmissionFault::WrongScope);
+        };
+        Ok(Self {
+            front,
+            video,
+            cartridge,
+            clock,
+            progress,
+            projectiles,
+            carried: Carried {
+                movement,
+                appearance,
+                camera,
+                audio,
+            },
+        })
+    }
+
+    pub(in crate::production) fn handoff(
+        &self,
+        mode: ModeState<OpeningMusicState>,
+    ) -> State<OpeningMusicState> {
+        State {
+            mode: Some(mode),
+            movement: self.carried.movement,
+            appearance: self.carried.appearance,
+            camera: self.carried.camera,
+            audio: self.carried.audio.clone(),
+            progress: self.progress.clone(),
+            projectiles: self.projectiles.clone(),
+            frame_clock: self.clock,
+            video: Some(VideoState::Platform(self.video.clone())),
+            cartridge: Some(self.cartridge.clone()),
+            figure: None,
+        }
+    }
+
+    pub(in crate::production) fn admit(
+        self,
+        context: &mut Context,
+    ) -> Result<Admitted, AdmissionFault> {
+        let (Some(SceneContent::FrontEnd(content)), Some(screens)) =
+            (context.content.scene.take(), context.rules.front_end.take())
+        else {
+            return Err(AdmissionFault::WrongScope);
+        };
+        if !self.front.has_clock(self.clock) {
+            return Err(AdmissionFault::WrongScope);
+        }
+        self.front
+            .validate(Some(&self.video), &content, screens.power_on)
+            .map_err(AdmissionFault::FrontEnd)?;
+        Ok(Admitted::FrontEnd(Box::new(Opening {
+            snapshot: self,
+            content: Arc::from(content),
+            rules: front_end::OpeningRules {
+                screens,
+                flashback: context.rules.flashback,
+            },
+        })))
+    }
+}
+
+impl Snapshot<SavedOpeningMusic> {
+    pub(in crate::production) fn restore(
+        bytes: &canonical::CheckpointBytes,
+        content: &front_end::CheckpointContent,
+    ) -> Result<Snapshot<OpeningMusicState>, AdmissionFault> {
+        let Self {
+            front,
+            video,
+            cartridge,
+            clock,
+            carried,
+            progress,
+            projectiles,
+        } = canonical::from_bytes(bytes).map_err(AdmissionFault::Checkpoint)?;
+        let mut restored = front
+            .restore_music(content)
+            .map_err(AdmissionFault::FrontEnd)?;
+        restored
+            .reattach(content)
+            .map_err(AdmissionFault::FrontEnd)?;
+        Ok(Snapshot {
+            front: Box::new(restored),
+            video,
+            cartridge,
+            clock,
+            carried,
+            progress,
+            projectiles,
+        })
+    }
+}
+
+impl Opening {
+    pub(in crate::production) fn advance(
+        &mut self,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let SceneFrame::FrontEnd(cut) = input.scene_only()? else {
+            return Err(ProductionFault::WrongScope);
+        };
+        let state = &mut self.snapshot;
+        let front_end::ClockedReport { report, clock } = state
+            .front
+            .advance(
+                front_end::Machine {
+                    video: &mut state.video,
+                    cartridge: &mut state.cartridge,
+                    clock: state.clock,
+                },
+                front_end::CheckpointScope {
+                    content: &self.content,
+                    rules: &self.rules,
+                },
+                cut,
+            )
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))?;
+        state.clock = clock;
+        Ok(Bus {
+            scene: Some(SceneOutputs::FrontEnd(Box::new(report))),
+            ..Bus::default()
+        })
+    }
+}
+
+impl Production {
+    pub(in crate::production) fn opening(&self) -> Option<&Opening> {
+        let Admitted::FrontEnd(opening) = &self.admitted else {
+            return None;
+        };
+        Some(opening)
+    }
+
+    #[must_use]
+    pub fn front_end_content(&self) -> Option<&front_end::CheckpointContent> {
+        if let Some(opening) = self.opening() {
+            return Some(&opening.content);
+        }
+        let SceneContent::FrontEnd(content) = self.content().scene.as_ref()? else {
+            return None;
+        };
+        Some(content)
+    }
+}

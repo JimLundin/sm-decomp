@@ -595,11 +595,10 @@ impl Run<'_> {
         let scenes = Scenes::from_import(assets, intro, Part::Opening);
         let production = Production::start(assets, RULES)
             .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
-        let Some(game::production::SceneContent::FrontEnd(admitted)) = &production.content().scene
-        else {
+        let Some(admitted) = production.front_end_content() else {
             return Err(data_failure(Some(0), "expected an opening"));
         };
-        let shared = admitted.clone();
+        let shared = Box::new(admitted.clone());
         Ok(Run {
             production,
             outgoing: None,

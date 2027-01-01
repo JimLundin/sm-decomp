@@ -1,4 +1,5 @@
 pub mod boot;
+pub(super) mod scope;
 
 use super::{
     AdmissionFault, Production, ProductionFault, Rules, SceneContent, SceneFrame, SceneOutputs,
@@ -43,6 +44,9 @@ impl Production {
 
     #[must_use]
     pub fn front_end(&self) -> Option<&front_end::State<OpeningMusicState>> {
+        if let Some(opening) = self.opening() {
+            return Some(&opening.snapshot.front.state);
+        }
         let crate::ModeState::FrontEnd(front) = self.mode()? else {
             return None;
         };

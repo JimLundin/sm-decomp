@@ -2,7 +2,7 @@ use super::content::SceneInputs;
 use super::played::{flight, front_end, room_video::EnemyStaging};
 use super::{
     AdmissionFault, Content, Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs,
-    Unsupported, systems,
+    Unsupported,
 };
 use crate::exact::encode::{display, tiles};
 use crate::exact::save_files::Format;
@@ -574,25 +574,23 @@ impl Production {
         handoff: &flow::modes::HandOn<()>,
         flight: &CheckpointContent,
     ) -> Result<(), AdmissionFault> {
-        let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
-            return Err(AdmissionFault::WrongScope);
-        };
-        systems::check_scope(self.selection(), systems::scene_selection())?;
-        check_bank(opening, flight)?;
+        let opening = self.opening().ok_or(AdmissionFault::WrongScope)?;
+        check_bank(&opening.content, flight)?;
         let IntroHandoff {
             continuation,
             controls,
         } = Continuation::after_intro(
-            self.front_end().ok_or(AdmissionFault::WrongScope)?,
+            &opening.snapshot.front.state,
             handoff,
-            self.cartridge().ok_or(AdmissionFault::WrongScope)?,
+            &opening.snapshot.cartridge,
             flight.effects,
         )
         .ok_or(AdmissionFault::WrongScope)?;
-        let mut world = Box::new(crate::State {
-            mode: Some(crate::ModeState::CeresFlight(Box::new(continuation))),
-            ..self.composed().ok_or(AdmissionFault::WrongScope)?.clone()
-        });
+        let mut world = Box::new(
+            opening
+                .snapshot
+                .handoff(crate::ModeState::CeresFlight(Box::new(continuation))),
+        );
         world
             .cartridge
             .as_mut()
