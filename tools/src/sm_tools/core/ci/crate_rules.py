@@ -49,6 +49,7 @@ PROTECTED_CRATES: Final = FrozenOrderedSet((
     "verify",
 ))
 DEPENDENCY_KINDS: Final = FrozenOrderedSet[str](("normal", "build", "dev"))
+BUILD_KINDS: Final = FrozenOrderedSet[str](("normal", "build"))
 CRATES_IO: Final = "registry+https://github.com/rust-lang/crates.io-index"
 APP_ROOT: Final = PurePosixPath("crates/app")
 LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
@@ -735,31 +736,60 @@ def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     )
 
 
-def unapproved_dependency(
+@final
+@record
+class RegistryScope:
+    roots: FrozenList[str]
+    packages: FrozenOrderedDict[str, str]
+    tests: FrozenList[str] = FrozenList()
+    via: str | None = None
+
+
+def unapproved_registry(
     package: Resolved,
     *,
-    graph: Graph,
-    approved: OrderedMapping[str, str],
+    root: str,
+    dependencies: FrozenList[Resolved],
+    building: FrozenOrderedSet[str],
+    approved: OrderedMapping[str, RegistryScope],
 ) -> bool:
-    if package.id in graph.members:
-        path = package.path
-        return package.name == "app" or (
-            path is not None and PurePosixPath(path).is_relative_to(APP_ROOT)
-        )
-    return package.source != CRATES_IO or package.name not in approved
+    scope = approved.get(package.name)
+    if package.source != CRATES_IO or scope is None:
+        return True
+    if root in scope.roots or (
+        root in scope.tests and package.id not in building
+    ):
+        return False
+    return scope.via is None or any(
+        parent.name != scope.via or parent.source != CRATES_IO
+        for parent in dependencies
+        if package.id in parent.edges
+    )
+
+
+def app_package(package: Resolved) -> bool:
+    return package.name == "app" or (
+        package.path is not None
+        and PurePosixPath(package.path).is_relative_to(APP_ROOT)
+    )
 
 
 def front_end_findings(
     graph: Graph,
     *,
-    approved: OrderedMapping[str, str],
+    approved: OrderedMapping[str, RegistryScope],
 ) -> Iterator[Finding]:
     for root in graph.nodes.values():
         if root.id not in graph.members or root.name not in PROTECTED_CRATES:
             continue
         path = PurePosixPath(root.path or f"crates/{root.name}") / "Cargo.toml"
-        dependencies = closure(
-            graph, names=FrozenOrderedSet((root.name,)), kinds=DEPENDENCY_KINDS
+        names = FrozenOrderedSet((root.name,))
+        dependencies = FrozenList(
+            closure(graph, names=names, kinds=DEPENDENCY_KINDS)
+        )
+        building = FrozenOrderedSet[str](
+            package.id
+            for package in closure(graph, names=names, kinds=BUILD_KINDS)
         )
         yield from (
             Finding(
@@ -769,7 +799,17 @@ def front_end_findings(
                 detail=f"{root.name} reaches unapproved package {package.id}",
             )
             for package in dependencies
-            if unapproved_dependency(package, graph=graph, approved=approved)
+            if (
+                app_package(package)
+                if package.id in graph.members
+                else unapproved_registry(
+                    package,
+                    root=root.name,
+                    dependencies=dependencies,
+                    building=building,
+                    approved=approved,
+                )
+            )
         )
 
 

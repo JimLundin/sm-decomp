@@ -545,4 +545,19 @@ def test_named_cases_report_bad_toml() -> None:
 
 def test_the_registry_allowlist_requires_a_reason() -> None:
     with pytest.raises(ValueError, match="serde needs a reason"):
-        _ = registry_dependencies(b'serde = "  "')
+        _ = registry_dependencies(
+            b'[[scope]]\nroots = ["game"]\n[scope.packages]\nserde = "  "'
+        )
+
+
+def test_registry_scopes_refuse_unknown_consumers() -> None:
+    with pytest.raises(ValueError, match="unknown consumer gam"):
+        _ = registry_dependencies(
+            b'[[scope]]\nroots = ["gam"]\n[scope.packages]\nserde = "Codec"'
+        )
+
+
+def test_a_second_grant_cannot_shadow_the_first() -> None:
+    grant = b'[[scope]]\nroots = ["game"]\n[scope.packages]\nserde = "Codec"\n'
+    with pytest.raises(ValueError, match="duplicate package"):
+        _ = registry_dependencies(grant + grant)

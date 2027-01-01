@@ -4,7 +4,7 @@ from typing import Final
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import front_end_findings
+from sm_tools.core.ci.crate_rules import RegistryScope, front_end_findings
 from sm_tools.shell.application.repository.cargo_graph import read_graph
 
 METADATA: Final = """{
@@ -25,7 +25,11 @@ METADATA: Final = """{
     ]}
 }"""
 
-APPROVED: Final = FrozenOrderedDict[str, str]((("serde", "Serialization"),))
+SHARED: Final = RegistryScope(
+    roots=FrozenList(("canonical", "data", "game", "verify")),
+    packages=FrozenOrderedDict((("serde", "Serialization"),)),
+)
+APPROVED: Final = FrozenOrderedDict[str, RegistryScope]((("serde", SHARED),))
 UNLISTED_EDGE: Final = '{"pkg": "unknown", "dep_kinds": [{"kind": null}]}'
 APPROVED_EDGE: Final = '{"pkg": "known", "dep_kinds": [{"kind": "build"}]}'
 ADAPTER_EDGE: Final = '{"pkg": "desktop", "dep_kinds": [{"kind": "dev"}]}'
@@ -73,7 +77,7 @@ def test_verify_cannot_depend_on_an_app_adapter() -> None:
         finding.detail
         for finding in front_end_findings(
             graph,
-            approved=FrozenOrderedDict((("presenter", "Host renderer"),)),
+            approved=FrozenOrderedDict((("presenter", SHARED),)),
         )
     ) == ("verify reaches unapproved package desktop",)
 
@@ -93,3 +97,67 @@ def test_an_approved_crate_name_does_not_allow_another_source() -> None:
         finding.detail
         for finding in front_end_findings(graph, approved=APPROVED)
     ) == ("verify reaches unapproved package known",)
+
+
+@pytest.mark.parametrize("root", FrozenList(("game", "canonical", "data")))
+def test_verify_approval_does_not_extend_to_the_engine(root: str) -> None:
+    graph = read_graph(
+        METADATA
+        .replace("ROOT", root)
+        .replace("DIRECT", APPROVED_EDGE)
+        .replace("TRANSITIVE", UNLISTED_EDGE)
+    )
+    host = RegistryScope(
+        roots=FrozenList(("verify",)),
+        packages=FrozenOrderedDict((("presenter", "Verify input"),)),
+    )
+    allowed = FrozenOrderedDict[str, RegistryScope]((
+        ("serde", SHARED),
+        ("presenter", host),
+    ))
+    [finding] = front_end_findings(graph, approved=allowed)
+    assert finding.detail == f"{root} reaches unapproved package unknown"
+
+
+@pytest.mark.parametrize("edge", FrozenList((UNLISTED_EDGE, APPROVED_EDGE)))
+def test_dev_grants_exclude_runtime_and_build_edges(edge: str) -> None:
+    source = METADATA.replace("ROOT", "game").replace("TRANSITIVE", "")
+    runtime = edge.replace('"unknown"', '"known"')
+    test = APPROVED_EDGE.replace('"build"', '"dev"')
+    tests = RegistryScope(
+        roots=FrozenList(("verify",)),
+        tests=FrozenList(("game",)),
+        packages=SHARED.packages,
+    )
+    allowed = FrozenOrderedDict[str, RegistryScope]((("serde", tests),))
+    graph = read_graph(source.replace("DIRECT", test))
+    assert not FrozenList(front_end_findings(graph, approved=allowed))
+    mixed = read_graph(source.replace("DIRECT", runtime))
+    [finding] = front_end_findings(mixed, approved=allowed)
+    assert finding.detail == "game reaches unapproved package known"
+
+
+def test_a_hashing_dependency_does_not_grant_a_second_path() -> None:
+    source = (
+        METADATA
+        .replace("ROOT", "game")
+        .replace("TRANSITIVE", UNLISTED_EDGE)
+        .replace("serde", "cpufeatures")
+        .replace("presenter", "libc")
+    )
+    indirect = RegistryScope(
+        roots=FrozenList(("verify",)),
+        via="cpufeatures",
+        packages=FrozenOrderedDict((("libc", "CPU detection"),)),
+    )
+    allowed = FrozenOrderedDict[str, RegistryScope]((
+        ("cpufeatures", SHARED),
+        ("libc", indirect),
+    ))
+    graph = read_graph(source.replace("DIRECT", APPROVED_EDGE))
+    assert not FrozenList(front_end_findings(graph, approved=allowed))
+    both = read_graph(
+        source.replace("DIRECT", f"{APPROVED_EDGE},{UNLISTED_EDGE}")
+    )
+    [finding] = front_end_findings(both, approved=allowed)
+    assert finding.detail == "game reaches unapproved package unknown"
