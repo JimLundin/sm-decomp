@@ -58,7 +58,7 @@ fn check_native_files(native: &Production, run: &super::Run, cut: u64) {
         run.cartridge().unwrap().state,
         "files at {cut}"
     );
-    assert!(files.image(&run.admitted.format).is_none());
+    assert_eq!(files.image(&run.admitted.format), None);
     assert_eq!(
         native.front_end(),
         run.current().front_end(),
@@ -92,15 +92,14 @@ fn native_files_follow_the_same_opening_and_selection_after_restore() {
             native = receiver.restore_from(&native.save().unwrap()).unwrap();
         }
     }
-    assert!(
-        native
-            .world()
-            .cartridge
-            .as_deref()
-            .unwrap()
-            .started()
-            .is_some()
-    );
+    let chosen = native
+        .world()
+        .cartridge
+        .as_deref()
+        .unwrap()
+        .started()
+        .unwrap();
+    assert_eq!(chosen.profile.energy.count, 99);
 }
 
 #[test]
