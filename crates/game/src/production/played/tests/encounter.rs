@@ -50,7 +50,7 @@ fn drawing(ink: u8) -> Art {
         }),
         heading: Line {
             first: Place { column: 2, row: 3 },
-            cells: Vec::from([Cell::from_tilemap_word(u16::from(ink))]),
+            cells: Vec::from([Cell::from_tilemap_word(1)]),
         },
         subtitle: WarningSubtitle::new(Frames::ONE, Vec::new()),
         english,
@@ -641,4 +641,111 @@ fn incompatible_art_and_a_stale_text_position_cannot_start_or_restore() {
     );
     assert_eq!(entry.admit(snapshot).err(), refused);
     assert_eq!(entry.restore(&saved).err(), refused);
+}
+
+fn sprite(mut art: Art, patch: SheetPatch) -> Art {
+    let last = art.sprites.last_mut().unwrap();
+    *last = patch;
+    art
+}
+
+fn foreground(mut art: Art, patch: SheetPatch) -> Art {
+    let last = art.foreground.last_mut().unwrap();
+    *last = ForegroundPatch {
+        art: ForegroundArt::Doors,
+        patch,
+    };
+    art
+}
+
+fn pair(first: u16) -> SheetPatch {
+    SheetPatch {
+        first: TileRef(first),
+        tiles: TileSheet(Vec::from([Tile::default(), Tile::default()])),
+    }
+}
+
+fn admitted(art: Art) {
+    let _ = warning::Content::new(art, Language::English).unwrap();
+}
+
+fn refused(art: Art) {
+    assert_eq!(warning::Content::new(art, Language::English), None);
+}
+
+#[test]
+fn warning_art_checks_all_pixels_and_the_full_extent_of_each_sheet() {
+    let valid = drawing(5);
+    admitted(sprite(valid.clone(), sheet(15)));
+    refused(sprite(valid.clone(), sheet(16)));
+    admitted(foreground(valid.clone(), sheet(15)));
+    refused(foreground(valid.clone(), sheet(16)));
+    admitted(sprite(valid.clone(), pair(510)));
+    refused(sprite(valid.clone(), pair(511)));
+    refused(sprite(
+        valid.clone(),
+        SheetPatch {
+            first: TileRef(512),
+            ..sheet(5)
+        },
+    ));
+    refused(foreground(valid.clone(), pair(511)));
+    admitted(foreground(valid.clone(), pair(1022)));
+    refused(foreground(valid.clone(), pair(1023)));
+    refused(foreground(
+        valid,
+        SheetPatch {
+            first: TileRef(1024),
+            ..sheet(5)
+        },
+    ));
+}
+
+fn with_glyph(art: Art, tile: u16) -> Art {
+    use actors::warning::text::{PositionedGlyph, WarningStroke};
+    let glyph = PositionedGlyph {
+        cell: Pair { x: 1, y: 3 },
+        glyph: types::Look::unflipped(types::Picture::new(tile).unwrap()),
+    };
+    let letter = WarningEnglishCell::Letter {
+        glyph,
+        stroke: WarningStroke::Silent,
+    };
+    let cells = Program(Vec::from([clip::show(letter, Frames::ONE), Step::End]));
+    Art {
+        english: WarningEnglishProgram {
+            cells,
+            ..art.english
+        },
+        ..art
+    }
+}
+
+fn with_heading(art: Art, tile: u16) -> Art {
+    let cells = Vec::from([Cell::from_tilemap_word(tile)]);
+    Art {
+        heading: Line {
+            cells,
+            ..art.heading
+        },
+        ..art
+    }
+}
+
+#[test]
+fn each_warning_glyph_needs_a_prepared_tile_and_lettering_precedes_doors() {
+    let valid = foreground(sprite(drawing(5), pair(510)), pair(1022));
+    admitted(with_heading(valid.clone(), 511));
+    admitted(with_heading(valid.clone(), 1023));
+    refused(with_heading(valid.clone(), 512));
+    admitted(with_glyph(valid.clone(), 511));
+    admitted(with_glyph(valid.clone(), 1023));
+    refused(with_glyph(valid.clone(), 512));
+    let mut reversed = valid;
+    let first = reversed.foreground.first_mut().unwrap();
+    *first = ForegroundPatch {
+        art: ForegroundArt::Doors,
+        patch: sheet(5),
+    };
+    refused(reversed);
 }

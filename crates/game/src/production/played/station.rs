@@ -624,15 +624,14 @@ impl Population<'_> {
         owners: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let room = self.state;
+        let station = &room.station;
         let running = visit.running;
         let passage = running.passage(self.timing);
-        let opening =
-            self.frame_start(visit.position, passage.samus, owners.random.number.word())?;
-        let drawn = owners.random.number.next_draw().word();
         let start = ScopedFrameStart {
-            start: opening,
+            start: self.frame_start(visit.position, passage.samus, owners.random.number.word())?,
             scope: visit.scope,
         };
+        let drawn = owners.random.number.next_draw().word();
         let Some(StationRun {
             population,
             warning_wait,
@@ -653,7 +652,7 @@ impl Population<'_> {
             warning,
             warning_wait,
             shaft,
-            shaft_actors: overlay.filter(|_| room.station.escape_shaft.is_some()),
+            shaft_actors: overlay.filter(|_| station.escape_shaft.is_some()),
             ..Enemies::none(quake)
         }
         .receipt(population)

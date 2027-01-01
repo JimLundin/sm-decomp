@@ -374,6 +374,9 @@ impl<'a> Sources<'a> {
 pub(crate) fn checked_art(
     art: data::assets::ridley_warning::Art,
 ) -> Option<data::assets::ridley_warning::Art> {
+    if !art.has_prepared_glyphs() {
+        return None;
+    }
     let patches = art
         .sprites
         .iter()

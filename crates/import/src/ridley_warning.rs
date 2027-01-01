@@ -7,7 +7,8 @@ use actors::warning::text::{
 };
 use data::assets::art::{Cell, Colour, PaletteRow, TileRef};
 use data::assets::ridley_warning::{
-    Art, ForegroundArt, ForegroundPatch, Letter, Line, Place, SheetPatch,
+    Art, FOREGROUND_CAPACITY, ForegroundArt, ForegroundPatch, Letter, Line, Place, SPRITE_CAPACITY,
+    SheetPatch, is_loaded,
 };
 use types::Pair;
 use types::bounded::add_words;
@@ -205,11 +206,11 @@ struct SheetWindow {
 
 const SPRITE_TILES: SheetWindow = SheetWindow {
     base: SPRITE_BASE,
-    capacity: 512,
+    capacity: SPRITE_CAPACITY,
 };
 const FOREGROUND_TILES: SheetWindow = SheetWindow {
     base: FOREGROUND_BASE,
-    capacity: 1024,
+    capacity: FOREGROUND_CAPACITY,
 };
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
@@ -322,26 +323,14 @@ fn check_lettering(
     sprites: &[SheetPatch],
     foreground: &[ForegroundPatch],
 ) -> Result<(), Refused> {
-    let batches: Vec<&SheetPatch> = sprites
+    if cells
         .iter()
-        .chain(foreground.iter().map(|batch| &batch.patch))
-        .collect();
-    if cells.iter().all(|&cell| is_loaded(&batches, cell)) {
+        .all(|cell| is_loaded(sprites, foreground, cell.tile))
+    {
         Ok(())
     } else {
         Err(read.refused(Why::Unknown))
     }
-}
-
-fn is_loaded(batches: &[&SheetPatch], cell: Cell) -> bool {
-    batches.iter().any(|batch| has_tile(batch, cell))
-}
-
-fn has_tile(batch: &SheetPatch, cell: Cell) -> bool {
-    matches!(
-        cell.tile.0.checked_sub(batch.first.0),
-        Some(offset) if usize::from(offset) < batch.tiles.0.len()
-    )
 }
 
 fn captions(read: Reader<'_>, subtitle: &[Line]) -> Result<Vec<PositionedGlyph>, Refused> {
@@ -450,13 +439,14 @@ fn patch(
     }?;
     let first = words / TILE_WORDS;
     let tiles = sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
-    if tiles.as_slice().len() > usize::from(capacity.saturating_sub(first)) {
-        Err(read.refused(Why::Layout))
+    let patch = SheetPatch {
+        first: TileRef(first),
+        tiles,
+    };
+    if patch.is_within(capacity) {
+        Ok(patch)
     } else {
-        Ok(SheetPatch {
-            first: TileRef(first),
-            tiles,
-        })
+        Err(read.refused(Why::Layout))
     }
 }
 
