@@ -98,7 +98,7 @@ The producer contrasts above remain open until they exercise the actual owners.
 
 ### Scoped launch demonstration
 
-The indexed case `weapons/ordinary-power-launch` starts with a vacant pool at
+The indexed case weapons/ordinary-power-launch starts with a vacant pool at
 cut 156. Play admits one weapon visit, Projectiles spends the cooldown, HUD
 resolves item controls and the weapon owner computes the release and first
 movement. Only the comparison reads the recorded shot at cut 157. Restoring

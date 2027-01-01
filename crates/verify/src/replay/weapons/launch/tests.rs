@@ -4,7 +4,7 @@ use super::{
 };
 use crate::replay::{
     REPLAY_INDEX_TEXT, compared,
-    index::{Borrowed, Case, Checkpoints, Index, IndexFault},
+    index::{Borrowed, Case, Checkpoints, End, Index, IndexFault},
     played::tests::sources,
 };
 use game::production::ProjectileFrame;
@@ -24,26 +24,32 @@ fn the_launch_schedule_only_admits_the_single_weapon_observation() {
     let index = Index::parse(REPLAY_INDEX_TEXT).unwrap();
     let case = recipe();
     let invalid = Err(IndexFault::InvalidCase(case.id.clone()));
-    let mut changed = case.clone();
-    changed.end.cut_inclusive = LAUNCH + 1;
-    assert_eq!(changed.validate(&index.operations), invalid);
-    changed = case.clone();
-    changed
+    let extended = Case {
+        end: End {
+            cut_inclusive: LAUNCH + 1,
+        },
+        ..case.clone()
+    };
+    assert_eq!(extended.validate(&index.operations), invalid);
+    let mut contact = case.clone();
+    contact
         .expectations
         .outputs
         .push("contact.consumed-markers".to_owned());
-    assert_eq!(changed.validate(&index.operations), invalid);
-    changed = case.clone();
-    changed
+    assert_eq!(contact.validate(&index.operations), invalid);
+    let mut borrowed = case.clone();
+    borrowed
         .borrowed
         .first_mut()
         .unwrap()
         .fields
         .push("weapons.state".to_owned());
-    assert_eq!(changed.validate(&index.operations), invalid);
-    changed = case;
-    changed.checkpoints = Checkpoints::Omitted;
-    assert_eq!(changed.validate(&index.operations), invalid);
+    assert_eq!(borrowed.validate(&index.operations), invalid);
+    let omitted = Case {
+        checkpoints: Checkpoints::Omitted,
+        ..case
+    };
+    assert_eq!(omitted.validate(&index.operations), invalid);
 }
 
 fn different(expected: &[Observation], actual: &[Observation]) {
@@ -64,6 +70,26 @@ fn first(game: &Production) -> &projectiles::ShotBody {
     shots(game).slots[ShotSlot::Slot0].body().unwrap()
 }
 
+fn lifted(input: &Input) -> Input {
+    Input {
+        muzzle: projectiles::Muzzle {
+            lift: input.muzzle.lift.saturating_add(1),
+            ..input.muzzle.clone()
+        },
+        ..input.clone()
+    }
+}
+
+fn stationary(input: &Input) -> Input {
+    Input {
+        inheritance: projectiles::Inheritance {
+            right: projectiles::Inheritance::stationary().right,
+            ..input.inheritance
+        },
+        ..input.clone()
+    }
+}
+
 fn perturbations(
     input: &Input,
     before: &Production,
@@ -80,10 +106,6 @@ fn perturbations(
     held.physical.sample.pressed.remove(shoot);
     let mut released = held.clone();
     released.physical.sample.held.remove(shoot);
-    let mut lift = input.clone();
-    lift.muzzle.lift = lift.muzzle.lift.saturating_add(1);
-    let mut still = input.clone();
-    still.inheritance.right = projectiles::Inheritance::stationary().right;
     let changed = |sample: &Input| {
         let mut trial = before.restore_from(&before.save().unwrap()).unwrap();
         let bus = trial
@@ -95,32 +117,19 @@ fn perturbations(
     assert_eq!(shots(&changed(&held)).cooldown, ShotCooldown(25));
     assert_eq!(shots(&changed(&released)).count, ShotCount(0));
     assert_ne!(
-        first(&changed(&lift)).position.y,
+        first(&changed(&lifted(input))).position.y,
         first(reference).position.y
     );
     assert_ne!(
-        first(&changed(&still)).position.x,
+        first(&changed(&stationary(input))).position.x,
         first(reference).position.x
     );
 }
 
-#[test]
-#[ignore = "private pinned indexed captures"]
-fn only_the_comparator_needs_the_result_of_the_first_shot() {
-    let sources = sources();
-    let mut visit = admit(&recipe(), &sources).unwrap();
-    let before = visit.production.save().unwrap();
-    let entering = visit.production.restore_from(&before).unwrap();
-    assert_eq!(shots(&entering).count, ShotCount(0));
-    let bus = visit.inputs.advance(&mut visit.production, LAUNCH).unwrap();
-    let saved = visit.production.save().unwrap();
-    let observed = actual(&visit.production, &bus, LAUNCH).unwrap();
-    let tape = if let InputReader::Power(tape) = &visit.inputs {
-        Some(tape)
-    } else {
-        None
-    }
-    .unwrap();
+fn sample(reader: &InputReader) -> Option<&Input> {
+    let InputReader::Power(tape) = reader else {
+        return None;
+    };
     assert_eq!(
         tape.at(ORIGIN).err(),
         Some(super::data_failure(
@@ -135,15 +144,17 @@ fn only_the_comparator_needs_the_result_of_the_first_shot() {
             "cut outside recorded tape"
         ))
     );
-    let input = tape.at(LAUNCH).unwrap();
-    let comparison = if let ExpectedReader::Power(expected) = &mut visit.expected {
-        Some(expected)
-    } else {
-        None
-    }
-    .unwrap();
-    let expected = comparison.read(LAUNCH).unwrap();
-    assert_eq!(compared(LAUNCH, &expected, &observed), Ok(()));
+    Some(tape.at(LAUNCH).unwrap())
+}
+
+fn comparator(reader: &mut ExpectedReader) -> Option<&mut super::Expected> {
+    let ExpectedReader::Power(expected) = reader else {
+        return None;
+    };
+    Some(expected)
+}
+
+fn wrong_cooldown(comparison: &mut super::Expected, sources: &super::Sources) -> [Observation; 1] {
     let future = record(&mut comparison.cache, LAUNCH).unwrap();
     let imported = cartridge::with_places(&cartridge::open(&sources.rom).unwrap()).unwrap();
     assert_eq!(
@@ -159,11 +170,32 @@ fn only_the_comparator_needs_the_result_of_the_first_shot() {
             "weapons occupied start needs independent retained appearance"
         ))
     );
-    let mut wrong = super::super::decode(&future.wram, &comparison.content).unwrap();
-    assert_eq!(wrong.count, ShotCount(1));
-    assert_eq!(wrong.cooldown, ShotCooldown(15));
-    wrong.cooldown = ShotCooldown(16);
-    let fault = [super::super::project_shots(&wrong).unwrap()];
+    let decoded = super::super::decode(&future.wram, &comparison.content).unwrap();
+    assert_eq!(decoded.count, ShotCount(1));
+    assert_eq!(decoded.cooldown, ShotCooldown(15));
+    let wrong = projectiles::State {
+        cooldown: ShotCooldown(16),
+        ..decoded
+    };
+    [super::super::project_shots(&wrong).unwrap()]
+}
+
+#[test]
+#[ignore = "private pinned indexed captures"]
+fn only_the_comparator_needs_the_result_of_the_first_shot() {
+    let sources = sources();
+    let mut visit = admit(&recipe(), &sources).unwrap();
+    let before = visit.production.save().unwrap();
+    let entering = visit.production.restore_from(&before).unwrap();
+    assert_eq!(shots(&entering).count, ShotCount(0));
+    let bus = visit.inputs.advance(&mut visit.production, LAUNCH).unwrap();
+    let saved = visit.production.save().unwrap();
+    let observed = actual(&visit.production, &bus, LAUNCH).unwrap();
+    let input = sample(&visit.inputs).unwrap();
+    let comparison = comparator(&mut visit.expected).unwrap();
+    let expected = comparison.read(LAUNCH).unwrap();
+    assert_eq!(compared(LAUNCH, &expected, &observed), Ok(()));
+    let fault = wrong_cooldown(comparison, &sources);
     for _ in 0..2 {
         different(&fault, &observed);
         perturbations(input, &entering, &expected, &visit.production);

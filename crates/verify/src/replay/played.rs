@@ -43,8 +43,7 @@ mod shaft_dust;
 mod shaft_native;
 #[cfg(test)]
 mod shaft_restore;
-mod shaft_sound;
-pub(super) use shaft_sound::seed as sound_seed;
+pub(super) mod shaft_sound;
 mod start;
 mod station;
 mod steam;

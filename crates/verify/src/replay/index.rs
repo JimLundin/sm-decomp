@@ -737,7 +737,7 @@ impl Case<Borrowed> {
     fn has_consistent_scope(&self) -> bool {
         let owners: BTreeSet<Responsibility> = self.responsibilities.iter().copied().collect();
         owners.len() == self.responsibilities.len()
-            && super::weapons::launch::scope(self)
+            && super::weapons::launch::is_valid_for(self)
             && self.is_cut_admitted()
             && super::recorded::Witness::is_valid_for(self)
     }
