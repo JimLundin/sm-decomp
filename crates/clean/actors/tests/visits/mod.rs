@@ -519,42 +519,6 @@ impl Case {
             random: 0,
         }
     }
-    fn step(
-        &self,
-        state: &mut ContactPopulation<'_>,
-        t: &Row,
-        Stimuli { rules, shots }: Stimuli<'_>,
-    ) {
-        let view = t.camera.or(self.camera).unwrap_or_default();
-        let selection = state
-            .prepare(Some(camera(view)), t.bypass)
-            .unwrap()
-            .unwrap();
-        if let Some(name) = &t.pool {
-            assert_eq!(name, "Empty");
-            assert_eq!(shots.count.active_shots(), 0);
-        }
-        let mut receive = RecordingPool {
-            shots,
-            seen: Vec::new(),
-        };
-        let result = selection
-            .visit(
-                VisitContext {
-                    start: &self.start(),
-                    permissions: permissions(t),
-                },
-                &mut receive,
-                |at, actor, _, _| Ok(vector_turn(at, actor, &OwnTurnRow::default(), || 0)),
-            )
-            .unwrap();
-        receive.check(t, &result);
-        self.check_result(t, &result);
-        if t.op != Some(Operation::RefuseCandidate) {
-            *state = result.population;
-            self.after_step(state, rules);
-        }
-    }
     fn check_result(&self, t: &Row, result: &ContactTurn<'_>) {
         if let Some(advanced) = &t.advanced {
             assert_eq!(
@@ -639,7 +603,7 @@ impl Case {
             }
         }
     }
-    fn run(&self, rows: &[&Row], mut state: ContactPopulation<'_>, rules: DoorRules<'_>) {
+    fn run(&self, rows: &[&Row], state: ContactPopulation<'_>, rules: DoorRules<'_>) {
         let initial = rows.first().unwrap();
         if let Some(visibility) = initial.visibility {
             assert_eq!(
@@ -654,7 +618,10 @@ impl Case {
                 visibility
             );
         }
-        let mut snapshots = std::collections::BTreeMap::new();
+        let mut trial = RunningTrial {
+            state,
+            snapshots: std::collections::BTreeMap::new(),
+        };
         let mut carried_view = None;
         for (index, t) in rows.iter().enumerate() {
             t.check_entering(index, carried_view);
@@ -665,12 +632,12 @@ impl Case {
                 shots: self.shots(initial, index),
             };
             match t.op.or(t.work).unwrap_or(Operation::Run) {
-                Operation::Hold | Operation::Held => t.held(&state),
-                Operation::Save => t.save(&mut snapshots, &state),
-                Operation::Restore => t.restore(&snapshots, &mut state),
-                Operation::Run | Operation::RefuseCandidate => self.step(&mut state, t, input),
+                Operation::Hold | Operation::Held => t.held(&trial.state),
+                Operation::Save => trial.save(t),
+                Operation::Restore => trial.restore(t),
+                Operation::Run | Operation::RefuseCandidate => trial.step(self, t, input),
             }
-            t.check_state(&state, self.slot.unwrap_or(1));
+            t.check_state(&trial.state, self.slot.unwrap_or(1));
         }
     }
     pub(crate) fn check(&self, station: &[StationVector]) {
@@ -928,29 +895,60 @@ impl Row {
         );
         assert_eq!(self.visits.as_ref().unwrap().len(), 0);
     }
-    fn save<'a>(
-        &self,
-        snapshots: &mut std::collections::BTreeMap<String, ContactPopulation<'a>>,
-        state: &ContactPopulation<'a>,
-    ) {
+}
+struct RunningTrial<'a> {
+    state: ContactPopulation<'a>,
+    snapshots: std::collections::BTreeMap<String, ContactPopulation<'a>>,
+}
+impl RunningTrial<'_> {
+    fn step(&mut self, case: &Case, t: &Row, Stimuli { rules, shots }: Stimuli<'_>) {
+        let view = t.camera.or(case.camera).unwrap_or_default();
+        let selection = self
+            .state
+            .prepare(Some(camera(view)), t.bypass)
+            .unwrap()
+            .unwrap();
+        if let Some(name) = &t.pool {
+            assert_eq!(name, "Empty");
+            assert_eq!(shots.count.active_shots(), 0);
+        }
+        let mut receive = RecordingPool {
+            shots,
+            seen: Vec::new(),
+        };
+        let result = selection
+            .visit(
+                VisitContext {
+                    start: &case.start(),
+                    permissions: permissions(t),
+                },
+                &mut receive,
+                |at, actor, _, _| Ok(vector_turn(at, actor, &OwnTurnRow::default(), || 0)),
+            )
+            .unwrap();
+        receive.check(t, &result);
+        case.check_result(t, &result);
+        if t.op != Some(Operation::RefuseCandidate) {
+            self.state = result.population;
+            case.after_step(&self.state, rules);
+        }
+    }
+    fn save(&mut self, row: &Row) {
         assert_eq!(
-            snapshots.insert(self.snapshot.clone().unwrap(), state.clone()),
+            self.snapshots
+                .insert(row.snapshot.clone().unwrap(), self.state.clone()),
             None
         );
     }
-    fn restore<'a>(
-        &self,
-        snapshots: &std::collections::BTreeMap<String, ContactPopulation<'a>>,
-        state: &mut ContactPopulation<'a>,
-    ) {
-        let requested = match self.requested_policy.as_deref() {
+    fn restore(&mut self, row: &Row) {
+        let requested = match row.requested_policy.as_deref() {
             Some("Omitted") => None,
             other => other,
         };
-        let entering = state.clone();
-        let saved = snapshots.get(self.snapshot.as_ref().unwrap()).unwrap();
-        let answer = state.restore(saved, requested);
-        assert_eq!(state, if answer.is_ok() { saved } else { &entering });
+        let entering = self.state.clone();
+        let saved = self.snapshots.get(row.snapshot.as_ref().unwrap()).unwrap();
+        let answer = self.state.restore(saved, requested);
+        assert_eq!(&self.state, if answer.is_ok() { saved } else { &entering });
         let outcome = match answer {
             Ok(()) => Outcome::Restored,
             Err(DoorParticipationRefusal::DoorParticipationMismatch) => {
@@ -960,7 +958,7 @@ impl Row {
                 Outcome::UnsupportedDoorParticipation
             }
         };
-        assert_eq!(self.result, Some(outcome));
+        assert_eq!(row.result, Some(outcome));
     }
 }
 
@@ -1090,7 +1088,6 @@ impl Case {
     fn ordered(&self) {
         assert_eq!(self.steps.len(), 5);
         assert_eq!(self.stimuli.len(), 5);
-        let _ = self.receipt_conditions.unwrap();
         assert_eq!(self.expected_boxes.len(), 2);
         for row in &self.steps {
             let _ = row.cut.unwrap();
@@ -1128,7 +1125,6 @@ impl Case {
         }
     }
     fn identities(&self) {
-        let _ = self.receipt_conditions.unwrap();
         assert_eq!(self.occupant_trials.len(), 3);
         assert_eq!(
             self.occupant_trials
@@ -1197,11 +1193,14 @@ impl Row {
         let _ = self.wait.as_ref().unwrap();
     }
     fn restore_evidence(&self) {
-        if self.op == Some(Operation::RefuseCandidate) {
-            assert_eq!(self.staged_visits.as_ref().unwrap().len(), 2);
-        }
-        if self.op == Some(Operation::Restore) {
-            let _ = self.requested_policy.as_ref().unwrap();
+        match self.op {
+            Some(Operation::RefuseCandidate) => {
+                assert_eq!(self.staged_visits.as_ref().unwrap().len(), 2);
+            }
+            Some(Operation::Restore) => {
+                let _ = self.requested_policy.as_ref().unwrap();
+            }
+            _ => {}
         }
     }
 }

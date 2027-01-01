@@ -178,6 +178,20 @@ fn supported(response: Response) -> Result<(), Refusal> {
     }
 }
 
+fn configure_door(
+    Occupied {
+        slot,
+        occupant: door,
+    }: Occupied<'_, CeresDoor>,
+    rules: DoorRules<'_>,
+    mut configure: impl FnMut(Slot, Radius) -> Configuration,
+) -> Result<DoorRecord, Refusal> {
+    validate(door, rules)?;
+    let Configuration { state, response } = configure(slot, rules.rules.door_radii[door.kind()]);
+    supported(response)?;
+    Ok(DoorRecord { slot, state })
+}
+
 impl<'a> ContactPopulation<'a> {
     pub fn new(
         actors: StationActors,
@@ -187,18 +201,7 @@ impl<'a> ContactPopulation<'a> {
     ) -> Result<Self, Refusal> {
         let doors = actors
             .door_slots()
-            .map(
-                |Occupied {
-                     slot,
-                     occupant: door,
-                 }| {
-                    validate(door, rules)?;
-                    let Configuration { state, response } =
-                        configure(slot, rules.rules.door_radii[door.kind()]);
-                    supported(response)?;
-                    Ok(DoorRecord { slot, state })
-                },
-            )
+            .map(|entry| configure_door(entry, rules, &mut configure))
             .collect::<Result<Vec<_>, Refusal>>()?;
         Ok(Self {
             actors,

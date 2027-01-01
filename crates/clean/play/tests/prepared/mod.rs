@@ -300,28 +300,14 @@ impl Case {
             t.returned_deferred.as_deref().unwrap_or_default()
         );
     }
-    fn mark<'a>(&'a self, t: &'a Trial) -> Option<Mark<'a>> {
-        if t.movement_reply.is_some() {
-            Some(Mark {
-                marks: self.receiver_marks.as_ref().unwrap(),
-                before: self.expected_at_visit.as_ref().unwrap(),
-                after: self.expected_after_mark.as_ref().unwrap(),
-                accepted: self.expected_on_accept.as_ref().unwrap(),
-                next: self.expected_next_update.as_ref().unwrap(),
-                offer: self.offer(),
-            })
-        } else if t.receiver_marks.is_some() {
-            let next = t.next_offer.as_ref().unwrap();
-            Some(Mark {
-                marks: t.receiver_marks.as_ref().unwrap(),
-                before: t.expected_at_visit.as_ref().unwrap(),
-                after: t.expected_after_mark.as_ref().unwrap(),
-                accepted: t.expected_on_accept.as_ref().unwrap(),
-                next: t.expected_next_update.as_ref().unwrap(),
-                offer: next.mode.offer(next.cannon_clock),
-            })
-        } else {
-            None
+    fn movement_mark(&self) -> Mark<'_> {
+        Mark {
+            marks: self.receiver_marks.as_ref().unwrap(),
+            before: self.expected_at_visit.as_ref().unwrap(),
+            after: self.expected_after_mark.as_ref().unwrap(),
+            accepted: self.expected_on_accept.as_ref().unwrap(),
+            next: self.expected_next_update.as_ref().unwrap(),
+            offer: self.offer(),
         }
     }
     fn accepted(
@@ -330,7 +316,11 @@ impl Case {
         WeaponInputView { setup, entering }: WeaponInputView<'_>,
         w: &RunningWeapons,
     ) {
-        match self.mark(t) {
+        let expected_mark = match t.movement_reply {
+            Some(_) => Some(self.movement_mark()),
+            None => t.carried_mark(),
+        };
+        match expected_mark {
             Some(mark) => mark.check(setup, w),
             None if self.offer().is_none() => assert_eq!(w, entering),
             None => {}
@@ -403,7 +393,11 @@ fn receive(
     if t.receiver == Some(Receiver::Population) {
         Err(PopulationReceiver)
     } else {
-        if let Some(mark) = case.mark(t) {
+        let expected_mark = match t.movement_reply {
+            Some(_) => Some(case.movement_mark()),
+            None => t.carried_mark(),
+        };
+        if let Some(mark) = expected_mark {
             mark.apply(&mut v);
         }
         let owner = case.owner(t);
@@ -546,6 +540,19 @@ impl<'a> Attempt<'a> {
     }
 }
 impl Trial {
+    fn carried_mark(&self) -> Option<Mark<'_>> {
+        let marks = self.receiver_marks.as_ref()?;
+        let next = self.next_offer.as_ref().unwrap();
+        Some(Mark {
+            marks,
+            before: self.expected_at_visit.as_ref().unwrap(),
+            after: self.expected_after_mark.as_ref().unwrap(),
+            accepted: self.expected_on_accept.as_ref().unwrap(),
+            next: self.expected_next_update.as_ref().unwrap(),
+            offer: next.mode.offer(next.cannon_clock),
+        })
+    }
+
     fn movement(&self) -> Result<Movement, MovementReceiver> {
         if self.movement_reply == Some(Reply::Refused) {
             Err(MovementReceiver)
@@ -717,8 +724,10 @@ impl Case {
                 let _ = self.expected.as_ref().unwrap();
                 Route::Selection
             }
-            WeaponMode::ShotsOnly if self.cannon_clock == ClockSetting::Stopped => self.clocks(),
-            WeaponMode::ShotsOnly => self.permissions(),
+            WeaponMode::ShotsOnly => match self.cannon_clock {
+                ClockSetting::Stopped => self.clocks(),
+                ClockSetting::Running | ClockSetting::None => self.permissions(),
+            },
         }
     }
     fn pad(&self) -> Route {
