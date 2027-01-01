@@ -22,7 +22,7 @@ fn windowed_request() -> Option<SpriteDrawRequest> {
     Some(SpriteDrawRequest {
         layer: SpriteLayer::Effects,
         rank: SpriteRank::of::<47>(),
-        figure: SpriteFigure::new(vec![piece], vec![])?,
+        figure: SpriteFigure::new(Vec::from([piece]), Vec::new())?,
         place: Pair { x: -19, y: 86 },
         colours: SpriteColours::Owner(ColourOwner::Beam),
         art_base: SpriteArtBase::new(123)?,
@@ -62,6 +62,6 @@ fn loading_rejects_reversed_window_rows_and_out_of_range_art_base() {
         ("art_base = 123", "art_base = 512"),
     ] {
         let malformed = text.replace(valid, invalid);
-        assert!(toml::from_str::<SpriteDrawRequest>(&malformed).is_err());
+        assert_eq!(toml::from_str::<SpriteDrawRequest>(&malformed).ok(), None);
     }
 }
