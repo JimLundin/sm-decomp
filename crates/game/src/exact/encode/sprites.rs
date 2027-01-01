@@ -417,7 +417,29 @@ fn low_entry(x: u8, y: u8, look: SpriteAttributes) -> OamEntry {
     }
 }
 
-pub(crate) fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
+pub(crate) fn planned_clock(
+    contribution: hud::CountdownContribution,
+) -> Result<Option<Vec<ClockPiece>>, Refusal> {
+    match contribution {
+        hud::CountdownContribution::Kept => Ok(None),
+        hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
+        hud::CountdownContribution::Placed(plan) => {
+            check_clock(&plan)?;
+            Ok(Some(
+                plan.writes
+                    .into_iter()
+                    .map(|piece| ClockPiece {
+                        place: piece.decoded,
+                        mode: piece.mode,
+                        look: piece.look,
+                    })
+                    .collect(),
+            ))
+        }
+    }
+}
+
+fn check_clock(contribution: &SpriteContribution) -> Result<(), Refusal> {
     check_table(contribution.rules)?;
     check_placed(contribution.rules, &contribution.writes)?;
     let _ = SlotsUsed::restore(contribution.rules, contribution.next.0)

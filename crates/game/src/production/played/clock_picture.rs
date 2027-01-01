@@ -7,7 +7,7 @@ use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
 use super::Fault;
-use crate::exact::encode::sprites::check_clock;
+use crate::exact::encode::sprites::planned_clock;
 use crate::production::hud::countdown_art;
 use crate::production::sprite_budget::Refusal;
 
@@ -43,23 +43,7 @@ impl ClockPicture {
                     .map(Fault::Sprites)
                     .unwrap_or(Fault::Hud)
             })?;
-        match contribution {
-            hud::CountdownContribution::Kept => Ok(None),
-            hud::CountdownContribution::Absent => Ok(Some(Vec::new())),
-            hud::CountdownContribution::Placed(plan) => {
-                check_clock(&plan).map_err(Fault::Sprites)?;
-                Ok(Some(
-                    plan.writes
-                        .into_iter()
-                        .map(|piece| ClockPiece {
-                            place: piece.decoded,
-                            mode: piece.mode,
-                            look: piece.look,
-                        })
-                        .collect(),
-                ))
-            }
-        }
+        planned_clock(contribution).map_err(Fault::Sprites)
     }
 
     pub(super) fn install(
