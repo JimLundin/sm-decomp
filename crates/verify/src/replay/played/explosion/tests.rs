@@ -2,6 +2,7 @@ use crate::replay::played::ReplayStop;
 use crate::replay::played::tests::flip_word;
 use crate::replay::played::tests::seed_world;
 use flow::modes::OpeningMusicState;
+mod handoff;
 mod pages;
 
 use crate::replay::played::rows::Playback;
