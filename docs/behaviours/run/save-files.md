@@ -14,8 +14,8 @@ reads, file selection, starting a fresh file, both automatic saves through the
 flight to Zebes, and the frame of work in which each happens.
 The original format and native storage use this same owner.
 
-**Reads.** Boot requests the startup reads. The original adapter performs its cartridge check. For each frame
-of work of file select: its stage and load step as the frame begins, and the
+**Reads.** Boot requests the startup reads. The original adapter performs its cartridge check.
+For each frame of work of file select: its stage and load step as the frame begins, and the
 file it reports chosen in that frame, if any. For each frame of work of the
 options menu: the settings after it. From the flight to Ceres: its last frame
 of work, the one that hands on to the arrival. Options supplies changes to
@@ -415,17 +415,19 @@ before its checks.
 ## Source references
 
 - [src/boot.rs](../../../crates/clean/save_files/src/boot.rs)
-  - `BootFiles` (`BootReport`, module, `SaveFiles<F>::boot_files`)
+  - `BootFiles` (`BootReport`, module, `SaveFiles<F>::boot_files`, `SaveFiles<F>::inspect`,
+    `SaveFiles<F>::demos_by_mark`)
 - [src/choice.rs](../../../crates/clean/save_files/src/choice.rs)
-  - `ChooseFile` (`ChoiceProgress`, `ChoiceStage`, `FRESH_ENERGY`, `FRESH_SPARE_SUPPLY_WORD`,
-    `FRESH_STARTUP_VALUE`, module, `NO_SUPPLY`, `SaveFiles<F>::choose_file`,
+  - `ChooseFile` (`ChoiceProgress`, `ChoiceStage`, `FRESH_ENERGY`, `FRESH_SUPPLY_WORD`,
+    `FRESH_STARTUP_VALUE`, module, `SaveFiles<F>::choose_file`,
     `SaveFiles<F>::continue_choice`, `StartData`, `fresh_direction`, `fresh_profile`,
     `fresh_progress`, `no_gear`)
   - `StartRoute` (`StartData::begins`)
 - [src/files.rs](../../../crates/clean/save_files/src/files.rs)
   - `EncodeRun` (`Refusal::UnencodableButton`)
 - [src/format.rs](../../../crates/clean/save_files/src/format.rs)
-  - `EncodeRun` (`SaveFormat::encode`)
+  - `EncodeRun` (`StorageRules::project`)
+  - `ReadSlot` (`StorageRules::cleared`)
 - [src/frames.rs](../../../crates/clean/save_files/src/frames.rs)
   - `ArrivalSaves` (`SaveFiles<F>::arrival_save`, `SaveFiles<F>::end_frame`,
     `SaveFiles<F>::end_pending_frame`, `SaveFiles<F>::frame_of_work`, `SaveWork::Saved`)
@@ -437,28 +439,31 @@ before its checks.
 - [src/read.rs](../../../crates/clean/save_files/src/read.rs)
   - `MenuFiles` (`FileSummary`)
   - `ReadSlot` (`EMPTY_FILE_AREA`, `EMPTY_FILE_STATION`, module, `ReadReceipt`,
-    `SaveFiles<F>::read`, `SaveFiles<F>::read_slot`, `integrity_pair`)
+    `SaveFiles<F>::read`, `SaveFiles<F>::read_slot`)
 - [src/route.rs](../../../crates/clean/save_files/src/route.rs)
   - `StartRoute` (module, `file_begins`)
 - [src/selection.rs](../../../crates/clean/save_files/src/selection.rs)
-  - `ChooseFile` (`selection_of`, `slot_number`)
-  - `MenuFiles` (`initial_cursor`)
+  - `BootFiles` (`MENU_ORDER`)
+  - `MenuFiles` (`MENU_ORDER`)
 - [src/write.rs](../../../crates/clean/save_files/src/write.rs)
   - `WriteFile` (`ARRIVAL_STATION`, module, `SaveCut`, `SaveFiles<F>::continue_write`,
     `SaveFiles<F>::write_file`, `SaveFiles<F>::write_arrival`, `SaveFiles<F>::write_slot`,
-    `SaveFiles<F>::write_encoded`, `WriteStage`)
+    `SaveFiles<F>::publish`, `SaveFilesState::begin_write`, `SaveFilesState::finish_write`,
+    `SlotRecord::commit_checks`, `WriteStage`)
 - [src/state.rs](../../../crates/clean/save_files/src/state.rs)
   - `ArrivalSaves` (`SaveFilesState::run`)
-  - `BootFiles` (`DemoCount`)
+  - `BootFiles` (`Completion`, `DemoCount`)
   - `ChoiceRecorded` (`SaveFilesState::run`)
-  - `ChooseFile` (`Destination`, `MenuInspection`, `MoveDirection`, `PendingAction::Choice`,
-    `PlayerProfile`, `Progress`, `RememberedSelection`, `ReserveMode`, `RunSnapshot`,
-    `UnnamedParts`, `WorkingRun`)
-  - `MenuFiles` (`RememberedSelection`, `WorkingRun`)
-  - `ReadSlot` (`CheckPair`)
+  - `ChooseFile` (`Cartridge::selection`, `Destination`, `MenuInspection`, `MoveDirection`,
+    `PendingAction::Choice`, `PlayerProfile`, `Progress`, `RunSnapshot`, `UnnamedParts`,
+    `WorkingRun`)
+  - `EncodeRun` (`MapContribution`, `RunSnapshot::history`, `StoredRun`)
+  - `MenuFiles` (`Cartridge::selection`, `WorkingRun`)
+  - `ReadSlot` (`CheckValue`, `RetainedCheck`, `SlotRecord`)
   - `SettingsFollowMenu` (`SaveFilesState::run`)
   - `StartRoute` (`Destination`)
   - `WriteFile` (`Destination`, `PendingAction::Write`, `RestartPoint`, `RunSnapshot`)
 - [clean/types/src/save_files.rs](../../../crates/clean/types/src/save_files.rs)
-  - `BootFiles` (`CompletionMark`)
   - `ChooseFile` (`Binding`)
+- [clean/types/src/supplies.rs](../../../crates/clean/types/src/supplies.rs)
+  - `ChooseFile` (`ReserveMode`, `Stock`)
