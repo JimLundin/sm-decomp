@@ -16,26 +16,37 @@ const SETS: OwnerSets = OwnerSets {
     actors_by_number: Vec::new(),
 };
 
-fn small() -> Result<Rules, &'static str> {
+#[derive(Debug)]
+enum SetupError {
+    Budget,
+    Offset,
+    Picture,
+    Priority,
+    Figure,
+    Frame,
+}
+
+fn small() -> Result<Rules, SetupError> {
     Ok(Rules {
-        slots: TableSize::new(16).ok_or("16 slots form one setting")?,
+        slots: TableSize::new(16).ok_or(SetupError::Budget)?,
     })
 }
 
-fn request(mode: Placing, count: usize) -> Result<SpriteDrawRequest, &'static str> {
+fn request(mode: Placing, count: usize) -> Result<SpriteDrawRequest, SetupError> {
     let piece = SpritePiece {
-        offset: PieceOffset::new(0, 0).ok_or("zero offset")?,
+        offset: PieceOffset::new(0, 0).ok_or(SetupError::Offset)?,
         look: SpriteLook {
             size: SpriteSize::Small,
-            picture: SpritePicture::new(1).ok_or("picture one")?,
+            picture: SpritePicture::new(1).ok_or(SetupError::Picture)?,
             colour_row: SpriteSet::FIRST,
-            priority: SpritePriority::new(0).ok_or("lowest priority")?,
+            priority: SpritePriority::new(0).ok_or(SetupError::Priority)?,
             flip: Flip::None,
         },
     };
     Ok(SpriteDrawRequest::unclipped(
         SpriteLayer::Effects,
-        SpriteFigure::new(vec![piece; count], Vec::new()).ok_or("valid piece count")?,
+        SpriteFigure::new(std::iter::repeat_n(piece, count).collect(), Vec::new())
+            .ok_or(SetupError::Figure)?,
         Pair { x: 10, y: 10 },
         mode,
     ))
@@ -50,9 +61,15 @@ const fn admitted(written: u16, capped: u16, refused: u16) -> SpriteRequestOutco
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct ExpectedHidden {
+    first: u16,
+    last: u16,
+}
+
 struct Expected<'a> {
     next: u16,
-    hidden: Option<(u16, u16)>,
+    hidden: Option<ExpectedHidden>,
     outcomes: &'a [SpriteRequestOutcome],
     refusal: Option<PastTheReach>,
 }
@@ -67,20 +84,21 @@ fn check(
         refusal,
     }: Expected<'_>,
     expected: impl IntoIterator<Item = Result<u16, u16>>,
-) -> Result<SpriteFrame, &'static str> {
+) -> Result<SpriteFrame, SetupError> {
     let result = frame(
         rules,
         &SETS,
         &SpriteFrameOrder::only(SpriteLayer::Effects),
         requests,
     )
-    .map_err(|_| "pieces use their own colours")?;
+    .map_err(|_| SetupError::Frame)?;
     assert_eq!(result.rules, rules);
     assert_eq!(result.next, SlotsUsed(next));
     assert_eq!(
-        result
-            .hidden
-            .map(|range| (range.first.get(), range.last.get())),
+        result.hidden.map(|range| ExpectedHidden {
+            first: range.first.get(),
+            last: range.last.get()
+        }),
         hidden
     );
     assert_eq!(result.outcomes, outcomes);
@@ -98,71 +116,95 @@ fn check(
 }
 
 #[test]
-fn cleanup_uses_the_selected_budget_and_each_frame_starts_empty() -> Result<(), &'static str> {
-    let mut excluded = request(Placing::Capped, 1)?;
-    excluded.layer = SpriteLayer::Samus;
+fn cleanup_uses_the_selected_budget_and_each_frame_starts_empty() -> Result<(), SetupError> {
+    let excluded = SpriteDrawRequest {
+        layer: SpriteLayer::Samus,
+        ..request(Placing::Capped, 1)?
+    };
     let requests = [excluded, request(Placing::Capped, 3)?];
-    for (rules, last) in [(small()?, 15), (Rules::REFERENCE, 127)] {
-        let _ = check(
-            rules,
-            &requests,
-            Expected {
-                next: 3,
-                hidden: Some((3, last)),
-                outcomes: &[SpriteRequestOutcome::MissingLayer, admitted(3, 0, 0)],
-                refusal: None,
-            },
-            (0..3).map(Ok),
-        )?;
-        let _ = check(
-            rules,
-            &[],
-            Expected {
-                next: 0,
-                hidden: Some((0, last)),
-                outcomes: &[],
-                refusal: None,
-            },
-            (0..0).map(Ok),
-        )?;
-    }
+    check_cleanup(small()?, 15, &requests)?;
+    check_cleanup(Rules::REFERENCE, 127, &requests)?;
+    Ok(())
+}
+
+fn check_cleanup(
+    rules: Rules,
+    last: u16,
+    requests: &[SpriteDrawRequest],
+) -> Result<(), SetupError> {
+    let _ = check(
+        rules,
+        requests,
+        Expected {
+            next: 3,
+            hidden: Some(ExpectedHidden { first: 3, last }),
+            outcomes: &[SpriteRequestOutcome::MissingLayer, admitted(3, 0, 0)],
+            refusal: None,
+        },
+        (0..3).map(Ok),
+    )?;
+    let _ = check(
+        rules,
+        &[],
+        Expected {
+            next: 0,
+            hidden: Some(ExpectedHidden { first: 0, last }),
+            outcomes: &[],
+            refusal: None,
+        },
+        (0..0).map(Ok),
+    )?;
     Ok(())
 }
 
 #[test]
-fn capped_full_and_wrapped_zero_have_different_cleanup() -> Result<(), &'static str> {
-    for (count, capped) in [(16, 0), (17, 1)] {
-        let full = check(
-            small()?,
-            &[request(Placing::Capped, count)?],
-            Expected {
-                next: 16,
-                hidden: None,
-                outcomes: &[admitted(16, capped, 0)],
-                refusal: None,
-            },
-            (0..16).map(Ok),
-        )?;
-        assert_eq!(full.ordinary_points().count(), 16);
-    }
+fn capped_full_and_wrapped_zero_have_different_cleanup() -> Result<(), SetupError> {
+    check_full(16, 0)?;
+    check_full(17, 1)?;
+    check_wrapped()?;
+    check_reused()?;
+    Ok(())
+}
+
+fn check_full(count: usize, capped: u16) -> Result<(), SetupError> {
+    let full = check(
+        small()?,
+        &[request(Placing::Capped, count)?],
+        Expected {
+            next: 16,
+            hidden: None,
+            outcomes: &[admitted(16, capped, 0)],
+            refusal: None,
+        },
+        (0..16).map(Ok),
+    )?;
+    assert_eq!(full.ordinary_points().count(), 16);
+    Ok(())
+}
+
+fn check_wrapped() -> Result<(), SetupError> {
     let wrapped = check(
         small()?,
         &[request(Placing::Wrapping, 16)?],
         Expected {
             next: 0,
-            hidden: Some((0, 15)),
+            hidden: Some(ExpectedHidden { first: 0, last: 15 }),
             outcomes: &[admitted(16, 0, 0)],
             refusal: None,
         },
         (0..16).map(Ok),
     )?;
     assert_eq!(wrapped.ordinary_points().count(), 0);
+    Ok(())
+}
+
+fn check_reused() -> Result<(), SetupError> {
     let reused = check(
         small()?,
         &[request(Placing::Wrapping, 17)?],
         Expected {
             next: 1,
-            hidden: Some((1, 15)),
+            hidden: Some(ExpectedHidden { first: 1, last: 15 }),
             outcomes: &[admitted(17, 0, 0)],
             refusal: None,
         },
@@ -179,38 +221,47 @@ fn capped_full_and_wrapped_zero_have_different_cleanup() -> Result<(), &'static 
 }
 
 #[test]
-fn refusal_keeps_the_trial_cursor_but_blocks_publication() -> Result<(), &'static str> {
-    let mut requests = vec![request(Placing::Lone, 1)?; 16];
-    let mut outcomes = vec![admitted(1, 0, 0); 16];
+fn refusal_keeps_the_trial_cursor_but_blocks_publication() -> Result<(), SetupError> {
+    check_lone_prefixes()?;
+    check_refused_trial(&lone_requests(18)?)?;
+    Ok(())
+}
+fn lone_requests(count: usize) -> Result<Vec<SpriteDrawRequest>, SetupError> {
+    Ok(std::iter::repeat_n(request(Placing::Lone, 1)?, count).collect())
+}
+fn check_lone_prefixes() -> Result<(), SetupError> {
     let _ = check(
         small()?,
-        &requests,
+        &lone_requests(16)?,
         Expected {
             next: 16,
             hidden: None,
-            outcomes: &outcomes,
+            outcomes: &std::iter::repeat_n(admitted(1, 0, 0), 16).collect::<Vec<_>>(),
             refusal: None,
         },
         (0..16).map(Ok),
     )?;
-    requests.push(request(Placing::Lone, 1)?);
-    outcomes.push(admitted(1, 0, 0));
     let _ = check(
         small()?,
-        &requests,
+        &lone_requests(17)?,
         Expected {
             next: 17,
             hidden: None,
-            outcomes: &outcomes,
+            outcomes: &std::iter::repeat_n(admitted(1, 0, 0), 17).collect::<Vec<_>>(),
             refusal: None,
         },
         (0..16).map(Ok).chain([Err(0)]),
     )?;
-    requests.push(request(Placing::Lone, 1)?);
-    outcomes.push(admitted(0, 0, 1));
+    Ok(())
+}
+
+fn check_refused_trial(requests: &[SpriteDrawRequest]) -> Result<(), SetupError> {
+    let outcomes = std::iter::repeat_n(admitted(1, 0, 0), 17)
+        .chain([admitted(0, 0, 1)])
+        .collect::<Vec<_>>();
     let trial = check(
         small()?,
-        &requests,
+        requests,
         Expected {
             next: 17,
             hidden: None,
@@ -219,7 +270,7 @@ fn refusal_keeps_the_trial_cursor_but_blocks_publication() -> Result<(), &'stati
         },
         (0..16).map(Ok).chain([Err(0)]),
     )?;
-    assert!(trial.refusal().is_some());
+    assert_eq!(trial.refusal(), Some(PastTheReach));
     assert_eq!(
         contribution(
             SpriteFrameInputs {
@@ -228,7 +279,7 @@ fn refusal_keeps_the_trial_cursor_but_blocks_publication() -> Result<(), &'stati
             },
             &SpriteFrameOrder::only(SpriteLayer::Effects),
             SlotsUsed::NONE,
-            &requests
+            requests
         ),
         Err(SpriteContributionRefused::PastTheReach { outcomes })
     );
