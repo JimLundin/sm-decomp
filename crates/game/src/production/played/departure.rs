@@ -96,31 +96,50 @@ pub struct Content {
     pub landing: data::assets::landing_site::Graphics,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub station: explosion::Rules,
-    pub flight: zebes::Rules,
+    pub station: scenes::hold::Rules,
+    pub flight: scenes::hold::Rules,
+    pub effects: effects::palette::Rules,
+    pub sprites: render::budget::Rules,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CinematicRules {
+    pub scene: scenes::hold::Rules,
+    pub effects: effects::palette::Rules,
+    pub sprites: render::budget::Rules,
 }
 
 impl Rules {
     #[must_use]
     pub const fn with_sprites(self, sprites: render::budget::Rules) -> Self {
-        Self {
-            station: explosion::Rules {
-                sprites,
-                ..self.station
-            },
-            flight: zebes::Rules {
-                sprites,
-                ..self.flight
-            },
-        }
+        Self { sprites, ..self }
     }
 
     pub const REFERENCE: Self = Self {
-        station: explosion::Rules::REFERENCE,
-        flight: zebes::Rules::REFERENCE,
+        station: scenes::hold::Rules::SPACE_REFERENCE,
+        flight: scenes::hold::Rules::PLANET_REFERENCE,
+        effects: effects::palette::Rules::REFERENCE,
+        sprites: render::budget::Rules::REFERENCE,
     };
+
+    pub(super) const fn station(self) -> CinematicRules {
+        self.cinematic(self.station)
+    }
+
+    #[must_use]
+    pub const fn flight(self) -> CinematicRules {
+        self.cinematic(self.flight)
+    }
+
+    const fn cinematic(self, scene: scenes::hold::Rules) -> CinematicRules {
+        CinematicRules {
+            scene,
+            effects: self.effects,
+            sprites: self.sprites,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -189,7 +208,7 @@ impl Run {
         match (&self.scene, self.departure.scene) {
             (Scene::Station(state), DepartureScene::Station(_)) => {
                 state
-                    .validate(&content.station, rules.station)
+                    .validate(&content.station, rules.station())
                     .map_err(Fault::Station)?;
                 frame::check_station(state, content, rules)
             }
@@ -208,7 +227,7 @@ impl Run {
     ) -> Result<(), Fault> {
         if matches!(state.flow, zebes::Flow::Loading(_)) == self.is_loading() {
             state
-                .validate(&content.flight, rules.flight)
+                .validate(&content.flight, rules.flight())
                 .map_err(Fault::Flight)
         } else {
             Err(Fault::Intake)

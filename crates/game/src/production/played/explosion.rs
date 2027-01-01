@@ -1,3 +1,4 @@
+use super::departure::CinematicRules;
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
@@ -34,21 +35,6 @@ impl CutWork<'_> {
     };
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
-    pub scene: scenes::explosion::Rules,
-    pub effects: effects::palette::Rules,
-    pub sprites: render::budget::Rules,
-}
-
-impl Rules {
-    pub const REFERENCE: Self = Self {
-        scene: scenes::explosion::Rules::SPACE_REFERENCE,
-        effects: effects::palette::Rules::REFERENCE,
-        sprites: render::budget::Rules::REFERENCE,
-    };
-}
-
 #[derive(serde::Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub model: StationState<player::health::State, Oam>,
@@ -71,7 +57,7 @@ pub enum Pages {
 
 pub(crate) struct StationScope<'a> {
     pub content: &'a Station,
-    pub rules: Rules,
+    pub rules: CinematicRules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,7 +132,7 @@ impl State {
         self.model.carried.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Station, rules: Rules) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Station, rules: CinematicRules) -> Result<(), Fault> {
         if self.model.carried.destination == NamedStart::LandingSite {
             self.model
                 .validate_bursts(Some(&content.scene.tracks))

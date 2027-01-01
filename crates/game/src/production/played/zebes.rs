@@ -1,3 +1,4 @@
+use super::departure::CinematicRules;
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
 use render::colour_effects::ColourEffectsState;
@@ -50,21 +51,6 @@ impl Flow {
     }
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
-    pub sprites: render::budget::Rules,
-    pub scene: scenes::zebes::Rules,
-    pub effects: effects::palette::Rules,
-}
-
-impl Rules {
-    pub const REFERENCE: Self = Self {
-        sprites: render::budget::Rules::REFERENCE,
-        scene: scenes::zebes::Rules::PLANET_REFERENCE,
-        effects: effects::palette::Rules::REFERENCE,
-    };
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
     pub palette: render::Palette,
@@ -80,7 +66,7 @@ impl Colours {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Frame {
-    pub rules: Rules,
+    pub rules: CinematicRules,
     pub cut: Cut,
     pub capacity: types::WholeEnergy,
 }
@@ -143,7 +129,7 @@ impl State {
         self.subtitles
     }
 
-    pub(crate) fn validate(&self, content: &Zebes, rules: Rules) -> Result<(), Fault> {
+    pub(crate) fn validate(&self, content: &Zebes, rules: CinematicRules) -> Result<(), Fault> {
         self.flow.landing()?;
         if matches!(self.flow, Flow::Loading(_)) == (self.scene.stage == ZebesStage::Complete) {
             effects::palette::check_state(
