@@ -244,40 +244,41 @@ impl Production {
 
     fn advance_active(&mut self, input: FrameInput) -> Result<Bus, ProductionFault> {
         let rules = &self.context.rules;
-        let (bus, previous) = match &mut self.admitted {
-            Admitted::Escape(scope) => return scope.advance(&self.context, input),
+        match &mut self.admitted {
+            Admitted::Escape(scope) => scope.advance(&self.context, input),
             Admitted::Scene(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(&self.context, input)?;
-                (bus, Admitted::Scene(std::mem::replace(scope, candidate)))
+                let previous = Admitted::Scene(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
             }
             Admitted::FrontEnd(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(input, rules)?;
-                (bus, Admitted::FrontEnd(std::mem::replace(scope, candidate)))
+                let previous = Admitted::FrontEnd(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
             }
             Admitted::Played(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(input)?;
-                (bus, Admitted::Played(std::mem::replace(scope, candidate)))
+                let previous = Admitted::Played(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
             }
             Admitted::Appearance(state) => {
                 let current = *state;
-                return self.advance_appearance(current, input);
+                self.advance_appearance(current, input)
             }
             Admitted::Camera(state) => {
                 let next = systems::FrameWork::advance_camera(*state, &rules.camera, input)?;
                 self.admitted = Admitted::Camera(next);
-                return Ok(Bus::default());
+                Ok(Bus::default())
             }
-            Admitted::Progress(state) => {
-                return ProgressScope::new(state, &rules.progress).advance(input);
-            }
+            Admitted::Progress(state) => ProgressScope::new(state, &rules.progress).advance(input),
             Admitted::Composed { world, selection } => {
-                Admitted::advance_composed(world, *selection, &self.context, input)?
+                let changed = Admitted::advance_composed(world, *selection, &self.context, input)?;
+                self.finish_selected(changed.bus, changed.previous)
             }
-        };
-        self.finish_selected(bus, previous)
+        }
     }
 
     fn finish_selected(

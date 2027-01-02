@@ -3,6 +3,7 @@
 
 
 [runtime_callers]
+"crates/game/src/production/flight_admission.rs" = ["begin_video"]
 "crates/game/src/exact/encode/display.rs" = ["begin_ceres_flight", "blackout_light"]
 "crates/game/src/exact/encode/plane.rs" = ["write"]
 "crates/game/src/exact/encode/light.rs" = ["write", "publish", "publish_arrival", "encode_live_blackout"]

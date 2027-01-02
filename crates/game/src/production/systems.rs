@@ -794,13 +794,18 @@ impl SceneProgress {
     }
 }
 
+pub(super) struct Advanced {
+    pub bus: Bus,
+    pub previous: Admitted,
+}
+
 impl Admitted {
     pub(super) fn advance_composed(
         world: &mut Box<State<OpeningMusicState>>,
         selection: Selection,
         context: &super::Context,
         input: FrameInput<'_>,
-    ) -> Result<(Bus, Self), ProductionFault> {
+    ) -> Result<Advanced, ProductionFault> {
         let mut candidate = world.clone();
         let bus = FrameWork::systems(&mut candidate, &context.content, &context.rules)
             .advance(selection, input)?;
@@ -808,7 +813,7 @@ impl Admitted {
             world: std::mem::replace(world, candidate),
             selection,
         };
-        Ok((bus, previous))
+        Ok(Advanced { bus, previous })
     }
 
     pub(super) fn new(
