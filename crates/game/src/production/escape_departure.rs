@@ -82,14 +82,8 @@ impl Journey {
         scope: Scope<'_>,
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
-        match self {
-            Self::Shaft(shaft) => {
-                let (output, next) = shaft.advance_shaft(machine, &scope, input)?;
-                if let Some(run) = next {
-                    *self = Self::Cinematics(run);
-                }
-                Ok(output)
-            }
+        let (output, next) = match self {
+            Self::Shaft(shaft) => Self::advance_shaft(shaft, machine, &scope, input)?,
             Self::Cinematics(run) => run
                 .advance(
                     Screen {
@@ -99,14 +93,17 @@ impl Journey {
                     scope.departure(),
                     input,
                 )
-                .map_err(departure_fault),
+                .map(|output| (output, None))
+                .map_err(departure_fault)?,
+        };
+        if let Some(run) = next {
+            *self = Self::Cinematics(run);
         }
+        Ok(output)
     }
-}
 
-impl Shaft {
     fn advance_shaft(
-        &mut self,
+        shaft: &mut Shaft,
         machine: blackout::MachineWork<'_>,
         scope: &Scope<'_>,
         input: departure::Input,
@@ -119,7 +116,7 @@ impl Shaft {
             cartridge,
             clock,
         } = machine;
-        let out = self.step_blackout(
+        let out = shaft.step_blackout(
             blackout::MachineWork {
                 video,
                 cartridge,
@@ -131,7 +128,7 @@ impl Shaft {
         let Some(dispatch) = out.dispatch else {
             return Ok((Output::Blackout(Box::new(out)), None));
         };
-        let mut run = self.departing_run(&dispatch, video, scope)?;
+        let mut run = shaft.departing_run(&dispatch, video, scope)?;
         let outcome = run
             .advance(
                 Screen { video, clock },

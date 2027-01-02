@@ -51,41 +51,39 @@ enum Scene {
     ),
 }
 
+struct Platform<'a> {
+    video: Option<&'a Video>,
+    cartridge: &'a mut Option<Box<front_end::Cartridge>>,
+}
+
 impl Scene {
     fn bind(
         state: Escape,
         content: SceneContent,
-        video: Option<&Video>,
-        cartridge: &mut Option<Box<front_end::Cartridge>>,
+        platform: Platform<'_>,
         rules: &Rules,
     ) -> Result<Self, AdmissionFault> {
         match (state, content) {
-            (Escape::Shaft(shaft), SceneContent::Escape(assets)) => Self::mount(
-                Journey::Shaft(shaft),
-                video,
-                cartridge,
-                assets,
-                rules.departure,
-            ),
-            (Escape::Cinematics(run), SceneContent::Escape(assets)) => Self::mount(
-                Journey::Cinematics(run),
-                video,
-                cartridge,
-                assets,
-                rules.departure,
-            ),
+            (Escape::Shaft(shaft), SceneContent::Escape(assets)) => {
+                Self::mount(Journey::Shaft(shaft), platform, assets, rules.departure)
+            }
+            (Escape::Cinematics(run), SceneContent::Escape(assets)) => {
+                Self::mount(Journey::Cinematics(run), platform, assets, rules.departure)
+            }
             (Escape::Departure(run), SceneContent::Departure(assets)) => {
-                run.validate(video, &assets, rules.departure)
+                run.validate(platform.video, &assets, rules.departure)
                     .map_err(AdmissionFault::Departure)?;
                 Ok(Self::Departure(run, Arc::from(assets), rules.departure))
             }
-            (Escape::Zebes(run), SceneContent::Zebes(assets)) if Video::has_valid_image(video) => {
+            (Escape::Zebes(run), SceneContent::Zebes(assets))
+                if Video::has_valid_image(platform.video) =>
+            {
                 run.validate(&assets, rules.zebes)
                     .map_err(AdmissionFault::Zebes)?;
                 Ok(Self::Zebes(run, Arc::from(assets), rules.zebes))
             }
             (Escape::LandingSite(run), SceneContent::LandingSite(assets))
-                if Video::has_valid_image(video) =>
+                if Video::has_valid_image(platform.video) =>
             {
                 Ok(Self::LandingSite(run, Arc::from(assets)))
             }
@@ -95,15 +93,17 @@ impl Scene {
 
     fn mount(
         state: Journey,
-        video: Option<&Video>,
-        mounted: &mut Option<Box<front_end::Cartridge>>,
+        platform: Platform<'_>,
         assets: Box<escape_departure::Content>,
         rules: departure::Rules,
     ) -> Result<Self, AdmissionFault> {
-        let cartridge = mounted.take().ok_or(AdmissionFault::WrongScope)?;
+        let cartridge = platform
+            .cartridge
+            .take()
+            .ok_or(AdmissionFault::WrongScope)?;
         state.validate(
             blackout::MachineView {
-                video,
+                video: platform.video,
                 cartridge: &cartridge,
             },
             &assets,
@@ -210,7 +210,11 @@ impl Scope {
             .scene
             .take()
             .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
-        let scene = Scene::bind(state, content, video.as_deref(), &mut spare, &inputs.rules)?;
+        let platform = Platform {
+            video: video.as_deref(),
+            cartridge: &mut spare,
+        };
+        let scene = Scene::bind(state, content, platform, &inputs.rules)?;
         let carried = Carried {
             movement: world.movement,
             appearance: world.appearance,
