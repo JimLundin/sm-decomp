@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod cache;
 mod doors;
 mod movement;
 mod terrain;
