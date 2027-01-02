@@ -95,7 +95,7 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
     );
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(
-        landing.key,
+        starts.names().landing,
         StartKey {
             area: Area::Crateria,
             number: 0x12
@@ -115,7 +115,8 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
     assert_eq!(station.room, None);
     assert_eq!(station.view, types::Pair { x: 0, y: 0x0600 });
     let second = starts
-        .place(StartKey {
+        .places()
+        .get(StartKey {
             area: Area::Ceres,
             number: 1,
         })

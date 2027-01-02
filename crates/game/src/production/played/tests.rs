@@ -487,7 +487,7 @@ pub(in crate::production) fn held_door(
 fn rooms() -> Rooms {
     Rooms {
         world: world(),
-        starts: data::assets::start::Starts::default(),
+        starts: crate::content::fixtures::starts(),
         tilesets: data::assets::tilesets::Tilesets::default(),
         actors: crate::content::fixtures::actors(),
         samus: data::assets::samus::palettes::SamusPalettes::default(),

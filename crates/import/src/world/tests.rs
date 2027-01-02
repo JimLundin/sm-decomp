@@ -593,14 +593,21 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
         number: 0,
     };
     data::assets::start::Starts::new(
-        Vec::from([data::assets::start::StartPlace {
+        types::keyed::Table::new(Vec::from([data::assets::start::PlaceRow {
             key,
-            room: Some(CERES_ELEVATOR_ROOM),
-            doorway: door,
-            view: types::Pair { x: 0, y: 0 },
-            samus: types::Pair { x: 0x80, y: 0x48 },
-        }]),
-        Vec::new(),
+            value: data::assets::start::StartPlace {
+                room: Some(CERES_ELEVATOR_ROOM),
+                doorway: door,
+                view: types::Pair { x: 0, y: 0 },
+                samus: types::Pair { x: 0x80, y: 0x48 },
+            },
+        }]))
+        .unwrap(),
+        data::assets::start::Names {
+            station: key,
+            landing: key,
+            elsewhere: None,
+        },
     )
     .unwrap()
 }

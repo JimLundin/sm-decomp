@@ -85,8 +85,8 @@ fn admit_start_places(
         plans,
         named_starts: EnumMap::default(),
     };
-    for place in starts.places() {
-        admitted.admit(starts, place)?;
+    for row in starts.places().iter() {
+        admitted.admit(starts, row)?;
     }
     Ok(admitted)
 }
@@ -95,8 +95,9 @@ impl AdmittedStarts {
     fn admit(
         &mut self,
         starts: &Starts,
-        place: &data::assets::start::StartPlace,
+        row: &data::assets::start::PlaceRow,
     ) -> Result<(), ContentFault> {
+        let place = &row.value;
         let Some(room) = place.room else {
             return Ok(());
         };
@@ -110,7 +111,7 @@ impl AdmittedStarts {
             room,
             place: StartPlace(number),
         };
-        for name in starts.names_at(place.key) {
+        for name in starts.names_at(row.key) {
             self.named_starts[name] = Some(named);
         }
         Ok(())

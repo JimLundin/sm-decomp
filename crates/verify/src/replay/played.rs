@@ -616,13 +616,8 @@ fn admit_preparing(
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
-    let area = content
-        .assets
-        .rooms
-        .starts
-        .station_start()
-        .and_then(|place| types::Area::try_from(place.key.area).ok())
-        .ok_or_else(|| data_failure(None, "station start area"))?;
+    let area = types::Area::try_from(content.assets.rooms.starts.names().station.area)
+        .map_err(|_| data_failure(None, "station start area"))?;
     let played = room_content(
         content,
         game::content::RoomIntake {

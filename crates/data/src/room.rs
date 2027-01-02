@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub use types::{BossKind, Event, Set};
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Area {
     Crateria,
     Brinstar,

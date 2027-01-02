@@ -183,7 +183,6 @@ impl RoomGraphics {
 impl Rooms {
     fn validate(&self) -> Result<(), InvalidContent> {
         self.world.validate().map_err(InvalidContent::World)?;
-        self.starts.validate()?;
         self.validate_start_places()?;
         check_reactions(&self.reactions)?;
         for doorway in self.world.doorways() {
@@ -205,8 +204,14 @@ impl Rooms {
             .and_then(|place| place.room)
             .and_then(|room| self.world.room(room))
             .ok_or(InvalidContent::NamedStart(types::NamedStart::StationStart))?;
-        for place in self.starts.places() {
-            place.validate_links()?;
+        for row in self.starts.places().iter() {
+            let invalid = InvalidContent::Start(row.key);
+            if let Some(room) = row.value.room {
+                let _ = self.world.room(room).ok_or(invalid)?;
+            }
+            if let Some(door) = row.value.doorway {
+                let _ = self.world.doorway(door).ok_or(invalid)?;
+            }
         }
         Ok(())
     }

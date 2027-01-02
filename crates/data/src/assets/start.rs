@@ -2,6 +2,7 @@ use super::InvalidContent;
 use crate::assets::art::{Cell, RowColours};
 use crate::room::Area;
 use rooms::loader::RoomId;
+use types::keyed::{Row, Table};
 use types::{DoorwayId, NamedStart, Pair};
 pub use types::{Flip, Look, Picture};
 
@@ -10,7 +11,9 @@ pub struct NewGame {
     pub samus_row: RowColours,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, Ord, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub struct StartKey {
     pub area: Area,
     pub number: u16,
@@ -18,107 +21,88 @@ pub struct StartKey {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StartPlace {
-    pub key: StartKey,
     pub room: Option<RoomId>,
     pub doorway: Option<DoorwayId>,
     pub view: Pair<u16>,
     pub samus: Pair<u16>,
 }
 
-impl StartPlace {
-    pub(super) fn validate_links(&self) -> Result<(), InvalidContent> {
-        let invalid = InvalidContent::Start(self.key);
-        if let Some(room) = self.room {
-            let _ = super::world::rooms::ROOMS.name(room).ok_or(invalid)?;
+pub type PlaceRow = Row<StartKey, StartPlace>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Names {
+    pub station: StartKey,
+    pub landing: StartKey,
+    pub elsewhere: Option<StartKey>,
+}
+
+impl Names {
+    #[must_use]
+    pub const fn key(self, name: NamedStart) -> Option<StartKey> {
+        match name {
+            NamedStart::StationStart => Some(self.station),
+            NamedStart::LandingSite => Some(self.landing),
+            NamedStart::Elsewhere => self.elsewhere,
         }
-        if let Some(door) = self.doorway {
-            let _ = super::world::doorways::DOORWAYS.name(door).ok_or(invalid)?;
-        }
-        Ok(())
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct NamedStartRow {
-    pub name: NamedStart,
-    pub key: StartKey,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "StartRows")]
 pub struct Starts {
-    places: Vec<StartPlace>,
-    named: Vec<NamedStartRow>,
+    places: Table<StartKey, StartPlace>,
+    names: Names,
 }
 
 #[derive(serde::Deserialize)]
 struct StartRows {
-    places: Vec<StartPlace>,
-    named: Vec<NamedStartRow>,
+    places: Table<StartKey, StartPlace>,
+    names: Names,
 }
 
 impl TryFrom<StartRows> for Starts {
     type Error = super::ContentRowError;
 
     fn try_from(rows: StartRows) -> Result<Self, Self::Error> {
-        Self::new(rows.places, rows.named).map_err(|_| super::ContentRowError::InvalidStart)
+        Self::new(rows.places, rows.names).map_err(|_| super::ContentRowError::InvalidStart)
     }
 }
 
-fn check_named(
-    places: &[StartPlace],
-    named: &[NamedStartRow],
-    seen: usize,
-    row: &NamedStartRow,
-) -> Result<(), InvalidContent> {
-    let first = named.iter().position(|other| other.name == row.name);
-    match (places.iter().find(|place| place.key == row.key), first) {
-        (Some(_), Some(at)) if at == seen => Ok(()),
-        _ => Err(InvalidContent::NamedStart(row.name)),
-    }
-}
-
-const fn place_key(place: &StartPlace) -> StartKey {
-    place.key
-}
+const NAMES: [NamedStart; 3] = [
+    NamedStart::StationStart,
+    NamedStart::LandingSite,
+    NamedStart::Elsewhere,
+];
 
 impl Starts {
-    pub fn new(places: Vec<StartPlace>, named: Vec<NamedStartRow>) -> Result<Self, InvalidContent> {
-        let _ = super::positions(&places, place_key).map_err(InvalidContent::Start)?;
-        for (seen, row) in named.iter().enumerate() {
-            check_named(&places, &named, seen, row)?;
+    pub fn new(places: Table<StartKey, StartPlace>, names: Names) -> Result<Self, InvalidContent> {
+        for name in NAMES {
+            if let Some(key) = names.key(name) {
+                let _ = places.get(key).ok_or(InvalidContent::NamedStart(name))?;
+            }
         }
-        Ok(Self { places, named })
-    }
-
-    pub(crate) fn validate(&self) -> Result<(), InvalidContent> {
-        for name in [NamedStart::StationStart, NamedStart::LandingSite] {
-            let _ = self.named(name).ok_or(InvalidContent::NamedStart(name))?;
-        }
-        Ok(())
+        Ok(Self { places, names })
     }
 
     #[must_use]
-    pub fn places(&self) -> &[StartPlace] {
+    pub const fn names(&self) -> Names {
+        self.names
+    }
+
+    #[must_use]
+    pub const fn places(&self) -> &Table<StartKey, StartPlace> {
         &self.places
     }
 
     #[must_use]
-    pub fn place(&self, key: StartKey) -> Option<&StartPlace> {
-        self.places.iter().find(|place| place.key == key)
-    }
-
-    #[must_use]
     pub fn named(&self, name: NamedStart) -> Option<&StartPlace> {
-        let row = self.named.iter().find(|row| row.name == name)?;
-        self.place(row.key)
+        self.places.get(self.names.key(name)?)
     }
 
     pub fn names_at(&self, key: StartKey) -> impl Iterator<Item = NamedStart> {
-        self.named
-            .iter()
-            .filter(move |row| row.key == key)
-            .map(|row| row.name)
+        NAMES
+            .into_iter()
+            .filter(move |&name| self.names.key(name) == Some(key))
     }
 
     #[must_use]
@@ -126,10 +110,10 @@ impl Starts {
         self.named(NamedStart::StationStart)
     }
 
-    pub fn entering(&self, room: RoomId) -> impl Iterator<Item = &StartPlace> {
+    pub fn entering(&self, room: RoomId) -> impl Iterator<Item = &PlaceRow> {
         self.places
             .iter()
-            .filter(move |place| place.room == Some(room))
+            .filter(move |place| place.value.room == Some(room))
     }
 }
 
