@@ -2,6 +2,7 @@ use super::{ENTRY, SOURCE, assets, authored_room, doorway, load};
 use data::assets::actors::{EnemyGraphics, Species, SpriteSet};
 use data::assets::art::RowColours;
 use data::assets::start::{Names, StartKey, StartPlace, Starts};
+use data::assets::world::{self, ScreenCoordinate};
 use data::assets::world::{
     ActorFamily, Destination, Door, PlacedDoor, PopulationEntry, Room, RoomRow, Version, World,
 };
@@ -382,7 +383,7 @@ fn authored_passage_resolves_a_room_and_preserves_the_target_doorway() {
             doorway: target_door,
         },
     );
-    let entrance = doorway(target_door, target, Heading::Right);
+    let entrance = target_entrance(target_door, target);
     let world = World::new(Vec::from([source, other]), Vec::from([exit, entrance])).unwrap();
     let content = with_starts(
         with_world(original, world),
@@ -394,6 +395,9 @@ fn authored_passage_resolves_a_room_and_preserves_the_target_doorway() {
     let placed = super::load_through(&decoded.rooms, &decoded.looks.door_program, ENTRY).unwrap();
     assert_eq!(placed.id, target);
     assert_eq!(placed.entered_through, Some(target_door));
+    let arrival = super::room_loading::arrival(&decoded.rooms.world, ENTRY).unwrap();
+    assert_eq!(arrival.way, Heading::Left);
+    assert_eq!(arrival.view.x, ScreenCoordinate(1).pixels());
 }
 
 #[test]
@@ -457,6 +461,23 @@ fn exit_to(
     data::assets::world::DoorwayRow {
         value: data::assets::world::Doorway {
             destination,
+            ..door.value
+        },
+        ..door
+    }
+}
+
+fn target_entrance(id: types::DoorwayId, room: rooms::loader::RoomId) -> world::DoorwayRow {
+    let door = doorway(id, room, Heading::Left);
+    world::DoorwayRow {
+        value: world::Doorway {
+            arrival: world::Arrival {
+                view: world::Pair {
+                    x: ScreenCoordinate(1),
+                    ..door.value.arrival.view
+                },
+                ..door.value.arrival
+            },
             ..door.value
         },
         ..door

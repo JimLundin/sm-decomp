@@ -347,7 +347,12 @@ impl World {
         room: RoomId,
         doorway: DoorwayId,
     ) -> Result<(), Inconsistent> {
-        if self.room(room).is_none() || self.doorway(doorway).is_none() {
+        if self.room(room).is_none()
+            || self
+                .doorway(doorway)
+                .map(|target| target.destination.room())
+                != Some(room)
+        {
             return Err(Inconsistent::MissingDestination(exit));
         }
         Ok(())
