@@ -234,3 +234,44 @@ fn mixed_room_retains_its_selection_and_snapshot() {
     assert_eq!(restored, live);
     assert_eq!(RoomAdmission::into_room(restored), Ok(expected));
 }
+
+#[test]
+fn progress_and_room_step_the_same_snapshot_after_a_refused_cut() {
+    use crate::production::{FrameInput, SceneFrame, played};
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let inputs = entry.context();
+    let world = room_world(ordinary_clock_snapshot());
+    let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
+    let mut live = Production::admit_world(
+        world,
+        types::set_of([System::Scene, System::Progress]),
+        inputs.content,
+        inputs.rules,
+    )
+    .unwrap();
+    let saved = live.save().unwrap();
+    assert_eq!(saved.state, bytes);
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    assert_eq!(
+        live.advance(reports.as_slice().into()),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert_eq!(live.save().unwrap(), saved);
+    let mut resumed = live.restore_from(&saved).unwrap();
+    let frame = played::Frame {
+        inputs: &played::tests::inputs(types::Buttons::default()),
+        passing: &played::tests::passing(),
+        hud: played::tests::hud_frame(),
+    };
+    let input = FrameInput {
+        scene: Some(SceneFrame::Played(frame.into())),
+        progress: Some(&reports),
+        ..FrameInput::default()
+    };
+    let bus = live.advance(input).unwrap();
+    assert_eq!(resumed.advance(input), Ok(bus));
+    assert_eq!(live.room_snapshot().unwrap().progress.zebetites.get(), 1);
+    assert_eq!(resumed, live);
+}

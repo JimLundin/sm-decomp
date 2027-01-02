@@ -62,14 +62,9 @@ impl Production {
         cut: FirstCut<'_>,
     ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
-        let opening = self.front_end_content().ok_or(wrong)?;
-        let mut candidate = match self.opening() {
-            Some(scope) => scope
-                .snapshot
-                .handoff(ModeState::FrontEnd(scope.snapshot.front.clone())),
-            None => self.composed().ok_or(wrong)?.clone(),
-        };
-        arrival_scope(opening, &cut, self.selection())?;
+        let opening = self.opening().ok_or(wrong)?;
+        arrival_scope(&opening.content, &cut, self.selection())?;
+        let mut candidate = opening.checkpoint();
         let screens = awaiting_screens(&mut candidate)?;
         let front_end::Screen::SavedArrival(pending) = screens.screen else {
             return Err(wrong);

@@ -150,7 +150,7 @@ impl Context {
         state: Box<crate::State<flow::modes::OpeningMusicState>>,
         selection: super::systems::Selection,
     ) -> Result<super::Production, AdmissionFault> {
-        super::systems::validate(&state, selection, &self.content, &self.rules)?;
+        super::systems::validate(&state, selection, &self.content)?;
         self.admit_validated(state, selection)
     }
 

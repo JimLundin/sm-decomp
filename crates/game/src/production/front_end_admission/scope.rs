@@ -1,7 +1,9 @@
 use super::front_end;
 use crate::production::{
     AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, SceneContent,
-    SceneFrame, SceneOutputs, Unsupported, played, scope::Carried, systems::Admitted,
+    SceneFrame, SceneOutputs, Unsupported, played,
+    scope::Carried,
+    systems::{self, Admitted},
 };
 use crate::state::video::Video;
 use crate::{ModeState, State, VideoState};
@@ -23,7 +25,7 @@ pub(in crate::production) struct Snapshot<Music> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::production) struct Opening {
     pub snapshot: Snapshot<OpeningMusicState>,
-    pub turn: crate::production::systems::SceneProgress,
+    pub before: systems::BeforeScene,
     pub content: Arc<front_end::CheckpointContent>,
     pub rules: front_end::OpeningRules,
 }
@@ -43,7 +45,7 @@ impl Snapshot<OpeningMusicState> {
             appearance,
             camera,
             audio,
-            figure: None,
+            figure: _,
         } = world
         else {
             return Err(AdmissionFault::WrongScope);
@@ -98,9 +100,9 @@ impl Snapshot<OpeningMusicState> {
     }
 
     pub(in crate::production) fn admit(
-        mut self,
+        self,
         inputs: &mut Context,
-        selection: crate::production::Selection,
+        before: systems::BeforeScene,
     ) -> Result<Admitted, AdmissionFault> {
         let (Some(SceneContent::FrontEnd(content)), Some(screens)) =
             (inputs.content.scene.take(), inputs.rules.front_end.take())
@@ -114,7 +116,7 @@ impl Snapshot<OpeningMusicState> {
             .validate(Some(&self.video), &content, screens.power_on)
             .map_err(AdmissionFault::FrontEnd)?;
         Ok(Admitted::FrontEnd(Box::new(Opening {
-            turn: crate::production::systems::SceneProgress::take(selection, &mut self.progress)?,
+            before,
             snapshot: self,
             content: Arc::from(content),
             rules: front_end::OpeningRules {
@@ -181,27 +183,34 @@ impl Opening {
     pub(in crate::production) fn save(
         &self,
     ) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
-        match &self.turn {
-            crate::production::systems::SceneProgress::Alone => {
-                canonical::try_to_bytes(&self.snapshot)
-            }
-            crate::production::systems::SceneProgress::WithProgress(_) => {
-                let mut world = self
-                    .snapshot
-                    .handoff(ModeState::FrontEnd(self.snapshot.front.clone()));
-                self.turn.restore(&mut world);
-                crate::exact::checkpoint::save_world(&world)
-            }
+        if self.before.selection == systems::scene_selection() {
+            canonical::try_to_bytes(&self.snapshot)
+        } else {
+            crate::exact::checkpoint::save_world(&self.checkpoint())
+        }
+    }
+
+    pub(in crate::production) fn checkpoint(&self) -> State<OpeningMusicState> {
+        State {
+            figure: self.before.figure,
+            ..self
+                .snapshot
+                .handoff(ModeState::FrontEnd(self.snapshot.front.clone()))
         }
     }
 
     pub(in crate::production) fn advance(
         &mut self,
+        inputs: &Context,
         input: FrameInput<'_>,
-        rules: &crate::production::Rules,
     ) -> Result<Bus, ProductionFault> {
-        let bus = self.turn.advance(rules, input)?;
-        let SceneFrame::FrontEnd(cut) = input.scene_only()? else {
+        let bus = self.before.advance(
+            &mut self.snapshot.carried,
+            self.snapshot.progress.as_mut(),
+            inputs,
+            input,
+        )?;
+        let SceneFrame::FrontEnd(cut) = input.required_scene()? else {
             return Err(ProductionFault::WrongScope);
         };
         let scope = front_end::CheckpointScope {

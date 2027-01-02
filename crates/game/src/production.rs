@@ -149,7 +149,7 @@ impl Production {
         content: Content,
         rules: Rules,
     ) -> Result<Self, AdmissionFault> {
-        systems::validate(&state, selection, &content, &rules)?;
+        systems::validate(&state, selection, &content)?;
         let identity = Identity::new(&content, &rules)?;
         Context {
             content,

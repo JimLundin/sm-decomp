@@ -1,7 +1,7 @@
 use super::{
-    AdmissionFault, Admitted, Bus, Content, FrameInput, FrameWork, ProductionFault, ProgressScope,
-    Rules, SceneContent, SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout,
-    departure, escape_departure, front_end, landing_site, played,
+    AdmissionFault, Admitted, Bus, Content, FrameInput, ProductionFault, Rules, SceneContent,
+    SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout, departure,
+    escape_departure, front_end, landing_site, played,
 };
 use crate::production::{
     Context, Production,
@@ -20,10 +20,9 @@ pub(in crate::production) struct Scope {
     pub video: Box<Video>,
     pub clock: played::frame::State,
     pub progress: Progress,
-    pub selection: Selection,
+    pub before: super::BeforeScene,
     pub carried: Carried,
     pub shots: Option<Box<projectiles::State>>,
-    pub figure: Option<player::appearance::Figure>,
     spare: Option<Box<front_end::Cartridge>>,
 }
 
@@ -224,10 +223,12 @@ impl Scope {
             video: video.ok_or_else(wrong)?,
             clock,
             progress,
-            selection,
+            before: super::BeforeScene {
+                selection,
+                figure: world.figure,
+            },
             carried,
             shots: world.projectiles,
-            figure: world.figure,
             spare,
         })))
     }
@@ -246,7 +247,7 @@ impl Scope {
             appearance: self.carried.appearance,
             camera: self.carried.camera,
             audio: self.carried.audio.clone(),
-            figure: self.figure,
+            figure: self.before.figure,
             progress: Some(self.progress.clone()),
             projectiles: self.shots.clone(),
             video: Some(self.video.clone().into()),
@@ -261,10 +262,10 @@ impl Scope {
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         let mut next = self.clone();
-        let bus = next.before_scene(inputs, input)?;
-        let cut = input.scene.ok_or(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Scene),
-        ))?;
+        let bus =
+            next.before
+                .advance(&mut next.carried, Some(&mut next.progress), inputs, input)?;
+        let cut = input.required_scene()?;
         let screen = played::frame::Screen {
             video: &mut next.video,
             clock: &mut next.clock,
@@ -275,46 +276,6 @@ impl Scope {
             scene: Some(SceneOutputs::Escape(output)),
             ..bus
         })
-    }
-
-    fn before_scene(
-        &mut self,
-        inputs: &Context,
-        input: FrameInput<'_>,
-    ) -> Result<Bus, ProductionFault> {
-        if self.selection == super::scene_selection() {
-            input.require_separate()?;
-            Ok(Bus::default())
-        } else if super::is_scene_pair(self.selection) {
-            ProgressScope::new(&mut self.progress, &inputs.rules.progress).advance(input)
-        } else {
-            self.mixed(inputs, input)
-        }
-    }
-
-    fn mixed(&mut self, inputs: &Context, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        let mut selection = self.selection;
-        selection.remove(System::Scene);
-        let mut world = State {
-            movement: self.carried.movement,
-            appearance: self.carried.appearance,
-            camera: self.carried.camera,
-            audio: self.carried.audio.take(),
-            figure: self.figure,
-            progress: Some(self.progress.clone()),
-            ..State::default()
-        };
-        let bus = FrameWork::systems(&mut world, &inputs.content, &inputs.rules)
-            .advance(selection, input)?;
-        self.carried = Carried {
-            movement: world.movement,
-            appearance: world.appearance,
-            camera: world.camera,
-            audio: world.audio,
-        };
-        self.figure = world.figure;
-        self.progress = world.progress.ok_or(ProductionFault::WrongScope)?;
-        Ok(bus)
     }
 }
 

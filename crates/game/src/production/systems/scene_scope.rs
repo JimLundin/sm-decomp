@@ -1,7 +1,7 @@
 use super::{
-    AdmissionFault, Admitted, Bus, Content, FrameInput, FrameWork, ProductionFault, Rules,
-    SceneContent, SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout, discovery,
-    flashback, flight_admission, front_end, intro, intro_rooms, played,
+    AdmissionFault, Admitted, Bus, Content, FrameInput, ProductionFault, Rules, SceneContent,
+    SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout, discovery, flashback,
+    flight_admission, front_end, intro, intro_rooms, played,
 };
 use crate::production::{
     AppearanceContent, Context, MovementContent, Production, playback, scope::Carried,
@@ -15,14 +15,12 @@ use std::sync::Arc;
 pub(in crate::production) struct Scope {
     scene: Scene,
     pub other: Other,
-    pub selection: Selection,
-    pub turn: super::SceneProgress,
+    pub before: super::BeforeScene,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(in crate::production) struct Other {
     pub carried: Carried,
-    pub figure: Option<player::appearance::Figure>,
     pub progress: Option<Progress>,
     pub shots: Option<Box<projectiles::State>>,
     pub video: Option<VideoState>,
@@ -277,7 +275,6 @@ impl From<State<OpeningMusicState>> for Other {
                 camera: world.camera,
                 audio: world.audio,
             },
-            figure: world.figure,
             progress: world.progress,
             shots: world.projectiles,
             video: world.video,
@@ -295,7 +292,7 @@ impl From<Other> for State<OpeningMusicState> {
             appearance: other.carried.appearance,
             camera: other.carried.camera,
             audio: other.carried.audio,
-            figure: other.figure,
+            figure: None,
             progress: other.progress,
             projectiles: other.shots,
             video: other.video,
@@ -332,18 +329,21 @@ impl Scope {
             }
             _ => Err(AdmissionFault::WrongScope),
         }?;
-        let turn = super::SceneProgress::take(selection, &mut world.progress)?;
         Ok(Admitted::Scene(Box::new(Self {
             scene,
+            before: super::BeforeScene {
+                selection,
+                figure: world.figure,
+            },
             other: world.into(),
-            selection,
-            turn,
         })))
     }
 
     pub(in crate::production) fn checkpoint(&self) -> State<OpeningMusicState> {
-        let mut state = State::from(self.other.clone());
-        self.turn.restore(&mut state);
+        let state = State {
+            figure: self.before.figure,
+            ..State::from(self.other.clone())
+        };
         let mode = Some(self.scene.mode());
         match &self.scene {
             Scene::Blackout(scope) => State {
@@ -380,32 +380,18 @@ impl Scope {
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let bus = self.before_scene(inputs, input)?;
-        let cut = input.scene.ok_or(ProductionFault::Unsupported(
-            Unsupported::MissingSystemInput(System::Scene),
-        ))?;
+        let bus = self.before.advance(
+            &mut self.other.carried,
+            self.other.progress.as_mut(),
+            inputs,
+            input,
+        )?;
+        let cut = input.required_scene()?;
         let scene = self.scene.advance(cut, &inputs.rules)?;
         Ok(Bus {
             scene: Some(scene),
             ..bus
         })
-    }
-
-    fn before_scene(
-        &mut self,
-        inputs: &Context,
-        input: FrameInput<'_>,
-    ) -> Result<Bus, ProductionFault> {
-        if super::is_scene_pair(self.selection) {
-            return self.turn.advance(&inputs.rules, input);
-        }
-        let mut systems = self.selection;
-        systems.remove(System::Scene);
-        let mut world = State::from(std::mem::take(&mut self.other));
-        let bus = FrameWork::systems(&mut world, &inputs.content, &inputs.rules)
-            .advance(systems, input)?;
-        self.other = world.into();
-        Ok(bus)
     }
 
     pub(in crate::production) const fn appearance(
@@ -502,7 +488,7 @@ impl Scope {
         if let Scene::Rooms(room) = &self.scene {
             return Some(room.samus.figure);
         }
-        self.other.figure
+        self.before.figure
     }
 }
 

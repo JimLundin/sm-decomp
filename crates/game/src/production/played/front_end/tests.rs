@@ -1340,3 +1340,55 @@ fn mixed_opening_refuses_an_unselected_appearance_pack() {
     );
     assert_eq!(mixed.save().unwrap(), before);
 }
+
+fn with_opening_audio(live: &crate::production::Production) -> crate::production::Production {
+    use crate::production::{self, Production, System, tests::fixtures};
+    let seed = crate::State {
+        audio: Some(Box::new(fixtures::transport())),
+        ..live.opening().unwrap().checkpoint()
+    };
+    let bytes = crate::exact::checkpoint::save_world(&seed).unwrap();
+    let mixed = Production::admit_world(
+        seed,
+        set_of([System::Scene, System::Audio]),
+        production::Content {
+            audio: Some(Box::new(fixtures::audio_content())),
+            ..live.checkpoint_content()
+        },
+        live.full_context().rules,
+    )
+    .unwrap();
+    assert_eq!(mixed.save().unwrap().state, bytes);
+    mixed
+}
+
+#[test]
+fn audio_and_opening_commit_only_after_the_complete_turn() {
+    use crate::production::{
+        AudioFrame, FrameInput, ProductionFault, SceneFrame, System, Unsupported, tests::fixtures,
+    };
+    let live = power_on_production();
+    let mut mixed = with_opening_audio(&live);
+    let saved = mixed.save().unwrap();
+    let audio = FrameInput::from(AudioFrame {
+        work: &[],
+        cadence: fixtures::silent_cadence(),
+    });
+    assert_eq!(
+        mixed.advance(audio),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert_eq!(mixed.save().unwrap(), saved);
+    let mut resumed = mixed.restore_from(&saved).unwrap();
+    let input = FrameInput {
+        scene: Some(SceneFrame::FrontEnd(boot_cut())),
+        ..audio
+    };
+    let bus = mixed.advance(input).unwrap();
+    assert_ne!(bus.audio, None);
+    assert_eq!(resumed.advance(input), Ok(bus));
+    assert_ne!(mixed.front_end(), live.front_end());
+    assert_eq!(resumed, mixed);
+}

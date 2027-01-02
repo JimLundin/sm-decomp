@@ -26,6 +26,7 @@ pub(in crate::production) struct RoomState<Room, Systems, Shots> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::production) struct Played {
+    pub before: systems::BeforeScene,
     pub snapshot: Box<RoomSnapshot>,
     pub carried: Carried,
     pub admission: Arc<RoomAdmission>,
@@ -124,6 +125,7 @@ impl RoomState<Box<RoomSnapshot>, Carried, Box<projectiles::State>> {
     pub(in crate::production) fn admit(
         self,
         inputs: &mut Context,
+        before: systems::BeforeScene,
     ) -> Result<systems::Admitted, AdmissionFault> {
         let (Some(SceneContent::Played(content)), Some(rules)) =
             (inputs.content.scene.take(), inputs.rules.played.take())
@@ -141,8 +143,14 @@ impl RoomState<Box<RoomSnapshot>, Carried, Box<projectiles::State>> {
             inputs.rules.door_contacts.as_ref(),
             self.shots.as_deref(),
         )?;
+        if before.selection != systems::scene_selection()
+            && (self.shots.is_some() || inputs.content.projectiles.is_some())
+        {
+            return Err(AdmissionFault::WrongScope);
+        }
         let armed = Armed::admit(self.shots, inputs)?;
         Ok(systems::Admitted::Played(Box::new(Played {
+            before,
             snapshot: self.snapshot,
             carried: self.carried,
             admission: Arc::new(RoomAdmission {
@@ -159,6 +167,15 @@ impl Played {
     pub(in crate::production) fn save(
         &self,
     ) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
+        if self.before.selection != systems::scene_selection() {
+            let world = State {
+                mode: Some(ModeState::Played(Box::new(self.snapshot.room.clone()))),
+                video: Some(VideoState::Room(self.snapshot.video.clone())),
+                figure: self.before.figure,
+                ..self.leaving()
+            };
+            return crate::exact::checkpoint::save_world(&world);
+        }
         canonical::try_to_bytes(&RoomState {
             snapshot: &self.snapshot,
             carried: &self.carried,
@@ -172,6 +189,7 @@ impl Played {
 
     pub(in crate::production) fn advance(
         &mut self,
+        inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         if self.armed.is_some()
@@ -182,7 +200,13 @@ impl Played {
                 power::Refusal::UnsupportedVisit,
             )));
         }
-        let turn = input.scene_only()?;
+        let bus = self.before.advance(
+            &mut self.carried,
+            Some(&mut self.snapshot.progress),
+            inputs,
+            input,
+        )?;
+        let turn = input.required_scene()?;
         let sources = self.admission.sources();
         let scene = match (&mut self.armed, turn) {
             (Some(armed), SceneFrame::DoorContacts(cut)) => {
@@ -195,7 +219,7 @@ impl Played {
         }?;
         Ok(Bus {
             scene: Some(scene),
-            ..Bus::default()
+            ..bus
         })
     }
 }
@@ -277,5 +301,16 @@ impl Production {
             return Some(scope.admission.content());
         }
         self.context.content.scene.as_ref()?.played()
+    }
+}
+
+impl Carried {
+    pub(in crate::production) fn replace_from(&mut self, world: &mut State<OpeningMusicState>) {
+        *self = Self {
+            movement: world.movement,
+            appearance: world.appearance,
+            camera: world.camera,
+            audio: world.audio.take(),
+        };
     }
 }

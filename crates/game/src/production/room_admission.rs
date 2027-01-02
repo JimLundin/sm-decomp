@@ -73,12 +73,11 @@ impl Production {
             | (systems::Admitted::Scene(_) | systems::Admitted::Escape(_), _) => {
                 Err(looks::Fault::NoAppearance)
             }
-            (systems::Admitted::FrontEnd(scope), _) => match scope.turn {
-                systems::SceneProgress::Alone => {
-                    switch_content_look(&mut self.context.content, pack)
-                }
-                systems::SceneProgress::WithProgress(_) => Err(looks::Fault::NoAppearance),
-            },
+            (systems::Admitted::FrontEnd(scope), _)
+                if scope.before.selection != systems::scene_selection() =>
+            {
+                Err(looks::Fault::NoAppearance)
+            }
             _ => switch_content_look(&mut self.context.content, pack),
         }
     }
@@ -235,12 +234,12 @@ impl RoomAdmission {
         let (Some(current), Some(admitted)) = (
             flight
                 .scene_scope()
-                .filter(|scene| scene.other.shots.is_none() && scene.other.figure.is_none()),
+                .filter(|scene| scene.other.shots.is_none() && scene.before.figure.is_none()),
             flight.flight_scope(),
         ) else {
             return Err(AdmissionFault::WrongScope);
         };
-        systems::check_scope(current.selection, systems::scene_selection())?;
+        systems::check_scope(current.before.selection, systems::scene_selection())?;
         same_format(admitted.content.format(), &self.content.cartridge_format)?;
         let mut clock = admitted.clock;
         let played::start::StartedRoom { room, video } =
@@ -381,7 +380,9 @@ impl Production {
     ) -> Result<EscapeHud, ShaftAdmissionFault> {
         let scope = self
             .room_scope()
-            .filter(|scope| scope.armed.is_none())
+            .filter(|scope| {
+                scope.armed.is_none() && scope.before.selection == systems::scene_selection()
+            })
             .ok_or(ShaftAdmissionFault::Scope)?;
         let mut room = scope.snapshot.room.clone();
         let mut video = scope.snapshot.video.clone();
@@ -606,7 +607,7 @@ impl RoomState<Box<RoomSnapshot>, scope::Carried, Box<projectiles::State>> {
     fn production(self, mut context: Context) -> Result<Production, AdmissionFault> {
         Ok(Production {
             journey: None,
-            admitted: self.admit(&mut context)?,
+            admitted: self.admit(&mut context, systems::BeforeScene::alone())?,
             context: Box::new(context),
         })
     }
@@ -748,39 +749,6 @@ impl PlayedWorld<'_> {
             )
             .map_err(played_fault)
     }
-}
-
-pub(super) fn advance_mixed(
-    world: &mut crate::State<OpeningMusicState>,
-    content: &played::Content,
-    rules: &played::Rules,
-    frame: SceneFrame<'_>,
-) -> Result<SceneOutputs, ProductionFault> {
-    let sources = Sources { content, rules };
-    mixed_room(world)?.advance(sources, frame)
-}
-
-fn mixed_room(
-    world: &mut crate::State<OpeningMusicState>,
-) -> Result<PlayedWorld<'_>, super::ProductionFault> {
-    let crate::State {
-        mode: Some(crate::ModeState::Played(room)),
-        video: Some(crate::VideoState::Room(video)),
-        cartridge,
-        frame_clock: Some(clock),
-        progress: Some(progress),
-        ..
-    } = world
-    else {
-        return Err(ProductionFault::WrongScope);
-    };
-    Ok(PlayedWorld {
-        room,
-        video,
-        cartridge: cartridge.as_deref_mut(),
-        clock,
-        progress,
-    })
 }
 
 struct HeldRoom {
