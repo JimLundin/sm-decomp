@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from os import fsdecode, utime
 from pathlib import Path, PurePosixPath
@@ -13,6 +12,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import amend, to
 from std.result import Err, Ok
 
 from sm_tools.core.ci.replay_data import INSTALLED
@@ -21,6 +21,7 @@ from sm_tools.core.faults.check_mutants import (
     DOMAINS,
     MANIFEST,
     PLAYED_RUNNER,
+    Coverage,
     Fault,
     Manifest,
     Replay,
@@ -185,8 +186,8 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         case="steam/0-200",
         rule="PuffTouches",
     )
-    placement = replace(fault, name="placement", rule="VentPlaced")
-    unassigned = replace(fault, name="unassigned", rule=None)
+    placement = amend(fault, to(Fault, name="placement", rule="VentPlaced"))
+    unassigned = amend(fault, to(Fault, name="unassigned", rule=None))
 
     def report(logs: OrderedSequence[str]) -> FrozenList[str]:
         return rule_coverage(
@@ -196,7 +197,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         )
 
     contact = kill_block(fault)
-    other = kill_block(replace(placement, case="other/0-200"))
+    other = kill_block(amend(placement, to(Fault, case="other/0-200")))
     _, _, other_restoration, *_ = other
     *_, other_resumed, _, _ = other
     *_, contact_pass = contact
@@ -219,7 +220,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
             *contact[3:],
         ),
         "wrong resumed case": (*contact[:5], other_resumed, *contact[6:]),
-        "wrong kill name": kill_block(replace(fault, name="contacts")),
+        "wrong kill name": kill_block(amend(fault, to(Fault, name="contacts"))),
         "unassigned": kill_block(unassigned),
         "orphaned pass": contact[-1:],
         "missing restoration": (*contact[:2], *contact[3:]),
@@ -274,9 +275,11 @@ def test_selection_preserves_manifest_order_and_original_switches(
     assert inputs.files.get(root / MANIFEST) == (ROOT / MANIFEST).read_bytes()
     assert len(loaded.select()) == len(loaded.faults)
     first, second, *_ = loaded.faults
-    pair = replace(second, case=first.case)
-    extra = replace(first, name="unrelated", case="another/case")
-    manifest = replace(loaded, faults=FrozenList(first, extra, pair))
+    pair = amend(second, to(Fault, case=first.case))
+    extra = amend(first, to(Fault, name="unrelated", case="another/case"))
+    manifest = amend(
+        loaded, to(Manifest, faults=FrozenList(first, extra, pair))
+    )
     assert FrozenList.of(manifest.select(case=first.case).items()) == (
         (1, first),
         (3, pair),
@@ -349,7 +352,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
     fabricated_repository(tmp_path)
     original = fault_manifest((tmp_path / MANIFEST).read_text())
     fault, other = original.faults
-    selected = replace(original, faults=FrozenList(other, fault))
+    selected = amend(original, to(Manifest, faults=FrozenList(other, fault)))
     frozen = FrozenInputs(files=FrozenOrderedDict())
     calls = tmp_path / "replay-calls.log"
     selectable = selectable_fixture(tmp_path, calls=calls, case=fault.case)
@@ -474,7 +477,7 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         "played row-1 0 9",
         "../row-1/0-9",
     ):
-        invalid = (indexed, replace(played, case=selector))
+        invalid = (indexed, amend(played, to(Fault, case=selector)))
         result = validate_coverage(known, faults=FrozenList.of(invalid))
         assert isinstance(result, Err)
     write(
@@ -980,10 +983,10 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         assert isinstance(validate_coverage(known, faults=kept), Err)
     first, *rest = faults
     for changed in (
-        replace(first, responsibility="contact"),
-        replace(first, case="blocks/missing-requests"),
-        replace(first, rule="samus-movement/DoesNotExist"),
-        replace(first, rule="shared-random/AdvanceRandom"),
+        amend(first, to(Fault, responsibility="contact")),
+        amend(first, to(Fault, case="blocks/missing-requests")),
+        amend(first, to(Fault, rule="samus-movement/DoesNotExist")),
+        amend(first, to(Fault, rule="shared-random/AdvanceRandom")),
     ):
         result = validate_coverage(known, faults=FrozenList(changed, *rest))
         assert isinstance(result, Err)
@@ -999,7 +1002,9 @@ def test_every_case_rule_is_a_catalogue_entry() -> None:
         declared - FrozenOrderedSet.of(fault.rule for fault in faults)
     )
     published = FrozenList.of(rule for rule in known.rules if rule != missing)
-    result = validate_coverage(replace(known, rules=published), faults=faults)
+    result = validate_coverage(
+        amend(known, to(Coverage, rules=published)), faults=faults
+    )
     assert isinstance(result, Err)
 
 

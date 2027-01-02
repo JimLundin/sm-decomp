@@ -1,8 +1,8 @@
-from dataclasses import replace
 from typing import Final
 
 import pytest
 from std.collections import FrozenList
+from std.record import amend, to
 
 from sm_tools.core.ci.proof import (
     AUDIT,
@@ -16,7 +16,7 @@ from sm_tools.core.ci.steps import reproduce
 from sm_tools.shell.application.ci_proof import qualify
 from tests.ci.proof import FULL, HEAD, LAND, REPORT, VALID, jobs, listing
 
-MAIN: Final = replace(LAND, number=None, branch=None)
+MAIN: Final = amend(LAND, to(Target, number=None, branch=None))
 LIST: Final = f"actions/workflows/ci.yml/runs?head_sha={HEAD}&event=pull_request&per_page=100"
 JOBS: Final = "actions/runs/57/attempts/2/jobs?per_page=100"
 

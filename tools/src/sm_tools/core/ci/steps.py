@@ -1,9 +1,8 @@
-from dataclasses import replace
 from functools import reduce
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record
+from std.record import amend, record, to
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST
@@ -108,15 +107,18 @@ def checked_unit(state: Verification, unit: Unit) -> Verification | None:
         or (state.language and state.language != unit.language)
     ):
         return None
-    return replace(
+    return amend(
         state,
-        language=unit.language,
-        unproven=state.unproven + int(unit.status == "unproven"),
-        rust_tests=state.rust_tests
-        or (
-            unit.language == "rust"
-            and unit.check == "test"
-            and unit.status == "unproven"
+        to(
+            Verification,
+            language=unit.language,
+            unproven=state.unproven + int(unit.status == "unproven"),
+            rust_tests=state.rust_tests
+            or (
+                unit.language == "rust"
+                and unit.check == "test"
+                and unit.status == "unproven"
+            ),
         ),
     )
 

@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from sys import executable
 from typing import Final, final
@@ -6,7 +5,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import amend, record, to
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_data import INSTALLED, LOCK, PINS, stamp
@@ -253,7 +252,7 @@ def test_reviewed_selection_withholds_binding_for_wrong_inputs(
     job = reviewed_run(tmp_path)
     (tmp_path / "install/other-cache").mkdir()
     environment = job.environment | FrozenOrderedDict((name, value))
-    assert replace(job, environment=environment).start() == 0
+    assert amend(job, to(ReviewedRun, environment=environment)).start() == 0
     receipt = saved_receipt(job.output)
     assert receipt.passed
     assert "tree" not in receipt.inputs

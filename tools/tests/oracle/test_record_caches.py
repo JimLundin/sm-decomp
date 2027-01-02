@@ -1,5 +1,4 @@
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import replace
 from hashlib import sha256
 from io import StringIO
 from itertools import accumulate
@@ -11,7 +10,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record
+from std.record import amend, record, to
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.shell.interfaces.oracle.record_caches import (
@@ -348,7 +347,9 @@ def test_a_cache_from_another_lsnes_or_server_is_regenerated(rig: Rig) -> None:
     rig.assert_recorded("drift")
     _ = rig.paths.lsnes.write_text("another synthetic lsnes\n")
     rig.assert_recorded("drift")
-    replace(rig, server=digest(b"another server")).assert_recorded("drift")
+    amend(rig, to(Rig, server=digest(b"another server"))).assert_recorded(
+        "drift"
+    )
     assert rig.called() == ("drift",) * 3
 
 

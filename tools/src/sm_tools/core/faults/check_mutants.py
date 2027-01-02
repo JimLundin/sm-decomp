@@ -322,7 +322,7 @@ def coverage(
         )
         for case in index
     )
-    supported = FrozenOrderedSet[str].of(
+    supported: FrozenOrderedSet[str] = FrozenOrderedSet.of(
         case.id for case in baseline if case.status == "pass"
     )
     return Coverage(

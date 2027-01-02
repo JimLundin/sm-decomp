@@ -1,10 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import amend, to
 from std.result import raised
 
 from sm_tools.core.repository.data import ReplayCaseId
@@ -245,7 +245,7 @@ def qualify_reference(reference: Path, recipe: Recipe) -> str:
 def capture_pair(segment: Segment, lock: Path, *, candidate: str) -> None:
     def capture_row(row: str) -> None:
         with temporary_directory(parent=segment.folder) as temp:
-            _ = replace(segment, lock=lock, row=row).record(
+            _ = amend(segment, to(Segment, lock=lock, row=row)).record(
                 bundle=segment.folder, temp=temp
             )
 

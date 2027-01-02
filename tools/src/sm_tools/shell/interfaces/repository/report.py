@@ -148,7 +148,7 @@ def catalog_case(row: CatalogCaseRow) -> Case:
         id=declaration.get("id"),
         rules=declaration.get("rules"),
         source=start.get("source"),
-        declaration=FrozenOrderedDict[str, TomlValue].of_pairs(
+        declaration=FrozenOrderedDict.of_pairs(
             (
                 key,
                 FrozenOrderedDict(source=value.items())

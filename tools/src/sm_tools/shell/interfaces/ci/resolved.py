@@ -309,7 +309,9 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
         message = "Rust construction and fixture checks failed"
         raise ValueError(message)
     workspace = read_metadata(cargo_metadata(root, "--locked", "--no-deps"))
-    members = FrozenOrderedSet[str].of(workspace.get("workspace_members", ()))
+    members: FrozenOrderedSet[str] = FrozenOrderedSet.of(
+        workspace.get("workspace_members", ())
+    )
     build = scratch / "target"
     done = output(
         "cargo",

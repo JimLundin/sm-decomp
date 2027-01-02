@@ -1,4 +1,3 @@
-from dataclasses import replace
 from json import dumps
 from os import environ, pathsep
 from pathlib import Path
@@ -8,6 +7,7 @@ from typing import Final
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import amend, to
 
 from sm_tools.core.ci.engine_size import (
     Elf,
@@ -125,7 +125,7 @@ def test_a_symbol_the_demangler_leaves_alone_shows_its_own_name() -> None:
 
 def test_the_report_shows_each_size_against_the_baseline() -> None:
     current = elf()
-    baseline = replace(sizes(current), text=40, bss=60)
+    baseline = amend(sizes(current), to(Sizes, text=40, bss=60))
     text = report(baseline, current)
     assert "| .text | 40 | 32 | -8 |" in text
     assert "| .bss | 60 | 64 | +4 |" in text

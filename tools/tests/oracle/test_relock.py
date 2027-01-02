@@ -1,4 +1,3 @@
-from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Final
@@ -11,6 +10,7 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
+from std.record import amend, to
 from std.result import Err, Ok
 
 from sm_tools.core.oracle.raw_record import HEADER, MEMORY_END, WRAM
@@ -156,7 +156,7 @@ def test_a_table_without_a_frame_counter_takes_the_captures(
 def test_seed_identity_includes_the_capture_and_index() -> None:
     first = IndexedSeed(capture="b", index=2, seed=WITH_COUNTER)
     other = IndexedSeed(capture="a", index=2, seed=WITHOUT_COUNTER)
-    last = replace(other, capture="b", index=1)
+    last = amend(other, to(IndexedSeed, capture="b", index=1))
     result = indexed_seeds(FrozenList(first, other, last))
     assert isinstance(result, Ok)
     (a, _), (b, seeds) = result.value.items()
@@ -169,7 +169,7 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
         FrozenList(
             first,
             other,
-            replace(first, seed=WITHOUT_COUNTER),
+            amend(first, to(IndexedSeed, seed=WITHOUT_COUNTER)),
         )
     )
     assert isinstance(repeated, Err)
@@ -177,8 +177,8 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
 
 
 def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
-    short = replace(CUT, rung=8000, frame=9000)
-    late = replace(CUT, index=2, frame=8600)
+    short = amend(CUT, to(Cut, rung=8000, frame=9000))
+    late = amend(CUT, to(Cut, index=2, frame=8600))
     longest, shorter = window_order(FrozenList(short, late, CUT))
     assert longest.cuts == (late, CUT)
     assert shorter.cuts == (short,)
@@ -297,7 +297,7 @@ def test_realign_checks_recovered_record_before_replacing_seed(
         _ = (Path(stage_path) / cut.name).write_bytes(recut)
         return 0
 
-    working = replace(base, execute=logged)
+    working = amend(base, to(Relock, execute=logged))
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = working.run("realign")
@@ -436,7 +436,7 @@ def test_cut_requires_a_successful_full_ppu_recording(
         _ = (Path(destination) / "0001.record").write_bytes(data)
         return status
 
-    working = replace(base, execute=logged)
+    working = amend(base, to(Relock, execute=logged))
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = working.run("cut")

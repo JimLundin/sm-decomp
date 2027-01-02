@@ -1,12 +1,11 @@
 import sys
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record
+from std.record import amend, record, to
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -139,7 +138,7 @@ class Report:
             return self
         _ = sys.stdout.writelines(f"{message}\n" for message in fresh)
         _ = sys.stdout.flush()
-        return replace(self, seen=self.seen | fresh)
+        return amend(self, to(Report, seen=self.seen | fresh))
 
     def measured(self, found: Record) -> Report:
         if found.get("record") != "check":
@@ -150,9 +149,12 @@ class Report:
             outcome=found.get("status", ""),
         )
         count = self.totals.get(key, 0)
-        reported = replace(
+        reported = amend(
             self,
-            totals=self.totals | FrozenOrderedDict((key, count + 1)),
+            to(
+                Report,
+                totals=self.totals | FrozenOrderedDict((key, count + 1)),
+            ),
         )
         if (
             count == 0
@@ -181,8 +183,9 @@ def stream_checks(
         if on_line is not None:
             on_line(line)
         if measure and measurements.dependency(line):
-            return replace(
-                report, dependencies=FrozenList(*report.dependencies, line)
+            return amend(
+                report,
+                to(Report, dependencies=FrozenList(*report.dependencies, line)),
             )
         found = record_of(line)
         if found is None:

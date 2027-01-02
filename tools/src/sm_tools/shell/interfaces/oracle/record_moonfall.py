@@ -1,5 +1,4 @@
 import hashlib
-from dataclasses import replace
 from pathlib import Path
 from shutil import copyfile
 from sys import stdout
@@ -7,6 +6,7 @@ from typing import Final, Protocol, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
+from std.record import amend, to
 from std.result import Err, catching, raised
 
 from sm_tools.core.ci.replay_data import ROW
@@ -248,7 +248,7 @@ def segment(
             })
         ),
     )
-    return replace(run, lock=lock, folder=folder)
+    return amend(run, to(Segment, lock=lock, folder=folder))
 
 
 def trace(run: Segment, *, count: int) -> FrozenList[Motion]:
@@ -404,7 +404,7 @@ def changed_trace(
     )
     miss = segment(run, "without-jump", seed=seed, samples=changed)
     match catching(ValueError)(trace)(
-        replace(miss, lock=control.lock), count=count
+        amend(miss, to(Segment, lock=control.lock)), count=count
     ):
         case Err(error) if str(error) == f"{run.row}: pad pin differs":
             return trace(miss, count=count)

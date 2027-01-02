@@ -792,7 +792,7 @@ def front_end_findings(
         dependencies = FrozenList.of(
             closure(graph, names=names, kinds=DEPENDENCY_KINDS)
         )
-        building = FrozenOrderedSet[str].of(
+        building: FrozenOrderedSet[str] = FrozenOrderedSet.of(
             package.id
             for package in closure(graph, names=names, kinds=BUILD_KINDS)
         )

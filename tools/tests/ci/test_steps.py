@@ -458,7 +458,7 @@ def toy_install(install: Path) -> Pins:
     return pins
 
 
-@pytest.mark.parametrize("nightly", (False, True))
+@pytest.mark.parametrize("nightly", [False, True])
 def test_required_checks_repeat_with_verified_inputs(
     tmp_path: Path,
     *,
@@ -647,7 +647,7 @@ fi
     )
 
 
-@pytest.mark.parametrize("isolated", (False, True))
+@pytest.mark.parametrize("isolated", [False, True])
 def test_trusted_checks_run_and_verify_with_one_fixture_lease(
     tmp_path: Path,
     *,
