@@ -827,22 +827,34 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
 
 mod standing;
 
-#[test]
-fn a_blackout_retries_progress_and_resumes_every_publication() {
-    use crate::production::{FrameInput, Production, Rules, SceneFrame, System};
+fn paired_blackout() -> crate::production::Production {
+    use crate::production::{Production, Rules, System};
     let seed = pending_blackout();
     let mut world = seed.scene_scope().unwrap().checkpoint();
     world.keep_progress(session::progress::Progress::default());
-    let mut live = Production::admit_world(
+    Production::admit_world(
         world,
         types::set_of([System::Scene, System::Progress]),
         seed.checkpoint_content(),
         Rules::default(),
     )
-    .unwrap();
+    .unwrap()
+}
+
+#[test]
+fn a_blackout_retries_progress_and_resumes_every_publication() {
+    use crate::production::{
+        FrameInput, Production, ProductionFault, Rules, SceneFrame, System, Unsupported,
+    };
+    let mut live = paired_blackout();
     let before = live.save().unwrap();
     let reports = [session::progress::Report::ZebetiteDestroyed];
-    assert!(live.advance(reports.as_slice().into()).is_err());
+    assert_eq!(
+        live.advance(reports.as_slice().into()),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
     assert_eq!(live.save().unwrap(), before);
     let mut expected = pending();
     for cut in RESTORED_CUTS {
@@ -853,7 +865,7 @@ fn a_blackout_retries_progress_and_resumes_every_publication() {
         };
         let saved = live.save().unwrap();
         let mut resumed =
-            Production::restore(&saved, seed.checkpoint_content(), Rules::default()).unwrap();
+            Production::restore(&saved, live.checkpoint_content(), Rules::default()).unwrap();
         let turn = live.advance(input).unwrap();
         assert_eq!(resumed.advance(input).unwrap(), turn);
         assert_eq!(resumed, live);
