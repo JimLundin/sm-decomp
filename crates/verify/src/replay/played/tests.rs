@@ -2077,6 +2077,11 @@ fn seed_mode(run: &game::production::Production) -> Option<game::ModeState<Openi
                 .map(|state| game::ModeState::Blackout(Box::new(state.clone())))
         })
         .or_else(|| escape_seed(run))
+        .or_else(|| {
+            run.intro_missiles().map(|state| {
+                game::ModeState::Intro(game::IntroState::Missiles(Box::new(state.clone())))
+            })
+        })
         .or_else(|| run.mode().cloned())
 }
 

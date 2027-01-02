@@ -226,7 +226,7 @@ fn check_protection(turn: &Turn, before: &Production, expected: &[Observation]) 
 fn resumed(game: &Production) -> [Production; 2] {
     let saved = game.save().unwrap();
     let same = game.restore_from(&saved).unwrap();
-    let fresh = Production::restore(&saved, game.content().clone(), Rules::default()).unwrap();
+    let fresh = Production::restore(&saved, game.checkpoint_content(), Rules::default()).unwrap();
     assert_eq!(same.save().unwrap(), saved);
     assert_eq!(fresh.save().unwrap(), saved);
     [same, fresh]
