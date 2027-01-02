@@ -157,7 +157,11 @@ fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
     let assets = import::content(&rom).unwrap().content;
     let admit = |content| RoomAdmission::from_cartridge(content, RoomIntake::STATION).unwrap();
     let imported = admit(&assets);
-    let loaded = data::cache::decode(&data::cache::encode(&assets).unwrap()).unwrap();
+    let loaded = data::cache::decode(
+        content_cache::CARTRIDGE,
+        &data::cache::encode(content_cache::CARTRIDGE, &assets).unwrap(),
+    )
+    .unwrap();
     let restored = admit(&loaded);
     assert!(
         restored.content() == imported.content(),

@@ -9,7 +9,11 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     let rom = crate::rom::required_rom();
     let assets = crate::content(&rom).unwrap().content;
     install(&rom, &file).unwrap();
-    let loaded = cache::decode(&content_cache::read_base(&file).unwrap()).unwrap();
+    let loaded = cache::decode(
+        content_cache::CARTRIDGE,
+        &content_cache::read_base(&file).unwrap(),
+    )
+    .unwrap();
     assert!(
         assets == loaded,
         "the installed cache reads back the imported content"
@@ -20,17 +24,30 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     let damaged: Vec<u8> = body.iter().copied().chain([last ^ 1]).collect();
     std::fs::write(&file, &damaged).unwrap();
     assert_eq!(
-        cache::decode(&content_cache::read_base(&file).unwrap()).err(),
+        cache::decode(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(&file).unwrap()
+        )
+        .err(),
         Some(Fault::Fingerprint)
     );
     std::fs::write(&file, body).unwrap();
     assert_eq!(
-        cache::decode(&content_cache::read_base(&file).unwrap()).err(),
+        cache::decode(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(&file).unwrap()
+        )
+        .err(),
         Some(Fault::Decode(canonical::DecodeError::UnexpectedEnd))
     );
     install(&rom, &file).unwrap();
     assert!(
-        cache::decode(&content_cache::read_base(&file).unwrap()).unwrap() == loaded,
+        cache::decode(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(&file).unwrap()
+        )
+        .unwrap()
+            == loaded,
         "reinstalling replaces the damaged cache"
     );
 }

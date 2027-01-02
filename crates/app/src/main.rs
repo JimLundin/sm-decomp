@@ -9,8 +9,8 @@ fn load(look: Option<&Path>) -> Result<Production, String> {
     let file = content_cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
     let bytes = content_cache::read_base(&file)
         .map_err(|fault| format!("{} Base({fault:?})", file.display()))?;
-    let mut run =
-        Production::load(&bytes).map_err(|fault| format!("{} {fault:?}", file.display()))?;
+    let mut run = Production::load(content_cache::CARTRIDGE, &bytes)
+        .map_err(|fault| format!("{} {fault:?}", file.display()))?;
     if let Some(path) = look {
         let pack = content_cache::read_look(path)
             .map_err(|fault| format!("{} Pack({fault:?})", path.display()))?;

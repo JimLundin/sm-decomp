@@ -84,7 +84,13 @@ fn installations(assets: &data::assets::Content) -> Installations {
     let directory = tempfile::tempdir().unwrap();
     let base = directory.path().join("station.sm-content");
     let look = directory.path().join("standing.sm-look");
-    std::fs::write(&base, data::cache::encode(assets).unwrap().as_slice()).unwrap();
+    std::fs::write(
+        &base,
+        data::cache::encode(content_cache::CARTRIDGE, assets)
+            .unwrap()
+            .as_slice(),
+    )
+    .unwrap();
     let step = |figure: &str| NamedStep {
         figure: figure.to_owned(),
         step: Step::FIRST,
@@ -146,7 +152,8 @@ fn check_restore_order(
         screens: wrong,
         ..production::played::front_end::OpeningRules::REFERENCE
     };
-    let wrong_start = Production::start(&fixture.content.assets, opening).unwrap();
+    let wrong_start =
+        Production::start(content_cache::CARTRIDGE, &fixture.content.assets, opening).unwrap();
     let mut later = plain.restore_from(at(13_311)).unwrap();
     assert_ne!(later.blackout(), None);
     for cut in [13_311, 8506, 8315, 8314, 7512, 568] {

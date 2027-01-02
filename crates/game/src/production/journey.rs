@@ -127,19 +127,21 @@ impl Production {
     }
 
     pub fn start(
+        expected: data::cache::ContentDigest,
         assets: &data::assets::Content,
         rules: front_end::OpeningRules,
     ) -> Result<Self, LoadFault> {
-        data::cache::verify_base(assets).map_err(LoadFault::Base)?;
+        data::cache::verify_base(expected, assets).map_err(LoadFault::Base)?;
         Self::start_admitted(assets, rules, Self::fresh_files)
     }
 
     pub fn start_native(
+        expected: data::cache::ContentDigest,
         assets: &data::assets::Content,
         rules: front_end::OpeningRules,
         files: ::save_files::Cartridge,
     ) -> Result<Self, LoadFault> {
-        data::cache::verify_base(assets).map_err(LoadFault::Base)?;
+        data::cache::verify_base(expected, assets).map_err(LoadFault::Base)?;
         Self::start_admitted(assets, rules, |format| {
             front_end::Cartridge::from_saved_state(format.rules().mount(files))
         })
@@ -149,8 +151,11 @@ impl Production {
         front_end::Cartridge::power_on(format, &super::save_files::fresh_battery())
     }
 
-    pub fn load(bytes: &canonical::CheckpointBytes) -> Result<Self, LoadFault> {
-        let assets = data::cache::decode(bytes).map_err(LoadFault::Base)?;
+    pub fn load(
+        expected: data::cache::ContentDigest,
+        bytes: &canonical::CheckpointBytes,
+    ) -> Result<Self, LoadFault> {
+        let assets = data::cache::decode(expected, bytes).map_err(LoadFault::Base)?;
         Self::start_admitted(
             &assets,
             front_end::OpeningRules::REFERENCE,

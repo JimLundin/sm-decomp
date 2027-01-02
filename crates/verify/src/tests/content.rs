@@ -145,7 +145,8 @@ struct Installer {
 impl Installer {
     fn new(path: std::path::PathBuf, content: &data::assets::Content) -> Self {
         let Envelope { magic, payload } =
-            canonical::from_bytes(&data::cache::encode(content).unwrap()).unwrap();
+            canonical::from_bytes(&data::cache::encode(content_cache::CARTRIDGE, content).unwrap())
+                .unwrap();
         drop(payload);
         Self { path, magic }
     }
@@ -160,7 +161,11 @@ impl Installer {
             canonical::try_to_bytes(&candidate).unwrap().as_slice(),
         )
         .unwrap();
-        game::production::Production::load(&content_cache::read_base(&self.path).unwrap()).err()
+        game::production::Production::load(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(&self.path).unwrap(),
+        )
+        .err()
     }
 
     fn reject(
@@ -172,7 +177,10 @@ impl Installer {
         use data::cache::Fault;
         let mut trial = content.clone();
         missing.remove(&mut trial);
-        assert_eq!(data::cache::encode(&trial), Err(Fault::Content(expected)));
+        assert_eq!(
+            data::cache::encode(content_cache::CARTRIDGE, &trial),
+            Err(Fault::Content(expected))
+        );
         assert_eq!(
             self.installed(&trial),
             Some(game::content::LoadFault::Base(Fault::Fingerprint))

@@ -593,7 +593,7 @@ impl Run<'_> {
         let image = &content.rom;
         let assets = &content.assets;
         let scenes = Scenes::from_import(assets, intro, Part::Opening);
-        let production = Production::start(assets, RULES)
+        let production = Production::start(content_cache::CARTRIDGE, assets, RULES)
             .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
         let Some(admitted) = production.front_end_content() else {
             return Err(data_failure(Some(0), "expected an opening"));

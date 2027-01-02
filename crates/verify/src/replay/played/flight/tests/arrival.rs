@@ -184,6 +184,7 @@ fn reload_pending(
 ) -> Production {
     assert_eq!(&fresh.save().unwrap(), held, "pending room");
     Production::start(
+        content_cache::CARTRIDGE,
         &fixture.content.assets,
         game::production::played::front_end::OpeningRules::REFERENCE,
     )

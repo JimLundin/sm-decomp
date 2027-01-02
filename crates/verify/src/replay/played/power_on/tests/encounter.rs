@@ -186,7 +186,8 @@ fn power_on_uses_the_selected_flashback_threshold() {
         flashback: one_hit_flashback(),
         ..OpeningRules::REFERENCE
     };
-    let mut adjusted = Production::start(&opened.content.assets, rules).unwrap();
+    let mut adjusted =
+        Production::start(content_cache::CARTRIDGE, &opened.content.assets, rules).unwrap();
     for cut in 1..MISS {
         let input = next_input(&mut opening, &mut rows, cut);
         let _ = adjusted.advance_front_end(input).unwrap();
