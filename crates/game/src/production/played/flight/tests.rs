@@ -801,3 +801,45 @@ fn an_unencodable_room_leaves_the_outgoing_flight_intact() {
     );
     assert_eq!(flight.save().unwrap(), before);
 }
+
+#[test]
+fn flight_and_progress_retry_and_resume_together() {
+    use crate::production::{
+        FrameInput, Production, ProductionFault, SceneFrame, System, Unsupported, flight_admission,
+    };
+    let rules = flight_admission::Rules::REFERENCE;
+    let seed = admit(scene(), rules);
+    let mut world = seed.scene_scope().unwrap().checkpoint();
+    world.keep_progress(session::progress::Progress::default());
+    let mut live = Production::admit_world(
+        world,
+        types::set_of([System::Scene, System::Progress]),
+        seed.checkpoint_content(),
+        crate::production::Rules {
+            ceres_flight: Some(rules),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let before = live.save().unwrap();
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    assert_eq!(
+        live.advance(reports.as_slice().into()),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert_eq!(live.save().unwrap(), before);
+    let input = FrameInput {
+        scene: Some(SceneFrame::CeresFlight(finished())),
+        progress: Some(&reports),
+        ..FrameInput::default()
+    };
+    let turn = live.advance(input).unwrap();
+    assert_eq!(turn.progress, Some(session::progress::Asked::Nothing));
+    assert_eq!(live.progress().unwrap().zebetites.get(), 1);
+    let mut restored = restored_production(&live.save().unwrap(), scene(), rules);
+    let next = live.advance(input).unwrap();
+    assert_eq!(restored.advance(input).unwrap(), next);
+    assert_eq!(live, restored);
+}

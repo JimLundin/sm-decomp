@@ -232,13 +232,14 @@ impl RoomAdmission {
     }
 
     pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
-        let Some(current) = flight
-            .scene_scope()
-            .filter(|scene| scene.other.shots.is_none() && scene.other.figure.is_none())
-        else {
+        let (Some(current), Some(admitted)) = (
+            flight
+                .scene_scope()
+                .filter(|scene| scene.other.shots.is_none() && scene.other.figure.is_none()),
+            flight.flight_scope(),
+        ) else {
             return Err(AdmissionFault::WrongScope);
         };
-        let admitted = flight.flight_scope().ok_or(AdmissionFault::WrongScope)?;
         systems::check_scope(current.selection, systems::scene_selection())?;
         same_format(admitted.content.format(), &self.content.cartridge_format)?;
         let mut clock = admitted.clock;

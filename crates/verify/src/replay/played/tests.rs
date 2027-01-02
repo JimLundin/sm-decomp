@@ -2056,28 +2056,31 @@ fn escape_seed(run: &game::production::Production) -> Option<game::ModeState<Ope
     Some(game::ModeState::Escape(Box::new(escape)))
 }
 
+fn seed_mode(run: &game::production::Production) -> Option<game::ModeState<OpeningMusicState>> {
+    run.room_snapshot()
+        .map(|snapshot| game::ModeState::Played(Box::new(snapshot.room.clone())))
+        .or_else(|| {
+            run.front_end().map(|state| {
+                game::ModeState::FrontEnd(Box::new(
+                    game::production::played::front_end::Continuation {
+                        state: state.clone(),
+                    },
+                ))
+            })
+        })
+        .or_else(|| {
+            run.flight()
+                .map(|flight| game::ModeState::CeresFlight(Box::new(flight.clone())))
+        })
+        .or_else(|| escape_seed(run))
+        .or_else(|| run.mode().cloned())
+}
+
 pub(crate) fn seed_world(run: &game::production::Production) -> game::State<OpeningMusicState> {
     game::State {
         movement: run.movement().copied(),
         figure: run.figure(),
-        mode: run
-            .room_snapshot()
-            .map(|snapshot| game::ModeState::Played(Box::new(snapshot.room.clone())))
-            .or_else(|| {
-                run.front_end().map(|state| {
-                    game::ModeState::FrontEnd(Box::new(
-                        game::production::played::front_end::Continuation {
-                            state: state.clone(),
-                        },
-                    ))
-                })
-            })
-            .or_else(|| {
-                run.flight()
-                    .map(|flight| game::ModeState::CeresFlight(Box::new(flight.clone())))
-            })
-            .or_else(|| escape_seed(run))
-            .or_else(|| run.mode().cloned()),
+        mode: seed_mode(run),
         appearance: run.appearance().copied(),
         camera: run.camera().copied(),
         progress: run.progress().cloned(),

@@ -459,7 +459,7 @@ impl CheckpointContent {
         Ok(candidate)
     }
 
-    fn begin_video(&self, video: &mut Video, owners: &Continuation<OpeningMusicState>) {
+    const fn begin_video(&self, video: &mut Video, owners: &Continuation<OpeningMusicState>) {
         display::begin_ceres_flight(video, self.flight.sprite_budget, owners.starting_light());
     }
 

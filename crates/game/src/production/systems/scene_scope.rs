@@ -307,12 +307,12 @@ impl Scope {
         selection: Selection,
         inputs: &mut Context,
     ) -> Result<Admitted, AdmissionFault> {
-        let assets = inputs
+        let content = inputs
             .content
             .scene
             .take()
             .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
-        let scene = match (world.mode.take(), assets) {
+        let scene = match (world.mode.take(), content) {
             (Some(ModeState::Intro(intro)), assets) => {
                 Scene::pair(intro, assets, &mut world, inputs)
             }
