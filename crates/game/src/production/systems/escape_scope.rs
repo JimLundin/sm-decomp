@@ -253,22 +253,20 @@ impl Scope {
         }
     }
 
-    pub(in crate::production) fn advance(
+    pub(in crate::production) fn step_selected(
         &mut self,
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut next = self.clone();
         let bus =
-            next.before
-                .advance((&mut next.carried, Some(&mut next.progress)), inputs, input)?;
+            self.before
+                .advance((&mut self.carried, Some(&mut self.progress)), inputs, input)?;
         let cut = input.required_scene()?;
         let screen = played::frame::Screen {
-            video: &mut next.video,
-            clock: &mut next.clock,
+            video: &mut self.video,
+            clock: &mut self.clock,
         };
-        let output = next.scene.advance(screen, &next.progress, cut)?;
-        *self = next;
+        let output = self.scene.advance(screen, &self.progress, cut)?;
         Ok(Bus {
             scene: Some(SceneOutputs::Escape(output)),
             ..bus

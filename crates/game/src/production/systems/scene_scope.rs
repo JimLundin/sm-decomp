@@ -266,13 +266,6 @@ impl Content {
     }
 }
 
-impl Other {
-    pub(super) fn commit(&mut self, carried: Carried, progress: Option<Progress>) {
-        self.carried = carried;
-        self.progress = progress;
-    }
-}
-
 impl From<State<OpeningMusicState>> for Other {
     fn from(world: State<OpeningMusicState>) -> Self {
         Self {
@@ -382,7 +375,7 @@ impl Scope {
         }
     }
 
-    pub(in crate::production) fn advance(
+    pub(in crate::production) fn step_selected(
         &mut self,
         inputs: &Context,
         input: FrameInput<'_>,

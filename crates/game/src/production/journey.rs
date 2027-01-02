@@ -2,7 +2,6 @@ use super::{
     AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, RoomAdmission,
     SavedProduction, SceneFrame, SceneOutputs, StationTurn,
     played::{self, front_end, hud::EscapeHud},
-    systems::{self, Admitted, FrameWork, ProgressScope},
 };
 use crate::content::{ImportFault, LoadFault, NewGameContent, PowerOnContent};
 use data::assets::samus::looks;
@@ -224,66 +223,11 @@ impl Production {
         }
     }
 
-    fn advance_appearance(
-        &mut self,
-        state: player::appearance::Appearance,
-        input: FrameInput<'_>,
-    ) -> Result<Bus, ProductionFault> {
-        let update = FrameWork::advance_appearance(
-            state,
-            self.context.content.appearance.as_deref(),
-            &self.context.rules.appearance,
-            input,
-        )?;
-        self.admitted = Admitted::Appearance(update.after);
-        Ok(Bus {
-            appearance: Some(update.outputs),
-            ..Bus::default()
-        })
-    }
+    fn advance_active(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
+        let mut candidate = self.admitted.clone();
+        let mut bus = candidate.step(&self.context, input)?;
+        let previous = std::mem::replace(&mut self.admitted, candidate);
 
-    fn advance_active(&mut self, input: FrameInput) -> Result<Bus, ProductionFault> {
-        let rules = &self.context.rules;
-        match &mut self.admitted {
-            Admitted::Escape(scope) => scope.advance(&self.context, input),
-            Admitted::Projectiles(scope) => scope.advance(&self.context, input),
-            Admitted::Scene(scope) => {
-                let mut candidate = scope.clone();
-                let bus = candidate.advance(&self.context, input)?;
-                let previous = Admitted::Scene(std::mem::replace(scope, candidate));
-                self.finish_selected(bus, previous)
-            }
-            Admitted::FrontEnd(scope) => {
-                let mut candidate = scope.clone();
-                let bus = candidate.advance(&self.context, input)?;
-                let previous = Admitted::FrontEnd(std::mem::replace(scope, candidate));
-                self.finish_selected(bus, previous)
-            }
-            Admitted::Played(scope) => {
-                let mut candidate = scope.clone();
-                let bus = candidate.advance(&self.context, input)?;
-                let previous = Admitted::Played(std::mem::replace(scope, candidate));
-                self.finish_selected(bus, previous)
-            }
-            Admitted::Appearance(state) => {
-                let current = *state;
-                self.advance_appearance(current, input)
-            }
-            Admitted::Camera(state) => {
-                let next = FrameWork::advance_camera(*state, &rules.camera, input)?;
-                self.admitted = Admitted::Camera(next);
-                Ok(Bus::default())
-            }
-            Admitted::Progress(state) => ProgressScope::new(state, &rules.progress).advance(input),
-            Admitted::Independent(scope) => scope.advance(&self.context, input),
-        }
-    }
-
-    fn finish_selected(
-        &mut self,
-        mut bus: Bus,
-        previous: systems::Admitted,
-    ) -> Result<Bus, ProductionFault> {
         let journey = self.journey.take();
         let next = match &journey {
             Some(run) => self.finish_scene(run, bus.scene.as_ref()),

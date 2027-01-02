@@ -541,18 +541,16 @@ impl Independent {
         }
     }
 
-    pub(super) fn advance(
+    fn step(
         &mut self,
         inputs: &super::Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut carried = self.other.carried.clone();
-        let mut progress = self.other.progress.clone();
-        let mut turns = self.before;
-        let bus = turns.advance((&mut carried, progress.as_mut()), inputs, input)?;
-        self.other.commit(carried, progress);
-        self.before = turns;
-        Ok(bus)
+        self.before.advance(
+            (&mut self.other.carried, self.other.progress.as_mut()),
+            inputs,
+            input,
+        )
     }
 }
 
@@ -576,6 +574,45 @@ impl<'a> FrameInput<'a> {
 }
 
 impl Admitted {
+    pub(super) fn step(
+        &mut self,
+        context: &super::Context,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        match self {
+            Self::Escape(scope) => scope.step_selected(context, input),
+            Self::Projectiles(scope) => scope.step_selected(context, input),
+            Self::Scene(scope) => scope.step_selected(context, input),
+            Self::FrontEnd(scope) => scope.advance(context, input),
+            Self::Played(scope) => scope.advance(context, input),
+            Self::Independent(scope) => scope.step(context, input),
+            Self::Appearance(state) => {
+                let update = FrameWork::advance_appearance(
+                    *state,
+                    context.content.appearance.as_deref(),
+                    &context.rules.appearance,
+                    input,
+                )?;
+                *self = Self::Appearance(update.after);
+                Ok(Bus {
+                    appearance: Some(update.outputs),
+                    ..Bus::default()
+                })
+            }
+            Self::Camera(state) => {
+                *self = Self::Camera(FrameWork::advance_camera(
+                    *state,
+                    &context.rules.camera,
+                    input,
+                )?);
+                Ok(Bus::default())
+            }
+            Self::Progress(state) => {
+                ProgressScope::new(state, &context.rules.progress).advance(input)
+            }
+        }
+    }
+
     pub(super) fn new(
         world: Box<State<OpeningMusicState>>,
         selection: Selection,

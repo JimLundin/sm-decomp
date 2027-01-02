@@ -76,22 +76,20 @@ impl Scope {
         }
     }
 
-    pub(in crate::production) fn advance(
+    pub(in crate::production) fn step_selected(
         &mut self,
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut next = self.clone();
-        let bus = next.before.advance(
-            (&mut next.other.carried, next.other.progress.as_mut()),
+        let bus = self.before.advance(
+            (&mut self.other.carried, self.other.progress.as_mut()),
             inputs,
             input,
         )?;
         let frame = input.projectiles.ok_or(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Projectiles),
         ))?;
-        let output = next.step(frame, inputs.rules.projectiles)?;
-        *self = next;
+        let output = self.step(frame, inputs.rules.projectiles)?;
         Ok(Bus {
             projectiles: Some(output),
             ..bus
