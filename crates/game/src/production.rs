@@ -229,16 +229,6 @@ impl Production {
     }
 
     #[must_use]
-    pub fn figure(&self) -> Option<player::appearance::Figure> {
-        self.composed()?.figure
-    }
-
-    #[must_use]
-    pub fn video_state(&self) -> Option<&crate::VideoState> {
-        self.composed()?.video.as_ref()
-    }
-
-    #[must_use]
     pub fn content(&self) -> &Content {
         &self.context.content
     }

@@ -23,6 +23,7 @@ pub(in crate::production) struct Snapshot<Music> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::production) struct Opening {
     pub snapshot: Snapshot<OpeningMusicState>,
+    pub selection: crate::production::Selection,
     pub content: Arc<front_end::CheckpointContent>,
     pub rules: front_end::OpeningRules,
 }
@@ -90,6 +91,7 @@ impl Snapshot<OpeningMusicState> {
     pub(in crate::production) fn admit(
         self,
         inputs: &mut Context,
+        selection: crate::production::Selection,
     ) -> Result<Admitted, AdmissionFault> {
         let (Some(SceneContent::FrontEnd(content)), Some(screens)) =
             (inputs.content.scene.take(), inputs.rules.front_end.take())
@@ -104,6 +106,7 @@ impl Snapshot<OpeningMusicState> {
             .map_err(AdmissionFault::FrontEnd)?;
         Ok(Admitted::FrontEnd(Box::new(Opening {
             snapshot: self,
+            selection,
             content: Arc::from(content),
             rules: front_end::OpeningRules {
                 screens,
@@ -166,10 +169,31 @@ impl Snapshot<OpeningMusicState> {
 }
 
 impl Opening {
+    pub(in crate::production) fn save(
+        &self,
+    ) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
+        if self.selection == crate::production::systems::scene_selection() {
+            canonical::try_to_bytes(&self.snapshot)
+        } else {
+            crate::exact::checkpoint::save_world(
+                &self
+                    .snapshot
+                    .handoff(ModeState::FrontEnd(self.snapshot.front.clone())),
+            )
+        }
+    }
+
     pub(in crate::production) fn advance(
         &mut self,
         input: FrameInput<'_>,
+        rules: &crate::production::Rules,
     ) -> Result<Bus, ProductionFault> {
+        let bus = crate::production::systems::scene_progress(
+            self.selection,
+            &mut self.snapshot.progress,
+            rules,
+            input,
+        )?;
         let SceneFrame::FrontEnd(cut) = input.scene_only()? else {
             return Err(ProductionFault::WrongScope);
         };
@@ -183,7 +207,7 @@ impl Opening {
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))?;
         Ok(Bus {
             scene: Some(SceneOutputs::FrontEnd(Box::new(report))),
-            ..Bus::default()
+            ..bus
         })
     }
 }

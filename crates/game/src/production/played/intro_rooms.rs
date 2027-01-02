@@ -821,7 +821,7 @@ impl Scoped {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SamusParts {
     pub movement: player::movement::Samus,
     pub appearance: player::appearance::Appearance,

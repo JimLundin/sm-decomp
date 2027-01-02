@@ -428,11 +428,11 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
             ..saved.clone()
         };
         assert_eq!(
-            Production::restore(&invalid, run.content().clone(), rules.clone()).err(),
+            Production::restore(&invalid, run.checkpoint_content(), rules.clone()).err(),
             Some(AdmissionFault::WrongScope)
         );
     }
-    let mut resumed = Production::restore(&saved, run.content().clone(), rules).unwrap();
+    let mut resumed = Production::restore(&saved, run.checkpoint_content(), rules).unwrap();
     let frame = SceneFrame::Discovery(FRAME);
     assert_eq!(run.advance(frame.into()), resumed.advance(frame.into()));
     assert_eq!(run.save().unwrap(), resumed.save().unwrap());

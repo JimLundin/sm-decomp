@@ -132,10 +132,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
 }
 
 fn held(game: &Production) -> &State {
-    let playback = match &game.composed().unwrap().mode {
-        Some(ModeState::Intro(crate::IntroState::Script(playback))) => Some(playback),
-        _ => None,
-    };
+    let playback = game.intro_script();
     &playback.expect("expected the held Intro Script").scene
 }
 

@@ -529,7 +529,7 @@ impl ActorView {
 
 pub(crate) fn actual(production: &Production, missiles: u16) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "intro room owned scope");
-    let Some(game::ModeState::Intro(game::IntroState::Rooms(state))) = production.mode() else {
+    let Some(state) = production.intro_rooms() else {
         return Err(missing());
     };
     let backed = state

@@ -29,10 +29,7 @@ fn admitted_phase(
         content.clone(),
         Rules::default(),
     )
-    .map(|run| match &run.composed().unwrap().mode {
-        &Some(ModeState::Intro(IntroState::Playback(selected))) => Some(selected),
-        _ => None,
-    })
+    .map(|run| run.playback_phase())
 }
 
 #[test]
@@ -197,7 +194,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     assert_eq!(pad.current, sample);
     assert_eq!(pad.previous, PadSample::neutral());
     assert_eq!(bus.movement, None, "bus.movement must be None");
-    assert_eq!(production.composed().unwrap().movement, Some(movement));
+    assert_eq!(production.movement().copied(), Some(movement));
 
     let saved = production.save().unwrap();
     let mut restored = Production::restore(&saved, content, rules).unwrap();
@@ -209,8 +206,8 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     assert_eq!(held_pad.current, sample.held_on());
     assert_eq!(held_pad.previous, sample);
     assert_eq!(direct.movement, None, "direct.movement must be None");
-    assert_eq!(production.composed().unwrap().movement, Some(movement));
-    assert_eq!(restored.composed().unwrap().movement, Some(movement));
+    assert_eq!(production.movement().copied(), Some(movement));
+    assert_eq!(restored.movement().copied(), Some(movement));
     assert_eq!(restored.save().unwrap(), production.save().unwrap());
 }
 

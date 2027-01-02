@@ -70,6 +70,7 @@ impl Production {
                 std::sync::Arc::make_mut(&mut scope.admission).switch_look(pack)
             }
             (systems::Admitted::Played(_), Some(_)) => Err(looks::Fault::NoAppearance),
+            (systems::Admitted::Intro(_), _) => Err(looks::Fault::NoAppearance),
             _ => switch_content_look(&mut self.context.content, pack),
         }
     }
@@ -589,7 +590,11 @@ impl systems::Admitted {
                     Some(_) => None,
                 }
             }
-            Self::FrontEnd(_) | Self::Appearance(_) | Self::Progress(_) | Self::Camera(_) => None,
+            Self::Intro(_)
+            | Self::FrontEnd(_)
+            | Self::Appearance(_)
+            | Self::Progress(_)
+            | Self::Camera(_) => None,
         };
         Ok(*unarmed.ok_or(AdmissionFault::WrongScope)?)
     }

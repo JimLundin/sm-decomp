@@ -93,14 +93,14 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
 
     let intro_saved = intro.save().unwrap();
     assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
-    let bytes = crate::exact::checkpoint::save_world(intro.composed().unwrap()).unwrap();
+    let bytes = intro_saved.state.clone();
     let elevator_bank = Box::new(local_bank(elevator));
     let receiving = super::Content {
         scene: Some(SceneContent::Intro(
             Box::new(intro_content()),
             elevator_bank,
         )),
-        ..intro.content().clone()
+        ..intro.checkpoint_content()
     };
     assert_eq!(
         crate::exact::checkpoint::restore_seed(

@@ -27,15 +27,6 @@ impl<Opening> State<Opening> {
         report
     }
 
-    pub(crate) const fn hold_samus(
-        &mut self,
-        samus: crate::production::played::intro_rooms::SamusParts,
-    ) {
-        self.movement = Some(samus.movement);
-        self.appearance = Some(samus.appearance);
-        self.figure = Some(samus.figure);
-    }
-
     pub(crate) const fn hold_camera(&mut self, camera: camera::Camera) {
         self.camera = Some(camera);
     }

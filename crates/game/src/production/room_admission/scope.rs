@@ -227,6 +227,9 @@ impl Production {
 
     pub(in crate::production) fn full_context(&self) -> Box<Context> {
         let mut context = self.context.clone();
+        if let Some(scope) = self.intro_scope() {
+            context.content.install_intro(scope);
+        }
         if let Some(scope) = self.room_scope() {
             context.install_room(scope);
         }
@@ -243,6 +246,9 @@ impl Production {
     #[must_use]
     pub fn checkpoint_content(&self) -> Content {
         let mut content = self.context.content.clone();
+        if let Some(scope) = self.intro_scope() {
+            content.install_intro(scope);
+        }
         if let Some(scope) = self.room_scope() {
             content.install_room(scope);
         }

@@ -914,7 +914,7 @@ impl Run {
     }
 
     fn intro(&self, cut: u64) -> Result<&intro::Playback<OpeningMusicState>, Outcome> {
-        let Some(ModeState::Intro(game::IntroState::Script(state))) = self.selected.mode() else {
+        let Some(state) = self.selected.intro_script() else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         Ok(state)
@@ -979,7 +979,7 @@ impl Run {
         let Some(SceneOutputs::Intro(intro_report)) = report.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        let Some(SceneContent::Intro(content, _)) = &self.selected.content().scene else {
+        let Some(content) = self.selected.intro_content() else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         let expected = self.reading.expected(input.began, input.current, content)?;

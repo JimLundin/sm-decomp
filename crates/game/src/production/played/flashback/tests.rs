@@ -99,7 +99,7 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
     for parity in [Parity::Even, Parity::Odd, Parity::Even, Parity::Odd] {
         let saved = direct.save().unwrap();
         let mut restored =
-            Production::restore(&saved, direct.content().clone(), rules.clone()).unwrap();
+            Production::restore(&saved, direct.checkpoint_content(), rules.clone()).unwrap();
         let turn = SceneFrame::Flashback(Cut {
             phase: Phase::Turn(EncounterTurn {
                 parity,

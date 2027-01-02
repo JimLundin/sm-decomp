@@ -41,7 +41,7 @@ pub(crate) fn actual(
     production: &Production,
     report: Option<&IntroReport>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Script(state))) = production.mode() else {
+    let Some(state) = production.intro_script() else {
         return Err(data_failure(None, "intro owned scope"));
     };
     let super::IntroObservations {
@@ -54,7 +54,7 @@ pub(crate) fn actual(
 }
 
 pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Script(state))) = production.mode() else {
+    let Some(state) = production.intro_script() else {
         return Err(data_failure(None, "intro null scope"));
     };
     let mut fields = super::observations(&super::View {

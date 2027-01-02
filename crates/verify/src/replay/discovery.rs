@@ -389,11 +389,10 @@ pub(crate) fn actual(
     projection: &Projection,
     output: Option<&Publication>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Discovery(state))) = prod.mode() else {
+    let Some(state) = prod.discovery() else {
         return Err(data_failure(None, "discovery owned state"));
     };
-    let content = prod.content();
-    let Some(SceneContent::Discovery(scene)) = &content.scene else {
+    let Some(scene) = prod.discovery_content() else {
         return Err(data_failure(None, "discovery content"));
     };
     match projection {

@@ -549,7 +549,7 @@ fn delivery(
     production: &Production,
     cut: u64,
 ) -> Result<&intro::Playback<OpeningMusicState>, Outcome> {
-    let Some(ModeState::Intro(IntroState::Script(state))) = production.mode() else {
+    let Some(state) = production.intro_script() else {
         return Err(data_failure(Some(cut), "delivery scene state"));
     };
     Ok(state)
