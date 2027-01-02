@@ -116,16 +116,11 @@ impl Journey {
         let departure::Input::Shaft { work, station } = input else {
             return Err(ProductionFault::WrongScope);
         };
-        let blackout::MachineWork {
-            video,
-            cartridge,
-            clock,
-        } = machine;
         let out = shaft.step_blackout(
             blackout::MachineWork {
-                video,
-                cartridge,
-                clock,
+                video: machine.video,
+                cartridge: machine.cartridge,
+                clock: machine.clock,
             },
             work,
             scope,
@@ -136,6 +131,7 @@ impl Journey {
                 next: None,
             });
         };
+        let blackout::MachineWork { video, clock, .. } = machine;
         let mut run = shaft.departing_run(&dispatch, video, scope)?;
         let outcome = run
             .advance(

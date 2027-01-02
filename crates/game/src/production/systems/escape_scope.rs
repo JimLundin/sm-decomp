@@ -341,8 +341,18 @@ impl Production {
         Some(scope)
     }
 
+    fn carried_escape(&self) -> Option<&escape_departure::State> {
+        let ModeState::Escape(state) = self.mode()? else {
+            return None;
+        };
+        Some(state)
+    }
+
     #[must_use]
     pub fn escape_shaft(&self) -> Option<&escape_departure::Shaft> {
+        if let Some(escape_departure::State::Shaft(shaft)) = self.carried_escape() {
+            return Some(shaft);
+        }
         let Scene::Mounted {
             state: Journey::Shaft(shaft),
             ..
@@ -355,6 +365,11 @@ impl Production {
 
     #[must_use]
     pub fn escape_content(&self) -> Option<&escape_departure::Content> {
+        if let (Some(_), Some(SceneContent::Escape(assets))) =
+            (self.carried_escape(), &self.content().scene)
+        {
+            return Some(assets);
+        }
         let Scene::Mounted { content, .. } = &self.escape_scope()?.scene else {
             return None;
         };
@@ -363,6 +378,12 @@ impl Production {
 
     #[must_use]
     pub fn departure(&self) -> Option<&departure::Run> {
+        if let Some(
+            escape_departure::State::Cinematics(run) | escape_departure::State::Departure(run),
+        ) = self.carried_escape()
+        {
+            return Some(run);
+        }
         match &self.escape_scope()?.scene {
             Scene::Mounted {
                 state: Journey::Cinematics(run),

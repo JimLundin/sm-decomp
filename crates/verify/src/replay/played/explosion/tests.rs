@@ -126,6 +126,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         world: mut shaft,
         content,
     } = super::shaft::seed(&sources.rom, &previous)?;
+    let camera = crate::replay::camera::seed(&previous.wram)?;
     let word = 0x5fff;
     let changed = flip_vram_word(&mut shaft, word)?;
     let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
@@ -135,6 +136,8 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         output,
         cut,
     } = station_entry(&mut rows, &mut live, previous)?;
+    check_carried_escape(&restored, camera);
+    check_carried_escape(&live, camera);
     check_dispatch_owners(&restored, &input, cut)?;
     check_replayed(restored, &live, &input, &output);
     assert_eq!(
@@ -207,7 +210,39 @@ fn check_progress_retry(
     assert_eq!(output.progress, Some(Asked::Nothing));
     assert_eq!(live.progress().unwrap().zebetites.get(), 1);
     assert_eq!(restored.advance(input).unwrap(), output);
-    assert!(restored.save().unwrap() == live.save().unwrap());
+    assert!(
+        restored.save().unwrap() == live.save().unwrap(),
+        "shaft retry diverged"
+    );
+}
+
+fn check_carried_escape(active: &game::production::Production, camera: camera::Camera) {
+    use game::production::{Production, Rules, System};
+
+    let world = game::State {
+        camera: Some(camera),
+        ..seed_world(active)
+    };
+    let carried = Production::admit_world(
+        world,
+        types::set_of([System::Progress, System::Camera]),
+        active.checkpoint_content(),
+        Rules::default(),
+    )
+    .unwrap();
+    let restored = carried.restore_from(&carried.save().unwrap()).unwrap();
+    for idle in [&carried, &restored] {
+        assert!(
+            idle.blackout() == active.blackout(),
+            "lost carried blackout"
+        );
+        assert_eq!(idle.blackout_supplies(), active.blackout_supplies());
+        assert!(idle.battery() == active.battery(), "lost carried battery");
+        assert!(
+            idle.departure() == active.departure(),
+            "lost carried departure"
+        );
+    }
 }
 
 struct StationEntry {
