@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, Admitted, Bus, Content, FrameInput, FrameWork, ProductionFault, Rules,
-    SceneContent, SceneFrame, SceneOutputs, Selection, System, Unsupported, discovery, flashback,
-    flight_admission, front_end, intro, intro_rooms, played,
+    SceneContent, SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout, discovery,
+    flashback, flight_admission, front_end, intro, intro_rooms, played,
 };
 use crate::production::{
     AppearanceContent, Context, MovementContent, Production, playback, scope::Carried,
@@ -32,6 +32,7 @@ pub(in crate::production) struct Other {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Scene {
+    Blackout(Box<Blackout>),
     Flight(Box<Flight>),
     Rooms(Box<Room>),
     Playback(scenes::playback::ScenePhase, Arc<playback::Content>),
@@ -191,6 +192,7 @@ impl Scene {
         rules: &Rules,
     ) -> Result<SceneOutputs, ProductionFault> {
         match (self, input) {
+            (Self::Blackout(scope), SceneFrame::Blackout(cut)) => scope.advance(cut),
             (Self::Flight(flight), SceneFrame::CeresFlight(cut)) => flight.advance(cut),
             (Self::Rooms(room), SceneFrame::IntroRooms(cut)) => room.advance(cut, rules),
             (Self::Playback(phase, pad), SceneFrame::Playback(cut)) => {
@@ -235,6 +237,7 @@ impl Scene {
 
     fn mode(&self) -> ModeState<OpeningMusicState> {
         match self {
+            Self::Blackout(scope) => ModeState::Blackout(scope.state.clone()),
             Self::Flight(flight) => ModeState::CeresFlight(flight.state.clone()),
             Self::Rooms(room) => ModeState::Intro(IntroState::Rooms(room.state.clone())),
             Self::Playback(phase, _) => ModeState::Intro(IntroState::Playback(*phase)),
@@ -248,6 +251,7 @@ impl Scene {
 impl Content {
     pub(in crate::production) fn install_scene(&mut self, scope: &Scope) {
         self.scene = Some(match &scope.scene {
+            Scene::Blackout(bound) => SceneContent::Blackout(Box::new((*bound.content).clone())),
             Scene::Flight(flight) => SceneContent::CeresFlight(Box::new((*flight.content).clone())),
             Scene::Rooms(room) => {
                 self.movement = Some(Box::new((*room.movement).clone()));
@@ -316,6 +320,9 @@ impl Scope {
             (Some(ModeState::Intro(intro)), assets) => {
                 Scene::pair(intro, assets, &mut world, inputs)
             }
+            (Some(ModeState::Blackout(state)), SceneContent::Blackout(assets)) => {
+                Blackout::bind(state, assets, &mut world)
+            }
             (Some(ModeState::CeresFlight(state)), SceneContent::CeresFlight(assets))
                 if inputs.rules.ceres_flight == Some(assets.rules()) =>
             {
@@ -339,6 +346,13 @@ impl Scope {
         self.turn.restore(&mut state);
         let mode = Some(self.scene.mode());
         match &self.scene {
+            Scene::Blackout(scope) => State {
+                mode,
+                video: Some(Box::new(scope.machine.video.clone()).into()),
+                cartridge: Some(Box::new(scope.machine.cartridge.clone())),
+                frame_clock: Some(scope.machine.clock),
+                ..state
+            },
             Scene::Flight(flight) => State {
                 mode,
                 video: Some(flight.video.clone().into()),
@@ -565,5 +579,72 @@ impl Production {
             return None;
         };
         Some(&mut flight.video)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::production) struct Blackout {
+    pub state: Box<blackout::State>,
+    pub content: Arc<blackout::Content>,
+    pub machine: blackout::Machine,
+}
+
+impl Blackout {
+    fn bind(
+        state: Box<blackout::State>,
+        assets: Box<blackout::Content>,
+        world: &mut State<OpeningMusicState>,
+    ) -> Result<Scene, AdmissionFault> {
+        let (Some(clock), Some(cartridge)) = (world.frame_clock.take(), world.cartridge.take())
+        else {
+            return Err(AdmissionFault::WrongScope);
+        };
+        let video = world.video.take().and_then(VideoState::into_platform);
+        state
+            .validate(
+                blackout::MachineView {
+                    video: video.as_deref(),
+                    cartridge: &cartridge,
+                },
+                &assets,
+            )
+            .map_err(AdmissionFault::Blackout)?;
+        let machine = blackout::Machine {
+            video: *video.ok_or(AdmissionFault::Blackout(blackout::Fault::State))?,
+            cartridge: *cartridge,
+            clock,
+        };
+        Ok(Scene::Blackout(Box::new(Self {
+            state,
+            content: Arc::from(assets),
+            machine,
+        })))
+    }
+
+    fn advance(&mut self, cut: blackout::Cut) -> Result<SceneOutputs, ProductionFault> {
+        self.state
+            .output(&mut self.machine, &self.content, cut)
+            .map(|report| SceneOutputs::Blackout(Box::new(report)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::Blackout(fault)))
+    }
+}
+
+impl Production {
+    pub(in crate::production) fn blackout_scope(&self) -> Option<&Blackout> {
+        let Scene::Blackout(scope) = &self.scene_scope()?.scene else {
+            return None;
+        };
+        Some(scope)
+    }
+
+    #[must_use]
+    pub fn blackout_content(&self) -> Option<&blackout::Content> {
+        if let Some(scope) = self.blackout_scope() {
+            return Some(&scope.content);
+        }
+        let SceneContent::Blackout(content) = self.content().scene.as_ref()? else {
+            return None;
+        };
+        Some(content)
     }
 }

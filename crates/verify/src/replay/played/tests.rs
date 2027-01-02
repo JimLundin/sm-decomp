@@ -2072,6 +2072,10 @@ fn seed_mode(run: &game::production::Production) -> Option<game::ModeState<Openi
             run.flight()
                 .map(|flight| game::ModeState::CeresFlight(Box::new(flight.clone())))
         })
+        .or_else(|| {
+            run.scoped_blackout()
+                .map(|state| game::ModeState::Blackout(Box::new(state.clone())))
+        })
         .or_else(|| escape_seed(run))
         .or_else(|| run.mode().cloned())
 }

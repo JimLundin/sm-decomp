@@ -161,6 +161,9 @@ impl Production {
 
     #[must_use]
     pub fn scoped_blackout(&self) -> Option<&blackout::State> {
+        if let Some(scope) = self.blackout_scope() {
+            return Some(&scope.state);
+        }
         let crate::ModeState::Blackout(state) = self.mode()? else {
             return None;
         };
@@ -180,11 +183,7 @@ impl Production {
         if self.escape_shaft().is_some() {
             return self.progress().map(|progress| progress.inventory.supplies);
         }
-        let content = self.content();
-        let SceneContent::Blackout(blackout) = content.scene.as_ref()? else {
-            return None;
-        };
-        blackout.scoped_supplies
+        self.blackout_content()?.scoped_supplies
     }
 
     #[must_use]
@@ -193,13 +192,8 @@ impl Production {
         if let Some(content) = self.escape_content() {
             return cartridge.image(&content.shaft.format);
         }
-        let scene = self.content().scene.as_ref()?;
-        if let SceneContent::Blackout(content) = scene {
-            return self
-                .scoped_blackout()
-                .and_then(|_| cartridge.image(&content.format));
-        }
-        None
+        let _ = self.scoped_blackout()?;
+        cartridge.image(&self.blackout_content()?.format)
     }
 
     #[must_use]

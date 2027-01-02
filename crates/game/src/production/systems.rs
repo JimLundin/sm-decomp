@@ -509,13 +509,14 @@ fn validate_scene(
     content: &Content,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
+    use ModeState::{Blackout, CeresFlight, Escape, Intro};
     match (&world.mode, &content.scene) {
-        (Some(ModeState::Intro(IntroState::Rooms(_))), _)
+        (Some(Intro(IntroState::Rooms(_))), _)
             if selection.contains(System::Movement) || selection.contains(System::Appearance) =>
         {
             Err(AdmissionFault::WrongScope)
         }
-        (Some(ModeState::Intro(_) | ModeState::Escape(_) | ModeState::CeresFlight(_)), _) => Ok(()),
+        (Some(Intro(_) | Escape(_) | CeresFlight(_) | Blackout(_)), _) => Ok(()),
         (Some(ModeState::Played(state)), Some(SceneContent::Played(played))) => {
             validate_mixed_room(
                 world,
@@ -534,9 +535,6 @@ fn validate_scene(
             } else {
                 validate_front_end(world, state, front_end, rules)
             }
-        }
-        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(blackout))) => {
-            validate_blackout(world, state, blackout)
         }
         _ => Err(AdmissionFault::WrongScope),
     }
@@ -604,28 +602,6 @@ fn validate_front_end(
     }
 }
 
-fn validate_blackout(
-    world: &State<OpeningMusicState>,
-    state: &blackout::State,
-    blackout: &blackout::Content,
-) -> Result<(), AdmissionFault> {
-    match world.frame_clock {
-        Some(_) => state
-            .validate(
-                blackout::MachineView {
-                    video: world.video.as_ref().and_then(VideoState::platform),
-                    cartridge: world
-                        .cartridge
-                        .as_deref()
-                        .ok_or(AdmissionFault::WrongScope)?,
-                },
-                blackout,
-            )
-            .map_err(AdmissionFault::Blackout),
-        None => Err(AdmissionFault::WrongScope),
-    }
-}
-
 const MISSING: ProductionFault = ProductionFault::WrongScope;
 
 fn advance_video_mode(
@@ -667,25 +643,6 @@ fn advance_video_mode(
             rules.played.as_ref().ok_or(MISSING)?,
             frame,
         ),
-        (
-            Some(ModeState::Blackout(blackout)),
-            Some(SceneContent::Blackout(content)),
-            SceneFrame::Blackout(cut),
-        ) => blackout
-            .output(
-                blackout::MachineWork {
-                    video: world
-                        .video
-                        .as_mut()
-                        .and_then(VideoState::platform_mut)
-                        .ok_or(MISSING)?,
-                    cartridge: world.cartridge.as_deref_mut().ok_or(MISSING)?,
-                    clock: world.frame_clock.as_mut().ok_or(MISSING)?,
-                },
-                content,
-                cut,
-            )
-            .map(|out| SceneOutputs::Blackout(Box::new(out))),
         _ => Err(ProductionFault::WrongScope),
     }
 }
@@ -832,7 +789,7 @@ impl Admitted {
                 .admit(context, selection);
         }
         match world.mode {
-            Some(ModeState::Intro(_) | ModeState::CeresFlight(_)) => {
+            Some(ModeState::Intro(_) | ModeState::CeresFlight(_) | ModeState::Blackout(_)) => {
                 scene_scope::Scope::admit(*world, selection, context)
             }
             Some(ModeState::Escape(state)) => {
@@ -1451,6 +1408,9 @@ impl super::Production {
 
     #[must_use]
     pub fn video(&self) -> Option<&crate::state::video::Video> {
+        if let Some(scope) = self.blackout_scope() {
+            return Some(&scope.machine.video);
+        }
         if let Some(flight) = self.flight_scope() {
             return Some(&flight.video);
         }
@@ -1471,6 +1431,9 @@ impl super::Production {
         if let Some(scope) = self.escape_scope() {
             return scope.cartridge();
         }
+        if let Some(scope) = self.blackout_scope() {
+            return Some(&scope.machine.cartridge);
+        }
         if let Some(flight) = self.flight_scope() {
             return flight.cartridge.as_deref();
         }
@@ -1490,6 +1453,9 @@ impl super::Production {
     pub fn frame_clock(&self) -> Option<played::frame::State> {
         if let Some(scope) = self.escape_scope() {
             return Some(scope.clock);
+        }
+        if let Some(scope) = self.blackout_scope() {
+            return Some(scope.machine.clock);
         }
         if let Some(flight) = self.flight_scope() {
             return Some(flight.clock);

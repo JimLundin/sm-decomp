@@ -469,9 +469,7 @@ fn observe(
 pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>, Outcome> {
     let bad = || data_failure(None, "standing body continuation");
     let video = prod.video().ok_or_else(bad)?;
-    let Some(game::production::SceneContent::Blackout(content)) = &prod.content().scene else {
-        return Err(bad());
-    };
+    let content = prod.blackout_content().ok_or_else(bad)?;
     let art = content.standing.as_ref().ok_or_else(bad)?;
     observe(
         StandingPictures {

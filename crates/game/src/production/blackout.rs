@@ -185,17 +185,20 @@ pub enum Fault {
 impl State {
     pub(super) fn output(
         &mut self,
-        work: MachineWork<'_>,
+        machine: &mut Machine,
         content: &Content,
         cut: Cut,
-    ) -> Result<Output, super::ProductionFault> {
-        let supplies = content
-            .scoped_supplies
-            .ok_or(super::ProductionFault::Unsupported(
-                super::Unsupported::Blackout(Fault::OrdinaryHud),
-            ))?;
-        self.step(work, cut, Supplied { content, supplies })
-            .map_err(|why| super::ProductionFault::Unsupported(super::Unsupported::Blackout(why)))
+    ) -> Result<Output, Fault> {
+        let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
+        self.step(
+            MachineWork {
+                video: &mut machine.video,
+                cartridge: &mut machine.cartridge,
+                clock: &mut machine.clock,
+            },
+            cut,
+            Supplied { content, supplies },
+        )
     }
 
     pub(super) fn validate(
@@ -239,16 +242,7 @@ impl State {
     ) -> Result<Output, Fault> {
         let mut next = self.clone();
         let mut next_machine = machine.clone();
-        let supplies = content.scoped_supplies.ok_or(Fault::OrdinaryHud)?;
-        let output = next.step(
-            MachineWork {
-                video: &mut next_machine.video,
-                cartridge: &mut next_machine.cartridge,
-                clock: &mut next_machine.clock,
-            },
-            cut,
-            Supplied { content, supplies },
-        )?;
+        let output = next.output(&mut next_machine, content, cut)?;
         *self = next;
         machine.commit(next_machine);
         Ok(output)

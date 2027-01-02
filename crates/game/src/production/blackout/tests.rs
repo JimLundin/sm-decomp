@@ -826,3 +826,92 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
 }
 
 mod standing;
+
+#[test]
+fn a_blackout_retries_progress_and_resumes_every_publication() {
+    use crate::production::{FrameInput, Production, Rules, SceneFrame, System};
+    let seed = pending_blackout();
+    let mut world = seed.scene_scope().unwrap().checkpoint();
+    world.keep_progress(session::progress::Progress::default());
+    let mut live = Production::admit_world(
+        world,
+        types::set_of([System::Scene, System::Progress]),
+        seed.checkpoint_content(),
+        Rules::default(),
+    )
+    .unwrap();
+    let before = live.save().unwrap();
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    assert!(live.advance(reports.as_slice().into()).is_err());
+    assert_eq!(live.save().unwrap(), before);
+    let mut expected = pending();
+    for cut in RESTORED_CUTS {
+        let input = FrameInput {
+            scene: Some(SceneFrame::Blackout(cut)),
+            progress: Some(&reports),
+            ..FrameInput::default()
+        };
+        let saved = live.save().unwrap();
+        let mut resumed =
+            Production::restore(&saved, seed.checkpoint_content(), Rules::default()).unwrap();
+        let turn = live.advance(input).unwrap();
+        assert_eq!(resumed.advance(input).unwrap(), turn);
+        assert_eq!(resumed, live);
+        let _ = expected
+            .state
+            .advance(&mut expected.machine, cut, &expected.content)
+            .unwrap();
+        assert_blackout_matches(&live, &expected);
+    }
+    assert_eq!(live.progress().unwrap().zebetites.get(), 4);
+}
+
+fn assert_blackout_matches(live: &crate::production::Production, expected: &Pending) {
+    assert_eq!(live.scoped_blackout(), Some(&expected.state));
+    assert_eq!(live.video(), Some(&expected.machine.video));
+    assert_eq!(live.frame_clock(), Some(expected.machine.clock));
+    assert_eq!(live.cartridge(), Some(&expected.machine.cartridge));
+    assert_eq!(live.blackout_supplies(), Some(supplies()));
+    assert_eq!(
+        live.battery(),
+        expected.machine.cartridge.image(&expected.content.format)
+    );
+}
+
+#[test]
+fn selected_blackout_requires_the_machine_at_admission() {
+    use crate::production::{AdmissionFault, Production, Rules};
+    let seed = pending_blackout();
+    let world = seed.scene_scope().unwrap().checkpoint();
+    for (incomplete, fault) in [
+        (
+            crate::State {
+                video: None,
+                ..world.clone()
+            },
+            AdmissionFault::Blackout(Fault::State),
+        ),
+        (
+            crate::State {
+                cartridge: None,
+                ..world.clone()
+            },
+            AdmissionFault::WrongScope,
+        ),
+        (
+            crate::State {
+                frame_clock: None,
+                ..world
+            },
+            AdmissionFault::WrongScope,
+        ),
+    ] {
+        let admitted = Production::admit_world(
+            incomplete,
+            seed.selection(),
+            seed.checkpoint_content(),
+            Rules::default(),
+        );
+        assert_eq!(admitted, Err(fault));
+    }
+}
