@@ -53,7 +53,8 @@ pub fn area_entered(loader: &LoaderContent, through: DoorwayId) -> Result<types:
 }
 
 pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arrival, LoadFault> {
-    let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
+    let door = world.doorway(through).ok_or(LoadFault::Room(through))?;
+    let doorway = loader::arrival_doorway(world, door).ok_or(LoadFault::Room(through))?;
     Ok(rooms::doors::Arrival {
         way: doorway.arrival.way,
         view: types::Pair {
@@ -62,7 +63,7 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
         },
         speed: doorway.arrival.speed,
         spawn: doorway.arrival.spawn,
-        escape_route: doorway.escape_route(),
+        escape_route: door.escape_route,
     })
 }
 

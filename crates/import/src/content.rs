@@ -21,6 +21,23 @@ fn required_station(rooms: &Rooms) -> Result<&data::assets::start::StartPlace, R
         .ok_or_else(|| Refused::new("station start", Why::Unknown))
 }
 
+fn check_cartridge(rooms: &Rooms) -> Result<(), Refused> {
+    world::check_cartridge(&rooms.world)?;
+    for id in actors::species_ids() {
+        let _ = rooms
+            .actors
+            .species(id)
+            .ok_or_else(|| Refused::new(&format!("species {}", id.0), Why::Unknown))?;
+    }
+    for id in tileset::TILESETS {
+        let _ = rooms
+            .tilesets
+            .get(id)
+            .ok_or_else(|| Refused::new(&format!("tileset {}", id.0), Why::Unknown))?;
+    }
+    Ok(())
+}
+
 impl Lorom<'_> {
     fn rooms(self) -> Result<Rooms, Refused> {
         let world = world::import(self, &world::LOADED)?;
@@ -136,6 +153,7 @@ impl Places {
 pub fn content(image: &Rom) -> Result<ImportedContent, Refused> {
     let rom = image.lorom();
     let rooms = rom.rooms()?;
+    check_cartridge(&rooms)?;
     let station = required_station(&rooms)?;
     let placed_intro = intro::import_with_places(rom)?;
     let projectile::Imported { content, places } = projectile::import(rom)?;

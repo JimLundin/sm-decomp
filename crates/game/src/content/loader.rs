@@ -48,7 +48,7 @@ pub fn loader_content(
     let base_plans = rooms
         .world
         .rooms()
-        .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
+        .map(|room| Ok((room.key, room_plan(&room.value, rooms, &slope_shapes)?)))
         .collect::<Result<BTreeMap<rooms::loader::RoomId, RoomPlan>, ContentFault>>()?;
     let AdmittedStarts {
         plans,
@@ -63,12 +63,7 @@ pub fn loader_content(
             .actors
             .species
             .iter()
-            .filter_map(
-                |&data::assets::actors::Species {
-                     id: data::id::SpeciesId(id),
-                     palette,
-                 }| Some((Species(id), palette?.seen())),
-            )
+            .filter_map(|row| Some((Species(row.key.0), row.value.palette?.seen())))
             .collect(),
         samus: samus_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,
@@ -90,8 +85,8 @@ fn admit_start_places(
         plans,
         named_starts: EnumMap::default(),
     };
-    for place in starts.places() {
-        admitted.admit(starts, place)?;
+    for row in starts.places().iter() {
+        admitted.admit(starts, row)?;
     }
     Ok(admitted)
 }
@@ -100,8 +95,9 @@ impl AdmittedStarts {
     fn admit(
         &mut self,
         starts: &Starts,
-        place: &data::assets::start::StartPlace,
+        row: &data::assets::start::PlaceRow,
     ) -> Result<(), ContentFault> {
+        let place = &row.value;
         let Some(room) = place.room else {
             return Ok(());
         };
@@ -115,7 +111,7 @@ impl AdmittedStarts {
             room,
             place: StartPlace(number),
         };
-        for name in starts.names_at(place.key) {
+        for name in starts.names_at(row.key) {
             self.named_starts[name] = Some(named);
         }
         Ok(())
@@ -155,7 +151,7 @@ fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
         y: types::fixed(core::num::Wrapping(y), 0),
     };
     StartPlacePlan {
-        doorway: None,
+        doorway: place.doorway,
         samus: whole(place.samus),
         view: camera::ViewPosition(whole(place.view)),
     }
@@ -174,14 +170,40 @@ pub(crate) const fn item_visibility(
 fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
     world
         .doorways()
-        .map(|doorway| (doorway.id, doorway_plan(world, doorway)))
+        .map(|doorway| (doorway.key, doorway_plan(world, &doorway.value)))
         .collect()
 }
 
+pub(crate) fn passage_target(
+    world: &world::World,
+    load: rooms::loader::RoomLoad,
+) -> Result<Option<types::DoorwayId>, rooms::RoomLoadRefusal> {
+    let rooms::loader::RoomLoad::Passage { doorway: exit, .. } = load else {
+        return Ok(None);
+    };
+    match world.doorway(exit).map(|door| door.destination) {
+        Some(world::Destination::Room { doorway, .. }) => Ok(Some(doorway)),
+        Some(world::Destination::Outside { .. }) => Err(rooms::RoomLoadRefusal::UnknownRoom),
+        None => Err(rooms::RoomLoadRefusal::UnknownDoorway),
+    }
+}
+
+pub(crate) fn arrival_doorway<'a>(
+    world: &'a world::World,
+    door: &'a world::Doorway,
+) -> Option<&'a world::Doorway> {
+    match door.destination {
+        world::Destination::Room { doorway, .. } => world.doorway(doorway),
+        world::Destination::Outside { .. } => Some(door),
+    }
+}
+
 fn doorway_plan(world: &world::World, doorway: &world::Doorway) -> DoorwayPlan {
-    let lighting = world.room(doorway.room).map(|room| room.item_lighting);
+    let lighting = world
+        .room(doorway.destination.room())
+        .map(|room| room.item_lighting);
     DoorwayPlan {
-        room: doorway.room,
+        room: doorway.destination.room(),
         rule: doorway.rule,
         items_dark: item_visibility(lighting),
     }

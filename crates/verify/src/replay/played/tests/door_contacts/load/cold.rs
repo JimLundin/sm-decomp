@@ -124,7 +124,12 @@ fn through_boot(fixture: &RoomFixture) -> Reached<'_> {
     let ending = played::power_on::play(&mut movie, &fixture.sources.rom, row, 0..=JOIN).unwrap();
     assert_eq!(ending.stop, played::Stop::End);
     assert_eq!(ending.held, JOIN);
-    let plain = Production::start(&fixture.content.assets, OpeningRules::REFERENCE).unwrap();
+    let plain = Production::start(
+        content_cache::CARTRIDGE,
+        &fixture.content.assets,
+        OpeningRules::REFERENCE,
+    )
+    .unwrap();
     let restore = |cut| plain.restore_from(&movie.handoff(cut).saved).unwrap();
     let before = boot(&restore(17)).unwrap();
     let after = boot(&restore(18)).unwrap();

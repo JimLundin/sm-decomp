@@ -14,7 +14,6 @@ use data::assets::tilesets::{
 use data::assets::world::doorways::{
     dead_scientist, elevator, escape_58, falling_tile, magnet_stairs, morph_ball, ridley,
 };
-pub use data::assets::world::rooms::LOADED;
 use data::assets::world::rooms::{
     BLUE_BRINSTAR_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM, CONSTRUCTION_ZONE,
     DEAD_SCIENTIST_ROOM, ESCAPE_ROOM_58, FALLING_TILE_ROOM, GREEN_HILL_ZONE, MAGNET_STAIRS_ROOM,
@@ -28,6 +27,55 @@ use data::level::{Block, BlockKind};
 use data::room::{Area, MapPosition, Screens};
 use rooms::loader::{RoomId, TilesetId};
 use types::DoorwayId;
+use types::keyed::Row;
+
+pub const LOADED: [RoomId; 7] = [
+    MORPH_BALL_ROOM,
+    CERES_ELEVATOR_ROOM,
+    FALLING_TILE_ROOM,
+    MAGNET_STAIRS_ROOM,
+    DEAD_SCIENTIST_ROOM,
+    ESCAPE_ROOM_58,
+    CERES_RIDLEY_ROOM,
+];
+#[must_use]
+pub const fn room_name(id: RoomId) -> Option<&'static str> {
+    match id {
+        MORPH_BALL_ROOM => Some("Morph Ball Room"),
+        CERES_ELEVATOR_ROOM => Some("Ceres Elevator Room"),
+        FALLING_TILE_ROOM => Some("Falling Tile Room"),
+        MAGNET_STAIRS_ROOM => Some("Magnet Stairs Room"),
+        DEAD_SCIENTIST_ROOM => Some("Dead Scientist Room"),
+        ESCAPE_ROOM_58 => Some("58 Escape Room"),
+        CERES_RIDLEY_ROOM => Some("Ceres Ridley's Room"),
+        GREEN_HILL_ZONE => Some("Green Hill Zone"),
+        CONSTRUCTION_ZONE => Some("Construction Zone"),
+        BLUE_BRINSTAR_ELEVATOR => Some("Blue Brinstar Elevator Room"),
+        _ => None,
+    }
+}
+
+pub(crate) fn check_cartridge(world: &World) -> Result<(), Refused> {
+    for id in LOADED {
+        let _ = world
+            .room(id)
+            .ok_or_else(|| room_refusal(id, "required room", Why::Unknown))?;
+    }
+    for entry in DOORWAYS {
+        let _ = world
+            .doorway(entry.id)
+            .ok_or_else(|| Refused::new(&format!("doorway {}", entry.id.0), Why::Unknown))?;
+    }
+    let outside: std::collections::BTreeSet<_> = world.outside_rooms().collect();
+    if outside
+        != [GREEN_HILL_ZONE, CONSTRUCTION_ZONE, BLUE_BRINSTAR_ELEVATOR]
+            .into_iter()
+            .collect()
+    {
+        return Err(Refused::new("cartridge outside destinations", Why::Layout));
+    }
+    Ok(())
+}
 
 struct NativeLocation<Id, Address> {
     id: Id,
@@ -182,7 +230,16 @@ struct ImportedWorld {
 
 fn import_room(rom: Lorom<'_>, id: RoomId, imported: &mut ImportedWorld) -> Result<Room, Refused> {
     let configuration = configured_room(id)?;
-    from_decoded(rom, configuration, configuration.decode(rom)?, imported)
+    let name = room_name(id).ok_or_else(|| room_refusal(id, "room name", Why::Unknown))?;
+    from_decoded(
+        rom,
+        NamedRoom {
+            configuration,
+            name,
+        },
+        configuration.decode(rom)?,
+        imported,
+    )
 }
 
 pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
@@ -192,14 +249,42 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     };
     let rooms = ids
         .iter()
-        .map(|&id| import_room(rom, id, &mut imported))
-        .collect::<Result<Vec<Room>, Refused>>()?;
+        .map(|&key| {
+            Ok(Row {
+                key,
+                value: import_room(rom, key, &mut imported)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Refused>>()?;
     World::with_enemy_sheets(
         rooms,
-        imported.doorways.into_values().collect(),
+        imported
+            .doorways
+            .into_iter()
+            .map(|(key, value)| Row {
+                key,
+                value: resolve_destination(value, ids),
+            })
+            .collect(),
         imported.enemy_sheets,
     )
     .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
+}
+
+fn resolve_destination(doorway_record: Doorway, ids: &[RoomId]) -> Doorway {
+    let destination = match doorway_record.destination {
+        world::Destination::Outside { room, doorway } if ids.contains(&room) => {
+            world::Destination::Room { room, doorway }
+        }
+        world::Destination::Outside { room, doorway } => {
+            world::Destination::Outside { room, doorway }
+        }
+        world::Destination::Room { room, doorway } => world::Destination::Room { room, doorway },
+    };
+    Doorway {
+        destination,
+        ..doorway_record
+    }
 }
 
 fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
@@ -252,7 +337,7 @@ struct NativeDoor {
 }
 
 impl NativeDoor {
-    fn read(self, rom: Lorom<'_>, key: RoomKey) -> Result<Doorway, Refused> {
+    fn read(self, rom: Lorom<'_>, key: RoomKey) -> Result<world::DoorwayRow, Refused> {
         let Self { from, list, place } = self;
         let missing_destination =
             || room_refusal(from, &format!("door {place} destination"), Why::Unknown);
@@ -273,11 +358,21 @@ impl NativeDoor {
             at,
         )?;
         let rule = door_rule(Reader::new(rom, &format!("doorway {} rule", doorway.0)), at)?;
-        Ok(Doorway {
-            id: doorway,
-            room: destination,
-            arrival,
-            rule,
+        Ok(Row {
+            key: doorway,
+            value: Doorway {
+                escape_route: if doorway == falling_tile::TO_ELEVATOR {
+                    rooms::doors::EscapeRoute::FallingTiles
+                } else {
+                    rooms::doors::EscapeRoute::Elsewhere
+                },
+                destination: world::Destination::Outside {
+                    room: destination,
+                    doorway,
+                },
+                arrival,
+                rule,
+            },
         })
     }
 }
@@ -292,8 +387,8 @@ impl ImportedWorld {
         let exit = match door {
             room::Door::ToRoom(key) => {
                 let doorway = native.read(rom, key)?;
-                let id = doorway.id;
-                let _ = self.doorways.insert(id, doorway);
+                let id = doorway.key;
+                let _ = self.doorways.insert(id, doorway.value);
                 Ok(world::Door::To(id))
             }
             room::Door::Nowhere => Ok(world::Door::Nowhere),
@@ -313,9 +408,17 @@ impl ImportedWorld {
     }
 }
 
+struct NamedRoom<'a> {
+    configuration: NativeRoom,
+    name: &'a str,
+}
+
 fn from_decoded(
     rom: Lorom<'_>,
-    configuration: NativeRoom,
+    NamedRoom {
+        configuration,
+        name,
+    }: NamedRoom<'_>,
     decoded: room::Room,
     imported: &mut ImportedWorld,
 ) -> Result<Room, Refused> {
@@ -331,18 +434,9 @@ fn from_decoded(
         .map(|entry| conditional_version(rom, source, entry, &mut imported.enemy_sheets))
         .collect::<Result<Vec<Conditional>, Refused>>()?;
     let mut default = version(rom, source, decoded.default, &mut imported.enemy_sheets)?;
-    let width = usize::from(decoded.size.blocks_across());
-    for (place, version) in conditional
-        .iter_mut()
-        .map(|entry| &mut entry.version)
-        .chain(std::iter::once(&mut default))
-        .enumerate()
-    {
-        door_footprints(&mut version.level, &mut doors, width, place)
-            .map_err(|why| room_refusal(from, "door footprint", why))?;
-    }
+    place_version_doors(source, &mut conditional, &mut default, &mut doors)?;
     Ok(Room {
-        id: from,
+        name: name.to_owned(),
         place: map_place(decoded.area, decoded.map_position),
         size: decoded.size,
         scrollers: decoded.scrollers,
@@ -351,6 +445,25 @@ fn from_decoded(
         conditional,
         default,
     })
+}
+
+fn place_version_doors(
+    source: VersionSource,
+    conditional: &mut [Conditional],
+    default: &mut Version,
+    doors: &mut [world::PlacedDoor],
+) -> Result<(), Refused> {
+    let width = usize::from(source.size.blocks_across());
+    for (place, version) in conditional
+        .iter_mut()
+        .map(|entry| &mut entry.version)
+        .chain(std::iter::once(default))
+        .enumerate()
+    {
+        door_footprints(&mut version.level, doors, width, place)
+            .map_err(|why| room_refusal(source.room.id, "door footprint", why))?;
+    }
+    Ok(())
 }
 
 fn placed_doors(
@@ -568,22 +681,21 @@ fn enemy_tile_loads(
 pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused> {
     let invalid = world
         .rooms()
-        .filter(|room| has_mounted_vents(room))
-        .find(|room| has_invalid_entry(world, starts, room.id));
+        .filter(|room| has_mounted_vents(&room.value))
+        .find(|room| has_invalid_entry(world, starts, room.key));
     match invalid {
-        Some(room) => Err(room_refusal(room.id, "mounted vent entry", Why::Layout)),
+        Some(room) => Err(room_refusal(room.key, "mounted vent entry", Why::Layout)),
         None => Ok(()),
     }
 }
 
 fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
-    world
-        .doorways()
-        .any(|doorway| doorway.room == room && !is_shaft_turn(world, doorway.id))
-        || key(room).is_none()
+    world.doorways().any(|doorway| {
+        doorway.value.destination.room() == room && !is_shaft_turn(world, doorway.key)
+    }) || key(room).is_none()
         || !starts
             .entering(room)
-            .all(|place| matches!(place.doorway, Some(door) if is_shaft_turn(world, door)))
+            .all(|place| matches!(place.value.doorway, Some(door) if is_shaft_turn(world, door)))
 }
 
 fn is_shaft_turn(world: &World, door: DoorwayId) -> bool {

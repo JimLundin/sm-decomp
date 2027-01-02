@@ -3,9 +3,9 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use crate::room::RoomKey;
 use data::assets::art::{Cell, TileSheet};
-use data::assets::start::{NamedStartRow, NewGame, StartKey, StartPlace, Starts};
+use data::assets::start::{Names, NewGame, PlaceRow, StartKey, StartPlace, Starts};
 use data::room::Area;
-use types::NamedStart;
+use types::keyed::Table;
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
 const LIST_BANK: u8 = 0x80;
@@ -81,16 +81,11 @@ const LANDING_SITE: StartKey = StartKey {
     area: Area::Crateria,
     number: 0x12,
 };
-const NAMED: [NamedStartRow; 2] = [
-    NamedStartRow {
-        name: NamedStart::LandingSite,
-        key: LANDING_SITE,
-    },
-    NamedStartRow {
-        name: NamedStart::StationStart,
-        key: STATION_START,
-    },
-];
+const NAMED: Names = Names {
+    station: STATION_START,
+    landing: LANDING_SITE,
+    elsewhere: None,
+};
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
     Ok(NewGame {
@@ -101,53 +96,55 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
 pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
     let read = Reader::new(rom, "load station lists");
     let lists = StationLists::read(read)?;
-    let places = lists
+    let rows = lists
         .areas
         .iter()
         .map(|list| area_places(read, &lists, list))
-        .collect::<Result<Vec<Vec<StartPlace>>, Refused>>()?
+        .collect::<Result<Vec<Vec<PlaceRow>>, Refused>>()?
         .into_iter()
         .flatten()
         .collect();
-    let named = Vec::from(NAMED);
-    Starts::new(places, named).map_err(|_| read.refused(Why::Unknown))
+    let places = Table::new(rows).map_err(|_| read.refused(Why::Layout))?;
+    Starts::new(places, NAMED).map_err(|_| read.refused(Why::Unknown))
 }
 
 fn area_places(
     read: Reader<'_>,
     lists: &StationLists,
     &StationList { area, first }: &StationList,
-) -> Result<Vec<StartPlace>, Refused> {
+) -> Result<Vec<PlaceRow>, Refused> {
     (0..lists.count(first, read)?)
         .map(|number| place(read, StartKey { area, number }, first))
         .collect()
 }
 
-fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
+fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<PlaceRow, Refused> {
     let at = read.advance(
         RomAddress::new(LIST_BANK, list),
         usize::from(key.number).strict_mul(usize::from(ENTRY)),
     )?;
     let [room, door, _, view_x, view_y, offset_y, offset_x] = read.word_array(at)?;
-    Ok(StartPlace {
+    Ok(PlaceRow {
         key,
-        room: crate::world::id(RoomKey::from_room_pointer(room)),
-        doorway: match door {
-            NO_DOOR => None,
-            address => crate::world::doorway(RomAddress::new(crate::room::DOOR_BANK, address)),
-        },
-        view: types::Pair {
-            x: view_x,
-            y: view_y,
-        },
-        samus: types::Pair {
-            x: types::bounded::add_words(
-                types::bounded::add_words(view_x, MIDDLE).value.get(),
-                offset_x,
-            )
-            .value
-            .get(),
-            y: types::bounded::add_words(view_y, offset_y).value.get(),
+        value: StartPlace {
+            room: crate::world::id(RoomKey::from_room_pointer(room)),
+            doorway: match door {
+                NO_DOOR => None,
+                address => crate::world::doorway(RomAddress::new(crate::room::DOOR_BANK, address)),
+            },
+            view: types::Pair {
+                x: view_x,
+                y: view_y,
+            },
+            samus: types::Pair {
+                x: types::bounded::add_words(
+                    types::bounded::add_words(view_x, MIDDLE).value.get(),
+                    offset_x,
+                )
+                .value
+                .get(),
+                y: types::bounded::add_words(view_y, offset_y).value.get(),
+            },
         },
     })
 }

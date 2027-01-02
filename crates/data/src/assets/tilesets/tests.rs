@@ -105,33 +105,6 @@ fn a_sparse_tileset_table_uses_its_keys_and_refuses_repeated_keys_on_load() {
 }
 
 #[test]
-fn cartridge_tilesets_require_every_original_key_and_no_others() {
-    use types::keyed::{Row, Table};
-    let extra = rooms::loader::TilesetId(700);
-    let rows = |key| Row {
-        key,
-        value: blank_tileset(),
-    };
-    let sets = Table::new(
-        super::TILESETS
-            .into_iter()
-            .chain([extra])
-            .map(rows)
-            .collect(),
-    )
-    .unwrap();
-    assert_eq!(
-        Tilesets {
-            sets,
-            ..Tilesets::default()
-        }
-        .check_cartridge_keys(),
-        Err(extra)
-    );
-    assert_eq!(tilesets().check_cartridge_keys(), Err(CERES_ESCAPE));
-}
-
-#[test]
 fn tilesets_sort_source_rows_but_refuse_unordered_encoded_rows() {
     use types::keyed::{Row, Table};
     let sets = tilesets().sets;

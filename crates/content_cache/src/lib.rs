@@ -3,6 +3,11 @@ use std::path::{Path, PathBuf};
 
 use canonical::CheckpointBytes;
 
+pub const CARTRIDGE: data::cache::ContentDigest = data::cache::ContentDigest([
+    0x04, 0x07, 0x5d, 0x3c, 0xbe, 0x35, 0xa5, 0x47, 0xd7, 0x04, 0x40, 0xf7, 0x03, 0xe2, 0xa9, 0xbb,
+    0x01, 0x43, 0x6f, 0xcb, 0x61, 0x69, 0xf2, 0x13, 0x03, 0xd9, 0x52, 0x5a, 0x88, 0x5b, 0x0c, 0x22,
+]);
+
 const BASE_LIMIT: u64 = 4 * 1024 * 1024;
 const PACK_LIMIT: u64 = 64 * 1024;
 
@@ -16,7 +21,7 @@ pub enum Fault {
 
 pub fn path() -> Result<PathBuf, Fault> {
     let dirs = directories::ProjectDirs::from("", "", "sm-decomp").ok_or(Fault::Directory)?;
-    Ok(dirs.cache_dir().join(data::cache::name()))
+    Ok(dirs.cache_dir().join(CARTRIDGE.file_name()))
 }
 
 pub fn read_base(file: &Path) -> Result<CheckpointBytes, Fault> {

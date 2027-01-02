@@ -31,16 +31,6 @@ pub struct Tilesets {
 }
 
 impl Tilesets {
-    pub(super) fn check_cartridge_keys(&self) -> Result<(), TilesetId> {
-        for id in TILESETS {
-            let _ = self.get(id).ok_or(id)?;
-        }
-        match self.sets.iter().find(|row| !TILESETS.contains(&row.key)) {
-            Some(row) => Err(row.key),
-            None => Ok(()),
-        }
-    }
-
     #[must_use]
     pub fn get(&self, id: TilesetId) -> Option<&Tileset> {
         self.sets.get(id)
@@ -65,16 +55,6 @@ pub const CERES_ELEVATOR: TilesetId = TilesetId(3);
 pub const CERES_ELEVATOR_ESCAPE: TilesetId = TilesetId(4);
 pub const CERES_RIDLEY: TilesetId = TilesetId(5);
 pub const CERES_RIDLEY_ESCAPE: TilesetId = TilesetId(6);
-
-pub const TILESETS: [TilesetId; 7] = [
-    BRINSTAR,
-    CERES,
-    CERES_ESCAPE,
-    CERES_ELEVATOR,
-    CERES_ELEVATOR_ESCAPE,
-    CERES_RIDLEY,
-    CERES_RIDLEY_ESCAPE,
-];
 
 #[cfg(test)]
 mod tests;

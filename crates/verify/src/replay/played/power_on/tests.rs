@@ -75,8 +75,13 @@ fn native_files_follow_the_same_opening_and_selection_after_restore() {
     let opened = super::super::ordinary::Content::with_intro(&sources.rom).unwrap();
     let mut opening = start_opening(&opened.content, opened.intro, &mut rows);
     let supplied = opening.run.cartridge().unwrap().state.cartridge.clone();
-    let receiver =
-        Production::start_native(&opened.content.assets, super::RULES, supplied).unwrap();
+    let receiver = Production::start_native(
+        content_cache::CARTRIDGE,
+        &opened.content.assets,
+        super::RULES,
+        supplied,
+    )
+    .unwrap();
     let mut native = receiver.clone();
     let mut exact = opening.run.production.clone();
     for cut in 1..=434 {
@@ -434,7 +439,7 @@ fn check_scoped_restoration(run: &super::Run) {
         data::assets::samus::PoseContentFault::Missing(removed.pose),
     ));
     assert!(
-        Production::start(&assets, super::RULES).err()
+        Production::start(content_cache::CARTRIDGE, &assets, super::RULES).err()
             == Some(game::content::LoadFault::Base(missing)),
         "a missing Samus pose refuses the base content"
     );

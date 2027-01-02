@@ -4,10 +4,9 @@ use sha2::{Digest, Sha256};
 
 use crate::assets::{Content, InvalidContent};
 
-const BASE_SHA256: [u8; 32] = [
-    0x4a, 0xbb, 0x37, 0x00, 0xb8, 0x7b, 0xd2, 0x4e, 0xae, 0x1e, 0x71, 0xe3, 0x7f, 0x89, 0x6d, 0x51,
-    0xc7, 0x3c, 0x07, 0x03, 0xe2, 0xdc, 0x72, 0x64, 0x84, 0x23, 0xfe, 0xaa, 0xa2, 0x54, 0x55, 0xaa,
-];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ContentDigest(pub [u8; 32]);
+
 const MAGIC: [u8; 8] = *b"SMCACHE1";
 
 #[derive(Serialize, Deserialize)]
@@ -25,30 +24,34 @@ pub enum Fault {
     Content(InvalidContent),
 }
 
-#[must_use]
-pub fn name() -> String {
-    file_name(BASE_SHA256)
+impl ContentDigest {
+    #[must_use]
+    pub fn of(payload: &[u8]) -> Self {
+        Self(Sha256::digest(payload).into())
+    }
+
+    #[must_use]
+    pub fn file_name(self) -> String {
+        let prefix = self
+            .0
+            .into_iter()
+            .take(8)
+            .fold(0_u64, |prefix, byte| (prefix << 8) | u64::from(byte));
+        format!("{prefix:016x}.sm-content")
+    }
 }
 
-fn file_name(digest: [u8; 32]) -> String {
-    let prefix = digest
-        .into_iter()
-        .take(8)
-        .fold(0_u64, |prefix, byte| (prefix << 8) | u64::from(byte));
-    format!("{prefix:016x}.sm-content")
-}
-
-pub fn encode(assets: &Content) -> Result<CheckpointBytes, Fault> {
-    let envelope = base(assets)?;
+pub fn encode(expected: ContentDigest, assets: &Content) -> Result<CheckpointBytes, Fault> {
+    let envelope = base(expected, assets)?;
     canonical::try_to_bytes(&envelope).map_err(|_| Fault::Encoding)
 }
 
-pub fn verify_base(assets: &Content) -> Result<(), Fault> {
-    let _ = base(assets)?;
+pub fn verify_base(expected: ContentDigest, assets: &Content) -> Result<(), Fault> {
+    let _ = base(expected, assets)?;
     Ok(())
 }
 
-fn base(assets: &Content) -> Result<Envelope, Fault> {
+fn base(expected: ContentDigest, assets: &Content) -> Result<Envelope, Fault> {
     assets.validate().map_err(Fault::Content)?;
     let envelope = Envelope {
         magic: MAGIC,
@@ -57,14 +60,13 @@ fn base(assets: &Content) -> Result<Envelope, Fault> {
             .into_vec()
             .into(),
     };
-    envelope.check_payload()?;
+    envelope.check_payload(expected)?;
     Ok(envelope)
 }
 
 impl Envelope {
-    fn check_payload(&self) -> Result<(), Fault> {
-        let digest: [u8; 32] = Sha256::digest(&self.payload).into();
-        if digest == BASE_SHA256 {
+    fn check_payload(&self, expected: ContentDigest) -> Result<(), Fault> {
+        if ContentDigest::of(&self.payload) == expected {
             Ok(())
         } else {
             Err(Fault::Fingerprint)
@@ -72,12 +74,12 @@ impl Envelope {
     }
 }
 
-pub fn decode(bytes: &CheckpointBytes) -> Result<Content, Fault> {
+pub fn decode(expected: ContentDigest, bytes: &CheckpointBytes) -> Result<Content, Fault> {
     let envelope: Envelope = canonical::from_bytes(bytes).map_err(Fault::Decode)?;
     if envelope.magic != MAGIC {
         return Err(Fault::Format);
     }
-    envelope.check_payload()?;
+    envelope.check_payload(expected)?;
     let assets: Content = canonical::from_raw_bytes(&envelope.payload).map_err(Fault::Decode)?;
     assets.validate().map_err(Fault::Content)?;
     Ok(assets)

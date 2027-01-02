@@ -81,7 +81,12 @@ fn check_after_intro() -> Result<(), Outcome> {
     let result = played::power_on::play(&mut movie, &sources.rom, POWER, 0..=end)?;
     assert_eq!(result.stop, played::Stop::End);
     assert_eq!(result.held, end);
-    let fresh = Production::start(&fixture.content.assets, OpeningRules::REFERENCE).unwrap();
+    let fresh = Production::start(
+        content_cache::CARTRIDGE,
+        &fixture.content.assets,
+        OpeningRules::REFERENCE,
+    )
+    .unwrap();
     for local in SETUP_CUTS.chain(PICTURE_CUTS) {
         let saved = &movie.handoff(start.strict_add(local)).saved;
         let restored = fresh.restore_from(saved).unwrap();

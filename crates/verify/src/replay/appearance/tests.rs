@@ -121,7 +121,13 @@ fn installed_appearance(rom: &std::path::Path) -> AppearanceInstallation {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().join("base.sm-content");
     let look = dir.path().join("crouching.sm-look");
-    std::fs::write(&base, data::cache::encode(&assets).unwrap().as_slice()).unwrap();
+    std::fs::write(
+        &base,
+        data::cache::encode(content_cache::CARTRIDGE, &assets)
+            .unwrap()
+            .as_slice(),
+    )
+    .unwrap();
     let pack = standing_pack();
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     let plain = crate::replay::tests::installed_production(&base, None).unwrap();

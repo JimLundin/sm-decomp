@@ -6,14 +6,8 @@ use actors::vent::puff::VentFacing;
 use types::program::{At, Cursor, Frames, Step, StepIndex};
 
 fn check_damaged_content(mut damaged: data::assets::Content) {
-    damaged.rooms.actors.species.swap(0, 1);
-    assert_eq!(
-        damaged.validate(),
-        Err(data::assets::InvalidContent::Species(
-            data::assets::actors::MORPH_BALL_EYE
-        )),
-    );
-    damaged.rooms.actors.species.swap(0, 1);
+    check_missing_species(&damaged.rooms);
+    check_missing_tileset(&damaged.rooms);
     let &strip = damaged.standing_samus.uploads.keys().next().unwrap();
     let _ = damaged.standing_samus.uploads.remove(&strip);
     let damaged_bytes = canonical::try_to_bytes(&damaged).unwrap();
@@ -22,6 +16,52 @@ fn check_damaged_content(mut damaged: data::assets::Content) {
             .unwrap()
             .validate(),
         Err(data::assets::InvalidContent::StandingStrip(strip)),
+    );
+}
+
+fn check_missing_species(rooms: &data::assets::Rooms) {
+    use data::assets::actors::Actors;
+    use types::keyed::{Row, Table};
+    let mut rows = rooms.actors.species.iter();
+    let first = rows.next().unwrap();
+    let replacement = Row {
+        key: data::id::SpeciesId(u16::MAX),
+        value: first.value,
+    };
+    let species = Table::new(rows.cloned().chain([replacement]).collect()).unwrap();
+    let damaged = data::assets::Rooms {
+        actors: Actors {
+            species,
+            ..rooms.actors.clone()
+        },
+        ..rooms.clone()
+    };
+    assert_eq!(
+        super::check_cartridge(&damaged),
+        Err(crate::reader::Refused::new(
+            "species 0",
+            crate::reader::Why::Unknown
+        ))
+    );
+}
+
+fn check_missing_tileset(rooms: &data::assets::Rooms) {
+    use data::assets::tilesets::Tilesets;
+    let sets =
+        types::keyed::Table::new(rooms.tilesets.sets.iter().skip(1).cloned().collect()).unwrap();
+    let damaged = data::assets::Rooms {
+        tilesets: Tilesets {
+            sets,
+            ..rooms.tilesets.clone()
+        },
+        ..rooms.clone()
+    };
+    assert_eq!(
+        super::check_cartridge(&damaged),
+        Err(crate::reader::Refused::new(
+            "tileset 0",
+            crate::reader::Why::Unknown
+        ))
     );
 }
 

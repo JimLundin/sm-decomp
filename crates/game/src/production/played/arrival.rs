@@ -342,6 +342,7 @@ fn news(readiness: Readiness) -> types::Set<LoadingNews> {
 #[must_use]
 pub fn start(
     start: &data::assets::start::NewGame,
+    key: data::assets::start::StartKey,
     place: &data::assets::start::StartPlace,
 ) -> Start {
     let pair = |types::Pair { x, y }| types::Pair {
@@ -351,7 +352,7 @@ pub fn start(
     Start {
         place: pair(place.samus),
         view: pair(place.view),
-        station: types::StationId(place.key.number),
+        station: types::StationId(key.number),
         own: start.samus_row,
     }
 }

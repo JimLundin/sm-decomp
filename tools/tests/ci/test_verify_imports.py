@@ -31,6 +31,7 @@ def refused(text: str) -> Iterator[str]:
         ".get_or_init(|| import::content(rom))",
         "use import::Places;",
         "use import::room::RoomKey;",
+        "let name = import::world::room_name(id)?;",
         "let key = import::room::RoomKey::from_room_pointer(pointer);",
         "use import::dma::RomWords;",
         "let room = import::world::id(key).ok_or_else(bad)?;",

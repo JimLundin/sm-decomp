@@ -137,7 +137,7 @@ fn exact_art_matches_rom_after_import_and_cache_decode() {
         }
     };
     compare(Origin::DirectImport, &imported.content);
-    let encoded = cache::encode(&imported.content).unwrap();
-    let decoded = cache::decode(&encoded).unwrap();
+    let encoded = cache::encode(content_cache::CARTRIDGE, &imported.content).unwrap();
+    let decoded = cache::decode(content_cache::CARTRIDGE, &encoded).unwrap();
     compare(Origin::CacheDecode, &decoded);
 }

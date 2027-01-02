@@ -199,12 +199,15 @@ impl DoorCase {
             ..base
         };
         let targets = (0..self.arrivals.len())
-            .map(|i| world::Room {
-                id: arrival_room(i),
-                conditional: Vec::new(),
-                doors: Vec::new(),
-                default: source.default.clone(),
-                ..source
+            .map(|i| world::RoomRow {
+                key: arrival_room(i),
+                value: world::Room {
+                    name: format!("arrival {i}"),
+                    conditional: Vec::new(),
+                    doors: Vec::new(),
+                    default: source.default.clone(),
+                    ..source
+                },
             })
             .collect();
         let exits = self
@@ -535,13 +538,15 @@ impl Placement {
 }
 
 impl Arrival {
-    fn doorway(&self, id: RoomId) -> world::Doorway {
+    fn doorway(&self, id: RoomId) -> world::DoorwayRow {
         let door = super::doorway(DoorwayId(self.doorway), id, self.way);
-        let arrival = door.arrival;
-        world::Doorway {
-            arrival: world::Arrival {
-                spawn: Some(position(self.position)),
-                ..arrival
+        world::DoorwayRow {
+            value: world::Doorway {
+                arrival: world::Arrival {
+                    spawn: Some(position(self.position)),
+                    ..door.value.arrival
+                },
+                ..door.value
             },
             ..door
         }

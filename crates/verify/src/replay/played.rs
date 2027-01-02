@@ -560,7 +560,7 @@ fn room_failure(fault: &game::content::ImportFault) -> Outcome {
 }
 
 enum Start<'seed> {
-    Live(Production, Box<power_on::CartridgeWitness>),
+    Live(Box<Production>, Box<power_on::CartridgeWitness>),
     Seeded {
         record: &'seed FrameRecord,
         picture: SeedPicture,
@@ -585,7 +585,7 @@ fn admit_room(
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
     match origin {
-        Start::Live(production, witness) => admit_live(production, *witness, content),
+        Start::Live(production, witness) => admit_live(*production, *witness, content),
         Start::Preparing(arrival) => admit_preparing(arrival, content, language),
         Start::Seeded { record, picture } => {
             admit_seeded(&SeedStart { record, picture }, content, language)
@@ -616,13 +616,8 @@ fn admit_preparing(
     content: &ordinary::Content,
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
-    let area = content
-        .assets
-        .rooms
-        .starts
-        .station_start()
-        .and_then(|place| types::Area::try_from(place.key.area).ok())
-        .ok_or_else(|| data_failure(None, "station start area"))?;
+    let area = types::Area::try_from(content.assets.rooms.starts.names().station.area)
+        .map_err(|_| data_failure(None, "station start area"))?;
     let played = room_content(
         content,
         game::content::RoomIntake {

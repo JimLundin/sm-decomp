@@ -9,7 +9,7 @@ pub(crate) fn actors() -> Actors {
         y: types::Px::default(),
     };
     Actors {
-        species: Vec::new(),
+        species: types::keyed::Table::default(),
         common: RowColours::BLACK,
         flash: RowColours::BLACK,
         ceres_doors: CeresDoorColours {
@@ -47,4 +47,29 @@ pub(crate) fn tileset() -> Tileset {
         palettes: PaletteSet::default(),
         block_source: BlockSource::Own,
     }
+}
+
+pub(crate) fn starts() -> data::assets::start::Starts {
+    use data::assets::start::{Names, PlaceRow, StartKey, StartPlace, Starts};
+    let key = StartKey {
+        area: data::room::Area::Ceres,
+        number: 0,
+    };
+    let origin = types::Pair { x: 0, y: 0 };
+    let place = StartPlace {
+        room: None,
+        doorway: None,
+        view: origin,
+        samus: origin,
+    };
+    let places = types::keyed::Table::new(Vec::from([PlaceRow { key, value: place }])).unwrap();
+    Starts::new(
+        places,
+        Names {
+            station: key,
+            landing: key,
+            elsewhere: None,
+        },
+    )
+    .unwrap()
 }

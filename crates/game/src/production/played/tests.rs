@@ -382,14 +382,26 @@ pub(super) fn plain_burst_art() -> super::shaft::BurstArt {
 }
 
 pub(super) fn world() -> data::assets::world::World {
-    use data::assets::world::{
-        self, Arrival, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, ScreenCoordinate,
-        World,
-    };
+    use data::assets::world::{DoorwayRow, RoomRow, World};
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
-    let version = plain_version();
-    let room = Room {
-        id: here,
+    let entry = types::DoorwayId(0);
+    World::new(
+        Vec::from([RoomRow {
+            key: here,
+            value: world_room(),
+        }]),
+        Vec::from([DoorwayRow {
+            key: entry,
+            value: world_entry(here, entry),
+        }]),
+    )
+    .unwrap()
+}
+
+fn world_room() -> data::assets::world::Room {
+    use data::assets::world::{ItemLighting, MapPlace, Room};
+    Room {
+        name: "Ceres Elevator Room".to_owned(),
         place: MapPlace {
             area: data::room::Area::Ceres,
             x: 0,
@@ -403,11 +415,23 @@ pub(super) fn world() -> data::assets::world::World {
         item_lighting: ItemLighting::Lit,
         doors: Vec::new(),
         conditional: Vec::new(),
-        default: version,
+        default: plain_version(),
+    }
+}
+
+fn world_entry(
+    here: rooms::loader::RoomId,
+    entry: types::DoorwayId,
+) -> data::assets::world::Doorway {
+    use data::assets::world::{
+        self, Arrival, Destination, DoorRule, Doorway, Heading, ScreenCoordinate,
     };
-    let back = Doorway {
-        id: types::DoorwayId(0),
-        room: here,
+    Doorway {
+        escape_route: rooms::doors::EscapeRoute::Elsewhere,
+        destination: Destination::Room {
+            room: here,
+            doorway: entry,
+        },
         arrival: Arrival {
             way: Heading::Right,
             view: world::Pair {
@@ -418,8 +442,7 @@ pub(super) fn world() -> data::assets::world::World {
             spawn: None,
         },
         rule: DoorRule::Nothing,
-    };
-    World::new(Vec::from([room]), Vec::from([back])).unwrap()
+    }
 }
 
 fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
@@ -487,7 +510,7 @@ pub(in crate::production) fn held_door(
 fn rooms() -> Rooms {
     Rooms {
         world: world(),
-        starts: data::assets::start::Starts::default(),
+        starts: crate::content::fixtures::starts(),
         tilesets: data::assets::tilesets::Tilesets::default(),
         actors: crate::content::fixtures::actors(),
         samus: data::assets::samus::palettes::SamusPalettes::default(),
@@ -1955,7 +1978,7 @@ pub(super) fn ridley_versions() -> rooms::loader::LoaderContent {
 
     let assets = rooms();
     let mut authored = assets.world.rooms().next().unwrap().clone();
-    authored.default.enemies.push(EnemyGraphics {
+    authored.value.default.enemies.push(EnemyGraphics {
         species: CERES_RIDLEY,
         row: SpriteSet::of::<1>(),
     });
@@ -1970,15 +1993,15 @@ pub(super) fn ridley_versions() -> rooms::loader::LoaderContent {
                 row: SpriteSet::of::<3>(),
             },
         ]),
-        ..authored.default.clone()
+        ..authored.value.default.clone()
     };
-    authored.conditional.push(Conditional {
+    authored.value.conditional.push(Conditional {
         condition: Condition::EnteredBy(types::DoorwayId(0)),
         version: alternate,
     });
     let world = World::new(
         Vec::from([authored]),
-        assets.world.doorways().copied().collect(),
+        assets.world.doorways().cloned().collect(),
     )
     .unwrap();
     loader(&Rooms { world, ..assets })
@@ -2053,8 +2076,11 @@ fn clock_world(
         version: destination.default.clone(),
     });
     World::new(
-        Vec::from([destination]),
-        source.doorways().copied().collect(),
+        Vec::from([data::assets::world::RoomRow {
+            key: id,
+            value: destination,
+        }]),
+        source.doorways().cloned().collect(),
     )
     .unwrap()
 }

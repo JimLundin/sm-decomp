@@ -320,15 +320,14 @@ fn ordinary_room(
         inside,
         geometry,
     } = seeded_world(record, content, world)?;
-    let room = world
-        .room(seeded_room_id(seed)?)
-        .ok_or_else(room_doors_failure)?;
+    let id = seeded_room_id(seed)?;
+    let room = world.room(id).ok_or_else(room_doors_failure)?;
     let inputs = ordinary::HeldTurn::seed(seed, items)?;
     let SeededPassage {
         passage,
         map_location,
         progress,
-    } = seeded_passage(record, room, geometry)?;
+    } = seeded_passage(record, id, room, geometry)?;
     Ok(RecordedRoom {
         held: Room {
             inputs,
@@ -351,6 +350,7 @@ struct SeededPassage {
 
 fn seeded_passage(
     record: &oracle_record::FrameRecord,
+    id: rooms::loader::RoomId,
     room: &world::Room,
     geometry: game::production::world::MovementWorld,
 ) -> Result<SeededPassage, Outcome> {
@@ -364,7 +364,7 @@ fn seeded_passage(
     let version = version_choice(room, doorway, &progress)
         .ok_or_else(|| data_failure(None, "played room version"))?;
     let passage = played::passage::Room {
-        id: room.id,
+        id,
         version,
         area,
         entered_through: doorway,
@@ -622,7 +622,7 @@ fn return_passage(
     let from = world.room(CERES_RIDLEY_ROOM).ok_or_else(bad)?;
     let through = world.doorway(ridley::TO_ESCAPE_58).ok_or_else(bad)?;
     let here = import::world::id(RoomKey::from_room_pointer(read(0x079b)?));
-    if here != Some(through.room)
+    if here != Some(through.destination.room())
         || read(0x093f)? != 2
         || !from
             .doors

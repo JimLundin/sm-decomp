@@ -51,7 +51,7 @@ pub(crate) fn with_places(rom: &Rom) -> Result<ContentWithPlaces, Outcome> {
 
 fn installed(file: &Path) -> Result<Content, Outcome> {
     let bytes = content_cache::read_base(file).map_err(installed_refusal)?;
-    data::cache::decode(&bytes).map_err(installed_refusal)
+    data::cache::decode(content_cache::CARTRIDGE, &bytes).map_err(installed_refusal)
 }
 
 fn installed_refusal(fault: impl std::fmt::Debug) -> Outcome {

@@ -182,6 +182,7 @@ fn room_loader(assets: &assets::Content) -> Result<rooms::loader::LoaderContent,
 fn station_start(assets: &assets::Content) -> Result<scenes::arrival::Start, ImportFault> {
     Ok(arrival::start(
         &assets.start,
+        assets.rooms.starts.names().station,
         assets
             .rooms
             .starts

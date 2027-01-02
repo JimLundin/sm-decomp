@@ -529,9 +529,9 @@ fn new_game(
     let (cut, end) = cuts.into_inner();
     let witnesses = rows.witnesses()?;
     let incoming = match flight.arrival {
-        Arrival::Running(witness) => super::Start::Live(flight.production, witness),
+        Arrival::Running(witness) => super::Start::Live(Box::new(flight.production), witness),
         Arrival::Seed(input) => super::Start::Preparing(super::start::Arrival::Flight {
-            production: flight.production,
+            production: Box::new(flight.production),
             input,
         }),
     };

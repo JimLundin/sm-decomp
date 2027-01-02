@@ -2,12 +2,28 @@ use crate::art::{Depth, cell, sheet};
 use crate::reader::{Reader, Refused, Why, word_rows};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::{BlockLook, PaletteSet};
-use data::assets::tilesets::{BlockSource, SharedElements, TILESETS, Tileset, Tilesets};
+use data::assets::tilesets::{BlockSource, SharedElements, Tileset, Tilesets};
 use data::assets::world::World;
 use data::room::Area;
 use rooms::loader::TilesetId;
 
 use crate::world::tileset_index;
+
+pub(crate) const TILESETS: [TilesetId; 7] = {
+    use data::assets::tilesets::{
+        BRINSTAR, CERES, CERES_ELEVATOR, CERES_ELEVATOR_ESCAPE, CERES_ESCAPE, CERES_RIDLEY,
+        CERES_RIDLEY_ESCAPE,
+    };
+    [
+        BRINSTAR,
+        CERES,
+        CERES_ESCAPE,
+        CERES_ELEVATOR,
+        CERES_ELEVATOR_ESCAPE,
+        CERES_RIDLEY,
+        CERES_RIDLEY_ESCAPE,
+    ]
+};
 
 const TILESET_POINTERS: RomAddress = RomAddress::new(0x8f, 0xe7a7);
 const CRE_TILE_TABLE: RomAddress = RomAddress::new(0xb9, 0xa09d);
@@ -102,6 +118,7 @@ fn room_block_source(room: &data::assets::world::Room) -> BlockSource {
 fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
     let mut areas = world
         .rooms()
+        .map(|row| &row.value)
         .filter(|room| has_tileset(room, id))
         .map(room_block_source);
     let first = areas

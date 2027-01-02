@@ -501,7 +501,7 @@ fn escape_population(
     let room = rooms
         .world
         .doorway(falling_tile::TO_ELEVATOR)
-        .and_then(|doorway| rooms.world.room(doorway.room))
+        .and_then(|doorway| rooms.world.room(doorway.destination.room()))
         .ok_or_else(|| population_failure(installed.index))?;
     let version = super::seed::version_choice(room, Some(falling_tile::TO_ELEVATOR), &progress)
         .and_then(|choice| room.selected(choice))

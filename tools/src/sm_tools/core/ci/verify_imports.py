@@ -17,6 +17,7 @@ ENTRY: Final = FrozenOrderedSet(
 )
 ADDRESS_LOOKUPS: Final = FrozenOrderedSet(
     "world::id",
+    "world::room_name",
     "world::key",
     "world::doorway",
     "world::doorway_pointer",

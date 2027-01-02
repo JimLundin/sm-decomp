@@ -1,26 +1,25 @@
+use super::room_name;
 use super::{
     Arrival, BTreeMap, Back, BossBits, CERES_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM,
     Conditional, DEAD_SCIENTIST_ROOM, DOOR_BANK, DOORWAYS, DoorRule, Doorway, DoorwayId,
     ESCAPE_ROOM_58, EnemySheets, FALLING_TILE_ROOM, GREEN_HILL_ZONE, Heading, ImportedWorld, Lorom,
-    MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader,
-    Refused, RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
-    TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
-    decode, door_rule, doorway, elevator, falling_tile, from_decoded, has_mounted_vents, id,
-    import, item_lighting, key, native_room, room, room_refusal, tileset_index, version,
-    version_places, world,
+    MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM, MapPlace, NamedRoom, NativeLocation, PLACES, Pair,
+    ROOM_BANK, Reader, Refused, RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate,
+    Screens, TILESETS, TilesetIndex, Version, VersionSource, Why, World, arrival,
+    check_mounted_vents, condition, decode, door_rule, doorway, elevator, falling_tile,
+    from_decoded, has_mounted_vents, id, import, item_lighting, key, native_room, room,
+    room_refusal, tileset_index, version, version_places, world,
 };
 use crate::rom::{TestPatch, blank_image, patched_image};
 use data::assets::actors::{EnemyTileSource, MORPH_BALL_EYE};
 use data::assets::art::TileSheet;
 use data::assets::tilesets;
-use data::assets::world::doorways;
-use data::assets::world::rooms::ROOMS;
 use data::assets::world::{BossKind, Event, Set};
 
 #[test]
 fn every_registered_room_has_one_place() {
-    for room in ROOMS.ids() {
-        let label = ROOMS.name(room).unwrap();
+    for room in PLACES.iter().map(|entry| entry.id) {
+        let label = room_name(room).unwrap();
         assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
     for (place, entry) in PLACES.iter().enumerate() {
@@ -36,8 +35,8 @@ fn every_registered_room_has_one_place() {
 
 #[test]
 fn every_registered_doorway_and_tileset_has_one_place() {
-    for id in doorways::DOORWAYS.ids() {
-        let label = doorways::DOORWAYS.name(id).unwrap();
+    for id in DOORWAYS.iter().map(|entry| entry.id) {
+        let label = "registered doorway";
         let places = Vec::from_iter(DOORWAYS.iter().filter(|entry| entry.id == id));
         assert_eq!(places.len(), 1, "{label}");
         assert_eq!(
@@ -48,8 +47,8 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             Some(id)
         );
     }
-    assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.count());
-    for id in tilesets::TILESETS {
+
+    for id in crate::tileset::TILESETS {
         let index = tileset_index(id);
         assert_ne!(index, None, "{id:?}");
         assert_eq!(
@@ -60,7 +59,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), tilesets::TILESETS.len());
+    assert_eq!(TILESETS.len(), crate::tileset::TILESETS.len());
 }
 
 #[test]
@@ -173,7 +172,7 @@ fn destination_name(world: &World, exit: world::Door) -> &str {
     let Some(to) = world.leads_to(exit) else {
         return "nowhere";
     };
-    ROOMS.name(to).unwrap()
+    room_name(to).unwrap()
 }
 
 #[test]
@@ -269,17 +268,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
             (world::Door::To(through), Some(room::Door::ToRoom(at))) => {
                 let into = world.leads_to(ours.exit).unwrap();
                 assert_eq!(key(into), Some(at));
-                assert_eq!(
-                    doorways::DOORWAYS.name(through),
-                    Some(
-                        format!(
-                            "{} to {}",
-                            ROOMS.name(id).unwrap(),
-                            ROOMS.name(into).unwrap()
-                        )
-                        .as_str()
-                    )
-                );
+                assert_eq!(world.doorway(through).unwrap().destination.room(), into);
             }
             pair => assert_eq!(pair, (world::Door::Nowhere, Some(room::Door::Nowhere))),
         }
@@ -339,7 +328,7 @@ fn each_room_holds_what_the_decoder_reads() {
     for id in ids {
         let decoded = room::decode(cartridge.lorom(), key(id).unwrap()).unwrap();
         let room = world.room(id).unwrap();
-        assert_eq!(room.id, id);
+        assert_eq!(Some(room.name.as_str()), room_name(id));
         assert_eq!(room.place.area, decoded.area);
         assert_eq!([room.place.x, room.place.y], {
             let place = decoded.map_position;
@@ -364,7 +353,7 @@ fn each_room_holds_what_the_decoder_reads() {
         Some(Refused::new(
             &format!(
                 "world {:?}",
-                world::Inconsistent::RepeatedRoom(MORPH_BALL_ROOM)
+                world::Inconsistent::Keys(types::keyed::TableError::DuplicateKey)
             ),
             Why::Layout
         ))
@@ -391,7 +380,10 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
         };
         from_decoded(
             cartridge.lorom(),
-            native_room(CERES_ELEVATOR_ROOM).unwrap(),
+            NamedRoom {
+                configuration: native_room(CERES_ELEVATOR_ROOM).unwrap(),
+                name: room_name(CERES_ELEVATOR_ROOM).unwrap(),
+            },
             room,
             &mut ImportedWorld {
                 doorways: BTreeMap::new(),
@@ -423,16 +415,17 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
 fn every_loaded_version_holds_a_block_for_each_of_its_rooms_and_its_screens_scroll_areas() {
     let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
-    for room in world.rooms() {
+    for row in world.rooms() {
+        let room = &row.value;
         let versions = room.conditional.iter().map(|entry| &entry.version);
         for version in versions.chain([&room.default]) {
-            assert_eq!(version.level.len(), room.size.blocks(), "{:?}", room.id);
+            assert_eq!(version.level.len(), room.size.blocks(), "{:?}", row.key);
             let screens = usize::from(room.size.width) * usize::from(room.size.height);
             assert_eq!(
                 version.scrolls.len().max(screens),
                 version.scrolls.len(),
                 "{:?}",
-                room.id
+                row.key
             );
         }
     }
@@ -511,7 +504,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
             falling_tile::TO_ELEVATOR => DoorRule::ToCeresShaft,
             _ => DoorRule::Nothing,
         };
-        assert_eq!(rule, Some(expected), "{:?}", doorways::DOORWAYS.name(id));
+        assert_eq!(rule, Some(expected), "{id:?}");
     }
     let first = DOORWAYS.first().expect("first registered doorway");
     let header = RomAddress::new(DOOR_BANK, first.address);
@@ -551,7 +544,7 @@ struct ShaftEntrance {
 
 fn shaft(escape: world::VentMount, ways_in: &[ShaftEntrance]) -> World {
     let room = Room {
-        id: CERES_ELEVATOR_ROOM,
+        name: "shaft".to_owned(),
         place: MapPlace {
             area: data::room::Area::Ceres,
             x: 0,
@@ -570,21 +563,37 @@ fn shaft(escape: world::VentMount, ways_in: &[ShaftEntrance]) -> World {
         }]),
         default: vented(world::VentMount::Facing(world::VentFacing::Up)),
     };
-    let doorway = |&ShaftEntrance { id, rule }| Doorway {
-        id,
-        room: CERES_ELEVATOR_ROOM,
-        arrival: Arrival {
-            way: Heading::Down,
-            view: Pair {
-                x: ScreenCoordinate(0),
-                y: ScreenCoordinate(0),
+    World::new(
+        Vec::from([world::RoomRow {
+            key: CERES_ELEVATOR_ROOM,
+            value: room,
+        }]),
+        ways_in.iter().copied().map(shaft_doorway).collect(),
+    )
+    .unwrap()
+}
+
+fn shaft_doorway(ShaftEntrance { id, rule }: ShaftEntrance) -> world::DoorwayRow {
+    world::DoorwayRow {
+        key: id,
+        value: Doorway {
+            escape_route: rooms::doors::EscapeRoute::Elsewhere,
+            destination: world::Destination::Room {
+                room: CERES_ELEVATOR_ROOM,
+                doorway: id,
             },
-            speed: None,
-            spawn: None,
+            arrival: Arrival {
+                way: Heading::Down,
+                view: Pair {
+                    x: ScreenCoordinate(0),
+                    y: ScreenCoordinate(0),
+                },
+                speed: None,
+                spawn: None,
+            },
+            rule,
         },
-        rule,
-    };
-    World::new(Vec::from([room]), ways_in.iter().map(doorway).collect()).unwrap()
+    }
 }
 
 fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
@@ -593,14 +602,21 @@ fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
         number: 0,
     };
     data::assets::start::Starts::new(
-        Vec::from([data::assets::start::StartPlace {
+        types::keyed::Table::new(Vec::from([data::assets::start::PlaceRow {
             key,
-            room: Some(CERES_ELEVATOR_ROOM),
-            doorway: door,
-            view: types::Pair { x: 0, y: 0 },
-            samus: types::Pair { x: 0x80, y: 0x48 },
-        }]),
-        Vec::new(),
+            value: data::assets::start::StartPlace {
+                room: Some(CERES_ELEVATOR_ROOM),
+                doorway: door,
+                view: types::Pair { x: 0, y: 0 },
+                samus: types::Pair { x: 0x80, y: 0x48 },
+            },
+        }]))
+        .unwrap(),
+        data::assets::start::Names {
+            station: key,
+            landing: key,
+            elsewhere: None,
+        },
     )
     .unwrap()
 }
@@ -667,8 +683,8 @@ fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entr
     let mounted = Vec::from_iter(
         world
             .rooms()
-            .filter(|room| has_mounted_vents(room))
-            .map(|room| room.id),
+            .filter(|room| has_mounted_vents(&room.value))
+            .map(|row| row.key),
     );
     assert_eq!(mounted, [CERES_ELEVATOR_ROOM]);
     assert_eq!(check_mounted_vents(&world, &starts), Ok(()));
@@ -767,12 +783,7 @@ fn room_configuration_selects_tile_admission() {
     check_absent_tiles(image, invented, state.clone());
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
-    let mut sheets = EnemySheets::new();
-    sheets.extend(
-        [EnemyTileSource::Common, species]
-            .into_iter()
-            .map(|source| (source, cached.clone())),
-    );
+    let mut sheets = cached_sheets(species, &cached);
     let initial = NativeRoom {
         enemy_tiles: EnemyTiles::Initial,
         ..invented
@@ -796,6 +807,13 @@ fn room_configuration_selects_tile_admission() {
     check_passage_tiles(image, invented, state, &mut sheets);
     assert_eq!(sheets.get(&species), Some(&cached));
     assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
+}
+
+fn cached_sheets(species: EnemyTileSource, cached: &TileSheet) -> EnemySheets {
+    [EnemyTileSource::Common, species]
+        .into_iter()
+        .map(|source| (source, cached.clone()))
+        .collect()
 }
 
 fn check_absent_tiles(image: Lorom<'_>, invented: super::NativeRoom, state: RoomState) {
@@ -861,12 +879,19 @@ fn room_configuration_reaches_every_version() {
     let room = morph_gated_room(&synthetic, source.address);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let mut imported = ImportedWorld {
-        enemy_sheets: std::iter::once(TileSheet::default())
-            .map(|sheet| (species, sheet))
-            .collect(),
+        enemy_sheets: BTreeMap::from([(species, TileSheet::default())]),
         doorways: BTreeMap::new(),
     };
-    let loaded = from_decoded(image, source, room, &mut imported).unwrap();
+    let loaded = from_decoded(
+        image,
+        NamedRoom {
+            configuration: source,
+            name: "test",
+        },
+        room,
+        &mut imported,
+    )
+    .unwrap();
     let [conditional] = loaded
         .conditional
         .as_array::<1>()
@@ -952,4 +977,27 @@ const fn one_screen(room: super::NativeRoom) -> VersionSource {
             height: 1,
         },
     }
+}
+
+#[test]
+#[ignore = "requires the player's ROM"]
+fn the_original_profile_needs_every_loaded_room_and_doorway() {
+    let image = crate::rom::required_rom();
+    let world = import(image.lorom(), &LOADED).unwrap();
+    let missing = import(image.lorom(), LOADED.get(1..).unwrap()).unwrap();
+    assert_eq!(
+        super::check_cartridge(&missing),
+        Err(room_refusal(MORPH_BALL_ROOM, "required room", Why::Unknown))
+    );
+    let rooms = world.rooms().cloned().map(without_doors).collect();
+    let held = World::with_enemy_sheets(rooms, Vec::new(), world.enemy_sheets().clone()).unwrap();
+    assert_eq!(
+        super::check_cartridge(&held),
+        Err(Refused::new("doorway 0", Why::Unknown))
+    );
+}
+
+fn without_doors(mut row: world::RoomRow) -> world::RoomRow {
+    row.value.doors.clear();
+    row
 }

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+mod cache;
 mod doors;
 mod movement;
 mod terrain;
@@ -80,7 +81,7 @@ fn authored_room(rooms: &Rooms, width: u16, height: u16) -> world::Room {
         setup: RoomSetup::Nothing,
     };
     world::Room {
-        id: SOURCE,
+        name: "source".to_owned(),
         place: template.place,
         size,
         scrollers: template.scrollers,
@@ -91,19 +92,22 @@ fn authored_room(rooms: &Rooms, width: u16, height: u16) -> world::Room {
     }
 }
 
-fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> Doorway {
-    Doorway {
-        id,
-        room,
-        rule: DoorRule::Nothing,
-        arrival: world::Arrival {
-            way,
-            view: Pair {
-                x: ScreenCoordinate(0),
-                y: ScreenCoordinate(0),
+fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> world::DoorwayRow {
+    world::DoorwayRow {
+        key: id,
+        value: Doorway {
+            escape_route: rooms::doors::EscapeRoute::Elsewhere,
+            destination: world::Destination::Room { room, doorway: id },
+            rule: DoorRule::Nothing,
+            arrival: world::Arrival {
+                way,
+                view: Pair {
+                    x: ScreenCoordinate(0),
+                    y: ScreenCoordinate(0),
+                },
+                speed: None,
+                spawn: None,
             },
-            speed: None,
-            spawn: None,
         },
     }
 }
@@ -111,11 +115,17 @@ fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> Doorway {
 fn install(
     rooms: Rooms,
     source: world::Room,
-    others: Vec<world::Room>,
-    doors: Vec<Doorway>,
+    others: Vec<world::RoomRow>,
+    doors: Vec<world::DoorwayRow>,
 ) -> Rooms {
     let world = World::new(
-        others.into_iter().chain([source]).collect(),
+        others
+            .into_iter()
+            .chain([world::RoomRow {
+                key: SOURCE,
+                value: source,
+            }])
+            .collect(),
         doors
             .into_iter()
             .chain([doorway(ENTRY, SOURCE, Heading::Right)])
@@ -178,7 +188,10 @@ fn load_through(
         run: &progress,
     };
     let destination = passage::load(
-        &turn,
+        passage::LoadSource {
+            world: &rooms.world,
+            turn,
+        },
         passage::Leaving::default(),
         &rooms::loader::LoadCarry {
             palettes: render::Palettes::BLACK,
