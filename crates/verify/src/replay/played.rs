@@ -560,7 +560,7 @@ fn room_failure(fault: &game::content::ImportFault) -> Outcome {
 }
 
 enum Start<'seed> {
-    Live(Production, Box<power_on::CartridgeWitness>),
+    Live(Box<Production>, Box<power_on::CartridgeWitness>),
     Seeded {
         record: &'seed FrameRecord,
         picture: SeedPicture,
@@ -585,7 +585,7 @@ fn admit_room(
     language: types::options::Language,
 ) -> Result<RoomEntry, Outcome> {
     match origin {
-        Start::Live(production, witness) => admit_live(production, *witness, content),
+        Start::Live(production, witness) => admit_live(*production, *witness, content),
         Start::Preparing(arrival) => admit_preparing(arrival, content, language),
         Start::Seeded { record, picture } => {
             admit_seeded(&SeedStart { record, picture }, content, language)
