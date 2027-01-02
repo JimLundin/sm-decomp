@@ -220,13 +220,7 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     assert_ne!(first, second);
 }
 
-#[test]
-fn unknown_movement_pose_refuses_without_committing() {
-    let MovementFixture {
-        mut production,
-        content,
-        ..
-    } = movement();
+fn unknown_pose(production: &mut Production) -> player::pose::Pose {
     let samus = match &mut production.admitted {
         Admitted::Independent(scope) => scope.other.carried.movement.as_mut(),
         Admitted::Escape(_)
@@ -240,7 +234,17 @@ fn unknown_movement_pose_refuses_without_committing() {
     }
     .unwrap();
     samus.face(types::Facing::Screen);
-    let missing = samus.pose;
+    samus.pose
+}
+
+#[test]
+fn unknown_movement_pose_refuses_without_committing() {
+    let MovementFixture {
+        mut production,
+        content,
+        ..
+    } = movement();
+    let missing = unknown_pose(&mut production);
     assert_eq!(
         content.movement.as_ref().unwrap().radius(missing),
         None,
