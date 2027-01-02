@@ -1,11 +1,6 @@
 use super::{Names, Registered, Registry};
-use crate::assets::{
-    actors::SPECIES,
-    tilesets::TILESETS,
-    world::{doorways::DOORWAYS, rooms::ROOMS},
-};
-use crate::id::SpeciesId;
-use rooms::loader::{RoomId, TilesetId};
+use crate::assets::world::{doorways::DOORWAYS, rooms::ROOMS};
+use rooms::loader::RoomId;
 use types::DoorwayId;
 
 fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>) {
@@ -26,7 +21,6 @@ fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>)
 fn stable_names_resolve_to_unique_keys() {
     check_registry(&ROOMS);
     check_registry(&DOORWAYS);
-    check_registry(&SPECIES);
     check_registry(&crate::assets::samus::looks::FIGURES);
 }
 
@@ -41,20 +35,6 @@ fn numbered_keys_count_up_from_zero() {
         (0..)
             .take(DOORWAYS.count())
             .map(DoorwayId)
-            .collect::<Vec<_>>()
-    );
-    assert_eq!(
-        TILESETS.as_slice(),
-        (0..)
-            .take(TILESETS.len())
-            .map(TilesetId)
-            .collect::<Vec<_>>()
-    );
-    assert_eq!(
-        SPECIES.ids(),
-        (0..)
-            .take(SPECIES.count())
-            .map(SpeciesId)
             .collect::<Vec<_>>()
     );
 }
@@ -76,5 +56,5 @@ fn a_registry_names_repeated_names() {
         },
     ]);
     assert_eq!(registry.names(), Names::Repeated);
-    assert_eq!(SPECIES.names(), Names::Unique);
+    assert_eq!(crate::assets::samus::looks::FIGURES.names(), Names::Unique);
 }

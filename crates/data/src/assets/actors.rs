@@ -1,5 +1,4 @@
 use crate::assets::art::{Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
-use crate::assets::registry::{Names, Registered, Registry};
 use crate::id::SpeciesId;
 use actors::colour::PaletteOwners;
 use actors::warning::picture::WarningPalette;
@@ -8,6 +7,7 @@ use render::colour_effects::{BrokenContent, ColourEffect, Ending};
 use render::{ActorOwner, ActorSet, ColourBand, ColourOwner, OwnerSets, TileSet};
 use rooms::loader::SpeciesRow;
 use std::collections::BTreeMap;
+use types::keyed::Table;
 
 pub const MORPH_BALL_EYE: SpeciesId = SpeciesId(0);
 pub const ELEVATOR: SpeciesId = SpeciesId(1);
@@ -19,56 +19,6 @@ pub const SIDEHOPPER: SpeciesId = SpeciesId(6);
 pub const GEEGA: SpeciesId = SpeciesId(7);
 pub const ZOOMER: SpeciesId = SpeciesId(8);
 pub const ROACH: SpeciesId = SpeciesId(9);
-
-pub const SPECIES: Registry<SpeciesId> = {
-    let registry = Registry::new(&[
-        Registered {
-            key: MORPH_BALL_EYE,
-            name: "Morph Ball Eye",
-        },
-        Registered {
-            key: ELEVATOR,
-            name: "Elevator",
-        },
-        Registered {
-            key: BRINSTAR_FACE_BLOCK,
-            name: "Blue Brinstar Face Block",
-        },
-        Registered {
-            key: SUPER_SIDEHOPPER,
-            name: "Super Sidehopper",
-        },
-        Registered {
-            key: CERES_DOOR,
-            name: "Ceres Door",
-        },
-        Registered {
-            key: CERES_RIDLEY,
-            name: "Ceres Ridley",
-        },
-        Registered {
-            key: SIDEHOPPER,
-            name: "Sidehopper",
-        },
-        Registered {
-            key: GEEGA,
-            name: "Geega",
-        },
-        Registered {
-            key: ZOOMER,
-            name: "Zoomer",
-        },
-        Registered {
-            key: ROACH,
-            name: "Roach",
-        },
-    ]);
-    assert!(
-        matches!(registry.names(), Names::Unique),
-        "duplicate registry name"
-    );
-    registry
-};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DrawingDepths {
@@ -92,10 +42,9 @@ pub const CERES_OWNERS: PaletteOwners = PaletteOwners {
     ridley: ActorOwner(3),
     flyby: ActorOwner(4),
     wall_tiles: ActorOwner(5),
-    ridley_species: species_owner(CERES_RIDLEY),
+    ridley_species: ActorOwner(10),
 };
 pub const BEACON_OWNER: ActorOwner = ActorOwner(6);
-const SPECIES_START: u16 = 10;
 
 #[must_use]
 pub const fn warning_owner(palette: WarningPalette) -> ActorOwner {
@@ -104,10 +53,6 @@ pub const fn warning_owner(palette: WarningPalette) -> ActorOwner {
         WarningPalette::English => ActorOwner(8),
         WarningPalette::Japanese => ActorOwner(9),
     }
-}
-
-const fn species_owner(SpeciesId(number): SpeciesId) -> ActorOwner {
-    ActorOwner(SPECIES_START.strict_add(number))
 }
 
 pub struct RoomColours {
@@ -128,12 +73,17 @@ fn assign(
 }
 
 fn species_row(
+    owners: &mut BTreeMap<SpeciesId, ActorOwner>,
     sets: &mut OwnerSets,
     EnemyGraphics { species, row }: EnemyGraphics,
 ) -> Option<SpeciesRow> {
-    let _ = SPECIES.name(species)?;
+    let next = ActorOwner(u16::try_from(sets.actors_by_number.len()).ok()?);
+    let owner = *owners.entry(species).or_insert(next);
+    if owner == next {
+        sets.actors_by_number.push(None);
+    }
     let SpeciesId(number) = species;
-    let owner = assign(sets, species_owner(species), ActorSet::Sprite(row))?;
+    let owner = assign(sets, owner, ActorSet::Sprite(row))?;
     Some(SpeciesRow {
         species: actors::Species(number),
         owner,
@@ -143,7 +93,7 @@ fn species_row(
 #[must_use]
 pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
     let mut owner_sets = BASE_COLOURS;
-    let count = usize::from(SPECIES_START).strict_add(SPECIES.count());
+    let count = usize::from(CERES_OWNERS.ridley_species.0).strict_add(1);
     owner_sets.actors_by_number.resize(count, None);
     let tile = |row| TileSet::new(row).map(ActorSet::Tile);
     let owners = CERES_OWNERS;
@@ -170,9 +120,10 @@ pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
             tile(palette.number())?,
         )?;
     }
+    let mut by_species = BTreeMap::from([(CERES_RIDLEY, owners.ridley_species)]);
     let species = enemies
         .iter()
-        .map(|&enemy| species_row(&mut owner_sets, enemy))
+        .map(|&enemy| species_row(&mut by_species, &mut owner_sets, enemy))
         .collect::<Option<_>>()?;
     Some(RoomColours {
         owner_sets,
@@ -214,7 +165,6 @@ pub struct DoorEnemyTiles {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Species {
-    pub id: SpeciesId,
     pub palette: Option<RowColours>,
 }
 
@@ -282,7 +232,7 @@ pub struct Getaway {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Actors {
-    pub species: Vec<Species>,
+    pub species: Table<SpeciesId, Species>,
     pub common: RowColours,
     pub flash: RowColours,
     pub ceres_doors: CeresDoorColours,
@@ -293,16 +243,6 @@ pub struct Actors {
 }
 
 impl Actors {
-    pub(super) fn validate_registry(&self) -> Result<(), SpeciesId> {
-        for id in SPECIES.ids() {
-            let _ = self.species(id).filter(|row| row.id == id).ok_or(id)?;
-        }
-        match self.species.get(SPECIES.count()) {
-            Some(row) => Err(row.id),
-            None => Ok(()),
-        }
-    }
-
     #[must_use]
     pub fn population_rules(&self) -> actors::population::rules::Rules {
         actors::population::rules::Rules {
@@ -312,7 +252,10 @@ impl Actors {
     }
 
     #[must_use]
-    pub fn species(&self, SpeciesId(id): SpeciesId) -> Option<&Species> {
-        self.species.get(usize::from(id))
+    pub fn species(&self, id: SpeciesId) -> Option<&Species> {
+        self.species.get(id)
     }
 }
+
+#[cfg(test)]
+mod tests;

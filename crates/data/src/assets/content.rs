@@ -186,12 +186,6 @@ impl Rooms {
         self.starts.validate()?;
         self.validate_start_places()?;
         check_reactions(&self.reactions)?;
-        self.tilesets
-            .check_cartridge_keys()
-            .map_err(InvalidContent::Tileset)?;
-        self.actors
-            .validate_registry()
-            .map_err(InvalidContent::Species)?;
         for doorway in self.world.doorways() {
             validate_doorway(doorway)?;
         }

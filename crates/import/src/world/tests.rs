@@ -49,7 +49,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
         );
     }
     assert_eq!(DOORWAYS.len(), doorways::DOORWAYS.count());
-    for id in tilesets::TILESETS {
+    for id in crate::tileset::TILESETS {
         let index = tileset_index(id);
         assert_ne!(index, None, "{id:?}");
         assert_eq!(
@@ -60,7 +60,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
             1
         );
     }
-    assert_eq!(TILESETS.len(), tilesets::TILESETS.len());
+    assert_eq!(TILESETS.len(), crate::tileset::TILESETS.len());
 }
 
 #[test]

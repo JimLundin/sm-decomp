@@ -44,6 +44,10 @@ const PLACES: [SpeciesPlace; 10] = [
     SpeciesPlace::new(ROACH, SpeciesKey(0xd87f)),
 ];
 
+pub(crate) fn species_ids() -> impl Iterator<Item = SpeciesId> {
+    PLACES.iter().map(|entry| entry.id)
+}
+
 const CERES_DOOR_PLACE: SpeciesKey = SpeciesKey(0xe23f);
 const CERES_RIDLEY_PLACE: SpeciesKey = SpeciesKey(0xe13f);
 const CERES_STEAM_PLACE: SpeciesKey = SpeciesKey(0xe1ff);
@@ -122,14 +126,21 @@ fn species_palette(
     } else {
         None
     };
-    Ok(Species { id, palette })
+    Ok(Species { palette })
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
-    let species = PLACES
+    let rows = PLACES
         .iter()
-        .map(|place| species_palette(rom, place))
-        .collect::<Result<Vec<Species>, Refused>>()?;
+        .map(|place| {
+            Ok(types::keyed::Row {
+                key: place.id,
+                value: species_palette(rom, place)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Refused>>()?;
+    let species =
+        types::keyed::Table::new(rows).map_err(|_| Refused::new("species keys", Why::Layout))?;
     Ok(Actors {
         species,
         common: Reader::new(rom, "common sprite palette").palette(COMMON)?,

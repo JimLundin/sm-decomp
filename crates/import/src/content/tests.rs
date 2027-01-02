@@ -6,14 +6,23 @@ use actors::vent::puff::VentFacing;
 use types::program::{At, Cursor, Frames, Step, StepIndex};
 
 fn check_damaged_content(mut damaged: data::assets::Content) {
-    damaged.rooms.actors.species.swap(0, 1);
+    use crate::reader::{Refused, Why};
+    use types::keyed::Table;
+    let mut rooms = damaged.rooms.clone();
+    let mut species: Vec<_> = rooms.actors.species.iter().cloned().collect();
+    species.first_mut().unwrap().key = data::id::SpeciesId(u16::MAX);
+    rooms.actors.species = Table::new(species).unwrap();
     assert_eq!(
-        damaged.validate(),
-        Err(data::assets::InvalidContent::Species(
-            data::assets::actors::MORPH_BALL_EYE
-        )),
+        super::check_cartridge(&rooms),
+        Err(Refused::new("species 0", Why::Unknown))
     );
-    damaged.rooms.actors.species.swap(0, 1);
+    rooms.actors = damaged.rooms.actors.clone();
+    rooms.tilesets.sets =
+        Table::new(rooms.tilesets.sets.iter().skip(1).cloned().collect()).unwrap();
+    assert_eq!(
+        super::check_cartridge(&rooms),
+        Err(Refused::new("tileset 0", Why::Unknown))
+    );
     let &strip = damaged.standing_samus.uploads.keys().next().unwrap();
     let _ = damaged.standing_samus.uploads.remove(&strip);
     let damaged_bytes = canonical::try_to_bytes(&damaged).unwrap();

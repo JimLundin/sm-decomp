@@ -63,12 +63,7 @@ pub fn loader_content(
             .actors
             .species
             .iter()
-            .filter_map(
-                |&data::assets::actors::Species {
-                     id: data::id::SpeciesId(id),
-                     palette,
-                 }| Some((Species(id), palette?.seen())),
-            )
+            .filter_map(|row| Some((Species(row.key.0), row.value.palette?.seen())))
             .collect(),
         samus: samus_colours(&rooms.samus, &rooms.actors)?,
         slope_shapes,

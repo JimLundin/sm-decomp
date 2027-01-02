@@ -8,7 +8,6 @@ use super::{
     graphics_set, import, room_population, starting_enemy_tiles, world,
 };
 use crate::rom::{Rom, TestPatch, blank_image, patched_image, test_offset};
-use data::assets::actors::SPECIES;
 use data::assets::art::Tile;
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
@@ -29,16 +28,13 @@ fn population_place(x: u16) -> Pair<Wrapping<u16>> {
 }
 
 #[test]
-fn every_registered_species_has_one_place_in_id_order() {
-    let ids: Vec<data::id::SpeciesId> = PLACES.iter().map(|entry| entry.id).collect();
-    let registered: Vec<data::id::SpeciesId> = SPECIES.ids().into_iter().collect();
-    assert_eq!(ids, registered);
+fn species_places_have_unique_keys_and_pointers() {
     for (place, entry) in PLACES.iter().enumerate() {
         assert_eq!(
             PLACES
                 .iter()
                 .take(place)
-                .position(|other| other.pointer == entry.pointer),
+                .position(|other| other.id == entry.id || other.pointer == entry.pointer),
             None
         );
     }
@@ -106,13 +102,8 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     assert_eq!(actors.ceres_ridley.eye_steps.len(), 64);
     assert_eq!(actors.ceres_ridley.body_sets.len(), 16);
     assert_eq!(actors.ceres_tail_worth, 15);
-    for id in SPECIES.ids() {
-        let name = SPECIES.name(id).unwrap();
-        assert_eq!(
-            actors.species(id).map(|species| species.id),
-            Some(id),
-            "{name}"
-        );
+    for id in super::species_ids() {
+        assert!(actors.species(id).is_some(), "{id:?}");
     }
 }
 

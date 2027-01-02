@@ -9,7 +9,7 @@ pub(crate) fn actors() -> Actors {
         y: types::Px::default(),
     };
     Actors {
-        species: Vec::new(),
+        species: types::keyed::Table::default(),
         common: RowColours::BLACK,
         flash: RowColours::BLACK,
         ceres_doors: CeresDoorColours {
