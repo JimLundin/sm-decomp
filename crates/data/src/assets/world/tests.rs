@@ -453,23 +453,19 @@ fn refuses_wire(rooms: &[RoomRow], doorways: &[DoorwayRow]) {
 
 #[test]
 fn mismatched_destination_room_is_refused_at_construction_and_decode() {
-    let rooms = vec![row(rooms::MORPH_BALL_ROOM), row(rooms::FALLING_TILE_ROOM)];
-    let mut exit = INTO_FALLING_TILE;
-    exit.key = types::DoorwayId(u16::MAX);
-    exit.value.destination = super::Destination::Room {
-        room: rooms::MORPH_BALL_ROOM,
-        doorway: INTO_FALLING_TILE.key,
+    let rooms = Vec::from([row(rooms::MORPH_BALL_ROOM), row(rooms::FALLING_TILE_ROOM)]);
+    let exit_key = types::DoorwayId(u16::MAX);
+    let exit = DoorwayRow {
+        key: exit_key,
+        ..with_destination(super::Destination::Room {
+            room: rooms::MORPH_BALL_ROOM,
+            doorway: INTO_FALLING_TILE.key,
+        })
     };
-    let exit_key = exit.key;
-    let doorways = vec![INTO_FALLING_TILE, exit];
-    let wire = canonical::try_to_bytes(&(&rooms, &doorways, super::EnemySheets::new())).unwrap();
-    let constructed = World::new(rooms, doorways).err();
-    let decoded = canonical::from_bytes::<World>(&wire).err();
+    let doorways = Vec::from([INTO_FALLING_TILE, exit]);
+    refuses_wire(&rooms, &doorways);
     assert_eq!(
-        (constructed, decoded),
-        (
-            Some(Inconsistent::MissingDestination(exit_key)),
-            Some(canonical::DecodeError::Refused),
-        )
+        World::new(rooms, doorways),
+        Err(Inconsistent::MissingDestination(exit_key))
     );
 }
