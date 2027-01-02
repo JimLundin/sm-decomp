@@ -144,6 +144,63 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     Ok(())
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn shaft_progress_commits_only_with_the_recorded_departure_cut() -> Result<(), super::Outcome> {
+    use game::production::{
+        Content, FrameInput, Production, ProductionFault, Rules, SceneContent, SceneFrame, System,
+        Unsupported,
+    };
+    use session::progress::{Asked, Report};
+
+    let sources = super::super::tests::sources();
+    let lock = super::super::read_lock(&sources)?;
+    let mut rows = super::super::open_rows(&sources, &lock, "any-power-on")?;
+    let previous = rows.record(13_311)?;
+    let seed = super::shaft::seed(&sources.rom, &previous)?;
+    let cut = shaft_input(&previous, &rows.successor(13_312, &previous)?)?;
+    let content = Content {
+        scene: Some(SceneContent::Escape(Box::new(seed.content))),
+        ..Content::default()
+    };
+    let selection = types::set_of([System::Scene, System::Progress]);
+    let mut live = Production::admit_world(
+        seed.world.clone(),
+        selection,
+        content.clone(),
+        Rules::default(),
+    )
+    .unwrap();
+    assert_eq!(seed_world(&live), seed.world);
+    let saved = live.save().unwrap();
+    let reports = [Report::ZebetiteDestroyed];
+    let incomplete = FrameInput {
+        progress: Some(&reports),
+        ..FrameInput::default()
+    };
+    assert_eq!(
+        live.advance(incomplete),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert!(
+        live.save().unwrap() == saved,
+        "failed cut changed the shaft or progress"
+    );
+    let mut restored = Production::restore(&saved, content, Rules::default()).unwrap();
+    let input = FrameInput {
+        scene: Some(SceneFrame::Departure(&cut)),
+        ..incomplete
+    };
+    let output = live.advance(input).unwrap();
+    assert_eq!(output.progress, Some(Asked::Nothing));
+    assert_eq!(live.progress().unwrap().zebetites.get(), 1);
+    assert_eq!(restored.advance(input).unwrap(), output);
+    assert!(restored.save().unwrap() == live.save().unwrap());
+    Ok(())
+}
+
 struct StationEntry {
     restored: game::production::Production,
     input: game::production::played::departure::Input,
