@@ -72,11 +72,12 @@ impl Production {
             (systems::Admitted::Played(_), Some(_)) | (systems::Admitted::Intro(_), _) => {
                 Err(looks::Fault::NoAppearance)
             }
-            (systems::Admitted::FrontEnd(scope), _)
-                if matches!(scope.turn, systems::SceneProgress::WithProgress(_)) =>
-            {
-                Err(looks::Fault::NoAppearance)
-            }
+            (systems::Admitted::FrontEnd(scope), _) => match scope.turn {
+                systems::SceneProgress::Alone => {
+                    switch_content_look(&mut self.context.content, pack)
+                }
+                systems::SceneProgress::WithProgress(_) => Err(looks::Fault::NoAppearance),
+            },
             _ => switch_content_look(&mut self.context.content, pack),
         }
     }
