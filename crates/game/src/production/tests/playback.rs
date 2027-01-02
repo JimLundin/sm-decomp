@@ -271,3 +271,94 @@ const fn scene_cut(
         }),
     }
 }
+
+fn paired_playback() -> Production {
+    use crate::production::{Content, System};
+    let seed = crate::State {
+        mode: Some(ModeState::Intro(IntroState::Playback(ScenePhase::Off))),
+        progress: Some(session::progress::Progress::default()),
+        ..crate::State::default()
+    };
+    let bytes = crate::exact::checkpoint::save_world(&seed).unwrap();
+    let content = Content {
+        scene: Some(paced_content(PadHold {
+            sample: PadSample::walking_left(),
+            turns: NonZeroU16::MIN,
+        })),
+        ..Content::default()
+    };
+    let live = Production::admit_world(
+        seed,
+        types::set_of([System::Scene, System::Progress]),
+        content,
+        Rules::default(),
+    )
+    .unwrap();
+    assert_eq!(live.composed(), None);
+    assert_eq!(live.save().unwrap().state, bytes);
+    live
+}
+
+#[test]
+fn intro_and_progress_retry_a_refused_frame_in_order() {
+    use crate::production::{
+        FrameInput, ProductionFault, SceneFrame, System, Unsupported, playback,
+    };
+    let mut live = paired_playback();
+    let before = live.save().unwrap();
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    let scene = SceneFrame::Playback(scene_cut(Some(playback::SceneStart::Battle)));
+    for (failure, incomplete) in [
+        (System::Progress, FrameInput::default()),
+        (System::Scene, reports.as_slice().into()),
+    ] {
+        assert_eq!(
+            live.advance(incomplete),
+            Err(ProductionFault::Unsupported(
+                Unsupported::MissingSystemInput(failure)
+            ))
+        );
+        assert_eq!(live.save().unwrap(), before);
+    }
+    let mut local = live.restore_from(&before).unwrap();
+    let mut fresh =
+        Production::restore(&before, live.checkpoint_content(), Rules::default()).unwrap();
+    let input = FrameInput {
+        scene: Some(scene),
+        progress: Some(&reports),
+        ..FrameInput::default()
+    };
+    let turn = live.advance(input).unwrap();
+    assert_eq!(turn.progress, Some(session::progress::Asked::Nothing));
+    assert_ne!(live.playback_phase(), Some(ScenePhase::Off));
+    assert_eq!(live.progress().unwrap().zebetites.get(), 1);
+    for resumed in [&mut local, &mut fresh] {
+        assert_eq!(resumed.advance(input), Ok(turn.clone()));
+        assert_eq!(resumed.save().unwrap(), live.save().unwrap());
+    }
+}
+
+#[test]
+fn playback_refuses_another_intro_scene_under_the_same_identity() {
+    use crate::production::SavedProduction;
+    let live = paired_playback();
+    let before = live.save().unwrap();
+    let invalid = crate::State {
+        mode: Some(ModeState::Intro(IntroState::Discovery(Box::new(
+            scenes::discovery::state::DiscoveryState::dormant(),
+        )))),
+        progress: live.progress().cloned(),
+        ..crate::State::default()
+    };
+    let forged = SavedProduction {
+        state: crate::exact::checkpoint::save_world(&invalid).unwrap(),
+        ..before.clone()
+    };
+    assert_eq!(live.restore_from(&forged), Err(AdmissionFault::WrongScope));
+    assert_eq!(
+        Production::restore(&forged, live.checkpoint_content(), Rules::default()),
+        Err(AdmissionFault::WrongScope)
+    );
+    assert_eq!(live.save().unwrap(), before);
+    assert_eq!(live.restore_from(&before), Ok(live));
+}
