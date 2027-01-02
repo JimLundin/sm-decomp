@@ -40,19 +40,7 @@ pub const LOADED: [RoomId; 7] = [
 ];
 #[must_use]
 pub fn room_name(id: RoomId) -> Option<&'static str> {
-    match id {
-        MORPH_BALL_ROOM => Some("Morph Ball Room"),
-        CERES_ELEVATOR_ROOM => Some("Ceres Elevator Room"),
-        FALLING_TILE_ROOM => Some("Falling Tile Room"),
-        MAGNET_STAIRS_ROOM => Some("Magnet Stairs Room"),
-        DEAD_SCIENTIST_ROOM => Some("Dead Scientist Room"),
-        ESCAPE_ROOM_58 => Some("58 Escape Room"),
-        CERES_RIDLEY_ROOM => Some("Ceres Ridley's Room"),
-        GREEN_HILL_ZONE => Some("Green Hill Zone"),
-        CONSTRUCTION_ZONE => Some("Construction Zone"),
-        BLUE_BRINSTAR_ELEVATOR => Some("Blue Brinstar Elevator Room"),
-        _ => None,
-    }
+    native_room(id).map(|room| room.name)
 }
 
 pub(crate) fn check_cartridge(world: &World) -> Result<(), Refused> {
@@ -89,16 +77,18 @@ enum EnemyTiles {
 
 #[derive(Clone, Copy)]
 struct NativeRoom {
+    name: &'static str,
     id: RoomId,
     address: u16,
     enemy_tiles: EnemyTiles,
 }
 
 impl NativeRoom {
-    const fn new(id: RoomId, address: u16, enemy_tiles: EnemyTiles) -> Self {
+    const fn new(id: RoomId, name: &'static str, address: u16, enemy_tiles: EnemyTiles) -> Self {
         Self {
             id,
             address,
+            name,
             enemy_tiles,
         }
     }
@@ -114,16 +104,51 @@ fn native_room(id: RoomId) -> Option<NativeRoom> {
 }
 
 const PLACES: [NativeRoom; 10] = [
-    NativeRoom::new(MORPH_BALL_ROOM, 0x9e9f, EnemyTiles::None),
-    NativeRoom::new(CERES_ELEVATOR_ROOM, 0xdf45, EnemyTiles::Initial),
-    NativeRoom::new(FALLING_TILE_ROOM, 0xdf8d, EnemyTiles::None),
-    NativeRoom::new(MAGNET_STAIRS_ROOM, 0xdfd7, EnemyTiles::None),
-    NativeRoom::new(DEAD_SCIENTIST_ROOM, 0xe021, EnemyTiles::None),
-    NativeRoom::new(ESCAPE_ROOM_58, 0xe06b, EnemyTiles::None),
-    NativeRoom::new(CERES_RIDLEY_ROOM, 0xe0b5, EnemyTiles::Passage),
-    NativeRoom::new(GREEN_HILL_ZONE, 0x9e52, EnemyTiles::None),
-    NativeRoom::new(CONSTRUCTION_ZONE, 0x9f11, EnemyTiles::None),
-    NativeRoom::new(BLUE_BRINSTAR_ELEVATOR, 0x97b5, EnemyTiles::None),
+    NativeRoom::new(MORPH_BALL_ROOM, "Morph Ball Room", 0x9e9f, EnemyTiles::None),
+    NativeRoom::new(
+        CERES_ELEVATOR_ROOM,
+        "Ceres Elevator Room",
+        0xdf45,
+        EnemyTiles::Initial,
+    ),
+    NativeRoom::new(
+        FALLING_TILE_ROOM,
+        "Falling Tile Room",
+        0xdf8d,
+        EnemyTiles::None,
+    ),
+    NativeRoom::new(
+        MAGNET_STAIRS_ROOM,
+        "Magnet Stairs Room",
+        0xdfd7,
+        EnemyTiles::None,
+    ),
+    NativeRoom::new(
+        DEAD_SCIENTIST_ROOM,
+        "Dead Scientist Room",
+        0xe021,
+        EnemyTiles::None,
+    ),
+    NativeRoom::new(ESCAPE_ROOM_58, "58 Escape Room", 0xe06b, EnemyTiles::None),
+    NativeRoom::new(
+        CERES_RIDLEY_ROOM,
+        "Ceres Ridley's Room",
+        0xe0b5,
+        EnemyTiles::Passage,
+    ),
+    NativeRoom::new(GREEN_HILL_ZONE, "Green Hill Zone", 0x9e52, EnemyTiles::None),
+    NativeRoom::new(
+        CONSTRUCTION_ZONE,
+        "Construction Zone",
+        0x9f11,
+        EnemyTiles::None,
+    ),
+    NativeRoom::new(
+        BLUE_BRINSTAR_ELEVATOR,
+        "Blue Brinstar Elevator Room",
+        0x97b5,
+        EnemyTiles::None,
+    ),
 ];
 
 const DOORWAYS: [NativeLocation<DoorwayId, u16>; 13] = [
@@ -403,9 +428,7 @@ fn from_decoded(
             .map_err(|why| room_refusal(from, "door footprint", why))?;
     }
     Ok(Room {
-        name: room_name(from)
-            .ok_or_else(|| room_refusal(from, "name", Why::Unknown))?
-            .to_owned(),
+        name: configuration.name.to_owned(),
         place: map_place(decoded.area, decoded.map_position),
         size: decoded.size,
         scrollers: decoded.scrollers,

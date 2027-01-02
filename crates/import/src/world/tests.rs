@@ -769,7 +769,7 @@ fn room_configuration_selects_tile_admission() {
     use super::{EnemyTiles, NativeRoom};
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let invented = NativeRoom::new(RoomId(241), 0x8700, EnemyTiles::None);
+    let invented = NativeRoom::new(RoomId(241), "test", 0x8700, EnemyTiles::None);
     let state = synthetic.decoded();
     check_absent_tiles(image, invented, state.clone());
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
@@ -864,7 +864,7 @@ fn room_configuration_reaches_every_version() {
     use super::{EnemyTiles, NativeRoom};
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let source = NativeRoom::new(RoomId(242), 0x8700, EnemyTiles::Passage);
+    let source = NativeRoom::new(RoomId(242), "test", 0x8700, EnemyTiles::Passage);
     let room = morph_gated_room(&synthetic, source.address);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let mut imported = ImportedWorld {
@@ -898,7 +898,7 @@ fn selected_reader_refusal_precedes_population() {
 
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let known = NativeRoom::new(RoomId(243), 0x8800, EnemyTiles::Passage);
+    let known = NativeRoom::new(RoomId(243), "test", 0x8800, EnemyTiles::Passage);
     let source = one_screen(known);
     let malformed = RoomState {
         enemy_population: RomAddress::new(0, 1),
