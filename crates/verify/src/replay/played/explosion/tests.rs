@@ -178,7 +178,7 @@ fn check_progress_retry(
     cut: &game::production::played::departure::Input,
 ) {
     use game::production::{
-        FrameInput, Production, ProductionFault, Rules, SceneFrame, Unsupported,
+        FrameInput, Production, ProductionFault, Rules, SceneFrame, System, Unsupported,
     };
     use session::progress::{Asked, Report};
 
