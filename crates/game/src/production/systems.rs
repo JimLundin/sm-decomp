@@ -4,9 +4,9 @@ pub(super) mod encounter;
 pub(super) mod escape_scope;
 pub(super) mod intro_timing;
 pub mod power;
+pub(super) mod projectile_scope;
 pub(super) mod scene_scope;
 pub(crate) mod shaft_picture;
-use self::ProjectileContent::Ordinary;
 use super::escape_departure;
 use super::played::front_end;
 use super::played::{departure, landing_site};
@@ -241,22 +241,6 @@ pub enum ProjectileContent {
     IntroMissiles(Box<super::played::intro_missiles::Content>),
 }
 
-impl ProjectileContent {
-    fn validate(
-        &self,
-        state: &projectiles::State,
-        mode: Option<&ModeState<OpeningMusicState>>,
-    ) -> Result<(), AdmissionFault> {
-        match (self, mode) {
-            (Self::Ordinary(content), None) => content
-                .validate_state(state)
-                .map_err(AdmissionFault::Weapons),
-            (Self::IntroMissiles(_), Some(ModeState::Intro(IntroState::Missiles(_)))) => Ok(()),
-            _ => Err(AdmissionFault::WrongScope),
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug)]
 pub enum ProjectileFrame<'a> {
     Power(&'a power::Input),
@@ -393,7 +377,9 @@ fn validate_selected(
     }
     validate_movement(world, selection, content)?;
     validate_audio(world, selection, content)?;
-    validate_projectiles(world, selection, content)?;
+    if selection.contains(System::Scene) && selection.contains(System::Projectiles) {
+        return Err(AdmissionFault::WrongScope);
+    }
     if has_intro_room(selection, world.mode.as_ref())
         && (selection.contains(System::Movement) || selection.contains(System::Appearance))
     {
@@ -436,22 +422,6 @@ fn validate_audio(
         .filter(|_| selection.contains(System::Audio))
     {
         Some((audio, state)) => super::audio::validate(state, audio),
-        None => Ok(()),
-    }
-}
-
-fn validate_projectiles(
-    world: &State<OpeningMusicState>,
-    selection: Selection,
-    content: &Content,
-) -> Result<(), AdmissionFault> {
-    match content
-        .projectiles
-        .as_ref()
-        .zip(world.projectiles.as_deref())
-        .filter(|_| selection.contains(System::Projectiles))
-    {
-        Some((projectiles, state)) => projectiles.validate(state, world.mode.as_ref()),
         None => Ok(()),
     }
 }
@@ -503,12 +473,19 @@ fn has_intro_room(selection: Selection, mode: Option<&ModeState<OpeningMusicStat
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::production) struct BeforeScene {
+pub(in crate::production) struct EarlierTurns {
     pub selection: Selection,
     pub figure: Option<appearance::Figure>,
 }
 
-impl BeforeScene {
+impl EarlierTurns {
+    fn earlier(&self) -> Selection {
+        let mut selection = self.selection;
+        selection.remove(System::Scene);
+        selection.remove(System::Projectiles);
+        selection
+    }
+
     pub(in crate::production) fn alone() -> Self {
         Self {
             selection: scene_selection(),
@@ -522,10 +499,11 @@ impl BeforeScene {
         inputs: &super::Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if self.selection == scene_selection() {
+        let earlier = self.earlier();
+        if earlier.is_empty() {
             input.require_separate()?;
             Ok(Bus::default())
-        } else if self.selection == types::set_of([System::Scene, System::Progress]) {
+        } else if earlier == types::set_of([System::Progress]) {
             let (_, progress) = owners;
             let state = progress.ok_or(ProductionFault::WrongScope)?;
             ProgressScope::new(state, &inputs.rules.progress).advance(input)
@@ -540,8 +518,7 @@ impl BeforeScene {
         inputs: &super::Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut selection = self.selection;
-        selection.remove(System::Scene);
+        let selection = self.earlier();
         let mut world = State {
             movement: carried.movement,
             appearance: carried.appearance,
@@ -564,6 +541,7 @@ impl BeforeScene {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Admitted {
+    Projectiles(Box<projectile_scope::Scope>),
     Scene(Box<scene_scope::Scope>),
     Escape(Box<escape_scope::Scope>),
     FrontEnd(Box<super::front_end_admission::scope::Opening>),
@@ -602,13 +580,16 @@ impl Admitted {
         selection: Selection,
         context: &mut super::Context,
     ) -> Result<Self, AdmissionFault> {
-        if !selection.contains(System::Scene) {
-            return Self::from_systems(world, selection);
-        }
-        let before = BeforeScene {
+        let before = EarlierTurns {
             selection,
             figure: world.figure,
         };
+        if selection.contains(System::Projectiles) {
+            return projectile_scope::Scope::admit(*world, before, context);
+        }
+        if !selection.contains(System::Scene) {
+            return Self::from_systems(world, selection);
+        }
         match world.mode {
             Some(ModeState::Played(_)) => {
                 super::scope::RoomState::from_scene(*world)?.admit(context, before)
@@ -669,6 +650,7 @@ impl Admitted {
     pub(super) fn selection(&self) -> Selection {
         match self {
             Self::Escape(scope) => scope.before.selection,
+            Self::Projectiles(scope) => scope.before.selection,
             Self::Scene(scope) => scope.before.selection,
             Self::FrontEnd(opening) => opening.before.selection,
             Self::Played(scope) => scope.before.selection,
@@ -682,6 +664,7 @@ impl Admitted {
     pub(super) fn save(&self) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
         match self {
             Self::Escape(scope) => crate::exact::checkpoint::save_world(&scope.checkpoint()),
+            Self::Projectiles(scope) => crate::exact::checkpoint::save_world(&scope.checkpoint()),
             Self::Scene(scope) => crate::exact::checkpoint::save_world(&scope.checkpoint()),
             Self::FrontEnd(opening) => opening.save(),
             Self::Played(scope) => scope.save(),
@@ -697,6 +680,7 @@ impl Admitted {
         match self {
             Self::Escape(_)
             | Self::Scene(_)
+            | Self::Projectiles(_)
             | Self::FrontEnd(_)
             | Self::Played(_)
             | Self::Appearance(_)
@@ -881,15 +865,7 @@ impl FrameWork<'_> {
                 bus,
                 ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Audio)),
             ),
-            System::Projectiles => Ok(Bus {
-                projectiles: Some(self.projectiles(borrowed.projectiles.ok_or(
-                    ProductionFault::Unsupported(Unsupported::MissingSystemInput(
-                        System::Projectiles,
-                    )),
-                )?)?),
-                ..bus
-            }),
-            System::Scene => Err(ProductionFault::WrongScope),
+            System::Projectiles | System::Scene => Err(ProductionFault::WrongScope),
         }
     }
 
@@ -1033,61 +1009,6 @@ impl FrameWork<'_> {
             }
         })
     }
-    fn shot_outputs(
-        super::weapons::ShotTurn { weapons, drawing }: super::weapons::ShotTurn,
-    ) -> ProjectileOutputs {
-        match drawing {
-            Some(picture) => {
-                ProjectileOutputs::Drawing(Box::new(super::weapons::ShotDrawingOutputs {
-                    weapons,
-                    pictures: picture.pictures,
-                    first_sprite: picture.first_sprite,
-                    batch: picture.batch,
-                }))
-            }
-            None => ProjectileOutputs::Contact(weapons),
-        }
-    }
-
-    fn projectiles(
-        &mut self,
-        frame: ProjectileFrame<'_>,
-    ) -> Result<ProjectileOutputs, ProductionFault> {
-        let wrong = ProductionFault::WrongScope;
-        let state = self.world.projectiles.as_deref_mut().ok_or(wrong)?;
-        let content = self.content.projectiles.as_ref().ok_or(wrong)?;
-        let rules = self.rules.projectiles;
-        match (content, frame, self.world.mode.as_mut()) {
-            (Ordinary(ordinary), ProjectileFrame::Power(input), None) => input
-                .advance(state, ordinary, rules)
-                .map(ProjectileOutputs::Power),
-            (Ordinary(ordinary), ProjectileFrame::Ordinary { shot, drawing }, None) => {
-                super::weapons::ShotOwner {
-                    state,
-                    shot,
-                    content: ordinary,
-                    rules,
-                }
-                .advance(drawing)
-                .map(Self::shot_outputs)
-            }
-            (
-                ProjectileContent::IntroMissiles(missiles),
-                ProjectileFrame::IntroMissiles(input),
-                Some(ModeState::Intro(IntroState::Missiles(mode))),
-            ) => super::intro_missile_scope::advance(
-                super::intro_missile_scope::Fight {
-                    weapons: state,
-                    state: mode,
-                },
-                input,
-                missiles,
-                rules,
-            )
-            .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
-            _ => Err(ProductionFault::WrongScope),
-        }
-    }
 }
 
 impl super::Production {
@@ -1096,6 +1017,7 @@ impl super::Production {
         match &self.admitted {
             Admitted::Escape(_)
             | Admitted::Scene(_)
+            | Admitted::Projectiles(_)
             | Admitted::FrontEnd(_)
             | Admitted::Played(_)
             | Admitted::Appearance(_)
@@ -1109,6 +1031,9 @@ impl super::Production {
     pub fn has_same_state(&self, other: &Self) -> bool {
         match (&self.admitted, &other.admitted) {
             (Admitted::Escape(left), Admitted::Escape(right)) => {
+                left.before == right.before && left.checkpoint() == right.checkpoint()
+            }
+            (Admitted::Projectiles(left), Admitted::Projectiles(right)) => {
                 left.before == right.before && left.checkpoint() == right.checkpoint()
             }
             (Admitted::Scene(left), Admitted::Scene(right)) => {
@@ -1136,12 +1061,12 @@ impl super::Production {
         }
         if let Some(SceneContent::FrontEnd(opening)) = &context.content.scene {
             return super::front_end_admission::scope::Snapshot::restore(&saved.state, opening)?
-                .admit(context, BeforeScene::alone());
+                .admit(context, EarlierTurns::alone());
         }
         if matches!(context.content.scene, Some(SceneContent::Played(_))) {
             return super::scope::RoomState::decode(&saved.state)
                 .map_err(AdmissionFault::Checkpoint)?
-                .admit(context, BeforeScene::alone());
+                .admit(context, EarlierTurns::alone());
         }
         Self::restore_systems(saved, context)
     }
@@ -1223,6 +1148,9 @@ impl super::Production {
         if let Some(scope) = self.escape_scope() {
             return scope.before.figure;
         }
+        if let Some(scope) = self.projectile_scope() {
+            return scope.before.figure;
+        }
         if let Some(scope) = self.scene_scope() {
             return scope.figure();
         }
@@ -1235,10 +1163,16 @@ impl super::Production {
         self.composed()?.figure
     }
 
+    fn other(&self) -> Option<&scene_scope::Other> {
+        self.scene_scope()
+            .map(|scope| &scope.other)
+            .or_else(|| self.projectile_scope().map(|scope| &scope.other))
+    }
+
     #[must_use]
     pub fn video_state(&self) -> Option<&crate::VideoState> {
-        if let Some(scope) = self.scene_scope() {
-            return scope.other.video.as_ref();
+        if let Some(other) = self.other() {
+            return other.video.as_ref();
         }
         self.composed()?.video.as_ref()
     }
@@ -1274,8 +1208,8 @@ impl super::Production {
         if let Some(flight) = self.flight_scope() {
             return flight.cartridge.as_deref();
         }
-        if let Some(scope) = self.scene_scope() {
-            return scope.other.cartridge.as_deref();
+        if let Some(other) = self.other() {
+            return other.cartridge.as_deref();
         }
         if let Some(opening) = self.opening() {
             return Some(&opening.snapshot.cartridge);
@@ -1297,8 +1231,8 @@ impl super::Production {
         if let Some(flight) = self.flight_scope() {
             return Some(flight.clock);
         }
-        if let Some(scope) = self.scene_scope() {
-            return scope.other.clock;
+        if let Some(other) = self.other() {
+            return other.clock;
         }
         if let Some(opening) = self.opening() {
             return opening.snapshot.clock;
@@ -1313,6 +1247,9 @@ impl super::Production {
     pub fn movement(&self) -> Option<&player::movement::Samus> {
         if let Some(scope) = self.escape_scope() {
             return scope.carried.movement.as_ref();
+        }
+        if let Some(scope) = self.projectile_scope() {
+            return scope.other.carried.movement.as_ref();
         }
         if let Some(scope) = self.scene_scope() {
             return scope.movement();
@@ -1331,6 +1268,9 @@ impl super::Production {
         if let Some(scope) = self.escape_scope() {
             return scope.shots.as_deref();
         }
+        if let Some(scope) = self.projectile_scope() {
+            return Some(&scope.shots);
+        }
         if let Some(scope) = self.scene_scope() {
             return scope.projectiles();
         }
@@ -1348,8 +1288,8 @@ impl super::Production {
         if let Some(scope) = self.escape_scope() {
             return scope.carried.audio.as_deref();
         }
-        if let Some(scope) = self.scene_scope() {
-            return scope.other.carried.audio.as_deref();
+        if let Some(other) = self.other() {
+            return other.carried.audio.as_deref();
         }
         if let Some(opening) = self.opening() {
             return opening.snapshot.carried.audio.as_deref();
@@ -1366,6 +1306,7 @@ impl super::Production {
             Admitted::Appearance(state) => Some(state),
             Admitted::Camera(_) | Admitted::Progress(_) => None,
             Admitted::Escape(scope) => scope.carried.appearance.as_ref(),
+            Admitted::Projectiles(scope) => scope.other.carried.appearance.as_ref(),
             Admitted::Scene(scope) => scope.appearance(),
             Admitted::FrontEnd(opening) => opening.snapshot.carried.appearance.as_ref(),
             Admitted::Played(scope) => scope.carried.appearance.as_ref(),
@@ -1379,6 +1320,7 @@ impl super::Production {
             Admitted::Camera(state) => Some(state),
             Admitted::Appearance(_) | Admitted::Progress(_) => None,
             Admitted::Escape(scope) => scope.carried.camera.as_ref(),
+            Admitted::Projectiles(scope) => scope.other.carried.camera.as_ref(),
             Admitted::Scene(scope) => scope.other.carried.camera.as_ref(),
             Admitted::FrontEnd(opening) => opening.snapshot.carried.camera.as_ref(),
             Admitted::Played(scope) => scope.carried.camera.as_ref(),
@@ -1392,6 +1334,7 @@ impl super::Production {
             Admitted::Appearance(_) | Admitted::Camera(_) => None,
             Admitted::Progress(state) => Some(state),
             Admitted::Escape(scope) => Some(&scope.progress),
+            Admitted::Projectiles(scope) => scope.other.progress.as_ref(),
             Admitted::Scene(scope) => scope.other.progress.as_ref(),
             Admitted::FrontEnd(opening) => opening.snapshot.progress.as_ref(),
             Admitted::Played(scope) => Some(&scope.snapshot.progress),

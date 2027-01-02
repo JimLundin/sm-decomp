@@ -20,7 +20,7 @@ pub(in crate::production) struct Scope {
     pub video: Box<Video>,
     pub clock: played::frame::State,
     pub progress: Progress,
-    pub before: super::BeforeScene,
+    pub before: super::EarlierTurns,
     pub carried: Carried,
     pub shots: Option<Box<projectiles::State>>,
     spare: Option<Box<front_end::Cartridge>>,
@@ -194,7 +194,7 @@ impl Scope {
     pub(super) fn admit(
         state: escape_departure::State,
         world: State<OpeningMusicState>,
-        before: super::BeforeScene,
+        before: super::EarlierTurns,
         inputs: &mut Context,
     ) -> Result<Admitted, AdmissionFault> {
         let wrong = || AdmissionFault::WrongScope;

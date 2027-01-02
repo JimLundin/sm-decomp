@@ -3,7 +3,6 @@ use super::{
     Production, ProductionFault, Rules, State, System, Unsupported, movement, played, world,
 };
 use data::assets::samus::PoseContent;
-use flow::modes::OpeningMusicState;
 
 use core::num::Wrapping;
 use player::pose::Sprite;
@@ -46,15 +45,6 @@ impl super::ProjectileOutputs {
             return None;
         };
         Some(report)
-    }
-}
-
-impl crate::ModeState<OpeningMusicState> {
-    fn intro_missiles(&self) -> Option<&super::intro_missile_scope::State> {
-        let Self::Intro(crate::IntroState::Missiles(held)) = self else {
-            return None;
-        };
-        Some(held)
     }
 }
 

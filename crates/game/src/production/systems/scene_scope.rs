@@ -15,7 +15,7 @@ use std::sync::Arc;
 pub(in crate::production) struct Scope {
     scene: Scene,
     pub other: Other,
-    pub before: super::BeforeScene,
+    pub before: super::EarlierTurns,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -331,7 +331,7 @@ impl Scope {
         }?;
         Ok(Admitted::Scene(Box::new(Self {
             scene,
-            before: super::BeforeScene {
+            before: super::EarlierTurns {
                 selection,
                 figure: world.figure,
             },

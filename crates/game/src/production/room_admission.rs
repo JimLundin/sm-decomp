@@ -594,6 +594,7 @@ impl systems::Admitted {
             }
             Self::Escape(_)
             | Self::Scene(_)
+            | Self::Projectiles(_)
             | Self::FrontEnd(_)
             | Self::Appearance(_)
             | Self::Progress(_)
@@ -607,7 +608,7 @@ impl RoomState<Box<RoomSnapshot>, scope::Carried, Box<projectiles::State>> {
     fn production(self, mut context: Context) -> Result<Production, AdmissionFault> {
         Ok(Production {
             journey: None,
-            admitted: self.admit(&mut context, systems::BeforeScene::alone())?,
+            admitted: self.admit(&mut context, systems::EarlierTurns::alone())?,
             context: Box::new(context),
         })
     }

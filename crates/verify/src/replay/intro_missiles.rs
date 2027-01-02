@@ -242,9 +242,7 @@ pub(crate) fn actual(
 ) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "cinematic weapon owned scope");
     let weapons = production.projectiles().ok_or_else(missing)?;
-    let Some(game::ModeState::Intro(game::IntroState::Missiles(state))) = production.mode() else {
-        return Err(missing());
-    };
+    let state = production.intro_missiles().ok_or_else(missing)?;
     let mut observations = observe::weapon_state(WeaponState {
         shots: weapons,
         stock: state.stock,

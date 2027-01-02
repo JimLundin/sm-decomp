@@ -103,7 +103,7 @@ fn next_position(direct: &mut Production, resumed: &mut Production) -> Option<Pa
     let world = super::world();
     let events = super::quiet_turn(direct, &input, &world).unwrap();
     assert_eq!(super::quiet_turn(resumed, &input, &world), Ok(events));
-    assert_eq!(resumed.composed().unwrap(), direct.composed().unwrap());
+    assert_eq!(resumed, direct);
     let pool = resumed.projectiles().unwrap();
     pool.slots[ShotSlot::Slot0].body().map(|shot| shot.position)
 }

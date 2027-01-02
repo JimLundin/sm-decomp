@@ -26,7 +26,7 @@ pub(in crate::production) struct RoomState<Room, Systems, Shots> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::production) struct Played {
-    pub before: systems::BeforeScene,
+    pub before: systems::EarlierTurns,
     pub snapshot: Box<RoomSnapshot>,
     pub carried: Carried,
     pub admission: Arc<RoomAdmission>,
@@ -125,7 +125,7 @@ impl RoomState<Box<RoomSnapshot>, Carried, Box<projectiles::State>> {
     pub(in crate::production) fn admit(
         self,
         inputs: &mut Context,
-        before: systems::BeforeScene,
+        before: systems::EarlierTurns,
     ) -> Result<systems::Admitted, AdmissionFault> {
         let (Some(SceneContent::Played(content)), Some(rules)) =
             (inputs.content.scene.take(), inputs.rules.played.take())
@@ -251,6 +251,9 @@ impl Production {
 
     pub(in crate::production) fn full_context(&self) -> Box<Context> {
         let mut context = self.context.clone();
+        if let Some(scope) = self.projectile_scope() {
+            context.content.install_projectiles(scope);
+        }
         if let Some(scope) = self.scene_scope() {
             context.content.install_scene(scope);
         }
@@ -273,6 +276,9 @@ impl Production {
     #[must_use]
     pub fn checkpoint_content(&self) -> Content {
         let mut content = self.context.content.clone();
+        if let Some(scope) = self.projectile_scope() {
+            content.install_projectiles(scope);
+        }
         if let Some(scope) = self.scene_scope() {
             content.install_scene(scope);
         }

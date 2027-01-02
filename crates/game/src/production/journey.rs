@@ -246,6 +246,7 @@ impl Production {
         let rules = &self.context.rules;
         match &mut self.admitted {
             Admitted::Escape(scope) => scope.advance(&self.context, input),
+            Admitted::Projectiles(scope) => scope.advance(&self.context, input),
             Admitted::Scene(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(&self.context, input)?;

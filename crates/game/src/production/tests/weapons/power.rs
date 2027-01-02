@@ -163,10 +163,10 @@ fn result(bus: &Bus) -> &Output {
 
 fn unchanged(game: &mut Production, input: &Input, reason: ProductionFault) {
     let saved = game.save().unwrap();
-    let before = game.composed().unwrap().clone();
+    let before = game.clone();
     let borrowed = input.clone();
     assert_eq!(visit(game, input), Err(reason));
-    assert_eq!(&before, game.composed().unwrap());
+    assert_eq!(&before, game);
     assert_eq!(game.save().unwrap(), saved);
     assert_eq!(borrowed.hud, input.hud);
     assert_eq!(borrowed.pending_aim, input.pending_aim);
@@ -236,7 +236,7 @@ fn check_retry(game: &mut Production, input: &Input, reference: &Production, bus
     let mut restored = game.restore_from(&game.save().unwrap()).unwrap();
     for retry in [game, &mut restored] {
         assert_eq!(visit(retry, input).unwrap(), *bus);
-        assert_eq!(retry.composed().unwrap(), reference.composed().unwrap());
+        assert_eq!(retry, reference);
         assert_eq!(retry.save().unwrap(), reference.save().unwrap());
     }
 }

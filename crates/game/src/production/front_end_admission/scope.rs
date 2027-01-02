@@ -25,7 +25,7 @@ pub(in crate::production) struct Snapshot<Music> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::production) struct Opening {
     pub snapshot: Snapshot<OpeningMusicState>,
-    pub before: systems::BeforeScene,
+    pub before: systems::EarlierTurns,
     pub content: Arc<front_end::CheckpointContent>,
     pub rules: front_end::OpeningRules,
 }
@@ -102,7 +102,7 @@ impl Snapshot<OpeningMusicState> {
     pub(in crate::production) fn admit(
         self,
         inputs: &mut Context,
-        before: systems::BeforeScene,
+        before: systems::EarlierTurns,
     ) -> Result<Admitted, AdmissionFault> {
         let (Some(SceneContent::FrontEnd(content)), Some(screens)) =
             (inputs.content.scene.take(), inputs.rules.front_end.take())

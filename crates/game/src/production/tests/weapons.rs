@@ -496,13 +496,13 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             ..state(128, 2)
         });
         let mut production = fixture.production;
-        let before = production.composed().unwrap().clone();
+        let before = production.clone();
         let saved = production.save().unwrap();
         assert_eq!(
             muzzle_advance(&mut production, &refused_world),
             Err(REACTIVE_WORLD)
         );
-        assert_eq!(production.composed().unwrap(), &before);
+        assert_eq!(production, before);
         assert_eq!(production.save().unwrap(), saved);
 
         let mut restored = Production::restore(&saved, fixture.content, fixture.rules).unwrap();
@@ -511,7 +511,7 @@ fn terrain_refusal_rolls_back_firing_and_a_staged_muzzle_impact_before_retry() {
             muzzle_advance(&mut restored, &accepted_world),
             Ok(retry.clone())
         );
-        assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
+        assert_eq!(production, restored);
         assert_eq!(production.save().unwrap(), restored.save().unwrap());
         assert_muzzle_retry(retry.projectiles);
         assert_impact_held(production.projectiles().unwrap());
@@ -612,7 +612,10 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     };
     let saved = production.save().unwrap();
     assert_eq!(production.advance(attempt.into()), Err(REACTIVE_WORLD));
-    assert_eq!(production.composed().unwrap(), &start);
+    assert_eq!(
+        saved.state,
+        crate::exact::checkpoint::save_world(&start).unwrap()
+    );
     assert_eq!(production.save().unwrap(), saved);
 
     let good_world = world();
@@ -623,7 +626,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let mut restored = Production::restore(&saved, content, rules).unwrap();
     let output = production.advance(retry.into()).unwrap();
     assert_eq!(restored.advance(retry.into()), Ok(output.clone()));
-    assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
+    assert_eq!(production, restored);
     assert_point_contact(output.projectiles);
     assert_missile_spent(&production);
 }
@@ -715,11 +718,7 @@ fn left_missile_input() -> projectiles::UpdateInput {
 }
 
 fn assert_missile_spent(production: &Production) {
-    use crate::ModeState;
-    let mode = production.composed().unwrap().mode.as_ref();
-    let held = mode
-        .and_then(ModeState::intro_missiles)
-        .expect("intro missile state");
+    let held = production.intro_missiles().expect("intro missile state");
     assert_eq!(held.stock.count, 0);
     assert_eq!(held.selection, ::hud::Selection::None);
     assert_eq!(held.protection, 20);
@@ -817,7 +816,7 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         Production::restore(&production.save().unwrap(), fixture.content, fixture.rules).unwrap();
     let next = quiet_turn(&mut production, &input, &world).unwrap();
     assert_eq!(quiet_turn(&mut restored, &input, &world), Ok(next));
-    assert_eq!(production.composed().unwrap(), restored.composed().unwrap());
+    assert_eq!(production, restored);
     let shots = production.projectiles().unwrap();
     assert_eq!(shots.slots[projectiles::ShotSlot::Slot0], freed_shot());
     assert_eq!(shots.count.0, 0);
@@ -1109,4 +1108,56 @@ fn an_unencodable_missile_picture_keeps_the_pending_picture_and_projectile_state
         Production::restore(&saved, intro_missile_content(), Rules::default()).err(),
         Some(crate::production::AdmissionFault::ContentChanged)
     );
+}
+
+fn paired_shots() -> Production {
+    let fixture = admit(room::flying());
+    let seed = State {
+        projectiles: fixture.production.projectiles().cloned().map(Box::new),
+        progress: Some(session::progress::Progress::default()),
+        ..State::default()
+    };
+    let bytes = crate::exact::checkpoint::save_world(&seed).unwrap();
+    let live = Production::admit_world(
+        seed,
+        types::set_of([System::Progress, System::Projectiles]),
+        fixture.content,
+        fixture.rules,
+    )
+    .unwrap();
+    assert_eq!(live.save().unwrap().state, bytes);
+    live
+}
+
+#[test]
+fn a_missing_shot_rolls_back_progress_before_the_retry() {
+    use crate::production::FrameInput;
+    let mut live = paired_shots();
+    let saved = live.save().unwrap();
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    assert_eq!(
+        live.advance(reports.as_slice().into()),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Projectiles)
+        ))
+    );
+    assert_eq!(live.save().unwrap(), saved);
+    let mut restored =
+        Production::restore(&saved, live.checkpoint_content(), Rules::default()).unwrap();
+    let shot = input();
+    let terrain = world();
+    let frame = FrameInput {
+        progress: Some(&reports),
+        ..Opportunity {
+            input: &shot,
+            world: &terrain,
+            contacts: &[],
+        }
+        .into()
+    };
+    let turn = live.advance(frame).unwrap();
+    assert_ne!(turn.projectiles, None);
+    assert_eq!(live.progress().unwrap().zebetites.get(), 1);
+    assert_eq!(restored.advance(frame), Ok(turn));
+    assert_eq!(live, restored);
 }
