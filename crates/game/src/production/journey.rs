@@ -9,6 +9,7 @@ use types::save_files::ControlBindings;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Journey {
+    payload: data::cache::ContentDigest,
     opening: Box<Context>,
     cartridge: NewGameContent,
     file: File,
@@ -38,6 +39,7 @@ enum File {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct SavedFile {
+    payload: data::cache::ContentDigest,
     opening: super::Identity,
     file: File,
 }
@@ -45,6 +47,7 @@ pub(super) struct SavedFile {
 impl Journey {
     pub(super) fn save(&self) -> SavedFile {
         SavedFile {
+            payload: self.payload,
             opening: self.opening.identity,
             file: self.file.clone(),
         }
@@ -91,6 +94,9 @@ impl SavedProduction {
     fn restore_journey(&self, live: Option<&Journey>) -> Result<Option<Journey>, AdmissionFault> {
         match (live, &self.file) {
             (Some(journey), Some(checkpoint)) => {
+                if checkpoint.payload != journey.payload {
+                    return Err(AdmissionFault::ContentChanged);
+                }
                 checkpoint
                     .opening
                     .check_content(journey.opening.identity.content)?;
@@ -132,7 +138,7 @@ impl Production {
         rules: front_end::OpeningRules,
     ) -> Result<Self, LoadFault> {
         data::cache::verify_base(expected, assets).map_err(LoadFault::Base)?;
-        Self::start_admitted(assets, rules, Self::fresh_files)
+        Self::start_admitted(expected, assets, rules, Self::fresh_files)
     }
 
     pub fn start_native(
@@ -142,7 +148,7 @@ impl Production {
         files: ::save_files::Cartridge,
     ) -> Result<Self, LoadFault> {
         data::cache::verify_base(expected, assets).map_err(LoadFault::Base)?;
-        Self::start_admitted(assets, rules, |format| {
+        Self::start_admitted(expected, assets, rules, |format| {
             front_end::Cartridge::from_saved_state(format.rules().mount(files))
         })
     }
@@ -157,6 +163,7 @@ impl Production {
     ) -> Result<Self, LoadFault> {
         let assets = data::cache::decode(expected, bytes).map_err(LoadFault::Base)?;
         Self::start_admitted(
+            expected,
             &assets,
             front_end::OpeningRules::REFERENCE,
             Self::fresh_files,
@@ -169,6 +176,7 @@ impl Production {
     }
 
     fn start_admitted(
+        payload: data::cache::ContentDigest,
         assets: &data::assets::Content,
         rules: front_end::OpeningRules,
         files: impl FnOnce(&crate::exact::save_files::Format) -> front_end::Cartridge,
@@ -181,6 +189,7 @@ impl Production {
             .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
         Ok(Self {
             journey: Some(Journey {
+                payload,
                 opening: run.full_context(),
                 cartridge: continuation,
                 file: File::Opening,
