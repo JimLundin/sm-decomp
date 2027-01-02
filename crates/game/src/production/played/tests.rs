@@ -407,7 +407,10 @@ pub(super) fn world() -> data::assets::world::World {
     };
     let back = Doorway {
         escape_route: rooms::doors::EscapeRoute::Elsewhere,
-        room: here,
+        destination: world::Destination::Room {
+            room: here,
+            doorway: types::DoorwayId(0),
+        },
         arrival: Arrival {
             way: Heading::Right,
             view: world::Pair {

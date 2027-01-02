@@ -646,10 +646,13 @@ impl Visit<'_> {
         stage: Stage,
     ) -> Result<LoadedRoom, Fault> {
         let loaded = load(
-            &LoadTurn {
-                load: request,
-                content: &self.content.loader,
-                run: self.progress,
+            LoadSource {
+                world: &self.content.rooms.world,
+                turn: LoadTurn {
+                    load: request,
+                    content: &self.content.loader,
+                    run: self.progress,
+                },
             },
             leaving,
             &self.carry,
@@ -680,12 +683,20 @@ pub struct Placing<'a> {
     pub stage: Stage,
 }
 
+pub struct LoadSource<'a> {
+    pub world: &'a data::assets::world::World,
+    pub turn: LoadTurn<'a>,
+}
+
 pub fn load(
-    turn: &LoadTurn<'_>,
+    source: LoadSource<'_>,
     leaving: Leaving<'_>,
     carry: &LoadCarry,
     placing: Placing<'_>,
 ) -> Result<LoadedRoom, Fault> {
+    let LoadSource { world, turn } = source;
+    let target =
+        crate::content::loader::passage_target(world, turn.load).map_err(Fault::RoomLoad)?;
     let Placing {
         ceres_colours,
         door_program,
@@ -703,13 +714,14 @@ pub fn load(
         .ok_or(Fault::NewGame)?;
     let built = play::RoomEntry::build(parts, leaving.screens, leaving.view.room);
     admit_blocks(&built.blocks, &built.content)?;
-    loaded_room(built, leaving.view, placed)
+    loaded_room(built, leaving.view, placed, target)
 }
 
 fn loaded_room(
     built: play::RoomEntry,
     before: shaft_entry::View,
     placing: PopulationPlacement,
+    target: Option<types::DoorwayId>,
 ) -> Result<LoadedRoom, Fault> {
     let arrival = built.arrival;
     let view = shaft_entry::View {
@@ -724,7 +736,7 @@ fn loaded_room(
             id: arrival.destination.room,
             version: arrival.destination.version,
             area: built.area,
-            entered_through: arrival.completion.as_ref().map(|load| load.doorway),
+            entered_through: target,
             tileset: Some(arrival.tileset),
             entry,
             blocks: built.blocks,

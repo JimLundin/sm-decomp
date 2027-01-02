@@ -51,3 +51,34 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
         "reinstalling replaces the damaged cache"
     );
 }
+
+#[test]
+#[ignore = "player ROM supplies the original start places"]
+fn crateria_start_can_name_a_room_outside_the_imported_world() {
+    let cartridge = crate::rom::required_rom();
+    let content = crate::content(&cartridge).unwrap().content;
+    let start = content
+        .rooms
+        .starts
+        .places()
+        .iter()
+        .find(|row| {
+            row.key.area == data::room::Area::Crateria
+                && matches!(row.value.room, Some(room) if content.rooms.world.room(room).is_none())
+        })
+        .unwrap();
+    let room = start.value.room.unwrap();
+    assert!(
+        content
+            .rooms
+            .world
+            .outside_rooms()
+            .any(|outside| outside == room)
+    );
+    let wire = data::cache::encode(content_cache::CARTRIDGE, &content).unwrap();
+    let decoded = data::cache::decode(content_cache::CARTRIDGE, &wire).unwrap();
+    assert_eq!(
+        decoded.rooms.starts.places().get(start.key),
+        Some(&start.value)
+    );
+}

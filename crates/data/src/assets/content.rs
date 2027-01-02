@@ -202,14 +202,15 @@ impl Rooms {
 
     fn check_start(&self, row: &start::PlaceRow) -> Result<(), InvalidContent> {
         let invalid = InvalidContent::Start(row.key);
-        if matches!(row.value.room, Some(room) if !self.world.contains(room)) {
+        if matches!(row.value.room, Some(room) if self.world.room(room).is_none() && !self.world.outside_rooms().any(|outside| outside == room))
+        {
             return Err(invalid);
         }
         let Some(door) = row.value.doorway else {
             return Ok(());
         };
         let destination = self.world.doorway(door).ok_or(invalid)?;
-        if matches!(row.value.room, Some(room) if room != destination.room) {
+        if matches!(row.value.room, Some(room) if room != destination.destination.room()) {
             Err(invalid)
         } else {
             Ok(())

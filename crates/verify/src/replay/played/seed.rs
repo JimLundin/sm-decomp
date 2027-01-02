@@ -622,7 +622,7 @@ fn return_passage(
     let from = world.room(CERES_RIDLEY_ROOM).ok_or_else(bad)?;
     let through = world.doorway(ridley::TO_ESCAPE_58).ok_or_else(bad)?;
     let here = import::world::id(RoomKey::from_room_pointer(read(0x079b)?));
-    if here != Some(through.room)
+    if here != Some(through.destination.room())
         || read(0x093f)? != 2
         || !from
             .doors

@@ -54,6 +54,14 @@ pub(crate) fn check_cartridge(world: &World) -> Result<(), Refused> {
             .doorway(entry.id)
             .ok_or_else(|| Refused::new(&format!("doorway {}", entry.id.0), Why::Unknown))?;
     }
+    let outside: std::collections::BTreeSet<_> = world.outside_rooms().collect();
+    if outside
+        != [GREEN_HILL_ZONE, CONSTRUCTION_ZONE, BLUE_BRINSTAR_ELEVATOR]
+            .into_iter()
+            .collect()
+    {
+        return Err(Refused::new("cartridge outside destinations", Why::Layout));
+    }
     Ok(())
 }
 
@@ -269,14 +277,16 @@ pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
         imported
             .doorways
             .into_iter()
-            .map(|(key, value)| Row { key, value })
+            .map(|(key, mut value)| {
+                if let world::Destination::Outside { room, doorway } = value.destination
+                    && ids.contains(&room)
+                {
+                    value.destination = world::Destination::Room { room, doorway };
+                }
+                Row { key, value }
+            })
             .collect(),
         imported.enemy_sheets,
-        PLACES
-            .iter()
-            .map(|entry| entry.id)
-            .filter(|id| !ids.contains(id))
-            .collect(),
     )
     .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
@@ -360,7 +370,10 @@ impl NativeDoor {
                 } else {
                     rooms::doors::EscapeRoute::Elsewhere
                 },
-                room: destination,
+                destination: world::Destination::Outside {
+                    room: destination,
+                    doorway,
+                },
                 arrival,
                 rule,
             },
@@ -663,10 +676,9 @@ pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused
 }
 
 fn has_invalid_entry(world: &World, starts: &Starts, room: RoomId) -> bool {
-    world
-        .doorways()
-        .any(|doorway| doorway.value.room == room && !is_shaft_turn(world, doorway.key))
-        || key(room).is_none()
+    world.doorways().any(|doorway| {
+        doorway.value.destination.room() == room && !is_shaft_turn(world, doorway.key)
+    }) || key(room).is_none()
         || !starts
             .entering(room)
             .all(|place| matches!(place.value.doorway, Some(door) if is_shaft_turn(world, door)))

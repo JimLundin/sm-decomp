@@ -174,10 +174,36 @@ fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
         .collect()
 }
 
+pub(crate) fn passage_target(
+    world: &world::World,
+    load: rooms::loader::RoomLoad,
+) -> Result<Option<types::DoorwayId>, rooms::RoomLoadRefusal> {
+    let rooms::loader::RoomLoad::Passage { doorway: exit, .. } = load else {
+        return Ok(None);
+    };
+    match world.doorway(exit).map(|door| door.destination) {
+        Some(world::Destination::Room { doorway, .. }) => Ok(Some(doorway)),
+        Some(world::Destination::Outside { .. }) => Err(rooms::RoomLoadRefusal::UnknownRoom),
+        None => Err(rooms::RoomLoadRefusal::UnknownDoorway),
+    }
+}
+
+pub(crate) fn arrival_doorway<'a>(
+    world: &'a world::World,
+    door: &'a world::Doorway,
+) -> Option<&'a world::Doorway> {
+    match door.destination {
+        world::Destination::Room { doorway, .. } => world.doorway(doorway),
+        world::Destination::Outside { .. } => Some(door),
+    }
+}
+
 fn doorway_plan(world: &world::World, doorway: &world::Doorway) -> DoorwayPlan {
-    let lighting = world.room(doorway.room).map(|room| room.item_lighting);
+    let lighting = world
+        .room(doorway.destination.room())
+        .map(|room| room.item_lighting);
     DoorwayPlan {
-        room: doorway.room,
+        room: doorway.destination.room(),
         rule: doorway.rule,
         items_dark: item_visibility(lighting),
     }

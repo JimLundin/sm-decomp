@@ -19,6 +19,8 @@ content = [
     "replay::authored_rooms::cache::a_start_doorway_must_enter_the_supplied_room",
     "replay::authored_rooms::cache::new_keys_can_extend_the_imported_content_without_replacing_other_rooms",
     "replay::authored_rooms::cache::a_named_start_keeps_its_entry_doorway",
+    "replay::authored_rooms::cache::authored_passage_resolves_a_room_and_preserves_the_target_doorway",
+    "replay::authored_rooms::cache::an_authored_outside_exit_loads_and_stops_passage",
     "replay::authored_rooms::redirection_and_sealing_follow_the_reached_door_cells",
     "replay::authored_rooms::played_passage_preserves_sealed_doors_and_samus_placement_across_restore",
     "replay::authored_rooms::movement_uses_the_loaded_and_restored_terrain",

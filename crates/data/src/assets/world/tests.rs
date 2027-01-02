@@ -135,19 +135,17 @@ fn source_row(value: Room) -> RoomRow {
 }
 
 fn single_room(value: Room) -> Result<World, Inconsistent> {
-    World::with_enemy_sheets(
-        Vec::from([source_row(value)]),
-        Vec::from([INTO_FALLING_TILE]),
-        super::EnemySheets::new(),
-        std::collections::BTreeSet::from([rooms::FALLING_TILE_ROOM]),
-    )
+    World::new(Vec::from([source_row(value)]), Vec::from([outside()]))
 }
 
 const INTO_FALLING_TILE: DoorwayRow = DoorwayRow {
     key: doorways::elevator::TO_FALLING_TILE,
     value: Doorway {
         escape_route: super::EscapeRoute::Elsewhere,
-        room: rooms::FALLING_TILE_ROOM,
+        destination: super::Destination::Room {
+            room: rooms::FALLING_TILE_ROOM,
+            doorway: doorways::elevator::TO_FALLING_TILE,
+        },
         arrival: Arrival {
             way: Heading::Right,
             view: Pair {
@@ -387,25 +385,49 @@ fn door_lists_admit_every_word_key_and_refuse_the_next() {
     );
 }
 
+fn outside() -> DoorwayRow {
+    let mut row = INTO_FALLING_TILE;
+    row.value.destination = super::Destination::Outside {
+        room: rooms::FALLING_TILE_ROOM,
+        doorway: row.key,
+    };
+    row
+}
+
 #[test]
-fn a_destination_must_be_loaded_or_declared_unloaded_but_never_both() {
-    let rooms = Vec::from([row(rooms::MORPH_BALL_ROOM)]);
-    let doorways = Vec::from([INTO_FALLING_TILE]);
+fn dangling_room_destinations_are_refused_at_construction_and_decode() {
+    let rooms = vec![row(rooms::MORPH_BALL_ROOM)];
+    let missing_room = INTO_FALLING_TILE;
+    let mut missing_doorway = INTO_FALLING_TILE;
+    missing_doorway.value.destination = super::Destination::Room {
+        room: rooms::MORPH_BALL_ROOM,
+        doorway: types::DoorwayId(u16::MAX),
+    };
+    for door in [missing_room, missing_doorway] {
+        let doorways = vec![door];
+        assert_eq!(
+            World::new(rooms.clone(), doorways.clone()),
+            Err(Inconsistent::MissingDestination(INTO_FALLING_TILE.key))
+        );
+        let wire = canonical::try_to_bytes(&(&rooms, doorways, super::EnemySheets::new())).unwrap();
+        assert_eq!(
+            canonical::from_bytes::<World>(&wire),
+            Err(canonical::DecodeError::Refused)
+        );
+    }
+}
+
+#[test]
+fn outside_destinations_cannot_name_loaded_rooms() {
+    let rooms = vec![row(rooms::FALLING_TILE_ROOM)];
+    let doorways = vec![outside()];
     assert_eq!(
         World::new(rooms.clone(), doorways.clone()),
-        Err(Inconsistent::MissingDestination(INTO_FALLING_TILE.key))
+        Err(Inconsistent::ConflictingRoom(rooms::FALLING_TILE_ROOM))
     );
-    let sheets = super::EnemySheets::new();
-    let unloaded = std::collections::BTreeSet::<RoomId>::new();
-    let wire =
-        canonical::try_to_bytes(&(rooms.clone(), doorways.clone(), &sheets, unloaded)).unwrap();
+    let wire = canonical::try_to_bytes(&(rooms, doorways, super::EnemySheets::new())).unwrap();
     assert_eq!(
         canonical::from_bytes::<World>(&wire),
         Err(canonical::DecodeError::Refused)
-    );
-    let both = std::collections::BTreeSet::from([rooms::MORPH_BALL_ROOM, rooms::FALLING_TILE_ROOM]);
-    assert_eq!(
-        World::with_enemy_sheets(rooms, doorways, sheets, both),
-        Err(Inconsistent::ConflictingRoom(rooms::MORPH_BALL_ROOM))
     );
 }

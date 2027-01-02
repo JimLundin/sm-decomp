@@ -218,7 +218,6 @@ fn extend(rooms: &mut Rooms) {
             .chain([doorway(ENTRY, SOURCE, Heading::Right)])
             .collect(),
         rooms.world.enemy_sheets().clone(),
-        rooms.world.unloaded().clone(),
     )
     .unwrap();
     let place = Row {
@@ -251,4 +250,67 @@ fn a_named_start_keeps_its_entry_doorway() {
         .start_place(named.place)
         .unwrap();
     assert_eq!(place.doorway, Some(ENTRY));
+}
+
+#[test]
+#[ignore = "player ROM supplies the unrelated assets"]
+fn authored_passage_resolves_a_room_and_preserves_the_target_doorway() {
+    let mut content = fixture(assets());
+    let target = rooms::loader::RoomId(919);
+    let target_door = types::DoorwayId(201);
+    let source = content.rooms.world.rooms().next().unwrap().clone();
+    let other = RoomRow {
+        key: target,
+        value: source.value.clone(),
+    };
+    let mut exit = doorway(ENTRY, target, Heading::Right);
+    exit.value.destination = data::assets::world::Destination::Room {
+        room: target,
+        doorway: target_door,
+    };
+    let entrance = doorway(target_door, target, Heading::Right);
+    content.rooms.world = World::new(vec![source, other], vec![exit, entrance]).unwrap();
+    content.rooms.starts = starts(start(target, target_door));
+    let expected = digest(&content);
+    let wire = cache::encode(expected, &content).unwrap();
+    let decoded = cache::decode(expected, &wire).unwrap();
+    let placed = super::load_through(&decoded.rooms, &decoded.looks.door_program, ENTRY).unwrap();
+    assert_eq!(placed.id, target);
+    assert_eq!(placed.entered_through, Some(target_door));
+}
+
+#[test]
+#[ignore = "player ROM supplies the unrelated assets"]
+fn an_authored_outside_exit_loads_and_stops_passage() {
+    let mut content = fixture(assets());
+    let mut source = content.rooms.world.rooms().next().unwrap().clone();
+    let mut exit = doorway(types::DoorwayId(201), SOURCE, Heading::Right);
+    exit.value.destination = data::assets::world::Destination::Outside {
+        room: rooms::loader::RoomId(919),
+        doorway: types::DoorwayId(202),
+    };
+    let exit_key = exit.key;
+    let destination = exit.value.destination;
+    source.value.doors.push(PlacedDoor {
+        exit: Door::To(exit.key),
+        footprint: Vec::new(),
+    });
+    content.rooms.world = World::new(
+        vec![source],
+        vec![doorway(ENTRY, SOURCE, Heading::Right), exit],
+    )
+    .unwrap();
+    let expected = digest(&content);
+    let wire = cache::encode(expected, &content).unwrap();
+    let decoded = cache::decode(expected, &wire).unwrap();
+    assert_eq!(
+        decoded.rooms.world.doorway(exit_key).unwrap().destination,
+        destination
+    );
+    assert_eq!(
+        super::load_through(&decoded.rooms, &decoded.looks.door_program, exit_key).err(),
+        Some(game::production::played::Fault::RoomLoad(
+            rooms::RoomLoadRefusal::UnknownRoom
+        ))
+    );
 }

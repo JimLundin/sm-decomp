@@ -268,7 +268,7 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
             (world::Door::To(through), Some(room::Door::ToRoom(at))) => {
                 let into = world.leads_to(ours.exit).unwrap();
                 assert_eq!(key(into), Some(at));
-                assert_eq!(world.doorway(through).unwrap().room, into);
+                assert_eq!(world.doorway(through).unwrap().destination.room(), into);
             }
             pair => assert_eq!(pair, (world::Door::Nowhere, Some(room::Door::Nowhere))),
         }
@@ -564,7 +564,10 @@ fn shaft(escape: world::VentMount, ways_in: &[ShaftEntrance]) -> World {
         key: id,
         value: Doorway {
             escape_route: rooms::doors::EscapeRoute::Elsewhere,
-            room: CERES_ELEVATOR_ROOM,
+            destination: world::Destination::Room {
+                room: CERES_ELEVATOR_ROOM,
+                doorway: id,
+            },
             arrival: Arrival {
                 way: Heading::Down,
                 view: Pair {
@@ -979,13 +982,7 @@ fn the_original_profile_needs_every_loaded_room_and_doorway() {
             row
         })
         .collect();
-    let held = World::with_enemy_sheets(
-        rooms,
-        Vec::new(),
-        world.enemy_sheets().clone(),
-        world.unloaded().clone(),
-    )
-    .unwrap();
+    let held = World::with_enemy_sheets(rooms, Vec::new(), world.enemy_sheets().clone()).unwrap();
     assert_eq!(
         super::check_cartridge(&held),
         Err(Refused::new("doorway 0", Why::Unknown))

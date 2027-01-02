@@ -15,7 +15,6 @@ use crate::assets::actors::{
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
-use std::collections::BTreeSet;
 use types::DoorwayId;
 use types::keyed::{Row, Table};
 use types::room_cell::{DoorMark, DoorPlace, RoomMarkFlag};
@@ -42,9 +41,24 @@ pub struct DoorCellPlacement {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Doorway {
     pub escape_route: EscapeRoute,
-    pub room: RoomId,
+    pub destination: Destination,
     pub arrival: Arrival,
     pub rule: DoorRule,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Destination {
+    Room { room: RoomId, doorway: DoorwayId },
+    Outside { room: RoomId, doorway: DoorwayId },
+}
+
+impl Destination {
+    #[must_use]
+    pub const fn room(self) -> RoomId {
+        match self {
+            Self::Room { room, .. } | Self::Outside { room, .. } => room,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -249,7 +263,6 @@ pub struct World {
     rooms: Table<RoomId, Room>,
     doorways: Table<DoorwayId, Doorway>,
     enemy_sheets: EnemySheets,
-    unloaded: BTreeSet<RoomId>,
 }
 
 #[derive(serde::Deserialize)]
@@ -257,14 +270,13 @@ struct WorldRows {
     rooms: Table<RoomId, Room>,
     doorways: Table<DoorwayId, Doorway>,
     enemy_sheets: EnemySheets,
-    unloaded: BTreeSet<RoomId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Inconsistent {
     #[error("world keys")]
     Keys(#[from] types::keyed::TableError),
-    #[error("both loaded and unloaded")]
+    #[error("outside destination is loaded")]
     ConflictingRoom(RoomId),
     #[error("missing destination")]
     MissingDestination(DoorwayId),
@@ -286,19 +298,17 @@ impl TryFrom<WorldRows> for World {
             rooms,
             doorways,
             enemy_sheets,
-            unloaded,
         } = rows;
         let world = Self {
             rooms,
             doorways,
             enemy_sheets,
-            unloaded,
         };
         for row in world.rooms() {
             world.check_room(row)?;
         }
-        if let Some(row) = world.doorways().find(|row| !world.contains(row.value.room)) {
-            return Err(Inconsistent::MissingDestination(row.key));
+        for row in world.doorways() {
+            world.check_destination(row)?;
         }
         Ok(world)
     }
@@ -306,39 +316,46 @@ impl TryFrom<WorldRows> for World {
 
 impl World {
     pub fn new(rooms: Vec<RoomRow>, doorways: Vec<DoorwayRow>) -> Result<Self, Inconsistent> {
-        Self::with_enemy_sheets(rooms, doorways, EnemySheets::new(), BTreeSet::new())
+        Self::with_enemy_sheets(rooms, doorways, EnemySheets::new())
     }
 
     pub fn with_enemy_sheets(
         rooms: Vec<RoomRow>,
         doorways: Vec<DoorwayRow>,
         enemy_sheets: EnemySheets,
-        unloaded: BTreeSet<RoomId>,
     ) -> Result<Self, Inconsistent> {
         WorldRows {
             rooms: Table::new(rooms)?,
             doorways: Table::new(doorways)?,
             enemy_sheets,
-            unloaded,
         }
         .try_into()
     }
 
-    #[must_use]
-    pub fn contains(&self, id: RoomId) -> bool {
-        self.room(id).is_some() || self.unloaded.contains(&id)
+    fn check_destination(&self, row: &DoorwayRow) -> Result<(), Inconsistent> {
+        match row.value.destination {
+            Destination::Room { room, doorway }
+                if self.room(room).is_none() || self.doorway(doorway).is_none() =>
+            {
+                Err(Inconsistent::MissingDestination(row.key))
+            }
+            Destination::Outside { room, .. } if self.room(room).is_some() => {
+                Err(Inconsistent::ConflictingRoom(room))
+            }
+            Destination::Room { .. } | Destination::Outside { .. } => Ok(()),
+        }
     }
 
-    #[must_use]
-    pub const fn unloaded(&self) -> &BTreeSet<RoomId> {
-        &self.unloaded
+    pub fn outside_rooms(&self) -> impl Iterator<Item = RoomId> {
+        self.doorways()
+            .filter_map(|row| match row.value.destination {
+                Destination::Outside { room, .. } => Some(room),
+                Destination::Room { .. } => None,
+            })
     }
 
     fn check_room(&self, row: &RoomRow) -> Result<(), Inconsistent> {
         let room = &row.value;
-        if self.unloaded.contains(&row.key) {
-            return Err(Inconsistent::ConflictingRoom(row.key));
-        }
         let _ = u16::try_from(room.doors.len().saturating_sub(1))
             .map_err(|_| Inconsistent::DoorCapacity(row.key))?;
         self.validate_doorways(row.key, room)?;
@@ -373,7 +390,7 @@ impl World {
     #[must_use]
     pub fn leads_to(&self, door: Door) -> Option<RoomId> {
         match door {
-            Door::To(id) => self.doorway(id).map(|doorway| doorway.room),
+            Door::To(id) => self.doorway(id).map(|doorway| doorway.destination.room()),
             Door::Nowhere => None,
         }
     }

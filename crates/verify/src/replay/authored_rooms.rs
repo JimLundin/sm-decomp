@@ -97,7 +97,7 @@ fn doorway(id: DoorwayId, room: RoomId, way: Heading) -> world::DoorwayRow {
         key: id,
         value: Doorway {
             escape_route: rooms::doors::EscapeRoute::Elsewhere,
-            room,
+            destination: world::Destination::Room { room, doorway: id },
             rule: DoorRule::Nothing,
             arrival: world::Arrival {
                 way,
@@ -188,7 +188,10 @@ fn load_through(
         run: &progress,
     };
     let destination = passage::load(
-        &turn,
+        passage::LoadSource {
+            world: &rooms.world,
+            turn,
+        },
         passage::Leaving::default(),
         &rooms::loader::LoadCarry {
             palettes: render::Palettes::BLACK,
