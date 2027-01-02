@@ -131,8 +131,10 @@ impl Journey {
             scope,
         )?;
         let Some(dispatch) = out.dispatch else {
-            let output = Output::Blackout(Box::new(out));
-            return Ok(Turn { output, next: None });
+            return Ok(Turn {
+                output: Output::Blackout(Box::new(out)),
+                next: None,
+            });
         };
         let mut run = shaft.departing_run(&dispatch, video, scope)?;
         let output = run
@@ -142,10 +144,8 @@ impl Journey {
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;
-        Ok(Turn {
-            output,
-            next: Some(Box::new(run)),
-        })
+        let next = Some(Box::new(run));
+        Ok(Turn { output, next })
     }
 }
 
