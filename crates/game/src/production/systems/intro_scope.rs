@@ -16,9 +16,10 @@ pub(in crate::production) struct Scope {
     scene: Scene,
     pub other: Other,
     pub selection: Selection,
+    pub turn: super::SceneProgress,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(in crate::production) struct Other {
     pub carried: Carried,
     pub figure: Option<player::appearance::Figure>,
@@ -136,41 +137,24 @@ impl Room {
 }
 
 impl Scene {
-    fn bind(
-        world: &mut State<OpeningMusicState>,
-        inputs: &mut Content,
-        rules: &Rules,
-    ) -> Result<Self, AdmissionFault> {
-        let Some(ModeState::Intro(intro)) = world.mode.take() else {
-            return Err(AdmissionFault::WrongScope);
-        };
-        let content = inputs
-            .scene
-            .take()
-            .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
-        Self::pair(intro, content, world, inputs, rules)
-    }
-
     fn pair(
         intro: IntroState<OpeningMusicState>,
-        content: SceneContent,
+        assets: SceneContent,
         world: &mut State<OpeningMusicState>,
-        inputs: &mut Content,
-        rules: &Rules,
+        inputs: &mut Context,
     ) -> Result<Self, AdmissionFault> {
-        match (intro, content) {
+        match (intro, assets) {
             (IntroState::Rooms(state), SceneContent::IntroRooms(rooms)) => {
-                Room::bind(state, rooms, world, inputs)
+                Room::bind(state, rooms, world, &mut inputs.content)
                     .map(Box::new)
                     .map(Self::Rooms)
             }
-            (IntroState::Playback(phase), SceneContent::Playback(pad)) => {
-                if pad.can_accept_phase(phase) {
-                    Ok(Self::Playback(phase, Arc::new(pad)))
-                } else {
-                    Err(AdmissionFault::Playback)
-                }
+            (IntroState::Playback(phase), SceneContent::Playback(pad))
+                if pad.can_accept_phase(phase) =>
+            {
+                Ok(Self::Playback(phase, Arc::new(pad)))
             }
+            (IntroState::Playback(_), SceneContent::Playback(_)) => Err(AdmissionFault::Playback),
             (IntroState::Flashback(state), SceneContent::Flashback(art))
                 if art.scene.can_accept_brain()
                     && scenes::flashback::can_admit(&state, &art.scene) =>
@@ -178,7 +162,7 @@ impl Scene {
                 Ok(Self::Flashback {
                     state,
                     art: Arc::from(art),
-                    rules: rules.flashback,
+                    rules: inputs.rules.flashback,
                 })
             }
             (IntroState::Discovery(state), SceneContent::Discovery(art))
@@ -186,15 +170,14 @@ impl Scene {
             {
                 Ok(Self::Discovery(state, Arc::from(art)))
             }
-            (IntroState::Script(state), SceneContent::Intro(content, bank)) => {
-                state
-                    .validate(&bank)
-                    .map_err(|_| AdmissionFault::WrongScope)?;
+            (IntroState::Script(state), SceneContent::Intro(content, bank))
+                if state.validate(&bank).is_ok() =>
+            {
                 Ok(Self::Script {
                     state,
                     content: Arc::from(content),
                     bank: Arc::from(bank),
-                    rules: rules.intro,
+                    rules: inputs.rules.intro,
                 })
             }
             _ => Err(AdmissionFault::WrongScope),
@@ -316,20 +299,29 @@ impl From<Other> for State<OpeningMusicState> {
 
 impl Scope {
     pub(super) fn admit(
+        intro: IntroState<OpeningMusicState>,
         mut world: State<OpeningMusicState>,
         selection: Selection,
         inputs: &mut Context,
     ) -> Result<Admitted, AdmissionFault> {
-        let scene = Scene::bind(&mut world, &mut inputs.content, &inputs.rules)?;
+        let assets = inputs
+            .content
+            .scene
+            .take()
+            .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
+        let scene = Scene::pair(intro, assets, &mut world, inputs)?;
+        let turn = super::SceneProgress::take(selection, &mut world.progress)?;
         Ok(Admitted::Intro(Box::new(Self {
             scene,
             other: world.into(),
             selection,
+            turn,
         })))
     }
 
     pub(in crate::production) fn checkpoint(&self) -> State<OpeningMusicState> {
-        let state = State::from(self.other.clone());
+        let mut state = State::from(self.other.clone());
+        self.turn.restore(&mut state);
         let mode = Some(ModeState::Intro(self.scene.state()));
         match &self.scene {
             Scene::Rooms(room) => State {
@@ -340,7 +332,10 @@ impl Scope {
                 projectiles: Some(room.shots.clone()),
                 ..state
             },
-            _ => State { mode, ..state },
+            Scene::Playback(..)
+            | Scene::Flashback { .. }
+            | Scene::Discovery(..)
+            | Scene::Script { .. } => State { mode, ..state },
         }
     }
 
@@ -349,12 +344,15 @@ impl Scope {
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let bus = self.before_scene(inputs, input)?;
+        let mut candidate = self.clone();
+        let bus = candidate.before_scene(inputs, input)?;
         let cut = input.scene.ok_or(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Scene),
         ))?;
+        let scene = candidate.scene.advance(cut, &inputs.rules)?;
+        *self = candidate;
         Ok(Bus {
-            scene: Some(self.scene.advance(cut, &inputs.rules)?),
+            scene: Some(scene),
             ..bus
         })
     }
@@ -364,17 +362,12 @@ impl Scope {
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if super::scene_with_progress(self.selection) {
-            return super::scene_progress(
-                self.selection,
-                &mut self.other.progress,
-                &inputs.rules,
-                input,
-            );
+        if super::is_scene_or_progress_pair(self.selection) {
+            return self.turn.advance(&inputs.rules, input);
         }
         let mut systems = self.selection;
         systems.remove(System::Scene);
-        let mut world = State::from(self.other.clone());
+        let mut world = State::from(std::mem::take(&mut self.other));
         let bus = FrameWork::systems(&mut world, &inputs.content, &inputs.rules)
             .advance(systems, input)?;
         self.other = world.into();
@@ -384,10 +377,10 @@ impl Scope {
     pub(in crate::production) const fn appearance(
         &self,
     ) -> Option<&player::appearance::Appearance> {
-        match &self.scene {
-            Scene::Rooms(room) => Some(&room.samus.appearance),
-            _ => self.other.carried.appearance.as_ref(),
+        if let Scene::Rooms(room) = &self.scene {
+            return Some(&room.samus.appearance);
         }
+        self.other.carried.appearance.as_ref()
     }
 }
 
@@ -458,23 +451,23 @@ impl Production {
 
 impl Scope {
     pub(in crate::production) fn movement(&self) -> Option<&player::movement::Samus> {
-        match &self.scene {
-            Scene::Rooms(room) => Some(&room.samus.movement),
-            _ => self.other.carried.movement.as_ref(),
+        if let Scene::Rooms(room) = &self.scene {
+            return Some(&room.samus.movement);
         }
+        self.other.carried.movement.as_ref()
     }
 
     pub(in crate::production) fn projectiles(&self) -> Option<&projectiles::State> {
-        match &self.scene {
-            Scene::Rooms(room) => Some(&room.shots),
-            _ => self.other.shots.as_deref(),
+        if let Scene::Rooms(room) = &self.scene {
+            return Some(&room.shots);
         }
+        self.other.shots.as_deref()
     }
 
     pub(in crate::production) fn figure(&self) -> Option<player::appearance::Figure> {
-        match &self.scene {
-            Scene::Rooms(room) => Some(room.samus.figure),
-            _ => self.other.figure,
+        if let Scene::Rooms(room) = &self.scene {
+            return Some(room.samus.figure);
         }
+        self.other.figure
     }
 }

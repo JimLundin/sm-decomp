@@ -575,7 +575,7 @@ impl Production {
         flight: &CheckpointContent,
     ) -> Result<(), AdmissionFault> {
         let opening = self.opening().ok_or(AdmissionFault::WrongScope)?;
-        super::systems::check_scope(opening.selection, super::systems::scene_selection())?;
+        super::systems::check_scope(opening.turn.selection(), super::systems::scene_selection())?;
         check_bank(&opening.content, flight)?;
         let IntroHandoff {
             continuation,

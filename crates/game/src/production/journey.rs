@@ -245,12 +245,7 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
-            systems::Admitted::Intro(scope) => {
-                let mut candidate = scope.clone();
-                let bus = candidate.advance(&self.context, active_input)?;
-                self.admitted = systems::Admitted::Intro(candidate);
-                Ok(bus)
-            }
+            systems::Admitted::Intro(scope) => scope.advance(&self.context, active_input),
             systems::Admitted::FrontEnd(scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(active_input, rules)?;

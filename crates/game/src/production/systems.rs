@@ -532,7 +532,7 @@ fn validate_scene(
             )
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
-            if selection == scene_selection() {
+            if is_scene_or_progress_pair(selection) {
                 Ok(())
             } else {
                 validate_front_end(world, state, front_end, rules)
@@ -908,22 +908,63 @@ impl<'a> FrameInput<'a> {
     }
 }
 
-fn scene_with_progress(selection: Selection) -> bool {
+fn is_scene_or_progress_pair(selection: Selection) -> bool {
     selection == scene_selection() || selection == types::set_of([System::Scene, System::Progress])
 }
 
-pub(super) fn scene_progress(
-    selection: Selection,
-    progress: &mut Option<Progress>,
-    rules: &Rules,
-    input: FrameInput<'_>,
-) -> Result<Bus, ProductionFault> {
-    input.require_separate()?;
-    if selection.contains(System::Progress) {
-        let state = progress.as_mut().ok_or(ProductionFault::WrongScope)?;
-        ProgressScope::new(state, &rules.progress).advance(input)
-    } else {
-        Ok(Bus::default())
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum SceneProgress {
+    Alone,
+    WithProgress(Box<Progress>),
+}
+
+impl SceneProgress {
+    pub(super) fn take(
+        selection: Selection,
+        state: &mut Option<Progress>,
+    ) -> Result<Self, AdmissionFault> {
+        if selection == types::set_of([System::Scene, System::Progress]) {
+            let progress = state
+                .take()
+                .ok_or(AdmissionFault::MissingSystemState(System::Progress))?;
+            Ok(Self::WithProgress(Box::new(progress)))
+        } else {
+            Ok(Self::Alone)
+        }
+    }
+
+    pub(super) fn selection(&self) -> Selection {
+        match self {
+            Self::Alone => scene_selection(),
+            Self::WithProgress(_) => types::set_of([System::Scene, System::Progress]),
+        }
+    }
+
+    pub(super) const fn state<'a>(&'a self, spare: Option<&'a Progress>) -> Option<&'a Progress> {
+        match self {
+            Self::Alone => spare,
+            Self::WithProgress(progress) => Some(progress),
+        }
+    }
+
+    pub(super) fn restore(&self, state: &mut State<OpeningMusicState>) {
+        if let Self::WithProgress(progress) = self {
+            state.keep_progress((**progress).clone());
+        }
+    }
+
+    pub(super) fn advance(
+        &mut self,
+        rules: &Rules,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        match self {
+            Self::Alone => {
+                input.require_separate()?;
+                Ok(Bus::default())
+            }
+            Self::WithProgress(state) => ProgressScope::new(state, &rules.progress).advance(input),
+        }
     }
 }
 
@@ -939,10 +980,16 @@ impl Admitted {
         if !selection.contains(System::Scene) {
             return Self::from_systems(world, selection);
         }
-        if matches!(world.mode, Some(ModeState::Intro(_))) {
-            return intro_scope::Scope::admit(*world, selection, context);
+        if let Some(ModeState::Intro(intro)) = world.mode {
+            let rest = State {
+                mode: None,
+                ..*world
+            };
+            return intro_scope::Scope::admit(intro, rest, selection, context);
         }
-        if scene_with_progress(selection) && matches!(world.mode, Some(ModeState::FrontEnd(_))) {
+        if is_scene_or_progress_pair(selection)
+            && matches!(world.mode, Some(ModeState::FrontEnd(_)))
+        {
             return super::front_end_admission::scope::Snapshot::from_scene(*world)?
                 .admit(context, selection);
         }
@@ -987,7 +1034,7 @@ impl Admitted {
     pub(super) fn selection(&self) -> Selection {
         match self {
             Self::Intro(scope) => scope.selection,
-            Self::FrontEnd(opening) => opening.selection,
+            Self::FrontEnd(opening) => opening.turn.selection(),
             Self::Played(_) => scene_selection(),
             Self::Appearance(_) => types::set_of([System::Appearance]),
             Self::Camera(_) => types::set_of([System::Camera]),
@@ -1441,7 +1488,7 @@ impl super::Production {
                 left.selection == right.selection && left.checkpoint() == right.checkpoint()
             }
             (Admitted::FrontEnd(left), Admitted::FrontEnd(right)) => {
-                left.selection == right.selection && left.snapshot == right.snapshot
+                left.turn == right.turn && left.snapshot == right.snapshot
             }
             (Admitted::Played(left), Admitted::Played(right)) => {
                 left.snapshot == right.snapshot
@@ -1669,8 +1716,8 @@ impl super::Production {
         match &self.admitted {
             Admitted::Appearance(_) | Admitted::Camera(_) => None,
             Admitted::Progress(state) => Some(state),
-            Admitted::Intro(scope) => scope.other.progress.as_ref(),
-            Admitted::FrontEnd(opening) => opening.snapshot.progress.as_ref(),
+            Admitted::Intro(scope) => scope.turn.state(scope.other.progress.as_ref()),
+            Admitted::FrontEnd(opening) => opening.turn.state(opening.snapshot.progress.as_ref()),
             Admitted::Played(scope) => Some(&scope.snapshot.progress),
             Admitted::Composed { world, .. } => world.progress.as_ref(),
         }
