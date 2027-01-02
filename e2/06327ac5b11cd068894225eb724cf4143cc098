@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_write_allows_platform_owners_and_fixtures","case":"exact/encode/dma.rs","body":"fd8b594f49cea603","module":"e3b0c44298fc1c14","closure":"6b91f72174d80d1c4eb2e3003d99e1fbb48df4fd","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

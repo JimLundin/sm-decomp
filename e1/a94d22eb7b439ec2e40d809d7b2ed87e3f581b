@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_check_output.py","names":["<toplevel>","ROW","TRACE","test_stream_uses_fresh_records_and_keeps_paths_private"]}

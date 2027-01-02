@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_comparison.py","names":["<toplevel>","CRATE","FILE","MESSAGE","RENAMED","RULE","_finding","_findings","_source","test_same_unique_line_without_preserved_context_needs_review"]}

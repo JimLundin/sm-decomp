@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_a_source_that_resolves_outside_its_owners_is_refused","case":null,"body":"b1bdd542bbf26fd1","module":"e3b0c44298fc1c14","closure":"56a5ae412247eaee28ed05db3e58be1886464cec","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}

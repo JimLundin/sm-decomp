@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_verify_imports.py::test_any_other_importer_path_is_refused","case":"import::rom::Rom::new(import::blocks::load(rom)?)-import_paths9","body":"7244a2143e81fdf8","module":"e3b0c44298fc1c14","closure":"e3deafe89e438a33e986a084c61d234bb7e9db30","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

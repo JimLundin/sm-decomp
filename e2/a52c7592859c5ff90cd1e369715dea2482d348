@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","checkout","confined_policy","environment","git","repository","test_codex_refuses_untracked_content_in_a_writable_directory"]}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_variation.py::test_receipt_must_describe_the_requested_run","case":"outcome = { status = \"unsupported\" }-exit status","body":"47ce31d48ebfb204","module":"e3b0c44298fc1c14","closure":"b8c8194420b4959ecf24cc33b62a5c0c8740ced2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

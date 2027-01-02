@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","checkout","environment","git","invoke","repository","require_namespaces","test_positional_claude_reviewer_emits_the_guarded_launcher"]}

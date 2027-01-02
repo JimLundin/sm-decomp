@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_the_neighbours_of_each_form_pass","case":"use render::Colour;\\n// struct Colour;\\nstruct Colourful;","body":"ee91f554fb919265","module":"e3b0c44298fc1c14","closure":"c61f8d608603c6ea1da3e9d168bb1b6abefff1dd","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

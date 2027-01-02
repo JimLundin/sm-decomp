@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_comparison.py","names":["<toplevel>","CRATE","FILE","MESSAGE","RENAMED","RULE","_finding","_findings","_source","test_a_shared_closing_brace_cannot_hide_a_regression_in_another_function"]}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_record_caches.py::test_cache_reader_refuses_retired_wire_versions_and_tags","case":null,"body":"88b4180b002e9815","module":"f8df7fba35ef46cb","closure":"06e1202f1022913c810aa403c6c30f561c91bdc0","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_variation.py::test_only_a_named_difference_is_a_counterexample","case":"counts = { cuts = 1, fields = 0 }-0-2","body":"3d886106ffe5d88a","module":"e3b0c44298fc1c14","closure":"6148475ccb91874f8b95387ff2aa65f7fbdf546c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

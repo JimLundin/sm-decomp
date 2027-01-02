@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_game_ledgers.py::test_an_added_decision_passes_once_the_ledger_is_rewritten","case":null,"body":"4e4bd7948f6c8cf0","module":"ba19b7f995cc632b","closure":"7a35b19e8b04ff05c1a23d082b75b600a668638a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798616810}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_comparison.py","names":["<toplevel>","CRATE","FILE","MESSAGE","RENAMED","RULE","_finding","_findings","_source","test_identical_context_at_competing_locations_is_ambiguous"]}

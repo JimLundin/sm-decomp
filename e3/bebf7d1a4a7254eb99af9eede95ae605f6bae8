@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_selection_preserves_manifest_order_and_original_switches","case":null,"body":"a9df4c1ba232a5b6","module":"e3b0c44298fc1c14","closure":"c558a6b143085211b8a24babc4e2e335426792a0","opened":"644b52f6b0af698fc250ec72dda6d4d57259e254","noted_at":1798886000}

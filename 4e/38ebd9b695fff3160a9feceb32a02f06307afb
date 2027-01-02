@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_prune_removes_a_build_after_its_tracked_origin_branch_is_deleted","case":null,"body":"cebf764fd30728e7","module":"c7ddd45a773565f0","closure":"1ad51e939538ba4914fd947a35b1f432249da27e","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

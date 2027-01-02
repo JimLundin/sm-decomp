@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_rule_skips_test_files_and_other_crates","case":null,"body":"2f7a15960421dcbc","module":"e3b0c44298fc1c14","closure":"45e684e72b79c176ef0332d08cca765b714a90f4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

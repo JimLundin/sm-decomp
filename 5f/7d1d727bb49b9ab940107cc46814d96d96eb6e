@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","confined_policy","denied","read_rule","test_both_roles_lose_the_web_and_the_git_history","written"]}

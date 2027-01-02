@@ -1,0 +1,2 @@
+{"test":"tools/tests/cleanroom/test_provider_route.py::test_openai_pair_ignores_ambient_routing","case":null,"body":"94982f2b9c536258","module":"e3b0c44298fc1c14","closure":"2cca9006739d4e5a6d8fb7ff0a764f491d2ced53","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798412557}
+{"test":"tools/tests/cleanroom/test_provider_route.py::test_openai_pair_ignores_ambient_routing","case":null,"body":"94982f2b9c536258","module":"e3b0c44298fc1c14","closure":"677cae26f8b188be518259b6aed3c32236a78356","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798410341}

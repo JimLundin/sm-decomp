@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_moonfall.py::test_checkpoints_validate_full_ppu_and_apu_before_use","case":"ppu-only","body":"cf96a8bf73dd3810","module":"e42f0eb1768c59ab","closure":"bd1bb679349540b8ea1d7fc92bc71390b8d58bc6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

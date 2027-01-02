@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","checkout","environment","git","repository","test_codex_stops_on_tracked_worktree_changes"]}

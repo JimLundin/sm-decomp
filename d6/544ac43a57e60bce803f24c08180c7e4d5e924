@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_the_neighbours_of_each_form_pass","case":"let _: [u16; 2] = [0x7e, 0xffff];","body":"ee91f554fb919265","module":"e3b0c44298fc1c14","closure":"259c57f5c9f7528b31aaca58157fda86bcdc425b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

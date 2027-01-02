@@ -1,0 +1,2 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_every_workspace_member_must_inherit_lints","case":"","body":"ed2424d37b86b032","module":"e3b0c44298fc1c14","closure":"0fca2151aaf6463b4e92618f3d5a13d47533a5d9","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798844237}
+{"test":"tools/tests/ci/test_crate_rules.py::test_every_workspace_member_must_inherit_lints","case":"","body":"ed2424d37b86b032","module":"e3b0c44298fc1c14","closure":"804543c3fb5597f48e86377d00536e8b49b63e8b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798831483}

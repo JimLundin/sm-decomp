@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_design.py::test_an_unparsed_file_is_refused_and_not_reported","case":null,"body":"6b025cad221710cb","module":"f32a51040094ba42","closure":"9fc2520c482bf85c3032febce1596d6bfca7ae76","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

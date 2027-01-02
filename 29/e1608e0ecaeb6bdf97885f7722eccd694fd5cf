@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_game_ledgers.py::test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger","case":null,"body":"cfd5c0434df30924","module":"049dd7f93ffcf021","closure":"907cd1bbbcc8521a5fb1f26cb23a7ff53d951561","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_comparison.py::test_a_shared_closing_brace_cannot_hide_a_regression_in_another_function","case":null,"body":"4b5b839f7e4f1368","module":"7bd86a7b073a16da","closure":"3bade26565c9bb201cc280c40d669558d114f25b","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797959262}

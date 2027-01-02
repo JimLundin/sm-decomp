@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_crate_rules.py","names":["<toplevel>","ASSET","CRATE_TABLE","DEBUG","GAME","INHERITED","REPLAY","WORKSPACE","test_asset_rule_skips_test_files_and_other_crates"]}

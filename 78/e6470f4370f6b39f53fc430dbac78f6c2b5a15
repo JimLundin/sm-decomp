@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","Section","VISIBLE","WORKTREE","confined_policy","test_the_sandbox_holds_the_denies_for_every_command","written"]}

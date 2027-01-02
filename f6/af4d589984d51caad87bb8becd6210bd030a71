@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_front_end_boundary.py::test_app_adapters_are_outside_the_protected_dependency_tree","case":null,"body":"e4579d9ed5b01dd1","module":"00d70df3ceb4ede0","closure":"d86d166ad195766c8b919e8868119563d9808406","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798831483}

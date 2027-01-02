@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_a_played_startup_result_other_than_a_data_failure_is_invalid","case":null,"body":"e6fd2c6f87d439e7","module":"e3b0c44298fc1c14","closure":"6c321b59a3003e58049753691c074825af481691","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}

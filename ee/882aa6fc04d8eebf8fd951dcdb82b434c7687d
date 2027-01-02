@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_prune_keeps_the_build_during_failed_ci_checks","case":null,"body":"d4e4a3c01f5c0c64","module":"833e227c482f5748","closure":"96ab3e6265b40c0d5f0d02c1c042184662069cf4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

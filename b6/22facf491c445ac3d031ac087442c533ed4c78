@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_variation.py::test_receipt_must_describe_the_requested_run","case":"end_cut = 2-unexpected replay cut","body":"47ce31d48ebfb204","module":"e3b0c44298fc1c14","closure":"d976243e1e2825d4f08210e22bd259d468e87084","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

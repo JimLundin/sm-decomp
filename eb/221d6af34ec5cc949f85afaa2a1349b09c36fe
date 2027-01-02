@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_copies.py::test_plain_lines_are_skipped_and_whitespace_does_not_matter","case":null,"body":"5a5abf6659041fc1","module":"e3b0c44298fc1c14","closure":"449647bf3837fa5d7326f8c08683db3fb42c6e06","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1797927940}

@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","Invocation","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","checkout","environment","git","invoke","repository","test_launch_stops_before_printing_an_operator_command_when_backend_is_missing"]}

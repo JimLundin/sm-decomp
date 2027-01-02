@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_struct_fields_refuse_raw_transfers_and_addresses","case":"struct Scene<'a> { upload: std::borrow::Cow<'a, [u8]> }","body":"1f8e7a5893d38806","module":"e3b0c44298fc1c14","closure":"c5f5125a644edd3f02cb1d0123d29151d53a5595","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

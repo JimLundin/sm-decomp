@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_rule_skips_other_uses","case":"#[cfg(test)] mod tests { struct Example(Vec<u8>); }","body":"725dc7f6ad0ac46a","module":"e3b0c44298fc1c14","closure":"ee4c6b24a12051377e92524c7c7b56166c75f1d6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

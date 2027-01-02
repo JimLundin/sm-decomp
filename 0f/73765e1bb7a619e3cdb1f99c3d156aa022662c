@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_resolved.py::test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_codec","case":null,"body":"375380c6c8cf8ba5","module":"1f76946562202096","closure":"b9a41820514dfe4209951cf06685274792c331ba","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

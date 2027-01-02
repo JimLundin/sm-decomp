@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_front_end_boundary.py::test_an_approved_crate_name_does_not_allow_another_source","case":null,"body":"3fde2c5bf0c2f478","module":"87ae2ed687738509","closure":"189daf3d6334397894c2f663a19eaba5a34e1de4","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_variation.py::test_saved_replay_without_a_receipt_reports_the_cause","case":"raise SystemExit('replay: case index: Syntax')-case index: Syntax","body":"32c1fb75223781a5","module":"e3b0c44298fc1c14","closure":"b7bb2a6f3b998457ddd44c3f84cbfedfac52e6cb","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

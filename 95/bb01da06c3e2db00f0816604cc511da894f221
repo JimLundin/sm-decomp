@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_front_end_boundary.py","names":["<toplevel>","ADAPTER_EDGE","APPROVED","APPROVED_EDGE","METADATA","UNLISTED_EDGE","test_verify_cannot_depend_on_an_app_adapter"]}

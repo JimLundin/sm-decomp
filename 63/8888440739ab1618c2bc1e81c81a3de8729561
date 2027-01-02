@@ -1,0 +1,1 @@
+{"test":"tools/tests/oracle/test_relock.py::test_partial_recut_refuses_retired_unselected_records","case":null,"body":"fb38adf4e45eb5f4","module":"5f09b9b194f85e4b","closure":"8d10846c0d23c5a163b3428adbd93ec8ec68ba8c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

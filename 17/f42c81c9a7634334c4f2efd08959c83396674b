@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_front_end_boundary.py","names":["<toplevel>","ADAPTER_EDGE","APPROVED","APPROVED_EDGE","METADATA","UNLISTED_EDGE","test_an_approved_crate_name_does_not_allow_another_source","test_app_adapters_are_outside_the_protected_dependency_tree","test_protected_crates_reject_unapproved_registry_packages","test_verify_cannot_depend_on_an_app_adapter"]}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_named_cases_find_explicit_storage_and_wire_adapters","case":"fn sample() { let flags = [true, false]; }","body":"6fbd64d9cf0bc32d","module":"e3b0c44298fc1c14","closure":"d79f0e2fcb1a9a162fbdcd3dce6643ed5da540aa","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

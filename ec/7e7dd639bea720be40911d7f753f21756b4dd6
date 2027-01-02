@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_front_end_boundary.py::test_verify_cannot_depend_on_an_app_adapter","case":null,"body":"bbd94249c995f3da","module":"00d70df3ceb4ede0","closure":"573ae8e1a9e1a690f8321ef1f0821b37f723bc6c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798831483}

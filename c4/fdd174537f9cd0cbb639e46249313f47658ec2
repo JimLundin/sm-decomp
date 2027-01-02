@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_rust_comparison.py","names":["<toplevel>","CRATE","FILE","MESSAGE","RENAMED","RULE","_finding","_findings","_source","test_shift_preserves_repeated_lines_in_a_long_file"]}

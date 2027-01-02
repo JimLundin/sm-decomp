@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_engine_size.py::test_build_report_measures_cargos_executable_with_a_stale_default","case":null,"body":"0c5814acddf8bb20","module":"e3b0c44298fc1c14","closure":"93804b7bc77f6fa9f75fc6e43995374aef49f40d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798402383}

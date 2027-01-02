@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_only_production_adapters_are_allowed","case":null,"body":"dbbd9758e9c3dbe2","module":"e3b0c44298fc1c14","closure":"20d300709afaaad3b985a90d2c876fb216d48a11","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

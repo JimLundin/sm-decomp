@@ -1,0 +1,1 @@
+{"path":"tools/tests/oracle/test_moonfall.py","names":["<toplevel>","CONTROL","CaptureFiles","MISS","PREFIX","WINDOW","test_checkpoints_validate_full_ppu_and_apu_before_use","test_moonfall_rejects_changed_control","test_six_pixel_crossing_requires_the_original_and_changed_turns","test_sparse_words_hold_until_their_own_next_change"]}

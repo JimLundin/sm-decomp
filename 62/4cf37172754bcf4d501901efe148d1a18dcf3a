@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_land.py::test_cleanup_keeps_a_worktree_whose_checkout_changed","case":"branch","body":"97dccdf7e51471e6","module":"9528d190934339c8","closure":"d03c75cb83772de427d7e2a09f3cbaf73788923d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798754408}

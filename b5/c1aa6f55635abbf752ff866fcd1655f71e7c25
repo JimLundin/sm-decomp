@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_verify_imports.py::test_a_finding_names_its_file_line_and_path","case":null,"body":"05c888504891b20d","module":"e3b0c44298fc1c14","closure":"a7c7d3aaf33dafea51ea83ff2171d6592ad6bde2","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

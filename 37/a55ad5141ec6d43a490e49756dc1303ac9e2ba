@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_shell_io.py","names":["<toplevel>","CHILD","PARENT","test_timed_preserves_text_newlines_cwd_env_and_exit_status"]}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/cleanroom/test_rules.py::test_a_bad_unused_workspace_dependency_is_rejected","case":null,"body":"244176c96f1971bf","module":"bf559cbeb6427cf5","closure":"bb2b5c5de64b42fd505817be9b9ae07f63313b4a","opened":"e8474b5010d73dc677d3a500d6bbe72688c9f321","noted_at":1797927940}

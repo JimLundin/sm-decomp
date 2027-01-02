@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_proof.py::test_green_jobs_cannot_replace_trusted_identity","case":"runs4","body":"7b9f1e0e45a49bc2","module":"f37d05c59057e596","closure":"6c2515c36003e652c1a80d99b3643e8406488a99","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798821370}

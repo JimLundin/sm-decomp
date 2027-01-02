@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_rust_lint_counts.py::test_counts_standalone_and_grouped_rust_attributes","case":null,"body":"4f76e43d1e9644df","module":"831766983fc401b4","closure":"9cae564bcdd0ec7ff1d6da4a3df8694baf667835","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

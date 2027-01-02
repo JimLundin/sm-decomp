@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","REVIEWER","SPEC","VISIBLE","WORKTREE","environment","git","invoke","repository","test_explicit_claude_retains_the_positional_command"]}

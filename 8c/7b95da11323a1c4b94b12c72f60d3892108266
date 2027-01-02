@@ -1,0 +1,1 @@
+{"path":"tools/src/sm_tools/core/faults/selectable_faults.py","names":["<toplevel>","ARM","ORIGINAL_ARM","Replacement","SELECTOR","SELECTOR_DEPENDENCY","SELECTOR_VERSION","Variant","applied","applied_edit","arm","function_start","guarded","guarded_file","innermost","instrument_file","shared_prefix","variant"]}

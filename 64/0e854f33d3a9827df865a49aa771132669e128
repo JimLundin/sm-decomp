@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_video_write.py::test_video_write_rejects_raw_publication","case":"let alias = &mut video; alias.memory.vram[0] |= 1;-assignment-memory","body":"2d74980626294cf4","module":"e3b0c44298fc1c14","closure":"8426450d9b53c2816fd24dbae0c618ba7443801a","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

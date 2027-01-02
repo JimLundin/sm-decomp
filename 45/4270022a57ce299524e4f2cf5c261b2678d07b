@@ -1,0 +1,1 @@
+{"test":"tools/tests/test_shell_io.py::test_foreground_captures_text_with_redirected_stderr","case":null,"body":"46746b5e4ca53042","module":"e3b0c44298fc1c14","closure":"813e4f91f2aafbc3b4ed71b8b1bd9beca6faa169","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

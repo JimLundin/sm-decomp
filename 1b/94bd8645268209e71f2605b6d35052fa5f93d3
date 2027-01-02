@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_rules.py","names":["<toplevel>","CLEANROOM","FIXTURES","LINTS","MIN_FIXTURES","PACKAGE","demo","materialized","tags","test_a_bad_unused_workspace_dependency_is_rejected","workspace"]}

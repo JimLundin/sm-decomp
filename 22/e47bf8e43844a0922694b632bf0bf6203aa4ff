@@ -1,0 +1,1 @@
+{"path":"tools/tests/oracle/test_record_camera.py","names":["<toplevel>","test_camera_predecessor_requires_current_record_even_if_pinned","test_catalogue_distinguishes_adjacent_cuts"]}

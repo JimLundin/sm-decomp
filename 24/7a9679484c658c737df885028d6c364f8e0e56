@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_provider_route.py","names":["<toplevel>","FAKE_KEY","FAKE_ROUTE","test_ambient_credentials_are_ignored_without_an_explicit_pair"]}

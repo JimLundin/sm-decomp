@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_game_ledgers.py::test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_state","case":null,"body":"c74fc4a336ffa714","module":"049dd7f93ffcf021","closure":"351f1e4408ac3ba4bb4523fdba5f3f41a8965257","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

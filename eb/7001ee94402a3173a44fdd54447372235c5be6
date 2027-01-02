@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_design.py","names":["<toplevel>","BASE","CAMERA","CENTRAL","EXCEPTION","LEDGER","MODEL","NO_EXCEPTIONS","PLAYED","SCENES","WORDS","WRAPPING","counts","measured","test_arithmetic_counts_calls_and_wrapping_outside_tests_text_and_types"]}

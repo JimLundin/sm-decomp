@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_rule_skips_other_uses","case":"fn read(source: RomAddress) -> Vec<u8> { todo!() }","body":"725dc7f6ad0ac46a","module":"e3b0c44298fc1c14","closure":"05ef441df4b353fdd2f86bf022f4edf2ba633ada","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

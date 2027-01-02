@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_prune_keeps_a_git_locked_worktree_build","case":null,"body":"b2e46d4a36ec6f5e","module":"c7ddd45a773565f0","closure":"5ea0163c8f218b64b4131324242301e05b06fb8c","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

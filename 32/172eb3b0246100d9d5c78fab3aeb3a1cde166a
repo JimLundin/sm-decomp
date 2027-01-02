@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_game_ledgers.py","names":["<toplevel>","BRIDGE","DECIDING","NEW","NONE","NUMBERED","PLANTS","PLAYED","PRODUCTION","repo","test_an_added_decision_passes_once_the_ledger_is_rewritten"]}

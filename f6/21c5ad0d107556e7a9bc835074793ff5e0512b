@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_design.py::test_arithmetic_counts_calls_and_wrapping_outside_tests_text_and_types","case":null,"body":"835ce62dd47cb8b5","module":"f32a51040094ba42","closure":"747461eeecf51cb7d3a310f65336f75d3b4c675d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

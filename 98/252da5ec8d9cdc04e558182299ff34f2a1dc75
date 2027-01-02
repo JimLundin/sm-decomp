@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_fault_selection_builds_the_whole_roster_and_runs_one_switch","case":null,"body":"17a5118dfc52bb66","module":"e3b0c44298fc1c14","closure":"b5222d4d8cb7d80cd5817d7de64297349661ac5e","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1798886000}

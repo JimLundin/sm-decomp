@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_rule_credit_requires_its_assigned_fault_and_complete_receipt","case":null,"body":"599f14134cf710ef","module":"e3b0c44298fc1c14","closure":"c23d1f30a89832d6b56ca8c85f4a45f4c3bc8426","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

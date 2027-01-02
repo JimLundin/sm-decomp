@@ -1,0 +1,1 @@
+{"path":"tools/tests/ci/test_design.py","names":["<toplevel>","BASE","CAMERA","CENTRAL","EXCEPTION","LEDGER","MODEL","NO_EXCEPTIONS","PLAYED","SCENES","WORDS","WRAPPING","counts","measured","test_the_other_measures_count_modules_names_exceptions_and_proof_lines"]}

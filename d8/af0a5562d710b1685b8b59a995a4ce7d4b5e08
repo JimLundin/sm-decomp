@@ -1,0 +1,1 @@
+{"path":"tools/tests/test_progress.py","names":["<toplevel>","test_an_admitted_item_must_name_an_issue","test_an_admitted_item_needs_its_kind_of_owner","test_only_a_power_on_run_supplies_reach_and_stop","test_progress_rejects_a_second_origin","test_progress_requires_the_held_cut","test_report_uses_the_named_end_seed"]}

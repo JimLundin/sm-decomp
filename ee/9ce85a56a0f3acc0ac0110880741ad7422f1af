@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_crate_inventory_matches_workspace_member_edges","case":null,"body":"b6856d7176c8f5b5","module":"e3b0c44298fc1c14","closure":"f9c41332e1e9c89f4adedfad59f2d5859520dc37","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

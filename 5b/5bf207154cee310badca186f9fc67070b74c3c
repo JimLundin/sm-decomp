@@ -1,0 +1,1 @@
+{"path":"tools/tests/faults/test_check_mutants.py","names":["<toplevel>","FABRICATED_BASELINE","FABRICATED_INDEX","FAKE_CARGO","assert_focused_output","fabricate_coverage","fabricated_repository","selectable_fixture","test_fault_selection_builds_the_whole_roster_and_runs_one_switch","write"]}

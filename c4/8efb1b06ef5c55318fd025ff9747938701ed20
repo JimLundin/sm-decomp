@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_selectable_mutants.py::test_overlapping_anchors_keep_independent_literal_bodies","case":null,"body":"691c5aab1b9100c7","module":"e3b0c44298fc1c14","closure":"f385e79c441624bcb4086fae38b7bd8edbc696f5","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1798886000}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_prune_keeps_a_seed_found_by_its_marker_alone","case":null,"body":"cdee3b3bf3443a07","module":"833e227c482f5748","closure":"2ad8e5f2e31e653fc765d773decb0d881f3e4aee","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

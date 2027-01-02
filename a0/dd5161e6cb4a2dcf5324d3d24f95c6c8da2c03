@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_verify_imports.py::test_the_content_call_and_the_listed_lookups_pass","case":"use import::Places;","body":"293007e8bdad80c5","module":"e3b0c44298fc1c14","closure":"3ec80f196563c498000c754ca1c28822a81697d8","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

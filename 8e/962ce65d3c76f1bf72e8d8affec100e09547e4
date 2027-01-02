@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_prune_keeps_nested_git_checkout","case":"linked","body":"0ebc63d4e12bb7f9","module":"833e227c482f5748","closure":"e6844f84a60230d81def231c7ef8f820b06e3612","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_resolved.py::test_each_resolved_choice_rule_reaches_the_caller","case":"filter-map-conversion","body":"d6a3d3bc64501bb0","module":"1f76946562202096","closure":"d2f01add2367c58cc5cfebd7ce93acafcc3ca5a6","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797949301}

@@ -1,0 +1,1 @@
+{"test":"tools/tests/lane/test_worktree.py::test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected","case":null,"body":"b78469e1ed5aaaee","module":"c7ddd45a773565f0","closure":"8624f7fecf74103d51e9302d8fbdd39dcba22462","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

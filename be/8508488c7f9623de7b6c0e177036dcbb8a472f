@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_launch.py","names":["<toplevel>","CLI","CRATE","GIT","HIDDEN","IMPLEMENTER","LANE","Permissions","REVIEWER","SPEC","VISIBLE","WORKTREE","Written","confined_policy","denied","read_rule","test_the_implementer_reads_the_specs_and_not_the_decode_notes","written"]}

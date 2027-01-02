@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_every_workspace_member_must_inherit_lints","case":"","body":"b903c1f1484d3e07","module":"e3b0c44298fc1c14","closure":"447c9fbc7ea52848096428b5fc8d60013a48c00d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798886000}

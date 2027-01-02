@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_replay_data.py::test_wrong_rom_is_refused_before_any_key_use","case":null,"body":"03cd66c0607bb08f","module":"a409fca8d101cbe4","closure":"c8095e5cf0bec9a9b8760aafc13ecd9dd8713f3d","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1797927940}

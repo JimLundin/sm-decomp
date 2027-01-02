@@ -1,0 +1,1 @@
+{"test":"tools/tests/faults/test_check_mutants.py::test_restored_pass_must_keep_receipt_identity","case":null,"body":"2456195aa6f182f5","module":"e3b0c44298fc1c14","closure":"75a163a68bb279bb3092d21f4e2dc96709db93ea","opened":"59ab1d97df824e5323c48e3b3027f221c8ce9c73","noted_at":1798821370}

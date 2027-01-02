@@ -1,0 +1,1 @@
+{"test":"tools/tests/ci/test_crate_rules.py::test_asset_struct_fields_refuse_raw_transfers_and_addresses","case":"code0","body":"1f8e7a5893d38806","module":"e3b0c44298fc1c14","closure":"5e31a2c5da22ebbcfdbd14d042fd431be09767b2","opened":"acd69ffd4be72107d10e7d6e76b36262d3a10580","noted_at":1798886000}

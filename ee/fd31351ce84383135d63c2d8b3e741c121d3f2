@@ -1,0 +1,1 @@
+{"path":"tools/tests/cleanroom/test_provider_route.py","names":["<toplevel>","FAKE_KEY","FAKE_ROUTE","test_claude_token_refuses_mixed_credentials"]}
