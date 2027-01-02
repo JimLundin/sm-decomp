@@ -539,9 +539,17 @@ impl Placement {
 
 impl Arrival {
     fn doorway(&self, id: RoomId) -> world::DoorwayRow {
-        let mut door = super::doorway(DoorwayId(self.doorway), id, self.way);
-        door.value.arrival.spawn = Some(position(self.position));
-        door
+        let door = super::doorway(DoorwayId(self.doorway), id, self.way);
+        world::DoorwayRow {
+            value: world::Doorway {
+                arrival: world::Arrival {
+                    spawn: Some(position(self.position)),
+                    ..door.value.arrival
+                },
+                ..door.value
+            },
+            ..door
+        }
     }
 }
 

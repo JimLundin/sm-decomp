@@ -3,12 +3,12 @@ use super::{
     Arrival, BTreeMap, Back, BossBits, CERES_ELEVATOR, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM,
     Conditional, DEAD_SCIENTIST_ROOM, DOOR_BANK, DOORWAYS, DoorRule, Doorway, DoorwayId,
     ESCAPE_ROOM_58, EnemySheets, FALLING_TILE_ROOM, GREEN_HILL_ZONE, Heading, ImportedWorld, Lorom,
-    MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM, MapPlace, NativeLocation, PLACES, Pair, ROOM_BANK, Reader,
-    Refused, RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate, Screens, TILESETS,
-    TilesetIndex, Version, VersionSource, Why, World, arrival, check_mounted_vents, condition,
-    decode, door_rule, doorway, elevator, falling_tile, from_decoded, has_mounted_vents, id,
-    import, item_lighting, key, native_room, room, room_refusal, tileset_index, version,
-    version_places, world,
+    MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM, MapPlace, NamedRoom, NativeLocation, PLACES, Pair,
+    ROOM_BANK, Reader, Refused, RomAddress, Room, RoomId, RoomSetup, RoomState, ScreenCoordinate,
+    Screens, TILESETS, TilesetIndex, Version, VersionSource, Why, World, arrival,
+    check_mounted_vents, condition, decode, door_rule, doorway, elevator, falling_tile,
+    from_decoded, has_mounted_vents, id, import, item_lighting, key, native_room, room,
+    room_refusal, tileset_index, version, version_places, world,
 };
 use crate::rom::{TestPatch, blank_image, patched_image};
 use data::assets::actors::{EnemyTileSource, MORPH_BALL_EYE};
@@ -380,7 +380,10 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
         };
         from_decoded(
             cartridge.lorom(),
-            native_room(CERES_ELEVATOR_ROOM).unwrap(),
+            NamedRoom {
+                configuration: native_room(CERES_ELEVATOR_ROOM).unwrap(),
+                name: room_name(CERES_ELEVATOR_ROOM).unwrap(),
+            },
             room,
             &mut ImportedWorld {
                 doorways: BTreeMap::new(),
@@ -560,7 +563,18 @@ fn shaft(escape: world::VentMount, ways_in: &[ShaftEntrance]) -> World {
         }]),
         default: vented(world::VentMount::Facing(world::VentFacing::Up)),
     };
-    let doorway = |&ShaftEntrance { id, rule }| world::DoorwayRow {
+    World::new(
+        Vec::from([world::RoomRow {
+            key: CERES_ELEVATOR_ROOM,
+            value: room,
+        }]),
+        ways_in.iter().copied().map(shaft_doorway).collect(),
+    )
+    .unwrap()
+}
+
+fn shaft_doorway(ShaftEntrance { id, rule }: ShaftEntrance) -> world::DoorwayRow {
+    world::DoorwayRow {
         key: id,
         value: Doorway {
             escape_route: rooms::doors::EscapeRoute::Elsewhere,
@@ -579,15 +593,7 @@ fn shaft(escape: world::VentMount, ways_in: &[ShaftEntrance]) -> World {
             },
             rule,
         },
-    };
-    World::new(
-        Vec::from([world::RoomRow {
-            key: CERES_ELEVATOR_ROOM,
-            value: room,
-        }]),
-        ways_in.iter().map(doorway).collect(),
-    )
-    .unwrap()
+    }
 }
 
 fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
@@ -772,17 +778,12 @@ fn room_configuration_selects_tile_admission() {
     use super::{EnemyTiles, NativeRoom};
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let invented = NativeRoom::new(RoomId(241), "test", 0x8700, EnemyTiles::None);
+    let invented = NativeRoom::new(RoomId(241), 0x8700, EnemyTiles::None);
     let state = synthetic.decoded();
     check_absent_tiles(image, invented, state.clone());
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let cached = TileSheet(Vec::from([data::assets::art::Tile::default()]));
-    let mut sheets = EnemySheets::new();
-    sheets.extend(
-        [EnemyTileSource::Common, species]
-            .into_iter()
-            .map(|source| (source, cached.clone())),
-    );
+    let mut sheets = cached_sheets(species, &cached);
     let initial = NativeRoom {
         enemy_tiles: EnemyTiles::Initial,
         ..invented
@@ -806,6 +807,13 @@ fn room_configuration_selects_tile_admission() {
     check_passage_tiles(image, invented, state, &mut sheets);
     assert_eq!(sheets.get(&species), Some(&cached));
     assert_eq!(sheets.get(&EnemyTileSource::Common), Some(&cached));
+}
+
+fn cached_sheets(species: EnemyTileSource, cached: &TileSheet) -> EnemySheets {
+    [EnemyTileSource::Common, species]
+        .into_iter()
+        .map(|source| (source, cached.clone()))
+        .collect()
 }
 
 fn check_absent_tiles(image: Lorom<'_>, invented: super::NativeRoom, state: RoomState) {
@@ -867,16 +875,23 @@ fn room_configuration_reaches_every_version() {
     use super::{EnemyTiles, NativeRoom};
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let source = NativeRoom::new(RoomId(242), "test", 0x8700, EnemyTiles::Passage);
+    let source = NativeRoom::new(RoomId(242), 0x8700, EnemyTiles::Passage);
     let room = morph_gated_room(&synthetic, source.address);
     let species = EnemyTileSource::Species(MORPH_BALL_EYE);
     let mut imported = ImportedWorld {
-        enemy_sheets: std::iter::once(TileSheet::default())
-            .map(|sheet| (species, sheet))
-            .collect(),
+        enemy_sheets: BTreeMap::from([(species, TileSheet::default())]),
         doorways: BTreeMap::new(),
     };
-    let loaded = from_decoded(image, source, room, &mut imported).unwrap();
+    let loaded = from_decoded(
+        image,
+        NamedRoom {
+            configuration: source,
+            name: "test",
+        },
+        room,
+        &mut imported,
+    )
+    .unwrap();
     let [conditional] = loaded
         .conditional
         .as_array::<1>()
@@ -901,7 +916,7 @@ fn selected_reader_refusal_precedes_population() {
 
     let synthetic = SyntheticEnemyRead::new();
     let image = Lorom::new(&synthetic.image);
-    let known = NativeRoom::new(RoomId(243), "test", 0x8800, EnemyTiles::Passage);
+    let known = NativeRoom::new(RoomId(243), 0x8800, EnemyTiles::Passage);
     let source = one_screen(known);
     let malformed = RoomState {
         enemy_population: RomAddress::new(0, 1),
@@ -974,17 +989,15 @@ fn the_original_profile_needs_every_loaded_room_and_doorway() {
         super::check_cartridge(&missing),
         Err(room_refusal(MORPH_BALL_ROOM, "required room", Why::Unknown))
     );
-    let rooms = world
-        .rooms()
-        .cloned()
-        .map(|mut row| {
-            row.value.doors.clear();
-            row
-        })
-        .collect();
+    let rooms = world.rooms().cloned().map(without_doors).collect();
     let held = World::with_enemy_sheets(rooms, Vec::new(), world.enemy_sheets().clone()).unwrap();
     assert_eq!(
         super::check_cartridge(&held),
         Err(Refused::new("doorway 0", Why::Unknown))
     );
+}
+
+fn without_doors(mut row: world::RoomRow) -> world::RoomRow {
+    row.value.doors.clear();
+    row
 }

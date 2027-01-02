@@ -15,31 +15,11 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
     )
     .unwrap();
     assert!(
-        assets == loaded,
+        assets.eq(&loaded),
         "the installed cache reads back the imported content"
     );
 
-    let bytes = std::fs::read(&file).unwrap();
-    let (&last, body) = bytes.split_last().unwrap();
-    let damaged: Vec<u8> = body.iter().copied().chain([last ^ 1]).collect();
-    std::fs::write(&file, &damaged).unwrap();
-    assert_eq!(
-        cache::decode(
-            content_cache::CARTRIDGE,
-            &content_cache::read_base(&file).unwrap()
-        )
-        .err(),
-        Some(Fault::Fingerprint)
-    );
-    std::fs::write(&file, body).unwrap();
-    assert_eq!(
-        cache::decode(
-            content_cache::CARTRIDGE,
-            &content_cache::read_base(&file).unwrap()
-        )
-        .err(),
-        Some(Fault::Decode(canonical::DecodeError::UnexpectedEnd))
-    );
+    check_damaged_cache(&file);
     install(&rom, &file).unwrap();
     assert!(
         cache::decode(
@@ -47,8 +27,32 @@ fn pinned_rom_installation_reads_back_and_replaces_a_damaged_cache() {
             &content_cache::read_base(&file).unwrap()
         )
         .unwrap()
-            == loaded,
+        .eq(&loaded),
         "reinstalling replaces the damaged cache"
+    );
+}
+
+fn check_damaged_cache(file: &std::path::Path) {
+    let bytes = std::fs::read(file).unwrap();
+    let (&last, body) = bytes.split_last().unwrap();
+    let damaged: Vec<u8> = body.iter().copied().chain([last ^ 1]).collect();
+    std::fs::write(file, &damaged).unwrap();
+    assert_eq!(
+        cache::decode(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(file).unwrap()
+        )
+        .err(),
+        Some(Fault::Fingerprint)
+    );
+    std::fs::write(file, body).unwrap();
+    assert_eq!(
+        cache::decode(
+            content_cache::CARTRIDGE,
+            &content_cache::read_base(file).unwrap()
+        )
+        .err(),
+        Some(Fault::Decode(canonical::DecodeError::UnexpectedEnd))
     );
 }
 
@@ -68,12 +72,13 @@ fn crateria_start_can_name_a_room_outside_the_imported_world() {
         })
         .unwrap();
     let room = start.value.room.unwrap();
-    assert!(
+    assert_eq!(
         content
             .rooms
             .world
             .outside_rooms()
-            .any(|outside| outside == room)
+            .find(|&outside| outside == room),
+        Some(room)
     );
     let wire = data::cache::encode(content_cache::CARTRIDGE, &content).unwrap();
     let decoded = data::cache::decode(content_cache::CARTRIDGE, &wire).unwrap();

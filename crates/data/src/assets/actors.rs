@@ -72,28 +72,50 @@ fn assign(
     }
 }
 
-fn species_row(
-    owners: &mut BTreeMap<SpeciesId, ActorOwner>,
-    sets: &mut OwnerSets,
-    EnemyGraphics { species, row }: EnemyGraphics,
-) -> Option<SpeciesRow> {
-    let next = ActorOwner(u16::try_from(sets.actors_by_number.len()).ok()?);
-    let owner = *owners.entry(species).or_insert(next);
-    if owner == next {
-        sets.actors_by_number.push(None);
+struct SpeciesOwners {
+    by_species: BTreeMap<SpeciesId, ActorOwner>,
+}
+
+impl SpeciesOwners {
+    fn row(
+        &mut self,
+        sets: &mut OwnerSets,
+        EnemyGraphics { species, row }: EnemyGraphics,
+    ) -> Option<SpeciesRow> {
+        let next = ActorOwner(u16::try_from(sets.actors_by_number.len()).ok()?);
+        let owner = *self.by_species.entry(species).or_insert(next);
+        if owner == next {
+            sets.actors_by_number.push(None);
+        }
+        let SpeciesId(number) = species;
+        let colour = assign(sets, owner, ActorSet::Sprite(row))?;
+        Some(SpeciesRow {
+            species: actors::Species(number),
+            owner: colour,
+        })
     }
-    let SpeciesId(number) = species;
-    let colour = assign(sets, owner, ActorSet::Sprite(row))?;
-    Some(SpeciesRow {
-        species: actors::Species(number),
-        owner: colour,
-    })
 }
 
 #[must_use]
 pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
+    let mut owner_sets = initial_room_sets()?;
+    let mut owners = SpeciesOwners {
+        by_species: BTreeMap::from([(CERES_RIDLEY, CERES_OWNERS.ridley_species)]),
+    };
+    let species = enemies
+        .iter()
+        .map(|&enemy| owners.row(&mut owner_sets, enemy))
+        .collect::<Option<_>>()?;
+    Some(RoomColours {
+        owner_sets,
+        species,
+    })
+}
+
+fn initial_room_sets() -> Option<OwnerSets> {
     let mut owner_sets = BASE_COLOURS;
-    let count = usize::from(CERES_OWNERS.ridley_species.0).strict_add(1);
+    let ActorOwner(ridley_species) = CERES_OWNERS.ridley_species;
+    let count = usize::from(ridley_species).strict_add(1);
     owner_sets.actors_by_number.resize(count, None);
     let tile = |row| TileSet::new(row).map(ActorSet::Tile);
     let owners = CERES_OWNERS;
@@ -120,15 +142,7 @@ pub fn room_colours(enemies: &[EnemyGraphics]) -> Option<RoomColours> {
             tile(palette.number())?,
         )?;
     }
-    let mut by_species = BTreeMap::from([(CERES_RIDLEY, owners.ridley_species)]);
-    let species = enemies
-        .iter()
-        .map(|&enemy| species_row(&mut by_species, &mut owner_sets, enemy))
-        .collect::<Option<_>>()?;
-    Some(RoomColours {
-        owner_sets,
-        species,
-    })
+    Some(owner_sets)
 }
 
 const BEACON_TILE_ROW: u8 = 2;
@@ -141,12 +155,28 @@ pub struct EnemyGraphics {
     pub row: SpriteSet,
 }
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EnemyTileSource {
     Common,
     Species(SpeciesId),
+}
+
+impl Ord for EnemyTileSource {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        match (self, other) {
+            (Self::Common, Self::Common) => Ordering::Equal,
+            (Self::Common, Self::Species(_)) => Ordering::Less,
+            (Self::Species(_), Self::Common) => Ordering::Greater,
+            (Self::Species(left), Self::Species(right)) => left.cmp(right),
+        }
+    }
+}
+
+impl PartialOrd for EnemyTileSource {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 pub type EnemySheets = BTreeMap<EnemyTileSource, TileSheet>;

@@ -72,33 +72,15 @@ impl Arrival<'_> {
         self,
         rooms: &game::production::RoomAdmission,
     ) -> Result<AdmittedArrival, Outcome> {
-        let bad = |fault| data_failure(None, &crate::replay::failure_text(&fault));
         let Entering { production, input } = match self {
-            Self::Seed(record, brightness) => {
-                let seed = &record.wram;
-                let displayed =
-                    crate::replay::colour_effects::seed_palette(record, "arrival picture")?;
-                let production = rooms
-                    .seed_arrival(
-                        game::production::ArrivalSeed {
-                            arrival: arrival(seed)?,
-                            light: brightness,
-                            colours: super::colours::palette(seed)?,
-                            displayed: &displayed,
-                        },
-                        super::frame::seed(seed)?,
-                    )
-                    .map_err(bad)?;
-                Entering {
-                    production,
-                    input: ArrivalInputs::seed(seed)?,
-                }
-            }
+            Self::Seed(record, brightness) => Entering::seed(rooms, record, brightness)?,
             Self::Flight {
                 mut production,
                 input,
             } => {
-                rooms.after_flight(&mut production).map_err(bad)?;
+                rooms
+                    .after_flight(&mut production)
+                    .map_err(admission_failure)?;
                 Entering {
                     production: *production,
                     input,
@@ -114,6 +96,36 @@ impl Arrival<'_> {
 struct Entering {
     production: game::production::Production,
     input: ArrivalInputs,
+}
+
+fn admission_failure(fault: impl std::fmt::Debug) -> Outcome {
+    data_failure(None, &crate::replay::failure_text(&fault))
+}
+
+impl Entering {
+    fn seed(
+        rooms: &game::production::RoomAdmission,
+        record: &oracle_record::FrameRecord,
+        brightness: render::light::ScreenLight,
+    ) -> Result<Self, Outcome> {
+        let seed = &record.wram;
+        let displayed = crate::replay::colour_effects::seed_palette(record, "arrival picture")?;
+        let production = rooms
+            .seed_arrival(
+                game::production::ArrivalSeed {
+                    arrival: arrival(seed)?,
+                    light: brightness,
+                    colours: super::colours::palette(seed)?,
+                    displayed: &displayed,
+                },
+                super::frame::seed(seed)?,
+            )
+            .map_err(admission_failure)?;
+        Ok(Self {
+            production,
+            input: ArrivalInputs::seed(seed)?,
+        })
+    }
 }
 
 fn entered(

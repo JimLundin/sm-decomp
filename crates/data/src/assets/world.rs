@@ -334,16 +334,30 @@ impl World {
 
     fn check_destination(&self, row: &DoorwayRow) -> Result<(), Inconsistent> {
         match row.value.destination {
-            Destination::Room { room, doorway }
-                if self.room(room).is_none() || self.doorway(doorway).is_none() =>
-            {
-                Err(Inconsistent::MissingDestination(row.key))
+            Destination::Room { room, doorway } => {
+                self.check_loaded_destination(row.key, room, doorway)
             }
-            Destination::Outside { room, .. } if self.room(room).is_some() => {
-                Err(Inconsistent::ConflictingRoom(room))
-            }
-            Destination::Room { .. } | Destination::Outside { .. } => Ok(()),
+            Destination::Outside { room, .. } => self.check_outside_destination(room),
         }
+    }
+
+    fn check_loaded_destination(
+        &self,
+        exit: DoorwayId,
+        room: RoomId,
+        doorway: DoorwayId,
+    ) -> Result<(), Inconsistent> {
+        if self.room(room).is_none() || self.doorway(doorway).is_none() {
+            return Err(Inconsistent::MissingDestination(exit));
+        }
+        Ok(())
+    }
+
+    fn check_outside_destination(&self, room: RoomId) -> Result<(), Inconsistent> {
+        if self.room(room).is_some() {
+            return Err(Inconsistent::ConflictingRoom(room));
+        }
+        Ok(())
     }
 
     pub fn outside_rooms(&self) -> impl Iterator<Item = RoomId> {

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub use types::{BossKind, Event, Set};
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Area {
     Crateria,
     Brinstar,
@@ -11,6 +11,18 @@ pub enum Area {
     Tourian,
     Ceres,
     Debug,
+}
+
+impl Ord for Area {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        u8::from(*self).cmp(&u8::from(*other))
+    }
+}
+
+impl PartialOrd for Area {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 impl From<types::Area> for Area {

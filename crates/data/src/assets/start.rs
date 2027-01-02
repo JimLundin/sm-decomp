@@ -11,12 +11,24 @@ pub struct NewGame {
     pub samus_row: RowColours,
 }
 
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, Hash, Ord, PartialOrd, serde::Serialize, serde::Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct StartKey {
     pub area: Area,
     pub number: u16,
+}
+
+impl Ord for StartKey {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.area
+            .cmp(&other.area)
+            .then_with(|| self.number.cmp(&other.number))
+    }
+}
+
+impl PartialOrd for StartKey {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -74,13 +86,21 @@ const NAMES: [NamedStart; 3] = [
     NamedStart::Elsewhere,
 ];
 
+fn validate_name(
+    places: &Table<StartKey, StartPlace>,
+    names: Names,
+    name: NamedStart,
+) -> Result<(), InvalidContent> {
+    if let Some(key) = names.key(name) {
+        let _ = places.get(key).ok_or(InvalidContent::NamedStart(name))?;
+    }
+    Ok(())
+}
+
 impl Starts {
     pub fn new(places: Table<StartKey, StartPlace>, names: Names) -> Result<Self, InvalidContent> {
-        for (name, key) in NAMES
-            .into_iter()
-            .filter_map(|name| Some((name, names.key(name)?)))
-        {
-            let _ = places.get(key).ok_or(InvalidContent::NamedStart(name))?;
+        for name in NAMES {
+            validate_name(&places, names, name)?;
         }
         Ok(Self { places, names })
     }

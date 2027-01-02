@@ -93,6 +93,21 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
             .position(|place| place.key.area == Area::Debug),
         None
     );
+    check_landing(&starts);
+    let station = starts.named(NamedStart::StationStart).unwrap();
+    assert_eq!(station.room, None);
+    assert_eq!(station.view, types::Pair { x: 0, y: 0x0600 });
+    let second = starts
+        .places()
+        .get(StartKey {
+            area: Area::Ceres,
+            number: 1,
+        })
+        .unwrap();
+    assert_eq!(second.doorway, None);
+}
+
+fn check_landing(starts: &data::assets::start::Starts) {
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(
         starts.names().landing,
@@ -111,17 +126,6 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
             y: 0x48
         }
     );
-    let station = starts.named(NamedStart::StationStart).unwrap();
-    assert_eq!(station.room, None);
-    assert_eq!(station.view, types::Pair { x: 0, y: 0x0600 });
-    let second = starts
-        .places()
-        .get(StartKey {
-            area: Area::Ceres,
-            number: 1,
-        })
-        .unwrap();
-    assert_eq!(second.doorway, None);
 }
 
 #[test]

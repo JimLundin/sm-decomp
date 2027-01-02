@@ -386,46 +386,65 @@ fn door_lists_admit_every_word_key_and_refuse_the_next() {
 }
 
 fn outside() -> DoorwayRow {
-    let mut row = INTO_FALLING_TILE;
-    row.value.destination = super::Destination::Outside {
+    with_destination(super::Destination::Outside {
         room: rooms::FALLING_TILE_ROOM,
-        doorway: row.key,
-    };
-    row
+        doorway: INTO_FALLING_TILE.key,
+    })
 }
 
 #[test]
 fn dangling_room_destinations_are_refused_at_construction_and_decode() {
-    let rooms = vec![row(rooms::MORPH_BALL_ROOM)];
+    let rooms = Vec::from([row(rooms::MORPH_BALL_ROOM)]);
     let missing_room = INTO_FALLING_TILE;
-    let mut missing_doorway = INTO_FALLING_TILE;
-    missing_doorway.value.destination = super::Destination::Room {
+    let missing_doorway = with_destination(super::Destination::Room {
         room: rooms::MORPH_BALL_ROOM,
         doorway: types::DoorwayId(u16::MAX),
-    };
+    });
     for door in [missing_room, missing_doorway] {
-        let doorways = vec![door];
+        let doorways = Vec::from([door]);
         assert_eq!(
             World::new(rooms.clone(), doorways.clone()),
             Err(Inconsistent::MissingDestination(INTO_FALLING_TILE.key))
         );
-        let wire = canonical::try_to_bytes(&(&rooms, doorways, super::EnemySheets::new())).unwrap();
-        assert_eq!(
-            canonical::from_bytes::<World>(&wire),
-            Err(canonical::DecodeError::Refused)
-        );
+        refuses_wire(&rooms, &doorways);
     }
 }
 
 #[test]
 fn outside_destinations_cannot_name_loaded_rooms() {
-    let rooms = vec![row(rooms::FALLING_TILE_ROOM)];
-    let doorways = vec![outside()];
+    let rooms = Vec::from([row(rooms::FALLING_TILE_ROOM)]);
+    let doorways = Vec::from([outside()]);
     assert_eq!(
         World::new(rooms.clone(), doorways.clone()),
         Err(Inconsistent::ConflictingRoom(rooms::FALLING_TILE_ROOM))
     );
-    let wire = canonical::try_to_bytes(&(rooms, doorways, super::EnemySheets::new())).unwrap();
+    refuses_wire(&rooms, &doorways);
+}
+
+fn with_destination(destination: super::Destination) -> DoorwayRow {
+    DoorwayRow {
+        value: Doorway {
+            destination,
+            ..INTO_FALLING_TILE.value
+        },
+        ..INTO_FALLING_TILE
+    }
+}
+
+#[derive(serde::Serialize)]
+struct UncheckedWorld<'a> {
+    rooms: &'a [RoomRow],
+    doorways: &'a [DoorwayRow],
+    enemy_sheets: super::EnemySheets,
+}
+
+fn refuses_wire(rooms: &[RoomRow], doorways: &[DoorwayRow]) {
+    let wire = canonical::try_to_bytes(&UncheckedWorld {
+        rooms,
+        doorways,
+        enemy_sheets: super::EnemySheets::new(),
+    })
+    .unwrap();
     assert_eq!(
         canonical::from_bytes::<World>(&wire),
         Err(canonical::DecodeError::Refused)

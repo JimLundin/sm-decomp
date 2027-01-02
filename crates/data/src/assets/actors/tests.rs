@@ -15,7 +15,10 @@ fn sparse_species_share_one_owner_per_key_and_refuse_conflicting_rows() {
         row: SpriteSet::of::<1>(),
         ..sparse
     };
-    assert!(room_colours(&[sparse, conflict]).is_none());
+    assert_eq!(
+        room_colours(&[sparse, conflict]).map(|result| result.species.len()),
+        None
+    );
 }
 
 #[test]

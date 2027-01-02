@@ -72,17 +72,28 @@ fn names_must_resolve_and_encoded_places_must_be_strictly_ordered() {
             Err(InvalidContent::NamedStart(missing))
         );
     }
-    for rows in [
-        vec![STATION],
-        vec![LANDING],
-        vec![STATION, LANDING],
-        vec![LANDING, STATION, STATION],
-    ] {
-        let places: Vec<_> = rows.into_iter().map(place).collect();
-        let bytes = canonical::try_to_bytes(&(places, NAMES)).unwrap();
+    let layouts: [&[StartKey]; 4] = [
+        &[STATION],
+        &[LANDING],
+        &[STATION, LANDING],
+        &[LANDING, STATION, STATION],
+    ];
+    for rows in layouts {
+        let places: Vec<_> = rows.iter().copied().map(place).collect();
+        let bytes = canonical::try_to_bytes(&UncheckedStarts {
+            places,
+            names: NAMES,
+        })
+        .unwrap();
         assert_eq!(
             canonical::from_bytes::<Starts>(&bytes),
             Err(canonical::DecodeError::Refused)
         );
     }
+}
+
+#[derive(serde::Serialize)]
+struct UncheckedStarts {
+    places: Vec<PlaceRow>,
+    names: Names,
 }

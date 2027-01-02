@@ -382,13 +382,25 @@ pub(super) fn plain_burst_art() -> super::shaft::BurstArt {
 }
 
 pub(super) fn world() -> data::assets::world::World {
-    use data::assets::world::{
-        self, Arrival, DoorRule, Doorway, Heading, ItemLighting, MapPlace, Room, ScreenCoordinate,
-        World,
-    };
+    use data::assets::world::{DoorwayRow, RoomRow, World};
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
-    let version = plain_version();
-    let room = Room {
+    let entry = types::DoorwayId(0);
+    World::new(
+        Vec::from([RoomRow {
+            key: here,
+            value: world_room(),
+        }]),
+        Vec::from([DoorwayRow {
+            key: entry,
+            value: world_entry(here, entry),
+        }]),
+    )
+    .unwrap()
+}
+
+fn world_room() -> data::assets::world::Room {
+    use data::assets::world::{ItemLighting, MapPlace, Room};
+    Room {
         name: "Ceres Elevator Room".to_owned(),
         place: MapPlace {
             area: data::room::Area::Ceres,
@@ -403,13 +415,22 @@ pub(super) fn world() -> data::assets::world::World {
         item_lighting: ItemLighting::Lit,
         doors: Vec::new(),
         conditional: Vec::new(),
-        default: version,
+        default: plain_version(),
+    }
+}
+
+fn world_entry(
+    here: rooms::loader::RoomId,
+    entry: types::DoorwayId,
+) -> data::assets::world::Doorway {
+    use data::assets::world::{
+        self, Arrival, Destination, DoorRule, Doorway, Heading, ScreenCoordinate,
     };
-    let back = Doorway {
+    Doorway {
         escape_route: rooms::doors::EscapeRoute::Elsewhere,
-        destination: world::Destination::Room {
+        destination: Destination::Room {
             room: here,
-            doorway: types::DoorwayId(0),
+            doorway: entry,
         },
         arrival: Arrival {
             way: Heading::Right,
@@ -421,18 +442,7 @@ pub(super) fn world() -> data::assets::world::World {
             spawn: None,
         },
         rule: DoorRule::Nothing,
-    };
-    World::new(
-        Vec::from([world::RoomRow {
-            key: here,
-            value: room,
-        }]),
-        Vec::from([world::DoorwayRow {
-            key: types::DoorwayId(0),
-            value: back,
-        }]),
-    )
-    .unwrap()
+    }
 }
 
 fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {

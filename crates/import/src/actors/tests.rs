@@ -103,7 +103,7 @@ fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
     assert_eq!(actors.ceres_ridley.body_sets.len(), 16);
     assert_eq!(actors.ceres_tail_worth, 15);
     for id in super::species_ids() {
-        assert!(actors.species(id).is_some(), "{id:?}");
+        assert_eq!(actors.species(id).map(|_| id), Some(id));
     }
 }
 
