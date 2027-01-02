@@ -1233,17 +1233,20 @@ fn mixed_opening_commits_progress_only_with_a_complete_cut() {
     let live = power_on_production();
     let snapshot = &live.opening().unwrap().snapshot;
     let state = snapshot.handoff(crate::ModeState::FrontEnd(snapshot.front.clone()));
+    let seed = crate::State {
+        progress: Some(session::progress::Progress::default()),
+        ..state
+    };
+    let bytes = crate::exact::checkpoint::save_world(&seed).unwrap();
     let mut mixed = Production::admit_world(
-        crate::State {
-            progress: Some(session::progress::Progress::default()),
-            ..state
-        },
+        seed,
         set_of([System::Scene, System::Progress]),
         live.checkpoint_content(),
         live.full_context().rules,
     )
     .unwrap();
     assert_eq!(mixed.composed(), None);
+    assert_eq!(mixed.save().unwrap().state, bytes);
     let before = mixed.save().unwrap();
     let reports = [session::progress::Report::ZebetiteDestroyed];
     assert_eq!(
@@ -1307,4 +1310,33 @@ fn boot_cut() -> super::Cut {
         in_flight: Set::default(),
         intro: flow::modes::IntroCutTiming::Ordinary,
     }
+}
+
+#[test]
+fn mixed_opening_refuses_an_unselected_appearance_pack() {
+    use crate::production::{self, Production, System};
+    let live = power_on_production();
+    let snapshot = &live.opening().unwrap().snapshot;
+    let state = snapshot.handoff(crate::ModeState::FrontEnd(snapshot.front.clone()));
+    let spare = production::played::tests::content().appearance;
+    let content = live.checkpoint_content();
+    let mut mixed = Production::admit_world(
+        crate::State {
+            progress: Some(session::progress::Progress::default()),
+            ..state
+        },
+        set_of([System::Scene, System::Progress]),
+        production::Content {
+            appearance: Some(Box::new(spare)),
+            ..content
+        },
+        live.full_context().rules,
+    )
+    .unwrap();
+    let before = mixed.save().unwrap();
+    assert_eq!(
+        mixed.switch_look(None),
+        Err(data::assets::samus::looks::Fault::NoAppearance)
+    );
+    assert_eq!(mixed.save().unwrap(), before);
 }

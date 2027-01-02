@@ -362,3 +362,63 @@ fn playback_refuses_another_intro_scene_under_the_same_identity() {
     assert_eq!(live.save().unwrap(), before);
     assert_eq!(live.restore_from(&before), Ok(live));
 }
+
+fn playback_with_audio() -> Production {
+    use super::fixtures;
+    use crate::production::{Content, System};
+    let original = paired_playback();
+    let seed = original.intro_scope().unwrap().checkpoint();
+    let content = original.checkpoint_content();
+    Production::admit_world(
+        crate::State {
+            audio: Some(Box::new(fixtures::transport())),
+            ..seed
+        },
+        types::set_of([System::Progress, System::Audio, System::Scene]),
+        Content {
+            audio: Some(Box::new(fixtures::audio_content())),
+            ..content
+        },
+        Rules::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn intro_commits_audio_and_progress_together_after_a_complete_cut() {
+    use super::fixtures;
+    use crate::production::{
+        AudioFrame, FrameInput, ProductionFault, SceneFrame, System, Unsupported, playback,
+    };
+    let mut live = playback_with_audio();
+    let saved = live.save().unwrap();
+    let mut resumed = live.restore_from(&saved).unwrap();
+    let audio = AudioFrame {
+        work: &[],
+        cadence: fixtures::silent_cadence(),
+    };
+    let reports = [session::progress::Report::ZebetiteDestroyed];
+    let separate = FrameInput::from(audio);
+    let partial = FrameInput {
+        progress: Some(&reports),
+        ..separate
+    };
+    assert_eq!(
+        live.advance(partial),
+        Err(ProductionFault::Unsupported(
+            Unsupported::MissingSystemInput(System::Scene)
+        ))
+    );
+    assert_eq!(live.save().unwrap(), saved);
+    let input = FrameInput {
+        scene: Some(SceneFrame::Playback(scene_cut(Some(
+            playback::SceneStart::Battle,
+        )))),
+        ..partial
+    };
+    let turn = live.advance(input).unwrap();
+    assert_ne!(turn.audio, None);
+    assert_eq!(live.progress().unwrap().zebetites.get(), 1);
+    assert_eq!(resumed.advance(input), Ok(turn));
+    assert_eq!(resumed.save().unwrap(), live.save().unwrap());
+}

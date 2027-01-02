@@ -532,7 +532,7 @@ fn validate_scene(
             )
         }
         (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
-            if is_scene_or_progress_pair(selection) {
+            if is_scene_pair(selection) {
                 Ok(())
             } else {
                 validate_front_end(world, state, front_end, rules)
@@ -908,7 +908,7 @@ impl<'a> FrameInput<'a> {
     }
 }
 
-fn is_scene_or_progress_pair(selection: Selection) -> bool {
+fn is_scene_pair(selection: Selection) -> bool {
     selection == scene_selection() || selection == types::set_of([System::Scene, System::Progress])
 }
 
@@ -940,9 +940,9 @@ impl SceneProgress {
         }
     }
 
-    pub(super) const fn state<'a>(&'a self, spare: Option<&'a Progress>) -> Option<&'a Progress> {
+    pub(super) const fn state(&self) -> Option<&Progress> {
         match self {
-            Self::Alone => spare,
+            Self::Alone => None,
             Self::WithProgress(progress) => Some(progress),
         }
     }
@@ -980,20 +980,20 @@ impl Admitted {
         if !selection.contains(System::Scene) {
             return Self::from_systems(world, selection);
         }
-        if let Some(ModeState::Intro(intro)) = world.mode {
-            let rest = State {
-                mode: None,
-                ..*world
-            };
-            return intro_scope::Scope::admit(intro, rest, selection, context);
-        }
-        if is_scene_or_progress_pair(selection)
-            && matches!(world.mode, Some(ModeState::FrontEnd(_)))
-        {
+        if is_scene_pair(selection) && matches!(world.mode, Some(ModeState::FrontEnd(_))) {
             return super::front_end_admission::scope::Snapshot::from_scene(*world)?
                 .admit(context, selection);
         }
-        Ok(Self::Composed { world, selection })
+        match world.mode {
+            Some(ModeState::Intro(intro)) => {
+                let rest = State {
+                    mode: None,
+                    ..*world
+                };
+                intro_scope::Scope::admit(intro, rest, selection, context)
+            }
+            _ => Ok(Self::Composed { world, selection }),
+        }
     }
 
     fn from_systems(
@@ -1716,8 +1716,14 @@ impl super::Production {
         match &self.admitted {
             Admitted::Appearance(_) | Admitted::Camera(_) => None,
             Admitted::Progress(state) => Some(state),
-            Admitted::Intro(scope) => scope.turn.state(scope.other.progress.as_ref()),
-            Admitted::FrontEnd(opening) => opening.turn.state(opening.snapshot.progress.as_ref()),
+            Admitted::Intro(scope) => match scope.turn.state() {
+                Some(active) => Some(active),
+                None => scope.other.progress.as_ref(),
+            },
+            Admitted::FrontEnd(opening) => match opening.turn.state() {
+                Some(active) => Some(active),
+                None => opening.snapshot.progress.as_ref(),
+            },
             Admitted::Played(scope) => Some(&scope.snapshot.progress),
             Admitted::Composed { world, .. } => world.progress.as_ref(),
         }

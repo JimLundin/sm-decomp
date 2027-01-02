@@ -362,7 +362,7 @@ impl Scope {
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if super::is_scene_or_progress_pair(self.selection) {
+        if super::is_scene_pair(self.selection) {
             return self.turn.advance(&inputs.rules, input);
         }
         let mut systems = self.selection;
