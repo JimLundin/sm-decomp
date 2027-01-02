@@ -764,7 +764,7 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("dry_run", FrozenList(False, True))
+@pytest.mark.parametrize("dry_run", (False, True))
 def test_only_explicit_diagnostics_run_full_local_checks(
     tmp_path: Path,
     *,

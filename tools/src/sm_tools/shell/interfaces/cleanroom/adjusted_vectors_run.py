@@ -146,13 +146,15 @@ def candidates(text: str) -> OrderedSequence[Candidate]:
 
 def block_bounds(text: str, *, index: int) -> tuple[int, int]:
     lines = text.splitlines()
-    starts = FrozenList.of(
+    starts = (
         n for n, line in enumerate(lines) if line.startswith(VECTOR_TABLE)
     )
     message = f"missing vector table at index {index}"
-    if index < 0 or index >= len(starts):
+    start = next(
+        (line for ordinal, line in enumerate(starts) if ordinal == index), None
+    )
+    if start is None:
         raise ValueError(message)
-    start = starts[index]
     end = next(
         (
             n
