@@ -11,21 +11,26 @@ from sm_tools.shell.interfaces.changes import files_at, merge_base, run_check
 from sm_tools.shell.interfaces.sources import rust_sources
 
 GAME: Final = "crates/game"
-ORIGINAL: Final = FrozenList(("crates/verify", "crates/import"))
+ORIGINAL: Final = FrozenList("crates/verify", "crates/import")
 
 
 def copies(root: Path, base: str) -> OrderedSequence[str]:
     merged = merge_base(root, base=base)
-    added = changes.added(root, base=merged, folders=FrozenList((GAME,)))
-    added_lines = FrozenList(added)
+    added = changes.added(
+        root,
+        base=merged,
+        folders=FrozenList(GAME),
+    )
+    added_lines = FrozenList.of(added)
     if not added_lines:
         return FrozenList()
-    learned = FrozenList((
+    learned = FrozenList(
         *(
             Source(path=PurePosixPath(path), text=text, commit=None)
             for folder in ORIGINAL
             for path, text in rust_sources(
-                root, folders=FrozenList((folder,))
+                root,
+                folders=FrozenList(folder),
             ).items()
         ),
         *(
@@ -34,8 +39,12 @@ def copies(root: Path, base: str) -> OrderedSequence[str]:
                 root, commit=merged, folders=ORIGINAL
             ).items()
         ),
-    ))
-    game = files_at(root, commit=merged, folders=FrozenList((GAME,)))
+    )
+    game = files_at(
+        root,
+        commit=merged,
+        folders=FrozenList(GAME),
+    )
     return findings(added_lines, known=origins(learned, forgotten=game))
 
 

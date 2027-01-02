@@ -23,7 +23,7 @@ def credentials(
     if not valid_route(route):
         message = f"SM_CLEANROOM_{route_name} must be an HTTPS API base URL without user info, query or fragment"
         return Err(message)
-    return Ok(FrozenOrderedDict(((key_name, key), (route_name, route))))
+    return Ok(FrozenOrderedDict((key_name, key), (route_name, route)))
 
 
 BEARER_ENV: Final = "ANTHROPIC_AUTH_TOKEN"
@@ -50,10 +50,10 @@ def claude_credentials(
             f"{CLAUDE_ROUTE} must be an HTTPS API base URL without user info, query or fragment"
         )
     return Ok(
-        FrozenOrderedDict[str, str]((
+        FrozenOrderedDict[str, str](
             (BEARER_ENV, token),
             ("ANTHROPIC_BASE_URL", route),
-        ))
+        )
     )
 
 

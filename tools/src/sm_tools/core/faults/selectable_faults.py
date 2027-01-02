@@ -158,24 +158,24 @@ def guarded_file(
     variants: OrderedSequence[Variant],
     callers: OrderedSequence[str],
 ) -> Result[bytes, ValueError]:
-    changed = FrozenOrderedDict(
+    changed = FrozenOrderedDict.of_pairs(
         (found.function, found.body) for found in variants
     )
-    qualifiers = FrozenList(
+    qualifiers = FrozenList.of(
         function
         for function in syntax.functions
         if function.const is not None
         and (function.name in callers or function in changed)
     )
-    found = FrozenOrderedSet(function.name for function in qualifiers)
-    if remaining := FrozenList(
+    found = FrozenOrderedSet.of(function.name for function in qualifiers)
+    if remaining := FrozenList.of(
         caller for caller in callers if caller not in found
     ):
         listed = ", ".join(repr(caller) for caller in remaining)
         return Err(ValueError(f"missing const caller(s): [{listed}]"))
     return applied(
         source,
-        edits=FrozenList((
+        edits=FrozenList(
             *(
                 Edit(
                     start=function.const.start, end=function.const.end, text=b""
@@ -189,7 +189,7 @@ def guarded_file(
                     end=body.end,
                     text=guarded(
                         source[body.start : body.end],
-                        alternatives=FrozenList(
+                        alternatives=FrozenList.of(
                             arm(alternative.ordinal)
                             + alternative.modified
                             + b","
@@ -200,7 +200,7 @@ def guarded_file(
                 )
                 for function, body in changed.items()
             ),
-        )),
+        ),
     )
 
 
@@ -213,7 +213,7 @@ def applied(
     *,
     edits: OrderedSequence[Edit],
 ) -> Result[bytes, ValueError]:
-    ordered = FrozenList(sorted(edits, reverse=True))
+    ordered = FrozenList.of(sorted(edits, reverse=True))
     past_end = any(edit.end > len(source) for edit in ordered[:1])
     if past_end or any(
         later.end > earlier.start for earlier, later in pairwise(ordered)
@@ -235,7 +235,7 @@ def arm(ordinal: int) -> bytes:
 
 
 def fault_at(source: bytes, *, offset: int) -> int | None:
-    arms = FrozenList(ARM.finditer(source, 0, offset))
+    arms = FrozenList.of(ARM.finditer(source, 0, offset))
     ordinal = next((found.group(1) for found in reversed(arms)), None)
     return int(ordinal) if ordinal else None
 
@@ -311,11 +311,11 @@ def crate_of(file: SourceKey) -> str:
 
 
 def instrumented_files(loaded: Manifest) -> FrozenList[SourceKey]:
-    files = FrozenOrderedSet((
+    files = FrozenOrderedSet(
         *(entry.file for entry in loaded.faults),
         *loaded.callers,
-    ))
-    return FrozenList(files)
+    )
+    return FrozenList.of(files)
 
 
 def replacement(
@@ -426,7 +426,7 @@ def selectable_tree(
     loaded: Manifest,
 ) -> Result[FrozenOrderedDict[PurePosixPath, bytes], ValueError]:
     crates = sorted(
-        FrozenOrderedSet(crate_of(entry.file) for entry in loaded.faults)
+        FrozenOrderedSet.of(crate_of(entry.file) for entry in loaded.faults)
     )
     match failure := collected(
         instrumented(
@@ -445,9 +445,9 @@ def selectable_tree(
     ):
         case Ok((edited, appended)):
             return Ok(
-                FrozenOrderedDict(files.items())
-                | FrozenOrderedDict(edited)
-                | FrozenOrderedDict(appended)
+                FrozenOrderedDict(source=files.items())
+                | FrozenOrderedDict(source=edited)
+                | FrozenOrderedDict(source=appended)
             )
         case _:
             return Err(failure.error)
@@ -459,7 +459,10 @@ def check_selector_dependencies(
     selectable: OrderedSet[str],
 ) -> Result[None, ValueError]:
     linked = any(package.startswith("cargo-gamma-rt v") for package in normal)
-    match (linked, selectable == normal | FrozenOrderedSet((SELECTOR,))):
+    match (
+        linked,
+        selectable == normal | FrozenOrderedSet(SELECTOR),
+    ):
         case (True, _):
             return Err(
                 ValueError("normal replay already links the fault selector")

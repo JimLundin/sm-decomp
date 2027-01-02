@@ -20,12 +20,12 @@ SUMMARY: Final = re.compile(
 LIST_SUMMARY: Final = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", MULTILINE)
 LISTED: Final = ": test"
 PANIC: Final = re.compile(r"^thread .* panicked at (\S+:\d+:\d+):$", MULTILINE)
-FAILURES: Final = FrozenList((
+FAILURES: Final = FrozenList(
     "TEST FAILURE ",
     "MISSING TEST ",
     "MISSING REQUIRED WITNESS ",
     "INFRASTRUCTURE FAILURE",
-))
+)
 
 
 @final
@@ -37,20 +37,20 @@ class Verdict:
     label: str
 
 
-VERDICTS: Final = FrozenList((
+VERDICTS: Final = FrozenList(
     Verdict(
         status=0,
         summary="ok",
-        counts=FrozenList(("1", "0", "0", "0")),
+        counts=FrozenList("1", "0", "0", "0"),
         label="PASS",
     ),
     Verdict(
         status=101,
         summary="FAILED",
-        counts=FrozenList(("0", "1", "0", "0")),
+        counts=FrozenList("0", "1", "0", "0"),
         label="TEST FAILURE",
     ),
-))
+)
 
 
 @final
@@ -61,9 +61,9 @@ class Completion:
 
 
 def required(names: OrderedSequence[str]) -> Ok[FrozenList[str]] | Err[str]:
-    if len(names) != len(FrozenOrderedSet(names)):
+    if len(names) != len(FrozenOrderedSet.of(names)):
         return Err("duplicate required witness")
-    return Ok(FrozenList(names))
+    return Ok(FrozenList.of(names))
 
 
 def inclusion(*, selected: bool) -> str:
@@ -75,14 +75,14 @@ def discovery_failure(status: int) -> str:
 
 
 def available(listing: str) -> Ok[FrozenOrderedSet[str]] | Err[str]:
-    tests = FrozenOrderedSet(
+    tests = FrozenOrderedSet.of(
         line.removesuffix(LISTED)
         for line in listing.splitlines()
         if line.endswith(LISTED)
     )
-    if FrozenList(LIST_SUMMARY.findall(listing)) != FrozenList((
-        str(len(tests)),
-    )):
+    if FrozenList.of(LIST_SUMMARY.findall(listing)) != FrozenList(
+        str(len(tests))
+    ):
         return Err("libtest did not report a complete test list")
     return Ok(tests)
 
@@ -94,11 +94,13 @@ def missing(
     selected: bool,
 ) -> OrderedSequence[str]:
     label = "MISSING TEST" if selected else "MISSING REQUIRED WITNESS"
-    return FrozenList(f"{label} {name}" for name in names if name not in tests)
+    return FrozenList.of(
+        f"{label} {name}" for name in names if name not in tests
+    )
 
 
 def single_test(name: str, included: str) -> FrozenList[str]:
-    return FrozenList((name, "--exact", included, "--color", "never"))
+    return FrozenList(name, "--exact", included, "--color", "never")
 
 
 def panic_site(status: int, *, stdout: str) -> str:
@@ -113,15 +115,15 @@ def completion(
     status: int,
     stdout: str,
 ) -> Completion:
-    reproduce = FrozenList((
-        f"Reproduce with uv run --locked --project tools run witnesses {name}",
-    ))
+    reproduce = FrozenList(
+        f"Reproduce with uv run --locked --project tools run witnesses {name}"
+    )
     return Completion(
         passed=status == 0,
-        lines=FrozenList((
+        lines=FrozenList(
             f"{verdict.label} {name}{panic_site(status, stdout=stdout)}",
             *(reproduce if status else ()),
-        )),
+        ),
     )
 
 
@@ -135,8 +137,8 @@ def verdict_without_output(
     for verdict in VERDICTS:
         if (
             status == verdict.status
-            and FrozenList(summary)
-            == FrozenList(((verdict.summary, *verdict.counts),))
+            and FrozenList.of(summary)
+            == FrozenList((verdict.summary, *verdict.counts))
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
             return Ok(
@@ -153,7 +155,7 @@ def passed(results: OrderedSequence[bool], *, selected: bool) -> str:
 
 
 def failures(log: OrderedSequence[str]) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         line
         for line in log
         if any(line.startswith(label) for label in FAILURES)

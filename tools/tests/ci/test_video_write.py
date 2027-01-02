@@ -11,7 +11,7 @@ CALLER: Final = "crates/game/src/production/example.rs"
 
 @pytest.mark.parametrize(
     ("body", "kind", "field"),
-    FrozenList((
+    FrozenList(
         (
             "video.committed.mode7.centre = centre;",
             "assignment",
@@ -58,7 +58,7 @@ CALLER: Final = "crates/game/src/production/example.rs"
             "write access",
             "with_snapshot",
         ),
-    )),
+    ),
 )
 def test_video_write_rejects_raw_publication(
     body: str | Sample,
@@ -67,9 +67,9 @@ def test_video_write_rejects_raw_publication(
 ) -> None:
     text = rust_text(body)
     result = writes(CALLER, f"fn caller() {{\n    {text}\n}}")
-    assert FrozenList(
+    assert FrozenList.of(
         (entry.line, entry.kind, entry.field) for entry in result
-    ) == FrozenList(((2, kind, field),))
+    ) == FrozenList((2, kind, field))
 
 
 def test_video_write_allows_shadow_writes_readers_and_encoder_calls() -> None:
@@ -86,19 +86,19 @@ def test_video_write_allows_shadow_writes_readers_and_encoder_calls() -> None:
         }
     """,
     )
-    assert FrozenList(result) == FrozenList()
+    assert FrozenList.of(result) == FrozenList()
 
 
 @pytest.mark.parametrize(
     "owner",
-    FrozenList(("exact/encode/dma.rs", "commit.rs", "production/tests.rs")),
+    FrozenList("exact/encode/dma.rs", "commit.rs", "production/tests.rs"),
 )
 def test_video_write_allows_platform_owners_and_fixtures(owner: str) -> None:
     result = writes(
         f"crates/game/src/{owner}",
         "fn write() { video.dma_mut()[0].count = 0; }",
     )
-    assert FrozenList(result) == FrozenList()
+    assert FrozenList.of(result) == FrozenList()
 
 
 def test_video_storage_accessor_can_return_the_borrow_but_cannot_publish() -> (
@@ -115,6 +115,6 @@ def test_video_storage_accessor_can_return_the_borrow_but_cannot_publish() -> (
         }
         """,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (entry.kind, entry.field) for entry in result
-    ) == FrozenList((("assignment", "dma"),))
+    ) == FrozenList(("assignment", "dma"))

@@ -21,7 +21,7 @@ TESTS: Final = "tests"
 
 
 def declared(root: Path) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         f"{crate}::{name}"
         for crate in CRATES
         for name in top_level_modules(read_text(root / CLEAN / crate / LIB))
@@ -31,7 +31,7 @@ def declared(root: Path) -> OrderedSet[str]:
 
 def mechanisms(root: Path, base: str) -> FrozenList[str]:
     common = merge_base(root, base)
-    specs = FrozenOrderedDict(
+    specs = FrozenOrderedDict.of_pairs(
         (path, read_text(root / path))
         for path in changed_paths(root, common, folder=SPECS)
         if is_spec(path)

@@ -30,11 +30,11 @@ def _finding(
 
 
 def _findings(*lines: int, path: PurePosixPath = FILE) -> Findings:
-    return FrozenList(_finding(line, path=path) for line in lines)
+    return FrozenList.of(_finding(line, path=path) for line in lines)
 
 
 def _source(*lines: str, path: PurePosixPath = FILE) -> Sources:
-    return FrozenOrderedDict(((path, FrozenList(lines)),))
+    return FrozenOrderedDict((path, FrozenList.of(lines)))
 
 
 def test_unchanged_tree_preserves_distinct_and_duplicate_occurrences() -> None:
@@ -51,8 +51,8 @@ def test_unchanged_tree_preserves_distinct_and_duplicate_occurrences() -> None:
     assert not result.additions
     assert not result.removals
     assert not result.ambiguities
-    assert FrozenList(pair.base for pair in result.remaining) == findings
-    assert FrozenList(pair.head for pair in result.remaining) == findings
+    assert FrozenList.of(pair.base for pair in result.remaining) == findings
+    assert FrozenList.of(pair.head for pair in result.remaining) == findings
 
 
 def test_diff_shifts_lines_in_an_edited_renamed_file() -> None:
@@ -63,7 +63,7 @@ def test_diff_shifts_lines_in_an_edited_renamed_file() -> None:
         _findings(3, path=RENAMED),
         base_sources=before,
         head_sources=after,
-        renames=FrozenOrderedDict(((FILE, RENAMED),)),
+        renames=FrozenOrderedDict((FILE, RENAMED)),
     )
 
     assert not result.additions
@@ -117,13 +117,13 @@ def test_copied_code_with_distinct_context_reports_the_copy_as_added() -> None:
 
 def test_copy_to_an_unrelated_file_is_added() -> None:
     before = _source("reported")
-    after = FrozenOrderedDict((
+    after = FrozenOrderedDict(
         *before.items(),
         *_source("reported", path=RENAMED).items(),
-    ))
+    )
     result = compare_findings(
         _findings(1),
-        FrozenList((_finding(1), _finding(1, path=RENAMED))),
+        FrozenList(_finding(1), _finding(1, path=RENAMED)),
         base_sources=before,
         head_sources=after,
         renames=FrozenOrderedDict(),
@@ -157,7 +157,7 @@ def test_fix_and_regression_are_visible_at_equal_totals() -> None:
 
 def test_move_with_unique_context_is_matched() -> None:
     block = ("fn report() {", "    prepare", "    bad", "    finish", "}")
-    barrier = FrozenList(f"safe_{line}" for line in range(12))
+    barrier = FrozenList.of(f"safe_{line}" for line in range(12))
     before = _source(*block, *barrier)
     after = _source(*barrier, *block)
     result = compare_findings(
@@ -211,7 +211,7 @@ def test_report_escapes_untrusted_fields() -> None:
     )
     result = compare_findings(
         FrozenList(),
-        FrozenList((finding,)),
+        FrozenList(finding),
         base_sources=FrozenOrderedDict(),
         head_sources=source,
         renames=FrozenOrderedDict(),
@@ -280,7 +280,7 @@ def test_internal_insertion_preserves_repeated_lines_when_order_is_unique() -> (
     assert not result.additions
     assert not result.removals
     assert not result.ambiguities
-    assert FrozenList(pair.head for pair in result.remaining) == _findings(
+    assert FrozenList.of(pair.head for pair in result.remaining) == _findings(
         150, 251
     )
 

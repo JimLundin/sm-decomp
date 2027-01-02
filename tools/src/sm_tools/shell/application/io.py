@@ -95,7 +95,7 @@ def collected_paths[**P](
     *args: P.args,
     **kwargs: P.kwargs,
 ) -> FrozenList[Path]:
-    return FrozenList(paths(*args, **kwargs))
+    return FrozenList.of(paths(*args, **kwargs))
 
 
 def matching_files(folder: Path, pattern: str) -> FrozenList[Path]:

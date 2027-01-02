@@ -28,7 +28,7 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
     screen = sample("pose_constant")
     start = f"fn a() {{\n    {screen}\n    let samus = Samus::fresh(FACING_THE_SCREEN);\n}}\n"
     known = origins(
-        FrozenList((
+        FrozenList(
             Source(
                 path=PurePosixPath("crates/verify/src/start.rs"),
                 text=start,
@@ -39,13 +39,13 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
                 text=f"{BLOCKS}\n{DOORS}\n{STEP}\n",
                 commit="0123456789abcdef",
             ),
-        )),
+        ),
         forgotten=FrozenOrderedDict.of({
             "crates/game/src/shared.rs": f"fn shared() {{\n    {BLOCKS}\n}}\n",
             "crates/game/src/shared_tests.rs": screen,
         }),
     )
-    added = FrozenList((
+    added = FrozenList(
         Added(
             path=PurePosixPath("crates/game/src/a.rs"), number=7, line=screen
         ),
@@ -81,8 +81,8 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
             number=2,
             line=STEP,
         ),
-    ))
-    assert FrozenList(findings(added, known=known)) == (
+    )
+    assert FrozenList.of(findings(added, known=known)) == (
         f"copy: crates/game/src/a.rs:7: this is verify's code (crates/verify/src/start.rs:2); {TAIL}",
         f"copy: crates/game/src/a.rs:10: this is verify's code (crates/verify/src/start.rs:3); {TAIL}",
         f"copy: crates/game/src/c.rs:1: this is import's code (crates/import/src/doors.rs:2 at 012345678); {TAIL}",

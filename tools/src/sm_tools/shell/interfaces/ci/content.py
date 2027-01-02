@@ -71,7 +71,7 @@ def run(
         return 3
     receipt = execute(
         "content",
-        jobs=FrozenList((content_job(ROOT, inherited),)),
+        jobs=FrozenList(content_job(ROOT, inherited)),
         root=ROOT,
         environment=inherited,
     )

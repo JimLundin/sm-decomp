@@ -86,7 +86,7 @@ UNPROVEN: Final = (
 
 @pytest.mark.parametrize(
     ("records", "status", "expected"),
-    FrozenList((
+    FrozenList(
         (PASSED, 0, 0),
         (UNPROVEN, 1, 2),
         ((), 0, None),
@@ -98,14 +98,14 @@ UNPROVEN: Final = (
         (PASSED, 1, None),
         (UNPROVEN, 0, None),
         (UNPROVEN, 2, None),
-    )),
+    ),
 )
 def test_verify_requires_complete_results_from_both_parts(
     records: OrderedSequence[str],
     status: int,
     expected: int | None,
 ) -> None:
-    units = FrozenList(map(unit_of, records))
+    units = FrozenList.of(map(unit_of, records))
     result = verification(units, status=status)
     assert (result.missing if result is not None else None) == expected
 
@@ -190,7 +190,7 @@ def test_verify_refuses_damaged_fixtures_before_consulting_passes(
 
 @pytest.mark.parametrize(
     ("records", "status", "expected"),
-    FrozenList((
+    FrozenList(
         (PASSED, 0, "missing=0\nrust_tests=false\n"),
         (UNPROVEN, 1, "missing=2\nrust_tests=false\n"),
         (
@@ -212,7 +212,7 @@ def test_verify_refuses_damaged_fixtures_before_consulting_passes(
             1,
             "missing=1\nrust_tests=true\n",
         ),
-    )),
+    ),
 )
 def test_verify_requests_a_build_only_for_unproven_rust_tests(
     tmp_path: Path,
@@ -241,7 +241,7 @@ def test_verify_requests_a_build_only_for_unproven_rust_tests(
 
 @pytest.mark.parametrize(
     "scenario",
-    FrozenList((
+    FrozenList(
         "receipt",
         "imported",
         "trial",
@@ -250,7 +250,7 @@ def test_verify_requests_a_build_only_for_unproven_rust_tests(
         "manual",
         "main",
         "local",
-    )),
+    ),
 )
 def test_hosted_plan_preserves_a_possible_pass(
     tmp_path: Path,
@@ -331,13 +331,13 @@ exit {status}
 
 @pytest.mark.parametrize(
     ("scenario", "expected"),
-    FrozenList((
+    FrozenList(
         ("fresh", "run_checks=true\nrust_tests=true\n"),
         ("retry", "run_checks=false\nrust_tests=false\n"),
         ("partial", "run_checks=true\nrust_tests=false\n"),
         ("rust", "run_checks=true\nrust_tests=true\n"),
         ("incomplete", ""),
-    )),
+    ),
 )
 def test_hosted_plan_decides_the_build_before_checks(
     tmp_path: Path,
@@ -386,8 +386,8 @@ def test_commands_use_the_current_standards_cli() -> None:
         "-m",
         "checks",
     )
-    assert FrozenList(checks_command("/s", "run")) == (*prefix, "run")
-    assert FrozenList(checks_command("/s", "verify")) == (*prefix, "verify")
+    assert FrozenList.of(checks_command("/s", "run")) == (*prefix, "run")
+    assert FrozenList.of(checks_command("/s", "verify")) == (*prefix, "verify")
 
 
 def required_environment(
@@ -458,7 +458,7 @@ def toy_install(install: Path) -> Pins:
     return pins
 
 
-@pytest.mark.parametrize("nightly", FrozenList((False, True)))
+@pytest.mark.parametrize("nightly", FrozenList(False, True))
 def test_required_checks_repeat_with_verified_inputs(
     tmp_path: Path,
     *,
@@ -497,7 +497,8 @@ if [ "$6" = played ]; then exit 17; fi
         done = command(tmp_path, instruction, variables)
         assert done.returncode == (17 if nightly else 0), done.stderr
     assert (
-        FrozenList(log.read_text(encoding="utf-8").splitlines()) == expected * 2
+        FrozenList.of(log.read_text(encoding="utf-8").splitlines())
+        == expected * 2
     )
 
 
@@ -543,11 +544,11 @@ def test_stale_caches_are_those_created_before_the_saved_one() -> None:
         cache(1, "cargo-checks-older", "2026-12-04T10:00:00Z"),
     )
     entries = caches(listing)
-    assert FrozenList(stale_caches(entries, "cargo-checks-new")) == (
+    assert FrozenList.of(stale_caches(entries, "cargo-checks-new")) == (
         2,
         1,
     )
-    assert FrozenList(stale_caches(entries, "cargo-checks-old")) == (1,)
+    assert FrozenList.of(stale_caches(entries, "cargo-checks-old")) == (1,)
 
 
 def test_no_caches_are_stale_without_the_saved_key() -> None:
@@ -646,7 +647,7 @@ fi
     )
 
 
-@pytest.mark.parametrize("isolated", FrozenList((False, True)))
+@pytest.mark.parametrize("isolated", FrozenList(False, True))
 def test_trusted_checks_run_and_verify_with_one_fixture_lease(
     tmp_path: Path,
     *,
@@ -682,7 +683,7 @@ echo build >> '{tmp_path / "actions"}'
         }),
     )
     assert done.returncode == 0, done.stderr
-    timings = FrozenList(
+    timings = FrozenList.of(
         label
         for label, _, _ in (
             line.partition(" seconds=") for line in done.stderr.splitlines()
@@ -700,10 +701,10 @@ echo build >> '{tmp_path / "actions"}'
 
 @pytest.mark.parametrize(
     "instruction",
-    FrozenList((
+    FrozenList(
         "steps.simple_step('build-tests')",
         "steps.isolated_checks('/s')",
-    )),
+    ),
 )
 def test_a_failed_rust_build_stops_before_running_checks(
     tmp_path: Path,
@@ -793,7 +794,7 @@ Path("fetched").touch(exist_ok=False)
 
 @pytest.mark.parametrize(
     ("records", "status", "expected"),
-    FrozenList((
+    FrozenList(
         ((line("rules", "passed", language="rust"), terminal("passed")), 0, 0),
         ((line("rules", "failed", language="rust"), terminal("failed")), 1, 1),
         (
@@ -808,7 +809,7 @@ Path("fetched").touch(exist_ok=False)
         ((line("lint", "passed", language="rust"), terminal("passed")), 0, 2),
         ((), 0, 2),
         ((), 7, 7),
-    )),
+    ),
 )
 def test_rust_audit_requires_a_complete_isolated_rules_run(
     tmp_path: Path,
@@ -864,11 +865,14 @@ raise SystemExit({status})
 
 @pytest.mark.parametrize(
     "part",
-    FrozenList((
+    FrozenList(
         SourcePart(language="rust"),
         SourcePart(language="rust", checks=FrozenList[str]()),
-        SourcePart(language="rust", checks=FrozenList(("test",))),
-    )),
+        SourcePart(
+            language="rust",
+            checks=FrozenList("test"),
+        ),
+    ),
 )
 def test_source_requires_an_explicit_rust_selection(part: SourcePart) -> None:
     with pytest.raises(SystemExit, match="explicit checks"):
@@ -983,13 +987,13 @@ exit 1
 
 @pytest.mark.parametrize(
     ("reply", "accepted"),
-    FrozenList((
+    FrozenList(
         ("success", True),
         ("skipped", False),
         ("unavailable", False),
         ("damaged", False),
         ("missing-base", False),
-    )),
+    ),
 )
 def test_main_only_reuses_a_successful_trusted_replay(
     tmp_path: Path,

@@ -50,20 +50,21 @@ def test_standards_stream_prints_each_finding_once(
     streamed = SimpleQueue[str]()
     assert (
         stream_checks(
-            FrozenList(("sh", "-c", 'cat "$1"; exit 1', "checks", str(report))),
+            FrozenList("sh", "-c", 'cat "$1"; exit 1', "checks", str(report)),
             on_line=streamed.put,
         )
         == 1
     )
 
-    assert FrozenList(capsys.readouterr().out.splitlines()) == (
+    assert FrozenList.of(capsys.readouterr().out.splitlines()) == (
         "python rules: log at /fixture/lint.log",
         "tools/example.py:3: [structure] split the long routine",
         "tools/example.py:5: [structure] split the long routine",
         "python rules: 2 failed",
     )
     assert (
-        FrozenList(streamed.get_nowait().rstrip() for _ in records) == records
+        FrozenList.of(streamed.get_nowait().rstrip() for _ in records)
+        == records
     )
     assert streamed.empty()
 
@@ -91,7 +92,7 @@ def test_stream_uses_fresh_records_and_keeps_paths_private(
     _ = (tmp_path / "sample").write_text(TRACE)
     _ = (tmp_path / "result").write_text(ROW)
     status = stream_checks(
-        FrozenList((
+        FrozenList(
             "sh",
             "-ec",
             """
@@ -99,7 +100,7 @@ now=$(date +%s%N)
 sed "s/START/$((now-1000))/;s/END/$now/" sample > .local/share/telemetry/standards/traces-2.jsonl
 cat result
 """,
-        )),
+        ),
         env=FrozenOrderedDict.of({"HOME": str(tmp_path)}),
         cwd=tmp_path,
         measure=True,
@@ -112,14 +113,14 @@ cat result
     assert fullmatch(r"TIMING ci outside-checks seconds=[0-9.]+", other)
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 17)))
+@pytest.mark.parametrize("status", FrozenList(0, 17))
 def test_broken_traces_do_not_change_the_check_result(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     status: int,
 ) -> None:
     found = stream_checks(
-        FrozenList((
+        FrozenList(
             "sh",
             "-ec",
             f"""
@@ -128,7 +129,7 @@ echo 'private' > .local/share/telemetry/standards/traces-1.jsonl
 echo '{ROW}'
 exit {status}
 """,
-        )),
+        ),
         env=FrozenOrderedDict.of({"HOME": str(tmp_path)}),
         cwd=tmp_path,
         measure=True,

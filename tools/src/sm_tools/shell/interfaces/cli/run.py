@@ -32,7 +32,7 @@ def usage(arguments: OrderedSequence[str]) -> int:
 
 
 def dispatch(arguments: OrderedSequence[str]) -> int:
-    args = FrozenList(arguments[1:])
+    args = FrozenList.of(arguments[1:])
     match arguments:
         case ["list", *_]:
             return check_mutants.list_cases(args)
@@ -52,7 +52,7 @@ def dispatch(arguments: OrderedSequence[str]) -> int:
 
 
 def dispatch_installed(arguments: OrderedSequence[str]) -> int:
-    args = FrozenList(arguments[1:])
+    args = FrozenList.of(arguments[1:])
     match arguments:
         case ["baseline", *_]:
             command = replay_selection.baseline
@@ -78,4 +78,4 @@ def dispatch_installed(arguments: OrderedSequence[str]) -> int:
 
 
 def main() -> int:
-    return dispatch(FrozenList(sys.argv[1:]))
+    return dispatch(FrozenList.of(sys.argv[1:]))

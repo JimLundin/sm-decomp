@@ -4,12 +4,8 @@ from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    tally,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import tallied
 from std.record import record
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
@@ -23,8 +19,8 @@ HEADER: Final = (
     "# Game's numeric literals outside exact, state and tests, by file, item"
     " and spelling.\n# `literals --write` rewrites it from the working tree.\n"
 )
-NUMBERS: Final = FrozenOrderedSet(("integer_literal", "float_literal"))
-UNCOUNTED: Final = FrozenOrderedSet(("exact", "exact.rs", "state", "state.rs"))
+NUMBERS: Final = FrozenOrderedSet("integer_literal", "float_literal")
+UNCOUNTED: Final = FrozenOrderedSet("exact", "exact.rs", "state", "state.rs")
 ZERO_OR_ONE: Final = re.compile(r"[01]_*(?:[ui].*)?")
 MOVE: Final = "move the value into the clean model's Rules or data through an observer round"
 REWRITE: Final = "`literals --write` rewrites the ledger"
@@ -87,7 +83,7 @@ def literals(git_name: str, text: str) -> Iterator[Sighting]:
 
 
 def sightings(files: OrderedMapping[str, str]) -> OrderedSequence[Sighting]:
-    return FrozenList(
+    return FrozenList.of(
         sighting
         for path, text in files.items()
         if covered(path)
@@ -96,7 +92,7 @@ def sightings(files: OrderedMapping[str, str]) -> OrderedSequence[Sighting]:
 
 
 def counts(found: OrderedSequence[Sighting]) -> FrozenOrderedDict[Key, int]:
-    return tally(sighting.key for sighting in found)
+    return tallied().reduced(sighting.key for sighting in found)
 
 
 def _path_counts(
@@ -115,7 +111,7 @@ def _path_counts(
 
 
 def flat(ledger: Ledger) -> OrderedMapping[Key, int]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         row
         for path, items in ledger.items()
         for row in _path_counts(path, items=items)
@@ -139,7 +135,7 @@ def item_row(item: str, *, rows: OrderedSequence[Row]) -> str:
 
 def path_section(path_text: str, *, rows: OrderedSequence[Row]) -> str:
     return f"\n[{quoted(path_text)}]\n" + "".join(
-        item_row(item, rows=FrozenList(group))
+        item_row(item, rows=FrozenList.of(group))
         for item, group in groupby(rows, key=item_of)
     )
 
@@ -152,7 +148,7 @@ def _row_order(row: Row) -> tuple[str, tuple[str, str]]:
 def written(counted: Counts) -> str:
     ordered = sorted(counted.items(), key=_row_order)
     return HEADER + "".join(
-        path_section(path, rows=FrozenList(group))
+        path_section(path, rows=FrozenList.of(group))
         for path, group in groupby(ordered, key=path_of)
     )
 
@@ -165,8 +161,10 @@ def above(
     added: OrderedSet[Place],
 ) -> Iterator[str]:
     path, item, spelling = key.path, key.item, key.spelling
-    held = FrozenList(seen.line for seen in found if seen.key == key)
-    if new := FrozenList(line for line in held if (str(path), line) in added):
+    held = FrozenList.of(seen.line for seen in found if seen.key == key)
+    if new := FrozenList.of(
+        line for line in held if (str(path), line) in added
+    ):
         return (
             f"literal: {path}:{line}: `{spelling}` in `{item}` is new behaviour: {MOVE}. If the line only moved, {REWRITE}"
             for line in new
@@ -183,7 +181,7 @@ def _spelling_of(row: Row) -> str:
 
 def totals(counted: Counts) -> OrderedMapping[str, int]:
     ordered = sorted(counted.items(), key=_spelling_of)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (spelling, sum(n for _, n in group))
         for spelling, group in groupby(ordered, key=_spelling_of)
     )
@@ -198,7 +196,7 @@ def findings(
 ) -> FrozenList[str]:
     held = counts(found)
     before = totals(at_base)
-    return FrozenList((
+    return FrozenList(
         *(
             finding
             for key, count in sorted(held.items(), key=_row_order)
@@ -217,4 +215,4 @@ def findings(
             for spelling, count in sorted(totals(listed).items())
             if count > before.get(spelling, 0)
         ),
-    ))
+    )

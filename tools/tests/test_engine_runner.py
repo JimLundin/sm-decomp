@@ -90,7 +90,7 @@ def cargo_call(line: str) -> CargoCall:
 
 def cargo_calls(cargo: Path) -> OrderedSequence[CargoCall]:
     log = cargo.with_name("calls.jsonl")
-    return FrozenList(
+    return FrozenList.of(
         cargo_call(line)
         for line in log.read_text(encoding="utf-8").splitlines()
     )
@@ -111,7 +111,7 @@ def artifact(
             "profile": FrozenOrderedDict.of({"test": test}),
             "target": FrozenOrderedDict.of({
                 "name": name,
-                "kind": FrozenList((kind,)),
+                "kind": FrozenList(kind),
             }),
             "executable": str(file),
         }),
@@ -136,7 +136,7 @@ def compiler_error() -> str:
             "message": FrozenOrderedDict.of({
                 "level": "error",
                 "message": "compiler detail",
-                "spans": FrozenList((span, primary)),
+                "spans": FrozenList(span, primary),
             }),
         }),
         default=dict,
@@ -144,7 +144,7 @@ def compiler_error() -> str:
 
 
 def written_lines(path: Path) -> FrozenList[str]:
-    return FrozenList(path.read_text(encoding="utf-8").splitlines())
+    return FrozenList.of(path.read_text(encoding="utf-8").splitlines())
 
 
 def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
@@ -193,17 +193,20 @@ def pinned_job(built: Path, scratches: Path) -> JobRun:
             _ = log.write(f"{scratch}\n")
         output = scratch / "detail.toml"
         _ = output.write_bytes(b"passed = true\n")
-        return JobResult(outcome="passed", receipts=FrozenList((output,)))
+        return JobResult(
+            outcome="passed",
+            receipts=FrozenList(output),
+        )
 
     return run
 
 
-@pytest.mark.parametrize("profile", FrozenList(("verify", "test")))
+@pytest.mark.parametrize("profile", FrozenList("verify", "test"))
 def test_builds_compatible_targets_once_and_publishes_a_receipt(
     tmp_path: Path,
     profile: str,
 ) -> None:
-    packages = FrozenList(
+    packages = FrozenList.of(
         f"path+{(tmp_path / package).as_uri()}#1" for package in ("one", "two")
     )
     built = tmp_path / "tests"
@@ -230,7 +233,7 @@ for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engin
         checkout=tmp_path,
         target_dir=tmp_path / "target",
         profile=profile,
-        rustflags=FrozenList(("-Copt-level=2",)),
+        rustflags=FrozenList("-Copt-level=2"),
         cargo=str(cargo),
     )
     first, second = (
@@ -250,11 +253,19 @@ for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engin
     choice = Selection(
         revision="revision",
         name="vectors",
-        inputs=FrozenOrderedDict((("bundle", "pinned"),)),
-        jobs=FrozenList((
-            Job(name="first", builds=FrozenList((first,)), run=run),
-            Job(name="second", builds=FrozenList((second,)), run=run),
-        )),
+        inputs=FrozenOrderedDict(("bundle", "pinned")),
+        jobs=FrozenList(
+            Job(
+                name="first",
+                builds=FrozenList(first),
+                run=run,
+            ),
+            Job(
+                name="second",
+                builds=FrozenList(second),
+                run=run,
+            ),
+        ),
     )
     output = tmp_path / "aggregate.toml"
     receipt = run_selection(
@@ -266,8 +277,8 @@ for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engin
     assert receipt.passed
     assert_built_together(cargo, tmp_path)
     paths = written_lines(scratches)
-    scratch_dirs = FrozenList(map(Path, paths))
-    assert len(FrozenOrderedSet(scratch_dirs)) == 2
+    scratch_dirs = FrozenList.of(map(Path, paths))
+    assert len(FrozenOrderedSet.of(scratch_dirs)) == 2
     assert all(not scratch.exists() for scratch in scratch_dirs)
     assert_published(tmp_path, receipt.builds, output)
 
@@ -295,13 +306,13 @@ def assert_published(
     assert published.passed
     assert published.inputs == FrozenOrderedDict.of({"bundle": "pinned"})
     [built] = published.build
-    assert (built.name, built.outcome, FrozenList(built.receipts)) == (
+    assert (built.name, built.outcome, FrozenList.of(built.receipts)) == (
         build.name,
         "passed",
         (),
     )
-    jobs = FrozenList(
-        (job.name, job.outcome, FrozenList(job.receipts))
+    jobs = FrozenList.of(
+        (job.name, job.outcome, FrozenList.of(job.receipts))
         for job in published.job
     )
     assert jobs == (
@@ -323,7 +334,10 @@ def independent(
 ) -> JobResult:
     detail = scratch / "observed.toml"
     detail.touch()
-    return JobResult(outcome="failed", receipts=FrozenList((detail,)))
+    return JobResult(
+        outcome="failed",
+        receipts=FrozenList(detail),
+    )
 
 
 def interrupted(
@@ -369,11 +383,15 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
         revision="revision",
         name="vectors",
         inputs=FrozenOrderedDict[str, str](),
-        jobs=FrozenList((
-            Job(name="blocked", builds=FrozenList((request,)), run=dependent),
+        jobs=FrozenList(
+            Job(
+                name="blocked",
+                builds=FrozenList(request),
+                run=dependent,
+            ),
             Job(name="interrupted", builds=FrozenList(), run=interrupted),
             Job(name="independent", builds=FrozenList(), run=independent),
-        )),
+        ),
     )
     output = tmp_path / "aggregate.toml"
     receipt = run_selection(
@@ -387,7 +405,7 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
     assert call.cwd == str(tmp_path)
     assert call.environment == FrozenOrderedDict()
     assert not receipt.passed
-    assert FrozenList(row.outcome for row in receipt.jobs) == (
+    assert FrozenList.of(row.outcome for row in receipt.jobs) == (
         "incomplete",
         "failed",
         "failed",
@@ -439,13 +457,13 @@ def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
         test=True,
     )
     cargo = overwriting_cargo(tmp_path, tmp_path / "original")
-    requests = FrozenList(
+    requests = FrozenList.of(
         BuildRequest(
             context=BuildContext(
                 checkout=tmp_path,
                 target_dir=tmp_path / "target",
                 profile="verify",
-                features=FrozenList((feature,)),
+                features=FrozenList(feature),
                 cargo=str(cargo),
             ),
             target=target,
@@ -456,7 +474,7 @@ def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
         revision="revision",
         name="vectors",
         inputs=FrozenOrderedDict[str, str](),
-        jobs=FrozenList((Job(name="both", builds=requests, run=feature_job),)),
+        jobs=FrozenList(Job(name="both", builds=requests, run=feature_job)),
     )
     receipt = run_selection(
         selection,
@@ -465,7 +483,7 @@ def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
         environment=FrozenOrderedDict[str, str](),
     )
     assert receipt.passed
-    assert len(FrozenOrderedSet(row.name for row in receipt.builds)) == len(
+    assert len(FrozenOrderedSet.of(row.name for row in receipt.builds)) == len(
         requests
     )
     calls = cargo_calls(cargo)
@@ -487,18 +505,19 @@ def test_build_identity_distinguishes_cargo_flag_sources(
         test=False,
     )
     [group] = build_groups(
-        FrozenList((BuildRequest(context=context, target=target),))
+        FrozenList(BuildRequest(context=context, target=target))
     )
     value = "--cfg custom"
-    environment = FrozenOrderedDict[str, str]((("RUSTFLAGS", value),))
-    plain = FrozenList(inherited_flags(environment))
+    environment = FrozenOrderedDict[str, str](("RUSTFLAGS", value))
+    plain = FrozenList.of(inherited_flags(environment))
     encoded_environment = FrozenOrderedDict[str, str]((
-        ("CARGO_ENCODED_RUSTFLAGS", value),
+        "CARGO_ENCODED_RUSTFLAGS",
+        value,
     ))
-    encoded = FrozenList(inherited_flags(encoded_environment))
+    encoded = FrozenList.of(inherited_flags(encoded_environment))
     assert group.identity(plain) != group.identity(encoded)
-    combined = FrozenOrderedDict((*plain, *encoded))
-    both = FrozenList(inherited_flags(combined))
+    combined = FrozenOrderedDict(*plain, *encoded)
+    both = FrozenList.of(inherited_flags(combined))
     assert group.identity(both) == group.identity(encoded)
 
 
@@ -506,19 +525,19 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     package = tmp_path / "nested package"
     identity = f"path+{package.as_uri()}#different_name@0.1.0"
     metadata = FrozenOrderedDict.of({
-        "packages": FrozenList((
+        "packages": FrozenList(
             FrozenOrderedDict.of({
                 "name": "different_name",
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": identity,
-            }),
-        ))
+            })
+        )
     })
     cargo = fake_cargo(tmp_path / "fake", stdout=dumps(metadata, default=dict))
     packages = workspace_packages(tmp_path, cargo=str(cargo))
     [call] = cargo_calls(cargo)
     assert call.cwd == str(tmp_path)
-    assert FrozenList(call.command) == (
+    assert FrozenList.of(call.command) == (
         "metadata",
         "--locked",
         "--no-deps",
@@ -540,6 +559,6 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
         test=True,
     )
     [group] = build_groups(
-        FrozenList((BuildRequest(context=context, target=target),))
+        FrozenList(BuildRequest(context=context, target=target))
     )
     assert identity in group.command()

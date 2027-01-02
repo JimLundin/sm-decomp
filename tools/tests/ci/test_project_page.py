@@ -14,17 +14,17 @@ def row(**fields: str | int | bool) -> FrozenOrderedDict[str, str | int | bool]:
 
 
 def test_each_stretch_holds_the_frames_up_to_the_reach() -> None:
-    stretches = FrozenList((
+    stretches = FrozenList(
         Stretch(name="Boot", frames=(1, 100), issue=1),
         Stretch(name="Title", frames=(101, 300), issue=2),
         Stretch(name="Ceres", frames=(301, 400), issue=3),
-    ))
+    )
     assert stretch_rows(stretches, reach=101) == (
         row(name="Boot", first=1, last=100, held=100, issue=1),
         row(name="Title", first=101, last=300, held=1, issue=2),
         row(name="Ceres", first=301, last=400, held=0, issue=3),
     )
-    held = FrozenList(
+    held = FrozenList.of(
         row.get("held")
         for reach in (300, 0)
         for row in stretch_rows(stretches, reach=reach)
@@ -39,12 +39,12 @@ def test_changes_count_the_commits_that_name_each_file() -> None:
 
 
 def test_the_frontier_keeps_the_last_frame_reached_each_day() -> None:
-    reached = FrozenList((
+    reached = FrozenList(
         ("2026-11-24", 270),
         ("2026-11-25", 300),
         ("2026-11-25", 2219),
         ("2026-11-27", 2219),
-    ))
+    )
     assert frontier_rows(reached) == (
         row(date="2026-11-24", frame=270),
         row(date="2026-11-25", frame=2219),

@@ -54,7 +54,7 @@ def jobs(*names: str) -> bytes:
     return dumps(
         FrozenOrderedDict.of({
             "total_count": len(names),
-            "jobs": FrozenList(
+            "jobs": FrozenList.of(
                 FrozenOrderedDict.of({
                     "name": name,
                     "status": "completed",

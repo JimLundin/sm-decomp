@@ -31,11 +31,13 @@ def parsed(
 ) -> OrderedMapping[str, int]:
     found = toml_bytes(text, schema=dict[str, Module])
     modules = decoded(found, source, refusal=SystemExit)
-    return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
+    return FrozenOrderedDict.of_pairs(
+        (p, m.decisions) for p, m in modules.items()
+    )
 
 
 def found(root: Path) -> game_boundary.Found:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, game_boundary.decisions(text))
         for path, text in working_files(root).items()
         if game_boundary.scanned(path)

@@ -28,7 +28,7 @@ CLEANROOM: Final = "from sm_tools.shell.interfaces.cleanroom.cleanroom.cli impor
 
 def tags(root: Path, policy: Policy | None = None) -> OrderedSequence[str]:
     found = check(root, policy or load_policy(ROOT))
-    return FrozenList(finding.text() for finding in found)
+    return FrozenList.of(finding.text() for finding in found)
 
 
 def refused(found: OrderedSequence[str], tag: str) -> bool:
@@ -52,10 +52,10 @@ def test_every_other_fixture_is_refused_by_its_tag(tmp_path: Path) -> None:
     spec = other / "docs/behaviours/game/other.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     _ = spec.write_text("# Other\n", encoding="utf-8")
-    fixtures = FrozenList(
+    fixtures = FrozenList.of(
         path for path in sorted(suite.iterdir()) if "__" in path.name
     )
-    unrefused = FrozenList(
+    unrefused = FrozenList.of(
         path.name for path in fixtures if not refused(tags(path), tag_of(path))
     )
     assert len(fixtures) > MIN_FIXTURES
@@ -140,7 +140,7 @@ def test_a_bad_unused_workspace_dependency_is_rejected(demo: Path) -> None:
 
 
 def test_zero_and_one_in_every_spelling() -> None:
-    small = FrozenList((
+    small = FrozenList(
         "0",
         "1",
         "0x0",
@@ -150,21 +150,21 @@ def test_zero_and_one_in_every_spelling() -> None:
         "1.0",
         "0.0f32",
         "00",
-    ))
-    large = FrozenList(("2", "15_i16", "0x7FFF", "0b10", "0.5", "1e5", "10"))
-    assert not FrozenList(text for text in small if not zero_or_one(text))
-    assert not FrozenList(text for text in large if zero_or_one(text))
+    )
+    large = FrozenList("2", "15_i16", "0x7FFF", "0b10", "0.5", "1e5", "10")
+    assert not FrozenList.of(text for text in small if not zero_or_one(text))
+    assert not FrozenList.of(text for text in large if zero_or_one(text))
 
 
 def test_a_file_is_its_module() -> None:
-    paths = FrozenList((
+    paths = FrozenList(
         "lib.rs",
         "a/mod.rs",
         "a/b.rs",
         "library.rs",
         "domain.rs",
-    ))
-    assert FrozenList(module_of(path) for path in paths) == (
+    )
+    assert FrozenList.of(module_of(path) for path in paths) == (
         "crate",
         "crate::a",
         "crate::a::b",
@@ -174,7 +174,9 @@ def test_a_file_is_its_module() -> None:
 
 
 def kinds(src: str) -> OrderedSequence[tuple[Kind, str]]:
-    return FrozenList((token.kind, token.text) for token in typed_tokens(src))
+    return FrozenList.of(
+        (token.kind, token.text) for token in typed_tokens(src)
+    )
 
 
 def is_literal(token: Token) -> bool:
@@ -187,7 +189,9 @@ def is_literal(token: Token) -> bool:
 
 def test_comments_strings_and_chars_hide_their_contents() -> None:
     src = "fn a() { /* b */ let s = (\"e // f\", 'g', '\\n', r#\"h\"#); } // i\nfn j() {}"
-    words = FrozenList(text for kind, text in kinds(src) if kind == Kind.WORD)
+    words = FrozenList.of(
+        text for kind, text in kinds(src) if kind == Kind.WORD
+    )
     assert words == ("fn", "a", "let", "s", "fn", "j")
 
 
@@ -226,8 +230,8 @@ def test_a_literal_path_is_a_plain_or_raw_string() -> None:
     tokens = typed_tokens(
         'const A: [&str; 4] = ["a/b.toml", r#"c.md"#, "q\\"", b"x"];'
     )
-    literals = FrozenList(token for token in tokens if is_literal(token))
-    assert FrozenList(literal_path(token) for token in literals) == (
+    literals = FrozenList.of(token for token in tokens if is_literal(token))
+    assert FrozenList.of(literal_path(token) for token in literals) == (
         "a/b.toml",
         "c.md",
         None,
@@ -237,11 +241,11 @@ def test_a_literal_path_is_a_plain_or_raw_string() -> None:
 
 @pytest.mark.parametrize(
     "page_name",
-    FrozenList((
+    FrozenList(
         "research/demo.md",
         "research/game/demo.decode.md",
         "game/demo.gaps.md",
-    )),
+    ),
 )
 def test_research_cannot_stand_in_for_a_spec(
     demo: Path,
@@ -285,7 +289,7 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
 
 
 @pytest.mark.parametrize(
-    "loader", FrozenList(("read", "companion", "load", "load_vectors"))
+    "loader", FrozenList("read", "companion", "load", "load_vectors")
 )
 def test_vector_helpers_keep_domain_checks_on_nested_reads(
     demo: Path,
@@ -307,7 +311,7 @@ def test_vector_helpers_keep_domain_checks_on_nested_reads(
 
 
 @pytest.mark.parametrize(
-    "name", FrozenList(("EmptyTable", "NonEmpty", "Indexed"))
+    "name", FrozenList("EmptyTable", "NonEmpty", "Indexed")
 )
 def test_vector_types_still_require_the_owned_file(
     demo: Path,

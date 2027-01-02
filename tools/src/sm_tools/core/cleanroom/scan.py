@@ -24,22 +24,22 @@ from sm_tools.core.cleanroom.lexicon import (
 from sm_tools.core.cleanroom.tokens import Jump
 
 HEX_DIGIT: Final = re.compile(r"[0-9A-Fa-f]")
-MARKERS: Final = FrozenList((
+MARKERS: Final = FrozenList(
     "romaddress::new(",
     "source::bank(",
     "lorom::",
     "lorom(",
-))
-BANKS: Final = FrozenOrderedSet(("bank", "banks"))
+)
+BANKS: Final = FrozenOrderedSet("bank", "banks")
 BANK_DIGITS: Final = 2
 OFFSET_DIGITS: Final = 4
 BANK_FORM_LENGTH: Final = 5
-WORD_JOINERS: Final = FrozenOrderedSet("_.")
+WORD_JOINERS: Final = FrozenOrderedSet.of("_.")
 CONTINUATION_FIRST: Final = b"\x80"
 CONTINUATION_END: Final = b"\xc0"
 
 
-SOURCE_SUFFIXES: Final = FrozenOrderedSet((".rs", ".md", ".toml"))
+SOURCE_SUFFIXES: Final = FrozenOrderedSet(".rs", ".md", ".toml")
 
 
 class Class(Enum):
@@ -200,7 +200,7 @@ def plain_hit(
 
 
 def hits_from(hit: Hit | None) -> FrozenList[Hit]:
-    return FrozenList((hit,) if hit is not None else ())
+    return FrozenList.of((hit,) if hit is not None else ())
 
 
 def scan_number(
@@ -218,9 +218,7 @@ def scan_number(
     if bank_form(chars, number=number, end=end):
         token = chars[number.start : end]
         return Jump(
-            found=FrozenList((
-                Hit(kind=Class.ADDRESS_FORM, detail=f"${token}:"),
-            )),
+            found=FrozenList(Hit(kind=Class.ADDRESS_FORM, detail=f"${token}:")),
             resume=end + BANK_FORM_LENGTH,
         )
     return Jump(
@@ -277,7 +275,7 @@ def route_windows(
 ) -> Iterator[tuple[tuple[int, int], str]]:
     salted = reduce(hash_step, f"{lex.salt}\0".encode(), FNV_OFFSET)
     longest = max((route.length for route in lex.routes), default=0)
-    wanted = FrozenOrderedSet(
+    wanted = FrozenOrderedSet.of(
         (route.length, route.hash) for route in lex.routes
     )
     for start, _ in enumerate(data):
@@ -293,8 +291,8 @@ def route_windows(
 
 def route_hits(lex: Lexicon, *, lower: str) -> Iterator[Hit]:
     windows = route_windows(lex, data=lower.encode())
-    matches = FrozenList(windows)
-    found = FrozenOrderedDict(reversed(matches))
+    matches = FrozenList.of(windows)
+    found = FrozenOrderedDict(source=reversed(matches))
     return (
         Hit(kind=Class.ROUTE, detail=window)
         for route in lex.routes
@@ -331,9 +329,9 @@ def added(
         if start is not None
         else ()
     )
-    seen = FrozenList(finding.key() for finding in before)
-    after = FrozenList(scan(lex, source_name=source_name, src=head))
-    keys = FrozenList(finding.key() for finding in after)
+    seen = FrozenList.of(finding.key() for finding in before)
+    after = FrozenList.of(scan(lex, source_name=source_name, src=head))
+    keys = FrozenList.of(finding.key() for finding in after)
     return (
         finding
         for index, finding in enumerate(after)
@@ -342,7 +340,7 @@ def added(
 
 
 def report(findings: OrderedSequence[Finding]) -> str:
-    kinds = FrozenList(finding.kind for finding in findings)
+    kinds = FrozenList.of(finding.kind for finding in findings)
     listed = "".join(f"{finding.text()}\n" for finding in findings)
     summary = ", ".join(f"{kind.label} {kinds.count(kind)}" for kind in Class)
     return f"{listed}counts: {summary}\n"

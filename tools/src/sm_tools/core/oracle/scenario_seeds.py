@@ -53,13 +53,13 @@ HUD_SELECTION_ORDER: Final = FrozenOrderedDict.of({
     "grapple": 4,
     "x-ray": 5,
 })
-CHECKED_BY_THE_SEED_LOADER: Final = FrozenOrderedSet((
+CHECKED_BY_THE_SEED_LOADER: Final = FrozenOrderedSet(
     0x0998,
     0x079B,
     0x05B6,
     0x05D1,
     *range(0x0087, 0x008B),
-))
+)
 WORK_RAM_END: Final = 0x1FFFF
 WORD_MAX: Final = 0xFFFF
 
@@ -262,7 +262,7 @@ def checked_words(
     match next((refusal for refusal in refusals if refusal is not None), None):
         case None:
             pairs = words.items()
-            return Ok(FrozenOrderedDict(pairs))
+            return Ok(FrozenOrderedDict(source=pairs))
         case refusal:
             return Err(ValueError(refusal))
 
@@ -276,7 +276,7 @@ def planned_words(
     ):
         case Ok(edits):
             return checked_words(
-                FrozenOrderedDict((*edits, *scenario.work_ram_words.items()))
+                FrozenOrderedDict(*edits, *scenario.work_ram_words.items())
             )
         case _:
             return Err(refused.error)

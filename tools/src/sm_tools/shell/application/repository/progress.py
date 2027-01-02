@@ -59,7 +59,7 @@ def _end_frame(root: Path, *, milestone: Milestone) -> int:
 def read_movie(root: Path, movie: str) -> MovieRow:
     path = root / "movies/manifest.toml"
     rows = read(path, schema=MovieManifest).get("movies")
-    match FrozenList(row for row in rows if row.get("id") == movie):
+    match FrozenList.of(row for row in rows if row.get("id") == movie):
         case [row]:
             return row
         case matches:
@@ -78,7 +78,7 @@ def read_progress(root: Path) -> Progress:
     movie = read(root / MOVIE_PROGRESS, schema=MovieProgress)
     total = _end_frame(root, milestone=milestone)
     stretch_records = movie.get("stretch")
-    stretches = FrozenList(map(stretch_of, stretch_records))
+    stretches = FrozenList.of(map(stretch_of, stretch_records))
     gap = stretch_gap(stretches, total=total)
     if gap is not None:
         message = f"{root / MOVIE_PROGRESS}: {gap}"
@@ -88,7 +88,7 @@ def read_progress(root: Path) -> Progress:
         milestone,
         total=total,
         stretches=stretches,
-        runs=FrozenList(map(run_of, run_records))
+        runs=FrozenList.of(map(run_of, run_records))
         if movie.get("movie") == milestone.movie
         else FrozenList(),
     )
@@ -102,7 +102,7 @@ def read_admitted(root: Path) -> FrozenList[Admitted]:
     path = root / MOVIE_PROGRESS
     movie = read(path, schema=MovieProgress)
     records = movie.get("admitted", FrozenList())
-    admitted = FrozenList(map(admission_of, records))
+    admitted = FrozenList.of(map(admission_of, records))
     for entry in admitted:
         why = unowned(entry)
         if why is not None:

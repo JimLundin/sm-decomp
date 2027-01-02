@@ -124,14 +124,14 @@ def write_lock(
     rows: OrderedSequence[LockRow | FrozenOrderedDict[str, TomlValue]],
 ) -> Path:
     source = read(template, schema=ReplayLock)
-    document = FrozenOrderedDict[str, TomlValue]((
+    document = FrozenOrderedDict[str, TomlValue](
         *(
             (key, value)
             for key, value in source.items()
             if key not in {"row", "bundles"}
         ),
-        ("row", FrozenList(rows)),
-    ))
+        ("row", FrozenList.of(rows)),
+    )
     ensure_directory(output.parent)
     raised(write_toml(output, document))
     return output
@@ -166,7 +166,7 @@ def build(
     )
     example = ("--example", oracle_example) if oracle_example else ()
     _ = foreground(
-        FrozenList((
+        FrozenList(
             cargo,
             "build",
             "--locked",
@@ -180,7 +180,7 @@ def build(
             "oracle",
             *example,
             *verify,
-        )),
+        ),
         cwd=ROOT,
         check=True,
     )
@@ -191,14 +191,14 @@ def selected(tools: Path, cases: OrderedCollection[str]) -> tuple[str, Path]:
     catalog = query_catalog(
         str(tools / "replay"), index=str(INDEX), baseline=str(BASELINE)
     )
-    known = FrozenOrderedDict(
+    known = FrozenOrderedDict.of_pairs(
         (str(case.id), case.declaration.get("row")) for case in catalog.cases
     )
     for identity in cases:
         if identity not in known:
             message = f"Unknown replay case: {identity}"
             raise ValueError(message)
-    rows = FrozenOrderedSet(known.get(identity) for identity in cases)
+    rows = FrozenOrderedSet.of(known.get(identity) for identity in cases)
     if len(rows) != 1:
         message = "Select cases sharing a single recording row"
         raise ValueError(message)
@@ -236,15 +236,15 @@ def capture(
     prefix = () if environ.get("DISPLAY") else ("xvfb-run", "-a")
     watch = ("--watch-words", words) if words is not None else ()
     result = foreground(
-        FrozenList((*prefix, *command, *watch)),
+        FrozenList(*prefix, *command, *watch),
         stdout=PIPE if words is not None else DEVNULL,
         stderr=DEVNULL,
         check=False,
-        env=FrozenOrderedDict((
+        env=FrozenOrderedDict(
             *environ.items(),
             ("SM_LSNES", lsnes),
             ("TMPDIR", str(temp)),
-        )),
+        ),
     )
     if result.returncode:
         match result.returncode:
@@ -294,7 +294,7 @@ class Segment:
         words: str | None = None,
     ) -> str:
         command = corpus_command(
-            FrozenList((str(self.tools / "oracle"),)),
+            FrozenList(str(self.tools / "oracle")),
             recording=Recording(
                 lock=str(self.lock),
                 rom=str(self.data / "sm.smc"),
@@ -320,12 +320,12 @@ class Segment:
         receipt: str,
         catalogue: ReplayCatalogue = STOCK_CATALOGUE,
     ) -> int:
-        flags = FrozenList(arg for case in cases for arg in ("--case", case))
+        flags = FrozenList.of(arg for case in cases for arg in ("--case", case))
         destination = self.folder / receipt
         baseline = catalogue.baseline
         floor = ("--baseline", str(baseline)) if baseline is not None else ()
         result = foreground(
-            FrozenList((
+            FrozenList(
                 str(self.tools / "replay"),
                 "check" if baseline is not None else "run",
                 str(catalogue.index),
@@ -341,7 +341,7 @@ class Segment:
                 str(bundle),
                 "--write",
                 str(destination),
-            )),
+            ),
             cwd=catalogue.cwd,
             check=False,
         )

@@ -106,13 +106,13 @@ def test_the_platform_is_the_loader_the_loop_the_encoders_and_the_outputs() -> (
 def found(
     **modules: OrderedSequence[int],
 ) -> OrderedMapping[str, OrderedSequence[int]]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
     )
 
 
 def ledger(**modules: int) -> OrderedMapping[str, int]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
     )
 
@@ -123,9 +123,9 @@ def every(findings: OrderedSequence[str], text: str) -> bool:
 
 def test_the_ledger_matches_the_code() -> None:
     base = ledger(played=2)
-    added = FrozenOrderedSet(((PLAYED, 12),))
+    added = FrozenOrderedSet((PLAYED, 12))
     check = game_boundary.findings
-    initial = found(played=FrozenList((3, 9)))
+    initial = found(played=FrozenList(3, 9))
     assert (
         check(
             initial,
@@ -135,7 +135,7 @@ def test_the_ledger_matches_the_code() -> None:
         )
         == ()
     )
-    with_fade = found(played=FrozenList((3, 9)), fade=FrozenList())
+    with_fade = found(played=FrozenList(3, 9), fade=FrozenList())
     assert every(
         check(
             with_fade,
@@ -145,7 +145,7 @@ def test_the_ledger_matches_the_code() -> None:
         ),
         NEW,
     )
-    expanded = found(played=FrozenList((3, 9, 12)))
+    expanded = found(played=FrozenList(3, 9, 12))
     assert every(
         check(
             expanded,
@@ -155,7 +155,7 @@ def test_the_ledger_matches_the_code() -> None:
         ),
         "lines 12.",
     )
-    reduced = found(played=FrozenList((3,)))
+    reduced = found(played=FrozenList(3))
     assert every(
         check(
             reduced,
@@ -201,7 +201,7 @@ def test_the_ledger_matches_the_code() -> None:
 
 
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
-    current = found(played=FrozenList((3, 9)), fade=FrozenList())
+    current = found(played=FrozenList(3, 9), fade=FrozenList())
     text = game_boundary.written(current)
     assert parsed(text) == ledger(fade=0, played=2)
     with pytest.raises(SystemExit):
@@ -212,8 +212,10 @@ def test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out(
     None
 ):
     step = "impl Arrival::fn step"
-    layout = FrozenList((12, "const LAYOUT", spelling) for spelling in "223456")
-    assert FrozenList(
+    layout = FrozenList.of(
+        (12, "const LAYOUT", spelling) for spelling in "223456"
+    )
+    assert FrozenList.of(
         (seen.line, seen.key.item, seen.key.spelling)
         for seen in literals.literals("a.rs", NUMBERED)
     ) == (
@@ -254,7 +256,7 @@ def counted(item: str, spelling: str, count: int) -> tuple[Key, int]:
 
 
 def listed(*rows: tuple[Key, int]) -> FrozenOrderedDict[Key, int]:
-    return FrozenOrderedDict(rows)
+    return FrozenOrderedDict(source=rows)
 
 
 def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -> (
@@ -262,18 +264,18 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
 ):
     now = (*seen("fn a", "20", 3, 9), *seen("fn b", "7", 12))
     held = listed(counted("fn a", "20", 1), counted("fn b", "7", 1))
-    added = FrozenOrderedSet((("a.rs", 9), ("a.rs", 12)))
+    added = FrozenOrderedSet(("a.rs", 9), ("a.rs", 12))
     new = (
         f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
         f" only moved, {REWRITE}"
     )
     assert literals.findings(
-        FrozenList(now), added, listed=held, at_base=held
+        FrozenList.of(now), added, listed=held, at_base=held
     ) == (new,)
 
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
-    now = FrozenList(seen("fn a", "20", 3))
+    now = FrozenList.of(seen("fn a", "20", 3))
     grown = listed(counted("fn a", "20", 1), counted("fn c", "5", 1))
     at_base = listed(counted("fn a", "20", 1))
     lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
@@ -394,13 +396,13 @@ def test_an_added_decision_passes_once_the_ledger_is_rewritten(
 
 @pytest.mark.parametrize(
     ("ledger", "check"),
-    FrozenList((
+    FrozenList(
         (literals.LEDGER, sm_tools.shell.interfaces.ci.literals.check),
         (
             game_boundary.LEDGER,
             sm_tools.shell.interfaces.ci.game_boundary.check,
         ),
-    )),
+    ),
 )
 def test_a_malformed_working_ledger_exits_cleanly(
     repo: Path,

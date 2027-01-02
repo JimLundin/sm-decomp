@@ -25,13 +25,13 @@ def test_import_keeps_crlf_hex_bytes(
         tmp_path / "movie.bk2", "............", ".......R....", "BYsSudlrAXLR"
     )
     output = tmp_path / "inputs"
-    arguments = FrozenList((
+    arguments = FrozenList(
         "movie-inputs",
         str(movie),
         str(output),
         "--rom",
         str(tmp_path / "rom"),
-    ))
+    )
     assert oracle.dispatch(arguments) == 0
     _ = capsys.readouterr()
     assert output.read_bytes() == b"0000\r\n0100\r\nFFF0\r\n"
@@ -39,13 +39,13 @@ def test_import_keeps_crlf_hex_bytes(
 
 @pytest.mark.parametrize(
     ("members", "failure"),
-    FrozenList((
+    FrozenList(
         (None, BadZipFile),
         (FrozenOrderedDict.of({"Core.bin": ""}), ValueError),
         (FrozenOrderedDict.of({LSMV_INPUT: "", "savestate": ""}), ValueError),
         (FrozenOrderedDict.of({BK2_INPUT: "[Input]"}), StopIteration),
         (FrozenOrderedDict.of({BK2_INPUT: "LogKey:#P1 B|"}), ValueError),
-    )),
+    ),
 )
 def test_invalid_movie_fails_before_writing(
     tmp_path: Path,
@@ -60,13 +60,13 @@ def test_invalid_movie_fails_before_writing(
             for name, data in members.items():
                 archive.writestr(name, data)
     output = tmp_path / "inputs"
-    arguments = FrozenList((
+    arguments = FrozenList(
         "movie-inputs",
         str(movie),
         str(output),
         "--rom",
         str(tmp_path / "rom"),
-    ))
+    )
     with pytest.raises(failure):
         _ = oracle.dispatch(arguments)
     assert not output.exists()

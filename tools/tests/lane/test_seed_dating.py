@@ -11,7 +11,7 @@ lazy from std.collections import OrderedMapping, OrderedSet
 from sm_tools.shell.interfaces.lane.worktree import date_since, date_sources
 
 BUILT: Final = 1_000_000_000
-SOURCES: Final = FrozenList(("leaf.rs", "added.rs", "root.rs"))
+SOURCES: Final = FrozenList("leaf.rs", "added.rs", "root.rs")
 EVERYTHING: Final = FrozenOrderedDict.of({
     "leaf.rs": True,
     "added.rs": True,
@@ -22,7 +22,7 @@ CHANGED: Final = FrozenOrderedDict.of({
     "added.rs": True,
     "root.rs": False,
 })
-BUILD_CONFIG: Final = FrozenList((
+BUILD_CONFIG: Final = FrozenList(
     "Cargo.toml",
     "crates/leaf/Cargo.toml",
     "Cargo.lock",
@@ -34,14 +34,14 @@ BUILD_CONFIG: Final = FrozenList((
     "crates/leaf/build.rs",
     "clippy.toml",
     "crates/leaf/.clippy.toml",
-))
+)
 IDENTITY: Final = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "seed-dating-check",
     "GIT_AUTHOR_EMAIL": "seed-dating-check@localhost",
     "GIT_COMMITTER_NAME": "seed-dating-check",
     "GIT_COMMITTER_EMAIL": "seed-dating-check@localhost",
 })
-TOOLCHAIN: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
+TOOLCHAIN: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict.of_pairs(
     (name, value)
     for name in (
         "PATH",
@@ -90,7 +90,7 @@ class Origin:
 
     def dated(self, root: Path) -> OrderedMapping[str, bool]:
         _ = date_since(root, self.built)
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (name, (root / name).stat().st_mtime > BUILT) for name in SOURCES
         )
 
@@ -154,7 +154,7 @@ def compiled(root: Path) -> OrderedSet[str]:
         env=TOOLCHAIN,
     )
     assert built.returncode == 0, built.stderr
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         second_word(line)
         for line in built.stderr.splitlines()
         if line.strip().startswith("Compiling")
@@ -182,7 +182,7 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     _ = git_fixture(tmp_path, "add", "-A")
     _ = git_fixture(tmp_path, "commit", "-q", "-m", "built")
     built = compiled(tmp_path)
-    assert FrozenList(sorted(built)) == ("edited", "kept")
+    assert FrozenList.of(sorted(built)) == ("edited", "kept")
     seed = git_fixture(tmp_path, "rev-parse", "HEAD")
     _ = (tmp_path / "edited/src/lib.rs").write_text(
         "pub fn edited() -> u8 { 1 }\n"
@@ -191,4 +191,4 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     date_sources(tmp_path, ("kept/src/lib.rs", "edited/src/lib.rs"))
     _ = date_since(tmp_path, seed)
     rebuilt = compiled(tmp_path)
-    assert FrozenList(sorted(rebuilt)) == ("edited",)
+    assert FrozenList.of(sorted(rebuilt)) == ("edited",)

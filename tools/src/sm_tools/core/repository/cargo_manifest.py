@@ -1,9 +1,10 @@
+from dataclasses import replace
 from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import field, record, replace
+from std.record import field, record
 lazy from checks.base.schema import FrozenTomlValue
 lazy from std.collections import OrderedSequence
 
@@ -104,6 +105,6 @@ def with_features(
     features: OrderedSequence[str],
 ) -> Dependency:
     return Dependency(
-        table=replace(found.table, features=FrozenList(features)),
+        table=replace(found.table, features=FrozenList.of(features)),
         extra=found.extra,
     )

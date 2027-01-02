@@ -38,9 +38,9 @@ def output(repo: Path, *arguments: str) -> str:
 
 
 FIXTURE_LIMITS: Final = Limits(reserve=0, lane=0, most=LANE_MAX)
-FAIL: Final = FrozenList((executable, "-c", "raise SystemExit(3)"))
-FAILING: Final = FrozenList((FAIL,))
-NO_NOTES: Final = FrozenList((FrozenList((executable, "-c", "pass")),))
+FAIL: Final = FrozenList(executable, "-c", "raise SystemExit(3)")
+FAILING: Final = FrozenList(FAIL)
+NO_NOTES: Final = FrozenList(FrozenList(executable, "-c", "pass"))
 SHRINKS: Final = "engine change -2 since 0123456789\n"
 GROWS: Final = "engine change +2 since 0123456789\n"
 
@@ -82,7 +82,7 @@ class FakeGitHub:
         notes = output(
             self.repo, "ls-remote", "origin", "refs/notes/librarian-outcomes"
         )
-        self.noted_before_pr = FrozenList((*self.noted_before_pr, bool(notes)))
+        self.noted_before_pr = FrozenList(*self.noted_before_pr, bool(notes))
         if self.creates_after:
             self.creates_after -= 1
             return
@@ -109,7 +109,7 @@ class FakeGitHub:
         assert body
         if self.interrupts:
             raise KeyboardInterrupt
-        self.comments = FrozenList((*self.comments, pr))
+        self.comments = FrozenList(*self.comments, pr)
 
 
 @final
@@ -166,7 +166,7 @@ class Fixture:
         landing = Landing(
             repo=self.repo,
             name=name,
-            lanes=FrozenList(lanes),
+            lanes=FrozenList.of(lanes),
             after=chosen.after,
             title=title,
             body_file=self.root / "body.md",
@@ -254,7 +254,7 @@ def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
 
 def assert_landing_history(origin: Path) -> None:
     landed = output(origin, "log", "--format=%s", "main").split()
-    assert FrozenList(landed) == (
+    assert FrozenList.of(landed) == (
         "d.txt",
         "c.txt",
         "b.txt",
@@ -266,7 +266,8 @@ def assert_landing_history(origin: Path) -> None:
         origin, "log", "-2", "--format=%cn <%ce>", "main"
     ).splitlines()
     assert (
-        FrozenList(committers) == ("Landing operator <operator@invalid>",) * 2
+        FrozenList.of(committers)
+        == ("Landing operator <operator@invalid>",) * 2
     )
 
 
@@ -278,7 +279,7 @@ def assert_retained_branches(repo: Path) -> None:
         "refs/heads",
         "refs/remotes",
     )
-    assert FrozenList(
+    assert FrozenList.of(
         sorted(ref for ref in branches.split() if not ref.endswith("/HEAD"))
     ) == (
         "refs/heads/lane/c",
@@ -378,7 +379,7 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
         Landing(
             repo=fixture.repo,
             name="moved",
-            lanes=FrozenList(("lane/b",)),
+            lanes=FrozenList("lane/b"),
             after=None,
             scratch_root=fixture.root,
             resources=BuildResources(
@@ -626,7 +627,7 @@ def nested_checkout(
     return nested, repository
 
 
-@pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
+@pytest.mark.parametrize("kind", FrozenList("ordinary", "linked"))
 def test_landing_keeps_nested_git_checkout_until_moved(
     fixture: Fixture,
     kind: Literal["ordinary", "linked"],
@@ -700,7 +701,7 @@ def test_landing_keeps_git_locked_worktree_and_build(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("change", FrozenList(("head", "branch")))
+@pytest.mark.parametrize("change", FrozenList("head", "branch"))
 def test_cleanup_keeps_a_worktree_whose_checkout_changed(
     fixture: Fixture,
     change: Literal["head", "branch"],
@@ -742,7 +743,7 @@ def test_dirty_preflight_stops_before_pushing_landing_branch(
         "unpushed",
         ("lane/a",),
         github,
-        Options(checks=FrozenList((FrozenList(("touch", "untracked.txt")),))),
+        Options(checks=FrozenList(FrozenList("touch", "untracked.txt"))),
     )
     assert code == 1, out
     assert "expected clean land/unpushed" in out
@@ -763,7 +764,7 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("dry_run", FrozenList((False, True)))
+@pytest.mark.parametrize("dry_run", FrozenList(False, True))
 def test_only_explicit_diagnostics_run_full_local_checks(
     tmp_path: Path,
     *,

@@ -58,7 +58,7 @@ def movie_text(
 
 def load(path: Path, *, rom: Path) -> FrozenList[int]:
     with ZipFile(path) as movie:
-        names = FrozenList(movie.namelist())
+        names = FrozenList.of(movie.namelist())
         lsmv = is_lsmv(names)
         parser = parse_lsmv if lsmv else parse_bk2
         text = raised(movie_text(movie, names=names, lsmv=lsmv, rom=rom))

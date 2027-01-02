@@ -64,7 +64,7 @@ def installed_inputs(
         return FrozenOrderedDict()
     rom = environment.get("SM_ROM")
     native = environment.get("SM_AUDIO_NATIVE")
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, pin)
         for key, pin, installed in (
             (

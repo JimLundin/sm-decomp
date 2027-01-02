@@ -1,3 +1,4 @@
+from dataclasses import replace
 from json import dumps
 from sys import executable
 from typing import Final, final
@@ -5,7 +6,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
+from std.record import record
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_data import INSTALLED, LOCK, PINS, stamp
@@ -48,14 +49,14 @@ class Scenario:
 
 @pytest.mark.parametrize(
     "scenario",
-    FrozenList((
+    FrozenList(
         Scenario(status=0, harness=PASS, outcome="passed"),
         Scenario(
             status=0, harness=PASS, outcome="incomplete", writes_receipt=False
         ),
         Scenario(status=0, harness=EMPTY, outcome="incomplete"),
         Scenario(status=101, harness=FAIL, outcome="failed"),
-    )),
+    ),
 )
 def test_reviewed_selection_requires_the_exact_test_to_finish(
     tmp_path: Path,
@@ -80,7 +81,7 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
     )
     binary.chmod(0o755)
     receipt = run(
-        tmp_path, binary, FrozenList(("row-a", "row-b/1-3")), diagnostic=False
+        tmp_path, binary, FrozenList("row-a", "row-b/1-3"), diagnostic=False
     )
     assert (
         "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS"
@@ -115,7 +116,7 @@ printf "%s\\n" "PLAYED_ALONE row=row-a start=$3 held=113 stop=End"
     receipt = run(
         tmp_path,
         binary,
-        FrozenList(("row-a/0-344", "row-a/6-344")),
+        FrozenList("row-a/0-344", "row-a/6-344"),
         diagnostic=True,
     )
     assert (
@@ -123,7 +124,7 @@ printf "%s\\n" "PLAYED_ALONE row=row-a start=$3 held=113 stop=End"
         in capsys.readouterr().out
     )
     assert receipt.passed
-    assert FrozenList(job.name for job in receipt.jobs) == (
+    assert FrozenList.of(job.name for job in receipt.jobs) == (
         "diagnostic row-a/0-344",
         "diagnostic row-a/6-344",
     )
@@ -238,11 +239,11 @@ def test_reviewed_selection_binds_the_staged_tree_and_revision(
 
 @pytest.mark.parametrize(
     ("name", "value"),
-    FrozenList((
+    FrozenList(
         ("SM_CACHE", "../install/other-cache"),
         ("SM_AUDIO_NATIVE", "../install/missing-native"),
         ("SM_LOCK", "../other-lock.toml"),
-    )),
+    ),
 )
 def test_reviewed_selection_withholds_binding_for_wrong_inputs(
     tmp_path: Path,
@@ -251,7 +252,7 @@ def test_reviewed_selection_withholds_binding_for_wrong_inputs(
 ) -> None:
     job = reviewed_run(tmp_path)
     (tmp_path / "install/other-cache").mkdir()
-    environment = job.environment | FrozenOrderedDict(((name, value),))
+    environment = job.environment | FrozenOrderedDict((name, value))
     assert replace(job, environment=environment).start() == 0
     receipt = saved_receipt(job.output)
     assert receipt.passed
@@ -271,7 +272,7 @@ def test_reviewed_selection_withholds_binding_for_a_missing_native_directory(
     assert "movie" not in receipt.inputs
 
 
-@pytest.mark.parametrize("input_name", FrozenList((LOCK, MOVIE_PROGRESS)))
+@pytest.mark.parametrize("input_name", FrozenList(LOCK, MOVIE_PROGRESS))
 def test_reviewed_selection_requires_the_inputs_in_the_index(
     tmp_path: Path,
     input_name: str,
@@ -362,7 +363,7 @@ def test_an_interrupted_review_preserves_the_previous_receipt(
     assert job.start() == 0
     previous = job.output.read_bytes()
     details = job.output.with_name(f"{job.output.name}.details")
-    published = FrozenList(details.iterdir())
+    published = FrozenList.of(details.iterdir())
     command = """
 from sm_tools.shell.interfaces.lane.played_selection import run
 try:
@@ -381,7 +382,7 @@ except KeyboardInterrupt:
     assert result.returncode == 0, result.stderr
     assert "interrupted" in result.stdout
     assert job.output.read_bytes() == previous
-    assert FrozenList(details.iterdir()) == published
+    assert FrozenList.of(details.iterdir()) == published
 
 
 def run(
@@ -412,7 +413,7 @@ def run(
         revision="revision",
         name="played",
         inputs=FrozenOrderedDict[str, str](),
-        jobs=FrozenList(jobs),
+        jobs=FrozenList.of(jobs),
     )
     receipt = run_selection(
         selection,
@@ -420,7 +421,7 @@ def run(
         log=ignore,
         environment=environment,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         verb for verb, *_ in (call.command for call in cargo_calls(cargo))
     ) == (
         "metadata",
@@ -443,13 +444,13 @@ def selection_cargo(
     package = f"path+{verify.as_uri()}#verify@1"
     metadata = dumps(
         FrozenOrderedDict.of({
-            "packages": FrozenList((
+            "packages": FrozenList(
                 FrozenOrderedDict.of({
                     "id": package,
                     "name": "verify",
                     "manifest_path": str(verify / "Cargo.toml"),
-                }),
-            )),
+                })
+            ),
         }),
         default=dict,
     )

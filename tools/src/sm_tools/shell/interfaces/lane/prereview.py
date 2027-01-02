@@ -26,12 +26,12 @@ def read(*arguments: str, cwd: Path) -> Result[str, str]:
 def doc_lines(untracked: str, *, root: Path, diff: str) -> OrderedSequence[str]:
     changed = changed_docs(
         diff,
-        untracked=FrozenOrderedDict(
+        untracked=FrozenOrderedDict.of_pairs(
             (path, read_text(root / path))
             for path in map(PurePosixPath, untracked.splitlines())
         ),
     )
-    return FrozenList(
+    return FrozenList.of(
         finding
         for path, numbers in changed.items()
         for finding in doc_findings(
@@ -82,4 +82,4 @@ def run(arguments: OrderedSequence[str]) -> int:
 
 
 def main() -> int:
-    return run(FrozenList(sys.argv[1:]))
+    return run(FrozenList.of(sys.argv[1:]))

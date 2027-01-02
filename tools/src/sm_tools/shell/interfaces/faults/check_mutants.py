@@ -108,10 +108,10 @@ from sm_tools.shell.interfaces.ci.replay_data import check_cache, supplied
 lazy from sm_tools.core.ci.replay_selection import PlayedWindow
 
 REPLAY_CRASH_SIGNALS: Final = (SIGSEGV, SIGABRT, SIGILL, SIGBUS, SIGFPE)
-CRASHES: Final = FrozenList((
+CRASHES: Final = FrozenList(
     RUST_PANIC,
     *(-number for number in REPLAY_CRASH_SIGNALS),
-))
+)
 SELECTOR_VARIABLES: Final = ("GAMMA_ACTIVE", "GAMMA_REACH")
 REPLAY_SOURCES: Final = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE", "SM_BUNDLE")
 RECEIPT_PREFIXES: Final = ("format = 1", "replay: format = 1")
@@ -217,7 +217,7 @@ def played_receipt(
     case: str,
     window: PlayedWindow,
 ) -> Receipt | None:
-    lines = FrozenList(
+    lines = FrozenList.of(
         line
         for line in output.splitlines()
         if line.startswith((
@@ -338,7 +338,7 @@ def scratch_files(tree: Path) -> Iterator[Path]:
 
 
 def read_inputs(paths: Iterable[Path]) -> OrderedMapping[Path, bytes | None]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, path.read_bytes() if path.exists() else None) for path in paths
     )
 
@@ -352,7 +352,7 @@ class FrozenInputs:
     def check(self, root: Path) -> str:
         duration = timer()
         current = file_task(read_inputs, self.files)
-        listed = file_task(FrozenOrderedSet[Path], self.listing(root))
+        listed = file_task(FrozenOrderedSet[Path].of, self.listing(root))
         settled(
             check_inputs(
                 self.files,
@@ -410,10 +410,10 @@ def build_executable(
     shown(timing("compilation", seconds=elapsed))
     report = messages(built.stdout.decode("utf-8", errors="replace"))
     if built.returncode:
-        errors = FrozenList(
+        errors = FrozenList.of(
             row for row in report if isinstance(row, BuildError)
         )
-        sources = FrozenOrderedDict(
+        sources = FrozenOrderedDict.of_pairs(
             (error.file, read_bytes(root / error.file))
             for error in errors
             if error.file and is_file(root / error.file)
@@ -422,7 +422,7 @@ def build_executable(
             f"{named_error(error, sources=sources, faults=faults)}\n"
             for error in errors
         )
-        raise CargoBuildError(FrozenList(command), built, errors=errors)
+        raise CargoBuildError(FrozenList.of(command), built, errors=errors)
     packages = workspace_packages(root, cargo)
     match packages.get(resolved(root) / "crates/verify"):
         case str() as verify:
@@ -446,7 +446,7 @@ def replay_result(
         status=status,
         receipt=receipt(output, case=case),
         seconds=seconds,
-        diagnostics=FrozenList(
+        diagnostics=FrozenList.of(
             line
             for line in output.splitlines()
             if line.startswith((
@@ -502,11 +502,13 @@ def resolved_source(root: Path, *, source: SourceKey) -> Path:
     relative = settled(source_path(source))
     found = owned_source(
         resolved(root / relative),
-        adapters=FrozenOrderedSet(
+        adapters=FrozenOrderedSet.of(
             resolved(root / adapter.parent) / adapter.name
             for adapter in ADAPTERS
         ),
-        folders=FrozenList(resolved(root / folder) for folder in OWNER_FOLDERS),
+        folders=FrozenList.of(
+            resolved(root / folder) for folder in OWNER_FOLDERS
+        ),
     )
     return settled(found)
 
@@ -518,7 +520,7 @@ def sources(
 ) -> OrderedMapping[SourceKey, bytes]:
     for file in loaded.callers:
         _ = resolved_source(root, source=file)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (entry.file, resolved_source(root, source=entry.file).read_bytes())
         for entry in loaded.faults
     )
@@ -530,7 +532,7 @@ def selectable_files(
     inputs: FrozenInputs,
     loaded: Manifest,
 ) -> FrozenOrderedDict[PurePosixPath, bytes]:
-    files = FrozenOrderedDict(
+    files = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path.relative_to(root)), data)
         for path, data in inputs.files.items()
         if data is not None
@@ -542,7 +544,7 @@ def selectable_files(
     contents = (
         (file, settled(source_bytes(files, path=path))) for file, path in paths
     )
-    syntax = FrozenOrderedDict(
+    syntax = FrozenOrderedDict.of_pairs(
         (file, rust.parse(content)) for file, content in contents
     )
     return settled(selectable_sources(files, syntax=syntax, loaded=loaded))
@@ -585,8 +587,8 @@ def sync_tree(
 
 
 def check_dependencies(root: Path, *, tree: Path) -> None:
-    original = FrozenOrderedSet(replay_dependencies(root, locked=True))
-    selectable = FrozenOrderedSet(replay_dependencies(tree, locked=False))
+    original = FrozenOrderedSet.of(replay_dependencies(root, locked=True))
+    selectable = FrozenOrderedSet.of(replay_dependencies(tree, locked=False))
     settled(check_selector_dependencies(original, selectable=selectable))
 
 
@@ -634,7 +636,7 @@ def in_order[V](
     workers: int,
 ) -> Generator[V]:
     with ThreadPoolExecutor(workers) as pool:
-        futures = FrozenList(pool.submit(job) for job in jobs)
+        futures = FrozenList.of(pool.submit(job) for job in jobs)
         try:
             for future in futures:
                 done = future.result()
@@ -694,26 +696,30 @@ def replay_selectable(
     frozen: FrozenInputs,
     workers: int,
 ) -> OrderedSequence[str]:
-    cases = FrozenOrderedSet(entry.case for entry in faults.values())
-    baseline_jobs = FrozenList(
+    cases = FrozenOrderedSet.of(entry.case for entry in faults.values())
+    baseline_jobs = FrozenList.of(
         partial(check_baseline, build, case=case) for case in cases
     )
     with closing(in_order(baseline_jobs, workers=workers)) as results:
-        baselines = FrozenOrderedDict(until_missing(results, cases=cases))
+        baselines = FrozenOrderedDict(
+            source=until_missing(results, cases=cases)
+        )
     check_phase(build.tree, frozen=frozen, phase="baseline phase")
-    if unchecked := FrozenList(case for case in cases if case not in baselines):
+    if unchecked := FrozenList.of(
+        case for case in cases if case not in baselines
+    ):
         first, *_ = unchecked
-        return FrozenList((f"BASELINE FAILED {first}",))
-    fault_jobs = FrozenList(
+        return FrozenList(f"BASELINE FAILED {first}")
+    fault_jobs = FrozenList.of(
         partial(
             check_fault, build, ordinal=ordinal, entry=entry, baseline=baseline
         )
         for ordinal, entry in faults.items()
         if (baseline := baselines.get(entry.case)) is not None
     )
-    verdicts = FrozenList(in_order(fault_jobs, workers=workers))
+    verdicts = FrozenList.of(in_order(fault_jobs, workers=workers))
     check_phase(build.tree, frozen=frozen, phase="fault phase")
-    return FrozenList(failure for failure in verdicts if failure is not None)
+    return FrozenList.of(failure for failure in verdicts if failure is not None)
 
 
 def replay_environment(
@@ -742,7 +748,7 @@ def selectable_build[V](
     environment: OrderedMapping[str, str] | None = None,
 ) -> V:
     settings = FrozenOrderedDict(
-        replay_environment(root, environment=environment)
+        source=replay_environment(root, environment=environment)
     )
     scratch = root / SELECTABLE
     ensure_directory(scratch)
@@ -930,7 +936,7 @@ def run(arguments: OrderedSequence[str], *, root: Path) -> int:
     raw = read_bytes(root / MANIFEST)
     loaded, known = validated(root, raw=raw)
     if parsed.command == "rule-coverage":
-        logs = FrozenList(
+        logs = FrozenList.of(
             file_task(log.read_text, encoding="utf-8") for log in parsed.logs
         )
         coverage_lines = rule_coverage(
@@ -977,7 +983,7 @@ def list_cases(arguments: OrderedSequence[str], *, root: Path = ROOT) -> int:
     options = parser.parse(arguments)
     loaded = fault_manifest(read_bytes(root / MANIFEST).decode())
     catalog = repository_data.index(root / INDEX)
-    matches = FrozenList(
+    matches = FrozenList.of(
         scenarios(
             catalog,
             faults=loaded.faults,
@@ -1003,4 +1009,4 @@ def faults(arguments: OrderedSequence[str], *, root: Path = ROOT) -> int:
 
 
 def main() -> int:
-    return run(FrozenList(sys.argv[1:]), root=ROOT)
+    return run(FrozenList.of(sys.argv[1:]), root=ROOT)

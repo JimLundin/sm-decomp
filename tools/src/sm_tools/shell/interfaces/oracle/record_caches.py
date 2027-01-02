@@ -161,7 +161,9 @@ def held_frames(batch: Batch, *, row: str, requested: str) -> str | None:
     if not is_file(batch.cache / row / "lean.txt"):
         return None
     return batch.cache_check(
-        batch.cache, row=row, watches=FrozenList((requested,))
+        batch.cache,
+        row=row,
+        watches=FrozenList(requested),
     )
 
 
@@ -169,7 +171,7 @@ def carried_watches(batch: Batch, *, row: str, requested: str) -> str:
     if not is_file(batch.cache / row / "lean.txt"):
         return requested
     combined = batch.cache_check(
-        batch.cache, row=row, watches=FrozenList(("--carry-watches", requested))
+        batch.cache, row=row, watches=FrozenList("--carry-watches", requested)
     )
     return combined if combined is not None else requested
 
@@ -214,7 +216,10 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
         seconds = round(duration())
         frames = (
             batch.cache_check(
-                staged, row=row, watches=FrozenList((requested,)), log=log
+                staged,
+                row=row,
+                watches=FrozenList(requested),
+                log=log,
             )
             if status == 0
             else None
@@ -232,14 +237,14 @@ def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
 def cache_reader(environment: OrderedMapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
-        return FrozenList((checker, "cache-check"))
+        return FrozenList(checker, "cache-check")
     command = build_command(str(ROOT / "Cargo.toml"), artifacts=str(artifacts))
     _ = streamed(
         *command,
         check=True,
         env=environment,
     )
-    return FrozenList((str(artifacts / "verify/cache-check"),))
+    return FrozenList(str(artifacts / "verify/cache-check"))
 
 
 def missing_input(bundle: Path, *, rom: Path) -> str | None:
@@ -284,7 +289,7 @@ def record_rows(
     if refusal := reader_refusal(checker, lock=lock, environment=environment):
         _ = sys.stderr.write(f"{refusal}\n")
         return 2
-    oracle = FrozenList(
+    oracle = FrozenList.of(
         split(environment.get("ORACLE") or str(ROOT / "target/verify/oracle"))
     )
     work = Batch(
@@ -294,12 +299,12 @@ def record_rows(
         lock=lock,
         oracle=oracle,
         checker=checker,
-        environment=FrozenOrderedDict(environment.items()),
+        environment=FrozenOrderedDict(source=environment.items()),
     )
     jobs = int(jobs_of(arguments))
     with ThreadPoolExecutor(max_workers=jobs) as workers:
         worker = partial(record_row, batch=work)
-        done = FrozenList(workers.map(worker, rows))
+        done = FrozenList.of(workers.map(worker, rows))
     return 0 if all(done) else 1
 
 

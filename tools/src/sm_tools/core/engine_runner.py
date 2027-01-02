@@ -9,8 +9,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Err, Ok
 lazy import std.result
@@ -21,13 +21,13 @@ FAILURE_WIDTH: Final = 1200
 CargoPackageId = NewType("CargoPackageId", str)
 
 type CargoKind = Literal["lib", "bin", "test", "example", "bench"]
-CARGO_KINDS: Final = FrozenOrderedSet[CargoKind]((
+CARGO_KINDS: Final = FrozenOrderedSet[CargoKind](
     "lib",
     "bin",
     "test",
     "example",
     "bench",
-))
+)
 
 
 @final
@@ -66,7 +66,7 @@ def executable(
     report: OrderedSequence[Artifact | BuildError],
     target: CargoTarget,
 ) -> std.result.Result[str, Unselected]:
-    match matches := FrozenList(
+    match matches := FrozenList.of(
         row.executable
         for row in report
         if isinstance(row, Artifact) and target == row.target
@@ -105,13 +105,13 @@ class BuildGroup:
     def command(self) -> FrozenList[str]:
         context = self.context
         test = next(target.test for target in self.targets)
-        packages = FrozenOrderedSet(
+        packages = FrozenOrderedSet.of(
             target.package_id for target in self.targets
         )
-        selectors = FrozenOrderedSet(
+        selectors = FrozenOrderedSet.of(
             selector(target) for target in self.targets
         )
-        return FrozenList((
+        return FrozenList(
             context.cargo,
             *(("test", "--no-run") if test else ("build",)),
             "--locked",
@@ -128,7 +128,7 @@ class BuildGroup:
                 if context.features
                 else ()
             ),
-        ))
+        )
 
     def identity(
         self,
@@ -145,8 +145,8 @@ class BuildGroup:
             context.cargo,
             None
             if context.rustflags is not None
-            else FrozenList(inherited_flags),
-            FrozenList(
+            else FrozenList.of(inherited_flags),
+            FrozenList.of(
                 (target.package_id, target.kind, target.name, target.test)
                 for target in self.targets
             ),
@@ -161,9 +161,9 @@ def is_cargo_kind(kind: str) -> TypeIs[CargoKind]:
 def selector(target: CargoTarget) -> FrozenList[str]:
     match target.kind:
         case "lib":
-            return FrozenList(("--lib",))
+            return FrozenList("--lib")
         case "bin" | "test" | "example" | "bench":
-            return FrozenList((f"--{target.kind}", target.name))
+            return FrozenList(f"--{target.kind}", target.name)
         case _:
             assert_never(target.kind)
 
@@ -175,10 +175,10 @@ def group_key(row: BuildRequest) -> tuple[BuildContext, bool]:
 def build_groups(
     requests: OrderedSequence[BuildRequest],
 ) -> Iterator[BuildGroup]:
-    groups = grouped(requests, by=group_key)
+    groups = grouped(by=group_key).reduced(requests)
     for (context, _), found in groups.items():
-        targets = FrozenOrderedSet(request.target for request in found)
-        yield BuildGroup(context=context, targets=FrozenList(targets))
+        targets = FrozenOrderedSet.of(request.target for request in found)
+        yield BuildGroup(context=context, targets=FrozenList.of(targets))
 
 
 type Outcome = Literal["passed", "failed", "incomplete"]
@@ -240,7 +240,7 @@ def timing(subject: str, *, seconds: float) -> str:
 
 
 def failed_line(failures: OrderedSequence[str]) -> str:
-    shown = FrozenList(
+    shown = FrozenList.of(
         failure
         if len(failure) <= FAILURE_WIDTH
         else f"{failure[: FAILURE_WIDTH - 3]}..."

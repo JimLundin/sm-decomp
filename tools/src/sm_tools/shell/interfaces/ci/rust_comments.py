@@ -93,7 +93,7 @@ def mirror_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
         entry = row.get("entry")
         encoded = source.text.encode()
         functions = rust.visible_functions(encoded)
-        if FrozenList(functions).count(function) != 1:
+        if FrozenList.of(functions).count(function) != 1:
             yield Issue(
                 location=name,
                 message=f"mirror requires one visible function named {function}",
@@ -110,19 +110,19 @@ def source_issues(source_name: str, *, source: Source) -> Iterator[Issue]:
         source_name,
         source=source,
         kept=kept(source),
-        failures=FrozenOrderedDict(
+        failures=FrozenOrderedDict.of_pairs(
             (comment, failure(comment)) for comment in source.comments
         ),
     )
 
 
 def fixture_count_issues(found: OrderedSequence[Finding]) -> Iterator[Issue]:
-    fixture_paths = FrozenList(
+    fixture_paths = FrozenList.of(
         finding.path.as_posix()
         for finding in found
         if finding.path.full_match(RULE_FIXTURES)
     )
-    for file in FrozenOrderedSet((*BOOL_FIXTURES, *fixture_paths)):
+    for file in FrozenOrderedSet(*BOOL_FIXTURES, *fixture_paths):
         wanted = int(file in BOOL_FIXTURES)
         count = fixture_paths.count(file)
         if count != wanted:
@@ -154,7 +154,7 @@ def guarded_bools(arguments: Node) -> bool:
 
 
 def guarded_group(group: OrderedSequence[Node]) -> bool:
-    match FrozenList(token for token in group if not token.is_extra):
+    match FrozenList.of(token for token in group if not token.is_extra):
         case [keyword, nested]:
             return (
                 node_text(keyword).removeprefix("r#") == "expect"
@@ -215,23 +215,23 @@ def lint_count_issues(
     *,
     exceptions: Exceptions,
 ) -> Iterator[Issue]:
-    entries = FrozenList(
+    entries = FrozenList.of(
         entry for entry in exceptions.entries if entry.rule == EXCESSIVE_BOOLS
     )
-    declarations = FrozenList(
+    declarations = FrozenList.of(
         declaration
         for file, source in sources.items()
         if Path(file).is_relative_to(CLEAN)
         or matches(PurePosixPath(file), glob=RULE_FIXTURES)
         for declaration in lint_attributes(file, source)
     )
-    found = FrozenList(
+    found = FrozenList.of(
         result for result in declarations if isinstance(result, Finding)
     )
     yield from (result for result in declarations if isinstance(result, Issue))
     for entry in entries:
         yield from lint_entry_issues(entry)
-    source_findings = FrozenList(
+    source_findings = FrozenList.of(
         finding
         for finding in found
         if not finding.path.full_match(RULE_FIXTURES)
@@ -253,9 +253,9 @@ def lint_count_issues(
 
 
 def read_sources(listing: str) -> OrderedMapping[str, Source]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (file, rust_source(read_text(path)))
-        for file in FrozenOrderedSet(listing.split("\0"))
+        for file in FrozenOrderedSet.of(listing.split("\0"))
         if (path := Path(file)).is_file()
     )
 
@@ -279,7 +279,7 @@ def main(
     sources = file_task(read_sources, listed.stdout)
     settings = exceptions_at(Path())
     exceptions = decoded(settings, str(EXCEPTIONS), refusal=SystemExit)
-    if issues := FrozenList((
+    if issues := FrozenList(
         *exceptions.problems,
         *mirror_issues(sources),
         *lint_count_issues(sources, exceptions=exceptions),
@@ -310,7 +310,7 @@ def main(
                 source=source,
             )
         ),
-    )):
+    ):
         for issue in issues:
             _ = sys.stdout.write(f"{issue.location}: {issue.message}\n")
         _ = sys.stdout.write(f"Found {len(issues)} issues\n")

@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from fcntl import LOCK_EX, flock
 from os import environ, getpid, link, pathsep
 from shutil import which
@@ -8,7 +9,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, replace
+from std.record import record
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.lane.worktree import ADD_LOCK
@@ -23,12 +24,12 @@ IDENTITY: Final = FrozenOrderedDict.of({
     "GIT_COMMITTER_NAME": "worktree-check",
     "GIT_COMMITTER_EMAIL": "worktree-check@localhost",
 })
-LOCKS: Final = FrozenList((
+LOCKS: Final = FrozenList(
     ".cargo-lock",
     ".cargo-build-lock",
     ".cargo-artifact-lock",
-))
-DEP_INFO: Final = FrozenList(("deps/x.d", ".fingerprint/x-1/dep-lib-x"))
+)
+DEP_INFO: Final = FrozenList("deps/x.d", ".fingerprint/x-1/dep-lib-x")
 FAKE_TOOL: Final = f"""#!{executable}
 import os
 import sys
@@ -59,7 +60,7 @@ PYTHON_ADD: Final = (
 )
 MOVE: Final = "home issue move sm-decomp {} status in-progress"
 ASSIGN: Final = "home issue assign sm-decomp {}"
-NO_ISSUE: Final = FrozenList(("--no-issue",))
+NO_ISSUE: Final = FrozenList("--no-issue")
 NOTHING: Final = FrozenOrderedDict[str, str]()
 SOURCES: Final = FrozenOrderedDict.of({
     ".gitignore": "target/",
@@ -102,11 +103,11 @@ class Fixture:
     def tool_log(self) -> FrozenList[str]:
         log = self.tmp / "tools.log"
         text = log.read_text("utf-8") if log.exists() else ""
-        return FrozenList(text.splitlines())
+        return FrozenList.of(text.splitlines())
 
     @property
     def gh_calls(self) -> FrozenList[str]:
-        return FrozenList(map(command_of, self.tool_log))
+        return FrozenList.of(map(command_of, self.tool_log))
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
         done = output(
@@ -130,7 +131,8 @@ class Fixture:
             WORKTREE,
             *arguments,
             cwd=self.repo,
-            env=self.environment | FrozenOrderedDict(environment.items()),
+            env=self.environment
+            | FrozenOrderedDict(source=environment.items()),
         )
         return Ran(
             status=done.returncode,
@@ -139,7 +141,7 @@ class Fixture:
         )
 
     def without(self, *names: str) -> Fixture:
-        kept = FrozenOrderedDict(
+        kept = FrozenOrderedDict.of_pairs(
             (name, value)
             for name, value in self.environment.items()
             if name not in names
@@ -343,14 +345,14 @@ def landed_lane(fixture: Fixture, lane: str) -> Path:
 
 
 def refusing(fixture: Fixture, lane: str) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "add",
         lane,
         str(fixture.tmp / lane),
         "main",
         "--issue",
         "7",
-    ))
+    )
 
 
 def refused(ran: Ran) -> str:
@@ -394,7 +396,10 @@ def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
         with (common / ADD_LOCK).open("a+b") as lock:
             flock(lock, LOCK_EX)
             first, second = (workers.submit(add, lane) for lane in branches)
-        assert FrozenList(sorted((first.result(), second.result()))) == (0, 3)
+        assert FrozenList.of(sorted((first.result(), second.result()))) == (
+            0,
+            3,
+        )
     assert (
         sum((fixture.tmp / lane / "target").is_dir() for lane in branches) == 1
     )
@@ -454,9 +459,9 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
         "BRANCH",
         "WORKTREE",
     ]
-    assert FrozenOrderedSet(
+    assert FrozenOrderedSet.of(
         path for *_, path in (line.split("  ") for line in rows)
-    ) == FrozenOrderedSet(
+    ) == FrozenOrderedSet.of(
         map(str, (fixture.repo, fixture.seed, small, large, fresh))
     )
     assert next(line for line in lines if line.endswith(str(large))).split()[
@@ -498,7 +503,7 @@ def test_target_size_counts_each_linked_file_once(fixture: Fixture) -> None:
     assert size - reclaimable == shared.stat().st_blocks * 512
 
 
-@pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
+@pytest.mark.parametrize("kind", FrozenList("ordinary", "linked"))
 def test_prune_keeps_nested_git_checkout(
     fixture: Fixture,
     kind: Literal["ordinary", "linked"],
@@ -744,15 +749,15 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
 
 @pytest.mark.parametrize(
     "flags",
-    FrozenList((
-        FrozenList(()),
-        FrozenList(("--issue",)),
-        FrozenList(("--issue", "x")),
-        FrozenList(("--issue", "0")),
-        FrozenList(("--issue", "7", "--no-issue")),
-        FrozenList(("--no-issue", "--no-issue")),
-        FrozenList(("--isue", "7")),
-    )),
+    FrozenList(
+        FrozenList(),
+        FrozenList("--issue"),
+        FrozenList("--issue", "x"),
+        FrozenList("--issue", "0"),
+        FrozenList("--issue", "7", "--no-issue"),
+        FrozenList("--no-issue", "--no-issue"),
+        FrozenList("--isue", "7"),
+    ),
 )
 def test_add_takes_its_issues_or_no_issue(
     fixture: Fixture,
@@ -771,11 +776,11 @@ def test_add_claims_each_issue_through_home_and_status_names_them(
         "claimed",
         "main",
         NOTHING,
-        FrozenList(("--issue", "12", "--issue", "40", "--issue", "12")),
+        FrozenList("--issue", "12", "--issue", "40", "--issue", "12"),
     )
     assert "worktree: claimed #12: assigned to you, in-progress" in out
     assert "worktree: claimed #40: assigned to you, in-progress" in out
-    assert fixture.tool_log == FrozenList(
+    assert fixture.tool_log == FrozenList.of(
         f"{command} @projects token=set"
         for command in (
             MOVE.format(12),
@@ -797,7 +802,7 @@ def test_home_gets_the_gh_token_when_none_is_set(fixture: Fixture) -> None:
         "token",
         "main",
         FrozenOrderedDict.of({"FAKE_GH_TOKEN": "from-gh"}),
-        FrozenList(("--issue", "5")),
+        FrozenList("--issue", "5"),
     )
     assert "from-gh" not in out
     token, move, *_ = fixture.tool_log
@@ -811,14 +816,14 @@ def assert_no_lane(fixture: Fixture, lane: str) -> None:
 
 
 def claiming(fixture: Fixture) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "add",
         "unclaimed",
         str(fixture.tmp / "unclaimed"),
         "main",
         "--issue",
         "9",
-    ))
+    )
 
 
 def claim_failure(fixture: Fixture, ran: Ran) -> str:
@@ -841,7 +846,7 @@ def test_a_blocked_issue_stops_add_with_homes_reason(fixture: Fixture) -> None:
         result,
     )
     assert "Work starts once everything blocking it is built" in err
-    assert fixture.gh_calls == FrozenList((MOVE.format(9),))
+    assert fixture.gh_calls == FrozenList(MOVE.format(9))
 
 
 def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
@@ -853,7 +858,7 @@ def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
         fixture,
         result,
     )
-    assert fixture.gh_calls == FrozenList((MOVE.format(9), ASSIGN.format(9)))
+    assert fixture.gh_calls == FrozenList(MOVE.format(9), ASSIGN.format(9))
 
 
 def test_a_hung_home_times_out(fixture: Fixture) -> None:

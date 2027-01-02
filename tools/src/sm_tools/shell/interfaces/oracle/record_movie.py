@@ -64,7 +64,7 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
     _ = file_task(copyfile, INDEX, index)
     receipt = segment.folder / "played.toml"
     result = foreground(
-        FrozenList((
+        FrozenList(
             str(segment.tools / "replay"),
             "played",
             segment.row,
@@ -80,7 +80,7 @@ def check_window(segment: Segment, through: int, *, pin: str | None) -> int:
             str(segment.data / "native"),
             "--write",
             str(receipt),
-        )),
+        ),
         check=False,
     )
     return result.returncode or verify_played(
@@ -159,14 +159,14 @@ def capture_movie(
     lock = write_lock(
         folder / template.relative_to(ROOT),
         template=template,
-        rows=FrozenList((
+        rows=FrozenList(
             FrozenOrderedDict.of({
                 "id": row,
                 "start": "power-on",
                 "pads": movie.digest,
                 "frames": movie.frames,
-            }),
-        )),
+            })
+        ),
     )
     pad_file = folder / "pads" / f"{row}.pads"
     pad_file.parent.mkdir()

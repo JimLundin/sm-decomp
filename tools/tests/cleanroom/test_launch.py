@@ -139,8 +139,8 @@ def visible_files(role: Role, *, folder: Path, files: bytes) -> OrderedSet[str]:
         stdin=files,
         check=True,
     )
-    hidden = FrozenOrderedSet(ignored.stdout.decode().split("\0"))
-    return FrozenOrderedSet(
+    hidden = FrozenOrderedSet.of(ignored.stdout.decode().split("\0"))
+    return FrozenOrderedSet.of(
         path
         for path in files.decode().split("\0")
         if path and path not in hidden
@@ -148,11 +148,11 @@ def visible_files(role: Role, *, folder: Path, files: bytes) -> OrderedSet[str]:
 
 
 def test_confined_readers_can_follow_their_links(tmp_path: Path) -> None:
-    specs = FrozenOrderedSet(
+    specs = FrozenOrderedSet.of(
         path.relative_to(ROOT).as_posix() for path in spec_paths(ROOT).values()
     )
     assert specs
-    vectors = FrozenOrderedSet(
+    vectors = FrozenOrderedSet.of(
         path.relative_to(ROOT).as_posix()
         for path in (ROOT / "scenarios/vectors").glob("*.toml")
     )
@@ -175,7 +175,7 @@ def test_confined_readers_can_follow_their_links(tmp_path: Path) -> None:
         scope = doc_links.scope_of(
             map(PurePosixPath, files), prefix=PurePosixPath()
         )
-        texts = FrozenOrderedDict(
+        texts = FrozenOrderedDict.of_pairs(
             (path, (ROOT / path).read_text(encoding="utf-8"))
             for path in scope.sources
         )
@@ -235,7 +235,7 @@ def test_the_usage_names_the_launch() -> None:
 
 
 def environment(folder: Path) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         ("PATH", str(folder / "bin")),
         ("HOME", str(folder)),
         ("GIT_CONFIG_GLOBAL", "/dev/null"),
@@ -244,7 +244,7 @@ def environment(folder: Path) -> FrozenOrderedDict[str, str]:
         ("SM_SEED_DIR", str(folder / "no-seed")),
         ("SM_LANE_RESERVE_GB", "0"),
         ("SM_LANE_BUILD_GB", "0"),
-    ))
+    )
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -313,7 +313,7 @@ def invoke(*args: str, cwd: Path) -> Invocation:
     )
 
 
-@pytest.mark.parametrize("role", FrozenList(Role))
+@pytest.mark.parametrize("role", FrozenList.of(Role))
 def test_codex_projects_the_shared_role_policy(
     role: Role,
     tmp_path: Path,
@@ -321,14 +321,14 @@ def test_codex_projects_the_shared_role_policy(
     worktree, base = checkout(tmp_path)
     confined = confined_policy()
     assert verify_lane(worktree, LANE, base=base) == base
-    grants = FrozenList((CRATE,)) if role is Role.IMPLEMENTER else FrozenList()
+    grants = FrozenList(CRATE) if role is Role.IMPLEMENTER else FrozenList()
     own = (
         confined.implementer if role is Role.IMPLEMENTER else confined.reviewer
     )
     projection = project(
         worktree,
         role,
-        deny=FrozenList((*confined.shared, *own.deny)),
+        deny=FrozenList(*confined.shared, *own.deny),
         allow=confined.visible,
         crates=grants,
     )
@@ -337,11 +337,11 @@ def test_codex_projects_the_shared_role_policy(
         assert Path(SPEC) in projection.read
         assert Path(IMPLEMENTER) in projection.read
         assert Path(REVIEWER) not in projection.read
-        assert FrozenOrderedSet(projection.write) == FrozenOrderedSet((
+        assert FrozenOrderedSet.of(projection.write) == FrozenOrderedSet(
             Path(CRATE) / "Cargo.toml",
             Path(CRATE) / "src",
             Path(CRATE) / "tests",
-        ))
+        )
         assert all(
             Path(item) in projection.read
             or any(Path(item).is_relative_to(path) for path in projection.write)
@@ -391,12 +391,12 @@ def test_codex_refuses_untracked_content_in_a_writable_directory(
         _ = project(
             folder,
             Role.IMPLEMENTER,
-            deny=FrozenList((
+            deny=FrozenList(
                 *confined.shared,
                 *confined.implementer.deny,
-            )),
+            ),
             allow=confined.visible,
-            crates=FrozenList((CRATE,)),
+            crates=FrozenList(CRATE),
         )
 
 
@@ -410,10 +410,10 @@ def test_codex_stops_on_tracked_worktree_changes(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("options", "backend_message"),
-    FrozenList((
+    FrozenList(
         (("--provider", "codex"), "install Codex CLI"),
         ((), "install the verified"),
-    )),
+    ),
 )
 def test_launch_stops_before_printing_an_operator_command_when_backend_is_missing(
     options: OrderedSequence[str],

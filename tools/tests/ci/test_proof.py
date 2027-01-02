@@ -1,8 +1,8 @@
+from dataclasses import replace
 from typing import Final
 
 import pytest
 from std.collections import FrozenList
-from std.record import replace
 
 from sm_tools.core.ci.proof import (
     AUDIT,
@@ -41,7 +41,7 @@ def proof(
 
 @pytest.mark.parametrize(
     ("batch", "expected"),
-    FrozenList((
+    FrozenList(
         (FULL, SUCCESS),
         (jobs("checks", "replay"), FAILURE),
         (jobs("checks", REPORT), FAILURE),
@@ -57,7 +57,7 @@ def proof(
         (FULL.replace(b'"success"', b'"failure"'), FAILURE),
         (FULL.replace(b'"completed"', b'"in_progress"'), PENDING),
         (b"{}", FAILURE),
-    )),
+    ),
 )
 def test_every_landing_job_must_pass_in_one_attempt(
     batch: bytes,
@@ -68,7 +68,7 @@ def test_every_landing_job_must_pass_in_one_attempt(
 
 @pytest.mark.parametrize(
     "runs",
-    FrozenList((
+    FrozenList(
         VALID.replace(b"pull_request", b"push"),
         VALID.replace(b"pull_request", b"workflow_dispatch"),
         listing(workflow=AUDIT),
@@ -92,7 +92,7 @@ def test_every_landing_job_must_pass_in_one_attempt(
         ),
         b"1",
         b"bad",
-    )),
+    ),
 )
 def test_green_jobs_cannot_replace_trusted_identity(runs: bytes) -> None:
     assert proof(runs=runs) == FAILURE

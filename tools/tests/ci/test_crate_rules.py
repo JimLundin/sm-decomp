@@ -28,20 +28,20 @@ HER: Final = "Samus naming (no her)"
 def rules(text: str, source_name: str = GAME) -> Iterator[str]:
     return (
         found.rule
-        for found in source_findings(FrozenOrderedDict(((source_name, text),)))
+        for found in source_findings(FrozenOrderedDict((source_name, text)))
     )
 
 
 def lines(text: str, source_name: str) -> Iterator[int]:
     return (
         found.line
-        for found in source_findings(FrozenOrderedDict(((source_name, text),)))
+        for found in source_findings(FrozenOrderedDict((source_name, text)))
     )
 
 
 @pytest.mark.parametrize(
     ("code", "rule"),
-    FrozenList((
+    FrozenList(
         (Sample(name="probes"), "rule 4 (no probe or observer)"),
         ("struct Observer;", "rule 4 (no probe or observer)"),
         ("const A: u32 = 0x7E_0AF6;", "rule 5 (no SNES address literal)"),
@@ -118,7 +118,7 @@ def lines(text: str, source_name: str) -> Iterator[int]:
             Sample(name="serde_rename_deserialize"),
             "legacy name (no serde rename or alias)",
         ),
-    )),
+    ),
 )
 def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
     text = rust_text(code)
@@ -127,7 +127,7 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         Sample(name="probed"),
         Sample(name="larger_integer"),
         Sample(name="beyond_dma"),
@@ -148,17 +148,17 @@ def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
         Sample(name="serde_rename_all"),
         Sample(name="other_rename"),
         Sample(name="serde_rename_in_text"),
-    )),
+    ),
 )
 def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
     text = rust_text(code)
-    assert FrozenList(rules(text)) == FrozenList()
+    assert FrozenList.of(rules(text)) == FrozenList()
 
 
 def test_legacy_names_say_how_to_fix_them() -> None:
     code = sample("serde_rename_lines")
-    found = source_findings(FrozenOrderedDict(((GAME, code),)))
-    assert FrozenList((issue.line, issue.detail) for issue in found) == (
+    found = source_findings(FrozenOrderedDict((GAME, code)))
+    assert FrozenList.of((issue.line, issue.detail) for issue in found) == (
         (2, LEGACY_DETAIL),
     )
     assert LEGACY_DETAIL.endswith(
@@ -169,26 +169,25 @@ def test_legacy_names_say_how_to_fix_them() -> None:
 def test_rules_keep_to_their_crates() -> None:
     code = "struct Observer;\nfn f(wram: &[u8]) { let a = 0x2100; }\n#[expect(x)]\nfn g() {}"
     assert (
-        FrozenList(rules(code, "crates/clean/hud/src/lib.rs")) == FrozenList()
+        FrozenList.of(rules(code, "crates/clean/hud/src/lib.rs"))
+        == FrozenList()
     )
-    assert FrozenList(rules(code, "crates/data/src/lib.rs")) == FrozenList((
+    assert FrozenList.of(rules(code, "crates/data/src/lib.rs")) == FrozenList(
         "rule 4 (no probe or observer)",
         "K8 (no expect)",
-    ))
+    )
 
 
 def test_her_names_are_found_in_every_crate_with_their_fix() -> None:
     found = source_findings(
-        FrozenOrderedDict((
-            ("crates/clean/hud/src/lib.rs", "mod her_control;"),
-        ))
+        FrozenOrderedDict(("crates/clean/hud/src/lib.rs", "mod her_control;"))
     )
-    assert FrozenList(item.detail for item in found) == FrozenList((
+    assert FrozenList.of(item.detail for item in found) == FrozenList(
         (
             "her_control: this name says her for Samus; fix: name it samus_… or"
             " player_… (SamusPoses, player_height)"
         ),
-    ))
+    )
 
 
 def test_her_rule_names_are_found_outside_fences() -> None:
@@ -223,8 +222,8 @@ before = '''name = "her"'''
 name = "played-fades-here-and-there"
 rule = "interface-hud/SamusBlink"
 """
-    found = FrozenList(fault_findings(text))
-    assert FrozenList((str(item.path), item.line) for item in found) == (
+    found = FrozenList.of(fault_findings(text))
+    assert FrozenList.of((str(item.path), item.line) for item in found) == (
         ("tools/mutants.toml", 3),
         ("tools/mutants.toml", 4),
     )
@@ -232,11 +231,11 @@ rule = "interface-hud/SamusBlink"
 
 def test_colour_is_declared_only_by_its_owners() -> None:
     code = sample("colour_declaration")
-    assert FrozenList(lines(code, "crates/clean/hud/src/lib.rs")) == FrozenList((
-        1,
-    ))
+    assert FrozenList.of(
+        lines(code, "crates/clean/hud/src/lib.rs")
+    ) == FrozenList(1)
     assert (
-        FrozenList(lines(code, "crates/clean/render/src/palette.rs"))
+        FrozenList.of(lines(code, "crates/clean/render/src/palette.rs"))
         == FrozenList()
     )
 
@@ -269,14 +268,15 @@ mod authored;
 
 
 def test_replay_debug_text_is_found_outside_tests_and_failure_text() -> None:
-    assert FrozenList(lines(DEBUG, REPLAY)) == FrozenList((3, 20))
+    assert FrozenList.of(lines(DEBUG, REPLAY)) == FrozenList(3, 20)
     assert (
-        FrozenList(lines(DEBUG, "crates/verify/src/other.rs")) == FrozenList()
+        FrozenList.of(lines(DEBUG, "crates/verify/src/other.rs"))
+        == FrozenList()
     )
 
 
 def test_replay_debug_text_skips_test_modules_and_files() -> None:
-    texts = FrozenOrderedDict[str, str]((
+    texts = FrozenOrderedDict[str, str](
         (REPLAY, "#[cfg(test)]\nmod authored;\n"),
         (
             "crates/verify/src/replay/authored.rs",
@@ -291,10 +291,10 @@ def test_replay_debug_text_skips_test_modules_and_files() -> None:
             'fn a() { format!("{x:?}"); }',
         ),
         ("crates/verify/src/replay/case.rs", 'fn a() { format!("{x:?}"); }'),
-    ))
-    assert FrozenList(
+    )
+    assert FrozenList.of(
         found.path for found in source_findings(texts)
-    ) == FrozenList((PurePosixPath("crates/verify/src/replay/case.rs"),))
+    ) == FrozenList(PurePosixPath("crates/verify/src/replay/case.rs"))
 
 
 WORKSPACE: Final = """{
@@ -326,7 +326,7 @@ def inventory(data: bytes) -> Iterator[str]:
 
 
 @pytest.mark.parametrize(
-    "text", FrozenList(("", "[lints.rust]\nwarnings = 'deny'\n"))
+    "text", FrozenList("", "[lints.rust]\nwarnings = 'deny'\n")
 )
 def test_every_workspace_member_must_inherit_lints(text: str) -> None:
     engine = PurePosixPath("engine/Cargo.toml")
@@ -337,39 +337,39 @@ def test_every_workspace_member_must_inherit_lints(text: str) -> None:
     found = check_inventory(
         WORKSPACE, ledger=CRATE_TABLE, registry=b"", load=load
     )
-    assert FrozenList(f.path for f in found) == (engine,)
+    assert FrozenList.of(f.path for f in found) == (engine,)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:
-    assert not FrozenList(inventory(CRATE_TABLE))
+    assert not FrozenList.of(inventory(CRATE_TABLE))
 
 
 def test_crate_inventory_requires_a_row_for_each_member() -> None:
-    assert FrozenList(inventory(b'engine = ["types"]')) == (
+    assert FrozenList.of(inventory(b'engine = ["types"]')) == (
         "missing row for types",
     )
-    assert FrozenList(inventory(CRATE_TABLE + b"gone = []")) == (
+    assert FrozenList.of(inventory(CRATE_TABLE + b"gone = []")) == (
         "stale row for gone",
     )
 
 
 def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
-    assert FrozenList(inventory(b"engine = []\ntypes = []")) == (
+    assert FrozenList.of(inventory(b"engine = []\ntypes = []")) == (
         "engine is missing types",
     )
-    assert FrozenList(inventory(b'engine = ["types"]\ntypes = ["engine"]')) == (
-        "types has stale dependency engine",
-    )
+    assert FrozenList.of(
+        inventory(b'engine = ["types"]\ntypes = ["engine"]')
+    ) == ("types has stale dependency engine",)
 
 
 @pytest.mark.parametrize(
     "data",
-    FrozenList((
+    FrozenList(
         b"invalid",
         b"engine = 12",
         b'engine = ["types", "types"]',
         b"types = []\ntypes = []",
-    )),
+    ),
 )
 def test_an_unreadable_crate_inventory_is_an_error(data: bytes) -> None:
     with pytest.raises(ValueError, match="crate-dependencies"):
@@ -391,32 +391,33 @@ mod tests {
     const EXPECTED: VramWord = VramWord(0x7220);
 }
 """
-    assert FrozenList(lines(text, GAME)) == (3, 4, 5, 6, 8)
+    assert FrozenList.of(lines(text, GAME)) == (3, 4, 5, 6, 8)
     assert (
-        FrozenList(lines(text, "crates/game/src/exact/vram_map.rs"))
+        FrozenList.of(lines(text, "crates/game/src/exact/vram_map.rs"))
         == FrozenList()
     )
     assert (
-        FrozenList(lines(text, "crates/game/src/exact/tests.rs"))
+        FrozenList.of(lines(text, "crates/game/src/exact/tests.rs"))
         == FrozenList()
     )
 
 
 def test_crate_rules_reject_raw_video_writes() -> None:
     code = "fn step() { let image = &mut video.memory; image.vram.clear(); }"
-    assert FrozenList(rules(code)) == FrozenList(("video-write",))
+    assert FrozenList.of(rules(code)) == FrozenList("video-write")
     assert (
-        FrozenList(rules(code, "crates/game/src/exact/encode/example.rs"))
+        FrozenList.of(rules(code, "crates/game/src/exact/encode/example.rs"))
         == FrozenList()
     )
     assert (
-        FrozenList(rules(code, "crates/verify/src/example.rs")) == FrozenList()
+        FrozenList.of(rules(code, "crates/verify/src/example.rs"))
+        == FrozenList()
     )
 
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         Sample(name="asset_address"),
         "struct Scene(pub crate::dma::BusAddress);",
         Sample(name="asset_bytes"),
@@ -426,18 +427,18 @@ def test_crate_rules_reject_raw_video_writes() -> None:
         "struct Scene<'a> { upload: std::borrow::Cow<'a, [u8]> }",
         "struct Scene { upload: (Tile, Option<&'static [u8]>) }",
         "struct Scene { upload: [Vec<u8>; 2] }",
-    )),
+    ),
 )
 def test_asset_struct_fields_refuse_raw_transfers_and_addresses(
     code: str | Sample,
 ) -> None:
     text = rust_text(code)
-    assert FrozenList(rules(text, ASSET)) == FrozenList(("asset field",))
+    assert FrozenList.of(rules(text, ASSET)) == FrozenList("asset field")
 
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "fn read(source: RomAddress) -> Vec<u8> { todo!() }",
         "struct Scene { read: fn(RomAddress) -> Vec<u8> }",
         "struct Scene { tiles: Vec<Tile>, tile: [[u8; 8]; 8], key: u16 }",
@@ -446,26 +447,26 @@ def test_asset_struct_fields_refuse_raw_transfers_and_addresses(
         "#[cfg(test)] struct Scene(Box<[u8]>);",
         "struct Scene { #[cfg(test)] fixture: Vec<u8> }",
         "struct Scene(#[cfg(test)] pub Vec<u8>);",
-    )),
+    ),
 )
 def test_asset_rule_skips_other_uses(code: str) -> None:
-    assert FrozenList(rules(code, ASSET)) == FrozenList()
+    assert FrozenList.of(rules(code, ASSET)) == FrozenList()
 
 
 def test_asset_rule_skips_test_files_and_other_crates() -> None:
-    texts = FrozenOrderedDict[str, str]((
+    texts = FrozenOrderedDict[str, str](
         (ASSET, "#[cfg(test)] mod fixtures;"),
         ("crates/data/src/assets/scene/fixtures.rs", "struct Raw(Vec<u8>);"),
         ("crates/data/src/assets/scene/tests.rs", "struct Raw(Vec<u8>);"),
         ("crates/data/src/assets/scene_tests.rs", "struct Raw(Vec<u8>);"),
         ("crates/import/src/scene.rs", "struct Source(RomAddress);"),
-    ))
+    )
     assert source_findings(texts) == FrozenList()
 
 
 @pytest.mark.parametrize(
     "code",
-    FrozenList((
+    FrozenList(
         "#[derive(Serialize)] struct Saved { pressed: bool }",
         "enum Pose { Hidden(Option<::core::primitive::bool>) }",
         "type State = (u16, [std::primitive::bool; 4]);",
@@ -480,13 +481,13 @@ def test_asset_rule_skips_test_files_and_other_crates() -> None:
         "fn sample() { <bool as serde::Deserialize>::deserialize(input); }",
         "fn sample() { <bool>::deserialize(input); }",
         "fn sample() { let read = core::primitive::bool::deserialize; }",
-    )),
+    ),
 )
 def test_named_cases_find_explicit_storage_and_wire_adapters(
     code: str | Sample,
 ) -> None:
     text = rust_text(code)
-    assert FrozenList(rules(text, REPLAY)) == ("named case",)
+    assert FrozenList.of(rules(text, REPLAY)) == ("named case",)
 
 
 def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:
@@ -511,7 +512,7 @@ def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:
         fn collect() -> bool { Local.serialize_bool(false) }
         const MESSAGE: &str = "#[serde(from = \"bool\")]";
     """
-    assert not FrozenList(rules(code, REPLAY))
+    assert not FrozenList.of(rules(code, REPLAY))
 
 
 def test_named_cases_find_nested_fixture_booleans() -> None:
@@ -522,8 +523,8 @@ outputs = { lamps = ["Lit", true], active = false }
 name = "true"
 quantity = 1 # false
 """
-    found = fixture_findings(FrozenOrderedDict(((fixture, text),)))
-    assert FrozenList((issue.path, issue.detail) for issue in found) == (
+    found = fixture_findings(FrozenOrderedDict((fixture, text)))
+    assert FrozenList.of((issue.path, issue.detail) for issue in found) == (
         (
             PurePosixPath(fixture),
             "cut[0].outputs.lamps[1]: use a named case in the fixture",
@@ -537,8 +538,8 @@ quantity = 1 # false
 
 def test_named_cases_report_bad_toml() -> None:
     fixture = "scenarios/replay/sample.toml"
-    found = fixture_findings(FrozenOrderedDict(((fixture, "value = [true"),)))
-    assert FrozenList(issue.path for issue in found) == (
+    found = fixture_findings(FrozenOrderedDict((fixture, "value = [true")))
+    assert FrozenList.of(issue.path for issue in found) == (
         PurePosixPath(fixture),
     )
 

@@ -1,10 +1,10 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
 from std.result import raised
 
 from sm_tools.core.repository.data import ReplayCaseId
@@ -67,7 +67,7 @@ class Baseline(TypedDict, extra_items=TomlValue):
 
 
 def stock_case(index: Index, identity: str) -> Case:
-    [stock] = FrozenList(
+    [stock] = FrozenList.of(
         case for case in index.get("case") if case.get("id") == identity
     )
     return stock
@@ -136,7 +136,7 @@ def catalogue(
     ensure_directory(index_path.parent)
     document: FrozenOrderedDict[str, TomlValue] = FrozenOrderedDict.of({
         **index,
-        "case": FrozenList((*cases, named)),
+        "case": FrozenList(*cases, named),
     })
     raised(
         write_toml(
@@ -173,7 +173,7 @@ def write_floor(
     document: FrozenOrderedDict[str, TomlValue] = FrozenOrderedDict.of({
         **baseline,
         "index_sha256": sha256(index_path),
-        "case": FrozenList((*baseline.get("case"), floor)),
+        "case": FrozenList(*baseline.get("case"), floor),
     })
     raised(
         write_toml(
@@ -286,7 +286,7 @@ def record(
 
 def check_pair(segment: Segment, lock: Path, *, recipe: Recipe) -> int:
     return segment.replay(
-        FrozenList((recipe.get("case"),)),
+        FrozenList(recipe.get("case")),
         bundle=segment.folder,
         receipt="control.toml",
     ) or check_reference(segment, lock, recipe=recipe)
@@ -324,7 +324,7 @@ def register_reference(
         segment.folder, recipe, cut=recipe.get("cut"), predecessor=predecessor
     )
     return segment.replay(
-        FrozenList((recipe.get("candidate_case"),)),
+        FrozenList(recipe.get("candidate_case")),
         bundle=segment.folder,
         receipt="candidate.toml",
         catalogue=ReplayCatalogue(

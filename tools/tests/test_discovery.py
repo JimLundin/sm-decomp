@@ -12,7 +12,7 @@ def test_every_test_file_is_in_a_package() -> None:
         for test in TESTS.rglob("test*.py")
         for folder in test.relative_to(TESTS).parents[:-1]
     )
-    missing = FrozenList(
+    missing = FrozenList.of(
         f"tests/{folder}"
         for folder in folders
         if not (TESTS / folder / "__init__.py").is_file()

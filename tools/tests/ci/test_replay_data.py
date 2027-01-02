@@ -173,12 +173,12 @@ def test_good_asset_installs_its_trees(tmp_path: Path) -> None:
     assert (installed / "cache/nested/file.txt").read_text() == "a record"
     assert (installed / "native/nested/file.txt").read_text() == "a fixture"
     assert installed.is_symlink()
-    assert FrozenList(files.installs()) == (installed.resolve(),)
+    assert FrozenList.of(files.installs()) == (installed.resolve(),)
 
 
 @pytest.mark.parametrize(
     "change",
-    FrozenList(("rom", "record", "native", "manifest", "rewritten-manifest")),
+    FrozenList("rom", "record", "native", "manifest", "rewritten-manifest"),
 )
 def test_verified_inputs_reject_a_changed_install(
     tmp_path: Path,
@@ -234,7 +234,7 @@ def test_pack_reports_the_canonical_manifest_pin(
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
-    reported = FrozenOrderedDict(
+    reported = FrozenOrderedDict.of_pairs(
         (name, value)
         for line in capsys.readouterr().out.splitlines()
         if (parts := line.split(maxsplit=1))
@@ -310,16 +310,16 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
     )
     for refused in unsafe:
         asset = files.encrypted(
-            FrozenList((
+            FrozenList(
                 member("cache", tmp_path),
                 member("cache/file", plain),
                 refused,
-            ))
+            )
         )
         with pytest.raises(SystemExit):
             files.fetch(asset)
         assert not files.destination.exists()
-        assert not FrozenList(files.installs())
+        assert not FrozenList.of(files.installs())
 
 
 def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
@@ -327,15 +327,15 @@ def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
     plain = tmp_path / "plain"
     _ = plain.write_bytes(b"x")
     asset = files.encrypted(
-        FrozenList((
+        FrozenList(
             member("cache", plain),
             member("cache/file", plain),
-        ))
+        )
     )
     with pytest.raises(NotADirectoryError):
         files.fetch(asset)
     assert not files.destination.exists()
-    assert not FrozenList(files.installs())
+    assert not FrozenList.of(files.installs())
 
 
 def test_check_reads_the_install_through_the_symlink(tmp_path: Path) -> None:
@@ -369,7 +369,7 @@ addaudithook(observe)
     assert (old / "cache/nested/file.txt").read_text() == "a record"
     files.fetch(files.packed("a third record"))
     assert not old.exists()
-    installed = FrozenList(files.installs())
+    installed = FrozenList.of(files.installs())
     assert len(installed) == 2
 
 
@@ -517,25 +517,25 @@ raise SystemExit(0)
 def test_setup_and_check_default_to_the_runners_installation(
     tmp_path: Path,
 ) -> None:
-    fetch = replay_data.arguments(FrozenList(("fetch",)))
+    fetch = replay_data.arguments(FrozenList("fetch"))
     assert isinstance(fetch, replay_data.Fetch)
     assert fetch.rom == Path("rom/sm.smc")
     assert fetch.destination == replay_data.installed()
-    check = replay_data.arguments(FrozenList(("check",)))
+    check = replay_data.arguments(FrozenList("check"))
     assert isinstance(check, replay_data.Check)
     assert check.destination == fetch.destination
     custom = replay_data.arguments(
-        FrozenList(("fetch", "other.smc", str(tmp_path)))
+        FrozenList("fetch", "other.smc", str(tmp_path))
     )
     assert isinstance(custom, replay_data.Fetch)
     assert (custom.rom, custom.destination) == (Path("other.smc"), tmp_path)
-    explicit = replay_data.arguments(FrozenList(("check", str(tmp_path))))
+    explicit = replay_data.arguments(FrozenList("check", str(tmp_path)))
     assert isinstance(explicit, replay_data.Check)
     assert explicit.destination == tmp_path
 
 
 def test_fetch_refuses_a_third_positional_argument() -> None:
-    given = FrozenList(("fetch", "rom.smc", "installation", "extra"))
+    given = FrozenList("fetch", "rom.smc", "installation", "extra")
     with pytest.raises(SystemExit) as stopped:
         _ = replay_data.arguments(given)
     assert stopped.value.code == 2
@@ -579,14 +579,17 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     head = b"# sm-decomp record cache lean 2\n"
     index = TarInfo("cache/row/lean.txt")
     index.size = len(head)
-    asset = files.encrypted(FrozenList((index,)), content=head)
+    asset = files.encrypted(
+        FrozenList(index),
+        content=head,
+    )
     with pytest.raises(SystemExit, match="record cache is not in the format"):
         files.fetch(asset)
-    assert FrozenList(files.installs()) == (installed,)
+    assert FrozenList.of(files.installs()) == (installed,)
 
 
 @pytest.mark.parametrize(
-    "version", FrozenList(("1", "2", "")), ids=("lean-1", "lean-2", "missing")
+    "version", FrozenList("1", "2", ""), ids=("lean-1", "lean-2", "missing")
 )
 def test_pack_refuses_retired_or_missing_cache_indexes(
     tmp_path: Path,
@@ -605,7 +608,7 @@ def test_pack_refuses_retired_or_missing_cache_indexes(
     out = tmp_path / "out"
     with pytest.raises(SystemExit, match="record cache"):
         pack(source, files.rom, out=out, pins=PINS)
-    assert not FrozenList(out.iterdir())
+    assert not FrozenList.of(out.iterdir())
     assert not capsys.readouterr().out
 
 
@@ -686,7 +689,7 @@ def test_parallel_readers_receive_only_their_own_install(
     for root in roots:
         root.mkdir()
     with ThreadPoolExecutor(max_workers=2) as pool:
-        readers = FrozenList(
+        readers = FrozenList.of(
             pool.submit(
                 read_install, layout(root), started=started, released=released
             )
@@ -697,7 +700,9 @@ def test_parallel_readers_receive_only_their_own_install(
         assert (environ.get("SM_ROM"), environ.get("SM_CACHE")) == ambient
         for _ in readers:
             released.put(None)
-        assert FrozenList(reader.result(timeout=5) for reader in readers) == (
+        assert FrozenList.of(
+            reader.result(timeout=5) for reader in readers
+        ) == (
             0,
             0,
         )

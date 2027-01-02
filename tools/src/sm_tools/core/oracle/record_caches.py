@@ -25,7 +25,7 @@ DEFAULT_JOBS: Final = "8"
 JOBS_ARGUMENT: Final = 4
 STANDARD_INPUT: Final = "-"
 JOBS_REFUSAL: Final = "jobs must be a positive integer"
-BUNDLE_PARTS: Final = FrozenList(("pads", "seeds"))
+BUNDLE_PARTS: Final = FrozenList("pads", "seeds")
 
 
 def rows_of(text: str) -> FrozenList[str]:
@@ -33,8 +33,8 @@ def rows_of(text: str) -> FrozenList[str]:
         "".join(kept.split())
         for kept, _, _ in (line.partition("#") for line in text.splitlines())
     )
-    selected = FrozenOrderedSet(row for row in rows if row)
-    return FrozenList(selected)
+    selected = FrozenOrderedSet.of(row for row in rows if row)
+    return FrozenList.of(selected)
 
 
 def jobs_of(arguments: OrderedSequence[str]) -> str:
@@ -56,7 +56,7 @@ def missing_rom(rom: str) -> str:
 
 
 def build_command(manifest: str, *, artifacts: str) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "cargo",
         "build",
         "--quiet",
@@ -71,7 +71,7 @@ def build_command(manifest: str, *, artifacts: str) -> FrozenList[str]:
         "oracle",
         "--bin",
         "cache-check",
-    ))
+    )
 
 
 def reader_unavailable(checker: str) -> str:
@@ -91,7 +91,7 @@ def lock_rows_command(
     *,
     lock: str,
 ) -> FrozenList[str]:
-    return FrozenList((*checker, lock))
+    return FrozenList(*checker, lock)
 
 
 @final
@@ -110,14 +110,14 @@ def cache_check_command(
     row: str,
     watches: OrderedSequence[str],
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         *checker,
         recording.lock,
         recording.bundle,
         cache,
         row,
         *watches,
-    ))
+    )
 
 
 def corpus_command(
@@ -129,7 +129,7 @@ def corpus_command(
     watches: str,
 ) -> FrozenList[str]:
     watch = ("--watch-pcs", watches) if watches else ()
-    return FrozenList((
+    return FrozenList(
         *oracle,
         "corpus",
         recording.rom,
@@ -140,7 +140,7 @@ def corpus_command(
         "--only",
         row,
         *watch,
-    ))
+    )
 
 
 def invalid_row(row: str) -> str:

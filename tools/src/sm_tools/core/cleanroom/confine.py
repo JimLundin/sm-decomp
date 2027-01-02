@@ -3,7 +3,7 @@ from typing import Final
 
 from std.collections import FrozenList, OrderedSequence
 
-UNSEEN_TOOLS: Final = FrozenList(("WebFetch", "WebSearch"))
+UNSEEN_TOOLS: Final = FrozenList("WebFetch", "WebSearch")
 
 
 class Role(Enum):
@@ -19,4 +19,4 @@ def deny_rules(
 ) -> FrozenList[str]:
     reads = (f"Read(/{worktree}/{path})" for path in patterns)
     run = (f"Bash({command} *)" for command in commands)
-    return FrozenList((*reads, *UNSEEN_TOOLS, *run))
+    return FrozenList(*reads, *UNSEEN_TOOLS, *run)

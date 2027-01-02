@@ -61,7 +61,7 @@ def local_variation(script: str, arguments: OrderedSequence[str]) -> int:
 
 
 def variation(arguments: OrderedSequence[str]) -> int:
-    args = FrozenList(arguments[1:])
+    args = FrozenList.of(arguments[1:])
     match arguments:
         case ["reduce", *_]:
             if not args or any(
@@ -87,7 +87,7 @@ def variation(arguments: OrderedSequence[str]) -> int:
 
 
 def dispatch(arguments: OrderedSequence[str]) -> int:
-    args = FrozenList(arguments[1:])
+    args = FrozenList.of(arguments[1:])
     match arguments:
         case ["vary", *_]:
             with measured("oracle vary", args):
@@ -120,4 +120,4 @@ def dispatch(arguments: OrderedSequence[str]) -> int:
 
 
 def main() -> int:
-    return dispatch(FrozenList(argv[1:]))
+    return dispatch(FrozenList.of(argv[1:]))

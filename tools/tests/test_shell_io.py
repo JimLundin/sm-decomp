@@ -104,7 +104,7 @@ with socket.socket(socket.AF_UNIX) as listener:
 
 @pytest.mark.parametrize(
     ("runner", "ending"),
-    FrozenList((
+    FrozenList(
         ("streamed", "interrupted"),
         ("lines", "interrupted"),
         ("tee", "interrupted"),
@@ -116,7 +116,7 @@ with socket.socket(socket.AF_UNIX) as listener:
         ("output", "exited"),
         ("redirected", "interrupted"),
         ("redirected", "timeout"),
-    )),
+    ),
 )
 def test_aborted_command_stops_descendants_before_its_lease_ends(
     runner: str,
@@ -172,7 +172,7 @@ os.write(1, b"third")
 raise SystemExit(7)
 """
     result = folded_lines(
-        FrozenList((executable, "-c", script)), initial="", consume=add
+        FrozenList(executable, "-c", script), initial="", consume=add
     )
     assert result == ("first\nsecond\nthird", 7)
 
@@ -210,7 +210,7 @@ raise SystemExit(7)
         "-c",
         script,
         cwd=tmp_path,
-        env=FrozenOrderedDict((("VALUE", "test value"),)),
+        env=FrozenOrderedDict(("VALUE", "test value")),
         timeout=10,
     )
     assert result.returncode == 7
@@ -231,7 +231,7 @@ print(sys.argv[1], file=sys.stderr)
         (tmp_path / "answers").open("wb") as answers,
     ):
         result = foreground(
-            FrozenList((executable, "-c", script, str(tmp_path))),
+            FrozenList(executable, "-c", script, str(tmp_path)),
             stdout=answers,
             stderr=errors,
         )

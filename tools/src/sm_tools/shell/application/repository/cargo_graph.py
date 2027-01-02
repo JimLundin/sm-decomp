@@ -127,7 +127,7 @@ def resolved_of(
         case None:
             return Err(Unlisted(node=node.get("id")))
         case package:
-            features = FrozenList(node.get("features", ()))
+            features = FrozenList.of(node.get("features", ()))
             return Ok(
                 Resolved(
                     id=node.get("id"),
@@ -136,8 +136,8 @@ def resolved_of(
                     source=package.get("source"),
                     path=local_path(package, root=root),
                     features=features,
-                    edges=FrozenOrderedDict(
-                        (edge.get("pkg"), FrozenOrderedSet(edge_kinds(edge)))
+                    edges=FrozenOrderedDict.of_pairs(
+                        (edge.get("pkg"), FrozenOrderedSet.of(edge_kinds(edge)))
                         for edge in node.get("deps", ())
                     ),
                 )
@@ -145,7 +145,7 @@ def resolved_of(
 
 
 def graph_of(payload: MetadataPayload) -> Result[Graph, Unlisted]:
-    packages = FrozenOrderedDict(
+    packages = FrozenOrderedDict.of_pairs(
         (package.get("id"), package) for package in payload.get("packages", ())
     )
     resolve = payload.get("resolve")
@@ -159,11 +159,13 @@ def graph_of(payload: MetadataPayload) -> Result[Graph, Unlisted]:
         case Err(unlisted):
             return Err(unlisted)
         case Ok(found):
-            members = FrozenOrderedSet(payload.get("workspace_members", ()))
+            members = FrozenOrderedSet.of(payload.get("workspace_members", ()))
             return Ok(
                 Graph(
                     members=members,
-                    nodes=FrozenOrderedDict((node.id, node) for node in found),
+                    nodes=FrozenOrderedDict.of_pairs(
+                        (node.id, node) for node in found
+                    ),
                 )
             )
         case _:

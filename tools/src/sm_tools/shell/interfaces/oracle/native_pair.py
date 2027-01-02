@@ -43,21 +43,23 @@ def branch_pads(source: bytes, edit: Edit) -> bytes:
     if operation != "oppose-dominant-horizontal":
         message = "pad_edit_operation"
         raise ValueError(message)
-    samples = FrozenList(source.splitlines(keepends=True))
+    samples = FrozenList.of(source.splitlines(keepends=True))
     start, end = edit.get("reference_samples")
     first, stop = edit.get("edit_samples")
     if start < 0 or not start <= first < stop <= end or end >= len(samples):
         message = "pad_edit_window"
         raise ValueError(message)
-    axes = FrozenList(int(word, 16) & 0x300 for word in samples[start:end])
+    axes = FrozenList.of(int(word, 16) & 0x300 for word in samples[start:end])
     direction = 0x200 if axes.count(0x100) >= axes.count(0x200) else 0x100
-    words = FrozenList(int(word, 16) for word in samples[first:stop])
-    changes = FrozenList((word, (word & ~0x300) | direction) for word in words)
+    words = FrozenList.of(int(word, 16) for word in samples[first:stop])
+    changes = FrozenList.of(
+        (word, (word & ~0x300) | direction) for word in words
+    )
     changed = sum(old != new for old, new in changes)
     if changed != edit.get("changed_samples"):
         message = "pad_edit_count"
         raise ValueError(message)
-    replacement = FrozenList(
+    replacement = FrozenList.of(
         f"{new:04x}\n".encode("ascii") for _, new in changes
     )
     return b"".join((*samples[:first], *replacement, *samples[stop:]))
@@ -152,7 +154,7 @@ def stock_row(segment: Segment, candidate: str) -> LockRow:
     if not all(row.get("id") != candidate for row in rows):
         message = "duplicate_row"
         raise ValueError(message)
-    [stock] = FrozenList(row for row in rows if row.get("id") == segment.row)
+    [stock] = FrozenList.of(row for row in rows if row.get("id") == segment.row)
     if "seed_words" in stock:
         message = "seed_edits_require_separate_evidence"
         raise ValueError(message)
@@ -195,8 +197,8 @@ def prepare(
     return write_lock(
         output,
         template=segment.lock,
-        rows=FrozenList((
+        rows=FrozenList(
             stock,
             FrozenOrderedDict.of({**stock, "id": candidate, "pads": digest}),
-        )),
+        ),
     )

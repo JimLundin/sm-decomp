@@ -1,4 +1,5 @@
 import hashlib
+from dataclasses import replace
 from pathlib import Path
 from shutil import copyfile
 from sys import stdout
@@ -6,7 +7,6 @@ from typing import Final, Protocol, TypedDict
 
 from std.codec import TomlValue
 from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
-from std.record import replace
 from std.result import Err, catching, raised
 
 from sm_tools.core.ci.replay_data import ROW
@@ -82,7 +82,7 @@ def verified_movie(
     if len(samples) != entry.get("frames"):
         message = "movie sample count differs"
         raise ValueError(message)
-    [stock] = FrozenList(
+    [stock] = FrozenList.of(
         row
         for row in read(LOCK, schema=Lock).get("row")
         if row.get("id") == recipe.get("source_row")
@@ -119,7 +119,7 @@ def check_trigger(samples: OrderedSequence[int], *, recipe: Recipe) -> None:
         message = "movie cuts outside capture"
         raise ValueError(message)
     chord = combined(
-        FrozenList(
+        FrozenList.of(
             raised(pressed_bit(f"P1 {name}"))
             for name in recipe.get("shoot_chord")
         )
@@ -167,14 +167,14 @@ def checkpoints(
     folder = run.folder / "checkpoints"
     ensure_directory(folder)
     pads = run.folder / "source.pads"
-    text = inputs_text(FrozenList(samples[: first + 2]))
+    text = inputs_text(FrozenList.of(samples[: first + 2]))
     _ = file_task(
         pads.write_text,
         text,
         encoding="ascii",
     )
     table = run.folder / "seeds.toml"
-    seeds = FrozenList(
+    seeds = FrozenList.of(
         FrozenOrderedDict.of({
             "room_index": index,
             "room": "DF45",
@@ -187,7 +187,7 @@ def checkpoints(
     })
     raised(write_toml(table, document))
     _ = record(
-        FrozenList((
+        FrozenList(
             str(run.tools / "oracle"),
             "movie",
             str(run.data / "sm.smc"),
@@ -199,7 +199,7 @@ def checkpoints(
             str(folder),
             "--no-memories",
             "--streams",
-        )),
+        ),
         temp=run.folder,
         row=run.row,
     )
@@ -238,15 +238,15 @@ def segment(
     lock = write_lock(
         folder / "lsnes.toml",
         template=run.lock,
-        rows=FrozenList((
+        rows=FrozenList(
             FrozenOrderedDict.of({
                 "id": run.row,
                 "start": f"{run.row}:{int(seed.stem)}",
                 "seed_record": sha256(target),
                 "pads": hashlib.sha256(pads).hexdigest(),
                 "frames": len(samples) - 1,
-            }),
-        )),
+            })
+        ),
     )
     return replace(run, lock=lock, folder=folder)
 
@@ -274,7 +274,7 @@ def replay(segment: Segment, recipe: Recipe) -> int:
     document: FrozenOrderedDict[str, TomlValue] = FrozenOrderedDict.of({
         **read(INDEX, schema=ReplayIndex),
         "lock": str(segment.lock),
-        "case": FrozenList((case,)),
+        "case": FrozenList(case),
     })
     raised(
         write_toml(
@@ -286,11 +286,11 @@ def replay(segment: Segment, recipe: Recipe) -> int:
     floor: FrozenOrderedDict[str, TomlValue] = FrozenOrderedDict.of({
         "format": 1,
         "index_sha256": sha256(index),
-        "case": FrozenList((recipe.get("baseline"),)),
+        "case": FrozenList(recipe.get("baseline")),
     })
     raised(write_toml(baseline, floor))
     return segment.replay(
-        FrozenList((selected.get("id"),)),
+        FrozenList(selected.get("id")),
         bundle=segment.folder,
         receipt="replay.toml",
         catalogue=ReplayCatalogue(index=index, baseline=baseline),
@@ -343,7 +343,7 @@ def capture_pair(
         run,
         "source",
         seed=source_seed,
-        samples=FrozenList(samples[start : end + 2]),
+        samples=FrozenList.of(samples[start : end + 2]),
     )
     _ = source.record(
         bundle=source.folder,
@@ -351,10 +351,12 @@ def capture_pair(
         watches=WATCH,
     )
     original = samples[first : end + 2]
-    control = segment(run, "control", seed=seed, samples=FrozenList(original))
+    control = segment(
+        run, "control", seed=seed, samples=FrozenList.of(original)
+    )
     reference = trace(control, count=end - first + 1)
     _ = foreground(
-        FrozenList((
+        FrozenList(
             str(run.tools / "examples/compare_rebased"),
             str(source.folder),
             str(control.folder),
@@ -364,13 +366,13 @@ def capture_pair(
             run.row,
             WATCH,
             "--stock-only",
-        )),
+        ),
         check=True,
     )
     without_jump = changed_trace(
         run,
         control=control,
-        original=FrozenList(original),
+        original=FrozenList.of(original),
         seed=seed,
         recipe=recipe,
     )
@@ -396,7 +398,7 @@ def changed_trace(
     count = len(original) - 1
     jump = window.jump_cut - first
     button = raised(pressed_bit(f"P1 {recipe.get('jump_button')}"))
-    changed = FrozenList(
+    changed = FrozenList.of(
         sample & ~button if cut == jump else sample
         for cut, sample in enumerate(original)
     )

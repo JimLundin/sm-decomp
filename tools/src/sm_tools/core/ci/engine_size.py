@@ -2,12 +2,8 @@ import re
 from itertools import islice
 from typing import Final, final
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    grouped,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import grouped
 from std.record import record
 lazy from std.collections import OrderedSequence
 
@@ -20,7 +16,7 @@ SECTION: Final = re.compile(
 )
 SYMBOL_TABLE: Final = "Symbol table '"
 LEADING: Final = re.compile(r"\w*")
-PRIMITIVES: Final = FrozenOrderedSet((
+PRIMITIVES: Final = FrozenOrderedSet(
     "bool",
     "char",
     "str",
@@ -38,7 +34,7 @@ PRIMITIVES: Final = FrozenOrderedSet((
     "isize",
     "f32",
     "f64",
-))
+)
 OTHER: Final = "(other)"
 
 
@@ -84,14 +80,14 @@ class Sizes:
     bss: int
 
     def rows(self) -> FrozenList[tuple[str, int]]:
-        return FrozenList((
+        return FrozenList(
             ("File", self.file),
             ("Stripped", self.stripped),
             (".text", self.text),
             (".rodata", self.rodata),
             (".data", self.data),
             (".bss", self.bss),
-        ))
+        )
 
     def toml(self) -> str:
         return "".join(
@@ -112,7 +108,7 @@ def section(line: str) -> Section | None:
 
 def readelf_sections(listing: str) -> OrderedSequence[Section]:
     found = (section(line) for line in listing.splitlines())
-    return FrozenList(item for item in found if item is not None)
+    return FrozenList.of(item for item in found if item is not None)
 
 
 def function(line: str) -> Function | None:
@@ -128,14 +124,14 @@ def readelf_symtab_functions(listing: str) -> OrderedSequence[Function]:
     tables = listing.split(SYMBOL_TABLE)
     symtab = next((part for part in tables if part.startswith(".symtab'")), "")
     found = (function(line) for line in symtab.splitlines())
-    return FrozenList(item for item in found if item is not None)
+    return FrozenList.of(item for item in found if item is not None)
 
 
 def with_rust_names(
     found: OrderedSequence[Function],
     shown: OrderedSequence[str],
 ) -> FrozenList[Function]:
-    return FrozenList(map(demangled_function, found, shown, strict=True))
+    return FrozenList.of(map(demangled_function, found, shown, strict=True))
 
 
 def demangled_function(item: Function, text: str) -> Function:
@@ -152,7 +148,9 @@ def stripped_away(found: Section) -> bool:
 
 
 def sizes(elf: Elf) -> Sizes:
-    removed = FrozenList(item for item in elf.sections if stripped_away(item))
+    removed = FrozenList.of(
+        item for item in elf.sections if stripped_away(item)
+    )
     dropped = (
         sum(item.file_bytes() for item in removed)
         + len(removed) * SECTION_HEADER_BYTES
@@ -196,9 +194,9 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
 def by_crate(found: OrderedSequence[Function]) -> FrozenList[tuple[str, int]]:
     sizes = (
         (owner, sum(item.size for item in functions))
-        for owner, functions in grouped(found, by=crate_of).items()
+        for owner, functions in grouped(by=crate_of).reduced(found).items()
     )
-    return FrozenList(sorted(sizes, key=by_size))
+    return FrozenList.of(sorted(sizes, key=by_size))
 
 
 def _size_order(item: Function) -> tuple[int, str]:
@@ -207,7 +205,7 @@ def _size_order(item: Function) -> tuple[int, str]:
 
 def largest(found: OrderedSequence[Function]) -> FrozenList[Function]:
     ranked = sorted(found, key=_size_order)
-    return FrozenList(ranked[:LISTED])
+    return FrozenList.of(ranked[:LISTED])
 
 
 def size_row(name: str, *, before: int, after: int) -> str:
@@ -215,7 +213,7 @@ def size_row(name: str, *, before: int, after: int) -> str:
 
 
 def report(baseline: Sizes, elf: Elf) -> str:
-    current = FrozenOrderedDict(sizes(elf).rows())
+    current = FrozenOrderedDict(source=sizes(elf).rows())
     rows = "".join(
         size_row(name, before=before, after=current.get(name, 0))
         for name, before in baseline.rows()

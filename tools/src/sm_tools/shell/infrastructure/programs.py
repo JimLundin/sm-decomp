@@ -11,7 +11,7 @@ lazy from collections.abc import Generator
 lazy from typing import IO
 
 from std.collections import FrozenList, FrozenOrderedDict
-from std.command import CAPTURE, INHERIT, executed
+from std.command import CAPTURE, INHERIT, Argv, Stops, executed
 lazy from std.collections import OrderedMapping, OrderedSequence
 lazy from std.command import Exited
 
@@ -59,12 +59,14 @@ def running(
     env = options.get("env")
     with (
         Popen(
-            FrozenList(arguments),
+            FrozenList.of(arguments),
             stdin=options.get("stdin"),
             stdout=options.get("stdout"),
             stderr=options.get("stderr"),
             cwd=options.get("cwd"),
-            env=FrozenOrderedDict(env.items()) if env is not None else None,
+            env=FrozenOrderedDict(source=env.items())
+            if env is not None
+            else None,
             text=True,
             encoding="utf-8",
             errors=errors,
@@ -89,12 +91,13 @@ def captured(
     stdin: bytes | None,
     capture_stderr: bool,
 ) -> Exited:
-    process = executed(
-        arguments,
+    process = Argv(*arguments) >> executed(
         stdin=stdin if stdin is not None else INHERIT,
         stderr=CAPTURE if capture_stderr else INHERIT,
         env=env,
         cwd=cwd,
-        group=current_thread() is main_thread(),
+        stops=Stops.GROUP
+        if current_thread() is main_thread()
+        else Stops.COMMAND,
     )
     return completed(process)

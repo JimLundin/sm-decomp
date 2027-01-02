@@ -29,11 +29,11 @@ from sm_tools.shell.application.process import output
 WORKSPACE: Final = Path("/workspace")
 CLEAN: Final = Path("crates/clean")
 GIT: Final = "/usr/bin/git"
-GIT_ENV: Final = FrozenOrderedDict[str, str]((
+GIT_ENV: Final = FrozenOrderedDict[str, str](
     ("PATH", "/usr/bin:/bin"),
     ("GIT_CONFIG_GLOBAL", "/dev/null"),
     ("GIT_CONFIG_NOSYSTEM", "1"),
-))
+)
 
 
 @final
@@ -75,7 +75,7 @@ def verify_lane(worktree: Path, branch: str, *, base: str) -> str:
         found.returncode
         or expected.returncode
         or actual.returncode
-        or FrozenList(found.stdout.decode().splitlines())
+        or FrozenList.of(found.stdout.decode().splitlines())
         != (str(worktree), f"refs/heads/{branch}")
         or actual.stdout != expected.stdout
     ):
@@ -147,8 +147,8 @@ def selected_paths(
         if rules.returncode not in {0, 1}:
             message = "cannot evaluate confined path rules"
             raise ValueError(message)
-    hidden = FrozenOrderedSet(rules.stdout.split(b"\0"))
-    patterns = FrozenList(
+    hidden = FrozenOrderedSet.of(rules.stdout.split(b"\0"))
+    patterns = FrozenList.of(
         translate(pattern, recursive=True, include_hidden=True)
         for pattern in allow
     )
@@ -157,7 +157,7 @@ def selected_paths(
         for entry in indexed.stdout.split(b"\0")
         if entry and entry not in hidden
     )
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         Path(name)
         for name in visible
         if any(fullmatch(pattern, name) for pattern in patterns)
@@ -187,7 +187,7 @@ def write_paths(
     if role is Role.IMPLEMENTER and not crates:
         message = "Codex implementers require --write-crate crates/clean/NAME"
         raise ValueError(message)
-    for name in FrozenOrderedSet(crates):
+    for name in FrozenOrderedSet.of(crates):
         crate = Path(name)
         manifest = crate / "Cargo.toml"
         if (
@@ -249,11 +249,11 @@ def project(
         if not safe_file(worktree, path):
             message = f"cannot project linked or nonregular path: {path}"
             raise ValueError(message)
-    write = FrozenList(
+    write = FrozenList.of(
         write_paths(worktree, role, crates=crates, visible=visible)
     )
     return Projection(
-        read=FrozenList(
+        read=FrozenList.of(
             path
             for path in visible
             if not any(path.is_relative_to(item) for item in write)

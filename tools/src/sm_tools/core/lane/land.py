@@ -11,32 +11,32 @@ from sm_tools.core.ci.steps import GUARDS, REQUIRED, TOOLS
 PR_TRIES: Final = 6
 POLL_SECONDS: Final = 15
 POLLS: Final = 3 * 3600 // POLL_SECONDS
-CACHES: Final = FrozenOrderedSet((
+CACHES: Final = FrozenOrderedSet(
     "__pycache__",
     ".mypy_cache",
     ".ruff_cache",
     ".venv",
     "uv.lock",
-))
+)
 HEAD_PREFIX: Final = "branch refs/heads/"
 WORKTREE_PREFIX: Final = "worktree "
 IGNORED: Final = "!! "
-PREREVIEW: Final = FrozenList((
+PREREVIEW: Final = FrozenList(
     "uv",
     "run",
     "--locked",
     "--project",
     "tools",
     "prereview",
-))
-VOLUME: Final = FrozenList((
+)
+VOLUME: Final = FrozenList(
     "uv",
     "run",
     "--locked",
     "--project",
     "tools",
     "volume",
-))
+)
 
 
 class LandingError(Exception):
@@ -54,11 +54,11 @@ def held(status: str) -> str | None:
     lines = status.splitlines()
     if any(not line.startswith(IGNORED) for line in lines):
         return "it has uncommitted changes"
-    ignored = FrozenList(
+    ignored = FrozenList.of(
         line[3:]
         for line in lines
         if not line[3:].startswith("target/")
-        and not CACHES & FrozenOrderedSet(line[3:].split("/"))
+        and not CACHES & FrozenOrderedSet.of(line[3:].split("/"))
     )
     return (
         f"it has ignored files outside target/: {' '.join(ignored)}"
@@ -75,7 +75,7 @@ class Listed:
 
 
 def worktrees(listing: str) -> OrderedMapping[str, PurePath]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (listed.line.removeprefix(HEAD_PREFIX), listed.path)
         for listed in accumulate(
             listing.splitlines(),
@@ -118,19 +118,21 @@ class Proof:
 
 
 def proving(standards: str | None, base: str) -> Proof:
-    local = FrozenList((
-        FrozenList(("git", "diff", "--check", base, "HEAD")),
-        FrozenList((*PREREVIEW, base)),
-    ))
+    local = FrozenList(
+        FrozenList("git", "diff", "--check", base, "HEAD"),
+        FrozenList(*PREREVIEW, base),
+    )
     if standards is None:
-        guards = FrozenList(FrozenList((*TOOLS, name, base)) for name in GUARDS)
-        return Proof(commands=FrozenList((*local, *guards)))
+        guards = FrozenList.of(
+            FrozenList(*TOOLS, name, base) for name in GUARDS
+        )
+        return Proof(commands=FrozenList(*local, *guards))
     return Proof(
-        commands=FrozenList((
+        commands=FrozenList(
             *local,
-            FrozenList((*REQUIRED, standards)),
-            FrozenList((*TOOLS, "ci-steps", "checks", standards, "--isolated")),
-        )),
+            FrozenList(*REQUIRED, standards),
+            FrozenList(*TOOLS, "ci-steps", "checks", standards, "--isolated"),
+        ),
     )
 
 

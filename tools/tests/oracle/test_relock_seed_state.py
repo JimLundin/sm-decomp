@@ -68,7 +68,7 @@ def test_added_member_fails(tmp_path: Path) -> None:
 def test_missing_members_including_history_fail(tmp_path: Path) -> None:
     before = old(tmp_path)
     for name in MEMBERS:
-        changed = FrozenOrderedDict(
+        changed = FrozenOrderedDict.of_pairs(
             (key, value) for key, value in MEMBERS.items() if key != name
         )
         after = write(tmp_path, "missing.lss", changed)

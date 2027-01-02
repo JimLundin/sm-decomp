@@ -36,7 +36,7 @@ class TableRow(TypedDict, total=False, extra_items=FrozenTomlValue):
     workspace: bool
 
 
-TABLE_KEYS: Final = FrozenOrderedSet((
+TABLE_KEYS: Final = FrozenOrderedSet(
     "version",
     "features",
     "package",
@@ -46,7 +46,7 @@ TABLE_KEYS: Final = FrozenOrderedSet((
     "registry-index",
     "workspace",
     "default-features",
-))
+)
 type DependencyRows = FrozenOrderedDict[str, str | TableRow]
 
 
@@ -108,12 +108,12 @@ def dependency(row: str | TableRow) -> Dependency:
     )
     return Dependency(
         table=table,
-        extra=FrozenList(key for key in row if key not in TABLE_KEYS),
+        extra=FrozenList.of(key for key in row if key not in TABLE_KEYS),
     )
 
 
 def dependencies(rows: DependencyRows | None) -> Dependencies:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, dependency(row))
         for name, row in (rows or FrozenOrderedDict()).items()
     )
@@ -156,7 +156,7 @@ def manifest_of(row: ManifestRow) -> Manifest:
             dev_underscore=row.get("dev_dependencies"),
         ),
         lints=lint_activation(row.get("lints")),
-        target=FrozenOrderedDict(
+        target=FrozenOrderedDict.of_pairs(
             (name, target_scope(target))
             for name, target in row.get(
                 "target", FrozenOrderedDict[str, ScopeRow]()
@@ -191,8 +191,8 @@ def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
     return WorkspaceTable(
         dependencies=dependencies(table.get("dependencies")),
         lints=LintTables(
-            rust=FrozenOrderedDict(levels),
-            clippy=FrozenOrderedDict(clippy),
+            rust=FrozenOrderedDict(source=levels),
+            clippy=FrozenOrderedDict(source=clippy),
         ),
     )
 

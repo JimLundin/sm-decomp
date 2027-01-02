@@ -47,7 +47,7 @@ from sm_tools.shell.interfaces.cleanroom.codex_projection import (
 
 VERSION: Final = "2.1.357 (Claude Code)"
 GUARD: Final = ("/usr/bin/python3", "-I", "-c", LANDLOCK)
-COMMAND: Final = FrozenList((
+COMMAND: Final = FrozenList(
     *GUARD,
     CLAUDE,
     "-p",
@@ -61,7 +61,7 @@ COMMAND: Final = FrozenList((
     "--disable-slash-commands",
     "--mcp-config",
     '{"mcpServers":{}}',
-))
+)
 VERIFY: Final = r"""
 import os
 from errno import EACCES, ENOENT
@@ -110,7 +110,7 @@ for path in (
 
 
 def reviewer_env() -> FrozenOrderedDict[str, str]:
-    return TOOL_ENV | FrozenOrderedDict[str, str]((
+    return TOOL_ENV | FrozenOrderedDict[str, str](
         ("CLAUDE_CONFIG_DIR", "/state"),
         ("CLAUDE_CODE_DISABLE_CLAUDE_MDS", "1"),
         ("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "1"),
@@ -118,7 +118,7 @@ def reviewer_env() -> FrozenOrderedDict[str, str]:
         ("CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL", "1"),
         ("SHELL", "/usr/bin/false"),
         ("ENABLE_TOOL_SEARCH", "false"),
-    ))
+    )
 
 
 def backend() -> Backend:
@@ -136,7 +136,7 @@ def backend() -> Backend:
 
 
 def selected_claude_credentials() -> FrozenOrderedDict[str, str]:
-    supplied = FrozenOrderedDict[str, str | None](
+    supplied: FrozenOrderedDict[str, str | None] = FrozenOrderedDict.of_pairs(
         (name, getenv(name))
         for name in (CLAUDE_KEY, CLAUDE_ROUTE, CLAUDE_BEARER_ENV)
     )
@@ -178,7 +178,7 @@ def verify_guard(arguments: OrderedSequence[str]) -> None:
     if version.returncode or version.stdout.strip() != VERSION:
         message = f"requires the verified {VERSION} and working reviewer flags"
         raise ValueError(message)
-    verify_auth_status(FrozenList(enclosure), env=env)
+    verify_auth_status(FrozenList.of(enclosure), env=env)
 
 
 def verify_auth_status(
@@ -204,11 +204,11 @@ def verify_auth_status(
         (BEARER_ENV, "oauth_token"),
         ("ANTHROPIC_API_KEY", "api_key"),
     ):
-        synthetic = FrozenOrderedDict[str, str]((
+        synthetic = FrozenOrderedDict[str, str](
             *env.items(),
             (variable, "synthetic-credential"),
             ("ANTHROPIC_BASE_URL", "https://gateway.example.invalid"),
-        ))
+        )
         status = timed(*auth_status, timeout=15, env=synthetic)
         if (
             status.returncode
@@ -257,7 +257,7 @@ def run_reviewer(
         arguments = (*isolated, "--remount-ro", "/", *NAMESPACE_END)
         with file_task(brief.open, "rb") as payload:
             return foreground(
-                FrozenList((*arguments, *COMMAND)),
+                FrozenList(*arguments, *COMMAND),
                 stdin=payload,
                 stderr=PIPE,
                 env=reviewer_env() | selected,

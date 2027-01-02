@@ -90,9 +90,12 @@ def changed_paths(
     )
     paths = (
         *changed.stdout.decode().split("\0"),
-        *untracked(root, FrozenList((folder,))),
+        *untracked(
+            root,
+            FrozenList(folder),
+        ),
     )
-    return FrozenOrderedSet(sorted(path for path in paths if path))
+    return FrozenOrderedSet.of(sorted(path for path in paths if path))
 
 
 @final
@@ -118,7 +121,7 @@ def batch(
     git_names: OrderedSequence[str],
 ) -> OrderedMapping[str, str]:
     entry = BatchEntry(text="", rest=output)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, (entry := next_entry(entry)).text) for path in git_names
     )
 
@@ -141,7 +144,7 @@ def files_at(
         cwd=root,
         check=True,
     )
-    paths = FrozenList(
+    paths = FrozenList.of(
         path
         for path in listed.stdout.decode().split("\0")
         if path.endswith(RUST)

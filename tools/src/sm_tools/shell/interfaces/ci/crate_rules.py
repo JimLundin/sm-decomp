@@ -49,7 +49,7 @@ def fixture_sources(root: Path) -> OrderedMapping[str, str]:
         if file
     )
     sources = decoded(readable_texts(root, paths=paths), str(root))
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path.as_posix(), text) for path, text in sources.items()
     )
 
@@ -82,11 +82,11 @@ def dependencies(data: bytes) -> OrderedMapping[str, FrozenOrderedSet[str]]:
         LEDGER,
     )
     for name, deps in rows.items():
-        if len(deps) != len(FrozenOrderedSet(deps)):
+        if len(deps) != len(FrozenOrderedSet.of(deps)):
             message = f"{LEDGER}: {name} lists a dependency twice"
             raise ValueError(message)
-    return FrozenOrderedDict(
-        (name, FrozenOrderedSet(deps)) for name, deps in rows.items()
+    return FrozenOrderedDict.of_pairs(
+        (name, FrozenOrderedSet.of(deps)) for name, deps in rows.items()
     )
 
 
@@ -134,10 +134,10 @@ def registry_dependencies(data: bytes) -> OrderedMapping[str, RegistryScope]:
     scopes = entries.get("scope", FrozenList())
     for scope in scopes:
         validate_scope(scope)
-    rows = FrozenList(
+    rows = FrozenList.of(
         (name, scope) for scope in scopes for name in scope.packages
     )
-    approved = FrozenOrderedDict(rows)
+    approved = FrozenOrderedDict(source=rows)
     if len(rows) != len(approved):
         message = f"{REGISTRY_LEDGER}: duplicate package"
         raise ValueError(message)
@@ -153,11 +153,11 @@ def check_inventory(
 ) -> FrozenList[Finding]:
     graph = read_graph(metadata)
     table = dependencies(ledger)
-    return FrozenList((
+    return FrozenList(
         *inventory_findings(graph, table=table),
         *front_end_findings(graph, approved=registry_dependencies(registry)),
         *lint_findings(graph, load=load),
-    ))
+    )
 
 
 @catching(OSError, ValueError)
@@ -183,7 +183,10 @@ def name_findings(root: Path) -> Iterator[Finding]:
 
 def main() -> int:
     root = Path()
-    sources = rust_sources(root, FrozenList(("crates",)))
+    sources = rust_sources(
+        root,
+        FrozenList("crates"),
+    )
     match inventory := collect_inventory(root):
         case Err(error):
             _ = sys.stderr.write(f"crate-rules: {error}\n")

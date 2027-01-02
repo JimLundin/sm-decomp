@@ -148,7 +148,7 @@ def file_hash(path: Path) -> str:
 
 def file_digests(destination: Path) -> str:
     return manifest(
-        FrozenList(
+        FrozenList.of(
             entry
             for part in PARTS
             for entry in installed_hashes(destination, destination / part)
@@ -324,7 +324,7 @@ def accepted[T](found: Result[T, ArchiveError]) -> T:
 @catching(ArchiveError)
 def archive_manifest(path: Path) -> str:
     with tarfile.open(path, "r:xz") as archive:
-        members = FrozenList(
+        members = FrozenList.of(
             member
             for member in checked(archive).getmembers()
             if member.isfile()
@@ -333,7 +333,7 @@ def archive_manifest(path: Path) -> str:
             message = "the replay data has no record cache indexes"
             raise ArchiveError(message=message)
         return manifest(
-            FrozenList(
+            FrozenList.of(
                 (PurePosixPath(member.name), member_digest(archive, member))
                 for member in members
             )
@@ -411,10 +411,10 @@ def unseal(sealed: Path, rom: Path) -> None:
 
 def sweep(destination: Path, replaced: Path) -> None:
     siblings = directory_entries(destination.parent)
-    kept = FrozenList((
+    kept = FrozenList(
         replaced,
         *(path.resolve() for path in siblings if path.is_symlink()),
-    ))
+    )
     for path in siblings:
         if (
             path.name.startswith(f".{destination.name}.")
@@ -435,7 +435,7 @@ def write_installed_manifest(install: Path, pins: Pins) -> None:
 def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
     with tarfile.open(plain, "r:xz") as archive:
         checked(archive).extractall(install, filter="data")
-    heads = FrozenList(
+    heads = FrozenList.of(
         first_line(index.read_text(encoding="utf-8"))
         for index in matching_files(install, ROW_INDEX_PATTERN)
     )
@@ -610,7 +610,7 @@ def supplied(
             match found:
                 case Ok(values):
                     return command(
-                        FrozenOrderedDict(inherited.items()) | values
+                        FrozenOrderedDict(source=inherited.items()) | values
                     )
                 case _:
                     _ = sys.stdout.write(f"{found.error}\n")
@@ -631,7 +631,7 @@ def arguments(options: OrderedSequence[str]) -> Arguments:
 
 
 def main() -> int:
-    match args := arguments(FrozenList(sys.argv[1:])):
+    match args := arguments(FrozenList.of(sys.argv[1:])):
         case Fetch():
             fetch(
                 args.rom,

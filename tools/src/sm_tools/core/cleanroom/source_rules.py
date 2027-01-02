@@ -65,38 +65,38 @@ class Source:
     vector_reads: FrozenList[str | None]
 
 
-INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
-READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
-VECTOR_TYPES: Final = FrozenOrderedSet(("EmptyTable", "NonEmpty", "Indexed"))
-VECTOR_LOADERS: Final = FrozenOrderedSet((
+INCLUDES: Final = FrozenOrderedSet("include", "include_str")
+READERS: Final = FrozenOrderedSet("include", "include_str", "include_bytes")
+VECTOR_TYPES: Final = FrozenOrderedSet("EmptyTable", "NonEmpty", "Indexed")
+VECTOR_LOADERS: Final = FrozenOrderedSet(
     "read",
     "companion",
     "load",
     "load_vectors",
-))
-CASE_HELPERS: Final = FrozenOrderedSet((
+)
+CASE_HELPERS: Final = FrozenOrderedSet(
     "for_each_case",
     "check_cases",
     "case_result",
     "check_source",
-))
-SPEC_READERS: Final = FrozenOrderedSet((
+)
+SPEC_READERS: Final = FrozenOrderedSet(
     "entries",
     "check",
     "cited",
     "cut_vectors",
-))
-LINT_LEVELS: Final = FrozenOrderedSet(("allow", "expect", "warn"))
-ITEM_ENDS: Final = FrozenOrderedSet(("pub", "mut"))
-TYPE_ITEMS: Final = FrozenOrderedSet(("struct", "enum", "union", "type"))
-VALUE_ITEMS: Final = FrozenOrderedSet(("const", "static"))
-NOT_VALUES: Final = FrozenOrderedSet(("fn", "unsafe", "extern"))
-LOCAL_FOLLOWERS: Final = FrozenOrderedSet(("(", "::", ":"))
-GROUP_STARTS: Final = FrozenOrderedSet(("{", ","))
-UNIMPORTED: Final = FrozenOrderedSet(("self", "as"))
-BOOLEANS: Final = FrozenOrderedSet(("true", "false"))
-STD: Final = FrozenOrderedSet(("std", "core", "alloc"))
-KEYWORDS: Final = FrozenOrderedSet((
+)
+LINT_LEVELS: Final = FrozenOrderedSet("allow", "expect", "warn")
+ITEM_ENDS: Final = FrozenOrderedSet("pub", "mut")
+TYPE_ITEMS: Final = FrozenOrderedSet("struct", "enum", "union", "type")
+VALUE_ITEMS: Final = FrozenOrderedSet("const", "static")
+NOT_VALUES: Final = FrozenOrderedSet("fn", "unsafe", "extern")
+LOCAL_FOLLOWERS: Final = FrozenOrderedSet("(", "::", ":")
+GROUP_STARTS: Final = FrozenOrderedSet("{", ",")
+UNIMPORTED: Final = FrozenOrderedSet("self", "as")
+BOOLEANS: Final = FrozenOrderedSet("true", "false")
+STD: Final = FrozenOrderedSet("std", "core", "alloc")
+KEYWORDS: Final = FrozenOrderedSet(
     "as",
     "async",
     "await",
@@ -131,8 +131,8 @@ KEYWORDS: Final = FrozenOrderedSet((
     "where",
     "while",
     "yield",
-))
-SUFFIXES: Final = FrozenList((
+)
+SUFFIXES: Final = FrozenList(
     "i8",
     "i16",
     "i32",
@@ -145,11 +145,11 @@ SUFFIXES: Final = FrozenList((
     "u64",
     "u128",
     "usize",
-))
-FLOATS: Final = FrozenList(("f32", "f64"))
+)
+FLOATS: Final = FrozenList("f32", "f64")
 RADIX_PREFIXES: Final = ("0x", "0o", "0b")
-LOCAL_STARTS: Final = FrozenOrderedSet("abcdefghijklmnopqrstuvwxyz_")
-SMALL: Final = FrozenOrderedSet(("", "1"))
+LOCAL_STARTS: Final = FrozenOrderedSet.of("abcdefghijklmnopqrstuvwxyz_")
+SMALL: Final = FrozenOrderedSet("", "1")
 CFG_TEST_LENGTH: Final = 7
 SUPPRESSES: Final = "suppresses a lint the workspace denies"
 THROUGH_ENUM: Final = "(name a variant through its enum)"
@@ -158,14 +158,14 @@ MIN_LOOKUP_ROWS: Final = 2
 
 def check(toks: Toks, *, test_file: bool, denied: OrderedSet[str]) -> Source:
     return Source(
-        hits=FrozenList((
+        hits=FrozenList(
             *renames(toks),
             *lints(
                 toks, region=regions(toks), test_file=test_file, denied=denied
             ),
-        )),
-        includes=FrozenList(includes(toks)),
-        vector_reads=FrozenList(vector_reads(toks)),
+        ),
+        includes=FrozenList.of(includes(toks)),
+        vector_reads=FrozenList.of(vector_reads(toks)),
     )
 
 
@@ -359,7 +359,7 @@ def value_spans(
     logic = Parser(tokens=TokenRange(toks=toks, limit=stop)).behaviour(
         equals + 1
     )
-    return FrozenList((
+    return FrozenList(
         Span(start=at, end=equals + 1, region=Region.TYPES),
         Span(
             start=equals + 1,
@@ -367,7 +367,7 @@ def value_spans(
             region=Region.LOGIC if logic else Region.DATA,
         ),
         Span(start=stop, end=stop + 1, region=Region.TYPES),
-    ))
+    )
 
 
 def value_item(toks: Toks, *, at: int) -> tuple[int, int] | None:
@@ -378,24 +378,24 @@ def value_item(toks: Toks, *, at: int) -> tuple[int, int] | None:
 def item_spans(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
     item = toks.word(at) and ends_item(toks, previous=previous)
     if item and toks.text(at) in TYPE_ITEMS:
-        return FrozenList((
-            Span(start=at, end=toks.after_item(at), region=Region.TYPES),
-        ))
+        return FrozenList(
+            Span(start=at, end=toks.after_item(at), region=Region.TYPES)
+        )
     value = value_item(toks, at=at) if item else None
     if value is not None:
         return value_spans(toks, at=at, value=value)
-    return FrozenList((Span(start=at, end=at + 1, region=Region.LOGIC),))
+    return FrozenList(Span(start=at, end=at + 1, region=Region.LOGIC))
 
 
 def spans_at(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
     open_at = attribute_at(toks, at)
     if cfg_test_at(toks, at):
         end = toks.after_item(at + CFG_TEST_LENGTH)
-        return FrozenList((Span(start=at, end=end, region=Region.TEST),))
+        return FrozenList(Span(start=at, end=end, region=Region.TEST))
     if open_at is not None:
-        return FrozenList((
-            Span(start=at, end=toks.after_group(open_at), region=Region.ATTR),
-        ))
+        return FrozenList(
+            Span(start=at, end=toks.after_group(open_at), region=Region.ATTR)
+        )
     return item_spans(toks, at=at, previous=previous)
 
 
@@ -427,21 +427,21 @@ def item_regions(toks: Toks) -> Iterator[Span]:
 
 
 def regions(toks: Toks) -> OrderedMapping[int, Region]:
-    region = FrozenOrderedDict(
+    region = FrozenOrderedDict.of_pairs(
         (index, kind)
         for span in item_regions(toks)
         for index, kind in span.marks()
         if index < toks.size
     )
-    data = FrozenList(lookups(toks, region=region))
-    return FrozenOrderedDict((
+    data = FrozenList.of(lookups(toks, region=region))
+    return FrozenOrderedDict(
         *region.items(),
         *(
             (index, Region.DATA)
             for start, end in data
             for index in range(start, min(end, toks.size))
         ),
-    ))
+    )
 
 
 @final
@@ -783,12 +783,12 @@ def rows(
     start: int,
     end: int,
 ) -> FrozenList[tuple[int, int]] | None:
-    found = FrozenList(
+    found = FrozenList.of(
         row(toks, start=part, end=stop)
         for part, stop in split_top(toks, start=start, end=end, separator=",")
         if stop > part
     )
-    kept = FrozenList(value for value in found if value is not None)
+    kept = FrozenList.of(value for value in found if value is not None)
     return kept if len(kept) == len(found) else None
 
 
@@ -836,7 +836,10 @@ def lint_name_jump(toks: Toks, at: int) -> Jump[str]:
     if not toks.word(at):
         return Jump(resume=at + 1)
     name, last = lint_name(toks, at=at)
-    return Jump(found=FrozenList((name,)), resume=last + 1)
+    return Jump(
+        found=FrozenList(name),
+        resume=last + 1,
+    )
 
 
 def lint_names(toks: Toks, *, start: int, end: int) -> Iterator[str]:
@@ -879,7 +882,9 @@ def lint_attr_jump(
         return Jump(resume=at + 1)
     stop = toks.after_group(at + 1)
     return Jump(
-        found=FrozenList(denied_lints(toks, at=at, stop=stop, denied=denied)),
+        found=FrozenList.of(
+            denied_lints(toks, at=at, stop=stop, denied=denied)
+        ),
         resume=stop,
     )
 
@@ -903,7 +908,7 @@ def use_end_jump(toks: Toks, at: int) -> Jump[int]:
     if toks.is_kind(at, kind=Kind.OPEN):
         return Jump(resume=toks.after_group(at))
     return Jump(
-        found=FrozenList((at,) if toks.punct(at, text=";") else ()),
+        found=FrozenList.of((at,) if toks.punct(at, text=";") else ()),
         resume=at + 1,
     )
 
@@ -926,7 +931,7 @@ def group_name(toks: Toks, *, index: int, depth: int) -> bool:
 
 
 def group_names(toks: Toks, *, open_at: int) -> str:
-    names = FrozenList(
+    names = FrozenList.of(
         toks.text(index)
         for index, depth in toks.levels(
             open_at + 1, end=toks.after_group(open_at) - 1
@@ -986,7 +991,7 @@ def zero_or_one(text: str) -> bool:
     if plain.startswith(RADIX_PREFIXES):
         digits = stripped(plain[2:], suffixes=SUFFIXES)
         return bool(digits) and small(digits)
-    value = stripped(plain, suffixes=FrozenList((*SUFFIXES, *FLOATS)))
+    value = stripped(plain, suffixes=FrozenList(*SUFFIXES, *FLOATS))
     whole, _, fraction = value.partition(".")
     return (
         any(ascii_digit(c) for c in value)
@@ -1032,9 +1037,9 @@ def lint_step(
             if not in_test
             else ()
         )
-        return Jump(found=FrozenList(hits), resume=end)
+        return Jump(found=FrozenList.of(hits), resume=end)
     return Jump(
-        found=FrozenList(
+        found=FrozenList.of(
             code_hits(toks, at=at, region=here) if not in_test else ()
         ),
         resume=at + 1,

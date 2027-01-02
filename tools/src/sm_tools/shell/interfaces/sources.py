@@ -23,7 +23,7 @@ def rust_sources(
 ) -> OrderedMapping[str, str]:
     patterns = (f"{folder.rstrip('/')}/*{RUST}" for folder in folders)
     listed = output("git", *LISTED, *patterns, cwd=root, check=True)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (path, read_text(root / path))
         for path in sorted(listed.stdout.decode().split("\0"))
         if path and is_file(root / path)

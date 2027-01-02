@@ -51,7 +51,7 @@ lazy from sm_tools.shell.application.repository.cargo_graph import (
 )
 
 CARGO_LOCK: Final = "Cargo.lock"
-SCC_OPTIONS: Final = FrozenList((
+SCC_OPTIONS: Final = FrozenList(
     "--no-cocomo",
     "--by-file",
     "--format",
@@ -62,7 +62,7 @@ SCC_OPTIONS: Final = FrozenList((
     "--no-gitignore",
     "--count-as-pattern",
     r"re:(^|/)tools/cleanroom/scan_lexicon/[^/]+$:Other text:Plain Text",
-))
+)
 
 
 @final
@@ -76,14 +76,14 @@ class SccRow:
     blanks: int
 
 
-SCC_COLUMNS: Final = FrozenOrderedSet((
+SCC_COLUMNS: Final = FrozenOrderedSet(
     "Language",
     "Provider",
     "Lines",
     "Code",
     "Comments",
     "Blanks",
-))
+)
 
 
 @catching(ValidationError)
@@ -92,7 +92,7 @@ def convert_scc_row(fields: OrderedMapping[str, str]) -> SccRow:
 
 
 def scc_row(line: OrderedMapping[str, str]) -> SccRow:
-    fields = FrozenOrderedDict(
+    fields = FrozenOrderedDict.of_pairs(
         (name.lower(), value)
         for name, value in line.items()
         if name in SCC_COLUMNS
@@ -121,8 +121,8 @@ def worktree_paths(root: Path) -> OrderedSequence[str]:
 
 
 def listed_worktree_files(listing: str, *, root: Path) -> OrderedSequence[str]:
-    listed = FrozenOrderedSet(listing.split("\0"))
-    return FrozenList(
+    listed = FrozenOrderedSet.of(listing.split("\0"))
+    return FrozenList.of(
         path for path in sorted(listed) if path and worktree_file(root / path)
     )
 
@@ -153,7 +153,7 @@ def measured(
             scc_row(FrozenOrderedDict.of(line))
             for line in DictReader(StringIO(csv_text))
         )
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             scc_measurement(
                 row,
                 countable_lockfile=countable_lockfile,
@@ -169,7 +169,7 @@ def scc_csv(
     git_names: OrderedSequence[str],
     countable_lockfile: str,
 ) -> str:
-    arguments = FrozenList(
+    arguments = FrozenList.of(
         countable_lockfile if path == CARGO_LOCK else path for path in git_names
     )
     if CARGO_LOCK in git_names:
@@ -220,7 +220,7 @@ def package_payload(row: CargoPackageRow) -> PackagePayload:
     return PackagePayload(
         name=row.get("name"),
         manifest_path=PurePosixPath(manifest_path(row)),
-        targets=FrozenList(
+        targets=FrozenList.of(
             TargetPayload(
                 name=target.get("name"),
                 src_path=target.get("src_path"),
@@ -228,7 +228,7 @@ def package_payload(row: CargoPackageRow) -> PackagePayload:
             )
             for target in row.get("targets", ())
         ),
-        dependencies=FrozenList(
+        dependencies=FrozenList.of(
             CargoDependency(path=dependency.get("path"))
             for dependency in row.get("dependencies", ())
         ),
@@ -248,7 +248,7 @@ def metadata(root: Path, *options: str) -> CargoMetadata:
         MetadataPayload(
             workspace_root=row.get("workspace_root", ""),
             target_directory=row.get("target_directory"),
-            packages=FrozenList(packages),
+            packages=FrozenList.of(packages),
         )
     )
 
@@ -268,14 +268,14 @@ def inventory(
     revision: str | None = None,
 ) -> Repository:
     members = metadata(root, "--locked", "--no-deps")
-    packages = FrozenList(workspace(members))
-    tests = FrozenList(
+    packages = FrozenList.of(workspace(members))
+    tests = FrozenList.of(
         relative(target.source, root=PurePosixPath(root)).as_posix()
         for package in members.packages
         for target in package.targets
         if "test" in target.kinds
     )
-    regular = FrozenList(
+    regular = FrozenList.of(
         path
         for path in git_names
         if not file_task((candidate := root / path).is_symlink)
@@ -285,7 +285,7 @@ def inventory(
     return Repository(
         revision=GitRevision(revision) if revision is not None else None,
         files=FrozenOrderedDict(
-            tagged(
+            source=tagged(
                 git_names,
                 measurements=measurements,
                 packages=packages,

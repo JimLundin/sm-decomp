@@ -1,3 +1,4 @@
+from dataclasses import replace
 from json import dumps
 from os import environ, pathsep
 from pathlib import Path
@@ -7,7 +8,6 @@ from typing import Final
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import replace
 
 from sm_tools.core.ci.engine_size import (
     Elf,
@@ -65,8 +65,8 @@ def elf() -> Elf:
     found = readelf_symtab_functions(SYMBOLS)
     return Elf(
         file_size=FILE,
-        sections=FrozenList(readelf_sections(SECTIONS)),
-        functions=with_rust_names(found, FrozenList(SHOWN)),
+        sections=FrozenList.of(readelf_sections(SECTIONS)),
+        functions=with_rust_names(found, FrozenList.of(SHOWN)),
     )
 
 
@@ -89,15 +89,15 @@ def test_code_bytes_group_by_crate_and_count_only_sized_symtab_functions() -> (
     None
 ):
     found = elf().functions
-    assert by_crate(found) == FrozenList((("runtime", 100000), ("game", 25)))
-    names = FrozenList(readable(item) for item in largest(found))
+    assert by_crate(found) == FrozenList(("runtime", 100000), ("game", 25))
+    names = FrozenList.of(readable(item) for item in largest(found))
     assert names == ("runtime::run", "game::tick", "game::draw")
 
 
 def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() -> (
     None
 ):
-    crates = FrozenList(
+    crates = FrozenList.of(
         crate_of(Function(name="mangled", size=1, rust=shown))
         for shown in (
             "<str>::trim",
@@ -113,9 +113,10 @@ def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() ->
 
 def test_a_symbol_the_demangler_leaves_alone_shows_its_own_name() -> None:
     found = with_rust_names(
-        FrozenList((Function(name="main", size=3),)), FrozenList(("main",))
+        FrozenList(Function(name="main", size=3)),
+        FrozenList("main"),
     )
-    assert found == FrozenList((Function(name="main", size=3),))
+    assert found == FrozenList(Function(name="main", size=3))
     assert (
         readable(Function(name="x", size=1, rust="a" * 101))
         == "a" * 100 + "..."
@@ -228,7 +229,7 @@ def test_cargo_ignores_non_json_and_unrelated_messages() -> None:
     )
 
 
-@pytest.mark.parametrize("count", FrozenList((0, 2)))
+@pytest.mark.parametrize("count", FrozenList(0, 2))
 def test_cargo_must_report_one_engine_executable(count: int) -> None:
     output = "\n".join(
         artifact(f"/target-{index}/release/super-metroid")
@@ -240,7 +241,7 @@ def test_cargo_must_report_one_engine_executable(count: int) -> None:
 
 
 @pytest.mark.parametrize(
-    "path_text", FrozenList(("", "--help", "target/release/super-metroid"))
+    "path_text", FrozenList("", "--help", "target/release/super-metroid")
 )
 def test_cargo_must_report_an_absolute_engine_executable(
     path_text: str,

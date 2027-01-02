@@ -20,12 +20,12 @@ from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
 FIRST: Final = "test::first"
 SECOND: Final = "replay::played::tests::every_any_power_on_cut_resumes"
-STATUS_OUTCOMES: Final = FrozenOrderedDict[int, str]((
+STATUS_OUTCOMES: Final = FrozenOrderedDict[int, str](
     (0, "passed"),
     (3, "incomplete"),
     (4, "failed"),
     (5, "failed"),
-))
+)
 
 
 @final
@@ -92,43 +92,43 @@ def assert_ran_the_selected_tests(
 
 @pytest.mark.parametrize(
     "case",
-    FrozenList((
+    FrozenList(
         Case(
             target="",
-            listed=FrozenList((FIRST, SECOND)),
+            listed=FrozenList(FIRST, SECOND),
             libtest_status=0,
             status=0,
-            outcomes=FrozenList(("passed", "passed")),
+            outcomes=FrozenList("passed", "passed"),
         ),
         Case(
             target=FIRST,
-            listed=FrozenList((FIRST,)),
+            listed=FrozenList(FIRST),
             libtest_status=0,
             status=0,
-            outcomes=FrozenList(("passed",)),
+            outcomes=FrozenList("passed"),
         ),
         Case(
             target="",
-            listed=FrozenList((FIRST,)),
+            listed=FrozenList(FIRST),
             libtest_status=0,
             status=4,
-            outcomes=FrozenList(("incomplete", "failed")),
+            outcomes=FrozenList("incomplete", "failed"),
         ),
         Case(
             target="",
-            listed=FrozenList((FIRST, SECOND)),
+            listed=FrozenList(FIRST, SECOND),
             libtest_status=101,
             status=5,
-            outcomes=FrozenList(("failed", "passed")),
+            outcomes=FrozenList("failed", "passed"),
         ),
         Case(
             target="",
-            listed=FrozenList((FIRST, SECOND)),
+            listed=FrozenList(FIRST, SECOND),
             libtest_status=99,
             status=3,
-            outcomes=FrozenList(("incomplete", "passed")),
+            outcomes=FrozenList("incomplete", "passed"),
         ),
-    )),
+    ),
 )
 def test_witness_selection_retains_completed_results_and_redacts_output(
     tmp_path: Path,
@@ -142,7 +142,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     detail = receipt.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
     assert (
-        FrozenList(
+        FrozenList.of(
             row.get("outcome") for row in witness_detail(detail).get("witness")
         )
         == case.outcomes
@@ -150,7 +150,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     commands = (tmp_path / "libtest-commands.log").read_text(encoding="utf-8")
     assert_ran_the_selected_tests(
         case,
-        FrozenList(FrozenList(line.split()) for line in commands.splitlines()),
+        FrozenList.of(
+            FrozenList.of(line.split()) for line in commands.splitlines()
+        ),
     )
     logs = capsys.readouterr()
     assert "fixture contents" not in contents + logs.out + logs.err
@@ -185,7 +187,7 @@ def witness_run(tmp_path: Path, *, case: Case) -> Path:
         revision="revision",
         name="witnesses",
         inputs=FrozenOrderedDict[str, str](),
-        jobs=FrozenList((witnesses.job(tmp_path, CargoPackageId("verify#1")),)),
+        jobs=FrozenList(witnesses.job(tmp_path, CargoPackageId("verify#1"))),
     )
     output = tmp_path / "receipt.toml"
     receipt = run_selection(
@@ -225,14 +227,14 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
     assert not done.passed
     first, *_ = done.lines
     assert first == named
-    assert failures(FrozenList(("witness log", *done.lines))) == (named,)
+    assert failures(FrozenList("witness log", *done.lines)) == (named,)
     assert "fixture contents" not in "\n".join(done.lines)
 
 
 def test_the_failed_line_is_bounded() -> None:
     long = "x" * (FAILURE_WIDTH + 100)
-    line = failed_line(FrozenList((long, *(f"f{n}" for n in range(6)))))
+    line = failed_line(FrozenList(long, *(f"f{n}" for n in range(6))))
     assert line == (
         f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more"
     )
-    assert failed_line(FrozenList(("only",))) == "Failed 1: only"
+    assert failed_line(FrozenList("only")) == "Failed 1: only"

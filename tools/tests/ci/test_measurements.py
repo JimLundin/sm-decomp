@@ -31,7 +31,7 @@ TRACE: Final = (
 
 
 def configs() -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         f"{DEPENDENCY}{package}/{'a' * 40}/{'b' * 64}/.{'c' * 64}-tmp/pyrightconfig.json"
         for package in PACKAGES
     )
@@ -63,7 +63,7 @@ def test_keys_require_each_dependency_once_and_ignore_staging_names(
 
 
 def test_concurrent_groups_are_charged_only_once() -> None:
-    rows = FrozenList(
+    rows = FrozenList.of(
         Interval(subject="rust test", units=1, start=a, end=b)
         for a, b in ((50, 61), (1, 7), (5, 12), (6, 8), (42, 50))
     )

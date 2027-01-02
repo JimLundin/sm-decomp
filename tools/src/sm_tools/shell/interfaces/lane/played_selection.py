@@ -131,7 +131,7 @@ def reviewed_job(
         if result.value.passed and not has_receipt:
             _ = sys.stderr.write("played: the reviewed test wrote no receipt\n")
             return JobResult(outcome="incomplete")
-        receipts = FrozenList((detail,)) if has_receipt else FrozenList[Path]()
+        receipts = FrozenList(detail) if has_receipt else FrozenList[Path]()
         if not result.value.passed:
             return JobResult(outcome="failed", receipts=receipts)
         changed = (
@@ -144,7 +144,7 @@ def reviewed_job(
 
     return Job(
         name="reviewed",
-        builds=FrozenList((request,)),
+        builds=FrozenList(request),
         run=reviewed,
     )
 
@@ -178,7 +178,7 @@ def diagnostic_job(
 
     return Job(
         name=f"diagnostic {selector}",
-        builds=FrozenList((request,)),
+        builds=FrozenList(request),
         run=diagnostic,
     )
 
@@ -207,7 +207,7 @@ def played_jobs(
                 package_id=package, name="replay", kind="bin", test=False
             ),
         )
-        return FrozenList(
+        return FrozenList.of(
             diagnostic_job(
                 request, root=root, selector=selector, environment=environment
             )
@@ -219,15 +219,15 @@ def played_jobs(
             package_id=package, name="verify", kind="lib", test=True
         ),
     )
-    return FrozenList((
+    return FrozenList(
         reviewed_job(
             request,
             verify=verify,
             selectors=selectors,
             environment=environment,
             source=source,
-        ),
-    ))
+        )
+    )
 
 
 def reviewed_paths(
@@ -316,7 +316,7 @@ def play(
 ) -> Receipt:
     settings = FrozenOrderedDict.of({
         **environment,
-        **FrozenOrderedDict(
+        **FrozenOrderedDict.of_pairs(
             (name, str(resolved(root / value)))
             for name in (*REQUIRED, "SM_AUDIO_NATIVE", "SM_LOCK")
             if not arguments.diagnostic and (value := environment.get(name))

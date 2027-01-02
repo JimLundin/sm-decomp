@@ -72,7 +72,7 @@ def cargo_executables(cargo_stdout: bytes) -> Iterator[Path]:
 
 
 def built_binary(cargo_stdout: bytes) -> Path:
-    match executables := FrozenList(cargo_executables(cargo_stdout)):
+    match executables := FrozenList.of(cargo_executables(cargo_stdout)):
         case [binary]:
             return binary
         case _:
@@ -91,10 +91,10 @@ def read_elf(binary: Path) -> Elf:
     demangled = output(*DEMANGLE, stdin=names, check=True)
     shown = demangled.stdout.decode("utf-8", errors="replace")
     listing = listed("--section-headers", binary)
-    symbols = FrozenList(shown.splitlines())
+    symbols = FrozenList.of(shown.splitlines())
     return Elf(
         file_size=raised(binary >> file_size > run(core_limit=1)),
-        sections=FrozenList(readelf_sections(listing)),
+        sections=FrozenList.of(readelf_sections(listing)),
         functions=with_rust_names(found, symbols),
     )
 

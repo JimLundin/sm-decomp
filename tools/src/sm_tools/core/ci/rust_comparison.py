@@ -5,13 +5,8 @@ from typing import Final, NamedTuple, final
 from unicodedata import category
 lazy from collections.abc import Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    grouped,
-    tally,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import grouped, tallied
 from std.record import record
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
@@ -125,8 +120,8 @@ class SourcePair:
 
 def _source(lines: OrderedSequence[str]) -> Source:
     return Source(
-        lines=FrozenList(lines),
-        by_number=FrozenOrderedDict(enumerate(lines, 1)),
+        lines=FrozenList.of(lines),
+        by_number=FrozenOrderedDict(source=enumerate(lines, 1)),
     )
 
 
@@ -134,14 +129,16 @@ def _context(source: Source, line: int) -> Context:
     lines = source.lines
     index = line - 1
     return Context(
-        above=FrozenList(lines[max(0, index - CONTEXT_RADIUS) : index]),
+        above=FrozenList.of(lines[max(0, index - CONTEXT_RADIUS) : index]),
         text=source.by_number.get(line, ""),
-        below=FrozenList(lines[line : line + CONTEXT_RADIUS]),
+        below=FrozenList.of(lines[line : line + CONTEXT_RADIUS]),
     )
 
 
 def _contexts(source: Source) -> CountedContexts:
-    return tally(_context(source, line) for line in source.by_number)
+    return tallied().reduced(
+        _context(source, line) for line in source.by_number
+    )
 
 
 def _contains_identifier(lines: OrderedSequence[str]) -> bool:
@@ -231,7 +228,7 @@ def _diff_lines(source: SourcePair) -> Iterator[tuple[int, int]]:
         return
     blocks = SequenceMatcher(None, before, after).get_matching_blocks()
     context_counts = (_contexts(source.base), _contexts(source.head))
-    line_counts = (tally(before), tally(after))
+    line_counts = (tallied().reduced(before), tallied().reduced(after))
     for old, new, size in blocks:
         for offset in range(1, size + 1):
             if _confirmed_line(
@@ -258,7 +255,7 @@ def _pairs(
     base: OrderedSequence[Finding],
     head: OrderedSequence[Finding],
 ) -> Iterator[Pair]:
-    head_by_occurrence = FrozenOrderedDict(enumerate(head))
+    head_by_occurrence = FrozenOrderedDict(source=enumerate(head))
     return (
         Pair(base=old, head=new)
         for occurrence, old in enumerate(base)
@@ -272,18 +269,18 @@ def _pair_sites[K](
 ) -> Matches:
     empty = FrozenList[Finding]()
     return Matches(
-        remaining=FrozenList(
+        remaining=FrozenList.of(
             pair
             for key, old in base.items()
             for pair in _pairs(old, head.get(key, empty))
         ),
         unmatched=Partition(
-            base=FrozenList(
+            base=FrozenList.of(
                 finding
                 for key, old in base.items()
                 for finding in old[len(head.get(key, empty)) :]
             ),
-            head=FrozenList(
+            head=FrozenList.of(
                 finding
                 for key, new in head.items()
                 for finding in new[len(base.get(key, empty)) :]
@@ -293,7 +290,7 @@ def _pair_sites[K](
 
 
 def _diff_matches(findings: Partition, source: SourcePair) -> Matches:
-    lines = FrozenOrderedDict[int, int](_diff_lines(source))
+    lines = FrozenOrderedDict[int, int](source=_diff_lines(source))
 
     def mapped_site(finding: Finding) -> Site:
         return Site(
@@ -302,22 +299,21 @@ def _diff_matches(findings: Partition, source: SourcePair) -> Matches:
             message=finding.message,
         )
 
-    mapped = grouped(
-        (finding for finding in findings.base if finding.line in lines),
-        by=mapped_site,
+    mapped = grouped(by=mapped_site).reduced(
+        finding for finding in findings.base if finding.line in lines
     )
-    matched = _pair_sites(mapped, grouped(findings.head, by=_site))
+    matched = _pair_sites(mapped, grouped(by=_site).reduced(findings.head))
     return Matches(
         remaining=matched.remaining,
         unmatched=Partition(
-            base=FrozenList((
+            base=FrozenList(
                 *matched.unmatched.base,
                 *(
                     finding
                     for finding in findings.base
                     if finding.line not in lines
                 ),
-            )),
+            ),
             head=matched.unmatched.head,
         ),
     )
@@ -334,7 +330,7 @@ def _move_sites(
             message=finding.message,
         )
 
-    return grouped(findings, by=move_key)
+    return grouped(by=move_key).reduced(findings)
 
 
 def _without_keys[K](
@@ -355,30 +351,30 @@ def _unique_moves(findings: Partition, source: SourcePair) -> Matches:
     new = _move_sites(findings.head, source.head)
     before = _contexts(source.base)
     after = _contexts(source.head)
-    unique = FrozenOrderedSet(
+    unique = FrozenOrderedSet.of(
         key
         for key in old
         if before.get(key.context) == after.get(key.context) == 1
     )
     matched = _pair_sites(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (key, entries) for key, entries in old.items() if key in unique
         ),
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (key, entries) for key, entries in new.items() if key in unique
         ),
     )
     return Matches(
         remaining=matched.remaining,
         unmatched=Partition(
-            base=FrozenList((
+            base=FrozenList(
                 *matched.unmatched.base,
                 *_without_keys(old, excluded=unique),
-            )),
-            head=FrozenList((
+            ),
+            head=FrozenList(
                 *matched.unmatched.head,
                 *_without_keys(new, excluded=unique),
-            )),
+            ),
         ),
     )
 
@@ -397,23 +393,27 @@ def _classify(
     *,
     remaining: OrderedSequence[Pair],
 ) -> Comparison:
-    old = grouped(findings.base, by=partial(_candidate, source=source.base))
-    new = grouped(findings.head, by=partial(_candidate, source=source.head))
+    old = grouped(by=partial(_candidate, source=source.base)).reduced(
+        findings.base
+    )
+    new = grouped(by=partial(_candidate, source=source.head)).reduced(
+        findings.head
+    )
     return Comparison(
-        additions=FrozenList(
+        additions=FrozenList.of(
             finding
             for key, entries in new.items()
             if key not in old
             for finding in entries
         ),
-        removals=FrozenList(
+        removals=FrozenList.of(
             finding
             for key, entries in old.items()
             if key not in new
             for finding in entries
         ),
-        remaining=FrozenList(remaining),
-        ambiguities=FrozenList(
+        remaining=FrozenList.of(remaining),
+        ambiguities=FrozenList.of(
             Ambiguity(base=entries, head=new.get(key, FrozenList()))
             for key, entries in old.items()
             if key in new
@@ -442,7 +442,7 @@ def _compare_file(
     return _classify(
         moves.unmatched,
         source,
-        remaining=FrozenList((*diff.remaining, *moves.remaining)),
+        remaining=FrozenList(*diff.remaining, *moves.remaining),
     )
 
 
@@ -462,14 +462,14 @@ def compare_findings(
         return renames.get(finding.path, finding.path)
 
     empty = FrozenList[Finding]()
-    old = grouped(sorted(base, key=_order), by=head_path)
-    new = grouped(sorted(head, key=_order), by=_finding_path)
-    files = FrozenOrderedSet((*old, *new))
-    earlier = FrozenOrderedDict(
+    old = grouped(by=head_path).reduced(sorted(base, key=_order))
+    new = grouped(by=_finding_path).reduced(sorted(head, key=_order))
+    files = FrozenOrderedSet(*old, *new)
+    earlier = FrozenOrderedDict.of_pairs(
         (renames.get(path, path), lines) for path, lines in base_sources.items()
     )
     empty_source = FrozenList[str]()
-    compared = FrozenList(
+    compared = FrozenList.of(
         _compare_file(
             Partition(base=old.get(path, empty), head=new.get(path, empty)),
             earlier.get(path, empty_source),
@@ -478,16 +478,16 @@ def compare_findings(
         for path in sorted(files)
     )
     return Comparison(
-        additions=FrozenList(
+        additions=FrozenList.of(
             finding for file in compared for finding in file.additions
         ),
-        removals=FrozenList(
+        removals=FrozenList.of(
             finding for file in compared for finding in file.removals
         ),
-        remaining=FrozenList(
+        remaining=FrozenList.of(
             pair for file in compared for pair in file.remaining
         ),
-        ambiguities=FrozenList(
+        ambiguities=FrozenList.of(
             group for file in compared for group in file.ambiguities
         ),
     )
@@ -498,7 +498,7 @@ def _group(finding: Finding) -> Group:
 
 
 def _counts(findings: Iterator[Finding]) -> Counts:
-    return tally(map(_group, findings))
+    return tallied().reduced(map(_group, findings))
 
 
 def _display(character: str) -> str:
@@ -514,8 +514,8 @@ def _cell(value: str) -> str:
 
 
 def render_summary(comparison: Comparison) -> str:
-    added = tally(map(_group, comparison.additions))
-    removed = tally(map(_group, comparison.removals))
+    added = tallied().reduced(map(_group, comparison.additions))
+    removed = tallied().reduced(map(_group, comparison.removals))
     remaining_base = _counts(pair.base for pair in comparison.remaining)
     remaining_head = _counts(pair.head for pair in comparison.remaining)
     ambiguous_base = _counts(
@@ -533,7 +533,7 @@ def render_summary(comparison: Comparison) -> str:
         ambiguous_head,
     )
     groups = sorted(
-        FrozenOrderedSet(group for column in columns for group in column)
+        FrozenOrderedSet.of(group for column in columns for group in column)
     )
     rows = (
         f"| {_cell(rule)} | {_cell(crate)} | "

@@ -1,10 +1,10 @@
 lazy from collections.abc import Iterable
 
-from std.collections import duplicates
+from std.consumers import duplicated
 
 
 def first_duplicate[T](items: Iterable[T]) -> T | None:
-    match duplicates(items, at_most=1):
+    match duplicated(at_most=1).reduced(items):
         case [repeated]:
             return repeated
         case _:

@@ -121,7 +121,7 @@ def children_of(
         case Walk.TOKENS:
             return token_children(node)
         case _:
-            return FrozenList(node.children)
+            return FrozenList.of(node.children)
 
 
 def next_branch(
@@ -140,7 +140,7 @@ def next_branch(
     if not nested:
         return following
     name = item_name(node, source=source) if mode is Walk.PRODUCTION else None
-    items = FrozenList((*branch.items, name)) if name else branch.items
+    items = FrozenList(*branch.items, name) if name else branch.items
     return Branch(siblings=nested, index=0, items=items, parent=following)
 
 
@@ -154,7 +154,10 @@ def descendants(
         return next_branch(branch, mode=mode, source=source)
 
     positions = range(root.descendant_count - 1)
-    initial = Branch(siblings=FrozenList((root,)), index=0)
+    initial = Branch(
+        siblings=FrozenList(root),
+        index=0,
+    )
     branches = accumulate(
         positions,
         step,
@@ -179,14 +182,14 @@ def parse(source: bytes) -> RustSyntax:
     tree = Parser(RUST).parse(source)
     return RustSyntax(
         has_error=tree.root_node.has_error,
-        functions=FrozenList(functions(tree.root_node, source=source)),
+        functions=FrozenList.of(functions(tree.root_node, source=source)),
     )
 
 
 def top_level_modules(src: str) -> OrderedSet[str]:
     source = src.encode()
     root = Parser(RUST).parse(source).root_node
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         source[name.start_byte : name.end_byte].decode()
         for node in root.children
         if node.type == "mod_item"
@@ -214,9 +217,9 @@ def visible_functions(source: bytes) -> Iterator[str]:
     )
 
 
-COMMENTS: Final = FrozenOrderedSet(("line_comment", "block_comment"))
-SKIPPED: Final = COMMENTS | FrozenOrderedSet(("char_literal",))
-STRINGS: Final = FrozenOrderedSet(("string_literal", "raw_string_literal"))
+COMMENTS: Final = FrozenOrderedSet("line_comment", "block_comment")
+SKIPPED: Final = COMMENTS | FrozenOrderedSet("char_literal")
+STRINGS: Final = FrozenOrderedSet("string_literal", "raw_string_literal")
 
 
 def in_tests(source_name: str) -> bool:
@@ -228,10 +231,10 @@ def holds_tests(source_name: str) -> bool:
     return in_tests(source_name) or source_name.endswith("_tests.rs")
 
 
-TEST_ATTRIBUTES: Final = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
+TEST_ATTRIBUTES: Final = FrozenOrderedSet("#[test]", "#[cfg(test)]")
 OPAQUE: Final = SKIPPED | STRINGS
-BESIDE_ITEMS: Final = COMMENTS | FrozenOrderedSet(("attribute_item",))
-ITEM_KEYWORDS: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
+BESIDE_ITEMS: Final = COMMENTS | FrozenOrderedSet("attribute_item")
+ITEM_KEYWORDS: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     ("function_item", "fn"),
     ("function_signature_item", "fn"),
     ("const_item", "const"),
@@ -243,8 +246,8 @@ ITEM_KEYWORDS: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("mod_item", "mod"),
     ("type_item", "type"),
     ("associated_type", "type"),
-))
-IMPL_END: Final = FrozenOrderedSet(("declaration_list", "where_clause", ";"))
+)
+IMPL_END: Final = FrozenOrderedSet("declaration_list", "where_clause", ";")
 WORD: Final = re.compile(r"[\w']")
 
 
@@ -292,9 +295,9 @@ def before_impl_keyword(part: Node) -> bool:
 
 def impl_name(node: Node, *, source: bytes) -> str:
     before_end = takewhile(before_impl_end, node.children)
-    header = FrozenList(dropwhile(before_impl_keyword, before_end))
+    header = FrozenList.of(dropwhile(before_impl_keyword, before_end))
     return spoken(
-        FrozenList(
+        FrozenList.of(
             token
             for part in header
             for token in header_tokens(part, source=source)
@@ -336,7 +339,7 @@ def production_children(node: Node, *, source: bytes) -> OrderedSequence[Node]:
     marked = (
         (part, test_attribute(part, source=source)) for part in node.children
     )
-    return FrozenList(
+    return FrozenList.of(
         part
         for kept in accumulate(
             marked, kept_after, initial=Kept(test_next=False)
@@ -386,7 +389,7 @@ class Token:
     line: int
 
 
-WHOLE: Final = FrozenOrderedSet((
+WHOLE: Final = FrozenOrderedSet(
     "string_literal",
     "raw_string_literal",
     "char_literal",
@@ -395,7 +398,7 @@ WHOLE: Final = FrozenOrderedSet((
     "integer_literal",
     "float_literal",
     "metavariable",
-))
+)
 IDENT: Final = re.compile(r"\w+")
 
 
@@ -420,24 +423,24 @@ def typed_leaf(
 ) -> FrozenList[Token]:
     match kind:
         case "string_literal" | "raw_string_literal" | "char_literal":
-            return FrozenList((Token(kind=Kind.LIT, text=text, line=line),))
+            return FrozenList(Token(kind=Kind.LIT, text=text, line=line))
         case "lifetime" | "label":
-            return FrozenList((Token(kind=Kind.LIFE, text=text, line=line),))
+            return FrozenList(Token(kind=Kind.LIFE, text=text, line=line))
         case "integer_literal" | "float_literal":
             number = Kind.FIELD if after_dot else Kind.NUM
-            return FrozenList((Token(kind=number, text=text, line=line),))
+            return FrozenList(Token(kind=number, text=text, line=line))
         case "metavariable":
-            return FrozenList((
+            return FrozenList(
                 Token(kind=Kind.PUNCT, text="$", line=line),
                 Token(kind=Kind.WORD, text=text.removeprefix("$"), line=line),
-            ))
+            )
         case _ if text.endswith("!") and IDENT.fullmatch(text[:-1]):
-            return FrozenList((
+            return FrozenList(
                 Token(kind=Kind.WORD, text=text[:-1], line=line),
                 Token(kind=Kind.PUNCT, text="!", line=line),
-            ))
+            )
         case _:
-            return FrozenList(
+            return FrozenList.of(
                 (Token(kind=leaf_kind(text), text=text, line=line),)
                 if text
                 else ()
@@ -447,7 +450,7 @@ def typed_leaf(
 def token_children(node: Node) -> OrderedSequence[Node]:
     if node.type in COMMENTS or node.type in WHOLE:
         return FrozenList()
-    return FrozenList(node.children)
+    return FrozenList.of(node.children)
 
 
 def token_nodes(root: Node, *, source: bytes) -> Iterator[Node]:
@@ -501,4 +504,4 @@ def typed_tokens(src: str) -> OrderedSequence[Token]:
     typed = accumulate(
         pieces, typed_after, initial=Typed(before="", found=FrozenList())
     )
-    return FrozenList(token for step in typed for token in step.found)
+    return FrozenList.of(token for step in typed for token in step.found)

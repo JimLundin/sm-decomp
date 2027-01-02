@@ -7,14 +7,15 @@ lazy from markdown_it.token import Token
 lazy from std.collections import OrderedSequence
 
 FRONT_MATTER: Final = "---"
-FRONT_MATTER_ENDS: Final = FrozenOrderedSet(("---", "..."))
-PUNCTUATION: Final = FrozenOrderedSet((".", ",", ";", ":"))
-LIST_OPENS: Final = FrozenOrderedSet(("bullet_list_open", "ordered_list_open"))
+FRONT_MATTER_ENDS: Final = FrozenOrderedSet("---", "...")
+PUNCTUATION: Final = FrozenOrderedSet(".", ",", ";", ":")
+LIST_OPENS: Final = FrozenOrderedSet("bullet_list_open", "ordered_list_open")
 
 
 def parser() -> MarkdownIt:
     return MarkdownIt(
-        "commonmark", FrozenOrderedDict((("inline_definitions", True),))
+        "commonmark",
+        FrozenOrderedDict(("inline_definitions", True)),
     ).enable("table")
 
 
@@ -36,7 +37,7 @@ def body_start(lines: OrderedSequence[str]) -> int:
             return 0
 
 
-CODE_BLOCKS: Final = FrozenOrderedSet(("fence", "code_block"))
+CODE_BLOCKS: Final = FrozenOrderedSet("fence", "code_block")
 
 
 def code_lines(token: Token) -> range:
@@ -57,19 +58,19 @@ class Markdown:
 
 
 def parse(text: str) -> Markdown:
-    lines = FrozenList(text.splitlines())
+    lines = FrozenList.of(text.splitlines())
     start = body_start(lines)
     body = "\n" * start + "\n".join(lines[start:])
     return Markdown(
         lines=lines,
-        non_prose=FrozenOrderedSet((
+        non_prose=FrozenOrderedSet(
             *range(1, start + 1),
             *(
                 line
                 for token in PARSER.parse(body)
                 for line in code_lines(token)
             ),
-        )),
+        ),
     )
 
 
@@ -93,7 +94,7 @@ def list_item_content(
         ):
             return FrozenList()
         case [opening, *_] if opening.type in LIST_OPENS:
-            return FrozenList(tokens[2:-2])
+            return FrozenList.of(tokens[2:-2])
         case _:
             return tokens
 
@@ -105,7 +106,7 @@ def without_punctuation(
         case [*rest, last] if (
             last.type == "text" and last.content in PUNCTUATION
         ):
-            return FrozenList(rest)
+            return FrozenList.of(rest)
         case _:
             return children
 
@@ -130,12 +131,12 @@ def links_alone(children: OrderedSequence[Token]) -> bool:
 
 def link_only(line: str) -> bool:
     parsed = PARSER.parse(line.lstrip())
-    match list_item_content(FrozenList(parsed)):
+    match list_item_content(FrozenList.of(parsed)):
         case [definition] if definition.type == "definition":
             return True
         case [paragraph, block, _] if paragraph.type == "paragraph_open":
             return bare_url(block.content) or links_alone(
-                FrozenList(block.children or ())
+                FrozenList.of(block.children or ())
             )
         case _:
             return False

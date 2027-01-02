@@ -13,7 +13,7 @@ INDEX: Final = "scenarios/replay/index.toml"
 BASELINE: Final = "scenarios/replay/baseline.toml"
 PLAYED_TEST: Final = "replay::played::tests::reviewed_runs_hold"
 SHARDS: Final = 3
-REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
+REQUIRED: Final = FrozenList("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE")
 
 
 WINDOW: Final = re.compile(rf"({ROW.pattern})/([0-9]{{1,20}})-([0-9]{{1,20}})")
@@ -33,7 +33,7 @@ class PlayedWindow:
         *,
         lock: str,
     ) -> FrozenList[str]:
-        return FrozenList((
+        return FrozenList(
             "played",
             self.row,
             str(self.start),
@@ -44,7 +44,7 @@ class PlayedWindow:
             environment.get("SM_ROM", ""),
             "--lock",
             lock,
-        ))
+        )
 
 
 def played_window(selector: str) -> PlayedWindow | None:
@@ -65,8 +65,8 @@ def compare(
     raw: bool = False,
 ) -> FrozenList[str]:
     if raw:
-        return FrozenList((binary, "run", INDEX, *selection, *extra))
-    return FrozenList((
+        return FrozenList(binary, "run", INDEX, *selection, *extra)
+    return FrozenList(
         binary,
         "check",
         INDEX,
@@ -75,11 +75,11 @@ def compare(
         BASELINE,
         *sources(env),
         *extra,
-    ))
+    )
 
 
 def sources(env: OrderedMapping[str, str]) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "--cache",
         env.get("SM_CACHE", ""),
         "--rom",
@@ -88,7 +88,7 @@ def sources(env: OrderedMapping[str, str]) -> FrozenList[str]:
         env.get("SM_AUDIO_NATIVE", ""),
         "--bundle",
         env.get("SM_BUNDLE", ""),
-    ))
+    )
 
 
 def missing_input(env: OrderedMapping[str, str]) -> str | None:
@@ -142,12 +142,12 @@ def merge(
     count: int,
     selection: OrderedSequence[str],
 ) -> FrozenList[str]:
-    receipts = FrozenList(
+    receipts = FrozenList.of(
         argument
         for shard in range(count)
         for argument in ("--receipt", shard_receipt(logs, shard=shard))
     )
-    return FrozenList((
+    return FrozenList(
         binary,
         "merge",
         INDEX,
@@ -157,4 +157,4 @@ def merge(
         *receipts,
         "--write",
         receipt,
-    ))
+    )

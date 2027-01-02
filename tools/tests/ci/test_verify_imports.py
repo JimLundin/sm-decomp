@@ -24,7 +24,7 @@ def refused(text: str) -> Iterator[str]:
 
 @pytest.mark.parametrize(
     "line",
-    FrozenList((
+    FrozenList(
         "use import::rom::{Lorom, Rom, RomAddress};",
         "let rom = import::rom::Rom::new(bytes)?;",
         "use import::reader::{Refused, Why};",
@@ -41,15 +41,15 @@ def refused(text: str) -> Iterator[str]:
         "use import::intro::{ListPlaces, Places};",
         'content = "player-rom-import"',
         "let scenes = Scenes::import(&sources.rom, part)?;",
-    )),
+    ),
 )
 def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
-    assert FrozenList(refused(line)) == FrozenList()
+    assert FrozenList.of(refused(line)) == FrozenList()
 
 
 @pytest.mark.parametrize(
     ("line", "import_paths"),
-    FrozenList((
+    FrozenList(
         (
             "let art = import::shaft::import(rom.lorom()).unwrap();",
             ("shaft::import",),
@@ -68,24 +68,24 @@ def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
             "import::rom::Rom::new(import::blocks::load(rom)?)",
             ("blocks::load",),
         ),
-    )),
+    ),
 )
 def test_any_other_importer_path_is_refused(
     line: str,
     import_paths: OrderedSequence[str],
 ) -> None:
-    assert FrozenList(refused(line)) == FrozenList(import_paths)
+    assert FrozenList.of(refused(line)) == FrozenList.of(import_paths)
 
 
 def test_a_finding_names_its_file_line_and_path() -> None:
     text = "use import::rom::Rom;\n\nlet art = import::shaft::import(rom);\n"
-    assert findings(FILE, text=text) == FrozenList((
+    assert findings(FILE, text=text) == FrozenList(
         Finding(
             file=PurePosixPath(FILE),
             line=3,
             path=RustImportPath("shaft::import"),
-        ),
-    ))
+        )
+    )
     assert Finding(
         file=PurePosixPath(FILE), line=3, path=RustImportPath("shaft::import")
     ).text() == (

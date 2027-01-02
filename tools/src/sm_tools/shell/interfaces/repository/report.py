@@ -130,10 +130,11 @@ def catalog_of(row: CatalogRow) -> Catalog:
     entries = row.get("case")
     return Catalog(
         index_lock=row.get("index_lock"),
-        cases=FrozenList(map(catalog_case, entries)),
-        floors=FrozenList(
+        cases=FrozenList.of(map(catalog_case, entries)),
+        floors=FrozenList.of(
             Floor(
-                id=floor.get("id"), requirement=FrozenOrderedDict(floor.items())
+                id=floor.get("id"),
+                requirement=FrozenOrderedDict(source=floor.items()),
             )
             for floor in row.get("floor")
         ),
@@ -147,10 +148,10 @@ def catalog_case(row: CatalogCaseRow) -> Case:
         id=declaration.get("id"),
         rules=declaration.get("rules"),
         source=start.get("source"),
-        declaration=FrozenOrderedDict[str, TomlValue](
+        declaration=FrozenOrderedDict[str, TomlValue].of_pairs(
             (
                 key,
-                FrozenOrderedDict(value.items())
+                FrozenOrderedDict(source=value.items())
                 if isinstance(value, dict)
                 else value,
             )
@@ -163,10 +164,10 @@ def catalog_case(row: CatalogCaseRow) -> Case:
 def mapping_of(row: CodeMapRow) -> CodeMap:
     return CodeMap(
         version=row.get("version"),
-        rules=FrozenList(
+        rules=FrozenList.of(
             Rule(
                 id=rule.get("id"),
-                targets=FrozenList(
+                targets=FrozenList.of(
                     Target(role=target.get("role"), path=target.get("path"))
                     for target in rule.get("targets")
                 ),
@@ -178,40 +179,40 @@ def mapping_of(row: CodeMapRow) -> CodeMap:
 
 def case_toml(view: CaseView) -> FrozenOrderedDict[str, TomlValue]:
     cut = view.case.first_compared_cut
-    return FrozenOrderedDict[str, TomlValue]((
+    return FrozenOrderedDict[str, TomlValue](
         ("coordinates", view.coordinates),
         ("declaration", view.case.declaration),
         ("reviewed_requirement", view.floor.requirement),
         (
             "declared_relevance",
-            FrozenList(
-                FrozenOrderedDict[str, TomlValue]((
+            FrozenList.of(
+                FrozenOrderedDict[str, TomlValue](
                     ("id", rule.id),
                     (
                         "targets",
-                        FrozenList(
-                            FrozenOrderedDict[str, TomlValue]((
+                        FrozenList.of(
+                            FrozenOrderedDict[str, TomlValue](
                                 ("role", target.role),
                                 ("path", target.path),
-                            ))
+                            )
                             for target in rule.targets
                         ),
                     ),
-                ))
+                )
                 for rule in view.relevance
             ),
         ),
         *((("first_compared_cut", cut),) if cut is not None else ()),
-    ))
+    )
 
 
 def report_toml(report: Report) -> FrozenOrderedDict[str, TomlValue]:
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         ("format", 1),
         ("purpose", PURPOSE),
         ("index_lock", report.index_lock),
-        ("case", FrozenList(map(case_toml, report.cases))),
-    ))
+        ("case", FrozenList.of(map(case_toml, report.cases))),
+    )
 
 
 @catching(OSError, ValueError)
@@ -244,7 +245,7 @@ def target_exists(root: Path, *, path: MapPath) -> bool:
 
 
 def valid_paths(root: Path, *, mapping: CodeMap) -> OrderedSet[MapPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         path
         for path in mapped_paths(mapping)
         if relative_target(path) and target_exists(root, path=path)
@@ -279,7 +280,7 @@ def read_mapping(path_text: str) -> CodeMap:
 
 
 def read_catalog(index: str, *, baseline: str) -> Catalog:
-    environment = FrozenOrderedDict(environ.items())
+    environment = FrozenOrderedDict(source=environ.items())
     if configured := environment.get("SM_REPLAY_BIN"):
         return query_catalog(configured, index=index, baseline=baseline)
     with temporary_directory(prefix="replay-catalog-") as directory:
@@ -406,7 +407,7 @@ def render_arguments(arguments: OrderedSequence[str]) -> str:
 
 def main(argv: OrderedSequence[str] | None = None) -> int:
     arguments = (
-        FrozenList(argv) if argv is not None else FrozenList(sys.argv[1:])
+        FrozenList.of(argv) if argv is not None else FrozenList.of(sys.argv[1:])
     )
     if arguments in HELP:
         _ = sys.stdout.write(f"{USAGE}\n")

@@ -15,18 +15,27 @@ from sm_tools.shell.interfaces.sources import rust_sources
 
 
 def working_files(root: Path) -> OrderedMapping[str, str]:
-    return rust_sources(root, FrozenList((GAME,)))
+    return rust_sources(
+        root,
+        FrozenList(GAME),
+    )
 
 
 def files_at(root: Path, commit: str) -> OrderedMapping[str, str]:
-    return changes.files_at(root, commit=commit, folders=FrozenList((GAME,)))
+    return changes.files_at(
+        root,
+        commit=commit,
+        folders=FrozenList(GAME),
+    )
 
 
 def added(root: Path, commit: str) -> OrderedSet[Place]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (str(line.path), line.number)
         for line in changes.added(
-            root, base=commit, folders=FrozenList((GAME,))
+            root,
+            base=commit,
+            folders=FrozenList(GAME),
         )
     )
 

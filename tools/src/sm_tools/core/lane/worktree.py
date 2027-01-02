@@ -7,7 +7,7 @@ from std.record import record
 lazy from std.collections import OrderedSequence
 
 SEED_SOURCE_DATE: Final = 946684800
-BUILD_CONFIG: Final = FrozenOrderedSet((
+BUILD_CONFIG: Final = FrozenOrderedSet(
     "Cargo.toml",
     "Cargo.lock",
     "build.rs",
@@ -15,8 +15,8 @@ BUILD_CONFIG: Final = FrozenOrderedSet((
     "rust-toolchain.toml",
     "clippy.toml",
     ".clippy.toml",
-))
-CARGO_CONFIG: Final = FrozenOrderedSet(("config", "config.toml"))
+)
+CARGO_CONFIG: Final = FrozenOrderedSet("config", "config.toml")
 
 USAGE: Final = """usage: lane worktree add <branch> <path> <base> (--issue N... | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
@@ -60,16 +60,16 @@ every pass.
 add refuses a new lane (exit 3) when the free space on its file system, less SM_LANE_RESERVE_GB
 (default 20), is under one lane's build, SM_LANE_BUILD_GB (default 20), or when SM_LANE_MAX
 (default 12) worktrees already hold a target/. It names the largest prunable targets."""
-LOCKS: Final = FrozenList((
+LOCKS: Final = FrozenList(
     ".cargo-lock",
     ".cargo-build-lock",
     ".cargo-artifact-lock",
-))
+)
 SEEDED: Final = "target/.seeded"
 SEED_FOLDER: Final = "sm-seed"
 FINGERPRINTS: Final = ".fingerprint"
 DEP_INFO: Final = ".d"
-SEED_BUILD: Final = FrozenList((
+SEED_BUILD: Final = FrozenList(
     "cargo",
     "test",
     "-p",
@@ -77,7 +77,7 @@ SEED_BUILD: Final = FrozenList((
     "-p",
     "verify",
     "--no-run",
-))
+)
 
 
 def rewritten_in_place(parts: OrderedSequence[str], *, suffix: str) -> bool:
@@ -134,7 +134,7 @@ class Lane:
 
 def checkouts(listing: str) -> Iterator[Checkout]:
     for entry in listing.split("\0\0")[:-1]:
-        fields = FrozenList(entry.split("\0"))
+        fields = FrozenList.of(entry.split("\0"))
         if (checkout := listed_checkout(fields)) is not None:
             yield checkout
 
@@ -172,22 +172,22 @@ def issue_number(pair: OrderedSequence[str]) -> int | None:
 
 
 def claims_of(flags: OrderedSequence[str]) -> FrozenList[int] | None:
-    if FrozenList(flags) == (NO_ISSUE,):
+    if FrozenList.of(flags) == (NO_ISSUE,):
         return FrozenList()
     if not flags or len(flags) % 2:
         return None
-    pairs = FrozenList(
+    pairs = FrozenList.of(
         flags[index : index + 2] for index in range(0, len(flags), 2)
     )
-    numbers = FrozenList(
+    numbers = FrozenList.of(
         number
-        for number in (issue_number(FrozenList(pair)) for pair in pairs)
+        for number in (issue_number(FrozenList.of(pair)) for pair in pairs)
         if number is not None
     )
     if len(numbers) != len(pairs) or not all(numbers):
         return None
-    claimed = FrozenOrderedSet(numbers)
-    return FrozenList(claimed)
+    claimed = FrozenOrderedSet.of(numbers)
+    return FrozenList.of(claimed)
 
 
 def recorded(text: str) -> Iterator[int]:
@@ -196,17 +196,17 @@ def recorded(text: str) -> Iterator[int]:
 
 def claim_commands(number: int) -> FrozenList[FrozenList[str]]:
     issue = ("home", "issue")
-    return FrozenList((
-        FrozenList((
+    return FrozenList(
+        FrozenList(
             *issue,
             "move",
             HOME_PROJECT,
             str(number),
             "status",
             ACTIVE,
-        )),
-        FrozenList((*issue, "assign", HOME_PROJECT, str(number))),
-    ))
+        ),
+        FrozenList(*issue, "assign", HOME_PROJECT, str(number)),
+    )
 
 
 def claimed(number: int) -> str:

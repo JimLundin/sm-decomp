@@ -57,13 +57,13 @@ def extract_write(
     extra: OrderedSequence[str],
 ) -> tuple[Path | None, FrozenList[str]]:
     if "--write" not in extra:
-        return None, FrozenList(extra)
+        return None, FrozenList.of(extra)
     index = next(
         index for index, option in enumerate(extra) if option == "--write"
     )
     match extra[index + 1 :]:
         case (path, *rest) if "--write" not in rest:
-            return Path(path), FrozenList((*extra[:index], *rest))
+            return Path(path), FrozenList(*extra[:index], *rest)
         case _:
             message = "--write requires one output path"
             raise ValueError(message)
@@ -73,7 +73,7 @@ def built_binary(
     artifacts: OrderedMapping[BuildRequest, Path],
     builds: OrderedSequence[BuildRequest],
 ) -> str:
-    match FrozenList(artifacts.get(request) for request in builds):
+    match FrozenList.of(artifacts.get(request) for request in builds):
         case (Path() as path, *_):
             return str(path)
         case _:
@@ -136,8 +136,8 @@ class Case:
         command = compare(
             self.environment,
             binary=binary,
-            selection=FrozenList(("--case", self.name)),
-            extra=FrozenList((*self.options, "--write", str(detail))),
+            selection=FrozenList("--case", self.name),
+            extra=FrozenList(*self.options, "--write", str(detail)),
             raw=self.raw,
         )
         status = output(process.output(*command, env=self.environment))
@@ -148,7 +148,7 @@ class Case:
             file_task(publish, self.observed, read_bytes(detail))
         return JobResult(
             outcome="failed" if status else "passed",
-            receipts=FrozenList((detail,)),
+            receipts=FrozenList(detail),
         )
 
     def execute(self, checkout: Path) -> int:
@@ -165,9 +165,9 @@ class Case:
 
         receipt = run_context.execute(
             "case-raw" if self.raw else "case",
-            jobs=FrozenList((
-                Job(name=self.name, builds=self.builds, run=observe),
-            )),
+            jobs=FrozenList(
+                Job(name=self.name, builds=self.builds, run=observe)
+            ),
             root=checkout,
             environment=self.environment,
             inputs=FrozenOrderedDict[str, str]() if self.raw else None,
@@ -211,7 +211,7 @@ def run_case(
         options=options,
         observed=observed,
         raw=raw,
-        environment=FrozenOrderedDict(settings.items()),
+        environment=FrozenOrderedDict(source=settings.items()),
         builds=builds,
     ).execute(checkout)
 
@@ -252,16 +252,16 @@ def native_selection(
 ) -> OrderedSequence[str]:
     match selection:
         case ["--path", path]:
-            options = report.options(FrozenList(("map", INDEX, "--path", path)))
+            options = report.options(FrozenList("map", INDEX, "--path", path))
             query = map_value(options)
             mapped = read_report(query, binary=binary)
-            return FrozenList(
+            return FrozenList.of(
                 item
                 for view in mapped.cases
                 for item in ("--case", view.case.id)
             )
         case _:
-            return FrozenList(selection)
+            return FrozenList.of(selection)
 
 
 @final
@@ -291,7 +291,7 @@ class CheckedReplay:
     ) -> None:
         self.observed = observed
         self.environment = environment
-        self.builds = FrozenList(builds)
+        self.builds = FrozenList.of(builds)
         self.witness = witness
         self.selected = selected
         self.statuses = SimpleQueue[int]()
@@ -307,7 +307,7 @@ class CheckedReplay:
         location = scratch / "witnesses"
         file_task(location.mkdir)
         result = witness.job.run(artifacts, location)
-        lines = FrozenList(drain(witness.log))
+        lines = FrozenList.of(drain(witness.log))
         message = part_report(
             "witnesses",
             status=int(result.outcome != "passed"),
@@ -331,12 +331,12 @@ class CheckedReplay:
                 self.environment,
                 binary=binary,
                 selection=selection,
-                extra=FrozenList((
+                extra=FrozenList(
                     "--shard",
                     f"{shard}/{count}",
                     "--write",
                     shard_receipt(scratch, shard=shard),
-                )),
+                ),
             )
             result = process.output(
                 *command,
@@ -348,10 +348,10 @@ class CheckedReplay:
             max_workers=count + int(witness is not None)
         ) as pool:
             witnessed = pool.submit(witness) if witness is not None else None
-            checked = FrozenList(
+            checked = FrozenList.of(
                 pool.submit(check, shard) for shard in range(count)
             )
-            failed = FrozenList(
+            failed = FrozenList.of(
                 failure
                 for future in as_completed(checked)
                 if (failure := shard_failure(*future.result())) is not None
@@ -360,7 +360,7 @@ class CheckedReplay:
                 witnessed.result() if witnessed else JobResult(outcome="passed")
             )
         passed = witnesses.outcome == "passed" and not failed
-        details = FrozenList((
+        details = FrozenList(
             *witnesses.receipts,
             *(
                 detail
@@ -369,7 +369,7 @@ class CheckedReplay:
                     detail := Path(shard_receipt(scratch, shard=shard))
                 ).is_file()
             ),
-        ))
+        )
         return JobResult(
             outcome="passed" if passed else "failed", receipts=details
         ), failed
@@ -399,7 +399,7 @@ class CheckedReplay:
             file_task(publish, self.observed, read_bytes(detail))
         return JobResult(
             outcome="passed",
-            receipts=FrozenList((*parts.receipts, detail)),
+            receipts=FrozenList(*parts.receipts, detail),
         )
 
     def run(
@@ -410,7 +410,7 @@ class CheckedReplay:
         binary = self.environment.get("SM_REPLAY_BIN") or built_binary(
             artifacts, self.builds
         )
-        flags = self.selected.flags if self.selected else FrozenList(("--all",))
+        flags = self.selected.flags if self.selected else FrozenList("--all")
         match resolved := native_selection(flags, binary=binary):
             case Err():
                 _ = sys.stderr.write(f"replay: {resolved.error}\n")
@@ -465,27 +465,27 @@ class CheckedReplay:
         )
         result = run_context.execute(
             name,
-            jobs=FrozenList((
+            jobs=FrozenList(
                 Job(
                     name=name,
-                    builds=FrozenList((*self.builds, *witness_builds)),
+                    builds=FrozenList(*self.builds, *witness_builds),
                     run=self.run,
-                ),
-            )),
+                )
+            ),
             root=checkout,
             environment=self.environment,
         )
         if result.passed:
             return 0
         entries = (
-            FrozenList(drain(self.witness.log))
+            FrozenList.of(drain(self.witness.log))
             if self.witness is not None
             else FrozenList[str]()
         )
-        if named := FrozenList((
+        if named := FrozenList(
             *failures(entries),
             *(line for group in drain(self.shard_failures) for line in group),
-        )):
+        ):
             shown(failed_line(named))
         return exit_code(self.statuses)
 
@@ -563,7 +563,7 @@ def selected(
     checkout = current_directory()
     if status := checked_preflight(checkout, environment):
         return status
-    selection = FrozenList(selection_flags(parsed))
+    selection = FrozenList.of(selection_flags(parsed))
     builds = (
         FrozenList[BuildRequest]()
         if environment.get("SM_REPLAY_BIN")
@@ -611,11 +611,11 @@ def case(
     supplied = standards_cli.arguments.fields_of(
         known, prefix=standards_cli.arguments.ROOT
     )
-    values = FrozenOrderedDict(supplied)
+    values = FrozenOrderedDict(source=supplied)
     parsed = decoded(validated(values, CaseArguments), "run case")
     result = catching(ValueError)(run_case)(
         parsed.name,
-        FrozenList(extra),
+        FrozenList.of(extra),
         raw=parsed.mode == "raw",
         environment=environment,
     )

@@ -103,7 +103,7 @@ def verdict(item: Run | Job) -> str:
 
 
 def job_result(jobs: OrderedSequence[Job], *, run: Run, name: str) -> str:
-    matches = FrozenList(job for job in jobs if job.name == name)
+    matches = FrozenList.of(job for job in jobs if job.name == name)
     if len(matches) != 1:
         return FAILURE
     [job] = matches
@@ -130,7 +130,7 @@ def coverage(
             required = ("checks", "replay")
         case _:
             required = ("checks", "replay", "codebase-report / build")
-    results = FrozenList(
+    results = FrozenList.of(
         job_result(jobs, run=run, name=name) for name in required
     )
     if FAILURE in results:

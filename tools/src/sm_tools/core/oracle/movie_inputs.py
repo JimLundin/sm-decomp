@@ -26,17 +26,17 @@ BUTTON_BITS: Final = FrozenOrderedDict.of({
 })
 LSMV_BUTTONS: Final = "BYsSudlrAXLR"
 LSMV_INPUT: Final = "input"
-LSMV_STATE_MEMBERS: Final = FrozenOrderedSet((
+LSMV_STATE_MEMBERS: Final = FrozenOrderedSet(
     "savestate",
     "savestate.anchor",
     "movie.bin",
-))
+)
 LSMV_STATE_PREFIXES: Final = ("moviesram.", "ramcontent.", "setting.")
-LSMV_HEADERS: Final = FrozenOrderedSet(("F.", "F. 0 0"))
-BK2_STATE_MEMBERS: Final = FrozenOrderedSet(("Core.bin", "SaveRAM.bin"))
+LSMV_HEADERS: Final = FrozenOrderedSet("F.", "F. 0 0")
+BK2_STATE_MEMBERS: Final = FrozenOrderedSet("Core.bin", "SaveRAM.bin")
 BK2_INPUT: Final = "Input Log.txt"
-BK2_SYSTEM: Final = FrozenOrderedSet(("Reset", "Power"))
-RELEASED: Final = FrozenOrderedSet((".", " "))
+BK2_SYSTEM: Final = FrozenOrderedSet("Reset", "Power")
+RELEASED: Final = FrozenOrderedSet(".", " ")
 
 
 @final
@@ -89,7 +89,7 @@ def check_rom(expected: bytes, *, rom: bytes) -> Result[None, ValueError]:
 
 
 def check_bk2_members(names: OrderedSequence[str]) -> Result[None, ValueError]:
-    if BK2_STATE_MEMBERS & FrozenOrderedSet(names):
+    if BK2_STATE_MEMBERS & FrozenOrderedSet.of(names):
         return Err(ValueError("stateful BK2 initialization is unsupported"))
     return Ok(None)
 
@@ -119,7 +119,7 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
                 f"LSMV line {number}: unsupported reset, subframe or controller"
             )
         )
-    slots = FrozenList(
+    slots = FrozenList.of(
         map(
             slot,
             pad,
@@ -139,7 +139,7 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
         return Err(
             ValueError(f"LSMV line {number}: invalid button {invalid!r}")
         )
-    buttons = FrozenList(
+    buttons = FrozenList.of(
         0x8000 >> index
         for index, each in enumerate(slots)
         if each.value == each.name
@@ -148,7 +148,7 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
 
 
 def combined(bits: OrderedSequence[int]) -> int:
-    return sum(FrozenOrderedSet(bits))
+    return sum(FrozenOrderedSet.of(bits))
 
 
 @do
@@ -206,12 +206,12 @@ def parse_bk2(text: str) -> Result[FrozenList[int], ValueError]:
         for line in text.splitlines()
         if line.startswith("LogKey:")
     )
-    groups = FrozenList(
-        FrozenList(name for name in group.split("|") if name)
+    groups = FrozenList.of(
+        FrozenList.of(name for name in group.split("|") if name)
         for group in key.split("#")
         if group
     )
-    allowed = BK2_SYSTEM | FrozenOrderedSet(
+    allowed = BK2_SYSTEM | FrozenOrderedSet.of(
         f"P{port} {name}" for port in (1, 2) for name in BUTTON_BITS
     )
     if any(name not in allowed for group in groups for name in group):
@@ -231,7 +231,7 @@ def bk2_frame(
     fields = line[1:-1].split("|")
     if not line.endswith("|") or len(fields) != len(groups):
         return Err(ValueError("invalid BK2 frame groups"))
-    return bk2_word(groups, fields=FrozenList(fields))
+    return bk2_word(groups, fields=FrozenList.of(fields))
 
 
 def inputs_text(frames: OrderedSequence[int]) -> str:

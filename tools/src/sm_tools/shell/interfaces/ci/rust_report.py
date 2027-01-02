@@ -38,10 +38,10 @@ fn check_conversion() {
     assert_eq!(value, 0);
 }
 """
-EXPECTED: Final = FrozenOrderedSet((
+EXPECTED: Final = FrozenOrderedSet(
     ("construct-item-type", 1),
     ("discarded-result-error", 5),
-))
+)
 
 
 class Occurrence(TypedDict, extra_items=JsonValue):
@@ -117,7 +117,7 @@ def audit_failure(status: int, lines: OrderedSequence[bytes]) -> str:
 
 
 def audit_findings(data: bytes, status: int) -> Findings:
-    lines = FrozenList(data.splitlines())
+    lines = FrozenList.of(data.splitlines())
     match status, lines:
         case 1, [check, terminal]:
             rules = decoded(
@@ -132,7 +132,7 @@ def audit_findings(data: bytes, status: int) -> Findings:
         message = "Rust audit reported tool errors"
         raise SystemExit(message)
     rows = rules.get("findings")
-    controls = FrozenOrderedSet(
+    controls = FrozenOrderedSet.of(
         (row.get("rule"), row.get("line"))
         for row in rows
         if row.get("path") == PROBE
@@ -140,7 +140,7 @@ def audit_findings(data: bytes, status: int) -> Findings:
     if not all(control in controls for control in EXPECTED):
         message = "Rust syntax or compiler control missing from the audit"
         raise SystemExit(message)
-    return FrozenList(
+    return FrozenList.of(
         occurrence(row) for row in rows if row.get("path") != PROBE
     )
 
@@ -150,7 +150,7 @@ def source_lines(checkout: Path, name: PurePosixPath) -> FrozenList[str]:
     if not path.is_relative_to(checkout):
         message = "Rust source is outside the isolated checkout"
         raise SystemExit(message)
-    return FrozenList(read_text(path).removesuffix("\n").split("\n"))
+    return FrozenList.of(read_text(path).removesuffix("\n").split("\n"))
 
 
 def scan_snapshot(
@@ -175,8 +175,8 @@ def scan_snapshot(
         capture_stderr=False,
     )
     findings = audit_findings(result.stdout, result.returncode)
-    names = FrozenOrderedSet(finding.path for finding in findings)
-    sources = FrozenOrderedDict(
+    names = FrozenOrderedSet.of(finding.path for finding in findings)
+    sources = FrozenOrderedDict.of_pairs(
         (name, source_lines(checkout, name)) for name in names
     )
     if any(not 1 <= f.line <= len(sources.get(f.path, ())) for f in findings):
@@ -252,7 +252,7 @@ def compare_revisions(
         raise SystemExit(message)
     old = scan(standards, before)
     new = scan(standards, after)
-    renames = FrozenOrderedDict(renamed_files(before, after))
+    renames = FrozenOrderedDict(source=renamed_files(before, after))
     result = compare_findings(
         old.findings,
         new.findings,

@@ -148,7 +148,7 @@ def power_on_locked(root: Path, run: PlayedRun, *, movie: str) -> bool:
     if (run.start, run.seed_frame, prefix) != (0, 0, movie):
         return False
     lock = read(root / LOCK, schema=ReplayLock)
-    starts = FrozenList(
+    starts = FrozenList.of(
         row.get("start")
         for row in lock.get("row", FrozenList())
         if row.get("id") == run.row
@@ -162,7 +162,9 @@ def credit(
     *,
     frames: int,
 ) -> Credit | None:
-    owners = FrozenOrderedDict(((row.kind, row.item), row) for row in catalogue)
+    owners = FrozenOrderedDict.of_pairs(
+        ((row.kind, row.item), row) for row in catalogue
+    )
     borrowed = report.get("borrowed")
     if len(owners) != len(catalogue) or any(
         (kind, item) not in owners
@@ -175,7 +177,7 @@ def credit(
         return None
     return Credit(
         alone=0 if borrowed else frames,
-        borrowed=FrozenList(
+        borrowed=FrozenList.of(
             owner
             for item in borrowed
             if (owner := owners.get(("borrowed", item))) is not None
@@ -204,7 +206,9 @@ def matched_report(
     if digest is None:
         return None
     reports = read_evidence(receipt, digest=digest)
-    match FrozenList(report for report in reports if matches_run(report, run)):
+    match FrozenList.of(
+        report for report in reports if matches_run(report, run)
+    ):
         case (report,) if held_as_reviewed(report, run):
             return report
         case _:

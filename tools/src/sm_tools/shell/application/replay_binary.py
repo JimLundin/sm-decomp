@@ -26,7 +26,7 @@ def replay_build(
 ) -> FrozenList[BuildRequest]:
     if environment.get("SM_REPLAY_BIN"):
         return FrozenList()
-    return FrozenList((
+    return FrozenList(
         BuildRequest(
             context=BuildContext(
                 checkout=checkout,
@@ -39,8 +39,8 @@ def replay_build(
             target=CargoTarget(
                 package_id=package, name="replay", kind="bin", test=False
             ),
-        ),
-    ))
+        )
+    )
 
 
 def verify_package(

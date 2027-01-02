@@ -29,7 +29,7 @@ def ignore_log(_message: str) -> None:
     pass
 
 
-@pytest.mark.parametrize("status", FrozenList((0, 100)))
+@pytest.mark.parametrize("status", FrozenList(0, 100))
 def test_content_records_the_locked_nextest_selection(
     tmp_path: Path,
     status: int,
@@ -37,17 +37,17 @@ def test_content_records_the_locked_nextest_selection(
     cargo = fake_cargo(tmp_path / "bin", status)
     rom = str(tmp_path / "installed/sm.smc")
     cache = str(tmp_path / "installed/cache")
-    fixtures = FrozenOrderedDict[str, str]((
+    fixtures = FrozenOrderedDict[str, str](
         ("PATH", f"{cargo.parent}{pathsep}"),
         ("SM_ROM", rom),
         ("SM_CACHE", cache),
-    ))
+    )
     output = tmp_path / "receipt.toml"
     selection = Selection(
         revision="revision",
         name="content",
         inputs=FrozenOrderedDict[str, str](),
-        jobs=FrozenList((content.content_job(tmp_path, fixtures),)),
+        jobs=FrozenList(content.content_job(tmp_path, fixtures)),
     )
     receipt = run_selection(
         selection,

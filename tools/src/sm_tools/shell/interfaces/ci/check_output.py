@@ -1,11 +1,12 @@
 import sys
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
 from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from std.record import record, replace
+from std.record import record
 from std.result import Ok
 lazy from std.collections import OrderedMapping, OrderedSequence
 
@@ -129,7 +130,7 @@ class Report:
     totals: FrozenOrderedDict[Check, int] = FrozenOrderedDict()
 
     def emit(self, *messages: str) -> Report:
-        fresh = FrozenOrderedSet(
+        fresh = FrozenOrderedSet.of(
             message
             for message in messages
             if message and message not in self.seen
@@ -151,7 +152,7 @@ class Report:
         count = self.totals.get(key, 0)
         reported = replace(
             self,
-            totals=self.totals | FrozenOrderedDict(((key, count + 1),)),
+            totals=self.totals | FrozenOrderedDict((key, count + 1)),
         )
         if (
             count == 0
@@ -181,7 +182,7 @@ def stream_checks(
             on_line(line)
         if measure and measurements.dependency(line):
             return replace(
-                report, dependencies=FrozenList((*report.dependencies, line))
+                report, dependencies=FrozenList(*report.dependencies, line)
             )
         found = record_of(line)
         if found is None:
@@ -197,7 +198,7 @@ def stream_checks(
         measurements.dependency_summary(report.dependencies)
         match sample:
             case Ok(value):
-                passed = FrozenOrderedDict(
+                passed = FrozenOrderedDict.of_pairs(
                     (f"{key.language} {key.name}", count)
                     for key, count in report.totals.items()
                     if key.outcome == "passed"

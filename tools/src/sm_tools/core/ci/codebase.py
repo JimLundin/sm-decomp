@@ -23,7 +23,7 @@ def stretch_rows(
     *,
     reach: int,
 ) -> OrderedSequence[Row]:
-    return FrozenList(
+    return FrozenList.of(
         FrozenOrderedDict.of({
             "name": stretch.name,
             "first": first,
@@ -39,7 +39,7 @@ def stretch_rows(
 
 def changes(log: str) -> OrderedMapping[str, int]:
     names = sorted(line for line in log.splitlines() if line)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, sum(1 for _ in commits)) for name, commits in groupby(names)
     )
 
@@ -47,15 +47,15 @@ def changes(log: str) -> OrderedMapping[str, int]:
 def frontier_rows(
     reached: OrderedSequence[tuple[str, int]],
 ) -> OrderedSequence[Row]:
-    days = FrozenOrderedDict(reached)
-    return FrozenList(
+    days = FrozenOrderedDict(source=reached)
+    return FrozenList.of(
         FrozenOrderedDict.of({"date": date, "frame": frame})
         for date, frame in days.items()
     )
 
 
 def commit_rows(log: str) -> OrderedSequence[Row]:
-    return FrozenList(
+    return FrozenList.of(
         FrozenOrderedDict.of({"date": date, "commits": count})
         for date, count in changes(log).items()
     )

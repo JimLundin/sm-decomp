@@ -30,50 +30,50 @@ from sm_tools.core.repository.rust import (
 )
 lazy from sm_tools.core.repository.cargo_graph import Graph, Resolved
 
-ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("data", "game", "app"))
-ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet(("game", "app"))
-COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
+ENGINE: Final[FrozenOrderedSet[str]] = FrozenOrderedSet("data", "game", "app")
+ADDRESSED: Final[FrozenOrderedSet[str]] = FrozenOrderedSet("game", "app")
+COLOUR_OWNERS: Final = FrozenOrderedSet[str](
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
-))
+)
 VRAM_MAP: Final = "crates/game/src/exact/vram_map.rs"
 ASSETS: Final = "crates/data/src/assets/"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
 REGISTRY_LEDGER: Final = "tools/ledgers/engine-registry-dependencies.toml"
-PROTECTED_CRATES: Final = FrozenOrderedSet((
+PROTECTED_CRATES: Final = FrozenOrderedSet(
     "canonical",
     "data",
     "game",
     "verify",
-))
-DEPENDENCY_KINDS: Final = FrozenOrderedSet[str](("normal", "build", "dev"))
-BUILD_KINDS: Final = FrozenOrderedSet[str](("normal", "build"))
+)
+DEPENDENCY_KINDS: Final = FrozenOrderedSet[str]("normal", "build", "dev")
+BUILD_KINDS: Final = FrozenOrderedSet[str]("normal", "build")
 CRATES_IO: Final = "registry+https://github.com/rust-lang/crates.io-index"
 APP_ROOT: Final = PurePosixPath("crates/app")
-LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
-TYPED: Final = FrozenOrderedSet((
+LISTS: Final = FrozenOrderedSet("arguments", "tuple_expression", "token_tree")
+TYPED: Final = FrozenOrderedSet(
     "parameter",
     "field_declaration",
     "let_declaration",
-))
-ITEMS: Final = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
-ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
-ADDRESS_TYPES: Final = FrozenOrderedSet(("BusAddress", "RomAddress"))
-RAW_ELEMENTS: Final = FrozenOrderedSet(("u8", "u16"))
-ADDRESS_FIELDS: Final = FrozenOrderedSet(("bank", "offset"))
+)
+ITEMS: Final = FrozenOrderedSet("function_item", "mod_item", "impl_item")
+ATTRIBUTES: Final = FrozenOrderedSet("attribute_item", "inner_attribute_item")
+ADDRESS_TYPES: Final = FrozenOrderedSet("BusAddress", "RomAddress")
+RAW_ELEMENTS: Final = FrozenOrderedSet("u8", "u16")
+ADDRESS_FIELDS: Final = FrozenOrderedSet("bank", "offset")
 BANK_DIGITS: Final = 2
 OFFSET_DIGITS: Final = 4
 H: Final = "[0-9A-Fa-f]"
 END: Final = r"(?!\w)"
 OBSERVER: Final = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
-IDENTIFIERS: Final = FrozenOrderedSet((
+IDENTIFIERS: Final = FrozenOrderedSet(
     "identifier",
     "type_identifier",
     "field_identifier",
     "shorthand_field_identifier",
-))
+)
 CAMEL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 HER: Final = "her"
 HER_DETAIL: Final = (
@@ -99,7 +99,7 @@ ADDRESS: Final = re.compile(f"(?:{ADDRESS_FORMS}){END}")
 ROUTINE: Final = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
 DEBUG: Final = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
 COLOUR_DETAIL: Final = "use render::Colour for asset colours"
-LEGACY_NAMES: Final = FrozenOrderedSet(("rename", "alias"))
+LEGACY_NAMES: Final = FrozenOrderedSet("rename", "alias")
 LEGACY_DETAIL: Final = (
     "this keeps a legacy data name;"
     " fix: rename the data to the Rust name, or drop the field"
@@ -129,7 +129,7 @@ def descendants(node: Node) -> Iterator[Node]:
 
 
 def code(node: Node) -> OrderedSequence[Node]:
-    return FrozenList(
+    return FrozenList.of(
         child for child in node.children if child.type not in COMMENTS
     )
 
@@ -187,7 +187,7 @@ def split_pair(node: Node) -> bool:
     if node.type not in LISTS or (opening is not None and opening.type == "["):
         return False
     return any(
-        bank_and_offset(FrozenList(items[at : at + 3]))
+        bank_and_offset(FrozenList.of(items[at : at + 3]))
         for at in range(len(items))
     )
 
@@ -324,7 +324,7 @@ class Rule:
 
 
 NONE: Final = FrozenOrderedSet[str]()
-RULES: Final = FrozenList((
+RULES: Final = FrozenList(
     Rule(
         name="rule 4 (no probe or observer)",
         kind=Kind.OBSERVER,
@@ -380,7 +380,7 @@ RULES: Final = FrozenList((
         crates=CrateScope.ALL,
         owners=NONE,
     ),
-))
+)
 
 
 def detail(kind: Kind, *, node: Node) -> str | None:
@@ -423,7 +423,7 @@ def name_pattern(kind: Kind) -> Pattern[str] | None:
 
 
 def rust_findings(git_name: str, *, root: Node) -> Iterator[Finding]:
-    rules = FrozenList(rule for rule in RULES if rule.covers(git_name))
+    rules = FrozenList.of(rule for rule in RULES if rule.covers(git_name))
     return (
         Finding(
             path=PurePosixPath(git_name),
@@ -518,7 +518,7 @@ def vram_places(git_name: str, *, node: Node) -> Iterator[Finding]:
 
 def vram_findings(trees: OrderedMapping[str, Node]) -> Iterator[Finding]:
     game = "crates/game/src/"
-    tested = FrozenList(
+    tested = FrozenList.of(
         module
         for path, root in trees.items()
         if path.startswith(game)
@@ -620,10 +620,10 @@ def raw_asset_fields(git_name: str, struct: Node) -> Iterator[Finding]:
 
 
 def asset_findings(trees: OrderedMapping[str, Node]) -> Iterator[Finding]:
-    assets = FrozenOrderedDict(
+    assets = FrozenOrderedDict.of_pairs(
         (path, root) for path, root in trees.items() if path.startswith(ASSETS)
     )
-    tested = FrozenList(
+    tested = FrozenList.of(
         module
         for path, root in assets.items()
         for module in test_modules(path, root=root)
@@ -658,12 +658,12 @@ def debug_text(git_name: str, *, node: Node) -> Iterator[Finding]:
 
 
 def replay_findings(trees: OrderedMapping[str, Node]) -> Iterator[Finding]:
-    replay = FrozenOrderedDict(
+    replay = FrozenOrderedDict.of_pairs(
         (path, root)
         for path, root in trees.items()
         if path == f"{REPLAY}.rs" or path.startswith(f"{REPLAY}/")
     )
-    tested = FrozenList(
+    tested = FrozenList.of(
         module
         for path, root in replay.items()
         for module in test_modules(path, root=root)
@@ -694,11 +694,11 @@ def video_findings(texts: OrderedMapping[str, str]) -> Iterator[Finding]:
 
 def source_findings(texts: OrderedMapping[str, str]) -> FrozenList[Finding]:
     parser = Parser(RUST)
-    trees = FrozenOrderedDict(
+    trees = FrozenOrderedDict.of_pairs(
         (path, parser.parse(text.encode()).root_node)
         for path, text in texts.items()
     )
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             (
                 *(
@@ -717,15 +717,15 @@ def source_findings(texts: OrderedMapping[str, str]) -> FrozenList[Finding]:
 
 
 def workspace(graph: Graph) -> OrderedMapping[str, FrozenOrderedSet[str]]:
-    members = FrozenOrderedDict(
+    members = FrozenOrderedDict.of_pairs(
         (node.id, node.name)
         for node in graph.nodes.values()
         if node.id in graph.members
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             node.name,
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 name
                 for target in node.edges
                 if (name := members.get(target)) is not None
@@ -788,11 +788,11 @@ def front_end_findings(
         if root.id not in graph.members or root.name not in PROTECTED_CRATES:
             continue
         path = PurePosixPath(root.path or f"crates/{root.name}") / "Cargo.toml"
-        names = FrozenOrderedSet((root.name,))
-        dependencies = FrozenList(
+        names = FrozenOrderedSet(root.name)
+        dependencies = FrozenList.of(
             closure(graph, names=names, kinds=DEPENDENCY_KINDS)
         )
-        building = FrozenOrderedSet[str](
+        building = FrozenOrderedSet[str].of(
             package.id
             for package in closure(graph, names=names, kinds=BUILD_KINDS)
         )
@@ -825,7 +825,7 @@ def inventory_findings(
 ) -> FrozenList[Finding]:
     expected = workspace(graph)
     path, rule = LEDGER, "crate inventory"
-    return FrozenList((
+    return FrozenList(
         *(
             Finding(
                 path=PurePosixPath(path),
@@ -866,7 +866,7 @@ def inventory_findings(
             for name in table
             if name not in expected
         ),
-    ))
+    )
 
 
 def her_finding(path: PurePosixPath, *, line: int, name: str) -> Finding:

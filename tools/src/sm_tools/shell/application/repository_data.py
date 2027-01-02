@@ -12,7 +12,7 @@ lazy from collections.abc import Iterator
 lazy from pathlib import Path
 
 from std import files
-from std.codec import Toml, TomlValue
+from std.codec import Toml, TomlValue, decode
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
@@ -224,7 +224,9 @@ def decoded[Document](
 
 
 def read[Document](path: Path, *, schema: type[Document]) -> Document:
-    match found := path >> files.read(Toml(schema)) > run(core_limit=1):
+    match found := path >> files.read >> decode(Toml(schema)) > run(
+        core_limit=1
+    ):
         case Ok(value):
             return value
         case _:
@@ -268,8 +270,8 @@ def index(path: Path) -> FrozenList[IndexCase]:
         message = f"{path}: observation_schema: expected semantic-v1"
         raise RepositoryDataError(message=message)
     entries = document.get("case")
-    cases = FrozenList(map(index_case, entries))
-    unique_ids(path, ids=FrozenList(case.id for case in cases))
+    cases = FrozenList.of(map(index_case, entries))
+    unique_ids(path, ids=FrozenList.of(case.id for case in cases))
     for case in cases:
         check_case(path, case=case)
     return cases
@@ -286,7 +288,7 @@ def index_case(row: IndexRow) -> IndexCase:
 
 def check_case(path: Path, *, case: IndexCase) -> None:
     owners = case.responsibilities
-    if len(FrozenOrderedSet(owners)) != len(owners):
+    if len(FrozenOrderedSet.of(owners)) != len(owners):
         message = f"{path}: duplicate responsibility for {case.id}"
         raise RepositoryDataError(message=message)
     if not case.rules and case.inputs != "unavailable":
@@ -328,7 +330,7 @@ def model_crates(path: Path) -> OrderedMapping[str, str]:
 
 
 def plan_crates(name: object, *, data: bytes) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (model_name(model), model_crate(model))
         for model in decoded(name, data=data, schema=Domains).get(
             "model", FrozenList()
@@ -337,10 +339,10 @@ def plan_crates(name: object, *, data: bytes) -> OrderedMapping[str, str]:
 
 
 def crate_domains(path: Path, *, crate: str) -> FrozenList[str]:
-    housed = FrozenList(
+    housed = FrozenList.of(
         domain for domain, home in model_crates(path).items() if home == crate
     )
-    return housed or FrozenList((crate.replace("_", "-"),))
+    return housed or FrozenList(crate.replace("_", "-"))
 
 
 def lock_start(row: LockRow) -> tuple[str, str]:
@@ -353,9 +355,9 @@ def lock_start(row: LockRow) -> tuple[str, str]:
 
 def seed_starts(path: Path) -> OrderedMapping[str, tuple[str, int]]:
     records = read(path, schema=ReplayLock).get("row", FrozenList())
-    rows = FrozenList(map(lock_start, records))
-    unique_ids(path, ids=FrozenList(identity for identity, _ in rows))
-    return FrozenOrderedDict(
+    rows = FrozenList.of(map(lock_start, records))
+    unique_ids(path, ids=FrozenList.of(identity for identity, _ in rows))
+    return FrozenOrderedDict.of_pairs(
         (identity, seed_start(path, identity=identity, start=start))
         for identity, start in rows
         if start != "power-on"

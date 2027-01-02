@@ -19,7 +19,7 @@ from sm_tools.shell.application.repository.progress import (
 
 
 def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
-    runs = FrozenList((
+    runs = FrozenList(
         PlayedRun(
             row="power-on",
             start=0,
@@ -38,14 +38,14 @@ def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
             seed_frame=2,
             origin="seeded",
         ),
-    ))
+    )
     progress = measure(
         Milestone(name="Example", movie="any", ends="any-example:1"),
         total=12,
-        stretches=FrozenList((
+        stretches=FrozenList(
             Stretch(name="First", frames=(1, 5), issue=1),
             Stretch(name="Second", frames=(6, 12), issue=2),
-        )),
+        ),
         runs=runs,
     )
 
@@ -145,13 +145,13 @@ issues = []
 
 @pytest.mark.parametrize(
     ("entry", "why"),
-    FrozenList((
+    FrozenList(
         ('kind = "masked"\nitem = "OAM"\n', "no issues and no domain tag"),
         (
             'kind = "borrowed"\nitem = "lag"\nissues = [1049]\ntags = ["T1"]\n',
             "only a masked item",
         ),
-    )),
+    ),
 )
 def test_an_admitted_item_needs_its_kind_of_owner(
     tmp_path: Path,

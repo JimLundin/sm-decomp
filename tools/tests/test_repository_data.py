@@ -23,7 +23,7 @@ start = { frame = 0 }
 
 @pytest.mark.parametrize(
     ("field", "replacement"),
-    FrozenList((
+    FrozenList(
         ("format = 2", "format = 1"),
         ("format = 2", "format = 2.0"),
         ('engine_api = "production-v1"', 'engine_api = "other"'),
@@ -37,7 +37,7 @@ start = { frame = 0 }
         ),
         ('rules = ["audio.once"]', "rules = []"),
         ('rules = ["audio.once"]', "rules = [1]"),
-    )),
+    ),
 )
 def test_index_rejects_invalid_consumed_fields(
     tmp_path: Path,
@@ -54,11 +54,11 @@ def test_index_rejects_invalid_consumed_fields(
 
 @pytest.mark.parametrize(
     ("format_number", "start"),
-    FrozenList((
+    FrozenList(
         (1, "capture:1"),
         (2, "capture:4294967296"),
         (2, "capture:+1"),
-    )),
+    ),
 )
 def test_lock_rejects_invalid_consumed_fields(
     tmp_path: Path,
@@ -69,7 +69,7 @@ def test_lock_rejects_invalid_consumed_fields(
     _ = path.write_text(
         'format = 2\n[[row]]\nid = "one"\nstart = "capture:4294967295"\n'
     )
-    assert FrozenList(repository_data.seed_starts(path).values()) == (
+    assert FrozenList.of(repository_data.seed_starts(path).values()) == (
         ("capture", 4294967295),
     )
     _ = path.write_text(
@@ -93,14 +93,14 @@ def test_lock_rejects_repeated_ids_even_at_power_on(tmp_path: Path) -> None:
         _ = repository_data.seed_starts(path)
 
 
-@pytest.mark.parametrize("format_number", FrozenList(("-1", "65536", "true")))
+@pytest.mark.parametrize("format_number", FrozenList("-1", "65536", "true"))
 def test_baseline_format_has_the_rust_integer_width(
     tmp_path: Path,
     format_number: str,
 ) -> None:
     path = tmp_path / "baseline.toml"
     _ = path.write_text("format = 65535\ncase = []\n")
-    assert not FrozenList(repository_data.baseline(path))
+    assert not FrozenList.of(repository_data.baseline(path))
     _ = path.write_text(f"format = {format_number}\ncase = []\n")
     with pytest.raises(RepositoryDataError):
         _ = repository_data.baseline(path)
@@ -127,7 +127,7 @@ name = "demo-three"
 crate = "area"
 """
     )
-    assert FrozenList(repository_data.domains(path)) == (
+    assert FrozenList.of(repository_data.domains(path)) == (
         "demo-one",
         "demo-two",
         "demo-three",

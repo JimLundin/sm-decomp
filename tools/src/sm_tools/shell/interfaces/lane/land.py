@@ -281,7 +281,7 @@ def pick_one(worktree: Path, *, commit: str, lane: str) -> None:
         say(f"skipped {commit[:9]} {lane}: main already has its change")
         return
     raise conflict(
-        commit, lane=lane, files=FrozenList(files), worktree=worktree
+        commit, lane=lane, files=FrozenList.of(files), worktree=worktree
     )
 
 

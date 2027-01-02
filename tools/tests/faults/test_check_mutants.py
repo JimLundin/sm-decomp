@@ -1,3 +1,4 @@
+from dataclasses import replace
 from json import dumps
 from os import fsdecode, utime
 from pathlib import Path, PurePosixPath
@@ -12,7 +13,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import replace
 from std.result import Err, Ok
 
 from sm_tools.core.ci.replay_data import INSTALLED
@@ -103,16 +103,16 @@ shared = { path = "shared", features = ["inactive"] }
 """
     path = tmp_path / "Cargo.toml"
     write(path, manifest)
-    measured = FrozenOrderedSet(
+    measured = FrozenOrderedSet.of(
         check_mutants.replay_dependencies(tmp_path, locked=False)
     )
     assert "shared v1.0.0 (shared) [active]" in measured
-    assert measured == FrozenOrderedSet(
+    assert measured == FrozenOrderedSet.of(
         check_mutants.replay_dependencies(tmp_path, locked=True)
     )
 
     write(path, manifest.replace('"active"', '"inactive"'))
-    changed = FrozenOrderedSet(
+    changed = FrozenOrderedSet.of(
         check_mutants.replay_dependencies(tmp_path, locked=True)
     )
     assert "shared v1.0.0 (shared) [inactive]" in changed
@@ -135,7 +135,7 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
     write(specs / "research/world/world-blocks.decode.md", "### Notes\n")
     found = catalogue_rules(catalogue_specs(tmp_path))
     assert found == Ok(
-        FrozenList(("world-blocks/Closure", "world-blocks/Untested"))
+        FrozenList("world-blocks/Closure", "world-blocks/Untested")
     )
     with (specs / "world/world-blocks.md").open("a", encoding="utf-8") as spec:
         _ = spec.write("### Untested\n")
@@ -151,19 +151,19 @@ def test_registered_model_needs_one_spec_across_areas(tmp_path: Path) -> None:
     )
     write(specs / "research/world/world-blocks.decode.md", "### Notes\n")
     with pytest.raises(ValueError, match="no behaviour spec for world-blocks"):
-        _ = FrozenList(catalogue_specs(tmp_path))
+        _ = FrozenList.of(catalogue_specs(tmp_path))
 
     for area in ("game", "world"):
         write(specs / area / "world-blocks.md", "### Closure\n")
     with pytest.raises(
         ValueError, match="duplicate behaviour spec world-blocks"
     ):
-        _ = FrozenList(catalogue_specs(tmp_path))
+        _ = FrozenList.of(catalogue_specs(tmp_path))
 
 
 def kill_block(entry: Fault) -> FrozenList[str]:
     replay = f"TIMING replay case={entry.case} seconds=0.100000"
-    return FrozenList((
+    return FrozenList(
         replay,
         f"KILLED {entry.name}: {entry.case} difference",
         f"TIMING restoration fault={entry.name} seconds=0.100000",
@@ -172,7 +172,7 @@ def kill_block(entry: Fault) -> FrozenList[str]:
         replay,
         "TIMING input-check seconds=0.100000",
         f"RESTORED PASS {entry.case}",
-    ))
+    )
 
 
 def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
@@ -190,8 +190,8 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
 
     def report(logs: OrderedSequence[str]) -> FrozenList[str]:
         return rule_coverage(
-            FrozenList(("PuffTouches", "PuffReach", "VentPlaced")),
-            faults=FrozenList((fault, placement, unassigned)),
+            FrozenList("PuffTouches", "PuffReach", "VentPlaced"),
+            faults=FrozenList(fault, placement, unassigned),
             logs=logs,
         )
 
@@ -229,12 +229,10 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "duplicate resumed replay": (*contact[:6], *contact[5:]),
         "duplicate pass": (*contact, *contact[-1:]),
     }).items():
-        assert report(FrozenList(("\n".join(lines),))) == expected, label
-    assert (
-        report(FrozenList(("\n".join(contact[:-1]), contact_pass))) == expected
-    )
+        assert report(FrozenList("\n".join(lines))) == expected, label
+    assert report(FrozenList("\n".join(contact[:-1]), contact_pass)) == expected
     assert report(
-        FrozenList(("\n".join((*contact, *kill_block(unassigned))),))
+        FrozenList("\n".join((*contact, *kill_block(unassigned))))
     ) == (
         "PuffTouches: killed through contact",
         *expected[1:],
@@ -243,11 +241,11 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    FrozenList((
+    FrozenList(
         (False, None, 2),
         (True, None, 3),
         (True, "asset_sha256 = 'old'\n", 3),
-    )),
+    ),
 )
 def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     tmp_path: Path,
@@ -278,12 +276,14 @@ def test_selection_preserves_manifest_order_and_original_switches(
     first, second, *_ = loaded.faults
     pair = replace(second, case=first.case)
     extra = replace(first, name="unrelated", case="another/case")
-    manifest = replace(loaded, faults=FrozenList((first, extra, pair)))
-    assert FrozenList(manifest.select(case=first.case).items()) == (
+    manifest = replace(loaded, faults=FrozenList(first, extra, pair))
+    assert FrozenList.of(manifest.select(case=first.case).items()) == (
         (1, first),
         (3, pair),
     )
-    assert FrozenList(manifest.select(name=pair.name).items()) == ((3, pair),)
+    assert FrozenList.of(manifest.select(name=pair.name).items()) == (
+        (3, pair),
+    )
     assert not manifest.select(name="missing")
 
 
@@ -349,7 +349,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
     fabricated_repository(tmp_path)
     original = fault_manifest((tmp_path / MANIFEST).read_text())
     fault, other = original.faults
-    selected = replace(original, faults=FrozenList((other, fault)))
+    selected = replace(original, faults=FrozenList(other, fault))
     frozen = FrozenInputs(files=FrozenOrderedDict())
     calls = tmp_path / "replay-calls.log"
     selectable = selectable_fixture(tmp_path, calls=calls, case=fault.case)
@@ -388,7 +388,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
     assert run("--case", fault.case) == 0
     assert run("--name", fault.name) == 0
     assert (
-        FrozenList(calls.read_text(encoding="utf-8").splitlines())
+        FrozenList.of(calls.read_text(encoding="utf-8").splitlines())
         == ("", "2", "") * 2
     )
     assert_focused_output(capsys.readouterr().out)
@@ -427,22 +427,35 @@ def test_list_needs_only_the_index_and_faults(
         "run played --diagnostic row-1/0-9\tstale",
     ]
     selector = "row-1/0-9"
-    assert check_mutants.list_cases(FrozenList((selector,)), root=tmp_path) == 0
+    assert (
+        check_mutants.list_cases(
+            FrozenList(selector),
+            root=tmp_path,
+        )
+        == 0
+    )
     assert (
         capsys.readouterr().out
         == f"run played --diagnostic {selector}\tstale\n"
     )
     loaded = fault_manifest((tmp_path / MANIFEST).read_text())
     _, played = loaded.faults
-    assert FrozenList(loaded.select(case=selector).items()) == ((2, played),)
+    assert FrozenList.of(loaded.select(case=selector).items()) == ((2, played),)
     assert not loaded.select(case="row-1/0-8")
     for query in ("example", "Sample", "zero"):
         assert (
-            check_mutants.list_cases(FrozenList((query,)), root=tmp_path) == 0
+            check_mutants.list_cases(
+                FrozenList(query),
+                root=tmp_path,
+            )
+            == 0
         )
         assert capsys.readouterr().out == "audio/example\tzero\n"
     with pytest.raises(SystemExit) as stopped:
-        _ = check_mutants.list_cases(FrozenList(("missing",)), root=tmp_path)
+        _ = check_mutants.list_cases(
+            FrozenList("missing"),
+            root=tmp_path,
+        )
     assert stopped.value.code == 2
 
 
@@ -462,7 +475,7 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         "../row-1/0-9",
     ):
         invalid = (indexed, replace(played, case=selector))
-        result = validate_coverage(known, faults=FrozenList(invalid))
+        result = validate_coverage(known, faults=FrozenList.of(invalid))
         assert isinstance(result, Err)
     write(
         tmp_path / INDEX,
@@ -473,7 +486,7 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         FABRICATED_BASELINE.replace("audio/example", played.case),
     )
     ambiguous = validate_coverage(
-        coverage_inputs(tmp_path), faults=FrozenList((played, indexed))
+        coverage_inputs(tmp_path), faults=FrozenList(played, indexed)
     )
     assert isinstance(ambiguous, Err)
     assert "ambiguous replay ID" in str(ambiguous.error)
@@ -508,7 +521,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
 def test_check_mutants_no_longer_builds_or_replays() -> None:
     for arguments in ((), ("selectable",), ("build",)):
         with pytest.raises(SystemExit):
-            _ = check_mutants.run(FrozenList(arguments), root=ROOT)
+            _ = check_mutants.run(FrozenList.of(arguments), root=ROOT)
 
 
 def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
@@ -518,7 +531,7 @@ def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
         "profile": FrozenOrderedDict.of({"test": False}),
         "target": FrozenOrderedDict.of({
             "name": "replay",
-            "kind": FrozenList(("bin",)),
+            "kind": FrozenList("bin"),
         }),
         "executable": str(built),
     })
@@ -539,13 +552,13 @@ def finishing(
 ) -> FrozenOrderedDict[str, str]:
     package = root / "crates/verify"
     metadata = FrozenOrderedDict.of({
-        "packages": FrozenList((
+        "packages": FrozenList(
             FrozenOrderedDict.of({
                 "name": "verify",
                 "manifest_path": str(package / "Cargo.toml"),
                 "id": f"path+{package.as_uri()}#0.1.0",
-            }),
-        ))
+            })
+        )
     })
     outputs = FrozenOrderedDict.of({
         "metadata": (0, dumps(metadata, default=dict)),
@@ -562,7 +575,9 @@ def test_build_failure_cannot_execute_a_stale_artifact(tmp_path: Path) -> None:
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
     environment = finishing(
-        tmp_path, 101, FrozenList((artifact(tmp_path, stale),))
+        tmp_path,
+        101,
+        FrozenList(artifact(tmp_path, stale)),
     )
     with pytest.raises(CargoBuildError):
         _ = build_executable(
@@ -587,12 +602,16 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
             }),
         ),
     ):
-        refused = finishing(tmp_path, 0, FrozenList(rows))
+        refused = finishing(tmp_path, 0, FrozenList.of(rows))
         with pytest.raises(ArtifactSelectionError):
             _ = build_executable(
                 tmp_path, target=tmp_path / "build", environment=refused
             )
-    environment = finishing(tmp_path, 0, FrozenList((built,)))
+    environment = finishing(
+        tmp_path,
+        0,
+        FrozenList(built),
+    )
     found = build_executable(
         tmp_path, target=tmp_path / "build", environment=environment
     )
@@ -610,21 +629,21 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
         "message": FrozenOrderedDict.of({
             "level": "error",
             "message": "cannot find value `x` in this scope",
-            "spans": FrozenList((
+            "spans": FrozenList(
                 FrozenOrderedDict.of({
                     "file_name": "src/lib.rs",
                     "byte_start": source.index(b"x"),
                     "line_start": 1,
                     "is_primary": True,
-                }),
-            )),
+                })
+            ),
         }),
     })
     warning = FrozenOrderedDict.of({
         "reason": "compiler-message",
         "message": FrozenOrderedDict.of({"level": "warning"}),
     })
-    environment = finishing(tmp_path, 101, FrozenList((warning, error)))
+    environment = finishing(tmp_path, 101, FrozenList(warning, error))
     fault = Fault(
         name="sample",
         responsibility="audio",
@@ -637,7 +656,7 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
         _ = build_executable(
             tmp_path,
             target=tmp_path / "build",
-            faults=FrozenList((fault,)),
+            faults=FrozenList(fault),
             environment=environment,
         )
     named = "fault sample does not compile: cannot find value `x` in this scope"
@@ -722,10 +741,10 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
         tree=tree,
         files=FrozenOrderedDict.of({kept: b"kept\n", patched: b"fault 2\n"}),
     )
-    assert FrozenOrderedSet(scratch_files(tree)) == FrozenOrderedSet((
+    assert FrozenOrderedSet.of(scratch_files(tree)) == FrozenOrderedSet(
         tree / kept,
         tree / patched,
-    ))
+    )
     assert not (tree / "crates/gone").exists()
     assert (tree / kept).stat().st_mtime_ns == built
     assert (tree / patched).stat().st_mtime_ns > built
@@ -759,11 +778,11 @@ def failures(
         tmp_path / "replay",
         calls=calls,
         fixture=ReplayFixture(
-            by_call=FrozenList((
+            by_call=FrozenList(
                 baseline or healthy,
                 result,
                 restored or healthy,
-            ))
+            )
         ),
     )
     return replay_selectable(
@@ -819,7 +838,7 @@ def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     loaded = Manifest(
-        faults=FrozenList(
+        faults=FrozenList.of(
             Fault(
                 name=f"fault{index}",
                 responsibility="audio",
@@ -954,8 +973,8 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
     faults = roster()
     known = coverage_inputs(ROOT)
     assert validate_coverage(known, faults=faults) == Ok(None)
-    for owner in FrozenOrderedSet(fault.responsibility for fault in faults):
-        kept = FrozenList(
+    for owner in FrozenOrderedSet.of(fault.responsibility for fault in faults):
+        kept = FrozenList.of(
             fault for fault in faults if fault.responsibility != owner
         )
         assert isinstance(validate_coverage(known, faults=kept), Err)
@@ -966,18 +985,20 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         replace(first, rule="samus-movement/DoesNotExist"),
         replace(first, rule="shared-random/AdvanceRandom"),
     ):
-        result = validate_coverage(known, faults=FrozenList((changed, *rest)))
+        result = validate_coverage(known, faults=FrozenList(changed, *rest))
         assert isinstance(result, Err)
 
 
 def test_every_case_rule_is_a_catalogue_entry() -> None:
     faults = roster()
     known = coverage_inputs(ROOT)
-    declared = FrozenOrderedSet(
+    declared = FrozenOrderedSet.of(
         rule for case in known.cases.values() for rule in case.rules
     )
-    missing = min(declared - FrozenOrderedSet(fault.rule for fault in faults))
-    published = FrozenList(rule for rule in known.rules if rule != missing)
+    missing = min(
+        declared - FrozenOrderedSet.of(fault.rule for fault in faults)
+    )
+    published = FrozenList.of(rule for rule in known.rules if rule != missing)
     result = validate_coverage(replace(known, rules=published), faults=faults)
     assert isinstance(result, Err)
 
@@ -1049,11 +1070,18 @@ def test_manifest_validation_checks_anchors_without_building(
         write(source, text)
         if unique:
             assert (
-                check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
+                check_mutants.run(
+                    FrozenList("validate"),
+                    root=tmp_path,
+                )
+                == 0
             )
         else:
             with pytest.raises(ValueError, check=bare_refusal):
-                _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
+                _ = check_mutants.run(
+                    FrozenList("validate"),
+                    root=tmp_path,
+                )
 
 
 def test_manifest_keeps_each_spelling_of_the_same_source(
@@ -1066,9 +1094,15 @@ def test_manifest_keeps_each_spelling_of_the_same_source(
     runtime_callers = f'[runtime_callers]\n"{alternate}" = ["first"]\n"{source}" = ["second"]\n'
     original = fault_manifest(raw + runtime_callers)
     aliased = fault_manifest(raw.replace(source, alternate) + runtime_callers)
-    assert FrozenList(original.callers.items()) == (
-        (alternate, FrozenList(("first",))),
-        (source, FrozenList(("second",))),
+    assert FrozenList.of(original.callers.items()) == (
+        (
+            alternate,
+            FrozenList("first"),
+        ),
+        (
+            source,
+            FrozenList("second"),
+        ),
     )
     assert aliased.callers == original.callers
     original_fault, *_ = original.faults
@@ -1087,7 +1121,10 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     adapter.parent.mkdir(parents=True)
     adapter.symlink_to(outside)
     with pytest.raises(ValueError, check=bare_refusal):
-        _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
+        _ = check_mutants.run(
+            FrozenList("validate"),
+            root=tmp_path,
+        )
     adapter.unlink()
     write(adapter, sample("elapsed_measured"))
     owned = tmp_path / "crates/game/src/production/owned.rs"
@@ -1099,7 +1136,10 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     owned.parent.mkdir(parents=True, exist_ok=True)
     owned.symlink_to(outside)
     with pytest.raises(ValueError, check=bare_refusal):
-        _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
+        _ = check_mutants.run(
+            FrozenList("validate"),
+            root=tmp_path,
+        )
 
 
 def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
@@ -1113,7 +1153,13 @@ def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
         ),
     )
     write(tmp_path / "crates/game/src/exact/light.rs", sample("lit_measured"))
-    assert check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
+    assert (
+        check_mutants.run(
+            FrozenList("validate"),
+            root=tmp_path,
+        )
+        == 0
+    )
 
 
 def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
@@ -1129,7 +1175,13 @@ def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
     write(
         tmp_path / "crates/game/src/content/loader.rs", sample("set_measured")
     )
-    assert check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
+    assert (
+        check_mutants.run(
+            FrozenList("validate"),
+            root=tmp_path,
+        )
+        == 0
+    )
 
 
 def test_a_baseline_case_without_an_expected_outcome_stops_validation(

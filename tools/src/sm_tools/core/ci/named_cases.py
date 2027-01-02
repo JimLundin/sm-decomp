@@ -15,20 +15,20 @@ OBSERVATION: Final = "encode the named case directly, and send numeric conversio
 INTEGER: Final = re.compile(r"[ui](?:8|16|32|64|128|size)")
 ENCODERS: Final = ("Observation::encoded", "Observation::unframed")
 WIRE: Final = "use named cases in the Serde representation and its readers"
-PRIMITIVES: Final = FrozenOrderedSet((
+PRIMITIVES: Final = FrozenOrderedSet(
     "bool",
     "core::primitive::bool",
     "std::primitive::bool",
-))
-TYPE_CONTAINERS: Final = FrozenOrderedSet((
+)
+TYPE_CONTAINERS: Final = FrozenOrderedSet(
     "bracketed_type",
     "generic_type",
     "pointer_type",
     "reference_type",
     "tuple_type",
     "type_arguments",
-))
-SERDE_CONVERSIONS: Final = FrozenOrderedSet(("from", "try_from", "into"))
+)
+SERDE_CONVERSIONS: Final = FrozenOrderedSet("from", "try_from", "into")
 BOOLEAN_TYPE_TEXT: Final = re.compile(
     r"(?<![\w:])(?:(?:::)?\s*(?:core|std)\s*::\s*primitive\s*::\s*)?(?:r#)?bool\b"
 )
@@ -56,7 +56,7 @@ def attribute_boolean(name: str, arguments: Node) -> bool:
         return False
     return any(
         boolean_conversion(
-            name, FrozenList(token for token in group if not token.is_extra)
+            name, FrozenList.of(token for token in group if not token.is_extra)
         )
         for group in predicates(arguments)
     )

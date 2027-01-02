@@ -14,8 +14,8 @@ from std.collections import (
     OrderedMapping,
     OrderedSequence,
     OrderedSet,
-    grouped,
 )
+from std.consumers import grouped
 from std.record import record
 from std.result import Err, Ok, Result, collected
 
@@ -29,17 +29,17 @@ PLAYED_RUNNER_OWNERS: Final = PurePosixPath(PLAYED_RUNNER).with_suffix("")
 PRODUCTION: Final = PurePosixPath("crates/game/src/production")
 EXACT: Final = PurePosixPath("crates/game/src/exact")
 CONTENT: Final = PurePosixPath("crates/game/src/content")
-ADAPTERS: Final = FrozenOrderedSet((
+ADAPTERS: Final = FrozenOrderedSet(
     PurePosixPath("crates/game/src/production.rs"),
     CONTENT.with_suffix(".rs"),
     PurePosixPath(PLAYED_RUNNER),
-))
-OWNER_FOLDERS: Final = FrozenList((
+)
+OWNER_FOLDERS: Final = FrozenList(
     PRODUCTION,
     EXACT,
     CONTENT,
     PLAYED_RUNNER_OWNERS,
-))
+)
 OUTSIDE: Final = (
     "fault source is outside game's frame runner, production, exact or content code, "
     "or verify's played runner"
@@ -51,13 +51,13 @@ UNWITNESSED: Final = (
 MANIFEST: Final = "tools/mutants.toml"
 SELECTABLE: Final = "target/selectable-faults"
 DOMAINS: Final = "docs/architecture/domains.toml"
-DETECTIONS: Final = FrozenList((
+DETECTIONS: Final = FrozenList(
     "difference",
     "data-failure",
     "checkpoint-failure",
-))
+)
 RUST_PANIC: Final = 101
-REPORTED_EXITS: Final = FrozenList((0, 1))
+REPORTED_EXITS: Final = FrozenList(0, 1)
 CHANGED_INPUTS: Final = "worktree inputs changed; coordinator must reconcile"
 CATALOGUE_ENTRY: Final = re.compile(r"###\s*([^\W\d_]\w*)")
 FENCE: Final = "```"
@@ -93,7 +93,7 @@ class Manifest:
         case: str | None = None,
         name: str | None = None,
     ) -> OrderedMapping[int, Fault]:
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (number, fault)
             for number, fault in enumerate(self.faults, 1)
             if (case is None or fault.case == case)
@@ -111,9 +111,9 @@ def scenarios(
     faults: OrderedSequence[Fault],
     query: str,
 ) -> Iterator[str]:
-    by_case = grouped(faults, by=witness)
-    indexed = FrozenOrderedDict[str, FrozenList[str]](
-        (case.id, case.rules) for case in cases
+    by_case = grouped(by=witness).reduced(faults)
+    indexed: FrozenOrderedDict[str, FrozenList[str]] = (
+        FrozenOrderedDict.of_pairs((case.id, case.rules) for case in cases)
     )
     windows = (case for case in by_case if played_window(case))
     for case in (*indexed, *windows):
@@ -221,7 +221,7 @@ def caller_file(
     *,
     functions: OrderedSequence[str],
 ) -> Result[PurePosixPath, ValueError]:
-    if len(functions) != len(FrozenOrderedSet(functions)):
+    if len(functions) != len(FrozenOrderedSet.of(functions)):
         return Err(
             ValueError(f"{file}: runtime callers must name distinct functions")
         )
@@ -233,7 +233,7 @@ def manifest(
     *,
     callers: OrderedMapping[SourceKey, FrozenList[str]],
 ) -> Result[Manifest, ValueError]:
-    names = FrozenOrderedSet(entry.name for entry in roster)
+    names = FrozenOrderedSet.of(entry.name for entry in roster)
     if "" in names or len(names) != len(roster):
         return Err(ValueError("fault names must be unique and nonempty"))
     match failure := collected(
@@ -243,9 +243,9 @@ def manifest(
         case Ok():
             return Ok(
                 Manifest(
-                    faults=FrozenList(roster),
-                    callers=FrozenOrderedDict(
-                        (file, FrozenList(functions))
+                    faults=FrozenList.of(roster),
+                    callers=FrozenOrderedDict.of_pairs(
+                        (file, FrozenList.of(functions))
                         for file, functions in callers.items()
                     ),
                 )
@@ -282,13 +282,13 @@ def outside_fences(fenced: Fenced) -> bool:
 def catalogue_rules(
     specs: Iterable[tuple[PurePosixPath, str]],
 ) -> Result[FrozenList[str], ValueError]:
-    entries = FrozenList(
+    entries = FrozenList.of(
         CatalogueEntry(path=path, rule=f"{path.stem}/{name}")
         for path, spec in specs
         for name in catalogue_entries(spec)
     )
-    indexed = FrozenList(enumerate(entries))
-    first = FrozenOrderedDict(
+    indexed = FrozenList.of(enumerate(entries))
+    first = FrozenOrderedDict.of_pairs(
         (entry.rule, index) for index, entry in reversed(indexed)
     )
     match next(
@@ -302,7 +302,7 @@ def catalogue_rules(
         case CatalogueEntry(path=path, rule=rule):
             return Err(ValueError(f"{path}: duplicate catalogue entry {rule}"))
         case _:
-            rules = FrozenList(sorted(entry.rule for entry in entries))
+            rules = FrozenList.of(sorted(entry.rule for entry in entries))
             return Ok(rules)
 
 
@@ -312,20 +312,22 @@ def coverage(
     baseline: Iterable[BaselineCase],
     rules: OrderedSequence[str],
 ) -> Coverage:
-    cases = FrozenOrderedDict[str, ReplayCase](
+    cases: FrozenOrderedDict[str, ReplayCase] = FrozenOrderedDict.of_pairs(
         (
             case.id,
             ReplayCase(
-                responsibilities=FrozenList(case.responsibilities),
-                rules=FrozenList(case.rules),
+                responsibilities=FrozenList.of(case.responsibilities),
+                rules=FrozenList.of(case.rules),
             ),
         )
         for case in index
     )
-    supported = FrozenOrderedSet[str](
+    supported = FrozenOrderedSet[str].of(
         case.id for case in baseline if case.status == "pass"
     )
-    return Coverage(cases=cases, supported=supported, rules=FrozenList(rules))
+    return Coverage(
+        cases=cases, supported=supported, rules=FrozenList.of(rules)
+    )
 
 
 def case_of(known: Coverage, *, case_id: str) -> Result[ReplayCase, ValueError]:
@@ -344,10 +346,10 @@ def required_owners(
     ):
         case Ok(cases):
             return Ok(
-                FrozenOrderedSet(
+                FrozenOrderedSet.of(
                     owner for case in cases for owner in case.responsibilities
                 )
-                | FrozenOrderedSet(("played",))
+                | FrozenOrderedSet("played")
             )
         case _:
             return Err(failure.error)
@@ -420,7 +422,8 @@ def owners_covered(
 ) -> Result[Coverage, ValueError]:
     match failure := required_owners(known):
         case Ok(owners) if (
-            FrozenOrderedSet(entry.responsibility for entry in faults) != owners
+            FrozenOrderedSet.of(entry.responsibility for entry in faults)
+            != owners
         ):
             return Err(
                 ValueError(
@@ -525,14 +528,14 @@ def replay_command(
     injected: bool,
 ) -> FrozenList[str]:
     if window := played_window(case):
-        return FrozenList((
+        return FrozenList(
             executable,
             *window.arguments(environment, lock=LOCK),
-        ))
+        )
     return compare(
         environment,
         binary=executable,
-        selection=FrozenList(("--case", case)),
+        selection=FrozenList("--case", case),
         extra=sources(environment) if injected else FrozenList(),
         raw=injected,
     )
@@ -570,23 +573,23 @@ def detected(
     if code in crashes:
         return Logged(
             value=crash_receipt(entry.case, status=code),
-            lines=FrozenList((
-                f"KILLED {entry.name}: {entry.case} crash exit={code}",
-            )),
+            lines=FrozenList(
+                f"KILLED {entry.name}: {entry.case} crash exit={code}"
+            ),
         )
     if code in REPORTED_EXITS and observed is not None and status in DETECTIONS:
         return Logged(
             value=observed,
-            lines=FrozenList((
-                f"KILLED {entry.name}: {entry.case} {status}{observed.location}",
-            )),
+            lines=FrozenList(
+                f"KILLED {entry.name}: {entry.case} {status}{observed.location}"
+            ),
         )
     verdict = "SURVIVED" if status == "pass" else "INVALID"
     return Logged(
         value=None,
-        lines=FrozenList((
-            f"{verdict} {entry.name}: {entry.case} status={status} exit={code}",
-        )),
+        lines=FrozenList(
+            f"{verdict} {entry.name}: {entry.case} status={status} exit={code}"
+        ),
     )
 
 
@@ -606,18 +609,21 @@ def restored_pass(
     ):
         return Logged(
             value=False,
-            lines=FrozenList((
+            lines=FrozenList(
                 f"RESTORED BASELINE FAILED {entry.case}",
                 *replay.diagnostics,
-            )),
+            ),
         )
     passed = f"RESTORED PASS {entry.case}"
     if faulty is None:
-        return Logged(value=False, lines=FrozenList((passed,)))
+        return Logged(
+            value=False,
+            lines=FrozenList(passed),
+        )
     digests = f"{baseline.digest} {faulty.digest} {restored.digest}"
     return Logged(
         value=True,
-        lines=FrozenList((passed, f"RECEIPTS {entry.name} {digests}")),
+        lines=FrozenList(passed, f"RECEIPTS {entry.name} {digests}"),
     )
 
 
@@ -627,14 +633,14 @@ def baseline_verdict(case: str, *, replay: Replay) -> Logged[Receipt | None]:
     if replay.status or baseline is None or not baseline.passed:
         return Logged(
             value=None,
-            lines=FrozenList((
+            lines=FrozenList(
                 started,
                 f"BASELINE FAILED {case}",
                 *replay.diagnostics,
-            )),
+            ),
         )
     return Logged(
-        value=baseline, lines=FrozenList((started, f"BASELINE PASS {case}"))
+        value=baseline, lines=FrozenList(started, f"BASELINE PASS {case}")
     )
 
 
@@ -668,13 +674,13 @@ def fault_verdict(
         value=fault_failure(
             entry, detection=detection, restored=restoration.value
         ),
-        lines=FrozenList((
+        lines=FrozenList(
             replay_timing(entry.case, replay=faulty),
             *detection.lines,
             f"SELECTOR OFF fault={entry.name}",
             replay_timing(entry.case, replay=restored),
             *restoration.lines,
-        )),
+        ),
     )
 
 
@@ -697,7 +703,7 @@ def rule_coverage(
     logs: OrderedSequence[str],
 ) -> FrozenList[str]:
     def status(rule: str) -> str:
-        if confirmed := FrozenList(
+        if confirmed := FrozenList.of(
             entry.name
             for entry in faults
             if entry.rule == rule
@@ -707,7 +713,7 @@ def rule_coverage(
         return "unknown"
 
     unassigned = sum(entry.rule is None for entry in faults)
-    return FrozenList((
+    return FrozenList(
         *(f"{rule}: {status(rule)}" for rule in rules),
         f"Unassigned faults: {unassigned}",
-    ))
+    )

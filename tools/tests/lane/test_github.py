@@ -38,7 +38,7 @@ AUDITED: Final = listing(workflow=AUDIT)
 
 @pytest.mark.parametrize(
     ("body", "expected"),
-    FrozenList((
+    FrozenList(
         (OPEN, SUCCESS),
         (APPROVED, SUCCESS),
         (OPEN.replace("21", "22"), FAILURE),
@@ -58,7 +58,7 @@ AUDITED: Final = listing(workflow=AUDIT)
         (OPEN.replace("null", '"CHANGES_REQUESTED"'), PENDING),
         (APPROVED.replace(f'"oid": "{HEAD}"', f'"oid": "{BASE}"'), PENDING),
         (APPROVED.replace("APPROVED", "CHANGES_REQUESTED"), PENDING),
-    )),
+    ),
 )
 def test_require_an_open_reviewed_pr_on_the_right_refs(
     body: str,
@@ -69,12 +69,12 @@ def test_require_an_open_reviewed_pr_on_the_right_refs(
 
 @pytest.mark.parametrize(
     "body",
-    FrozenList((
+    FrozenList(
         "null",
         "{}",
         OPEN.replace('"isDraft": false,', ""),
         OPEN.replace('"isResolved": true', '"isResolved": null'),
-    )),
+    ),
 )
 def test_incomplete_pr_metadata_is_refused(body: str) -> None:
     with pytest.raises(RunListingError):
@@ -89,7 +89,7 @@ def test_rate_limit_page_is_refused_as_a_review() -> None:
 
 @pytest.mark.parametrize(
     ("last", "audit", "expected"),
-    FrozenList((
+    FrozenList(
         (OPEN, jobs("rust-comparison"), SUCCESS),
         (OPEN, jobs("other"), FAILURE),
         (OPEN.replace(BASE, HEAD), jobs("rust-comparison"), FAILURE),
@@ -98,7 +98,7 @@ def test_rate_limit_page_is_refused_as_a_review() -> None:
             jobs("rust-comparison"),
             PENDING,
         ),
-    )),
+    ),
 )
 def test_acceptance_rechecks_review_after_both_workflows(
     last: str,

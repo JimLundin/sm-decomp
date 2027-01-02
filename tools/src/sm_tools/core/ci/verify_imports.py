@@ -8,14 +8,14 @@ from std.collections import FrozenList, FrozenOrderedSet
 from std.record import record
 lazy from std.collections import OrderedSequence
 
-ENTRY: Final = FrozenOrderedSet((
+ENTRY: Final = FrozenOrderedSet(
     "content",
     "ImportedContent",
     "Places",
     "rom",
     "reader",
-))
-ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
+)
+ADDRESS_LOOKUPS: Final = FrozenOrderedSet(
     "world::id",
     "world::key",
     "world::doorway",
@@ -30,8 +30,8 @@ ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "countdown::indirect_hdma_start",
     "flight::letter",
     "audio::resident_ceres",
-))
-PLACES: Final = FrozenOrderedSet((
+)
+PLACES: Final = FrozenOrderedSet(
     "intro::ListPlaces",
     "intro::Places",
     "projectile::Places",
@@ -40,7 +40,7 @@ PLACES: Final = FrozenOrderedSet((
     "samus::clips::Imported",
     "samus::clips::figure_of",
     "samus::rom_tables::records",
-))
+)
 ALLOWED: Final = ENTRY | ADDRESS_LOOKUPS | PLACES
 NAME: Final = r"[A-Za-z_][A-Za-z0-9_]*"
 USE: Final = re.compile(r"\bimport::")
@@ -93,15 +93,15 @@ def named(found: Match[str] | None) -> Iterator[str]:
 
 def paths(line: str) -> FrozenList[str]:
     imports = (PATH.match(line, use.end()) for use in USE.finditer(line))
-    return FrozenList((
+    return FrozenList(
         *(WHOLE_CRATE for _ in WHOLE.finditer(line)),
         *(path for found in imports for path in named(found)),
-    ))
+    )
 
 
 def findings(source_name: str, *, text: str) -> OrderedSequence[Finding]:
     source = PurePosixPath(source_name)
-    return FrozenList(
+    return FrozenList.of(
         Finding(file=source, line=number, path=RustImportPath(path))
         for number, line in enumerate(text.splitlines(), start=1)
         for path in paths(line)

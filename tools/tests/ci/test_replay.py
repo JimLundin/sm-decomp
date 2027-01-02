@@ -97,20 +97,20 @@ CONSOLE: Final = (
     "else (case if action == 'case' else baseline)(arguments))"
 )
 INDEX: Final = "scenarios/replay/index.toml"
-CHECK: Final = FrozenList(("replay", "check", INDEX))
-MERGE: Final = FrozenList((
+CHECK: Final = FrozenList("replay", "check", INDEX)
+MERGE: Final = FrozenList(
     "replay",
     "merge",
     INDEX,
     "--all",
     "--baseline",
     "scenarios/replay/baseline.toml",
-))
+)
 CASE: Final = "blocks/missing-requests"
 
 
 def after(words: OrderedSequence[str], flag: str) -> str:
-    held = FrozenList(words)
+    held = FrozenList.of(words)
     match held[held.index(flag) + 1 :]:
         case (value, *_):
             return value
@@ -119,7 +119,7 @@ def after(words: OrderedSequence[str], flag: str) -> str:
 
 
 def inputs(root: Path) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "--baseline",
         "scenarios/replay/baseline.toml",
         "--cache",
@@ -130,7 +130,7 @@ def inputs(root: Path) -> FrozenList[str]:
         "recorded-native",
         "--bundle",
         "",
-    ))
+    )
 
 
 def installed_fakes(root: Path) -> Path:
@@ -182,7 +182,7 @@ def replay(
         *(("SM_CACHE",) if not cached else ()),
     )
     environment = FrozenOrderedDict.of({
-        **FrozenOrderedDict(
+        **FrozenOrderedDict.of_pairs(
             (name, value)
             for name, value in environ.items()
             if name not in removed
@@ -222,7 +222,7 @@ def replay(
 
 def calls(log: Path) -> Iterator[FrozenList[str]]:
     return (
-        FrozenList(line.split(SEPARATOR))
+        FrozenList.of(line.split(SEPARATOR))
         for line in log.read_text(encoding="utf-8").splitlines()
     )
 
@@ -254,10 +254,10 @@ def test_merges_every_checked_shard(tmp_path: Path) -> None:
     done = replay(tmp_path, "baseline", str(receipt))
     assert done.returncode == 0, done.stderr
     assert receipt.read_text() == "0/3\n1/3\n2/3\n"
-    made = FrozenList(calls(log))
-    checks = FrozenList(call for call in made if call[:3] == CHECK[:3])
+    made = FrozenList.of(calls(log))
+    checks = FrozenList.of(call for call in made if call[:3] == CHECK[:3])
     shards = sorted(after(call, "--shard") for call in checks)
-    assert FrozenList(shards) == ("0/3", "1/3", "2/3")
+    assert FrozenList.of(shards) == ("0/3", "1/3", "2/3")
     arguments = inputs(tmp_path)
     for call in checks:
         assert call[: len(CHECK) + 1 + len(arguments)] == (
@@ -265,17 +265,17 @@ def test_merges_every_checked_shard(tmp_path: Path) -> None:
             "--all",
             *arguments,
         )
-    [merge] = FrozenList(call for call in made if call[:3] == MERGE[:3])
+    [merge] = FrozenList.of(call for call in made if call[:3] == MERGE[:3])
     assert merge[: merge.index("--receipt")] == MERGE
 
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    FrozenList((
+    FrozenList(
         (False, None, 2),
         (True, None, 3),
         (True, "asset_sha256 = 'old'\n", 3),
-    )),
+    ),
 )
 def test_baseline_refuses_missing_or_stale_cache_before_running(
     tmp_path: Path,
@@ -294,7 +294,7 @@ def test_baseline_refuses_missing_or_stale_cache_before_running(
         replay(tmp_path, "baseline", str(receipt), cached=cached).returncode
         == status
     )
-    assert not FrozenList(calls(log))
+    assert not FrozenList.of(calls(log))
     assert not receipt.exists()
 
 
@@ -336,13 +336,13 @@ def test_rule_selection_builds_once_and_merges_the_same_cases(
         overrides=FrozenOrderedDict.of({"FAKE_CASES": "3"}),
     )
     assert done.returncode == 0, done.stderr
-    made = FrozenList(calls(log))
+    made = FrozenList.of(calls(log))
     metadata, build, listed = made[:3]
     *rest, merged = made[3:]
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")
     assert listed == ("replay", "list", INDEX, *selection)
-    assert FrozenList(sorted(after(call, "--shard") for call in rest)) == (
+    assert FrozenList.of(sorted(after(call, "--shard") for call in rest)) == (
         "0/3",
         "1/3",
         "2/3",
@@ -369,7 +369,7 @@ def test_path_selection_uses_the_built_catalog(tmp_path: Path) -> None:
         tmp_path, "selected", "--path", "src/travel.rs", actual_build=True
     )
     assert done.returncode == 0, done.stderr
-    made = FrozenList(calls(log))
+    made = FrozenList.of(calls(log))
     metadata, build, catalog = made[:3]
     listed, checked, merged = made[3:]
     assert metadata[:2] == ("cargo", "metadata")
@@ -410,13 +410,13 @@ def test_a_failed_witness_fails_with_its_log(
 
 @pytest.mark.parametrize(
     ("chosen", "cases", "expected"),
-    FrozenList((
+    FrozenList(
         ("", 77, 3),
         ("", 2, 2),
         ("5", 77, 5),
         ("0", 77, 3),
         ("many", 77, 3),
-    )),
+    ),
 )
 def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     chosen: str,
@@ -430,7 +430,7 @@ def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
 
 
 @pytest.mark.parametrize(
-    ("chosen", "count"), FrozenList((("1", 1), ("8", 8), ("300", 77)))
+    ("chosen", "count"), FrozenList(("1", 1), ("8", 8), ("300", 77))
 )
 def test_every_shard_is_checked_and_merged_in_order(
     tmp_path: Path,
@@ -467,9 +467,9 @@ def test_a_failed_listing_starts_nothing(tmp_path: Path) -> None:
         command[:2] != ("cargo", "metadata")
         and command[:2] != ("cargo", "test")
         and command != ("replay", "list", INDEX)
-        for command in FrozenList(calls(log))
+        for command in FrozenList.of(calls(log))
     )
-    assert ("replay", "list", INDEX) in FrozenList(calls(log))
+    assert ("replay", "list", INDEX) in FrozenList.of(calls(log))
     assert not receipt.exists()
 
 
@@ -494,11 +494,13 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
     digest = sha256(b"observed\n").hexdigest()
-    assert aggregate.job == FrozenList((
+    assert aggregate.job == FrozenList(
         SavedResult(
-            name=CASE, outcome="failed", receipts=FrozenList((digest,))
-        ),
-    ))
+            name=CASE,
+            outcome="failed",
+            receipts=FrozenList(digest),
+        )
+    )
     assert (
         tmp_path / "run.toml.details" / f"{digest}.toml"
     ).read_text() == "observed\n"
@@ -508,7 +510,7 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     tmp_path: Path,
 ) -> None:
     log = installed_fakes(tmp_path)
-    options = FrozenList((
+    options = FrozenList(
         "--cache",
         "debug-cache",
         "--rom",
@@ -517,7 +519,7 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
         "debug-native",
         "--bundle",
         "debug-bundle",
-    ))
+    )
     done = replay(tmp_path, "case", CASE, "--raw", *options)
     assert done.returncode == 0, done.stderr
     assert "TIMING run case seconds=" in done.stderr
@@ -525,7 +527,7 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     assert "TIMING" not in (tmp_path / "run.toml").read_text(encoding="utf-8")
     [command] = calls(log)
     *head, flag, _ = command
-    assert FrozenList(head) == (
+    assert FrozenList.of(head) == (
         "replay",
         "run",
         INDEX,

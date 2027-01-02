@@ -41,14 +41,14 @@ def test_movie_option_reaches_the_archive_pin(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.parametrize("flag", FrozenList(("--bundle", "--camera", "--pads")))
+@pytest.mark.parametrize("flag", FrozenList("--bundle", "--camera", "--pads"))
 def test_movie_disallows_other_recording_options(
     flag: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit) as failure:
         _ = oracle.dispatch(
-            FrozenList(("record-case", CASE, "--movie", "movie", flag, "input"))
+            FrozenList("record-case", CASE, "--movie", "movie", flag, "input")
         )
     assert failure.value.code == 2
     assert "--movie cannot be combined" in capsys.readouterr().err
@@ -56,11 +56,11 @@ def test_movie_disallows_other_recording_options(
 
 @pytest.mark.parametrize(
     "cases",
-    FrozenList((
-        FrozenList(("another/case",)),
-        FrozenList((CASE, "another/case")),
-        FrozenList((CASE, CASE)),
-    )),
+    FrozenList(
+        FrozenList("another/case"),
+        FrozenList(CASE, "another/case"),
+        FrozenList(CASE, CASE),
+    ),
 )
 def test_movie_requires_only_the_moonfall_case(
     cases: OrderedSequence[str],
@@ -68,7 +68,7 @@ def test_movie_requires_only_the_moonfall_case(
 ) -> None:
     with pytest.raises(SystemExit) as failure:
         _ = oracle.dispatch(
-            FrozenList(("record-case", *cases, "--movie", "movie"))
+            FrozenList("record-case", *cases, "--movie", "movie")
         )
     assert failure.value.code == 2
     assert (

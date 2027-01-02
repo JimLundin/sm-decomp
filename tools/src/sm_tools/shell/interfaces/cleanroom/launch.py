@@ -32,7 +32,7 @@ from sm_tools.shell.interfaces.cleanroom.codex_projection import (
 from sm_tools.shell.interfaces.lane.worktree import add_lane
 
 CONFINED: Final = Path("tools/cleanroom/confined.toml")
-TOOLCHAIN: Final = FrozenList(("~/.cargo", "~/.rustup"))
+TOOLCHAIN: Final = FrozenList("~/.cargo", "~/.rustup")
 
 
 class Provider(Enum):
@@ -128,7 +128,7 @@ def denied(confined: Confined, role: Role) -> FrozenList[str]:
             own = confined.reviewer
         case _:
             assert_never(role)
-    return FrozenList((*confined.shared, *own.deny))
+    return FrozenList(*confined.shared, *own.deny)
 
 
 def settings(confined: Confined, role: Role, *, worktree: Path) -> bytes:
@@ -136,16 +136,16 @@ def settings(confined: Confined, role: Role, *, worktree: Path) -> bytes:
         str(worktree), denied(confined, role), commands=confined.commands
     )
     if role is Role.REVIEWER:
-        rules = FrozenList((
+        rules = FrozenList(
             *denied_rules,
             "Bash",
             "Edit",
             "Write",
             "NotebookEdit",
-        ))
+        )
         filesystem = Filesystem(
-            allowRead=FrozenList(("/rust", "/cargo")),
-            denyWrite=FrozenList((str(worktree),)),
+            allowRead=FrozenList("/rust", "/cargo"),
+            denyWrite=FrozenList(str(worktree)),
         )
         mode = "dontAsk"
     else:

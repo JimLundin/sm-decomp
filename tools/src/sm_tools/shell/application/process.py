@@ -45,7 +45,7 @@ def timed(
     env: OrderedMapping[str, str] | None = None,
 ) -> CompletedProcess[str]:
     return foreground(
-        FrozenList(arguments),
+        FrozenList.of(arguments),
         stdout=PIPE,
         stderr=PIPE,
         cwd=cwd,
@@ -63,7 +63,7 @@ def output(
     capture_stderr: bool = True,
 ) -> CompletedProcess[bytes]:
     done = programs.captured(
-        FrozenList(arguments),
+        FrozenList.of(arguments),
         env=env,
         cwd=cwd,
         stdin=stdin,
@@ -87,7 +87,7 @@ def streamed(
     check: bool = False,
 ) -> int:
     return foreground(
-        FrozenList(arguments), cwd=cwd, env=env, check=check
+        FrozenList.of(arguments), cwd=cwd, env=env, check=check
     ).returncode
 
 
@@ -116,6 +116,6 @@ def lines(
         consume(line)
 
     _, status = folded_lines(
-        FrozenList(arguments), initial=None, consume=accept, cwd=cwd, env=env
+        FrozenList.of(arguments), initial=None, consume=accept, cwd=cwd, env=env
     )
     return status

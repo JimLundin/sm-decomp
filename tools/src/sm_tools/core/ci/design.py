@@ -9,9 +9,8 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedCollection,
-    grouped,
-    tally,
 )
+from std.consumers import grouped, tallied
 from std.record import record
 from tree_sitter import Node, Parser
 lazy from std.collections import OrderedMapping, OrderedSequence
@@ -40,24 +39,24 @@ TYPES: Final = "types"
 PRODUCTION: Final = "crates/game/src/production/"
 PLAYED: Final = PurePosixPath(PRODUCTION) / "played.rs"
 REPLAY: Final = "crates/verify/src/replay/"
-CENTRAL: Final = FrozenList(("Content", "State", "Outputs", "Fault"))
-FOLDERS: Final = FrozenList(("crates/clean/scenes/src/", PRODUCTION, REPLAY))
-SCANNED: Final = FrozenList((CLEAN, PRODUCTION, REPLAY))
-EXCEPTION_FILES: Final = FrozenList((
+CENTRAL: Final = FrozenList("Content", "State", "Outputs", "Fault")
+FOLDERS: Final = FrozenList("crates/clean/scenes/src/", PRODUCTION, REPLAY)
+SCANNED: Final = FrozenList(CLEAN, PRODUCTION, REPLAY)
+EXCEPTION_FILES: Final = FrozenList(
     "exceptions.toml",
     "tools/exceptions.toml",
-))
+)
 CALLS: Final = "calls"
 WRAPPING: Final = "Wrapping"
-CASTS: Final = FrozenOrderedSet(("cast_signed", "cast_unsigned"))
+CASTS: Final = FrozenOrderedSet("cast_signed", "cast_unsigned")
 PATHS: Final = "paths"
 REPLAY_LINES: Final = "verify replay lines per 1000 clean source lines"
 TEST_LINES: Final = "clean test lines per 1000 clean source lines"
 PER: Final = 1000
-BODIES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
+BODIES: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     ("struct_item", "field_declaration"),
     ("enum_item", "enum_variant"),
-))
+)
 HEADING: Final = (
     "| Measure | Subject | Before | After | Change | Added at |\n"
     "| --- | --- | ---: | ---: | ---: | --- |\n"
@@ -106,7 +105,7 @@ NO_SUBJECTS: Final[Subjects] = FrozenOrderedDict()
 
 
 def sited(sites: Iterable[Site]) -> Held:
-    placed = FrozenList(sites)
+    placed = FrozenList.of(sites)
     return Held(count=len(placed), sites=placed)
 
 
@@ -182,17 +181,16 @@ def machine(path: PurePosixPath, text: str) -> Iterator[tuple[str, Site]]:
 
 
 def arithmetic(production: OrderedMapping[PurePosixPath, str]) -> Subjects:
-    sites = grouped(
+    sites = grouped(by=subject_of).reduced(
         (
             entry
             for path, text in production.items()
             if str(path).startswith(CLEAN)
             for entry in machine(path, text)
-        ),
-        by=subject_of,
+        )
     )
-    return FrozenOrderedDict(
-        (key, sited(FrozenList(site for _, site in group)))
+    return FrozenOrderedDict.of_pairs(
+        (key, sited(FrozenList.of(site for _, site in group)))
         for key, group in sorted(sites.items())
     )
 
@@ -208,7 +206,7 @@ def member_sites(
         BODIES.get(item.type),
     ):
         case Node() as name, Node() as body, str() as member:
-            sites = FrozenList(
+            sites = FrozenList.of(
                 Site(
                     path=PLAYED,
                     line=part.start_point.row + 1,
@@ -226,7 +224,7 @@ def member_sites(
 def members(text: str) -> OrderedMapping[str, FrozenList[Site]]:
     source = text.encode()
     items = Parser(RUST).parse(source).root_node.children
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         entry
         for item in items
         if (entry := member_sites(item, source=source)) is not None
@@ -236,17 +234,17 @@ def members(text: str) -> OrderedMapping[str, FrozenList[Site]]:
 def central(files: OrderedMapping[PurePosixPath, str]) -> Subjects:
     held = members(files.get(PLAYED, ""))
     empty = FrozenList[Site]()
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (f"{PLAYED} {name}", sited(held.get(name, empty))) for name in CENTRAL
     )
 
 
 def modules(production: OrderedMapping[PurePosixPath, str]) -> Subjects:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             folder,
             sited(
-                FrozenList(
+                FrozenList.of(
                     Site(path=path, line=0, text="")
                     for path in production
                     if str(path).startswith(folder)
@@ -270,9 +268,9 @@ def names(
     files: OrderedMapping[PurePosixPath, str],
     lexicon: OrderedSequence[str],
 ) -> Subjects:
-    words = FrozenList(word.lower() for word in lexicon)
+    words = FrozenList.of(word.lower() for word in lexicon)
     played = files.get(PLAYED, "")
-    carrying = FrozenList(
+    carrying = FrozenList.of(
         Site(path=path, line=0, text="")
         for path in files
         if str(path).startswith(REPLAY)
@@ -280,23 +278,23 @@ def names(
             word in str(path).removeprefix(REPLAY).lower() for word in words
         )
     )
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         *(
             (f"{PLAYED} {word}", sited(spoken(PLAYED, played, word=word)))
             for word in words
         ),
         (f"{REPLAY} {PATHS}", sited(carrying)),
-    ))
+    )
 
 
 def exceptions(
     excepted: OrderedMapping[PurePosixPath, FrozenList[str]],
 ) -> Subjects:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             path,
             sited(
-                FrozenList(
+                FrozenList.of(
                     Site(path=PurePosixPath(path), line=0, text=entry)
                     for entry in excepted.get(PurePosixPath(path), ())
                 )
@@ -317,44 +315,46 @@ def per_source(count: int, source: int) -> Held:
 
 
 def ratio(files: OrderedMapping[PurePosixPath, str]) -> Subjects:
-    clean = FrozenOrderedDict(
+    clean = FrozenOrderedDict.of_pairs(
         (path, text)
         for path, text in files.items()
         if str(path).startswith(CLEAN)
     )
     source = lines(
-        FrozenList(t for path, t in clean.items() if not holds_tests(str(path)))
+        FrozenList.of(
+            t for path, t in clean.items() if not holds_tests(str(path))
+        )
     )
     tests = lines(
-        FrozenList(t for path, t in clean.items() if holds_tests(str(path)))
+        FrozenList.of(t for path, t in clean.items() if holds_tests(str(path)))
     )
     replay = lines(
-        FrozenList(
+        FrozenList.of(
             text
             for path, text in files.items()
             if str(path).startswith(REPLAY) and not holds_tests(str(path))
         )
     )
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         (REPLAY_LINES, per_source(replay, source)),
         (TEST_LINES, per_source(tests, source)),
-    ))
+    )
 
 
 def measured(tree: Tree, lexicon: OrderedSequence[str]) -> Measured:
-    production = FrozenOrderedDict(
+    production = FrozenOrderedDict.of_pairs(
         (path, text)
         for path, text in tree.files.items()
         if not holds_tests(str(path))
     )
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         (ARITHMETIC, arithmetic(production)),
         (MEMBERS, central(tree.files)),
         (MODULES, modules(production)),
         (NAMES, names(tree.files, lexicon)),
         (EXCEPTIONS, exceptions(tree.excepted)),
         (RATIO, ratio(tree.files)),
-    ))
+    )
 
 
 def shown(site: Site) -> str:
@@ -372,15 +372,15 @@ def _site_order(site: Site) -> tuple[str, int]:
 
 
 def added(before: Held, after: Held) -> FrozenList[str]:
-    held = tally(same(site) for site in before.sites)
+    held = tallied().reduced(same(site) for site in before.sites)
     new = (
         site
-        for key, sites in grouped(after.sites, by=same).items()
+        for key, sites in grouped(by=same).reduced(after.sites).items()
         for site in sites[held.get(key, 0) :]
     )
     placed = sorted(new, key=_site_order)
-    distinct = FrozenOrderedSet(shown(site) for site in placed)
-    return FrozenList(distinct)
+    distinct = FrozenOrderedSet.of(shown(site) for site in placed)
+    return FrozenList.of(distinct)
 
 
 def changed_subjects(
@@ -404,13 +404,13 @@ def changed_subjects(
 
     return (
         change
-        for subject in FrozenOrderedSet((*after, *before))
+        for subject in FrozenOrderedSet(*after, *before)
         if (change := compare(subject)) is not None
     )
 
 
 def changes(base: Measured, head: Measured) -> OrderedSequence[Change]:
-    return FrozenList(
+    return FrozenList.of(
         change
         for measure, after in head.items()
         for change in changed_subjects(
@@ -420,7 +420,7 @@ def changes(base: Measured, head: Measured) -> OrderedSequence[Change]:
 
 
 def totals(held: Measured) -> OrderedMapping[str, int]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (measure, sum(subject.count for subject in subjects.values()))
         for measure, subjects in held.items()
     )
@@ -465,7 +465,7 @@ def report(
     if not found:
         return f"{title}No measured count changed.\n"
     rows = "".join(row(change) for change in found)
-    changed = FrozenOrderedSet(change.measure for change in found)
+    changed = FrozenOrderedSet.of(change.measure for change in found)
     return f"{title}{HEADING}{rows}{against(head, thresholds, measures=changed)}\n{REVIEW}"
 
 
@@ -478,5 +478,5 @@ def absolute(held: Measured, thresholds: OrderedMapping[str, int]) -> str:
     return (
         "## Design measurements\n\n"
         "| Measure | Subject | Count |\n| --- | --- | ---: |\n"
-        f"{rows}{against(held, thresholds, measures=FrozenList(held))}"
+        f"{rows}{against(held, thresholds, measures=FrozenList.of(held))}"
     )

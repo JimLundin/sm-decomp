@@ -90,10 +90,10 @@ class Plain:
         self.routes: FrozenOrderedSet[str] = FrozenOrderedSet()
 
     def _addressed(self, found: Iterable[str]) -> None:
-        self.addresses = FrozenOrderedSet((*self.addresses, *found))
+        self.addresses = FrozenOrderedSet(*self.addresses, *found)
 
     def routed(self, markers: OrderedSequence[str]) -> None:
-        self.routes = FrozenOrderedSet((*self.routes, *markers))
+        self.routes = FrozenOrderedSet(*self.routes, *markers)
 
     def bank_log(self, src: str) -> None:
         bank = next(
@@ -131,7 +131,7 @@ class Plain:
             "addresses": "".join(
                 f"{value:016x}\n"
                 for value in sorted(
-                    FrozenOrderedSet(
+                    FrozenOrderedSet.of(
                         salted_hash(salt, item=item) for item in self.addresses
                     )
                 )
@@ -178,8 +178,10 @@ def parse_route(line: str) -> Route | str:
 
 
 def parse_lexicon(salt: str, *, addresses: str, routes: str) -> Lexicon | str:
-    hashes = FrozenList(parse_hash(line) for line in lines(addresses) if line)
-    parsed = FrozenList(parse_route(line) for line in lines(routes) if line)
+    hashes = FrozenList.of(
+        parse_hash(line) for line in lines(addresses) if line
+    )
+    parsed = FrozenList.of(parse_route(line) for line in lines(routes) if line)
     error = next(
         (found for found in (*hashes, *parsed) if isinstance(found, str)), None
     )
@@ -187,10 +189,10 @@ def parse_lexicon(salt: str, *, addresses: str, routes: str) -> Lexicon | str:
         return error
     return Lexicon(
         salt=salt.strip(),
-        addresses=FrozenOrderedSet(
+        addresses=FrozenOrderedSet.of(
             value for value in hashes if isinstance(value, int)
         ),
-        routes=FrozenList(
+        routes=FrozenList.of(
             route for route in parsed if isinstance(route, Route)
         ),
     )

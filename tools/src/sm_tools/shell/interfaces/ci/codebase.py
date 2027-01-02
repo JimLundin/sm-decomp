@@ -82,7 +82,7 @@ def frontier(root: Path) -> OrderedSequence[tuple[str, int]]:
             name,
         ).splitlines()
     )
-    return FrozenList(
+    return FrozenList.of(
         (day, _reached(_git(root, "show", f"{revision}:{name}")))
         for name, revision, day in revisions
     )
@@ -105,7 +105,7 @@ def snapshot(root: Path, *, receipt: Path | None = None) -> str:
     alone = proof.alone if proof is not None else None
     return dumps(
         FrozenOrderedDict.of({
-            "borrowed": FrozenList(
+            "borrowed": FrozenList.of(
                 FrozenOrderedDict.of({
                     "item": entry.item,
                     "issues": entry.issues,

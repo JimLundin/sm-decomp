@@ -20,7 +20,7 @@ HEADER: Final = (
     "# The decisions of each module of game outside its platform; a rise is"
     " reviewed in the diff.\n# `game-boundary --write` rewrites it from the working tree.\n"
 )
-PLATFORM: Final = FrozenList((
+PLATFORM: Final = FrozenList(
     "lib.rs",
     "content",
     "production/systems",
@@ -44,7 +44,7 @@ PLATFORM: Final = FrozenList((
     "state/video.rs",
     "state/video_flags.rs",
     "state/sram",
-))
+)
 FIX: Final = (
     "Game holds only its platform: the content loader, the loop runner, the"
     " encoders and the outputs (`PLATFORM` in"
@@ -52,7 +52,7 @@ FIX: Final = (
     " and an output under state/; report a decision of the game as a finding"
     " for a clean round (.agents/skills/integrator/SKILL.md, step 2)"
 )
-SETTLED: Final = FrozenOrderedSet((
+SETTLED: Final = FrozenOrderedSet(
     "if",
     "while",
     "loop",
@@ -61,8 +61,8 @@ SETTLED: Final = FrozenOrderedSet((
     "!=",
     "<=",
     ">=",
-))
-NOT_A_LOOP: Final = FrozenOrderedSet(("impl_item", "for_lifetimes"))
+)
+NOT_A_LOOP: Final = FrozenOrderedSet("impl_item", "for_lifetimes")
 END: Final = Leaf(
     kind="", text="", parent="", item="", line=0, span=Span(start=0, end=0)
 )
@@ -109,7 +109,7 @@ def decides(source: bytes, *, leaf: rust.Leaf, after: rust.Leaf) -> bool:
 def decisions(text: str) -> FrozenList[int]:
     source = text.encode()
     leaves = production_leaves(source)
-    return FrozenList(
+    return FrozenList.of(
         sorted(
             leaf.line
             for leaf, after in pairwise((*leaves, END))
@@ -137,7 +137,9 @@ def new_lines(
     lines: OrderedSequence[int],
     added: OrderedSet[Place],
 ) -> str:
-    new = sorted(FrozenOrderedSet(n for n in lines if (ledger_key, n) in added))
+    new = sorted(
+        FrozenOrderedSet.of(n for n in lines if (ledger_key, n) in added)
+    )
     return ", ".join(map(str, new)) if new else "it moved here"
 
 
@@ -190,6 +192,6 @@ def findings(
         for path in sorted(ledger)
         if at_base is not None
     )
-    return FrozenList(
+    return FrozenList.of(
         finding for finding in (*held, *gone, *shrunk) if finding is not None
     )

@@ -12,12 +12,8 @@ from typing import Final, Protocol, final
 from zipfile import ZipFile
 lazy from collections.abc import Callable, Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    grouped,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import grouped
 from std.record import record, stateful
 from std.result import Err, Ok, catching, raised
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
@@ -130,7 +126,7 @@ def is_seed_state(state: Path) -> bool:
 
 
 def held_seeds(directory: Path) -> OrderedSet[Seed]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         (state.parent.name, int(state.stem))
         for state in sorted(matching_files(directory, "*/*.lss"))
         if is_seed_state(state)
@@ -141,7 +137,7 @@ def table_seeds(
     path: Path,
 ) -> OrderedMapping[str, FrozenOrderedDict[int, TableSeed]]:
     rows = repository_data.read(path, schema=MovieSeeds).get("seed")
-    entries = FrozenList(
+    entries = FrozenList.of(
         IndexedSeed(
             capture=capture,
             index=entry.get("room_index"),
@@ -168,7 +164,7 @@ def room_table_entries() -> Iterator[
 
 
 def ladder_texts(ladders: Path) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (movie, file_task((ladders / movie / "ladder.txt").read_text))
         for movie in MOVIES.values()
         if is_file(ladders / movie / "ladder.txt")
@@ -177,7 +173,7 @@ def ladder_texts(ladders: Path) -> OrderedMapping[str, str]:
 
 def plan_seeds(native: Path, *, ladders: Path) -> FrozenList[str]:
     seeds: OrderedMapping[str, OrderedMapping[int, TableSeed]] = (
-        FrozenOrderedDict(room_table_entries())
+        FrozenOrderedDict(source=room_table_entries())
     )
     result = plan(
         repository_data.seed_starts(ROOT / LOCK),
@@ -208,14 +204,14 @@ def submitted(
     jobs: int,
     stagger: float,
 ) -> Staggered:
-    running = FrozenList(job for job in schedule.started if not job.done())
+    running = FrozenList.of(job for job in schedule.started if not job.done())
     if len(running) >= jobs:
         _ = wait(running, return_when=FIRST_COMPLETED)
     if schedule.last is not None:
         sleep(max(0.0, schedule.last + stagger - monotonic()))
     begun = monotonic()
     return Staggered(
-        started=FrozenList((*schedule.started, pool.submit(task))), last=begun
+        started=FrozenList(*schedule.started, pool.submit(task)), last=begun
     )
 
 
@@ -308,11 +304,11 @@ class Relock:
         table = self.logs / "tables" / f"{label}-{capture}.toml"
         _ = file_task(table.write_text, seeds)
         ensure_directory(self.out / capture)
-        return FrozenList((
+        return FrozenList(
             "--native-seeds",
             str(table),
             str(self.out / capture),
-        ))
+        )
 
     def _window_start(
         self,
@@ -321,12 +317,12 @@ class Relock:
         initial_movie: Path | None,
     ) -> FrozenList[str]:
         if initial_movie is not None:
-            return FrozenList(("--initial-movie", str(initial_movie)))
+            return FrozenList("--initial-movie", str(initial_movie))
         if window.rung <= 0:
             return FrozenList()
         ladders = Path(self.setting("LADDERS"))
         state = ladders / window.movie / f"{window.rung:06d}.lss"
-        return FrozenList(("--from", str(state), str(window.rung)))
+        return FrozenList("--from", str(state), str(window.rung))
 
     def _window(
         self,
@@ -339,14 +335,14 @@ class Relock:
             if initial_movie
             else f"{window.movie}-{window.rung}"
         )
-        tables = FrozenList(
+        tables = FrozenList.of(
             self._native_table(label, capture=capture, seeds=seeds)
             for capture, seeds in window_tables(window).items()
         )
-        arguments = FrozenList((
+        arguments = FrozenList(
             *(argument for table in tables for argument in table),
             *self._window_start(window, initial_movie=initial_movie),
-        ))
+        )
         command = movie_command(
             self._player(window.movie),
             frames=window_frames(window),
@@ -374,7 +370,7 @@ class Relock:
         order = window_order(planned_cuts(self.plan, self.windows))
         _ = (self.logs / "windows.txt").write_text(window_listing(order))
         self._staggered(
-            FrozenList(
+            FrozenList.of(
                 partial(self._window, window, initial_movie=initial_movie)
                 for group in order
                 for window, initial_movie in project_windows(
@@ -405,7 +401,7 @@ class Relock:
 
     def derive_phase(self) -> None:
         self._staggered(
-            FrozenList(
+            FrozenList.of(
                 partial(self._derive, derivation)
                 for derivation in planned_derivations(
                     self.plan, self.windows, out=self.out
@@ -516,10 +512,10 @@ class Relock:
             planned_cuts(self.plan, self.windows),
             planned_derivations(self.plan, self.windows, out=self.out),
         )
-        verdicts = FrozenList((
+        verdicts = FrozenList(
             *(self.check_cut(cut) for cut in found),
             *(self._check_derivation(derivation) for derivation in made),
-        ))
+        )
         failures = sum(not verdict.passed for verdict in verdicts)
         compared = sum(verdict.compared for verdict in verdicts)
         summary = check_summary(
@@ -549,23 +545,23 @@ class Relock:
 def initial_movie_members(cut: Cut, *, locked: Path) -> FrozenList[Member]:
     state = seed_path(locked / "seeds", capture=cut.capture, index=cut.index)
     with ZipFile(state.with_suffix(".lss")) as archive:
-        names = FrozenOrderedSet(archive.namelist())
+        names = FrozenOrderedSet.of(archive.namelist())
         if len(archive.infolist()) != len(names):
             message = f"{state}: duplicate saved state member"
             raise ValueError(message)
-        if missing := FrozenOrderedSet(INITIAL_MOVIE_MEMBERS) - names:
+        if missing := FrozenOrderedSet.of(INITIAL_MOVIE_MEMBERS) - names:
             message = (
                 f"{state}: missing initial movie members {', '.join(missing)}"
             )
             raise ValueError(message)
-        return FrozenList(
+        return FrozenList.of(
             (name, archive.read(name)) for name in INITIAL_MOVIE_MEMBERS
         )
 
 
 def planned_cuts(plan: Path, windows: OrderedSet[str]) -> OrderedSequence[Cut]:
     text = file_task(plan.read_text, encoding="utf-8")
-    return FrozenList(
+    return FrozenList.of(
         cuts(
             text,
             windows=windows,
@@ -584,7 +580,7 @@ def planned_derivations(
         windows=windows,
         out_held=file_task(held_seeds, out),
     )
-    return FrozenList(planned)
+    return FrozenList.of(planned)
 
 
 def expected_at(
@@ -608,8 +604,8 @@ def project_windows(
         yield window, None
         return
     by_project = grouped(
-        window.cuts, by=partial(initial_movie_members, locked=locked)
-    )
+        by=partial(initial_movie_members, locked=locked)
+    ).reduced(window.cuts)
     for index, (metadata, project_cuts) in enumerate(by_project.items(), 1):
         path = logs / f"{window.movie}-{window.rung}-{index}.lsmv"
         with ZipFile(path, "w") as movie:
@@ -656,7 +652,7 @@ def captured_wram(
 
 def members(path: Path) -> FrozenList[tuple[str, bytes]]:
     with ZipFile(path) as archive:
-        return FrozenList(
+        return FrozenList.of(
             (info.filename, archive.read(info)) for info in archive.infolist()
         )
 
@@ -722,10 +718,10 @@ def recut_targets_of(
     rows: OrderedSequence[str],
     lock_path: Path,
 ) -> OrderedSequence[tuple[str, str]]:
-    names = FrozenList((path.parent.name, path.stem) for path in records)
+    names = FrozenList.of((path.parent.name, path.stem) for path in records)
     lock = repository_data.seed_starts(lock_path)
     lock_name = str(lock_path)
-    wanted = FrozenOrderedSet(
+    wanted = FrozenOrderedSet.of(
         raised(lock_start(lock, row=row, lock_name=lock_name)) for row in rows
     )
     return recut_targets(names, wanted=wanted)
@@ -753,8 +749,8 @@ def recut_seeds(
         out=work / "seeds",
         logs=logs,
         windows=FrozenOrderedSet[str](),
-        environment=FrozenOrderedDict(environment.items()),
-        tables=FrozenOrderedDict(room_table_entries()),
+        environment=FrozenOrderedDict(source=environment.items()),
+        tables=FrozenOrderedDict(source=room_table_entries()),
         locked=old,
     )
     _ = relock.run("cut")
@@ -769,11 +765,11 @@ def recut_failures(
     work: Path,
     targets: OrderedSequence[tuple[str, str]],
 ) -> FrozenList[str]:
-    report = FrozenList(
+    report = FrozenList.of(
         compared(old, work=work, capture=capture, index=index)
         for capture, index in targets
     )
-    failures = FrozenList(line for line in report if line.startswith("FAIL"))
+    failures = FrozenList.of(line for line in report if line.startswith("FAIL"))
     summary = recut_summary(len(targets), failures=len(failures))
     _ = file_task(
         (work / "logs" / "compare.txt").write_text,
@@ -858,7 +854,7 @@ def ppu_recut(
     old, work = source.old, source.work
     records = file_task(sorted, file_task((old / "seeds").rglob, "*.record"))
     targets = recut_targets_of(
-        FrozenList(records), rows=rows, lock_path=source.lock
+        FrozenList.of(records), rows=rows, lock_path=source.lock
     )
     if not targets:
         message = "no seed records to re-cut"
@@ -899,15 +895,15 @@ def dispatch(
                 plan=Path(plan_path),
                 out=Path(out),
                 logs=Path(logs),
-                windows=FrozenOrderedSet(windows),
-                environment=FrozenOrderedDict(environment.items()),
-                tables=FrozenOrderedDict(room_table_entries()),
+                windows=FrozenOrderedSet.of(windows),
+                environment=FrozenOrderedDict(source=environment.items()),
+                tables=FrozenOrderedDict(source=room_table_entries()),
             )
             return 0 if relock.run(phase) else 1
         case ["ppu-recut", old, plan_path, work, *rows]:
             recut = ppu_recut(
                 Recut(old=Path(old), plan=Path(plan_path), work=Path(work)),
-                rows=FrozenList(rows),
+                rows=FrozenList.of(rows),
                 environment=environment,
             )
             return 0 if recut else 1

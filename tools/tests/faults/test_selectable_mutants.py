@@ -98,7 +98,11 @@ fn main() { println!("{}", outer(3)); }
         change(source, 2, "x + 1", "x - 1"),
         change(source, 3, "x + 1", "x + 10"),
     )
-    result = instrument(source, FrozenList(variants), FrozenList(("outer",)))
+    result = instrument(
+        source,
+        FrozenList.of(variants),
+        FrozenList("outer"),
+    )
     instrumented = generated(result)
     executable = tmp_path / "switch"
     _ = output(
@@ -111,7 +115,7 @@ fn main() { println!("{}", outer(3)); }
         stdin=instrumented,
         check=True,
     )
-    scores = FrozenList(
+    scores = FrozenList.of(
         output(str(executable), str(ordinal), cwd=tmp_path, check=True)
         .stdout.decode()
         .strip()
@@ -135,11 +139,13 @@ def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
         ),
         ((), ("missing",)),
     ):
-        result = instrument(source, FrozenList(variants), FrozenList(callers))
+        result = instrument(
+            source, FrozenList.of(variants), FrozenList.of(callers)
+        )
         assert isinstance(result, Err)
     result = instrument(
         source,
-        FrozenList((change(source, 1, "{ 2 }", "{ 4 }"),)),
+        FrozenList(change(source, 1, "{ 2 }", "{ 4 }")),
         FrozenList(),
     )
     nested = generated(result)
@@ -172,7 +178,7 @@ def launches_until_refused(root: Path, edit_at: int) -> int:
         root / "tools",
         calls=calls,
         fixture=ReplayFixture(
-            by_call=FrozenList((healthy, (1, outcome("difference")), healthy)),
+            by_call=FrozenList(healthy, (1, outcome("difference")), healthy),
             edit=(edit_at, scenario),
         ),
     )
@@ -202,7 +208,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    faults = FrozenList(
+    faults = FrozenList.of(
         Fault(
             name=name,
             responsibility="audio",
@@ -224,7 +230,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         default=(0, outcome("pass")),
         by_selector=FrozenOrderedDict.of({"1": failure, "2": failure}),
     )
-    ordinals = FrozenOrderedDict(enumerate(faults, 1))
+    ordinals = FrozenOrderedDict(source=enumerate(faults, 1))
     assert not replay_selectable(
         Build(
             tree=tree,
@@ -235,7 +241,7 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         frozen=capture(tree, listing=scratch_files),
         workers=1,
     )
-    assert FrozenList(calls.read_text(encoding="utf-8").splitlines()) == (
+    assert FrozenList.of(calls.read_text(encoding="utf-8").splitlines()) == (
         "",
         "1",
         "",
@@ -244,7 +250,9 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
     )
     log = capsys.readouterr().out
     assert rule_coverage(
-        FrozenList(("first", "second")), faults=faults, logs=FrozenList((log,))
+        FrozenList("first", "second"),
+        faults=faults,
+        logs=FrozenList(log),
     ) == (
         "first: killed through first",
         "second: killed through second",
@@ -261,7 +269,7 @@ def manifest_order_log() -> FrozenList[str]:
     assert difference is not None
     digest = passed.digest
     crash = crash_receipt(CASE, status=-11).digest
-    return FrozenList((
+    return FrozenList(
         replay,
         f"BASELINE PASS {CASE}",
         replay,
@@ -282,14 +290,14 @@ def manifest_order_log() -> FrozenList[str]:
         "SELECTOR OFF fault=crash",
         *restored,
         f"RECEIPTS crash {digest} {crash} {digest}",
-    ))
+    )
 
 
 def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    faults = FrozenList(
+    faults = FrozenList.of(
         Fault(
             name=name,
             responsibility="audio",
@@ -315,7 +323,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         }),
         fixture=ReplayFixture(wait_for_last=True),
     )
-    ordinals = FrozenOrderedDict(enumerate(faults, 1))
+    ordinals = FrozenOrderedDict(source=enumerate(faults, 1))
     assert replay_selectable(
         Build(
             tree=tree,
@@ -330,7 +338,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         f"INVALID invalid: {CASE} status=unsupported exit=1",
     )
     assert calls.with_suffix(".last").is_file()
-    lines = FrozenList(
+    lines = FrozenList.of(
         prefix
         for prefix, _, _ in (
             line.partition(" seconds=")
@@ -347,7 +355,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
         change(source, 1, "2 + 3", "2 - 3"),
         change(source, 2, "2 + 3", "2 * 3"),
     )
-    result = instrument(source, FrozenList(variants), FrozenList())
+    result = instrument(source, FrozenList.of(variants), FrozenList())
     built = generated(result)
     faults = (
         Fault(
@@ -376,7 +384,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
             start=built.index(at),
             line=2,
         )
-        return named_error(error, sources=sources, faults=FrozenList(faults))
+        return named_error(error, sources=sources, faults=FrozenList.of(faults))
 
     assert (
         named(b"2 - 3") == "fault first does not compile: invented (test.rs:2)"
@@ -390,7 +398,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
         named_error(
             BuildError(message="bare"),
             sources=sources,
-            faults=FrozenList(faults),
+            faults=FrozenList.of(faults),
         )
         == "error: bare"
     )

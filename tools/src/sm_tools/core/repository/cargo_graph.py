@@ -34,16 +34,16 @@ def reach(
     *,
     edges: OrderedMapping[CargoPackageId, FrozenList[CargoPackageId]],
 ) -> FrozenOrderedSet[CargoPackageId]:
-    more = FrozenOrderedSet(
+    more = FrozenOrderedSet.of(
         other
         for identity in found
         for other in edges.get(identity, FrozenList())
         if other not in found
     )
     return (
-        reach(FrozenOrderedSet(found) | more, edges=edges)
+        reach(FrozenOrderedSet.of(found) | more, edges=edges)
         if more
-        else FrozenOrderedSet(found)
+        else FrozenOrderedSet.of(found)
     )
 
 
@@ -53,15 +53,15 @@ def closure(
     names: OrderedSet[str],
     kinds: OrderedSet[str],
 ) -> Iterator[Resolved]:
-    roots = FrozenOrderedSet(
+    roots = FrozenOrderedSet.of(
         node.id
         for node in graph.nodes.values()
         if node.id in graph.members and node.name in names
     )
-    edges = FrozenOrderedDict(
+    edges = FrozenOrderedDict.of_pairs(
         (
             node.id,
-            FrozenList(
+            FrozenList.of(
                 target for target, used in node.edges.items() if used & kinds
             ),
         )

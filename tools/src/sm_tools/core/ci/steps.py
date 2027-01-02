@@ -1,8 +1,9 @@
+from dataclasses import replace
 from functools import reduce
 from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedSet
-from std.record import record, replace
+from std.record import record
 lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST
@@ -31,20 +32,20 @@ prune-caches: delete the cache family's caches on main created before the cache 
 VERIFY_ERROR: Final = (
     "::error::checks verify returned an incomplete or failed result"
 )
-TOOLS: Final = FrozenList(("uv", "run", "--locked", "--project", "tools"))
-REQUIRED: Final = FrozenList((*TOOLS, "ci-steps", "required"))
-GUARDS: Final = FrozenList((
+TOOLS: Final = FrozenList("uv", "run", "--locked", "--project", "tools")
+REQUIRED: Final = FrozenList(*TOOLS, "ci-steps", "required")
+GUARDS: Final = FrozenList(
     "copies",
     "literals",
     "game-boundary",
     "mechanisms",
-))
-REPLAY: Final = FrozenList((
-    FrozenList(("baseline", "target/replay-receipt.toml")),
-    FrozenList(("content",)),
-    FrozenList(("faults",)),
-))
-PROOF_OVERRIDES: Final = FrozenList((
+)
+REPLAY: Final = FrozenList(
+    FrozenList("baseline", "target/replay-receipt.toml"),
+    FrozenList("content"),
+    FrozenList("faults"),
+)
+PROOF_OVERRIDES: Final = FrozenList(
     "CARGO",
     "RUSTUP_TOOLCHAIN",
     "SM_REPLAY_BIN",
@@ -53,8 +54,8 @@ PROOF_OVERRIDES: Final = FrozenList((
     "SM_PLAYED_RECEIPT",
     "SM_RUN_RECEIPT",
     "SM_SEARCH_EXPECT_FAULT",
-))
-NIGHTLY_TESTS: Final = FrozenList((
+)
+NIGHTLY_TESTS: Final = FrozenList(
     "cargo",
     "nextest",
     "run",
@@ -65,7 +66,7 @@ NIGHTLY_TESTS: Final = FrozenList((
     "all",
     "-E",
     f"not (package(verify) & test(={PLAYED_TEST}))",
-))
+)
 
 
 @final
@@ -86,7 +87,7 @@ class Cache:
     created_at: str
 
 
-LANGUAGES: Final = FrozenOrderedSet(("python", "rust", "typescript"))
+LANGUAGES: Final = FrozenOrderedSet("python", "rust", "typescript")
 
 
 @final
@@ -125,7 +126,7 @@ def checked_run(state: Verification, unit: Unit) -> Verification | None:
     if not state.language or unit.status != expected:
         return None
     return Verification(
-        completed=state.completed | FrozenOrderedSet((state.language,)),
+        completed=state.completed | FrozenOrderedSet(state.language),
         missing=state.missing + state.unproven,
         rust_tests=state.rust_tests,
     )
@@ -163,7 +164,7 @@ def verification(
 
 
 def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "uv",
         "run",
         "--frozen",
@@ -176,7 +177,7 @@ def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
         "-m",
         "checks",
         *arguments,
-    ))
+    )
 
 
 def duplication_command(
@@ -191,7 +192,7 @@ def duplication_command(
         if base is not None
         else ("--silent",)
     )
-    return FrozenList((
+    return FrozenList(
         "npx",
         "-y",
         f"jscpd@{pin}",
@@ -201,7 +202,7 @@ def duplication_command(
         language,
         *scope,
         ".",
-    ))
+    )
 
 
 def stale_caches(
@@ -213,7 +214,9 @@ def stale_caches(
     )
     if saved is None:
         return FrozenList()
-    return FrozenList(cache.id for cache in caches if cache.created_at < saved)
+    return FrozenList.of(
+        cache.id for cache in caches if cache.created_at < saved
+    )
 
 
 def reproduce(sha: str, run_id: str) -> str:

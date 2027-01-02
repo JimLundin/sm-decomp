@@ -10,7 +10,7 @@ VERIFY: Final = "crates/verify"
 
 
 def main() -> int:
-    found = FrozenList(
+    found = FrozenList.of(
         finding
         for path in sorted((ROOT / VERIFY).rglob("*.rs"))
         for finding in findings(

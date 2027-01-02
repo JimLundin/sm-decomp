@@ -4,12 +4,8 @@ from pathlib import PurePath
 from typing import Final, NamedTuple, final
 lazy from collections.abc import Iterator
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    grouped,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import grouped
 from std.record import record
 from std.result import Err, Ok, Result, Steps, collected, do
 lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
@@ -63,12 +59,12 @@ STACK: Final = range(0x1F00, 0x2000)
 ROOM_WORD: Final = 0x079B
 COUNTER_WORD: Final = 0x05B6
 BUNDLE: Final = "relock-v2-lsnes"
-PHASES: Final = FrozenList(("cut", "realign", "derive", "check"))
+PHASES: Final = FrozenList("cut", "realign", "derive", "check")
 ALL_PHASES: Final = "all"
-RERECORD_HISTORY: Final = FrozenOrderedSet(("rrdata", "rerecords"))
+RERECORD_HISTORY: Final = FrozenOrderedSet("rrdata", "rerecords")
 PHASE_STEPS: Final = FrozenOrderedDict.of({
     ALL_PHASES: PHASES,
-    **{phase: FrozenList((phase,)) for phase in PHASES},
+    **{phase: FrozenList(phase) for phase in PHASES},
 })
 
 type Seed = tuple[str, int]
@@ -165,7 +161,7 @@ def seed_name(index: int) -> str:
 def indexed_seeds(
     seeds: OrderedSequence[IndexedSeed],
 ) -> Result[OrderedMapping[str, FrozenOrderedDict[int, TableSeed]], ValueError]:
-    keys = FrozenList((seed.capture, seed.index) for seed in seeds)
+    keys = FrozenList.of((seed.capture, seed.index) for seed in seeds)
     match first_duplicate(keys):
         case (name, index):
             return Err(ValueError(f"capture {name}: seed {index} given twice"))
@@ -180,9 +176,14 @@ def capture_name(seed: IndexedSeed) -> str:
 def seeds_by_capture(
     seeds: OrderedSequence[IndexedSeed],
 ) -> OrderedMapping[str, FrozenOrderedDict[int, TableSeed]]:
-    by_capture = grouped(seeds, by=capture_name)
-    return FrozenOrderedDict(
-        (name, FrozenOrderedDict((seed.index, seed.seed) for seed in rows))
+    by_capture = grouped(by=capture_name).reduced(seeds)
+    return FrozenOrderedDict.of_pairs(
+        (
+            name,
+            FrozenOrderedDict.of_pairs(
+                (seed.index, seed.seed) for seed in rows
+            ),
+        )
         for name, rows in sorted(by_capture.items())
     )
 
@@ -197,7 +198,7 @@ def seed_toml(capture: str, *, index: int, room: str, frame: int) -> str:
 def rung_for(ladder: str | None, *, step: int) -> int:
     if ladder is None:
         return 0
-    rungs = FrozenList(
+    rungs = FrozenList.of(
         int(rung)
         for rung, *_ in (
             line.split()
@@ -220,7 +221,7 @@ def derivation_of(
         index=index,
         base=base,
         base_index=index,
-        words=FrozenList(
+        words=FrozenList.of(
             word
             for offset, value in sorted(words.items())
             for word in ("--word", f"{offset:04X}={value:04X}")
@@ -376,11 +377,11 @@ def plan(
     seeds: OrderedMapping[str, OrderedMapping[int, TableSeed]],
     ladders: OrderedMapping[str, str],
 ) -> Steps[FrozenList[str], ValueError]:
-    seeds_to_plan = FrozenOrderedSet(starts.values())
+    seeds_to_plan = FrozenOrderedSet.of(starts.values())
     found = yield from collected(
         scenario_base(start, held=held) for start in seeds_to_plan
     )
-    bases = FrozenOrderedSet(base for base in found if base is not None)
+    bases = FrozenOrderedSet.of(base for base in found if base is not None)
     lines = yield from collected(
         plan_line(start, held=held, seeds=seeds, ladders=ladders)
         for start in seeds_to_plan | bases
@@ -389,14 +390,14 @@ def plan(
 
 
 def sorted_lines(lines: OrderedSequence[str | None]) -> FrozenList[str]:
-    return FrozenList(
+    return FrozenList.of(
         sorted((line for line in lines if line is not None), key=plan_order)
     )
 
 
 def plan_fields(plan_text: str, *, kind: str) -> Iterator[FrozenList[str]]:
     return (
-        FrozenList(fields)
+        FrozenList.of(fields)
         for fields in (line.split() for line in plan_text.splitlines())
         if fields[:1] == [kind]
     )
@@ -439,7 +440,7 @@ def derivations(
     windows: OrderedSet[str],
     out_held: OrderedSet[Seed],
 ) -> Iterator[Derivation]:
-    cut = FrozenOrderedSet(
+    cut = FrozenOrderedSet.of(
         (c.capture, c.index) for c in cuts(plan_text, windows=windows)
     )
     found = (
@@ -448,7 +449,7 @@ def derivations(
             index=int(index),
             base=base,
             base_index=int(base_index),
-            words=FrozenList(words),
+            words=FrozenList.of(words),
         )
         for _, capture, index, base, base_index, *words in plan_fields(
             plan_text, kind="derive"
@@ -466,11 +467,13 @@ def window_of(cut: Cut) -> tuple[str, int]:
 
 
 def window_order(found: OrderedSequence[Cut]) -> FrozenList[Window]:
-    windows = FrozenList(
+    windows = FrozenList.of(
         Window(movie=movie, rung=rung, cuts=window_cuts)
-        for (movie, rung), window_cuts in grouped(found, by=window_of).items()
+        for (movie, rung), window_cuts in grouped(by=window_of)
+        .reduced(found)
+        .items()
     )
-    return FrozenList(sorted(windows, key=window_reach, reverse=True))
+    return FrozenList.of(sorted(windows, key=window_reach, reverse=True))
 
 
 def window_reach(window: Window) -> tuple[int, tuple[str, int]]:
@@ -485,7 +488,7 @@ def window_listing(windows: OrderedSequence[Window]) -> str:
 
 
 def window_tables(window: Window) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (
             capture,
             "".join(
@@ -495,7 +498,7 @@ def window_tables(window: Window) -> OrderedMapping[str, str]:
             ),
         )
         for capture in sorted(
-            FrozenOrderedSet(cut.capture for cut in window.cuts)
+            FrozenOrderedSet.of(cut.capture for cut in window.cuts)
         )
     )
 
@@ -506,7 +509,7 @@ def movie_command(
     frames: int,
     arguments: OrderedSequence[str],
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         player.oracle,
         "movie",
         player.rom,
@@ -516,7 +519,7 @@ def movie_command(
         "--frames",
         str(frames),
         *arguments,
-    ))
+    )
 
 
 def window_frames(window: Window) -> int:
@@ -539,7 +542,7 @@ def derive_command(
     seed: str,
     words: OrderedSequence[str],
 ) -> FrozenList[str]:
-    return FrozenList((oracle, "derive-seed", rom, base, seed, *words))
+    return FrozenList(oracle, "derive-seed", rom, base, seed, *words)
 
 
 def derived(derivation: Derivation, *, status: int) -> str:
@@ -589,7 +592,7 @@ def realign_command(
     table_name: str,
     realigned: str,
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         player.oracle,
         "movie",
         player.rom,
@@ -604,7 +607,7 @@ def realign_command(
         "--native-seeds",
         table_name,
         realigned,
-    ))
+    )
 
 
 def realign_done(cut: Cut, *, counter: int, expected: int) -> str:
@@ -736,10 +739,10 @@ def recut_targets(
     *,
     wanted: OrderedSet[Seed],
 ) -> OrderedSequence[tuple[str, str]]:
-    names = FrozenOrderedSet(
+    names = FrozenOrderedSet.of(
         (capture, seed_name(index)) for capture, index in wanted
     )
-    return FrozenList(
+    return FrozenList.of(
         record for record in sorted(records) if not names or record in names
     )
 
@@ -753,16 +756,16 @@ def recut_line(line: str) -> tuple[tuple[str, str], str] | None:
 
 
 def recut_lines(plan_text: str) -> OrderedMapping[tuple[str, str], str]:
-    found = FrozenList(
+    found = FrozenList.of(
         cut
         for line in plan_text.splitlines()
         if (cut := recut_line(line)) is not None
     )
-    indexed = FrozenList(enumerate(found))
-    first = FrozenOrderedDict(
+    indexed = FrozenList.of(enumerate(found))
+    first = FrozenOrderedDict.of_pairs(
         (key, position) for position, (key, _) in reversed(indexed)
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, line)
         for position, (key, line) in enumerate(found)
         if first.get(key) == position
@@ -775,7 +778,7 @@ def recut_plan(
     lines: OrderedMapping[tuple[str, str], str],
     plan_name: str,
 ) -> Result[str, ValueError]:
-    if missing := FrozenList(
+    if missing := FrozenList.of(
         f"{capture} {index}"
         for capture, index in targets
         if (capture, index) not in lines
@@ -828,16 +831,16 @@ def same_state(
     *,
     new: OrderedSequence[Member],
 ) -> bool:
-    old_names = FrozenList(name for name, _ in old)
-    new_names = FrozenList(name for name, _ in new)
-    old_set = FrozenOrderedSet(old_names)
-    new_set = FrozenOrderedSet(new_names)
+    old_names = FrozenList.of(name for name, _ in old)
+    new_names = FrozenList.of(name for name, _ in new)
+    old_set = FrozenOrderedSet.of(old_names)
+    new_set = FrozenOrderedSet.of(new_names)
     if len(old_names) != len(old_set) or len(new_names) != len(new_set):
         return False
     if old_set != new_set:
         return False
-    before = FrozenOrderedDict(old)
-    after = FrozenOrderedDict(new)
+    before = FrozenOrderedDict(source=old)
+    after = FrozenOrderedDict(source=new)
     return all(
         before.get(name) == after.get(name)
         for name in old_names

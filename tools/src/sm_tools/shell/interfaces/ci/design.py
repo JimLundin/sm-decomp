@@ -59,16 +59,16 @@ def excepted(origin: str, text: str | None) -> FrozenList[str]:
                 return f"{entry.value.rule} {entry.value.path}"
 
     entries = enumerate(tables)
-    return FrozenList(starmap(label, entries))
+    return FrozenList.of(starmap(label, entries))
 
 
 def working_tree(root: Path) -> design.Tree:
     return design.Tree(
-        files=FrozenOrderedDict(
+        files=FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text)
             for path, text in rust_sources(root, design.SCANNED).items()
         ),
-        excepted=FrozenOrderedDict(
+        excepted=FrozenOrderedDict.of_pairs(
             (
                 PurePosixPath(path),
                 excepted(
@@ -83,13 +83,13 @@ def working_tree(root: Path) -> design.Tree:
 
 def tree_at(root: Path, commit: str) -> design.Tree:
     return design.Tree(
-        files=FrozenOrderedDict(
+        files=FrozenOrderedDict.of_pairs(
             (PurePosixPath(path), text)
             for path, text in changes.files_at(
                 root, commit=commit, folders=design.SCANNED
             ).items()
         ),
-        excepted=FrozenOrderedDict(
+        excepted=FrozenOrderedDict.of_pairs(
             (
                 PurePosixPath(path),
                 excepted(
@@ -168,6 +168,6 @@ def main() -> int:
     summary = os.environ.get(SUMMARY)
     return run(
         root,
-        FrozenList(sys.argv[1:]),
+        FrozenList.of(sys.argv[1:]),
         summary=Path(summary) if summary else None,
     )

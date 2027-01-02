@@ -11,8 +11,8 @@ from sm_tools.core.repository.markdown import parse
 
 LIST: Final = "docs/behaviours/cleanroom/MECHANISMS.md"
 LABEL: Final = "Mechanisms:"
-CRATES: Final = FrozenList(("types", "render", "actors", "collision"))
-AREA_CRATES: Final = FrozenList(("actors", "collision"))
+CRATES: Final = FrozenList("types", "render", "actors", "collision")
+AREA_CRATES: Final = FrozenList("actors", "collision")
 SHARED: Final = "## Shared mechanisms"
 DOMAIN: Final = "## Domain modules"
 AREA: Final = "## Area crate modules"
@@ -79,9 +79,9 @@ def rows(text: str, *, heading: str) -> Iterator[str]:
 
 def listed(text: str) -> Listed:
     return Listed(
-        shared=FrozenList(rows(text, heading=SHARED)),
-        domain=FrozenList(rows(text, heading=DOMAIN)),
-        area=FrozenList(rows(text, heading=AREA)),
+        shared=FrozenList.of(rows(text, heading=SHARED)),
+        domain=FrozenList.of(rows(text, heading=DOMAIN)),
+        area=FrozenList.of(rows(text, heading=AREA)),
     )
 
 
@@ -96,7 +96,7 @@ def declarations(spec: str) -> OrderedSequence[str]:
         for number, line in enumerate(markdown.lines, start=1)
     )
     header = "\n".join(takewhile(_in_header, prose))
-    return FrozenList(
+    return FrozenList.of(
         line.removeprefix(LABEL).strip()
         for line in CONTINUATION.sub(", ", header).splitlines()
         if line.startswith(LABEL)
@@ -145,16 +145,16 @@ def findings(
     specs: OrderedMapping[str, str],
 ) -> FrozenList[str]:
     rows = listed(text)
-    modules = FrozenOrderedSet(sorted(declared))
-    unique = FrozenOrderedSet((*rows.shared, *rows.domain, *rows.area))
-    named = FrozenOrderedSet(sorted(unique))
+    modules = FrozenOrderedSet.of(sorted(declared))
+    unique = FrozenOrderedSet(*rows.shared, *rows.domain, *rows.area)
+    named = FrozenOrderedSet.of(sorted(unique))
     before = (
-        FrozenOrderedSet(listed(at_base).domain)
+        FrozenOrderedSet.of(listed(at_base).domain)
         if at_base is not None
         else None
     )
-    shared = FrozenOrderedSet(rows.shared)
-    return FrozenList((
+    shared = FrozenOrderedSet.of(rows.shared)
+    return FrozenList(
         *(
             f"mechanisms: {LIST} lists `{name}`, which its crate's lib.rs doesn't declare: remove its row"
             for name in named
@@ -175,4 +175,4 @@ def findings(
             for path, spec in specs.items()
             for finding in spec_findings(path, spec=spec, shared=shared)
         ),
-    ))
+    )

@@ -69,7 +69,10 @@ domain can't be probed (its test doesn't build, fails as committed or fails the 
 0. An entry no vector adjusts is listed and left to --missing."""
 
 NAME: Final = "adjusted_vectors_run"
-HELP: Final = FrozenList((FrozenList(("-h",)), FrozenList(("--help",))))
+HELP: Final = FrozenList(
+    FrozenList("-h"),
+    FrozenList("--help"),
+)
 SWITCH: Final = re.compile(r"^- switch: *\**parameter", IGNORECASE)
 PROBE_SUFFIX: Final = "-probe"
 VECTOR_FILE: Final = "SM_VECTOR_FILE"
@@ -166,10 +169,10 @@ def heading_name(line: str) -> str:
 
 def parameter_entries(spec: str) -> OrderedSequence[str]:
     lines = spec.splitlines()
-    headings = FrozenList(
+    headings = FrozenList.of(
         number for number, line in enumerate(lines) if line.startswith("### ")
     )
-    return FrozenList(
+    return FrozenList.of(
         heading_name(heading)
         for start, end in pairwise((*headings, len(lines)))
         for heading, *body in (lines[start:end],)
@@ -185,7 +188,7 @@ def owner_problem(
     owners: Owners,
 ) -> str | None:
     owner = owners.get(rule)
-    if not owner or not owner <= FrozenOrderedSet(entries):
+    if not owner or not owner <= FrozenOrderedSet.of(entries):
         return f"{candidate.id}: missing or unknown owner for {rule}"
     if len(owner & candidate.entries) > 1:
         return f"{candidate.id}: ambiguous owners for {rule}"
@@ -220,7 +223,7 @@ def owned(
     entry: str,
     owners: Owners,
 ) -> OrderedSet[str]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         rule
         for rule in candidate.rules
         if entry in owners.get(rule, FrozenOrderedSet())
@@ -233,7 +236,7 @@ def others(
     entry: str,
     entries: OrderedSequence[str],
 ) -> OrderedSequence[str]:
-    return FrozenList(
+    return FrozenList.of(
         other
         for other in entries
         if other != entry and other in candidate.entries
@@ -249,7 +252,7 @@ def depends(
     removed = owned(candidate, entry=entry, owners=owners)
     fails_at_reference = bool(removed) and not (
         yield RunProbe(
-            candidate=candidate, remove_rules=FrozenOrderedSet(removed)
+            candidate=candidate, remove_rules=FrozenOrderedSet.of(removed)
         )
     )
     if fails_at_reference and not (yield RunProbe(candidate=candidate)):
@@ -271,7 +274,7 @@ def first_dependent(
                 case Err() as failure:
                     return Err(failure.error)
                 case Ok(True):
-                    shared = FrozenList(
+                    shared = FrozenList.of(
                         others(candidate, entry=entry, entries=entries)
                     )
                     return Ok(
@@ -282,7 +285,7 @@ def first_dependent(
                     )
                 case _:
                     decision = yield from first_dependent(
-                        FrozenList(rest),
+                        FrozenList.of(rest),
                         entry=entry,
                         entries=entries,
                         owners=owners,
@@ -302,7 +305,7 @@ def verdict(
     def other_entry_count(candidate: Candidate) -> int:
         return len(others(candidate, entry=entry, entries=entries))
 
-    adjusting = FrozenList(
+    adjusting = FrozenList.of(
         sorted(
             (c for c in candidates if entry in c.entries),
             key=other_entry_count,
@@ -331,14 +334,14 @@ def entry_verdicts(
             match found:
                 case Ok(value):
                     later = yield from entry_verdicts(
-                        FrozenList(rest),
+                        FrozenList.of(rest),
                         candidates=candidates,
                         entries=entries,
                         owners=owners,
                     )
                     match later:
                         case Ok(tail):
-                            return Ok(FrozenList(((entry, value), *tail)))
+                            return Ok(FrozenList((entry, value), *tail))
                         case Err(message):
                             return Err(message)
                         case _:
@@ -368,7 +371,7 @@ def proved(
             )
             match found:
                 case Ok(pairs):
-                    return Ok(FrozenOrderedDict(pairs))
+                    return Ok(FrozenOrderedDict(source=pairs))
                 case Err(message):
                     return Err(message)
                 case _:
@@ -395,8 +398,8 @@ class SuiteCounts:
 
 
 def suite_counts(printed: str) -> Result[SuiteCounts, str]:
-    summaries = FrozenList(SUMMARY.finditer(printed))
-    running = FrozenList(RUNNING.finditer(printed))
+    summaries = FrozenList.of(SUMMARY.finditer(printed))
+    running = FrozenList.of(RUNNING.finditer(printed))
     if len(summaries) != 1 or len(running) != 1:
         return Err("the runner did not complete exactly one test suite")
     [summary], [started] = summaries, running
@@ -420,12 +423,12 @@ def suite_counts(printed: str) -> Result[SuiteCounts, str]:
 
 
 def ran_alone(printed: str, *, counts: SuiteCounts, selected: str) -> bool:
-    names = FrozenList(
+    names = FrozenList.of(
         (found.group(1), found.group(2))
         for found in TEST_LINE.finditer(printed)
     )
     verdict = "ok" if counts.status == "ok" else "FAILED"
-    alone = FrozenList(((selected, verdict),))
+    alone = FrozenList((selected, verdict))
     return not (
         counts.passed + counts.failed != 1
         or counts.ignored
@@ -478,13 +481,13 @@ def completed_test(
 
 def test_command(executable: str, *, selection: str | None) -> FrozenList[str]:
     exact = (selection, "--exact") if selection is not None else ()
-    return FrozenList((executable, *exact))
+    return FrozenList(executable, *exact)
 
 
 def without_vector_file(
     environment: OrderedMapping[str, str],
 ) -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, value) for key, value in environment.items() if key != VECTOR_FILE
     )
 
@@ -514,13 +517,13 @@ def report(
     unproven = sum(
         1 for verdict in verdicts.values() if isinstance(verdict, Unproven)
     )
-    lines = FrozenList((
+    lines = FrozenList(
         *(
             verdict_line(entry, domain_name=domain_name, verdict=verdict)
             for entry, verdict in verdicts.items()
         ),
         f"adjusted: {domain_name}: {proven} of {len(verdicts)} Parameter entries have a vector that fails when its owned overrides are removed",
-    ))
+    )
     return Report(lines=lines, unproven=unproven)
 
 
@@ -535,11 +538,11 @@ def missing(
     candidates: OrderedSequence[Candidate],
 ) -> Report:
     entries = parameter_entries(spec)
-    adjusted = FrozenOrderedSet(
+    adjusted = FrozenOrderedSet.of(
         entry for candidate in candidates for entry in candidate.entries
     )
-    without = FrozenList(entry for entry in entries if entry not in adjusted)
-    lines = FrozenList((
+    without = FrozenList.of(entry for entry in entries if entry not in adjusted)
+    lines = FrozenList(
         *(
             f"adjusted: {name}: {entry} has no adjusted vector"
             for entry in without
@@ -547,5 +550,5 @@ def missing(
         (
             f"adjusted: {name}: {len(entries) - len(without)} of {len(entries)} Parameter entries have an adjusted vector"
         ),
-    ))
+    )
     return Report(lines=lines, unproven=len(without))

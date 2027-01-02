@@ -52,7 +52,7 @@ def observations(
     *,
     count: int,
 ) -> Result[FrozenList[Motion], ValueError]:
-    changes = FrozenOrderedDict(
+    changes = FrozenOrderedDict.of_pairs(
         ((int(match[1]), match[2]), int(match[3], 16))
         for match in CHANGE.finditer(trace)
     )
@@ -73,7 +73,7 @@ def observations(
 
     initial = apply(Motion(0, 0), 0)
     steps = accumulate(range(1, count), apply, initial=initial)
-    return Ok(FrozenList(steps))
+    return Ok(FrozenList.of(steps))
 
 
 def descent(
@@ -91,12 +91,12 @@ def descent(
         and len(without_jump) == spin + 1
     ):
         return Err(ValueError("moonfall window differs"))
-    drops = FrozenList(
+    drops = FrozenList.of(
         after.height - before.height for before, after in pairwise(control)
     )
     threshold = window.minimum_descent_pixels * PIXEL
-    trigger_cuts = FrozenOrderedSet((first, window.jump_cut, window.turn_cut))
-    trigger = FrozenList(
+    trigger_cuts = FrozenOrderedSet(first, window.jump_cut, window.turn_cut)
+    trigger = FrozenList.of(
         frame.action
         for cut, frame in enumerate(control, first)
         if cut in trigger_cuts
@@ -121,8 +121,8 @@ def descent(
         ),
         (
             missed.action == STAND
-            and FrozenList(frame.action for frame in control[:spin])
-            == FrozenList(frame.action for frame in prior),
+            and FrozenList.of(frame.action for frame in control[:spin])
+            == FrozenList.of(frame.action for frame in prior),
             "unexpected action without Jump",
         ),
     )

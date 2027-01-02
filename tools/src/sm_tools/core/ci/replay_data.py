@@ -27,10 +27,10 @@ RELEASE: Final = (
 )
 CACHE_FOLDER: Final = "cache"
 NATIVE_FOLDER: Final = "native"
-PARTS: Final = FrozenList((CACHE_FOLDER, NATIVE_FOLDER))
+PARTS: Final = FrozenList(CACHE_FOLDER, NATIVE_FOLDER)
 PLAIN: Final = "replay-data.tar.xz"
 SEED_SALT: Final = b"sm-decomp-seeds-v1"
-CIPHER: Final = FrozenList((
+CIPHER: Final = FrozenList(
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -41,8 +41,8 @@ CIPHER: Final = FrozenList((
     "sha256",
     "-pass",
     "env:SM_SEED_PASSPHRASE",
-))
-ROM_CIPHER: Final = FrozenList((
+)
+ROM_CIPHER: Final = FrozenList(
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -51,7 +51,7 @@ ROM_CIPHER: Final = FrozenList((
     "600000",
     "-pass",
     "env:SM_ROM_KEY",
-))
+)
 DESCRIPTION: Final = "Fetch or pack the one encrypted asset of the record cache and native fixtures"
 FETCH_HELP: Final = (
     "install the pinned asset beside DEST and point the symlink DEST at it,"
@@ -72,11 +72,11 @@ WITNESS: Final = FrozenOrderedDict.of({
     "SM_SEARCH_PACKET": "native/native-search-inputs-v1",
     "SM_TOUCH_PACKET": "native/native-search-order-v1",
 })
-RECEIPTS: Final = FrozenList((
+RECEIPTS: Final = FrozenList(
     "SM_SEARCH_RECEIPT",
     "SM_SEARCH_FAULT_RECEIPT",
     "SM_TOUCH_RECEIPT",
-))
+)
 ROW_INDEX: Final = "lean.txt"
 
 
@@ -106,19 +106,19 @@ def not_the_rom(rom: str) -> str:
 
 
 def encrypting(plain: str, asset: str) -> FrozenList[str]:
-    return FrozenList((*CIPHER, "-salt", "-in", plain, "-out", asset))
+    return FrozenList(*CIPHER, "-salt", "-in", plain, "-out", asset)
 
 
 def decrypting(asset: str, plain: str) -> FrozenList[str]:
-    return FrozenList((*CIPHER, "-d", "-in", asset, "-out", plain))
+    return FrozenList(*CIPHER, "-d", "-in", asset, "-out", plain)
 
 
 def unsealing(sealed: str, rom: str) -> FrozenList[str]:
-    return FrozenList((*ROM_CIPHER, "-d", "-in", sealed, "-out", rom))
+    return FrozenList(*ROM_CIPHER, "-d", "-in", sealed, "-out", rom)
 
 
 def downloading(asset: str) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         "curl",
         "--fail",
         "--silent",
@@ -134,7 +134,7 @@ def downloading(asset: str) -> FrozenList[str]:
         "--output",
         asset,
         RELEASE + ASSET,
-    ))
+    )
 
 
 def asset_name(plain_digest: str) -> str:
@@ -159,13 +159,13 @@ def packed(
     path_text: str,
     file_digest: str,
 ) -> FrozenList[str]:
-    return FrozenList((
+    return FrozenList(
         f"name   {name}",
         f"sha256 {digest}",
         f"files  {file_digest}",
         f"bytes  {size}",
         f"path   {path_text}",
-    ))
+    )
 
 
 def unsafe_member(name: str, *, plain: bool) -> str | None:
@@ -220,11 +220,11 @@ def witness(
     *,
     receipts: PurePath,
 ) -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         *((name, str(install / part)) for name, part in WITNESS.items()),
         ("SM_LOCK", str(top / LOCK)),
         *((name, str(receipts / f"{name.lower()}.toml")) for name in RECEIPTS),
-    ))
+    )
 
 
 def no_rom(destination: str) -> str:

@@ -16,7 +16,7 @@ lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.repository.markdown import link_only, parse
 
-DASHES: Final = FrozenList(("\u2014", "\u2013"))
+DASHES: Final = FrozenList("\u2014", "\u2013")
 MAX_COLUMNS: Final = 100
 HUNK: Final = re.compile(r"@@ -\S+ \+(\d+)")
 SECTION: Final = re.compile(r"^diff --git ", MULTILINE)
@@ -50,14 +50,14 @@ def line_findings(
         and not line.lstrip().startswith("|")
         and not link_only(line)
     )
-    return FrozenList((
+    return FrozenList(
         *((f"{where}: a dash",) if dash else ()),
         *(
             (f"{where}: {len(line)} columns, over {MAX_COLUMNS}",)
             if long
             else ()
         ),
-    ))
+    )
 
 
 def following(previous: Numbered) -> int:
@@ -103,15 +103,15 @@ def added_lines(diff: str) -> Iterator[Added]:
 def changed_numbers(
     diff: str,
 ) -> OrderedMapping[PurePosixPath, FrozenOrderedSet[int]]:
-    added = FrozenList(added_lines(diff))
-    return FrozenOrderedDict(
+    added = FrozenList.of(added_lines(diff))
+    return FrozenOrderedDict.of_pairs(
         (
             path,
-            FrozenOrderedSet(
+            FrozenOrderedSet.of(
                 line.number for line in added if line.path == path
             ),
         )
-        for path in FrozenOrderedSet(line.path for line in added)
+        for path in FrozenOrderedSet.of(line.path for line in added)
     )
 
 
@@ -134,7 +134,7 @@ def doc_findings(
 
 
 def all_lines(text: str) -> FrozenOrderedSet[int]:
-    return FrozenOrderedSet(range(1, len(text.splitlines()) + 1))
+    return FrozenOrderedSet.of(range(1, len(text.splitlines()) + 1))
 
 
 def reported(found: Iterable[str]) -> Iterator[str]:

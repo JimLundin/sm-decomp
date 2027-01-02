@@ -41,13 +41,13 @@ def dependency(line: str) -> bool:
 
 
 def dependency_summary(lines: Iterable[str]) -> None:
-    selected = FrozenList(
+    selected = FrozenList.of(
         tail.strip()
         for line in lines
         if dependency(line)
         for _, _, tail in (line.rpartition(CACHE),)
     )
-    matches = FrozenList(
+    matches = FrozenList.of(
         match.group(1, 2, 3, 4)
         for path in selected
         if (
@@ -59,8 +59,8 @@ def dependency_summary(lines: Iterable[str]) -> None:
     )
     if not (
         len(selected) == len(matches) == len(PACKAGES)
-        and FrozenList(sorted(name for name, *_ in matches)) == PACKAGES
-        and len(FrozenOrderedSet(env for _, _, env, _ in matches)) == 1
+        and FrozenList.of(sorted(name for name, *_ in matches)) == PACKAGES
+        and len(FrozenOrderedSet.of(env for _, _, env, _ in matches)) == 1
     ):
         return
     canonical = "\n".join("/".join(row) for row in sorted(matches))
@@ -141,7 +141,7 @@ def interval(line: str) -> Interval | None:
 
 def traces(home: Path) -> FrozenOrderedSet[Path]:
     folder = home / TELEMETRY.relative_to("~") / "standards"
-    return FrozenOrderedSet(matching_files(folder, "traces-*.jsonl"))
+    return FrozenOrderedSet.of(matching_files(folder, "traces-*.jsonl"))
 
 
 def read_intervals(path: Path) -> Iterator[Interval]:
@@ -186,10 +186,10 @@ def summarize(sample: Sample, expected: OrderedMapping[str, int]) -> None:
     fresh = traces(sample.home) - sample.previous
     if not fresh or len(fresh) > MAX_FILES or not expected:
         return
-    rows = FrozenList(row for path in fresh for row in read_intervals(path))
+    rows = FrozenList.of(row for path in fresh for row in read_intervals(path))
     if (
         len(rows) != len(expected)
-        or len(FrozenOrderedSet(row.subject for row in rows)) != len(rows)
+        or len(FrozenOrderedSet.of(row.subject for row in rows)) != len(rows)
         or any(
             not sample.start <= row.start <= row.end <= end
             or row.units != expected.get(row.subject)

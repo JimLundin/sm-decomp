@@ -121,7 +121,7 @@ UNSAFE_COMPONENTS: Final = ("", ".", "..")
 def options(arguments: OrderedSequence[str]) -> Result[Options, str]:
     match arguments:
         case ["map", index, *rest] if index.rstrip("/") and len(rest) % 2 == 0:
-            return flags_for_index(index, rest=FrozenList(rest))
+            return flags_for_index(index, rest=FrozenList.of(rest))
         case _:
             return Err(ARGUMENTS)
 
@@ -131,11 +131,11 @@ def flags_for_index(
     *,
     rest: OrderedSequence[str],
 ) -> Result[Options, str]:
-    pairs = FrozenList(batched(rest, 2, strict=True))
-    single = FrozenList(
+    pairs = FrozenList.of(batched(rest, 2, strict=True))
+    single = FrozenList.of(
         (flag, value) for flag, value in pairs if flag != "--case"
     )
-    flags = FrozenOrderedDict(single)
+    flags = FrozenOrderedDict(source=single)
     if len(flags) != len(single) or any(flag not in FLAGS for flag in flags):
         return Err(ARGUMENTS)
     repo = flags.get("--repo", ".")
@@ -148,7 +148,7 @@ def flags_for_index(
             baseline=flags.get("--baseline"),
             repo=repo,
             selection=Selection(
-                ids=FrozenList(
+                ids=FrozenList.of(
                     ReplayCaseId(value)
                     for flag, value in pairs
                     if flag == "--case"
@@ -169,7 +169,7 @@ def relative_target(path_text: str) -> bool:
 
 
 def mapped_paths(mapping: CodeMap) -> OrderedSet[MapPath]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         target.path for rule in mapping.rules for target in rule.targets
     )
 
@@ -179,7 +179,7 @@ def invalid_target(
     *,
     valid_paths: OrderedSet[MapPath],
 ) -> str | None:
-    paths = FrozenList(target.path for target in rule.targets)
+    paths = FrozenList.of(target.path for target in rule.targets)
     for index, path in enumerate(paths):
         match path in valid_paths, path in islice(paths, index):
             case False, _:
@@ -188,7 +188,7 @@ def invalid_target(
                 return f"DuplicateTarget({path!r})"
             case _:
                 pass
-    roles = FrozenOrderedSet(target.role for target in rule.targets)
+    roles = FrozenOrderedSet.of(target.role for target in rule.targets)
     if "model" not in roles or "adapter" not in roles:
         return f"MissingRole({rule.id!r})"
     return None
@@ -202,8 +202,10 @@ def invalid_mapping(
 ) -> str | None:
     if mapping.version != 1:
         return "Format"
-    inventory = FrozenOrderedSet(rule for case in cases for rule in case.rules)
-    mapped = FrozenList(rule.id for rule in mapping.rules)
+    inventory = FrozenOrderedSet.of(
+        rule for case in cases for rule in case.rules
+    )
+    mapped = FrozenList.of(rule.id for rule in mapping.rules)
     for index, rule in enumerate(mapping.rules):
         if rule.id in islice(mapped, index):
             return f"DuplicateRule({rule.id!r})"
@@ -211,7 +213,7 @@ def invalid_mapping(
             return f"UnknownRule({rule.id!r})"
         if reason := invalid_target(rule, valid_paths=valid_paths):
             return reason
-    missing = min(inventory - FrozenOrderedSet(mapped), default=None)
+    missing = min(inventory - FrozenOrderedSet.of(mapped), default=None)
     return f"MissingRule({missing!r})" if missing is not None else None
 
 
@@ -235,9 +237,9 @@ def invalid_case_ids(
     *,
     ids: OrderedSequence[ReplayCaseId],
 ) -> str | None:
-    available = FrozenOrderedSet(case.id for case in cases)
+    available = FrozenOrderedSet.of(case.id for case in cases)
     for index, identity in enumerate(ids):
-        prior = FrozenList(islice(ids, index))
+        prior = FrozenList.of(islice(ids, index))
         reason = case_id_error(identity, available=available, prior=prior)
         if reason is not None:
             return reason
@@ -254,7 +256,7 @@ def selected_cases(
         rule.id != selection.rule for rule in rules
     ):
         return Err(f"UnknownRule({selection.rule!r})")
-    path_rules = FrozenOrderedSet(
+    path_rules = FrozenOrderedSet.of(
         rule.id
         for rule in rules
         if any(target.path == selection.path for target in rule.targets)
@@ -263,7 +265,7 @@ def selected_cases(
         return Err(f"UnknownPath({selection.path!r})")
     if reason := invalid_case_ids(cases, ids=selection.ids):
         return Err(reason)
-    selected = FrozenList(
+    selected = FrozenList.of(
         case
         for case in cases
         if matches(case, selection=selection, path_rules=path_rules)
@@ -319,7 +321,7 @@ def case_view(
             coordinates=coordinates(case.source),
             case=case,
             floor=floor,
-            relevance=FrozenList(
+            relevance=FrozenList.of(
                 rule for rule in rules if rule.id in case.rules
             ),
         )
@@ -333,7 +335,9 @@ def map_report(
     mapping: CodeMap,
     selection: Selection,
 ) -> Steps[Report, str]:
-    floors = FrozenOrderedDict((floor.id, floor) for floor in catalog.floors)
+    floors = FrozenOrderedDict.of_pairs(
+        (floor.id, floor) for floor in catalog.floors
+    )
     rules = mapping.rules
 
     cases = yield from selected_cases(

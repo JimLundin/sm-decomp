@@ -146,12 +146,12 @@ def verified_checks(
         on_line=collect,
     )
     return verification(
-        FrozenList(units.get_nowait() for _ in range(units.qsize())),
+        FrozenList.of(units.get_nowait() for _ in range(units.qsize())),
         status=status,
     )
 
 
-CHECK_OVERRIDES: Final = FrozenList((
+CHECK_OVERRIDES: Final = FrozenList(
     "SM_BUNDLE",
     "SM_ROM_KEY",
     "SM_REPLAY_CASE",
@@ -162,15 +162,15 @@ CHECK_OVERRIDES: Final = FrozenList((
     "SM_PLAYED",
     "SM_PLAYED_END",
     "SM_VECTOR_FILE",
-))
+)
 
 
-FORK_OMISSIONS: Final = FrozenOrderedSet((
+FORK_OMISSIONS: Final = FrozenOrderedSet(
     *CHECK_OVERRIDES,
     *WITNESS,
     "SM_REPLAY_DATA",
     "SM_LOCK",
-))
+)
 
 
 def fixture_checks(
@@ -180,7 +180,7 @@ def fixture_checks(
     environment: OrderedMapping[str, str],
     pins: Pins,
 ) -> int:
-    clean = FrozenOrderedDict(
+    clean = FrozenOrderedDict.of_pairs(
         (name, value)
         for name, value in environment.items()
         if name not in CHECK_OVERRIDES
@@ -340,7 +340,7 @@ class SourceConfig(TypedDict, extra_items=TomlValue):
     part: FrozenList[SourcePart]
 
 
-LOCAL_RUST_TESTS: Final = "d52281116302165825df99480389e27110081760"
+LOCAL_RUST_TESTS: Final = "0eebf3e20c1da4dea9cd0b6babdb130b8c768341"
 
 
 def fresh_rust_tests(
@@ -368,7 +368,7 @@ def fresh_rust_tests(
 
 
 def rust_source_checks(part: SourcePart) -> FrozenList[str]:
-    selected = FrozenList(
+    selected = FrozenList.of(
         check for check in part.get("checks", ()) if check != "test"
     )
     if not selected:
@@ -395,10 +395,10 @@ def configure_source(
 ) -> None:
     config = checkout / "checks.toml"
     document = source_config(config)
-    parts = FrozenList(
+    parts = FrozenList.of(
         FrozenOrderedDict.of({
             **part,
-            "checks": FrozenList(("rules",))
+            "checks": FrozenList("rules")
             if mode == "rust-audit"
             else rust_source_checks(part),
         })
@@ -444,7 +444,7 @@ def source_checks(
 
 
 def isolated_environment() -> OrderedMapping[str, str]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (name, value)
         for name, value in os.environ.items()
         if name
@@ -499,7 +499,7 @@ def sync_checkout(checkout: Path, clean: OrderedMapping[str, str]) -> int:
     )
 
 
-AUDIT_ENVIRONMENT: Final = FrozenOrderedSet((
+AUDIT_ENVIRONMENT: Final = FrozenOrderedSet(
     "HOME",
     "PATH",
     "LANG",
@@ -508,13 +508,13 @@ AUDIT_ENVIRONMENT: Final = FrozenOrderedSet((
     "UV_CACHE_DIR",
     "RUSTUP_HOME",
     "CARGO_HOME",
-))
+)
 
 
 def snapshot(standards: str, revision: str) -> rust_report.Snapshot:
     with temporary_directory(prefix="sm-rust.") as folder:
         checkout = prepare_checkout(folder, revision)
-        clean = FrozenOrderedDict(
+        clean = FrozenOrderedDict.of_pairs(
             (name, value)
             for name, value in os.environ.items()
             if name in AUDIT_ENVIRONMENT
@@ -538,7 +538,7 @@ def isolated_checks(
     with temporary_directory(prefix="sm-checks.") as folder:
         checkout = prepare_checkout(folder, "HEAD")
         environment = isolated_environment()
-        clean = FrozenOrderedDict(
+        clean = FrozenOrderedDict.of_pairs(
             (name, value)
             for name, value in environment.items()
             if name not in FORK_OMISSIONS
@@ -609,14 +609,14 @@ def proof_environment(
         if environment is not None
         else FrozenOrderedDict.of(os.environ)
     )
-    return FrozenOrderedDict((
+    return FrozenOrderedDict(
         *(
             (name, value)
             for name, value in inherited.items()
             if name not in PROOF_OVERRIDES
         ),
         ("SM_REPLAY_DATA", str(destination)),
-    ))
+    )
 
 
 def nightly_checks(standards: str, base: str, *, destination: Path) -> int:
@@ -746,7 +746,7 @@ def proven() -> int:
 def caches(listing: bytes) -> OrderedSequence[Cache]:
     listed = json_bytes(listing, FrozenList[CacheRecord])
     entries = decoded(listed, "ci-steps: the cache listing", refusal=SystemExit)
-    return FrozenList(
+    return FrozenList.of(
         Cache(
             id=found.get("id"),
             key=found.get("key"),
@@ -782,7 +782,7 @@ def usage() -> int:
 
 
 def configured_step(command: str, arguments: OrderedSequence[str]) -> int:
-    match FrozenList(arguments):
+    match FrozenList.of(arguments):
         case [first, *rest] if not first.startswith("--"):
             standards, flags = first, rest
         case _:
@@ -807,7 +807,7 @@ def audit() -> int:
 
 
 def report_step(arguments: OrderedSequence[str]) -> int:
-    match FrozenList(arguments):
+    match FrozenList.of(arguments):
         case ["rust-compare", base, report]:
             return rust_report.compare_revisions(
                 base,
@@ -823,13 +823,13 @@ def report_step(arguments: OrderedSequence[str]) -> int:
 
 
 def main() -> int:
-    match FrozenList(sys.argv[1:]):
+    match FrozenList.of(sys.argv[1:]):
         case ["part", "." | "tools" | "dashboard" as part]:
             with measured(f"ci part={part}"):
                 return check_part(variable("STANDARDS"), part)
         case ["checks" | "required" as command, *arguments]:
             with measured(f"ci {command}"):
-                return configured_step(command, FrozenList(arguments))
+                return configured_step(command, FrozenList.of(arguments))
         case ["duplication" | "rust-compare", *_] as arguments:
             return report_step(arguments)
         case [

@@ -33,7 +33,7 @@ from sm_tools.shell.interfaces.run_context import source_identity
 
 @pytest.mark.parametrize(
     ("frames", "total", "shown"),
-    FrozenList((
+    FrozenList(
         (607, 15_196, "3.9%"),
         (5_252, 15_196, "34.5%"),
         (0, 15_196, "0.0%"),
@@ -41,7 +41,7 @@ from sm_tools.shell.interfaces.run_context import source_identity
         (15_195, 15_196, "99.9%"),
         (1, 15_196, "0.1%"),
         (0, 0, "0.0%"),
-    )),
+    ),
 )
 def test_percentages_round_down_to_a_tenth(
     frames: int,
@@ -52,25 +52,25 @@ def test_percentages_round_down_to_a_tenth(
 
 
 def three() -> FrozenList[Stretch]:
-    return FrozenList((
+    return FrozenList(
         Stretch(name="Boot", frames=(1, 100), issue=1),
         Stretch(name="Title", frames=(101, 300), issue=2),
         Stretch(name="Ceres", frames=(301, 400), issue=3),
-    ))
+    )
 
 
 @pytest.mark.parametrize(
     ("stretches", "total", "why"),
-    FrozenList((
+    FrozenList(
         (three(), 401, "end at frame 400, not the milestone's 401"),
         (three()[1:], 400, "Title has frames 101 to 300, not from 1"),
-        (FrozenList((*three()[:1], *three()[2:])), 400, "not from 101"),
+        (FrozenList(*three()[:1], *three()[2:]), 400, "not from 101"),
         (
-            FrozenList((Stretch(name="Back", frames=(1, 0), issue=1),)),
+            FrozenList(Stretch(name="Back", frames=(1, 0), issue=1)),
             0,
             "Back has frames 1 to 0",
         ),
-    )),
+    ),
 )
 def test_the_stretches_cover_the_milestone_back_to_back(
     stretches: OrderedSequence[Stretch],
@@ -252,14 +252,14 @@ def write_receipt(
             "rom_sha256": PINS.rom,
             "asset_sha256": PINS.asset,
         }),
-        builds=FrozenList((Result(name="build", outcome="passed"),)),
-        jobs=FrozenList((
+        builds=FrozenList(Result(name="build", outcome="passed")),
+        jobs=FrozenList(
             Result(
                 name=options.get("job", "reviewed"),
                 outcome="passed",
-                receipts=FrozenList((options.get("digest", digest),)),
-            ),
-        )),
+                receipts=FrozenList(options.get("digest", digest)),
+            )
+        ),
     )
     _ = path.write_text(receipt.toml(), encoding="utf-8")
 
@@ -273,9 +273,12 @@ def test_selected_power_on_run_supplies_credit_and_owner(
     data = measurement(checkout, receipt)
     assert data.get("reach") == REACH
     assert data.get("alone") == 0
-    assert data.get("borrowed") == FrozenList((
-        FrozenOrderedDict.of({"item": "wait", "issues": FrozenList((10,))}),
-    ))
+    assert data.get("borrowed") == FrozenList(
+        FrozenOrderedDict.of({
+            "item": "wait",
+            "issues": FrozenList(10),
+        })
+    )
     assert data.get("masked") == FrozenList()
     _ = (checkout / MOVIE_PROGRESS).write_text(
         POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
@@ -322,14 +325,17 @@ tags = ["E4"]
     )
     write_receipt(receipt, checkout, detail)
     data = measurement(checkout, receipt)
-    assert data.get("masked") == FrozenList(("interrupted picture",))
-    assert data.get("borrowed") == FrozenList((
+    assert data.get("masked") == FrozenList("interrupted picture")
+    assert data.get("borrowed") == FrozenList(
         FrozenOrderedDict.of({
             "item": "upload",
-            "issues": FrozenList((10, 20)),
+            "issues": FrozenList(10, 20),
         }),
-        FrozenOrderedDict.of({"item": "wait", "issues": FrozenList((10,))}),
-    ))
+        FrozenOrderedDict.of({
+            "item": "wait",
+            "issues": FrozenList(10),
+        }),
+    )
 
 
 def test_staged_receipts_bind_the_tree_and_reject_further_edits(
@@ -366,7 +372,7 @@ def test_staged_receipts_bind_the_tree_and_reject_further_edits(
 
 
 @pytest.mark.parametrize(
-    "flag", FrozenList(("--assume-unchanged", "--skip-worktree"))
+    "flag", FrozenList("--assume-unchanged", "--skip-worktree")
 )
 def test_staged_receipts_reject_paths_hidden_from_status(
     checkout: Path,
@@ -390,7 +396,7 @@ def test_staged_receipts_reject_paths_hidden_from_status(
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    FrozenList((
+    FrozenList(
         ('row = "trial-power"', 'row = "other"'),
         ("start = 0", "start = 1"),
         ("end = 5", "end = 6"),
@@ -412,7 +418,7 @@ def test_staged_receipts_reject_paths_hidden_from_status(
         ("masked = []", ""),
         ("masked = []", 'masked = ["wait"]'),
         (OBSERVED, OBSERVED + OBSERVED),
-    )),
+    ),
 )
 def test_mismatched_reviewed_run_gives_unknown(
     checkout: Path,
@@ -434,12 +440,12 @@ def test_missing_or_mismatched_job_evidence_gives_unknown(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "played.toml"
-    for options in FrozenList[ReceiptOptions]((
+    for options in FrozenList[ReceiptOptions](
         ReceiptOptions(movie="other"),
         ReceiptOptions(revision="previous"),
         ReceiptOptions(job="diagnostic"),
         ReceiptOptions(digest="0" * 64),
-    )):
+    ):
         write_receipt(path, checkout, DETAIL, **options)
         assert measurement(checkout, path).get("alone") is None
     write_receipt(path, checkout, DETAIL)
@@ -452,7 +458,7 @@ def test_missing_or_mismatched_job_evidence_gives_unknown(
 
 
 @pytest.mark.parametrize(
-    "content", FrozenList((b"\xff", b"passed = true\n[inputs]\n"))
+    "content", FrozenList(b"\xff", b"passed = true\n[inputs]\n")
 )
 def test_an_invalid_receipt_does_not_supply_credit(
     checkout: Path,
@@ -481,7 +487,7 @@ def test_a_receipt_directory_does_not_supply_credit(
     )
 
 
-@pytest.mark.parametrize("name", FrozenList((LOCK, MOVIE_PROGRESS)))
+@pytest.mark.parametrize("name", FrozenList(LOCK, MOVIE_PROGRESS))
 def test_credit_requires_indexed_proof_inputs(
     checkout: Path,
     tmp_path: Path,
@@ -502,10 +508,10 @@ def test_credit_requires_indexed_proof_inputs(
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    FrozenList((
+    FrozenList(
         ('"power-on"', '"trial:1"'),
         ('id = "trial-power"', 'id = "trial-missing"'),
-    )),
+    ),
 )
 def test_credit_requires_the_real_power_on_lock_row(
     checkout: Path,
@@ -524,11 +530,11 @@ def test_credit_requires_the_real_power_on_lock_row(
 
 @pytest.mark.parametrize(
     ("before", "after"),
-    FrozenList((
+    FrozenList(
         ("trial-power", "other-power"),
         ("start = 0", "start = 1"),
         ("seed_frame = 0", "seed_frame = 1"),
-    )),
+    ),
 )
 def test_credit_requires_a_run_from_its_movies_power_on(
     checkout: Path,
@@ -586,22 +592,22 @@ def test_the_project_page_joins_the_movie_the_stretches_and_the_history(
     assert isinstance(data, Ok)
     assert data.value == FrozenOrderedDict.of({
         "movieFrames": 9,
-        "stretches": FrozenList((
+        "stretches": FrozenList(
             FrozenOrderedDict.of({
                 "name": "First",
                 "first": 1,
                 "last": 4,
                 "held": 4,
                 "issue": 1,
-            }),
-        )),
-        "frontier": FrozenList((
-            FrozenOrderedDict.of({"date": today, "frame": 5}),
-        )),
+            })
+        ),
+        "frontier": FrozenList(
+            FrozenOrderedDict.of({"date": today, "frame": 5})
+        ),
         "history": HISTORY,
-        "commits": FrozenList((
-            FrozenOrderedDict.of({"date": today, "commits": 1}),
-        )),
+        "commits": FrozenList(
+            FrozenOrderedDict.of({"date": today, "commits": 1})
+        ),
     })
 
 

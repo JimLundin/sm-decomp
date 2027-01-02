@@ -29,7 +29,7 @@ from sm_tools.core.repository.rust import in_tests
 
 CLEAN: Final = "crates/clean"
 ALLOWED_DEPS: Final = "tools/cleanroom/allowed_deps.txt"
-DENIED_LEVELS: Final = FrozenOrderedSet(("deny", "forbid"))
+DENIED_LEVELS: Final = FrozenOrderedSet("deny", "forbid")
 
 
 @final
@@ -60,12 +60,12 @@ class Policy:
     model_crates: FrozenOrderedDict[str, str]
 
     def domains(self, krate: str) -> FrozenList[str]:
-        housed = FrozenList(
+        housed = FrozenList.of(
             domain
             for domain, home in self.model_crates.items()
             if home == krate
         )
-        own = FrozenList((krate.replace("_", "-"),))
+        own = FrozenList(krate.replace("_", "-"))
         return FrozenList() if krate == "types" else housed or own
 
 
@@ -84,7 +84,7 @@ def normal_step(
     if parts is None or part == "/" or (part == ".." and not parts):
         return None
     return (
-        FrozenList(parts[:-1]) if part == ".." else FrozenList((*parts, part))
+        FrozenList.of(parts[:-1]) if part == ".." else FrozenList(*parts, part)
     )
 
 
@@ -106,8 +106,10 @@ def approval_row(
         return f"{name} needs an exact workspace version"
     return name, Approval(
         version=version,
-        kinds=FrozenOrderedSet(kinds.split(",")),
-        features=FrozenOrderedSet(f for f in features.split(",") if f != "-"),
+        kinds=FrozenOrderedSet.of(kinds.split(",")),
+        features=FrozenOrderedSet.of(
+            f for f in features.split(",") if f != "-"
+        ),
     )
 
 
@@ -130,7 +132,7 @@ def approval_line(
 
 def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
     tables = (("", workspace.lints.rust), ("clippy::", workspace.lints.clippy))
-    return FrozenOrderedSet((
+    return FrozenOrderedSet(
         "warnings",
         *(
             f"{prefix}{name}"
@@ -138,7 +140,7 @@ def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
             for name, value in lints.items()
             if value in DENIED_LEVELS
         ),
-    ))
+    )
 
 
 def policy(
@@ -147,7 +149,7 @@ def policy(
     allowed: str,
     model_crates: OrderedMapping[str, str],
 ) -> Policy | str:
-    rows = FrozenList(
+    rows = FrozenList.of(
         row
         for line in allowed.splitlines()
         if (row := approval_line(line, pinned=workspace.dependencies))
@@ -156,13 +158,13 @@ def policy(
     error = next((row for row in rows if isinstance(row, str)), None)
     if error is not None:
         return error
-    approved = FrozenOrderedDict(
+    approved = FrozenOrderedDict.of_pairs(
         row for row in rows if not isinstance(row, str)
     )
     return Policy(
         denied=denied_lints(workspace),
         approved=approved,
-        model_crates=FrozenOrderedDict(model_crates.items()),
+        model_crates=FrozenOrderedDict(source=model_crates.items()),
     )
 
 
@@ -190,7 +192,7 @@ def inherited(
         message = f"{name}: invalid override on an inherited dependency"
         return Finding(path=None, tag="dep-registry", detail=message)
     features = (*(base.table.features or ()), *(found.table.features or ()))
-    return with_features(base, features=FrozenList(features))
+    return with_features(base, features=FrozenList.of(features))
 
 
 def resolve(
@@ -422,7 +424,7 @@ def library_findings(
     *,
     library: OrderedSequence[tuple[str, Toks]],
 ) -> Iterator[Finding]:
-    paths = FrozenOrderedDict(enumerate(path for path, _ in library))
+    paths = FrozenOrderedDict(source=enumerate(path for path, _ in library))
     for cycle in layering(library):
         yield Finding(
             path=PurePosixPath(rel) / "src" / str(paths.get(cycle.file)),
@@ -451,7 +453,7 @@ def check_crate(
             )
             for f in found
         )
-    parsed = FrozenList((path, toks(text)) for path, text in crate.sources)
+    parsed = FrozenList.of((path, toks(text)) for path, text in crate.sources)
     for path, tokens in parsed:
         yield from source_findings(
             rel,
@@ -460,7 +462,7 @@ def check_crate(
             domains=domains,
             denied=policy.denied,
         )
-    library = FrozenList(
+    library = FrozenList.of(
         (module, tokens)
         for path, tokens in parsed
         if (module := library_path(path)) is not None

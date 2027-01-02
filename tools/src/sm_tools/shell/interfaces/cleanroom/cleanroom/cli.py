@@ -39,7 +39,7 @@ USAGE: Final = (
 
 
 def add_routes(plain: Plain, routes: str) -> None:
-    plain.routed(FrozenList(line.lower() for line in lines(routes) if line))
+    plain.routed(FrozenList.of(line.lower() for line in lines(routes) if line))
 
 
 def bank_logs(plain: Plain, logs: OrderedSequence[str]) -> None:
@@ -56,7 +56,7 @@ def observe_sources(plain: Plain) -> None:
         if source.suffix != ".rs":
             continue
         tokens = typed_tokens(read(source))
-        plain.observer_rust(FrozenList(token.text for token in tokens))
+        plain.observer_rust(FrozenList.of(token.text for token in tokens))
 
 
 def build_lexicon(logs: OrderedSequence[str], *, routes: str, salt: str) -> str:
@@ -82,7 +82,7 @@ def run_check(root: Path) -> tuple[str, bool]:
 
 
 def scanned_file(vocabulary: Lexicon, path: Path) -> FrozenList[Finding]:
-    return FrozenList(scan_path(vocabulary, path))
+    return FrozenList.of(scan_path(vocabulary, path))
 
 
 def run_scan(
@@ -90,7 +90,7 @@ def run_scan(
     arguments: OrderedSequence[str],
 ) -> tuple[str, bool]:
     vocabulary = file_task(load_lexicon, lexicon)
-    found = FrozenList(
+    found = FrozenList.of(
         finding
         for source in arguments
         for finding in (
@@ -109,7 +109,7 @@ def run_scan(
 def write_crates(flags: OrderedSequence[str]) -> FrozenList[str]:
     if len(flags) % 2 or any(flag != "--write-crate" for flag in flags[::2]):
         raise ValueError(USAGE)
-    return FrozenList(flags[1::2])
+    return FrozenList.of(flags[1::2])
 
 
 def run_launch(args: OrderedSequence[str]) -> tuple[str, bool]:
@@ -120,7 +120,7 @@ def run_launch(args: OrderedSequence[str]) -> tuple[str, bool]:
                     execute = True
                 case scope:
                     execute = False
-            selected = FrozenList(scope)
+            selected = FrozenList.of(scope)
             crates = write_crates(selected)
             return launch(
                 Lane(
@@ -157,7 +157,7 @@ def run(
 ) -> tuple[str, bool]:
     match args:
         case ["launch", *arguments]:
-            return run_launch(FrozenList(arguments))
+            return run_launch(FrozenList.of(arguments))
         case ["check"]:
             return run_check(Path())
         case ["check", root] if not root.startswith("--"):
@@ -165,15 +165,15 @@ def run(
         case ["scan", "--lexicon", lexicon, *paths] if paths and not any(
             path.startswith("--") for path in paths
         ):
-            return run_scan(Path(lexicon), FrozenList(paths))
+            return run_scan(Path(lexicon), FrozenList.of(paths))
         case ["scan", *paths] if paths and not any(
             path.startswith("--") for path in paths
         ):
-            return run_scan(LEXICON, FrozenList(paths))
+            return run_scan(LEXICON, FrozenList.of(paths))
         case ["lexicon", *logs, "--", routes] if "--" not in logs:
             return file_task(
                 build_lexicon,
-                FrozenList(logs),
+                FrozenList.of(logs),
                 routes=sys.stdin.buffer.read().decode("utf-8")
                 if routes == "-"
                 else file_task(read, Path(routes)),
@@ -184,7 +184,7 @@ def run(
 
 
 def main() -> int:
-    args = FrozenList(sys.argv[1:])
+    args = FrozenList.of(sys.argv[1:])
     if args in {("--help",), ("-h",)}:
         _ = sys.stdout.write(f"{USAGE}\n")
         return 0

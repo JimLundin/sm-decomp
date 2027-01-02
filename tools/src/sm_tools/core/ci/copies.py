@@ -12,8 +12,8 @@ lazy from sm_tools.core.lane.prereview import Added
 
 SHORTEST: Final = 24
 BLOCK_GAP: Final = 3
-PLAIN: Final = FrozenOrderedSet("{}()[];, ")
-VISIBILITY: Final = FrozenList(("pub ", "pub(crate) ", "pub(super) "))
+PLAIN: Final = FrozenOrderedSet.of("{}()[];, ")
+VISIBILITY: Final = FrozenList("pub ", "pub(crate) ", "pub(super) ")
 TAIL: Final = "production behaviour comes from a clean round through the observer: ask the observer for a spec"
 
 
@@ -67,16 +67,16 @@ def origins(
     *,
     forgotten: OrderedMapping[str, str],
 ) -> OrderedMapping[str, Origin]:
-    gone = FrozenOrderedSet(
+    gone = FrozenOrderedSet.of(
         key
         for path, text in forgotten.items()
         if not holds_tests(path)
         for line in text.splitlines()
         if (key := normal(line)) is not None
     )
-    pairs = FrozenList(pair for source in learned for pair in keyed(source))
-    first = FrozenOrderedDict(reversed(pairs))
-    return FrozenOrderedDict(
+    pairs = FrozenList.of(pair for source in learned for pair in keyed(source))
+    first = FrozenOrderedDict(source=reversed(pairs))
+    return FrozenOrderedDict.of_pairs(
         (key, origin) for key, origin in first.items() if key not in gone
     )
 
@@ -105,12 +105,12 @@ def findings(
     *,
     known: OrderedMapping[str, Origin],
 ) -> OrderedSequence[str]:
-    matched = FrozenList(
+    matched = FrozenList.of(
         (line, origin)
         for line in added
         if (origin := _origin(line, known=known)) is not None
     )
-    return FrozenList(
+    return FrozenList.of(
         finding(line, origin=origin)
         for line, origin in matched
         if any(

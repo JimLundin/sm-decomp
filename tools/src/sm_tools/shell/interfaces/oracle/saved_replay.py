@@ -72,7 +72,7 @@ def verified(folder: Path) -> FrozenOrderedDict[str, Reference]:
         message = f"{path}: missing recording identity"
         raise ValueError(message)
     cuts = window.get("cuts")
-    return FrozenOrderedDict(map(case_reference, ids, cuts, strict=True))
+    return FrozenOrderedDict(source=map(case_reference, ids, cuts, strict=True))
 
 
 def check_files(folder: Path, manifest: Manifest) -> None:
@@ -138,7 +138,7 @@ def report(
     status: int,
 ) -> int:
     cases = read(path, schema=Receipt).get("cases")
-    rows = FrozenOrderedDict((row.get("id"), row) for row in cases)
+    rows = FrozenOrderedDict.of_pairs((row.get("id"), row) for row in cases)
     if len(rows) != len(cases) or rows.keys() != expected.keys():
         message = "replay receipt case IDs differ"
         raise ValueError(message)
@@ -148,7 +148,7 @@ def report(
     ):
         message = "replay exit status disagrees with the receipt"
         raise ValueError(message)
-    results = FrozenList(
+    results = FrozenList.of(
         verdict(row, point)
         for name, point in expected.items()
         if (row := rows.get(ReplayCaseId(name))) is not None
@@ -172,14 +172,14 @@ def replay_binary(scratch: Path, *, tools: Path | None) -> Path:
         return tools / "replay"
     if configured := environ.get("SM_REPLAY_BIN"):
         return Path(configured)
-    environment = FrozenOrderedDict(environ.items())
+    environment = FrozenOrderedDict(source=environ.items())
     return Path(catalog_binary(scratch, environment=environment))
 
 
 def check(folder: Path, *, binary: Path | None, tools: Path | None) -> int:
     source = resolved(folder)
     expected = verified(source)
-    selection = FrozenList(
+    selection = FrozenList.of(
         flag for name in expected for flag in ("--case", name)
     )
     with (

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Final
@@ -10,7 +11,6 @@ from std.collections import (
     FrozenOrderedSet,
     OrderedSequence,
 )
-from std.record import replace
 from std.result import Err, Ok
 
 from sm_tools.core.oracle.raw_record import HEADER, MEMORY_END, WRAM
@@ -84,13 +84,13 @@ def outcome(verdict: Verdict) -> tuple[bool, bool]:
 
 
 def test_a_window_holds_its_captures_together_in_frame_order() -> None:
-    lines = FrozenList((
+    lines = FrozenList(
         "skip 100-x 3 no-lsnes-movie",
         "cut any 9000 any-boundary 10 DF8D 12793",
         "cut any 900 any-boundary 2 DF8D 8950",
         "cut any 9000 any-boundary 4 DF45 9500",
         "derive scenario-a 5 any 5 --word 09C2=0001",
-    ))
+    )
     assert sorted(lines, key=plan_order) == [
         "cut any 900 any-boundary 2 DF8D 8950",
         "cut any 9000 any-boundary 4 DF45 9500",
@@ -157,20 +157,20 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
     first = IndexedSeed(capture="b", index=2, seed=WITH_COUNTER)
     other = IndexedSeed(capture="a", index=2, seed=WITHOUT_COUNTER)
     last = replace(other, capture="b", index=1)
-    result = indexed_seeds(FrozenList((first, other, last)))
+    result = indexed_seeds(FrozenList(first, other, last))
     assert isinstance(result, Ok)
     (a, _), (b, seeds) = result.value.items()
     assert (a, b) == ("a", "b")
-    assert FrozenList(seeds.items()) == (
+    assert FrozenList.of(seeds.items()) == (
         (2, WITH_COUNTER),
         (1, WITHOUT_COUNTER),
     )
     repeated = indexed_seeds(
-        FrozenList((
+        FrozenList(
             first,
             other,
             replace(first, seed=WITHOUT_COUNTER),
-        ))
+        )
     )
     assert isinstance(repeated, Err)
     assert str(repeated.error) == "capture b: seed 2 given twice"
@@ -179,7 +179,7 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
 def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
     short = replace(CUT, rung=8000, frame=9000)
     late = replace(CUT, index=2, frame=8600)
-    longest, shorter = window_order(FrozenList((short, late, CUT)))
+    longest, shorter = window_order(FrozenList(short, late, CUT))
     assert longest.cuts == (late, CUT)
     assert shorter.cuts == (short,)
 
@@ -193,7 +193,7 @@ def test_wram_capture_must_have_all_and_only_wram(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("bad", "reason"),
-    FrozenList((
+    FrozenList(
         (patched(record(), 0, b"OHR1"), "missing OHR2 header"),
         (record()[: HEADER - 1], "missing OHR2 header"),
         (patched(record(), 4, b"\x03"), "cut tag"),
@@ -213,7 +213,7 @@ def test_wram_capture_must_have_all_and_only_wram(tmp_path: Path) -> None:
         (record() + APU + b"\0", "APU length"),
         (record() + APU[:-3] + b"\x01\0\1", "APU access"),
         (record() + APU[:-3] + b"R\4\1", "APU access"),
-    )),
+    ),
     ids=(
         "legacy-magic",
         "short-header",
@@ -255,14 +255,14 @@ def test_cut_checks_full_records_with_supported_streams(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("recut", "reason"),
-    FrozenList((
+    FrozenList(
         (record() + PPU, ""),
         (patched(record() + PPU, 0, b"OHR1"), "missing OHR2 header"),
         (record() + PPU[:-1], "PPU length"),
         (record() + PPU + b"\0", "PPU length"),
         (record() + APU, "expected full OHR2"),
         (record(counter=7838) + PPU, "frame counter"),
-    )),
+    ),
     ids=(
         "ppu",
         "legacy-magic",
@@ -364,12 +364,12 @@ def test_partial_recut_refuses_retired_unselected_records(
             relock.Recut(
                 old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
             ),
-            rows=FrozenList(("row",)),
+            rows=FrozenList("row"),
             environment=FrozenOrderedDict[str, str](),
         )
 
 
-@pytest.mark.parametrize("changed", FrozenList(("projectid", "input")))
+@pytest.mark.parametrize("changed", FrozenList("projectid", "input"))
 def test_recut_refuses_a_changed_locked_state_before_starting(
     tmp_path: Path,
     changed: str,
@@ -400,7 +400,7 @@ seed_record = "{pin}"
             relock.Recut(
                 old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
             ),
-            rows=FrozenList(("row",)),
+            rows=FrozenList("row"),
             environment=FrozenOrderedDict[str, str](),
         )
     assert not work.exists()
@@ -408,11 +408,11 @@ seed_record = "{pin}"
 
 @pytest.mark.parametrize(
     ("data", "status", "reason"),
-    FrozenList((
+    FrozenList(
         (record() + PPU, 0, ""),
         (record() + APU, 0, "expected full OHR2"),
         (record() + PPU, 1, "window any-0 failed"),
-    )),
+    ),
     ids=("ppu", "apu", "failed-recorder"),
 )
 def test_cut_requires_a_successful_full_ppu_recording(

@@ -75,7 +75,7 @@ def record_selected(options: Arguments, *, data: Path | None) -> int:
         raise ValueError(message)
     if options.movie is not None:
         return record_moonfall.record(options.movie, data=data)
-    cases = FrozenOrderedSet(options.cases)
+    cases = FrozenOrderedSet.of(options.cases)
     rom = data / "sm.smc"
     _ = cipher_env(rom)
     tools = build()
@@ -91,7 +91,7 @@ def record_selected(options: Arguments, *, data: Path | None) -> int:
         )
         if options.camera is not None:
             recipe = read(options.camera, schema=record_camera.Recipe)
-            if cases != FrozenOrderedSet((recipe.get("case"),)):
+            if cases != FrozenOrderedSet(recipe.get("case")):
                 message = "Select the camera recipe's control case"
                 raise ValueError(message)
             return record_camera.record(
@@ -114,7 +114,7 @@ def arguments(args: OrderedSequence[str]) -> Arguments:
             parser.program.error(
                 "--movie cannot be combined with --camera, --bundle, or --pads"
             )
-        if options.cases != FrozenList((MOVIE_CASE,)):
+        if options.cases != FrozenList(MOVIE_CASE):
             parser.program.error(
                 f"--movie requires exactly one case, {MOVIE_CASE}"
             )

@@ -56,7 +56,7 @@ POWER_ON_RESTORE: Final = (
     "replay::played::tests::every_any_power_on_cut_resumes"
 )
 MANIFEST: Final = "required-witnesses.toml"
-SEVERITY: Final = FrozenList[Outcome](("incomplete", "failed"))
+SEVERITY: Final = FrozenList[Outcome]("incomplete", "failed")
 
 
 @final
@@ -74,7 +74,7 @@ def witness_names(path: Path) -> FrozenList[str]:
         message = f"{path}: expected nonempty groups of fully qualified tests"
         raise ValueError(message)
     match found := required(
-        FrozenList(name for group in groups.values() for name in group)
+        FrozenList.of(name for group in groups.values() for name in group)
     ):
         case Ok():
             return found.value
@@ -186,9 +186,9 @@ class Witnesses:
                 return WitnessResult(
                     name=name,
                     outcome="incomplete",
-                    lines=FrozenList((
-                        f"INFRASTRUCTURE FAILURE: {completed.error}",
-                    )),
+                    lines=FrozenList(
+                        f"INFRASTRUCTURE FAILURE: {completed.error}"
+                    ),
                 )
             case _:
                 return WitnessResult(
@@ -220,7 +220,7 @@ class Witnesses:
             for line in absent:
                 self.log(line)
         results = (
-            FrozenList(
+            FrozenList.of(
                 WitnessResult(
                     name=name,
                     outcome="incomplete" if name in listed else "failed",
@@ -236,8 +236,8 @@ class Witnesses:
         return JobResult(
             outcome="failed"
             if absent
-            else aggregate(FrozenList(result.outcome for result in results)),
-            receipts=FrozenList((output,)),
+            else aggregate(FrozenList.of(result.outcome for result in results)),
+            receipts=FrozenList(output),
         )
 
     def reported(self, result: WitnessResult) -> WitnessResult:
@@ -257,7 +257,7 @@ class Witnesses:
                 partial(self.run_one, binary=binary, verify=verify),
                 names,
             )
-            results = FrozenList(
+            results = FrozenList.of(
                 map(
                     self.reported,
                     jobs,
@@ -266,7 +266,7 @@ class Witnesses:
 
         if all(result.outcome != "incomplete" for result in results):
             summary = passed(
-                FrozenList(result.outcome == "passed" for result in results),
+                FrozenList.of(result.outcome == "passed" for result in results),
                 selected=bool(self.target),
             )
             self.log(summary)
@@ -275,7 +275,7 @@ class Witnesses:
     def job(self, checkout: Path, package: CargoPackageId) -> Job:
         verify = checkout / "crates/verify"
         names = (
-            FrozenList((self.target,))
+            FrozenList(self.target)
             if self.target
             else witness_names(verify / MANIFEST)
         )
@@ -306,7 +306,9 @@ class Witnesses:
                     raise KeyError(request)
 
         return Job(
-            name="witnesses", builds=FrozenList((request,)), run=selected
+            name="witnesses",
+            builds=FrozenList(request),
+            run=selected,
         )
 
 
@@ -385,7 +387,7 @@ def witness_receipt(
     )
     return execute(
         f"witnesses {target}" if target else "witnesses",
-        jobs=FrozenList((selected.job(ROOT, verify),)),
+        jobs=FrozenList(selected.job(ROOT, verify)),
         root=ROOT,
         environment=environment,
     )

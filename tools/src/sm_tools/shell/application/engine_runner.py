@@ -76,7 +76,7 @@ def workspace_packages(
 def package_directories(
     rows: OrderedSequence[CargoPackageRow],
 ) -> OrderedMapping[Path, CargoPackageId]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (resolved(manifest_path(row).parent), row.get("id")) for row in rows
     )
 
@@ -146,7 +146,7 @@ def artifact(row: BuildRecord) -> Artifact | None:
 
 
 def messages(output: str) -> FrozenList[Artifact | BuildError]:
-    return FrozenList(build_records(output))
+    return FrozenList.of(build_records(output))
 
 
 def build_records(output: str) -> Iterator[Artifact | BuildError]:
@@ -209,9 +209,9 @@ class CargoBuildError(CalledProcessError):
         errors: OrderedSequence[BuildError],
     ) -> None:
         super().__init__(
-            done.returncode, FrozenList(command), done.stdout, done.stderr
+            done.returncode, FrozenList.of(command), done.stdout, done.stderr
         )
-        self.errors = FrozenList(errors)
+        self.errors = FrozenList.of(errors)
 
 
 def encoded_rustflags(
@@ -219,7 +219,7 @@ def encoded_rustflags(
 ) -> FrozenList[tuple[str, str]]:
     if flags is None:
         return FrozenList()
-    return FrozenList((("CARGO_ENCODED_RUSTFLAGS", "\x1f".join(flags)),))
+    return FrozenList(("CARGO_ENCODED_RUSTFLAGS", "\x1f".join(flags)))
 
 
 def build(
@@ -232,18 +232,18 @@ def build(
     done = output(
         *command,
         cwd=checkout,
-        env=FrozenOrderedDict((
+        env=FrozenOrderedDict(
             *environment.items(),
             *encoded_rustflags(context.rustflags),
-        )),
+        ),
     )
     report = messages(done.stdout.decode("utf-8", errors="replace"))
     if done.returncode:
-        errors = FrozenList(
+        errors = FrozenList.of(
             row for row in report if isinstance(row, BuildError)
         )
         raise CargoBuildError(command, done, errors=errors)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (target, reported_executable(checkout, report=report, target=target))
         for target in group.targets
     )
@@ -285,7 +285,7 @@ def build_and_pin(
         text_output(target_dir / output_lock, append=True) as lock,
         locked_file(lock),
     ):
-        return FrozenOrderedDict(
+        return FrozenOrderedDict.of_pairs(
             (
                 target,
                 file_task(snapshot, binary, destination=scratch / str(index)),
@@ -313,7 +313,7 @@ class Job:
         run: Callable[[OrderedMapping[BuildRequest, Path], Path], JobResult],
     ) -> None:
         self.name: Final = name
-        self.builds: Final = FrozenList(builds)
+        self.builds: Final = FrozenList.of(builds)
         self.run: Final = run
 
 
@@ -329,8 +329,8 @@ class Selection:
     ) -> None:
         self.revision: Final = revision
         self.name: Final = name
-        self.inputs: Final = FrozenOrderedDict(inputs.items())
-        self.jobs: Final = FrozenList(jobs)
+        self.inputs: Final = FrozenOrderedDict(source=inputs.items())
+        self.jobs: Final = FrozenList.of(jobs)
 
 
 def store_receipt(path: Path, *, details: Path) -> str:
@@ -373,7 +373,7 @@ def run_job(
 ) -> Result:
     file_task(scratch.mkdir)
     outcome = job.run(
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (request, path)
             for request in job.builds
             if (path := available.get(request)) is not None
@@ -383,7 +383,7 @@ def run_job(
     return Result(
         name=job.name,
         outcome=outcome.outcome,
-        receipts=FrozenList(
+        receipts=FrozenList.of(
             file_task(store_receipt, receipt, details=details)
             for receipt in outcome.receipts
         ),
@@ -431,10 +431,12 @@ def build_selected(
     log: Callable[[str], None],
 ) -> tuple[FrozenOrderedDict[BuildRequest, Path], FrozenList[Result]]:
     groups = build_groups(
-        FrozenList(request for job in selection.jobs for request in job.builds)
+        FrozenList.of(
+            request for job in selection.jobs for request in job.builds
+        )
     )
-    flags = FrozenList(inherited_flags(environment))
-    outcomes = FrozenList(
+    flags = FrozenList.of(inherited_flags(environment))
+    outcomes = FrozenList.of(
         build_group(
             group,
             name=group.identity(flags),
@@ -445,10 +447,10 @@ def build_selected(
         for index, group in enumerate(groups)
     )
     return (
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             pair for available, _ in outcomes for pair in available.items()
         ),
-        FrozenList(result for _, result in outcomes),
+        FrozenList.of(result for _, result in outcomes),
     )
 
 
@@ -476,7 +478,7 @@ def build_group(
             f"build {name} checkout={group.context.checkout} target={group.context.target_dir} seconds={duration():.3f}"
         )
     return (
-        FrozenOrderedDict(
+        FrozenOrderedDict.of_pairs(
             (BuildRequest(context=group.context, target=target), path)
             for target, path in built.items()
         ),
@@ -525,7 +527,7 @@ def run_selection(
             environment=environment,
             log=log,
         )
-        jobs = FrozenList(
+        jobs = FrozenList.of(
             execute_job(
                 job,
                 available=available,

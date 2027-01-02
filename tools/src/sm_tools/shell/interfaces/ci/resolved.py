@@ -8,12 +8,8 @@ lazy from collections.abc import Iterator
 
 from standards_rust.languages.resolved import NIGHTLY, PACKAGE
 from std.codec import JsonValue
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    tally,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.consumers import tallied
 from std.record import record
 from std.result import Err, catching
 lazy from std.collections import OrderedSequence, OrderedSet
@@ -38,7 +34,7 @@ from sm_tools.shell.interfaces.repository.inventory import cargo_metadata
 
 DRIVER: Final = "standards-rust-driver"
 BOUNDARIES: Final = "^(checked-variant|integer-wrapper-range|required-fixture|file-read-error|try-from-fallback)$"
-REVIEW: Final = FrozenOrderedSet((
+REVIEW: Final = FrozenOrderedSet(
     "tuple-arguments",
     "construct-expr-index",
     "model-split-choice",
@@ -47,8 +43,8 @@ REVIEW: Final = FrozenOrderedSet((
     "model-text-identity",
     "model-quantity-limits",
     "model-derived-field",
-))
-RULES: Final = FrozenOrderedSet((
+)
+RULES: Final = FrozenOrderedSet(
     "bool-storage",
     "numeric-choice",
     "serde-bool-codec",
@@ -61,7 +57,7 @@ RULES: Final = FrozenOrderedSet((
     "narrow-zip-counter",
     "partial-byte-record",
     "redundant-option-default",
-))
+)
 VISITOR: Final = (
     "::deserialize::__FieldVisitor as serde::de::Visitor<'de>>::visit_bool"
 )
@@ -137,7 +133,7 @@ def targets(lines: bytes, *, members: OrderedSet[str]) -> Iterator[Target]:
             source=target.get("src_path"),
             manifest=built.get("manifest_path"),
             profile="test" if profile.get("test") else "build",
-            features=FrozenList(sorted(features)),
+            features=FrozenList.of(sorted(features)),
         )
 
 
@@ -276,7 +272,7 @@ def reported_target(row: Report) -> Target:
         source=row.get("source"),
         manifest=row.get("manifest"),
         profile=row.get("profile"),
-        features=FrozenList(sorted(features)),
+        features=FrozenList.of(sorted(features)),
     )
 
 
@@ -286,8 +282,8 @@ def check_coverage(
     members: OrderedSet[str],
     reports: OrderedSequence[Report],
 ) -> None:
-    expected = tally(targets(lines, members=members))
-    emitted = tally(map(reported_target, reports))
+    expected = tallied().reduced(targets(lines, members=members))
+    emitted = tallied().reduced(map(reported_target, reports))
     if not expected or emitted != expected:
         message = (
             "Standards compiler reports do not cover the Cargo targets exactly"
@@ -313,7 +309,7 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
         message = "Rust construction and fixture checks failed"
         raise ValueError(message)
     workspace = read_metadata(cargo_metadata(root, "--locked", "--no-deps"))
-    members = FrozenOrderedSet[str](workspace.get("workspace_members", ()))
+    members = FrozenOrderedSet[str].of(workspace.get("workspace_members", ()))
     build = scratch / "target"
     done = output(
         "cargo",
@@ -339,7 +335,7 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
     )
     if done.returncode:
         _ = command_text(done, "cargo check", root=root)
-    reports = FrozenList(reports_at(scratch))
+    reports = FrozenList.of(reports_at(scratch))
     check_coverage(done.stdout, members=members, reports=reports)
     return reports
 
@@ -366,12 +362,12 @@ def named_cases() -> int:
         case _:
             pass
     found = sorted(
-        FrozenOrderedSet(
+        FrozenOrderedSet.of(
             item.text() for item in findings(result.value, root=root)
         )
     )
     candidates = review_sites(result.value, root=root)
-    reviews = sorted(FrozenOrderedSet(candidates), key=priority)
+    reviews = sorted(FrozenOrderedSet.of(candidates), key=priority)
     _ = sys.stdout.writelines(f"review: {site}\n" for site in reviews)
     _ = sys.stderr.writelines(f"{message}\n" for message in found)
     _ = sys.stdout.write(

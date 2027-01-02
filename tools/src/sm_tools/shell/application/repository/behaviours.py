@@ -9,7 +9,7 @@ from sm_tools.shell.application.io import matching_files
 
 
 def spec_paths(root: Path) -> OrderedMapping[str, Path]:
-    paths = FrozenList(
+    paths = FrozenList.of(
         path
         for path in sorted(matching_files(root / SPECS, "*/*.md"))
         if is_spec(path.relative_to(root).as_posix()) and path.is_file()
@@ -18,4 +18,4 @@ def spec_paths(root: Path) -> OrderedMapping[str, Path]:
     if duplicate is not None:
         message = f"{SPECS}: duplicate behaviour spec {duplicate}"
         raise ValueError(message)
-    return FrozenOrderedDict((path.stem, path) for path in paths)
+    return FrozenOrderedDict.of_pairs((path.stem, path) for path in paths)

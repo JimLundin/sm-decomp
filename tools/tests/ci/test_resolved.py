@@ -16,7 +16,7 @@ from sm_tools.shell.interfaces.ci.resolved import (
 )
 
 NO_FEATURES: Final = FrozenList[str]()
-MEMBERS: Final = FrozenOrderedSet[str](("game",))
+MEMBERS: Final = FrozenOrderedSet[str]("game")
 CRATE: Final = PurePosixPath("/work/crates/game")
 CARGO: Final = b"""
 {"reason":"compiler-artifact","package_id":"game","target":{"src_path":"/work/crates/game/src/lib.rs"},"manifest_path":"/work/crates/game/Cargo.toml","profile":{"test":true},"features":[]}
@@ -34,8 +34,8 @@ def report(
         source=CRATE / "src/lib.rs",
         manifest=CRATE / "Cargo.toml",
         profile=profile,
-        features=FrozenList(features),
-        findings=FrozenList(rows),
+        features=FrozenList.of(features),
+        findings=FrozenList.of(rows),
     )
 
 
@@ -54,7 +54,7 @@ def diagnostic(
 
 @pytest.mark.parametrize(
     "rule",
-    FrozenList((
+    FrozenList(
         "bool-storage",
         "serde-bool-codec",
         "numeric-choice",
@@ -71,11 +71,11 @@ def diagnostic(
         "canonical-unordered",
         "positional-omission",
         "checkpoint-tag",
-    )),
+    ),
 )
 def test_each_resolved_choice_rule_reaches_the_caller(rule: str) -> None:
     result = findings(
-        FrozenList((report(diagnostic(rule, "select_mode")),)),
+        FrozenList(report(diagnostic(rule, "select_mode"))),
         root=Path("/work"),
     )
     [finding] = result
@@ -101,14 +101,17 @@ def test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_code
         diagnostic(rule, "Room::visit_bool"),
         diagnostic(rule, "Actor::serialize_bool", "canonical/src/encode.rs"),
     )
-    issues = findings(FrozenList((rows,)), root=Path("/work"))
-    found = FrozenList(issues)
+    issues = findings(
+        FrozenList(rows),
+        root=Path("/work"),
+    )
+    found = FrozenList.of(issues)
 
     def name(detail: str) -> str:
         owner, _, _ = detail.partition(" takes")
         return owner
 
-    assert FrozenList(name(f.detail) for f in found) == (
+    assert FrozenList.of(name(f.detail) for f in found) == (
         encoder,
         prior,
         "Room::visit_bool",
@@ -118,15 +121,19 @@ def test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_code
 
 def test_requires_one_report_for_each_cargo_target_and_profile() -> None:
     row = report()
-    check_coverage(CARGO, members=MEMBERS, reports=FrozenList((row,)))
+    check_coverage(
+        CARGO,
+        members=MEMBERS,
+        reports=FrozenList(row),
+    )
     for rows in (
         (),
         (row, row),
         (report(profile="build"),),
-        (report(features=FrozenList(("other",))),),
+        (report(features=FrozenList("other")),),
     ):
         with pytest.raises(ValueError, match="cover the Cargo targets"):
-            check_coverage(CARGO, members=MEMBERS, reports=FrozenList(rows))
+            check_coverage(CARGO, members=MEMBERS, reports=FrozenList.of(rows))
     with pytest.raises(ValueError, match="cover the Cargo targets"):
         check_coverage(b"", members=MEMBERS, reports=FrozenList())
 
@@ -134,12 +141,12 @@ def test_requires_one_report_for_each_cargo_target_and_profile() -> None:
 def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
     _ = (tmp_path / "33.json").write_text('{"schema":3}', encoding="utf-8")
     with pytest.raises(ValueError, match=r"33\.json"):
-        _ = FrozenList(reports_at(tmp_path))
+        _ = FrozenList.of(reports_at(tmp_path))
 
 
 @pytest.mark.parametrize(
     "rule",
-    FrozenList((
+    FrozenList(
         "construct-expr-index",
         "model-split-choice",
         "model-parallel-sequences",
@@ -147,7 +154,7 @@ def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
         "model-text-identity",
         "model-quantity-limits",
         "model-derived-field",
-    )),
+    ),
 )
 def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
     rows = report(
@@ -158,13 +165,13 @@ def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
         diagnostic(rule, "adapter"),
         diagnostic("other", "step", "clean/actors/src/tail.rs"),
     )
-    reports = FrozenList((rows,))
+    reports = FrozenList(rows)
     sites = review_sites(reports, root=Path("/work"))
-    assert FrozenList(sites) == (
+    assert FrozenList.of(sites) == (
         f"{rule}: crates/clean/actors/src/tail.rs:3: step",
     )
     issues = findings(reports, root=Path("/work"))
-    assert not FrozenList(issues)
+    assert not FrozenList.of(issues)
 
 
 def test_nested_tuple_review_includes_game_wiring() -> None:
@@ -173,8 +180,11 @@ def test_nested_tuple_review_includes_game_wiring() -> None:
         diagnostic("tuple-arguments", "step"),
         diagnostic("tuple-arguments", "fixture", "game/src/tests.rs"),
     )
-    sites = review_sites(FrozenList((rows,)), root=Path("/work"))
-    assert FrozenList(sites) == (
+    sites = review_sites(
+        FrozenList(rows),
+        root=Path("/work"),
+    )
+    assert FrozenList.of(sites) == (
         "tuple-arguments: crates/clean/actors/src/tail.rs:3: step",
         "tuple-arguments: crates/game/src/lib.rs:3: step",
     )
@@ -190,15 +200,18 @@ def test_optional_guards_come_before_ambiguous_records_and_ordered_offers() -> (
     )
     guard, cases, order = sites
     observed = (order, cases, guard)
-    assert FrozenList(sorted(observed, key=priority)) == sites
+    assert FrozenList.of(sorted(observed, key=priority)) == sites
 
 
 def test_known_malformed_encodings_stay_in_codec_tests() -> None:
     rows = report(
         diagnostic("positional-omission", "reject", "canonical/tests/codec.rs"),
     )
-    issues = findings(FrozenList((rows,)), root=Path("/work"))
-    assert not FrozenList(issues)
+    issues = findings(
+        FrozenList(rows),
+        root=Path("/work"),
+    )
+    assert not FrozenList.of(issues)
 
 
 def test_unproven_zip_fails_in_the_model() -> None:
@@ -210,7 +223,7 @@ def test_unproven_zip_fails_in_the_model() -> None:
         diagnostic(rule, "vector", "clean/actors/tests/tail.rs"),
         diagnostic(rule, "adapter"),
     )
-    reports = FrozenList((rows,))
+    reports = FrozenList(rows)
     [found] = findings(reports, root=Path("/work"))
     assert (found.rule, str(found.path), found.line, found.detail) == (
         rule,
@@ -219,7 +232,7 @@ def test_unproven_zip_fails_in_the_model() -> None:
         "bool",
     )
     sites = review_sites(reports, root=Path("/work"))
-    assert not FrozenList(sites)
+    assert not FrozenList.of(sites)
 
 
 def test_authored_case_reviews_include_vectors_and_keep_content_collections_legal() -> (
@@ -237,19 +250,19 @@ def test_authored_case_reviews_include_vectors_and_keep_content_collections_lega
         diagnostic(sequence, "adapter"),
         diagnostic(encoded, "adapter"),
     )
-    reports = FrozenList((rows,))
+    reports = FrozenList(rows)
     sites = review_sites(reports, root=Path("/work"))
-    assert FrozenList(sites) == (
+    assert FrozenList.of(sites) == (
         f"{sequence}: crates/{case}:3: Trace",
         f"{encoded}: crates/{case}:3: input",
         f"{encoded}: crates/{state}:3: restore",
     )
     issues = findings(reports, root=Path("/work"))
-    assert not FrozenList(issues)
+    assert not FrozenList.of(issues)
 
 
 @pytest.mark.parametrize(
-    "area", FrozenList(("clean/types", "game", "data", "import"))
+    "area", FrozenList("clean/types", "game", "data", "import")
 )
 def test_casts_need_a_proven_constant_widening_in_the_engine(area: str) -> None:
     rule = "construct-expr-cast"
@@ -259,6 +272,6 @@ def test_casts_need_a_proven_constant_widening_in_the_engine(area: str) -> None:
         diagnostic("const-widening", "index", path),
         diagnostic(rule, "report", "oracle/src/cli.rs"),
     )
-    reports = FrozenList((rows,))
+    reports = FrozenList(rows)
     [found] = findings(reports, root=Path("/work"))
     assert (found.rule, str(found.path)) == (rule, f"crates/{path}")

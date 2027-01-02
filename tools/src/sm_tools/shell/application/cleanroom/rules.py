@@ -92,12 +92,12 @@ def tree(directory: Path) -> Iterator[tuple[str, Path]]:
 
 
 def crate(directory: Path) -> rules.Crate:
-    files = FrozenOrderedDict(tree(directory))
+    files = FrozenOrderedDict(source=tree(directory))
     toml = files.get("Cargo.toml")
     return rules.Crate(
         name=directory.name,
         manifest=manifest(toml) if toml is not None else None,
-        sources=FrozenList(
+        sources=FrozenList.of(
             (path, read(file))
             for path, file in files.items()
             if rules.source_path(path)
@@ -117,7 +117,7 @@ def check(root: Path, policy: rules.Policy) -> OrderedSequence[rules.Finding]:
         workspace=workspace(root / "Cargo.toml"),
         policy=policy,
     )
-    return FrozenList(findings)
+    return FrozenList.of(findings)
 
 
 def load_lexicon(directory: Path) -> Lexicon:
@@ -150,7 +150,7 @@ def scan_text(path: Path, *, explicit: bool) -> str | None:
 
 @catching(OSError)
 def collected_files(path: Path) -> FrozenList[Path]:
-    return FrozenList(files(path))
+    return FrozenList.of(files(path))
 
 
 def listed(path: Path) -> FrozenList[Path]:

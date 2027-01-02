@@ -56,11 +56,11 @@ def qualified(crate: str, lib: str) -> Iterator[str]:
 
 
 def both(types: str, actors: str = "") -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet((
+    return FrozenOrderedSet(
         *qualified("types", types),
         "render::light",
         *qualified("actors", actors),
-    ))
+    )
 
 
 def check(
@@ -74,12 +74,12 @@ def check(
         else FrozenOrderedDict()
     )
     return findings(
-        FrozenOrderedSet(declared), text=text, at_base=LIST, specs=specs
+        FrozenOrderedSet.of(declared), text=text, at_base=LIST, specs=specs
     )
 
 
 def test_the_types_root_declares_its_top_level_modules_without_tests() -> None:
-    assert FrozenList(qualified("types", LIB)) == (
+    assert FrozenList.of(qualified("types", LIB)) == (
         "types::light",
         "types::random",
         "types::title",
@@ -88,14 +88,14 @@ def test_the_types_root_declares_its_top_level_modules_without_tests() -> None:
 
 def test_the_list_names_each_section_s_modules_by_their_first_cell() -> None:
     rows = listed(LIST)
-    assert FrozenList(rows.shared) == ("render::light", "types::random")
-    assert FrozenList(rows.domain) == ("types::title",)
+    assert FrozenList.of(rows.shared) == ("render::light", "types::random")
+    assert FrozenList.of(rows.domain) == ("types::title",)
     assert not rows.area
 
 
 def test_an_area_crate_s_own_module_is_listed_under_its_section() -> None:
     area_list = LIST + AREA_LIST
-    assert FrozenList(listed(area_list).area) == ("actors::population",)
+    assert FrozenList.of(listed(area_list).area) == ("actors::population",)
     declared = both(TYPES_LIB, POPULATION)
     assert check(declared, area_list) == FrozenList()
     [found] = check(declared)
@@ -171,13 +171,13 @@ def test_a_second_line_fails() -> None:
 
 @pytest.mark.parametrize(
     "name",
-    FrozenList((
+    FrozenList(
         "types::missing",
         "types::title",
         "types::light",
         "none, render::light",
         "",
-    )),
+    ),
 )
 def test_only_shared_mechanism_names_are_accepted(name: str) -> None:
     spec = f"# Flight\n\n## Header\n\nMechanisms: {name}\n"
@@ -202,14 +202,14 @@ def test_only_domain_pages_are_specs() -> None:
         assert not is_spec(path), path
 
 
-@pytest.mark.parametrize("wrap", FrozenList(("\n ", "\n  ", "\n\t", "  \n  ")))
+@pytest.mark.parametrize("wrap", FrozenList("\n ", "\n  ", "\n\t", "  \n  "))
 def test_mechanism_names_can_wrap_on_the_next_line(wrap: str) -> None:
     spec = f"Mechanisms: render::light,{wrap}types::random"
     assert check(both(TYPES_LIB), spec=spec) == FrozenList()
 
 
 @pytest.mark.parametrize(
-    "gap", FrozenList(("\n", "```text\n```\n", "~~~\n  types::random\n~~~\n"))
+    "gap", FrozenList("\n", "```text\n```\n", "~~~\n  types::random\n~~~\n")
 )
 def test_a_wrapped_declaration_stops_at_a_gap(gap: str) -> None:
     spec = f"Mechanisms: render::light,\n{gap}  types::random"

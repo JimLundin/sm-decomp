@@ -7,19 +7,19 @@ from tree_sitter import Node, Parser
 
 from sm_tools.core.repository.rust import RUST, Walk, descendants, holds_tests
 
-PHYSICAL: Final = FrozenOrderedSet(("memory", "committed", "dma"))
-ACCESS: Final = FrozenOrderedSet(("dma_mut", "dma_parts", "with_snapshot"))
-ASSIGNMENTS: Final = FrozenOrderedSet((
+PHYSICAL: Final = FrozenOrderedSet("memory", "committed", "dma")
+ACCESS: Final = FrozenOrderedSet("dma_mut", "dma_parts", "with_snapshot")
+ASSIGNMENTS: Final = FrozenOrderedSet(
     "assignment_expression",
     "compound_assignment_expr",
-))
-PROJECTIONS: Final = FrozenOrderedSet((
+)
+PROJECTIONS: Final = FrozenOrderedSet(
     "index_expression",
     "parenthesized_expression",
     "unary_expression",
     "reference_expression",
-))
-MUTATING_METHODS: Final = FrozenOrderedSet((
+)
+MUTATING_METHODS: Final = FrozenOrderedSet(
     "append",
     "clear",
     "clone_from",
@@ -45,7 +45,7 @@ MUTATING_METHODS: Final = FrozenOrderedSet((
     "swap_remove",
     "truncate",
     "write",
-))
+)
 MUTATING_PREFIXES: Final = (
     "clear_",
     "copy_",
@@ -56,8 +56,8 @@ MUTATING_PREFIXES: Final = (
 )
 SOURCE: Final = "crates/game/src/"
 STORAGE: Final = f"{SOURCE}state/video.rs"
-STORAGE_METHODS: Final = FrozenOrderedSet(("fn dma_mut", "fn dma_parts"))
-STORAGE_FIELDS: Final = FrozenOrderedSet(("self.dma", "self.memory"))
+STORAGE_METHODS: Final = FrozenOrderedSet("fn dma_mut", "fn dma_parts")
+STORAGE_FIELDS: Final = FrozenOrderedSet("self.dma", "self.memory")
 
 
 @final

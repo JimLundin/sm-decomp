@@ -27,15 +27,17 @@ from sm_tools.shell.interfaces.repository.inventory import (
 lazy from sm_tools.core.repository.cargo_graph import Graph
 
 type Counts = OrderedMapping[str, int]
-EDGES: Final = FrozenOrderedSet[str](("normal", "build"))
+EDGES: Final = FrozenOrderedSet[str]("normal", "build")
 
 
 def binary(graph: Graph) -> FrozenList[str]:
     return crates(
-        FrozenList(
+        FrozenList.of(
             package.path
             for package in closure(
-                graph, names=FrozenOrderedSet(("app",)), kinds=EDGES
+                graph,
+                names=FrozenOrderedSet("app"),
+                kinds=EDGES,
             )
         )
     )

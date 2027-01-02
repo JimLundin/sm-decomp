@@ -42,14 +42,14 @@ class Repository:
     packages: FrozenList[Package]
 
 
-TOOLING_ROOTS: Final = FrozenOrderedSet((
+TOOLING_ROOTS: Final = FrozenOrderedSet(
     ".agents",
     ".cargo",
     ".config",
     ".github",
     "tools",
-))
-DATA_ROOTS: Final = FrozenOrderedSet(("movies", "scenarios"))
+)
+DATA_ROOTS: Final = FrozenOrderedSet("movies", "scenarios")
 
 
 def is_test(file: PurePosixPath, *, test_targets: OrderedSequence[str]) -> bool:

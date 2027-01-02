@@ -1,4 +1,5 @@
 from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import replace
 from hashlib import sha256
 from io import StringIO
 from itertools import accumulate
@@ -10,7 +11,7 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-from std.record import record, replace
+from std.record import record
 lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.shell.interfaces.oracle.record_caches import (
@@ -156,7 +157,7 @@ class Rig:
     records: bytes = lean_record()
 
     def called(self) -> FrozenList[str]:
-        return FrozenList(self.paths.calls.read_text().splitlines())
+        return FrozenList.of(self.paths.calls.read_text().splitlines())
 
     def write_inputs(self, rows: OrderedSequence[str]) -> None:
         state = digest(self.paths.state.read_bytes())
@@ -209,13 +210,13 @@ frames = 1
         })
 
     def arguments(self, jobs: int) -> FrozenList[str]:
-        return FrozenList((
+        return FrozenList(
             "-",
             str(self.paths.bundle),
             str(self.paths.rom),
             str(self.paths.cache),
             str(jobs),
-        ))
+        )
 
     def run_batch(
         self,
@@ -224,7 +225,7 @@ frames = 1
         jobs: int = 2,
         env: OrderedMapping[str, str] = NO_OVERRIDES,
     ) -> int:
-        self.write_inputs(FrozenList(rows))
+        self.write_inputs(FrozenList.of(rows))
         stream = StringIO("\n".join(rows))
         return batch(
             self.arguments(jobs),
@@ -403,7 +404,7 @@ def test_parallel_requests_keep_both_watch_sets(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     rig.add_pad("warm")
-    rig.write_inputs(FrozenList(("warm",)))
+    rig.write_inputs(FrozenList("warm"))
 
     def started(
         pool: ThreadPoolExecutor,
@@ -437,7 +438,7 @@ def test_parallel_requests_keep_both_watch_sets(
 
 
 def contents(folder: Path) -> OrderedMapping[str, bytes]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (file.name, file.read_bytes()) for file in folder.iterdir()
     )
 

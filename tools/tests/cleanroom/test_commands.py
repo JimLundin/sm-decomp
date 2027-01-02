@@ -35,12 +35,12 @@ def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
     assert not ran.returncode, ran.stderr.decode()
     assert ran.stdout.decode() == "lexicon: 3 addresses, 1 routes\n"
     lexicon = tmp_path / "tools/cleanroom/scan_lexicon"
-    assert FrozenList(sorted(path.name for path in lexicon.iterdir())) == (
+    assert FrozenList.of(sorted(path.name for path in lexicon.iterdir())) == (
         "addresses",
         "routes",
         "salt",
     )
-    assert FrozenList(
+    assert FrozenList.of(
         (lexicon / "addresses").read_text(encoding="utf-8").splitlines()
     ) == (
         "7ccd69a354fa7cb1",

@@ -11,7 +11,7 @@ from std.record import record
 
 from sm_tools.core.repository.rust import Kind, Token, typed_tokens
 
-CFG_TEST: Final = FrozenList(("#", "[", "cfg", "(", "test", ")", "]"))
+CFG_TEST: Final = FrozenList("#", "[", "cfg", "(", "test", ")", "]")
 QUOTED: Final = 2
 
 
@@ -154,7 +154,7 @@ def item_ends(tokens: Toks, level: Level) -> bool:
 
 def toks(src: str) -> Toks:
     tokens = typed_tokens(src)
-    return Toks(by_index=FrozenOrderedDict(enumerate(tokens)))
+    return Toks(by_index=FrozenOrderedDict(source=enumerate(tokens)))
 
 
 def cfg_test_at(tokens: Toks, index: int) -> bool:

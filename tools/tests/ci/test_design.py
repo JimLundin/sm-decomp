@@ -27,7 +27,7 @@ CAMERA: Final = "crates/clean/camera/src/lib.rs"
 MODEL: Final = "crates/clean/projectiles/src/lib.rs"
 SCENES: Final = "crates/clean/scenes/src/"
 PLAYED: Final = design.PLAYED.as_posix()
-WORDS: Final = FrozenList(("ridley", "shaft"))
+WORDS: Final = FrozenList("ridley", "shaft")
 LEDGER: Final = (
     '[thresholds]\nmembers = 6\n\n[names]\nwords = ["ridley", "shaft"]\n'
 )
@@ -60,12 +60,12 @@ EXCEPTION: Final = (
     '[[exception]]\npath = "a.rs"\nrule = "comment"\nreason = "r"\n'
 )
 
-BASE: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
+BASE: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     (CAMERA, "fn a(x: u16, y: u16) -> bool {\n    x < y\n}\n"),
     (PLAYED, CENTRAL),
     (f"{SCENES}title/state.rs", "fn a() {}\n"),
     (f"{REPLAY}played/intro.rs", "fn a() {}\n"),
-))
+)
 NO_EXCEPTIONS: Final[FrozenOrderedDict[PurePosixPath, FrozenList[str]]] = (
     FrozenOrderedDict()
 )
@@ -75,24 +75,24 @@ def measured(
     files: OrderedMapping[str, str],
     excepted: OrderedMapping[PurePosixPath, FrozenList[str]] = NO_EXCEPTIONS,
 ) -> design.Measured:
-    paths = FrozenOrderedDict(
+    paths = FrozenOrderedDict.of_pairs(
         (PurePosixPath(path), text) for path, text in files.items()
     )
-    exceptions = FrozenOrderedDict(
-        (path, FrozenList(rules)) for path, rules in excepted.items()
+    exceptions = FrozenOrderedDict.of_pairs(
+        (path, FrozenList.of(rules)) for path, rules in excepted.items()
     )
     return design.measured(Tree(files=paths, excepted=exceptions), WORDS)
 
 
 def counts(held: design.Measured, measure: str) -> OrderedMapping[str, int]:
     subjects = held.get(measure, design.NO_SUBJECTS)
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (subject, found.count) for subject, found in subjects.items()
     )
 
 
 def found(planted: OrderedMapping[str, str]) -> OrderedSequence[Change]:
-    head = FrozenOrderedDict((*BASE.items(), *planted.items()))
+    head = FrozenOrderedDict(*BASE.items(), *planted.items())
     return design.changes(measured(BASE), measured(head))
 
 
@@ -138,10 +138,10 @@ def test_the_other_measures_count_modules_names_exceptions_and_proof_lines() -> 
     held = measured(
         files,
         FrozenOrderedDict.of({
-            PurePosixPath("exceptions.toml"): FrozenList((
+            PurePosixPath("exceptions.toml"): FrozenList(
                 "comment a.rs",
                 "print b.py",
-            ))
+            )
         }),
     )
     assert counts(held, MODULES) == FrozenOrderedDict.of({
@@ -174,14 +174,14 @@ def test_a_planted_boss_adds_an_output_and_a_fault_to_the_frame_owner() -> None:
             subject=f"{PLAYED} Outputs",
             before=0,
             after=1,
-            sites=FrozenList((f"{PLAYED}:8",)),
+            sites=FrozenList(f"{PLAYED}:8"),
         ),
         Change(
             measure=MEMBERS,
             subject=f"{PLAYED} Fault",
             before=3,
             after=4,
-            sites=FrozenList((f"{PLAYED}:6",)),
+            sites=FrozenList(f"{PLAYED}:6"),
         ),
     )
 
@@ -194,14 +194,14 @@ def test_a_planted_room_adds_a_replay_module_and_a_named_path() -> None:
             subject=REPLAY,
             before=1,
             after=2,
-            sites=FrozenList((room,)),
+            sites=FrozenList(room),
         ),
         Change(
             measure=NAMES,
             subject=f"{REPLAY} paths",
             before=0,
             after=1,
-            sites=FrozenList((room,)),
+            sites=FrozenList(room),
         ),
     )
 
@@ -214,7 +214,7 @@ def test_a_planted_cut_scene_adds_a_module_to_scenes() -> None:
             subject=SCENES,
             before=1,
             after=2,
-            sites=FrozenList((scene,)),
+            sites=FrozenList(scene),
         ),
     )
 
@@ -227,7 +227,7 @@ def test_planted_arithmetic_adds_a_call_and_a_cast_at_its_line() -> None:
             subject="crates/clean/camera calls",
             before=0,
             after=2,
-            sites=FrozenList((f"{CAMERA}:2",)),
+            sites=FrozenList(f"{CAMERA}:2"),
         ),
     )
 
@@ -325,7 +325,14 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     summary = repo / "summary.md"
-    assert run(repo, FrozenList(("HEAD",)), summary=summary) == 0
+    assert (
+        run(
+            repo,
+            FrozenList("HEAD"),
+            summary=summary,
+        )
+        == 0
+    )
     assert "No measured count changed." in capsys.readouterr().out
     planted = FrozenOrderedDict.of({
         PLAYED: CENTRAL.replace("Hud,", "Hud,\n    Kraid,"),
@@ -337,7 +344,14 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
     for path, text in planted.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         _ = (repo / path).write_text(text, encoding="utf-8")
-    assert run(repo, FrozenList(("HEAD",)), summary=summary) == 0
+    assert (
+        run(
+            repo,
+            FrozenList("HEAD"),
+            summary=summary,
+        )
+        == 0
+    )
     out = capsys.readouterr().out
     rows = (
         f"| arithmetic | crates/clean/camera calls | 0 | 1 | +1 | {CAMERA}:1 |",
@@ -355,11 +369,26 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
 
 
 def test_an_unparsed_file_is_refused_and_not_reported(repo: Path) -> None:
-    assert run(repo, FrozenList(("HEAD",))) == 0
+    assert (
+        run(
+            repo,
+            FrozenList("HEAD"),
+        )
+        == 0
+    )
     _ = (repo / "exceptions.toml").write_text("[[exception\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        _ = run(repo, FrozenList(("HEAD",)))
-    assert run(repo, FrozenList(("--write",))) == 2
+        _ = run(
+            repo,
+            FrozenList("HEAD"),
+        )
+    assert (
+        run(
+            repo,
+            FrozenList("--write"),
+        )
+        == 2
+    )
     _ = (repo / design.LEDGER).write_text("invalid = false\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         _ = run(repo, FrozenList())
@@ -368,5 +397,12 @@ def test_an_unparsed_file_is_refused_and_not_reported(repo: Path) -> None:
 def test_invalid_rust_stops_the_report(repo: Path) -> None:
     summary = repo / "summary.md"
     _ = (repo / CAMERA).write_text("fn incomplete(", encoding="utf-8")
-    assert run(repo, FrozenList(("HEAD",)), summary=summary) != 0
+    assert (
+        run(
+            repo,
+            FrozenList("HEAD"),
+            summary=summary,
+        )
+        != 0
+    )
     assert not summary.exists()

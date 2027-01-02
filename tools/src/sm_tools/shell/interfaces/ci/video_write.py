@@ -14,7 +14,7 @@ def main() -> int:
         .stdout.decode()
         .strip()
     )
-    findings = FrozenList(
+    findings = FrozenList.of(
         f"{path}:{write.line}: {write.kind} of Video.{write.field} outside the encoder or commit"
         for path, source in working_files(root).items()
         for write in writes(path, source)

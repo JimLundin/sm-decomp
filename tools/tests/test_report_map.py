@@ -148,7 +148,7 @@ def inventory(tmp_path: Path) -> Inventory:
 
 def case_ids(rows: OrderedSequence[CaseViewRow]) -> OrderedSequence[str]:
     declarations = (row.get("declaration") for row in rows)
-    return FrozenList(declaration.get("id") for declaration in declarations)
+    return FrozenList.of(declaration.get("id") for declaration in declarations)
 
 
 def test_inventory_preserves_declarations_floors_and_mapping_order(
@@ -159,23 +159,23 @@ def test_inventory_preserves_declarations_floors_and_mapping_order(
     assert inventory.calls() == "replay/index.toml replay/baseline.toml\n"
     assert found.get("format") == 1
     assert found.get("index_lock") == catalog.get("index_lock")
-    assert FrozenList(
+    assert FrozenList.of(
         row.get("declaration") for row in found.get("case")
-    ) == FrozenList(row.get("declaration") for row in catalog.get("case"))
+    ) == FrozenList.of(row.get("declaration") for row in catalog.get("case"))
     floor = catalog.get("floor")
-    assert FrozenList(
+    assert FrozenList.of(
         row.get("reviewed_requirement") for row in found.get("case")
-    ) == FrozenList(reversed(floor))
+    ) == FrozenList.of(reversed(floor))
     witness, held, empty = found.get("case")
     assert witness.get("first_compared_cut") == 8
     assert held.get("first_compared_cut") == 0
     assert "first_compared_cut" not in empty
     assert not empty.get("declared_relevance")
-    assert FrozenList(
+    assert FrozenList.of(
         rule.get("id") for rule in witness.get("declared_relevance")
     ) == (TRAVEL, CONTACT)
     travel, _ = witness.get("declared_relevance")
-    assert FrozenList(
+    assert FrozenList.of(
         (target.get("role"), target.get("path"))
         for target in travel.get("targets")
     ) == (
@@ -201,13 +201,13 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
         case other:
             pytest.fail(str(other))
     assert inventory.query("--path", "src/travel.rs").get("case") == by_rule
-    assert FrozenList(
+    assert FrozenList.of(
         inventory.query("--path", "docs/contact.md").get("case")
     ) == (witness,)
-    assert FrozenList(inventory.query("--rule", CONTACT).get("case")) == (
+    assert FrozenList.of(inventory.query("--rule", CONTACT).get("case")) == (
         witness,
     )
-    assert FrozenList(
+    assert FrozenList.of(
         inventory.query("--rule", CONTACT, "--path", "src/travel.rs").get(
             "case"
         )
@@ -231,7 +231,7 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
 
 @pytest.mark.parametrize(
     ("source", "coordinates"),
-    FrozenList((
+    FrozenList(
         ("cache-cut", "row-local-cache"),
         ("played-continuation", "row-local-cache"),
         ("native-opportunity", "within-video-native-opportunity"),
@@ -239,7 +239,7 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
         ("native-seed", "native-fixture"),
         ("native-sender-offer", "native-sender-offer-cut"),
         ("constructed-sender-offer", "constructed-sender-offer-cut"),
-    )),
+    ),
 )
 def test_coordinates_follow_the_declared_start(
     inventory: Inventory,
@@ -281,7 +281,7 @@ def test_explicit_paths_resolve_from_working_directory(
 
 @pytest.mark.parametrize(
     "flags",
-    FrozenList((
+    FrozenList(
         ("--case", WITNESS, "--case", WITNESS),
         ("--case", "unknown/case"),
         ("--case", HELD, "--rule", CONTACT),
@@ -294,7 +294,7 @@ def test_explicit_paths_resolve_from_working_directory(
         ("--repo", ".", "--repo", "."),
         ("--mapping", "custom.toml", "--mapping", "custom.toml"),
         ("--baseline", "custom.toml", "--baseline", "custom.toml"),
-    )),
+    ),
 )
 def test_invalid_filters_emit_no_report(
     inventory: Inventory,
@@ -305,7 +305,7 @@ def test_invalid_filters_emit_no_report(
 
 @pytest.mark.parametrize(
     "mapping",
-    FrozenList((
+    FrozenList(
         pytest.param("extra = true\n" + MAP, id="unknown-field"),
         pytest.param(MAP + "\n{", id="invalid-toml"),
         pytest.param(
@@ -324,7 +324,7 @@ def test_invalid_filters_emit_no_report(
             MAP.replace('role = "adapter"', 'role = "navigation"', 1),
             id="missing-role",
         ),
-    )),
+    ),
 )
 def test_invalid_mappings_emit_no_report(
     inventory: Inventory,
@@ -338,7 +338,7 @@ def test_invalid_mappings_emit_no_report(
 
 @pytest.mark.parametrize(
     "path_text",
-    FrozenList((
+    FrozenList(
         "",
         "../outside.rs",
         "/absolute.rs",
@@ -346,7 +346,7 @@ def test_invalid_mappings_emit_no_report(
         "src",
         "src//travel.rs",
         "./src/travel.rs",
-    )),
+    ),
 )
 def test_invalid_target_paths_emit_no_report(
     inventory: Inventory,

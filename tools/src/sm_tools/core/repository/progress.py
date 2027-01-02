@@ -85,7 +85,7 @@ def measure(
         name=milestone.name,
         movie=milestone.movie,
         total=total,
-        stretches=FrozenList(stretches),
+        stretches=FrozenList.of(stretches),
         selected=furthest,
         stop=_stop(furthest, stretches=stretches),
     )

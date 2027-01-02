@@ -14,9 +14,9 @@ from std.record import record
 from sm_tools.core.cleanroom.tokens import Jump, cfg_test_at
 lazy from sm_tools.core.cleanroom.tokens import Toks
 
-ROOTS: Final = FrozenOrderedSet(("crate", "super", "self"))
-QUALIFIERS: Final = FrozenOrderedSet(("::", "."))
-LEAVES: Final = FrozenList(("lib", "main", "mod"))
+ROOTS: Final = FrozenOrderedSet("crate", "super", "self")
+QUALIFIERS: Final = FrozenOrderedSet("::", ".")
+LEAVES: Final = FrozenList("lib", "main", "mod")
 CFG_TEST_LENGTH: Final = 7
 ONE_WAY: Final = "modules import in one direction only"
 
@@ -63,7 +63,10 @@ def test_span(toks: Toks, *, at: int) -> Jump[range]:
     if not cfg_test_at(toks, at):
         return Jump(resume=at + 1)
     end = toks.after_item(at + CFG_TEST_LENGTH)
-    return Jump(found=FrozenList((range(at, end),)), resume=end)
+    return Jump(
+        found=FrozenList(range(at, end)),
+        resume=end,
+    )
 
 
 def test_spans(toks: Toks) -> Iterator[range]:
@@ -75,7 +78,7 @@ def test_spans(toks: Toks) -> Iterator[range]:
 
 
 def test_items(toks: Toks) -> OrderedSet[int]:
-    return FrozenOrderedSet(
+    return FrozenOrderedSet.of(
         index for span in test_spans(toks) for index in span
     )
 
@@ -163,14 +166,14 @@ def grown(
     frontier: OrderedSet[ModuleName],
 ) -> FrozenOrderedSet[ModuleName]:
     if not frontier:
-        return FrozenOrderedSet(seen)
-    found = FrozenOrderedSet(
+        return FrozenOrderedSet.of(seen)
+    found = FrozenOrderedSet.of(
         edge.target for edge in edges if edge.source in frontier
     )
     return grown(
         edges,
-        seen=FrozenOrderedSet((*seen, *found)),
-        frontier=FrozenOrderedSet(m for m in found if m not in seen),
+        seen=FrozenOrderedSet(*seen, *found),
+        frontier=FrozenOrderedSet.of(m for m in found if m not in seen),
     )
 
 
@@ -179,7 +182,7 @@ def reachable(
     *,
     start: ModuleName,
 ) -> FrozenOrderedSet[ModuleName]:
-    first = FrozenOrderedSet((start,))
+    first = FrozenOrderedSet(start)
     return grown(edges, seen=first, frontier=first)
 
 
@@ -194,11 +197,11 @@ def reaches(
 
 
 def unique(edges: OrderedSequence[Edge]) -> OrderedSequence[Edge]:
-    indexed = FrozenList(enumerate(edges))
-    first = FrozenOrderedDict(
+    indexed = FrozenList.of(enumerate(edges))
+    first = FrozenOrderedDict.of_pairs(
         ((edge.source, edge.target), index) for index, edge in reversed(indexed)
     )
-    return FrozenList(
+    return FrozenList.of(
         edge
         for index, edge in enumerate(edges)
         if first.get((edge.source, edge.target)) == index
@@ -215,9 +218,9 @@ def cycle(edge: Edge) -> Cycle:
 
 
 def layering(files: OrderedSequence[tuple[str, Toks]]) -> Iterator[Cycle]:
-    modules = FrozenOrderedSet(module_of(path) for path, _ in files)
+    modules = FrozenOrderedSet.of(module_of(path) for path, _ in files)
     edges = unique(
-        FrozenList(
+        FrozenList.of(
             edge
             for file, (path, toks) in enumerate(files)
             for edge in Walk(

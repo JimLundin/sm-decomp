@@ -41,8 +41,8 @@ CLAUDE: Final = "/provider/bin/claude"
 CLAUDE_SETTINGS: Final = "/state/settings.json"
 CODEX_HOME: Final = "/state"
 PRIVATE_TEMP: Final = str(Path("/") / "tmp")
-NAMESPACE_END: Final = FrozenList(("--chdir", str(WORKSPACE), "--"))
-TOOL_ENV: Final = FrozenOrderedDict[str, str]((
+NAMESPACE_END: Final = FrozenList("--chdir", str(WORKSPACE), "--")
+TOOL_ENV: Final = FrozenOrderedDict[str, str](
     ("CARGO_HOME", "/cargo"),
     ("CARGO_NET_OFFLINE", "true"),
     ("CARGO_TARGET_DIR", f"{PRIVATE_TEMP}/target"),
@@ -52,16 +52,16 @@ TOOL_ENV: Final = FrozenOrderedDict[str, str]((
     ("PATH", "/rust/bin:/provider/codex-path:/usr/bin:/bin"),
     ("SHELL", "/bin/bash"),
     ("TMPDIR", PRIVATE_TEMP),
-))
-SYSTEM: Final = FrozenList((
+)
+SYSTEM: Final = FrozenList(
     "/usr",
     "/bin",
     "/lib",
     "/lib64",
     "/provider",
     "/rust",
-))
-EXEC: Final = FrozenList((
+)
+EXEC: Final = FrozenList(
     CODEX,
     "exec",
     "--strict-config",
@@ -74,7 +74,7 @@ EXEC: Final = FrozenList((
     "--model",
     MODEL,
     "-",
-))
+)
 
 
 def native_codex() -> Path:
@@ -107,14 +107,14 @@ def config(projection: Projection, *, endpoint: str) -> str:
         path.parent if path.name == "Cargo.toml" else path
         for path in projection.write
     )
-    paths = FrozenOrderedDict[str, str]((
+    paths = FrozenOrderedDict[str, str](
         *((path, "read") for path in SYSTEM),
         ("/workspace", "read"),
         (PRIVATE_TEMP, "write"),
         ("/cargo", "write"),
         ("/state", "none"),
         *((str(WORKSPACE / root), "write") for root in roots),
-    ))
+    )
     permitted = "".join(
         f'"{path}" = "{mode}"\n' for path, mode in paths.items()
     )
@@ -166,7 +166,7 @@ def namespace(
         )
         for path in paths
     )
-    return FrozenList((
+    return FrozenList(
         BWRAP,
         "--unshare-user",
         "--unshare-pid",
@@ -231,7 +231,7 @@ def namespace(
         str(backend.registry),
         "/cargo/registry",
         *(part for mount in mounts for part in mount),
-    ))
+    )
 
 
 def provider_mounts(
@@ -241,16 +241,16 @@ def provider_mounts(
     rules: Path | None,
 ) -> FrozenList[str]:
     if rules is None:
-        return FrozenList((
+        return FrozenList(
             "--ro-bind",
             str(native),
             CLAUDE,
             "--ro-bind",
             str(settings),
             CLAUDE_SETTINGS,
-        ))
+        )
     resources = native.parent.parent
-    return FrozenList((
+    return FrozenList(
         "--ro-bind",
         str(native),
         CODEX,
@@ -269,11 +269,11 @@ def provider_mounts(
         "--ro-bind",
         str(rules),
         f"{CODEX_HOME}/rules/cleanroom.rules",
-    ))
+    )
 
 
 def isolated_env() -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict((*TOOL_ENV.items(), ("CODEX_HOME", CODEX_HOME)))
+    return FrozenOrderedDict(*TOOL_ENV.items(), ("CODEX_HOME", CODEX_HOME))
 
 
 def command_rules(commands: OrderedSequence[str]) -> str:
@@ -288,7 +288,7 @@ def selected_credentials(provider: str) -> FrozenOrderedDict[str, str]:
         f"SM_CLEANROOM_{provider}_API_KEY",
         f"SM_CLEANROOM_{provider}_BASE_URL",
     )
-    supplied = FrozenOrderedDict[str, str | None](
+    supplied: FrozenOrderedDict[str, str | None] = FrozenOrderedDict.of_pairs(
         (name, os.environ.get(name)) for name in names
     )
     match result := credentials(provider, supplied=supplied):
@@ -337,7 +337,7 @@ def run_codex(
         run_env = isolated_env() | selected
         with file_task(brief.open, "rb") as payload:
             return foreground(
-                FrozenList((*envelope, *NAMESPACE_END, *EXEC)),
+                FrozenList(*envelope, *NAMESPACE_END, *EXEC),
                 stdin=payload,
                 stderr=PIPE,
                 env=run_env,
@@ -385,11 +385,11 @@ def verify_backend(backend: Backend, rules: Path, *, writable: bool) -> None:
         envelope = namespace(
             fixture, projection, settings=settings, backend=backend, rules=rules
         )
-        env = FrozenOrderedDict((
+        env = FrozenOrderedDict(
             *isolated_env().items(),
             ("OPENAI_API_KEY", "synthetic-frontend-credential"),
             ("OPENAI_BASE_URL", PROBE_ENDPOINT),
-        ))
+        )
         probe = fixture / "probe.py"
         write_text(probe, PROBE)
         result = timed(
@@ -443,10 +443,10 @@ def fixture_projection(fixture: Path, *, writable: bool) -> Projection:
     )
     sources = (Path("visible"), Path("src/lib.rs"), Path("Cargo.lock"))
     return Projection(
-        read=FrozenList(
+        read=FrozenList.of(
             sources if writable else (*sources, Path("Cargo.toml"))
         ),
-        write=FrozenList(
+        write=FrozenList.of(
             (Path("writable"), Path("Cargo.toml")) if writable else ()
         ),
     )

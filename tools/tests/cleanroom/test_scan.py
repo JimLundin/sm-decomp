@@ -50,13 +50,13 @@ def lexicon() -> Lexicon:
 def known(address: str) -> Lexicon:
     return Lexicon(
         salt="",
-        addresses=FrozenOrderedSet((salted_hash("", item=f"w:{address}"),)),
+        addresses=FrozenOrderedSet(salted_hash("", item=f"w:{address}")),
         routes=FrozenList(),
     )
 
 
 def classes(lex: Lexicon, src: str) -> OrderedSequence[Class]:
-    return FrozenList(
+    return FrozenList.of(
         finding.kind for finding in scan(lex, source_name="x.md", src=src)
     )
 
@@ -66,7 +66,7 @@ def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
         lexicon,
         "Samus builds speed while running. The morph ball bounces twice.",
     )
-    found = FrozenList(
+    found = FrozenList.of(
         scan_path(lexicon, ROOT / "tools/tests/data/cleanroom/scan_fixtures")
     )
     assert not found
@@ -84,15 +84,15 @@ def test_routes_are_caught(lexicon: Lexicon) -> None:
 
 
 def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
-    assert FrozenList(
+    assert FrozenList.of(
         Route(
             length=len(plain.encode()),
             hash=salted_hash(lexicon.salt, item=plain),
         )
         for plain in PLAIN_ROUTES
-    ) == FrozenList(lexicon.routes)
-    found = FrozenList(
-        FrozenList(
+    ) == FrozenList.of(lexicon.routes)
+    found = FrozenList.of(
+        FrozenList.of(
             (f.kind, f.detail)
             for f in scan(
                 lexicon,
@@ -102,7 +102,7 @@ def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
         )
         for plain in PLAIN_ROUTES
     )
-    assert found == FrozenList(
+    assert found == FrozenList.of(
         ((Class.ROUTE, plain),) for plain in PLAIN_ROUTES
     )
 
@@ -110,27 +110,27 @@ def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
 def test_only_a_hit_the_start_did_not_hold_is_added() -> None:
     lex = known("AB12")
     start = "fn a() {}\n0xAB12\n"
-    assert not FrozenList(
+    assert not FrozenList.of(
         added(
             lex, source_name="x.rs", start=start, head="fn b() {}\n\n0xAB12\n"
         )
     )
     grown = added(lex, source_name="x.rs", start=start, head="0xAB12\n0xAB12\n")
-    assert FrozenList(finding.kind for finding in grown) == (
+    assert FrozenList.of(finding.kind for finding in grown) == (
         Class.ADDRESS_KNOWN,
     )
     initial = added(lex, source_name="x.rs", start=None, head="0xAB12\n")
-    assert len(FrozenList(initial)) == 1
+    assert len(FrozenList.of(initial)) == 1
 
 
 def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -> (
     None
 ):
     lex = known("AB12")
-    hits = FrozenOrderedDict(
+    hits = FrozenOrderedDict.of_pairs(
         (
             src,
-            FrozenList(
+            FrozenList.of(
                 (f.line, f.kind) for f in scan(lex, source_name="x.rs", src=src)
             ),
         )
@@ -169,7 +169,7 @@ def test_acquisition_errors_cannot_certify_clean_inputs(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(UnreadableError):
-        _ = FrozenList(
+        _ = FrozenList.of(
             scan_path(lexicon, tmp_path / "missing-scanner-input.rs")
         )
 
@@ -180,7 +180,7 @@ def test_binary_exclusion_is_only_for_discovered_non_source_members(
     for name in ("asset.bin", "input.rs", "input.Md", "input.ToMl"):
         _ = (tmp_path / name).write_bytes(b"\xff")
     assert scan_text(tmp_path / "asset.bin", explicit=False) is None
-    refused = FrozenList(
+    refused = FrozenList.of(
         name
         for name, explicit in (
             ("asset.bin", True),
@@ -203,7 +203,7 @@ def test_the_command_takes_a_lexicon_and_needs_operands(tmp_path: Path) -> None:
     clean = tmp_path / "note.md"
     _ = clean.write_text("read the bank logs\n", encoding="utf-8")
     report, failed = run(
-        FrozenList(("scan", "--lexicon", str(ROOT / LEXICON), str(clean)))
+        FrozenList("scan", "--lexicon", str(ROOT / LEXICON), str(clean))
     )
     assert failed
     assert report == (
@@ -216,4 +216,4 @@ def test_the_command_takes_a_lexicon_and_needs_operands(tmp_path: Path) -> None:
         ("scan", "--allow", "x"),
     ):
         with pytest.raises(ValueError, match="usage"):
-            _ = run(FrozenList(args))
+            _ = run(FrozenList.of(args))

@@ -138,11 +138,11 @@ def test_fixture_boolean_expectations_stay_counted() -> None:
         "#[expect(clippy::struct_excessive_bools)] struct Flags { set: bool }"
     )
     expected = rust_source(declaration)
-    fixtures = FrozenOrderedDict[str, Source](
+    fixtures: FrozenOrderedDict[str, Source] = FrozenOrderedDict.of_pairs(
         (file, expected) for file in BOOL_FIXTURES
     )
     exceptions = load(None)
-    assert not FrozenList(lint_count_issues(fixtures, exceptions=exceptions))
+    assert not FrozenList.of(lint_count_issues(fixtures, exceptions=exceptions))
 
     fixture, _ = BOOL_FIXTURES
     _, _, without_expect = declaration.partition("] ")
@@ -157,7 +157,7 @@ def test_fixture_boolean_expectations_stay_counted() -> None:
         (source, expected),
     ):
         findings = lint_count_issues(
-            fixtures | FrozenOrderedDict(((path, changed),)),
+            fixtures | FrozenOrderedDict((path, changed)),
             exceptions=exceptions,
         )
-        assert FrozenList(issue.location for issue in findings) == (path,)
+        assert FrozenList.of(issue.location for issue in findings) == (path,)

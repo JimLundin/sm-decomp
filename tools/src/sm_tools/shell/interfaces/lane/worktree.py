@@ -93,7 +93,7 @@ def complain(text: str) -> None:
 def copy_seed_file(source: str, destination: str) -> None:
     path = Path(source)
     if rewritten_in_place(
-        FrozenList(path.parts), suffix=path.suffix
+        FrozenList.of(path.parts), suffix=path.suffix
     ) and file_task(path.is_file, follow_symlinks=False):
         _ = file_task(copy2, path, destination, follow_symlinks=False)
     else:
@@ -105,7 +105,7 @@ def cargo_lockfiles(
     names: Iterable[str],
 ) -> OrderedSequence[str]:
     folder = Path(directory_text)
-    return FrozenList(
+    return FrozenList.of(
         name
         for name in names
         if name in LOCKS
@@ -162,23 +162,23 @@ def file_stats(target: Path) -> Iterator[stat_result]:
 
 
 def counted[T](keys: Iterable[T]) -> OrderedMapping[T, int]:
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (key, sum(1 for _ in group)) for key, group in groupby(keys)
     )
 
 
 def target_sizes(target: Path) -> tuple[int, int]:
-    stats = file_task(FrozenList[stat_result], file_stats(target))
+    stats = file_task(FrozenList[stat_result].of, file_stats(target))
     single = sum(
         found.st_blocks * 512 for found in stats if found.st_nlink == 1
     )
-    linked = FrozenList(
+    linked = FrozenList.of(
         ((found.st_dev, found.st_ino), found.st_blocks * 512, found.st_nlink)
         for found in stats
         if found.st_nlink != 1
     )
     seen = counted(sorted(key for key, _, _ in linked))
-    first = FrozenOrderedDict(
+    first = FrozenOrderedDict.of_pairs(
         (key, (length, total)) for key, length, total in reversed(linked)
     )
     return (
@@ -261,7 +261,7 @@ def identity(repo: Path, *, revisions: str) -> FrozenOrderedSet[str]:
     if logged.returncode:
         message = f"git log {revisions}: {logged.stderr.strip()}"
         raise LandingError(message)
-    return FrozenOrderedSet(logged.stdout.splitlines())
+    return FrozenOrderedSet.of(logged.stdout.splitlines())
 
 
 def landed(checkout: Checkout, *, repo: Path) -> bool:
@@ -300,7 +300,7 @@ def issues_path(path: Path) -> Path:
 def read_issues(path: Path) -> FrozenList[int]:
     place = issues_path(path)
     text = file_task(place.read_text, "utf-8")
-    return FrozenList(recorded(text))
+    return FrozenList.of(recorded(text))
 
 
 def lane_issues(path: Path) -> FrozenList[int]:
@@ -310,7 +310,7 @@ def lane_issues(path: Path) -> FrozenList[int]:
 
 def lane_of(checkout: Checkout, *, repo: Path) -> Lane:
     path = Path(checkout.path)
-    changed = FrozenList(uncommitted(path))
+    changed = FrozenList.of(uncommitted(path))
     return Lane(
         checkout=checkout,
         landed=landed(checkout, repo=repo),
@@ -349,7 +349,7 @@ def matching_lanes(
 
 def lane_checkouts(repo: Path, *, seed: Path) -> FrozenList[Checkout]:
     listed = islice(worktrees(repo), 1, None)
-    return file_task(FrozenList[Checkout], matching_lanes(listed, seed=seed))
+    return file_task(FrozenList[Checkout].of, matching_lanes(listed, seed=seed))
 
 
 def lanes(repo: Path, *, seed: Path) -> Iterator[Lane]:
@@ -447,7 +447,7 @@ def listed_lane_targets(
 ) -> FrozenList[tuple[Checkout, Path]]:
     listed = islice(worktrees(repo), 1, None)
     return file_task(
-        FrozenList[tuple[Checkout, Path]], lane_targets(listed, seed=seed)
+        FrozenList[tuple[Checkout, Path]].of, lane_targets(listed, seed=seed)
     )
 
 
@@ -511,9 +511,9 @@ def build_usage(checkout: Checkout, *, repo: Path, lane: bool) -> BuildUsage:
 
 
 def usage(repo: Path, *, seed: Path) -> int:
-    listed = FrozenList(worktrees(repo))
+    listed = FrozenList.of(worktrees(repo))
     known_lanes = file_task(
-        FrozenOrderedSet[Checkout], matching_lanes(listed[1:], seed=seed)
+        FrozenOrderedSet[Checkout].of, matching_lanes(listed[1:], seed=seed)
     )
     say(
         f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE"
@@ -573,7 +573,7 @@ def capped(path: Path, *, repo: Path, resources: BuildResources) -> str | None:
         builds=len(targets),
         limits=resources.limits,
     )
-    builds = FrozenList(inspected(targets, repo=repo))
+    builds = FrozenList.of(inspected(targets, repo=repo))
     return refusal(reason, builds=builds) if reason is not None else None
 
 
@@ -630,7 +630,7 @@ def rechecked_blocker(
 def status(repo: Path, *, seed: Path) -> int:
     now = time.time()
     check_in = limit("SM_LANE_CHECK_IN", default=CHECK_IN)
-    for lane in FrozenList(lanes(repo, seed=seed)):
+    for lane in FrozenList.of(lanes(repo, seed=seed)):
         say(status_row(lane, now=now, check_in=check_in))
     return 0
 
@@ -683,7 +683,7 @@ def date_sources(
 
 
 def date_since(root: Path, seed: str) -> str:
-    changed = FrozenList(
+    changed = FrozenList.of(
         tracked(root, "diff", "--name-only", seed, "HEAD", "--")
     )
     sources = tracked(root, "ls-files")
@@ -883,11 +883,11 @@ def claim(
 
 def claim_all(issues: OrderedSequence[int]) -> bool:
     environment = home_environment()
-    claims = FrozenList(claim(number, environment) for number in issues)
+    claims = FrozenList.of(claim(number, environment) for number in issues)
     return not partitioned(claims).errors
 
 
-PRUNE_FLAGS: Final = FrozenList(((), ("--dry-run",)))
+PRUNE_FLAGS: Final = FrozenList((), ("--dry-run",))
 
 
 def seed_dir() -> Path:
@@ -924,16 +924,16 @@ def add_lane(
 
 
 def run(arguments: OrderedSequence[str]) -> int:
-    match FrozenList(arguments):
+    match FrozenList.of(arguments):
         case ("add", branch, path, base, *flags) if (
-            issues := claims_of(FrozenList(flags))
+            issues := claims_of(FrozenList.of(flags))
         ) is not None:
             return add_lane(branch, path=Path(path), base=base, issues=issues)
         case ("standards",):
             return show_standards(current_directory())
         case ("seed",):
             return build_seed(seed_dir())
-        case ("prune", *flags) if FrozenList(flags) in PRUNE_FLAGS:
+        case ("prune", *flags) if FrozenList.of(flags) in PRUNE_FLAGS:
             return prune(
                 current_directory(), seed=seed_dir(), dry_run=bool(flags)
             )

@@ -17,13 +17,13 @@ exits 0 whatever the change. It refuses an scc other than the standards' SCC pin
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP: Final = "crates/app"
 CLEAN: Final = "crates/clean/"
-WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
+WORKTREE: Final = FrozenList("git", "worktree", "add", "-q", "--detach")
 
 
 def crates(crate_names: OrderedSequence[str | None]) -> FrozenList[str]:
     found = (path for path in crate_names if path and not path.startswith("/"))
-    unique = FrozenOrderedSet(found)
-    return FrozenList(sorted(unique))
+    unique = FrozenOrderedSet.of(found)
+    return FrozenList.of(sorted(unique))
 
 
 def no_app(binary: OrderedSequence[str], *, root: str) -> str | None:
@@ -48,12 +48,12 @@ def counted(
     *,
     directories: OrderedSequence[str],
 ) -> OrderedMapping[str, int]:
-    lines = FrozenList(
+    lines = FrozenList.of(
         found
         for file in files.values()
         if (found := rust_source_lines(file)) is not None
     )
-    return FrozenOrderedDict(
+    return FrozenOrderedDict.of_pairs(
         (directory, sum(code for path, code in lines if path == directory))
         for directory in directories
     )
@@ -82,8 +82,8 @@ def section(
     was: OrderedMapping[str, int] | None,
 ) -> Iterator[str]:
     earlier: OrderedMapping[str, int] = was or FrozenOrderedDict[str, int]()
-    unique = FrozenOrderedSet((*now, *earlier))
-    names = FrozenList(sorted(unique))
+    unique = FrozenOrderedSet(*now, *earlier)
+    names = FrozenList.of(sorted(unique))
     return (
         row(
             name,
@@ -102,7 +102,7 @@ def clean_lines(counts: OrderedMapping[str, int] | None) -> int | None:
 
 
 def clean(counts: OrderedMapping[str, int]) -> tuple[int, int]:
-    mine = FrozenList(
+    mine = FrozenList.of(
         lines for name, lines in counts.items() if name.startswith(CLEAN)
     )
     return len(mine), sum(mine)

@@ -31,7 +31,7 @@ def test_audit_controls_are_the_only_findings_removed_from_the_report() -> None:
 
 @pytest.mark.parametrize(
     ("data", "status"),
-    FrozenList((
+    FrozenList(
         (rules(SYNTAX, COMPILER) + RUN, 0),
         (rules(SYNTAX, COMPILER) + RUN, 2),
         (rules(SYNTAX, COMPILER), 1),
@@ -48,7 +48,7 @@ def test_audit_controls_are_the_only_findings_removed_from_the_report() -> None:
         (rules(SYNTAX, FINDING) + RUN, 1),
         (rules(SYNTAX, COMPILER.replace(b":5", b":6")) + RUN, 1),
         (rules(SYNTAX, COMPILER, FINDING.replace(b"crates/", b"../")) + RUN, 1),
-    )),
+    ),
 )
 def test_partial_or_uncontrolled_audits_cannot_establish_a_delta(
     data: bytes,

@@ -28,7 +28,7 @@ def graph(root: str) -> Graph:
         "types": ("crates/clean/types", ()),
         "vectors": ("crates/vectors", (("game", None),)),
     })
-    packages = FrozenList(
+    packages = FrozenList.of(
         FrozenOrderedDict.of({
             "name": name,
             "id": name,
@@ -37,15 +37,15 @@ def graph(root: str) -> Graph:
         })
         for name, (path, _) in members.items()
     )
-    nodes = FrozenList(
+    nodes = FrozenList.of(
         FrozenOrderedDict.of({
             "id": name,
-            "deps": FrozenList(
+            "deps": FrozenList.of(
                 FrozenOrderedDict.of({
                     "pkg": other,
-                    "dep_kinds": FrozenList((
-                        FrozenOrderedDict.of({"kind": kind}),
-                    )),
+                    "dep_kinds": FrozenList(
+                        FrozenOrderedDict.of({"kind": kind})
+                    ),
                 })
                 for other, kind in edges
             ),
@@ -59,16 +59,16 @@ def graph(root: str) -> Graph:
     })
     document = FrozenOrderedDict.of({
         "workspace_root": root,
-        "workspace_members": FrozenList(members),
-        "packages": FrozenList((
+        "workspace_members": FrozenList.of(members),
+        "packages": FrozenList(
             *packages,
             FrozenOrderedDict.of({**serde, "source": "registry"}),
-        )),
+        ),
         "resolve": FrozenOrderedDict.of({
-            "nodes": FrozenList((
+            "nodes": FrozenList(
                 *nodes,
                 FrozenOrderedDict.of({"id": "serde"}),
-            ))
+            )
         }),
     })
     return read_graph(
@@ -108,25 +108,25 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
-    packages = FrozenList(
+    packages = FrozenList.of(
         Package(name=path.rsplit("/", 1).pop(), path=PurePosixPath(path))
         for path in directories
     )
-    measurements = FrozenOrderedDict(
+    measurements = FrozenOrderedDict.of_pairs(
         (path, ("Rust", Counts(lines=code, code=code, comments=0, blanks=0)))
         for path, code in FILES
     )
-    paths = FrozenList(measurements)
-    targets = FrozenList(("crates/game/src/test_target.rs",))
+    paths = FrozenList.of(measurements)
+    targets = FrozenList("crates/game/src/test_target.rs")
     files = FrozenOrderedDict(
-        tagged(
+        source=tagged(
             paths,
             measurements=measurements,
             packages=packages,
             test_targets=targets,
         )
     )
-    lines = counted(files, directories=FrozenList(directories))
+    lines = counted(files, directories=FrozenList.of(directories))
     assert lines == FrozenOrderedDict.of({
         "crates/app": 0,
         "crates/clean/types": 7,
@@ -180,7 +180,7 @@ def test_a_checkout_reached_through_a_symlink_finds_its_crates(
     workspace(real)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert FrozenList(counts(link, "true")) == ("crates/app", "crates/game")
+    assert FrozenList.of(counts(link, "true")) == ("crates/app", "crates/game")
 
 
 def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
@@ -205,9 +205,7 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
 
 
 def test_a_set_without_the_app_refuses() -> None:
-    assert (
-        no_app(FrozenList(("crates/app", "crates/game")), root="/repo") is None
-    )
+    assert no_app(FrozenList("crates/app", "crates/game"), root="/repo") is None
     assert no_app(FrozenList(), root="/repo") is not None
     elsewhere = graph("/elsewhere")
     assert no_app(binary(elsewhere), root="/elsewhere") is not None
@@ -221,7 +219,7 @@ def test_only_the_pinned_scc_runs() -> None:
 
 
 @pytest.mark.parametrize(
-    ("lines", "expected"), FrozenList((("1e0", 1), ("01", None)))
+    ("lines", "expected"), FrozenList(("1e0", 1), ("01", None))
 )
 def test_scc_count_grammar_and_refusal(
     tmp_path: Path,
@@ -242,11 +240,15 @@ CSV
     if expected is None:
         with pytest.raises(SystemExit, match="scc"):
             _ = inventory.measured(
-                tmp_path, scc=str(scc), git_names=FrozenList(("lib.rs",))
+                tmp_path,
+                scc=str(scc),
+                git_names=FrozenList("lib.rs"),
             )
     else:
         assert inventory.measured(
-            tmp_path, scc=str(scc), git_names=FrozenList(("lib.rs",))
+            tmp_path,
+            scc=str(scc),
+            git_names=FrozenList("lib.rs"),
         ) == FrozenOrderedDict.of({
             "lib.rs": (
                 "Rust",

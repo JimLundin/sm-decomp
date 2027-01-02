@@ -10,14 +10,14 @@ LANE_USAGE: Final = "usage: lane {worktree,land} [ARG ...]"
 
 
 def dispatch(arguments: OrderedSequence[str]) -> int:
-    match FrozenList(arguments):
+    match FrozenList.of(arguments):
         case ["worktree", "--help" | "-h"]:
             _ = sys.stdout.write(f"{USAGE}\n")
             return 0
         case ["worktree", *args]:
-            return worktree.run(FrozenList(args))
+            return worktree.run(FrozenList.of(args))
         case ["land", *args]:
-            return land.run(FrozenList(args))
+            return land.run(FrozenList.of(args))
         case ["--help"] | ["-h"]:
             _ = sys.stdout.write(f"{LANE_USAGE}\n")
             return 0
@@ -27,4 +27,4 @@ def dispatch(arguments: OrderedSequence[str]) -> int:
 
 
 def main() -> int:
-    return dispatch(FrozenList(sys.argv[1:]))
+    return dispatch(FrozenList.of(sys.argv[1:]))
