@@ -2044,18 +2044,14 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
 
 fn escape_seed(run: &game::production::Production) -> Option<game::ModeState<OpeningMusicState>> {
     use game::production::escape_departure::State;
-    let escape = if let Some(shaft) = run.escape_shaft() {
-        State::Shaft(Box::new(shaft.clone()))
-    } else if let Some(departure) = run.departure() {
-        if run.escape_content().is_some() {
+    let escape = match (run.escape_shaft(), run.departure(), run.zebes()) {
+        (Some(shaft), _, _) => State::Shaft(Box::new(shaft.clone())),
+        (_, Some(departure), _) if run.escape_content().is_some() => {
             State::Cinematics(Box::new(departure.clone()))
-        } else {
-            State::Departure(Box::new(departure.clone()))
         }
-    } else if let Some(zebes) = run.zebes() {
-        State::Zebes(Box::new(zebes.clone()))
-    } else {
-        State::LandingSite(Box::new(run.landing_site()?.clone()))
+        (_, Some(departure), _) => State::Departure(Box::new(departure.clone())),
+        (_, _, Some(zebes)) => State::Zebes(Box::new(zebes.clone())),
+        (None, None, None) => State::LandingSite(Box::new(run.landing_site()?.clone())),
     };
     Some(game::ModeState::Escape(Box::new(escape)))
 }

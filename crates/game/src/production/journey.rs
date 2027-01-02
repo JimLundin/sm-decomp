@@ -264,8 +264,7 @@ impl Production {
                 self.advance_appearance(current, active_input)
             }
             systems::Admitted::Camera(state) => {
-                let next = systems::FrameWork::advance_camera(*state, &rules.camera, active_input)?;
-                self.admitted = systems::Admitted::Camera(next);
+                *state = systems::FrameWork::advance_camera(*state, &rules.camera, active_input)?;
                 Ok(Bus::default())
             }
             systems::Admitted::Progress(state) => {

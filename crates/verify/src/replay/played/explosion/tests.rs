@@ -147,11 +147,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn shaft_progress_commits_only_with_the_recorded_departure_cut() -> Result<(), super::Outcome> {
-    use game::production::{
-        Content, FrameInput, Production, ProductionFault, Rules, SceneContent, SceneFrame, System,
-        Unsupported,
-    };
-    use session::progress::{Asked, Report};
+    use game::production::{Content, Production, Rules, SceneContent, System};
 
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources)?;
@@ -172,6 +168,20 @@ fn shaft_progress_commits_only_with_the_recorded_departure_cut() -> Result<(), s
     )
     .unwrap();
     assert_eq!(seed_world(&live), seed.world);
+    check_progress_retry(&mut live, content, &cut);
+    Ok(())
+}
+
+fn check_progress_retry(
+    live: &mut game::production::Production,
+    content: game::production::Content,
+    cut: &game::production::played::departure::Input,
+) {
+    use game::production::{
+        FrameInput, Production, ProductionFault, Rules, SceneFrame, Unsupported,
+    };
+    use session::progress::{Asked, Report};
+
     let saved = live.save().unwrap();
     let reports = [Report::ZebetiteDestroyed];
     let incomplete = FrameInput {
@@ -190,7 +200,7 @@ fn shaft_progress_commits_only_with_the_recorded_departure_cut() -> Result<(), s
     );
     let mut restored = Production::restore(&saved, content, Rules::default()).unwrap();
     let input = FrameInput {
-        scene: Some(SceneFrame::Departure(&cut)),
+        scene: Some(SceneFrame::Departure(cut)),
         ..incomplete
     };
     let output = live.advance(input).unwrap();
@@ -198,7 +208,6 @@ fn shaft_progress_commits_only_with_the_recorded_departure_cut() -> Result<(), s
     assert_eq!(live.progress().unwrap().zebetites.get(), 1);
     assert_eq!(restored.advance(input).unwrap(), output);
     assert!(restored.save().unwrap() == live.save().unwrap());
-    Ok(())
 }
 
 struct StationEntry {

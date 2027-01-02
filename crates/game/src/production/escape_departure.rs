@@ -49,6 +49,11 @@ pub(super) enum Journey {
     Cinematics(Box<departure::Run>),
 }
 
+struct Turn {
+    output: Output,
+    next: Option<Box<departure::Run>>,
+}
+
 impl Journey {
     pub(super) fn validate(
         &self,
@@ -82,7 +87,7 @@ impl Journey {
         scope: Scope<'_>,
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
-        let (output, next) = match self {
+        let Turn { output, next } = match self {
             Self::Shaft(shaft) => Self::advance_shaft(shaft, machine, &scope, input)?,
             Self::Cinematics(run) => run
                 .advance(
@@ -93,7 +98,7 @@ impl Journey {
                     scope.departure(),
                     input,
                 )
-                .map(|output| (output, None))
+                .map(|output| Turn { output, next: None })
                 .map_err(departure_fault)?,
         };
         if let Some(run) = next {
@@ -107,7 +112,7 @@ impl Journey {
         machine: blackout::MachineWork<'_>,
         scope: &Scope<'_>,
         input: departure::Input,
-    ) -> Result<(Output, Option<Box<departure::Run>>), ProductionFault> {
+    ) -> Result<Turn, ProductionFault> {
         let departure::Input::Shaft { work, station } = input else {
             return Err(ProductionFault::WrongScope);
         };
@@ -126,7 +131,10 @@ impl Journey {
             scope,
         )?;
         let Some(dispatch) = out.dispatch else {
-            return Ok((Output::Blackout(Box::new(out)), None));
+            return Ok(Turn {
+                output: Output::Blackout(Box::new(out)),
+                next: None,
+            });
         };
         let mut run = shaft.departing_run(&dispatch, video, scope)?;
         let outcome = run
@@ -136,7 +144,10 @@ impl Journey {
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;
-        Ok((outcome, Some(Box::new(run))))
+        Ok(Turn {
+            output: outcome,
+            next: Some(Box::new(run)),
+        })
     }
 }
 

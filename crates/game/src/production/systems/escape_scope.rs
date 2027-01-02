@@ -5,7 +5,7 @@ use super::{
 };
 use crate::production::{
     Context, Production,
-    escape_departure::{Journey, Output, State as Escape},
+    escape_departure::{Journey, Output},
     scope::Carried,
 };
 use crate::state::video::Video;
@@ -58,31 +58,31 @@ struct Platform<'a> {
 
 impl Scene {
     fn bind(
-        state: Escape,
+        state: escape_departure::State,
         content: SceneContent,
-        platform: Platform<'_>,
+        platform: &mut Platform<'_>,
         rules: &Rules,
     ) -> Result<Self, AdmissionFault> {
         match (state, content) {
-            (Escape::Shaft(shaft), SceneContent::Escape(assets)) => {
+            (escape_departure::State::Shaft(shaft), SceneContent::Escape(assets)) => {
                 Self::mount(Journey::Shaft(shaft), platform, assets, rules.departure)
             }
-            (Escape::Cinematics(run), SceneContent::Escape(assets)) => {
+            (escape_departure::State::Cinematics(run), SceneContent::Escape(assets)) => {
                 Self::mount(Journey::Cinematics(run), platform, assets, rules.departure)
             }
-            (Escape::Departure(run), SceneContent::Departure(assets)) => {
+            (escape_departure::State::Departure(run), SceneContent::Departure(assets)) => {
                 run.validate(platform.video, &assets, rules.departure)
                     .map_err(AdmissionFault::Departure)?;
                 Ok(Self::Departure(run, Arc::from(assets), rules.departure))
             }
-            (Escape::Zebes(run), SceneContent::Zebes(assets))
+            (escape_departure::State::Zebes(run), SceneContent::Zebes(assets))
                 if Video::has_valid_image(platform.video) =>
             {
                 run.validate(&assets, rules.zebes)
                     .map_err(AdmissionFault::Zebes)?;
                 Ok(Self::Zebes(run, Arc::from(assets), rules.zebes))
             }
-            (Escape::LandingSite(run), SceneContent::LandingSite(assets))
+            (escape_departure::State::LandingSite(run), SceneContent::LandingSite(assets))
                 if Video::has_valid_image(platform.video) =>
             {
                 Ok(Self::LandingSite(run, Arc::from(assets)))
@@ -93,7 +93,7 @@ impl Scene {
 
     fn mount(
         state: Journey,
-        platform: Platform<'_>,
+        platform: &mut Platform<'_>,
         assets: Box<escape_departure::Content>,
         rules: departure::Rules,
     ) -> Result<Self, AdmissionFault> {
@@ -117,19 +117,19 @@ impl Scene {
         })
     }
 
-    fn snapshot(&self) -> Escape {
+    fn snapshot(&self) -> escape_departure::State {
         match self {
             Self::Mounted {
                 state: Journey::Shaft(shaft),
                 ..
-            } => Escape::Shaft(shaft.clone()),
+            } => escape_departure::State::Shaft(shaft.clone()),
             Self::Mounted {
                 state: Journey::Cinematics(run),
                 ..
-            } => Escape::Cinematics(run.clone()),
-            Self::Departure(run, ..) => Escape::Departure(run.clone()),
-            Self::Zebes(run, ..) => Escape::Zebes(run.clone()),
-            Self::LandingSite(run, _) => Escape::LandingSite(run.clone()),
+            } => escape_departure::State::Cinematics(run.clone()),
+            Self::Departure(run, ..) => escape_departure::State::Departure(run.clone()),
+            Self::Zebes(run, ..) => escape_departure::State::Zebes(run.clone()),
+            Self::LandingSite(run, _) => escape_departure::State::LandingSite(run.clone()),
         }
     }
 
@@ -195,7 +195,7 @@ impl Scene {
 
 impl Scope {
     pub(super) fn admit(
-        state: Escape,
+        state: escape_departure::State,
         world: State<OpeningMusicState>,
         selection: Selection,
         inputs: &mut Context,
@@ -210,11 +210,11 @@ impl Scope {
             .scene
             .take()
             .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
-        let platform = Platform {
+        let mut platform = Platform {
             video: video.as_deref(),
             cartridge: &mut spare,
         };
-        let scene = Scene::bind(state, content, platform, &inputs.rules)?;
+        let scene = Scene::bind(state, content, &mut platform, &inputs.rules)?;
         let carried = Carried {
             movement: world.movement,
             appearance: world.appearance,
@@ -286,11 +286,15 @@ impl Scope {
     ) -> Result<Bus, ProductionFault> {
         if self.selection == super::scene_selection() {
             input.require_separate()?;
-            return Ok(Bus::default());
+            Ok(Bus::default())
+        } else if super::is_scene_pair(self.selection) {
+            ProgressScope::new(&mut self.progress, &inputs.rules.progress).advance(input)
+        } else {
+            self.mixed(inputs, input)
         }
-        if super::is_scene_pair(self.selection) {
-            return ProgressScope::new(&mut self.progress, &inputs.rules.progress).advance(input);
-        }
+    }
+
+    fn mixed(&mut self, inputs: &Context, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
         let mut selection = self.selection;
         selection.remove(System::Scene);
         let mut world = State {

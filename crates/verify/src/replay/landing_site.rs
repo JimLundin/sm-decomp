@@ -293,9 +293,7 @@ fn carry_flight(
         last,
     } = carry_zebes(sources, rows, seed.saturating_add(1)..=departure, record)?;
     let missing = || data_failure(Some(departure), "landing departure production scope");
-    let Some(state) = production.zebes() else {
-        return Err(missing());
-    };
+    let state = production.zebes().ok_or_else(missing)?;
     let run = landing_run(state, &last, &crateria, departure)?;
     let carried_clock = production.frame_clock().ok_or_else(missing)?;
     let clock = game::production::played::frame::State {
