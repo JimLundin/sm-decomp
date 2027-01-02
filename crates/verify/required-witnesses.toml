@@ -14,6 +14,11 @@ native_search = [
 content = [
     "replay::recorded::frame_pairs_follow_seeks_and_retries",
     "replay::block_program::native_block_import_runs_to_retirement",
+    "replay::authored_rooms::cache::authored_keys_load_through_the_same_checked_decoder_and_room_loader",
+    "replay::authored_rooms::cache::an_authored_reference_must_resolve_even_under_its_own_digest",
+    "replay::authored_rooms::cache::a_start_doorway_must_enter_the_supplied_room",
+    "replay::authored_rooms::cache::new_keys_can_extend_the_imported_content_without_replacing_other_rooms",
+    "replay::authored_rooms::cache::a_named_start_keeps_its_entry_doorway",
     "replay::authored_rooms::redirection_and_sealing_follow_the_reached_door_cells",
     "replay::authored_rooms::played_passage_preserves_sealed_doors_and_samus_placement_across_restore",
     "replay::authored_rooms::movement_uses_the_loaded_and_restored_terrain",
