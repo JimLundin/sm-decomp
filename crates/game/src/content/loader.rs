@@ -151,7 +151,7 @@ fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
         y: types::fixed(core::num::Wrapping(y), 0),
     };
     StartPlacePlan {
-        doorway: None,
+        doorway: place.doorway,
         samus: whole(place.samus),
         view: camera::ViewPosition(whole(place.view)),
     }

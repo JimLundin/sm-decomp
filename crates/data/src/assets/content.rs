@@ -202,7 +202,10 @@ impl Rooms {
                 return Err(invalid);
             }
             if let Some(door) = row.value.doorway {
-                let _ = self.world.doorway(door).ok_or(invalid)?;
+                let destination = self.world.doorway(door).ok_or(invalid)?;
+                if row.value.room.is_some_and(|room| room != destination.room) {
+                    return Err(invalid);
+                }
             }
         }
         Ok(())
