@@ -89,10 +89,7 @@ pub struct RoomGraphics {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InvalidContent {
-    World(world::Inconsistent),
-    Room(rooms::loader::RoomId),
     RoomGeometry(rooms::loader::RoomId, usize),
-    Doorway(types::DoorwayId),
     Tileset(rooms::loader::TilesetId),
     Species(crate::id::SpeciesId),
     Start(start::StartKey),
@@ -182,17 +179,10 @@ impl RoomGraphics {
 
 impl Rooms {
     fn validate(&self) -> Result<(), InvalidContent> {
-        self.world.validate().map_err(InvalidContent::World)?;
         self.validate_start_places()?;
         check_reactions(&self.reactions)?;
-        for doorway in self.world.doorways() {
-            validate_doorway(doorway)?;
-        }
-        for id in world::rooms::LOADED {
-            let _ = self.world.room(id).ok_or(InvalidContent::Room(id))?;
-        }
-        for room in self.world.rooms() {
-            self.validate_room(room)?;
+        for row in self.world.rooms() {
+            self.validate_versions(row.key, &row.value)?;
         }
         Ok(())
     }
@@ -206,8 +196,10 @@ impl Rooms {
             .ok_or(InvalidContent::NamedStart(types::NamedStart::StationStart))?;
         for row in self.starts.places().iter() {
             let invalid = InvalidContent::Start(row.key);
-            if let Some(room) = row.value.room {
-                let _ = self.world.room(room).ok_or(invalid)?;
+            if let Some(room) = row.value.room
+                && !self.world.contains(room)
+            {
+                return Err(invalid);
             }
             if let Some(door) = row.value.doorway {
                 let _ = self.world.doorway(door).ok_or(invalid)?;
@@ -216,33 +208,24 @@ impl Rooms {
         Ok(())
     }
 
-    fn validate_room(&self, room: &world::Room) -> Result<(), InvalidContent> {
-        if world::rooms::LOADED.contains(&room.id) {
-            self.validate_versions(room)
-        } else {
-            Err(InvalidContent::Room(room.id))
-        }
-    }
-
-    fn validate_versions(&self, room: &world::Room) -> Result<(), InvalidContent> {
+    fn validate_versions(
+        &self,
+        id: rooms::loader::RoomId,
+        room: &world::Room,
+    ) -> Result<(), InvalidContent> {
         let versions = room
             .conditional
             .iter()
             .map(|entry| &entry.version)
             .chain([&room.default]);
         for (index, version) in versions.enumerate() {
-            self.validate_version(room, index, version)?;
+            check_geometry(id, room, index, version)?;
+            self.validate_version(version)?;
         }
         Ok(())
     }
 
-    fn validate_version(
-        &self,
-        room: &world::Room,
-        index: usize,
-        version: &world::Version,
-    ) -> Result<(), InvalidContent> {
-        check_geometry(room, index, version)?;
+    fn validate_version(&self, version: &world::Version) -> Result<(), InvalidContent> {
         if self.tilesets.get(version.tileset).is_some() {
             self.validate_species(version)
         } else {
@@ -318,6 +301,7 @@ const fn check_shaft_effects(effects: &[art::Cell]) -> Result<(), InvalidContent
 }
 
 fn check_geometry(
+    id: rooms::loader::RoomId,
     room: &world::Room,
     index: usize,
     version: &world::Version,
@@ -325,18 +309,8 @@ fn check_geometry(
     let screens = room.size.count();
     if screens == 0 || version.level.len() != room.size.blocks() || version.scrolls.len() < screens
     {
-        Err(InvalidContent::RoomGeometry(room.id, index))
+        Err(InvalidContent::RoomGeometry(id, index))
     } else {
         Ok(())
     }
-}
-
-fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {
-    let _ = world::doorways::DOORWAYS
-        .name(doorway.id)
-        .ok_or(InvalidContent::Doorway(doorway.id))?;
-    let _ = world::rooms::ROOMS
-        .name(doorway.room)
-        .ok_or(InvalidContent::Room(doorway.room))?;
-    Ok(())
 }

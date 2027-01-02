@@ -1,8 +1,4 @@
 use super::{Names, Registered, Registry};
-use crate::assets::world::{doorways::DOORWAYS, rooms::ROOMS};
-use rooms::loader::RoomId;
-use types::DoorwayId;
-
 fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>) {
     let ids = registry.ids();
     assert_eq!(ids.len(), registry.count());
@@ -19,24 +15,7 @@ fn check_registry<K: std::fmt::Debug + Copy + PartialEq>(registry: &Registry<K>)
 
 #[test]
 fn stable_names_resolve_to_unique_keys() {
-    check_registry(&ROOMS);
-    check_registry(&DOORWAYS);
     check_registry(&crate::assets::samus::looks::FIGURES);
-}
-
-#[test]
-fn numbered_keys_count_up_from_zero() {
-    assert_eq!(
-        ROOMS.ids(),
-        (0..).take(ROOMS.count()).map(RoomId).collect::<Vec<_>>()
-    );
-    assert_eq!(
-        DOORWAYS.ids(),
-        (0..)
-            .take(DOORWAYS.count())
-            .map(DoorwayId)
-            .collect::<Vec<_>>()
-    );
 }
 
 #[test]

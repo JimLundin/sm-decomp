@@ -15,7 +15,9 @@ use crate::assets::actors::{
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
+use std::collections::BTreeSet;
 use types::DoorwayId;
+use types::keyed::{Row, Table};
 use types::room_cell::{DoorMark, DoorPlace, RoomMarkFlag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -39,21 +41,10 @@ pub struct DoorCellPlacement {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Doorway {
-    pub id: DoorwayId,
+    pub escape_route: EscapeRoute,
     pub room: RoomId,
     pub arrival: Arrival,
     pub rule: DoorRule,
-}
-
-impl Doorway {
-    #[must_use]
-    pub fn escape_route(&self) -> EscapeRoute {
-        if self.id == doorways::falling_tile::TO_ELEVATOR {
-            EscapeRoute::FallingTiles
-        } else {
-            EscapeRoute::Elsewhere
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -145,7 +136,7 @@ pub enum ItemLighting {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
-    pub id: RoomId,
+    pub name: String,
     pub place: MapPlace,
     pub size: Screens,
     pub scrollers: Scrollers,
@@ -183,18 +174,18 @@ impl Room {
             .flat_map(Version::enemy_tile_sources)
     }
 
-    fn validate_sheets(&self, sheets: &EnemySheets) -> Result<(), Inconsistent> {
+    fn validate_sheets(&self, id: RoomId, sheets: &EnemySheets) -> Result<(), Inconsistent> {
         for source in self.enemy_tile_sources() {
             let _ = sheets
                 .get(&source)
-                .ok_or(Inconsistent::MissingEnemySheet(self.id, source))?;
+                .ok_or(Inconsistent::MissingEnemySheet(id, source))?;
         }
         Ok(())
     }
 
-    fn validate_footprints(&self) -> Result<(), Inconsistent> {
+    fn validate_footprints(&self, id: RoomId) -> Result<(), Inconsistent> {
         let last_version = self.conditional.len();
-        let invalid = Inconsistent::DoorFootprint(self.id);
+        let invalid = Inconsistent::DoorFootprint(id);
         match self
             .doors
             .iter()
@@ -249,75 +240,111 @@ impl Room {
     }
 }
 
+pub type RoomRow = Row<RoomId, Room>;
+pub type DoorwayRow = Row<DoorwayId, Doorway>;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "WorldRows")]
 pub struct World {
-    rooms: Vec<Room>,
-    doorways: Vec<Doorway>,
+    rooms: Table<RoomId, Room>,
+    doorways: Table<DoorwayId, Doorway>,
     enemy_sheets: EnemySheets,
+    unloaded: BTreeSet<RoomId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Deserialize)]
+struct WorldRows {
+    rooms: Table<RoomId, Room>,
+    doorways: Table<DoorwayId, Doorway>,
+    enemy_sheets: EnemySheets,
+    unloaded: BTreeSet<RoomId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Inconsistent {
-    RepeatedRoom(RoomId),
-    RepeatedDoorway(DoorwayId),
+    #[error("world keys")]
+    Keys(#[from] types::keyed::TableError),
+    #[error("both loaded and unloaded")]
+    ConflictingRoom(RoomId),
+    #[error("missing destination")]
+    MissingDestination(DoorwayId),
+    #[error("missing doorway")]
     MissingDoorway(RoomId),
+    #[error("door footprint")]
     DoorFootprint(RoomId),
+    #[error("door capacity")]
     DoorCapacity(RoomId),
+    #[error("missing enemy sheet")]
     MissingEnemySheet(RoomId, EnemyTileSource),
 }
 
-const fn room_id(room: &Room) -> RoomId {
-    room.id
-}
+impl TryFrom<WorldRows> for World {
+    type Error = Inconsistent;
 
-const fn doorway_id(doorway: &Doorway) -> DoorwayId {
-    doorway.id
-}
-
-impl World {
-    pub fn new(rooms: Vec<Room>, doorways: Vec<Doorway>) -> Result<Self, Inconsistent> {
-        Self::with_enemy_sheets(rooms, doorways, EnemySheets::new())
-    }
-
-    pub fn with_enemy_sheets(
-        rooms: Vec<Room>,
-        doorways: Vec<Doorway>,
-        enemy_sheets: EnemySheets,
-    ) -> Result<Self, Inconsistent> {
+    fn try_from(rows: WorldRows) -> Result<Self, Self::Error> {
+        let WorldRows {
+            rooms,
+            doorways,
+            enemy_sheets,
+            unloaded,
+        } = rows;
         let world = Self {
             rooms,
             doorways,
             enemy_sheets,
+            unloaded,
         };
-        world.validate()?;
+        for row in world.rooms() {
+            let room = &row.value;
+            if world.unloaded.contains(&row.key) {
+                return Err(Inconsistent::ConflictingRoom(row.key));
+            }
+            let _ = u16::try_from(room.doors.len().saturating_sub(1))
+                .map_err(|_| Inconsistent::DoorCapacity(row.key))?;
+            world.validate_doorways(row.key, room)?;
+            room.validate_footprints(row.key)?;
+            room.validate_sheets(row.key, &world.enemy_sheets)?;
+        }
+        for row in world.doorways() {
+            if !world.contains(row.value.room) {
+                return Err(Inconsistent::MissingDestination(row.key));
+            }
+        }
         Ok(world)
     }
+}
 
-    pub(crate) fn validate(&self) -> Result<(), Inconsistent> {
-        let Self {
-            rooms,
-            doorways,
-            enemy_sheets,
-        } = self;
-        let _ = super::positions(rooms, room_id).map_err(Inconsistent::RepeatedRoom)?;
-        let _ = super::positions(doorways, doorway_id).map_err(Inconsistent::RepeatedDoorway)?;
-        for room in rooms {
-            let _ = u16::try_from(room.doors.len().saturating_sub(1))
-                .map_err(|_| Inconsistent::DoorCapacity(room.id))?;
-        }
-        for room in rooms {
-            self.validate_doorways(room)?;
-        }
-        for room in rooms {
-            room.validate_footprints()?;
-        }
-        for room in rooms {
-            room.validate_sheets(enemy_sheets)?;
-        }
-        Ok(())
+impl World {
+    pub fn new(rooms: Vec<RoomRow>, doorways: Vec<DoorwayRow>) -> Result<Self, Inconsistent> {
+        Self::with_enemy_sheets(rooms, doorways, EnemySheets::new(), BTreeSet::new())
     }
 
-    fn validate_doorways(&self, room: &Room) -> Result<(), Inconsistent> {
+    pub fn with_enemy_sheets(
+        rooms: Vec<RoomRow>,
+        doorways: Vec<DoorwayRow>,
+        enemy_sheets: EnemySheets,
+        unloaded: BTreeSet<RoomId>,
+    ) -> Result<Self, Inconsistent> {
+        WorldRows {
+            rooms: Table::new(rooms)?,
+            doorways: Table::new(doorways)?,
+            enemy_sheets,
+            unloaded,
+        }
+        .try_into()
+    }
+
+    #[must_use]
+    pub fn contains(&self, id: RoomId) -> bool {
+        self.room(id).is_some() || self.unloaded.contains(&id)
+    }
+
+    #[must_use]
+    pub const fn unloaded(&self) -> &BTreeSet<RoomId> {
+        &self.unloaded
+    }
+
+    fn validate_doorways(&self, source: RoomId, room: &Room) -> Result<(), Inconsistent> {
         let entrances = room.doors.iter().filter_map(|door| match door.exit {
             Door::To(id) => Some(id),
             Door::Nowhere => None,
@@ -325,7 +352,7 @@ impl World {
         for id in entrances {
             let _ = self
                 .doorway(id)
-                .ok_or(Inconsistent::MissingDoorway(room.id))?;
+                .ok_or(Inconsistent::MissingDoorway(source))?;
         }
         Ok(())
     }
@@ -337,7 +364,7 @@ impl World {
 
     #[must_use]
     pub fn doorway(&self, id: DoorwayId) -> Option<&Doorway> {
-        self.doorways.iter().find(|doorway| doorway.id == id)
+        self.doorways.get(id)
     }
 
     #[must_use]
@@ -350,14 +377,14 @@ impl World {
 
     #[must_use]
     pub fn room(&self, id: RoomId) -> Option<&Room> {
-        self.rooms.iter().find(|room| room.id == id)
+        self.rooms.get(id)
     }
 
-    pub fn rooms(&self) -> core::slice::Iter<'_, Room> {
+    pub fn rooms(&self) -> impl Iterator<Item = &RoomRow> {
         self.rooms.iter()
     }
 
-    pub fn doorways(&self) -> core::slice::Iter<'_, Doorway> {
+    pub fn doorways(&self) -> impl Iterator<Item = &DoorwayRow> {
         self.doorways.iter()
     }
 }

@@ -1,8 +1,8 @@
 use super::{
     Area, Arrival, Back, Block, BlockKind, Condition, Conditional, Door, DoorCellPlacement,
-    DoorRule, Doorway, Heading, Inconsistent, ItemLighting, MapPlace, Pair, PlacedDoor,
-    PlmPopulation, Room, RoomId, RoomMarkFlag, RoomSetup, ScreenCoordinate, Screens, Scrollers,
-    TilesetId, Version, World, doorways, rooms,
+    DoorRule, Doorway, DoorwayRow, Heading, Inconsistent, ItemLighting, MapPlace, Pair, PlacedDoor,
+    PlmPopulation, Room, RoomId, RoomMarkFlag, RoomRow, RoomSetup, ScreenCoordinate, Screens,
+    Scrollers, TilesetId, Version, World, doorways, rooms,
 };
 
 fn blank_version() -> Version {
@@ -26,7 +26,7 @@ fn blank_version() -> Version {
 
 fn room(id: RoomId) -> Room {
     Room {
-        id,
+        name: format!("room {}", id.0),
         place: MapPlace {
             area: Area::Ceres,
             x: 1,
@@ -120,19 +120,45 @@ fn assert_typed_choice(room: &Room) {
     );
 }
 
-const INTO_FALLING_TILE: Doorway = Doorway {
-    id: doorways::elevator::TO_FALLING_TILE,
-    room: rooms::FALLING_TILE_ROOM,
-    arrival: Arrival {
-        way: Heading::Right,
-        view: Pair {
-            x: ScreenCoordinate(2),
-            y: ScreenCoordinate(3),
+fn row(key: RoomId) -> RoomRow {
+    RoomRow {
+        key,
+        value: room(key),
+    }
+}
+
+fn source_row(value: Room) -> RoomRow {
+    RoomRow {
+        key: rooms::MORPH_BALL_ROOM,
+        value,
+    }
+}
+
+fn single_room(value: Room) -> Result<World, Inconsistent> {
+    World::with_enemy_sheets(
+        Vec::from([source_row(value)]),
+        Vec::from([INTO_FALLING_TILE]),
+        super::EnemySheets::new(),
+        std::collections::BTreeSet::from([rooms::FALLING_TILE_ROOM]),
+    )
+}
+
+const INTO_FALLING_TILE: DoorwayRow = DoorwayRow {
+    key: doorways::elevator::TO_FALLING_TILE,
+    value: Doorway {
+        escape_route: super::EscapeRoute::Elsewhere,
+        room: rooms::FALLING_TILE_ROOM,
+        arrival: Arrival {
+            way: Heading::Right,
+            view: Pair {
+                x: ScreenCoordinate(2),
+                y: ScreenCoordinate(3),
+            },
+            speed: None,
+            spawn: None,
         },
-        speed: None,
-        spawn: None,
+        rule: DoorRule::Nothing,
     },
-    rule: DoorRule::Nothing,
 };
 
 #[test]
@@ -153,12 +179,20 @@ fn destination_lighting_is_independent_of_source_and_import_order() {
 }
 
 fn assert_destination_lighting(source: &Room, destination: &Room) {
+    let source = RoomRow {
+        key: rooms::CERES_ELEVATOR_ROOM,
+        value: source.clone(),
+    };
+    let destination = RoomRow {
+        key: rooms::FALLING_TILE_ROOM,
+        value: destination.clone(),
+    };
     for records in [
         Vec::from([source.clone(), destination.clone()]),
         Vec::from([destination.clone(), source.clone()]),
     ] {
         let world = World::new(records, Vec::from([INTO_FALLING_TILE])).unwrap();
-        let leaving = world.room(source.id).unwrap();
+        let leaving = world.room(source.key).unwrap();
         let arriving = world
             .room(
                 world
@@ -166,33 +200,33 @@ fn assert_destination_lighting(source: &Room, destination: &Room) {
                     .unwrap(),
             )
             .unwrap();
-        assert_eq!(leaving.item_lighting, source.item_lighting);
-        assert_eq!(arriving.item_lighting, destination.item_lighting);
+        assert_eq!(leaving.item_lighting, source.value.item_lighting);
+        assert_eq!(arriving.item_lighting, destination.value.item_lighting);
     }
 }
 
 #[test]
 fn a_world_holds_each_room_once_by_its_id() {
     let ceres = [rooms::CERES_ELEVATOR_ROOM, rooms::FALLING_TILE_ROOM];
-    let world = World::new(ceres.map(room).to_vec(), Vec::from([INTO_FALLING_TILE])).unwrap();
+    let world = World::new(ceres.map(row).to_vec(), Vec::from([INTO_FALLING_TILE])).unwrap();
     assert_eq!(
-        world.room(rooms::FALLING_TILE_ROOM).map(|room| room.id),
-        Some(rooms::FALLING_TILE_ROOM)
+        world.room(rooms::FALLING_TILE_ROOM),
+        Some(&room(rooms::FALLING_TILE_ROOM))
     );
     assert_eq!(world.room(rooms::MORPH_BALL_ROOM), None);
     assert_eq!(
         World::new(
-            Vec::from([room(rooms::MORPH_BALL_ROOM), room(rooms::MORPH_BALL_ROOM)]),
+            Vec::from([row(rooms::MORPH_BALL_ROOM), row(rooms::MORPH_BALL_ROOM)]),
             Vec::from([INTO_FALLING_TILE])
         ),
-        Err(Inconsistent::RepeatedRoom(rooms::MORPH_BALL_ROOM))
+        Err(Inconsistent::Keys(types::keyed::TableError::DuplicateKey))
     );
 }
 
 #[test]
 fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
     let world = World::new(
-        Vec::from([room(rooms::MORPH_BALL_ROOM)]),
+        Vec::from([row(rooms::MORPH_BALL_ROOM), row(rooms::FALLING_TILE_ROOM)]),
         Vec::from([INTO_FALLING_TILE]),
     )
     .unwrap();
@@ -205,7 +239,7 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
         [None, Some(rooms::FALLING_TILE_ROOM)]
     );
     assert_eq!(
-        World::new(Vec::from([room(rooms::MORPH_BALL_ROOM)]), Vec::new()),
+        World::new(Vec::from([row(rooms::MORPH_BALL_ROOM)]), Vec::new()),
         Err(Inconsistent::MissingDoorway(rooms::MORPH_BALL_ROOM))
     );
     assert_eq!(
@@ -213,7 +247,7 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
             Vec::new(),
             Vec::from([INTO_FALLING_TILE, INTO_FALLING_TILE])
         ),
-        Err(Inconsistent::RepeatedDoorway(INTO_FALLING_TILE.id))
+        Err(Inconsistent::Keys(types::keyed::TableError::DuplicateKey))
     );
 }
 
@@ -267,7 +301,7 @@ fn world_blocks_keeps_a_door_mark_past_the_list_for_solid_motion() {
         kind: past,
         ..*first
     };
-    let world = World::new(Vec::from([source]), Vec::from([INTO_FALLING_TILE])).unwrap();
+    let world = single_room(source).unwrap();
     let room = world.room(rooms::MORPH_BALL_ROOM).unwrap();
     let loaded = room.level(room.conditional.len()).unwrap();
     assert_eq!(loaded.first().unwrap().kind, past);
@@ -293,7 +327,7 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     assert_eq!(first.kind, BlockKind::new(9, 128));
     assert_eq!(second.kind, BlockKind::new(9, 129));
     assert_eq!(
-        World::new(Vec::from([source.clone()]), Vec::from([INTO_FALLING_TILE])).err(),
+        single_room(source.clone()).err(),
         None,
         "the world must be accepted"
     );
@@ -301,14 +335,8 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
 }
 
 fn assert_footprint_refusals(source: &Room, at: DoorCellPlacement) {
-    let refused = Err(Inconsistent::DoorFootprint(source.id));
-    assert_eq!(
-        World::new(
-            Vec::from([without_door_mark(source)]),
-            Vec::from([INTO_FALLING_TILE])
-        ),
-        refused
-    );
+    let refused = Err(Inconsistent::DoorFootprint(rooms::MORPH_BALL_ROOM));
+    assert_eq!(single_room(without_door_mark(source)), refused);
     for malformed in [
         at,
         DoorCellPlacement { version: 2, ..at },
@@ -320,10 +348,7 @@ fn assert_footprint_refusals(source: &Room, at: DoorCellPlacement) {
         let mut modified = source.clone();
         let other_door = modified.doors.get_mut(1).expect("second door");
         other_door.footprint.push(malformed);
-        assert_eq!(
-            World::new(Vec::from([modified]), Vec::from([INTO_FALLING_TILE])),
-            refused
-        );
+        assert_eq!(single_room(modified), refused);
     }
 }
 
@@ -349,15 +374,38 @@ fn door_lists_admit_every_word_key_and_refuse_the_next() {
         ..room(rooms::MORPH_BALL_ROOM)
     };
     assert_eq!(
-        World::new(Vec::from([source.clone()]), Vec::new()).err(),
+        World::new(Vec::from([source_row(source.clone())]), Vec::new()).err(),
         None,
         "the world must be accepted"
     );
     let extra = source.doors.first().expect("a full door list").clone();
     source.doors.push(extra);
-    let id = source.id;
+    let id = rooms::MORPH_BALL_ROOM;
     assert_eq!(
-        World::new(Vec::from([source]), Vec::new()),
+        World::new(Vec::from([source_row(source)]), Vec::new()),
         Err(Inconsistent::DoorCapacity(id))
+    );
+}
+
+#[test]
+fn a_destination_must_be_loaded_or_declared_unloaded_but_never_both() {
+    let rooms = Vec::from([row(rooms::MORPH_BALL_ROOM)]);
+    let doorways = Vec::from([INTO_FALLING_TILE]);
+    assert_eq!(
+        World::new(rooms.clone(), doorways.clone()),
+        Err(Inconsistent::MissingDestination(INTO_FALLING_TILE.key))
+    );
+    let sheets = super::EnemySheets::new();
+    let unloaded = std::collections::BTreeSet::<RoomId>::new();
+    let wire =
+        canonical::try_to_bytes(&(rooms.clone(), doorways.clone(), &sheets, unloaded)).unwrap();
+    assert_eq!(
+        canonical::from_bytes::<World>(&wire),
+        Err(canonical::DecodeError::Refused)
+    );
+    let both = std::collections::BTreeSet::from([rooms::MORPH_BALL_ROOM, rooms::FALLING_TILE_ROOM]);
+    assert_eq!(
+        World::with_enemy_sheets(rooms, doorways, sheets, both),
+        Err(Inconsistent::ConflictingRoom(rooms::MORPH_BALL_ROOM))
     );
 }

@@ -118,6 +118,7 @@ fn room_block_source(room: &data::assets::world::Room) -> BlockSource {
 fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
     let mut areas = world
         .rooms()
+        .map(|row| &row.value)
         .filter(|room| has_tileset(room, id))
         .map(room_block_source);
     let first = areas

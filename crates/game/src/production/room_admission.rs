@@ -665,6 +665,7 @@ pub(super) fn advance_room(
         &content.cartridge_format,
     )?;
     let blackout = BlackoutTurn {
+        world: &content.rooms.world,
         room: played.room,
         room_video: played.video,
         progress: played.progress,
@@ -788,6 +789,7 @@ const fn room_reach(
 }
 
 struct BlackoutTurn<'a> {
+    world: &'a data::assets::world::World,
     room: &'a mut played::State,
     room_video: &'a mut RoomVideo,
     progress: &'a mut Progress,
@@ -828,7 +830,10 @@ impl BlackoutTurn<'_> {
             handoff,
             reach: self.reach,
             language: self.language,
-            room_id: self.held.room_id,
+            room_name: self
+                .world
+                .room(self.held.room_id)
+                .map(|room| room.name.as_str()),
             equipped: &self.held.equipped,
         })
     }
@@ -881,7 +886,7 @@ struct BlackoutEntry<'a> {
     handoff: &'a flow::modes::HandOn<actors::shaft::rotation::ElevatorLock>,
     reach: blackout::RoomCut,
     language: Option<types::options::Language>,
-    room_id: rooms::loader::RoomId,
+    room_name: Option<&'a str>,
     equipped: &'a ::save_files::Gear,
 }
 
@@ -915,9 +920,7 @@ fn enter_blackout(
 fn live_inputs(entry: &BlackoutEntry<'_>) -> Result<blackout::LiveInputs, super::ProductionFault> {
     let missing = || blackout_fault(super::blackout::Fault::OrdinaryHud);
     let language = entry.language.ok_or_else(missing)?;
-    let name = data::assets::world::rooms::ROOMS
-        .name(entry.room_id)
-        .ok_or_else(missing)?;
+    let name = entry.room_name.ok_or_else(missing)?;
     let [stock, _] = crate::exact::save_files::gear_words(entry.equipped);
     let ordinary = entry
         .room

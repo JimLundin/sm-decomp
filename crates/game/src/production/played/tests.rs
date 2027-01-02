@@ -389,7 +389,7 @@ pub(super) fn world() -> data::assets::world::World {
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = plain_version();
     let room = Room {
-        id: here,
+        name: "Ceres Elevator Room".to_owned(),
         place: MapPlace {
             area: data::room::Area::Ceres,
             x: 0,
@@ -406,7 +406,7 @@ pub(super) fn world() -> data::assets::world::World {
         default: version,
     };
     let back = Doorway {
-        id: types::DoorwayId(0),
+        escape_route: rooms::doors::EscapeRoute::Elsewhere,
         room: here,
         arrival: Arrival {
             way: Heading::Right,
@@ -419,7 +419,17 @@ pub(super) fn world() -> data::assets::world::World {
         },
         rule: DoorRule::Nothing,
     };
-    World::new(Vec::from([room]), Vec::from([back])).unwrap()
+    World::new(
+        Vec::from([world::RoomRow {
+            key: here,
+            value: room,
+        }]),
+        Vec::from([world::DoorwayRow {
+            key: types::DoorwayId(0),
+            value: back,
+        }]),
+    )
+    .unwrap()
 }
 
 fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
@@ -1955,7 +1965,7 @@ pub(super) fn ridley_versions() -> rooms::loader::LoaderContent {
 
     let assets = rooms();
     let mut authored = assets.world.rooms().next().unwrap().clone();
-    authored.default.enemies.push(EnemyGraphics {
+    authored.value.default.enemies.push(EnemyGraphics {
         species: CERES_RIDLEY,
         row: SpriteSet::of::<1>(),
     });
@@ -1970,15 +1980,15 @@ pub(super) fn ridley_versions() -> rooms::loader::LoaderContent {
                 row: SpriteSet::of::<3>(),
             },
         ]),
-        ..authored.default.clone()
+        ..authored.value.default.clone()
     };
-    authored.conditional.push(Conditional {
+    authored.value.conditional.push(Conditional {
         condition: Condition::EnteredBy(types::DoorwayId(0)),
         version: alternate,
     });
     let world = World::new(
         Vec::from([authored]),
-        assets.world.doorways().copied().collect(),
+        assets.world.doorways().cloned().collect(),
     )
     .unwrap();
     loader(&Rooms { world, ..assets })
@@ -2053,8 +2063,11 @@ fn clock_world(
         version: destination.default.clone(),
     });
     World::new(
-        Vec::from([destination]),
-        source.doorways().copied().collect(),
+        Vec::from([data::assets::world::RoomRow {
+            key: id,
+            value: destination,
+        }]),
+        source.doorways().cloned().collect(),
     )
     .unwrap()
 }

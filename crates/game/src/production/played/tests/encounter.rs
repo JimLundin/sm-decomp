@@ -18,7 +18,7 @@ use actors::warning::text::{
 };
 use data::assets::art::{Cell, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, ForegroundArt, ForegroundPatch, Line, Place, SheetPatch};
-use data::assets::world::{Conditional, Doorway, RoomSetup, World};
+use data::assets::world::{Conditional, RoomSetup, World};
 use rooms::loader::RoomVersion;
 use session::progress::{Condition, Version};
 use sound::{MusicBank, MusicBankRow, MusicTrack};
@@ -93,10 +93,10 @@ fn encounter_content() -> Content {
 fn warning_world(world: &World) -> World {
     use data::assets::world;
     let room = world.rooms().next().unwrap().clone();
-    let entrance = *world.doorways().next().unwrap();
-    let other = Doorway {
-        id: DoorwayId(1),
-        ..entrance
+    let entrance = world.doorways().next().unwrap().clone();
+    let other = world::DoorwayRow {
+        key: DoorwayId(1),
+        value: entrance.value,
     };
     let default = world::Version {
         population: Vec::from([
@@ -104,18 +104,25 @@ fn warning_world(world: &World) -> World {
             seed_entry(actors::ActorFamily::RidleyDoor),
         ]),
         setup: RoomSetup::CeresRidleyHaze,
-        ..room.default
+        ..room.value.default
     };
     let conditional = Conditional {
-        condition: Condition::EnteredBy(other.id),
+        condition: Condition::EnteredBy(other.key),
         version: default.clone(),
     };
     let prepared = world::Room {
         conditional: Vec::from([conditional]),
         default,
-        ..room
+        ..room.value
     };
-    World::new(Vec::from([prepared]), Vec::from([entrance, other])).unwrap()
+    World::new(
+        Vec::from([world::RoomRow {
+            key: room.key,
+            value: prepared,
+        }]),
+        Vec::from([entrance, other]),
+    )
+    .unwrap()
 }
 
 fn bank() -> MusicBank {

@@ -48,7 +48,7 @@ pub fn loader_content(
     let base_plans = rooms
         .world
         .rooms()
-        .map(|room| Ok((room.id, room_plan(room, rooms, &slope_shapes)?)))
+        .map(|room| Ok((room.key, room_plan(&room.value, rooms, &slope_shapes)?)))
         .collect::<Result<BTreeMap<rooms::loader::RoomId, RoomPlan>, ContentFault>>()?;
     let AdmittedStarts {
         plans,
@@ -170,7 +170,7 @@ pub(crate) const fn item_visibility(
 fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
     world
         .doorways()
-        .map(|doorway| (doorway.id, doorway_plan(world, doorway)))
+        .map(|doorway| (doorway.key, doorway_plan(world, &doorway.value)))
         .collect()
 }
 

@@ -62,7 +62,7 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
         },
         speed: doorway.arrival.speed,
         spawn: doorway.arrival.spawn,
-        escape_route: doorway.escape_route(),
+        escape_route: doorway.escape_route,
     })
 }
 

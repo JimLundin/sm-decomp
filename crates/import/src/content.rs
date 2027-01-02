@@ -22,6 +22,7 @@ fn required_station(rooms: &Rooms) -> Result<&data::assets::start::StartPlace, R
 }
 
 fn check_cartridge(rooms: &Rooms) -> Result<(), Refused> {
+    world::check_cartridge(&rooms.world)?;
     for id in actors::species_ids() {
         let _ = rooms
             .actors
