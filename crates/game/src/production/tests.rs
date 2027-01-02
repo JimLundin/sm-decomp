@@ -203,11 +203,11 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     assert_eq!(first_y, fixtures::samus().position.y);
     assert_eq!(after_first.vertical.speed, Wrapping(0x1C00));
     let mut restored = Production::restore(&carried.save().unwrap(), content, rules).unwrap();
-    assert_eq!(restored.composed().unwrap(), carried.composed().unwrap());
+    assert_eq!(restored, carried);
     let second = carried.advance(frame()).unwrap();
     let continued = restored.advance(frame()).unwrap();
     assert_eq!(second, continued);
-    assert_eq!(carried.composed().unwrap(), restored.composed().unwrap());
+    assert_eq!(carried, restored);
     let after_second = carried.movement().unwrap();
     assert_eq!(after_second.position.y, types::fixed(Wrapping(100), 0x1C00));
     assert_ne!(first, second);
@@ -220,8 +220,11 @@ fn unknown_movement_pose_refuses_without_committing() {
         content,
         ..
     } = movement();
-    let world = production.admitted.composed_mut().unwrap();
-    let samus = world.movement.as_mut().unwrap();
+    let samus = match &mut production.admitted {
+        super::systems::Admitted::Independent(scope) => scope.other.carried.movement.as_mut(),
+        _ => None,
+    }
+    .unwrap();
     samus.face(types::Facing::Screen);
     let missing = samus.pose;
     assert_eq!(
@@ -247,7 +250,7 @@ fn unknown_movement_pose_refuses_without_committing() {
                 missing
             ))),
         );
-        assert_eq!(production.composed().unwrap(), before.composed().unwrap());
+        assert_eq!(production, before);
         assert_eq!(production.save().unwrap(), saved);
     }
 }
@@ -398,7 +401,10 @@ fn restore_accepts_independently_admitted_equal_contexts() {
 #[test]
 fn systems_checkpoint_keeps_owner_bytes_and_selection() {
     let MovementFixture { production, .. } = movement();
-    let world = production.composed().unwrap();
+    let world = &State {
+        movement: Some(fixtures::samus()),
+        ..State::default()
+    };
     let selection = production.selection();
     let saved = production.save().unwrap();
 

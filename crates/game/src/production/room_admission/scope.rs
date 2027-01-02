@@ -309,14 +309,3 @@ impl Production {
         self.context.content.scene.as_ref()?.played()
     }
 }
-
-impl Carried {
-    pub(in crate::production) fn replace_from(&mut self, world: &mut State<OpeningMusicState>) {
-        *self = Self {
-            movement: world.movement,
-            appearance: world.appearance,
-            camera: world.camera,
-            audio: world.audio.take(),
-        };
-    }
-}

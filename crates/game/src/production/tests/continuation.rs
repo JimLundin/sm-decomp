@@ -2,7 +2,6 @@ use super::super::{
     AdmissionFault, AppearanceContent, Content, FigureClip, FrameInput, Production,
     ProductionFault, Rules, State, System, Unsupported,
 };
-use flow::modes::OpeningMusicState;
 
 use core::num::Wrapping;
 use types::Pair;
@@ -395,7 +394,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
         .unwrap();
     assert_eq!(bus.appearance, Some(quiet_outputs()));
     assert_eq!(bus.progress, Some(session::progress::Asked::Nothing));
-    assert_committed_together(production.composed().unwrap());
+    assert_committed_together(&production);
 }
 
 fn admit_three_systems(
@@ -432,14 +431,14 @@ const fn quiet_outputs() -> player::appearance::FrameOutputs {
     }
 }
 
-fn assert_committed_together(world: &State<OpeningMusicState>) {
-    assert_eq!(world.progress.as_ref().unwrap().zebetites.get(), 1);
+fn assert_committed_together(world: &Production) {
+    assert_eq!(world.progress().unwrap().zebetites.get(), 1);
     assert_eq!(
-        world.camera.unwrap().vertical_fraction(),
+        world.camera().unwrap().vertical_fraction(),
         camera::VerticalFraction(0x8000)
     );
     assert_eq!(
-        world.appearance.unwrap().animation.progress.time_left(),
+        world.appearance().unwrap().animation.progress.time_left(),
         player::appearance::Frames(2)
     );
 }
@@ -459,7 +458,7 @@ fn camera_checkpoint_carries_only_its_selected_state() {
     )
     .unwrap();
     let saved = run.save().unwrap();
-    assert_eq!(run.composed(), None);
+    assert_eq!(run.independent(), None);
     assert_eq!(
         saved.state,
         canonical::try_to_bytes(run.camera().unwrap()).unwrap()
@@ -523,7 +522,7 @@ fn appearance_checkpoint_replaces_the_world_and_rejects_unrelated_state() {
     } = animation();
     let saved = production.save().unwrap();
     let state = production.appearance().copied().unwrap();
-    assert_eq!(production.composed(), None);
+    assert_eq!(production.independent(), None);
     assert_eq!(saved.state, canonical::try_to_bytes(&state).unwrap());
     assert_eq!(production.restore_from(&saved).unwrap(), production);
     let old = State {

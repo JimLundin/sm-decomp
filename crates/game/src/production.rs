@@ -198,7 +198,10 @@ impl Production {
 
     #[must_use]
     pub fn mode(&self) -> Option<&crate::ModeState<OpeningMusicState>> {
-        self.composed()?.mode.as_ref()
+        let systems::Admitted::Independent(scope) = &self.admitted else {
+            return None;
+        };
+        scope.mode.as_ref()
     }
 
     #[must_use]

@@ -294,7 +294,7 @@ fn paired_playback() -> Production {
         Rules::default(),
     )
     .unwrap();
-    assert_eq!(live.composed(), None);
+    assert_eq!(live.independent(), None);
     assert_eq!(live.save().unwrap().state, bytes);
     live
 }
@@ -421,4 +421,43 @@ fn intro_commits_audio_and_progress_together_after_a_complete_cut() {
     assert_eq!(live.progress().unwrap().zebetites.get(), 1);
     assert_eq!(resumed.advance(input), Ok(turn));
     assert_eq!(resumed.save().unwrap(), live.save().unwrap());
+}
+
+#[test]
+fn moving_with_a_dormant_scene_keeps_the_scene_and_transport_across_restore() {
+    use super::{empty_world, fixtures, movement, movement_frame, stimuli};
+    use crate::production::System;
+    let fixture = movement();
+    let seed = crate::State {
+        mode: Some(ModeState::Intro(IntroState::Playback(ScenePhase::Off))),
+        movement: Some(fixtures::samus()),
+        audio: Some(Box::new(fixtures::transport())),
+        ..crate::State::default()
+    };
+    let mut live = Production::admit_world(
+        seed.clone(),
+        types::set_of([System::Movement]),
+        fixture.content,
+        fixture.rules,
+    )
+    .unwrap();
+    let world = empty_world();
+    let input = movement_frame(stimuli(), &world);
+    let _ = live.advance(input).unwrap();
+    assert_ne!(live.movement(), seed.movement.as_ref());
+    assert_eq!(live.mode(), seed.mode.as_ref());
+    assert_eq!(live.transport(), seed.audio.as_deref());
+    let saved = live.save().unwrap();
+    let expected = crate::State {
+        movement: live.movement().copied(),
+        ..seed
+    };
+    assert_eq!(
+        saved.state,
+        crate::exact::checkpoint::save_world(&expected).unwrap()
+    );
+    let mut restored = live.restore_from(&saved).unwrap();
+    assert_eq!(live, restored);
+    assert_eq!(restored.advance(input), Ok(live.advance(input).unwrap()));
+    assert_eq!(live, restored);
 }

@@ -72,7 +72,7 @@ fn progress_checkpoint_contains_only_the_selected_payload() {
     let input = reports.as_slice().into();
     let _ = run.advance(input).unwrap();
     let saved = run.save().unwrap();
-    assert_eq!(run.composed(), None);
+    assert_eq!(run.independent(), None);
     assert_eq!(
         saved.state,
         canonical::try_to_bytes(run.progress().unwrap()).unwrap()
@@ -207,13 +207,13 @@ fn progress_turn_ownership_survives_commit_and_both_restore_paths() {
     let fresh = Production::restore(&saved, Content::default(), Rules::default()).unwrap();
     let local = receiver.restore_from(&saved).unwrap();
     for turn in [&receiver, &fresh, &local] {
-        assert_eq!(turn.clone().admitted.composed_mut(), None);
+        assert_eq!(turn.independent(), None);
         assert_eq!(turn.save().unwrap(), saved);
     }
     receiver.commit(audio.clone());
     assert_eq!(
-        receiver.admitted.composed_mut().as_deref(),
-        Some(audio.composed().unwrap())
+        receiver.independent().unwrap(),
+        audio.independent().unwrap()
     );
     assert_eq!(receiver, audio);
 }

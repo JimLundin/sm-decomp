@@ -585,8 +585,8 @@ impl systems::Admitted {
                 None => Some(scope.snapshot),
                 Some(_) => None,
             },
-            Self::Composed { world, .. } => {
-                let state = RoomState::from_scene(*world)?;
+            Self::Independent(scope) => {
+                let state = RoomState::from_scene(scope.checkpoint())?;
                 match state.shots {
                     None => Some(state.snapshot),
                     Some(_) => None,

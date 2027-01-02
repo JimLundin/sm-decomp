@@ -499,43 +499,16 @@ impl EarlierTurns {
         inputs: &super::Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let earlier = self.earlier();
-        if earlier.is_empty() {
-            input.require_separate()?;
-            Ok(Bus::default())
-        } else if earlier == types::set_of([System::Progress]) {
-            let (_, progress) = owners;
-            let state = progress.ok_or(ProductionFault::WrongScope)?;
-            ProgressScope::new(state, &inputs.rules.progress).advance(input)
-        } else {
-            self.mixed(owners, inputs, input)
-        }
-    }
-
-    fn mixed(
-        &mut self,
-        (carried, progress): (&mut super::scope::Carried, Option<&mut Progress>),
-        inputs: &super::Context,
-        input: FrameInput<'_>,
-    ) -> Result<Bus, ProductionFault> {
         let selection = self.earlier();
-        let mut world = State {
-            movement: carried.movement,
-            appearance: carried.appearance,
-            camera: carried.camera,
-            audio: carried.audio.take(),
-            figure: self.figure,
-            progress: progress.as_deref().cloned(),
-            ..State::default()
-        };
-        let bus = FrameWork::systems(&mut world, &inputs.content, &inputs.rules)
-            .advance(selection, input)?;
-        carried.replace_from(&mut world);
-        self.figure = world.figure;
-        if let (Some(owner), Some(updated)) = (progress, world.progress) {
-            owner.clone_from(&updated);
+        let (carried, progress) = owners;
+        FrameWork {
+            carried,
+            progress,
+            figure: &mut self.figure,
+            content: &inputs.content,
+            rules: &inputs.rules,
         }
-        Ok(bus)
+        .advance(selection, input)
     }
 }
 
@@ -549,10 +522,39 @@ pub(super) enum Admitted {
     Appearance(appearance::Appearance),
     Camera(camera::Camera),
     Progress(Box<Progress>),
-    Composed {
-        world: Box<State<OpeningMusicState>>,
-        selection: Selection,
-    },
+    Independent(Box<Independent>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Independent {
+    pub before: EarlierTurns,
+    pub other: scene_scope::Other,
+    pub mode: Option<ModeState<OpeningMusicState>>,
+}
+
+impl Independent {
+    pub(super) fn checkpoint(&self) -> State<OpeningMusicState> {
+        State {
+            mode: self.mode.clone(),
+            figure: self.before.figure,
+            ..State::from(self.other.clone())
+        }
+    }
+
+    pub(super) fn advance(
+        &mut self,
+        inputs: &super::Context,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let mut carried = self.other.carried.clone();
+        let mut progress = self.other.progress.clone();
+        let mut turns = self.before;
+        let bus = turns.advance((&mut carried, progress.as_mut()), inputs, input)?;
+        self.other.carried = carried;
+        self.other.progress = progress;
+        self.before = turns;
+        Ok(bus)
+    }
 }
 
 fn is_selected_only(selection: Selection, turn: System) -> bool {
@@ -588,7 +590,7 @@ impl Admitted {
             return projectile_scope::Scope::admit(*world, before, context);
         }
         if !selection.contains(System::Scene) {
-            return Self::from_systems(world, selection);
+            return Self::from_systems(*world, before);
         }
         match world.mode {
             Some(ModeState::Played(_)) => {
@@ -613,13 +615,18 @@ impl Admitted {
     }
 
     fn from_systems(
-        world: Box<State<OpeningMusicState>>,
-        selection: Selection,
+        mut world: State<OpeningMusicState>,
+        before: EarlierTurns,
     ) -> Result<Self, AdmissionFault> {
+        let selection = before.selection;
         let appearance_only = is_selected_only(selection, System::Appearance);
         let camera_only = is_selected_only(selection, System::Camera);
         if !appearance_only && !camera_only && !is_selected_only(selection, System::Progress) {
-            return Ok(Self::Composed { world, selection });
+            return Ok(Self::Independent(Box::new(Independent {
+                mode: world.mode.take(),
+                before,
+                other: world.into(),
+            })));
         }
         let State {
             movement: None,
@@ -633,7 +640,7 @@ impl Admitted {
             video: None,
             cartridge: None,
             frame_clock: None,
-        } = *world
+        } = world
         else {
             return Err(AdmissionFault::WrongScope);
         };
@@ -657,7 +664,7 @@ impl Admitted {
             Self::Appearance(_) => types::set_of([System::Appearance]),
             Self::Camera(_) => types::set_of([System::Camera]),
             Self::Progress(_) => types::set_of([System::Progress]),
-            Self::Composed { selection, .. } => *selection,
+            Self::Independent(scope) => scope.before.selection,
         }
     }
 
@@ -671,22 +678,7 @@ impl Admitted {
             Self::Appearance(state) => canonical::try_to_bytes(state),
             Self::Camera(state) => canonical::try_to_bytes(state),
             Self::Progress(state) => canonical::try_to_bytes(state),
-            Self::Composed { world, .. } => crate::exact::checkpoint::save_world(world),
-        }
-    }
-
-    #[cfg(test)]
-    pub(super) fn composed_mut(&mut self) -> Option<&mut State<OpeningMusicState>> {
-        match self {
-            Self::Escape(_)
-            | Self::Scene(_)
-            | Self::Projectiles(_)
-            | Self::FrontEnd(_)
-            | Self::Played(_)
-            | Self::Appearance(_)
-            | Self::Camera(_)
-            | Self::Progress(_) => None,
-            Self::Composed { world, .. } => Some(world),
+            Self::Independent(scope) => crate::exact::checkpoint::save_world(&scope.checkpoint()),
         }
     }
 }
@@ -699,16 +691,6 @@ pub(super) struct ProgressScope<'a> {
 impl<'a> ProgressScope<'a> {
     pub(super) const fn new(state: &'a mut Progress, rules: &'a session::progress::Rules) -> Self {
         Self { state, rules }
-    }
-
-    pub(super) fn bind(
-        world: &'a mut State<OpeningMusicState>,
-        rules: &'a Rules,
-    ) -> Result<Self, ProductionFault> {
-        Ok(Self {
-            state: world.progress.as_mut().ok_or(ProductionFault::WrongScope)?,
-            rules: &rules.progress,
-        })
     }
 
     pub(super) fn advance(self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
@@ -728,10 +710,11 @@ impl<'a> ProgressScope<'a> {
 }
 
 pub(super) struct FrameWork<'a> {
-    world: &'a mut State<OpeningMusicState>,
+    carried: &'a mut super::scope::Carried,
+    progress: Option<&'a mut Progress>,
+    figure: &'a mut Option<appearance::Figure>,
     content: &'a Content,
     rules: &'a Rules,
-    appearance: Option<&'a AppearanceContent>,
 }
 
 const fn intro_motion<'a>(
@@ -753,33 +736,6 @@ const fn intro_motion<'a>(
 }
 
 impl FrameWork<'_> {
-    pub(super) fn advance_systems(
-        world: &mut Box<State<OpeningMusicState>>,
-        selection: Selection,
-        context: &super::Context,
-        input: FrameInput<'_>,
-    ) -> Result<Bus, ProductionFault> {
-        let mut next = world.clone();
-        let bus = FrameWork::systems(&mut next, &context.content, &context.rules)
-            .advance(selection, input)?;
-        let _ = std::mem::replace(world, next);
-        Ok(bus)
-    }
-
-    fn systems<'a>(
-        world: &'a mut State<OpeningMusicState>,
-        content: &'a Content,
-        rules: &'a Rules,
-    ) -> FrameWork<'a> {
-        let appearance = content.appearance.as_deref();
-        FrameWork {
-            world,
-            content,
-            rules,
-            appearance,
-        }
-    }
-
     pub(super) fn camera(
         camera: camera::Camera,
         rules: &camera::Rules,
@@ -815,7 +771,7 @@ impl FrameWork<'_> {
         borrowed: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
-            == (self.world.figure.is_some() && !has_intro_room(selection, self.world.mode.as_ref()))
+            == self.figure.is_some()
         {
             self.run_selected(selection, borrowed)
         } else {
@@ -857,7 +813,13 @@ impl FrameWork<'_> {
             }),
             System::Camera => self.camera_bus(borrowed, bus),
             System::Progress => Ok(Bus {
-                progress: Some(ProgressScope::bind(self.world, self.rules)?.step(borrowed)?),
+                progress: Some(
+                    ProgressScope::new(
+                        self.progress.take().ok_or(ProductionFault::WrongScope)?,
+                        &self.rules.progress,
+                    )
+                    .step(borrowed)?,
+                ),
                 ..bus
             }),
             System::Audio => self.step_audio(
@@ -873,13 +835,18 @@ impl FrameWork<'_> {
         &mut self,
         borrowed: FrameInput<'_>,
     ) -> Result<appearance::FrameOutputs, ProductionFault> {
+        let state = self
+            .carried
+            .appearance
+            .as_mut()
+            .ok_or(ProductionFault::WrongScope)?;
         let updated = Self::animate(
-            self.world.appearance.ok_or(ProductionFault::WrongScope)?,
-            self.appearance.take(),
+            *state,
+            self.content.appearance.as_deref(),
             &self.rules.appearance,
             borrowed.appearance,
         )?;
-        self.world.hold_appearance(updated.after);
+        *state = updated.after;
         Ok(updated.outputs)
     }
 
@@ -911,12 +878,12 @@ impl FrameWork<'_> {
     }
 
     fn camera_bus(&mut self, borrowed: FrameInput<'_>, bus: Bus) -> Result<Bus, ProductionFault> {
-        let camera = Self::step_camera(
-            self.world.camera.ok_or(ProductionFault::WrongScope)?,
-            &self.rules.camera,
-            borrowed,
-        )?;
-        self.world.hold_camera(camera);
+        let camera = self
+            .carried
+            .camera
+            .as_mut()
+            .ok_or(ProductionFault::WrongScope)?;
+        *camera = Self::step_camera(*camera, &self.rules.camera, borrowed)?;
         Ok(bus)
     }
 
@@ -944,14 +911,13 @@ impl FrameWork<'_> {
         missing: ProductionFault,
     ) -> Result<player::movement::Outcome, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
-        let state = self.world.movement.as_mut().ok_or(wrong)?;
+        let state = self.carried.movement.as_mut().ok_or(wrong)?;
         let content = self.content.movement.as_deref().ok_or(wrong)?;
         let frame = match work {
             MovementAudioWork::Separate { movement, .. } => movement.ok_or(missing)?,
             MovementAudioWork::Touchdown(input) => input.movement,
         };
         match self
-            .world
             .figure
             .as_ref()
             .filter(|figure| frame.inputs.sprite_before_movement != figure.sprite)
@@ -979,7 +945,7 @@ impl FrameWork<'_> {
         missing: ProductionFault,
     ) -> Result<Bus, ProductionFault> {
         let wrong = ProductionFault::WrongScope;
-        let state = self.world.audio.as_deref_mut().ok_or(wrong)?;
+        let state = self.carried.audio.as_deref_mut().ok_or(wrong)?;
         let content = self.content.audio.as_deref().ok_or(wrong)?;
         Ok(match work {
             MovementAudioWork::Separate { audio, .. } => {
@@ -991,9 +957,7 @@ impl FrameWork<'_> {
                 }
             }
             MovementAudioWork::Touchdown(input) => {
-                let _ = self.content.movement.as_deref().ok_or(wrong)?;
-                let samus = self.world.movement.as_ref().ok_or(wrong)?;
-                let _ = self.world.figure.ok_or(wrong)?;
+                let samus = self.carried.movement.as_ref().ok_or(wrong)?;
                 let owners = super::movement_touchdown::Owners {
                     samus,
                     audio: state,
@@ -1001,7 +965,7 @@ impl FrameWork<'_> {
                 };
                 let movement = bus.movement.as_ref().ok_or(wrong)?;
                 let touchdown = super::movement_touchdown::publish(owners, movement, input)?;
-                self.world.hold_figure(touchdown.figure);
+                *self.figure = Some(touchdown.figure);
                 Bus {
                     touchdown: Some(touchdown.publications),
                     ..bus
@@ -1012,19 +976,12 @@ impl FrameWork<'_> {
 }
 
 impl super::Production {
-    #[must_use]
-    pub(crate) const fn composed(&self) -> Option<&State<OpeningMusicState>> {
-        match &self.admitted {
-            Admitted::Escape(_)
-            | Admitted::Scene(_)
-            | Admitted::Projectiles(_)
-            | Admitted::FrontEnd(_)
-            | Admitted::Played(_)
-            | Admitted::Appearance(_)
-            | Admitted::Camera(_)
-            | Admitted::Progress(_) => None,
-            Admitted::Composed { world, .. } => Some(world),
-        }
+    #[cfg(test)]
+    pub(super) fn independent(&self) -> Option<&Independent> {
+        let Admitted::Independent(scope) = &self.admitted else {
+            return None;
+        };
+        Some(scope)
     }
 
     #[must_use]
@@ -1145,36 +1102,29 @@ impl super::Production {
 
     #[must_use]
     pub fn figure(&self) -> Option<player::appearance::Figure> {
-        if let Some(scope) = self.escape_scope() {
-            return scope.before.figure;
+        match &self.admitted {
+            Admitted::Scene(scope) => scope.figure(),
+            Admitted::Escape(scope) => scope.before.figure,
+            Admitted::Projectiles(scope) => scope.before.figure,
+            Admitted::FrontEnd(opening) => opening.before.figure,
+            Admitted::Played(scope) => scope.before.figure,
+            Admitted::Independent(scope) => scope.before.figure,
+            Admitted::Appearance(_) | Admitted::Camera(_) | Admitted::Progress(_) => None,
         }
-        if let Some(scope) = self.projectile_scope() {
-            return scope.before.figure;
-        }
-        if let Some(scope) = self.scene_scope() {
-            return scope.figure();
-        }
-        if let Some(scope) = self.opening() {
-            return scope.before.figure;
-        }
-        if let Some(scope) = self.room_scope() {
-            return scope.before.figure;
-        }
-        self.composed()?.figure
     }
 
     fn other(&self) -> Option<&scene_scope::Other> {
-        self.scene_scope()
-            .map(|scope| &scope.other)
-            .or_else(|| self.projectile_scope().map(|scope| &scope.other))
+        match &self.admitted {
+            Admitted::Scene(scope) => Some(&scope.other),
+            Admitted::Projectiles(scope) => Some(&scope.other),
+            Admitted::Independent(scope) => Some(&scope.other),
+            _ => None,
+        }
     }
 
     #[must_use]
     pub fn video_state(&self) -> Option<&crate::VideoState> {
-        if let Some(other) = self.other() {
-            return other.video.as_ref();
-        }
-        self.composed()?.video.as_ref()
+        self.other()?.video.as_ref()
     }
 
     #[must_use]
@@ -1208,16 +1158,13 @@ impl super::Production {
         if let Some(flight) = self.flight_scope() {
             return flight.cartridge.as_deref();
         }
-        if let Some(other) = self.other() {
-            return other.cartridge.as_deref();
-        }
         if let Some(opening) = self.opening() {
             return Some(&opening.snapshot.cartridge);
         }
         if let Some(scope) = self.room_scope() {
             return scope.snapshot.cartridge.as_deref();
         }
-        self.composed()?.cartridge.as_deref()
+        self.other()?.cartridge.as_deref()
     }
 
     #[must_use]
@@ -1231,25 +1178,19 @@ impl super::Production {
         if let Some(flight) = self.flight_scope() {
             return Some(flight.clock);
         }
-        if let Some(other) = self.other() {
-            return other.clock;
-        }
         if let Some(opening) = self.opening() {
             return opening.snapshot.clock;
         }
         if let Some(scope) = self.room_scope() {
             return Some(scope.snapshot.clock);
         }
-        self.composed()?.frame_clock
+        self.other()?.clock
     }
 
     #[must_use]
     pub fn movement(&self) -> Option<&player::movement::Samus> {
         if let Some(scope) = self.escape_scope() {
             return scope.carried.movement.as_ref();
-        }
-        if let Some(scope) = self.projectile_scope() {
-            return scope.other.carried.movement.as_ref();
         }
         if let Some(scope) = self.scene_scope() {
             return scope.movement();
@@ -1260,7 +1201,7 @@ impl super::Production {
         if let Some(scope) = self.room_scope() {
             return scope.carried.movement.as_ref();
         }
-        self.composed()?.movement.as_ref()
+        self.other()?.carried.movement.as_ref()
     }
 
     #[must_use]
@@ -1280,7 +1221,7 @@ impl super::Production {
         if let Some(scope) = self.room_scope() {
             return scope.armed.as_ref().map(|armed| &*armed.shots);
         }
-        self.composed()?.projectiles.as_deref()
+        self.other()?.shots.as_deref()
     }
 
     #[must_use]
@@ -1288,16 +1229,13 @@ impl super::Production {
         if let Some(scope) = self.escape_scope() {
             return scope.carried.audio.as_deref();
         }
-        if let Some(other) = self.other() {
-            return other.carried.audio.as_deref();
-        }
         if let Some(opening) = self.opening() {
             return opening.snapshot.carried.audio.as_deref();
         }
         if let Some(scope) = self.room_scope() {
             return scope.carried.audio.as_deref();
         }
-        self.composed()?.audio.as_deref()
+        self.other()?.carried.audio.as_deref()
     }
 
     #[must_use]
@@ -1310,7 +1248,7 @@ impl super::Production {
             Admitted::Scene(scope) => scope.appearance(),
             Admitted::FrontEnd(opening) => opening.snapshot.carried.appearance.as_ref(),
             Admitted::Played(scope) => scope.carried.appearance.as_ref(),
-            Admitted::Composed { world, .. } => world.appearance.as_ref(),
+            Admitted::Independent(scope) => scope.other.carried.appearance.as_ref(),
         }
     }
 
@@ -1324,7 +1262,7 @@ impl super::Production {
             Admitted::Scene(scope) => scope.other.carried.camera.as_ref(),
             Admitted::FrontEnd(opening) => opening.snapshot.carried.camera.as_ref(),
             Admitted::Played(scope) => scope.carried.camera.as_ref(),
-            Admitted::Composed { world, .. } => world.camera.as_ref(),
+            Admitted::Independent(scope) => scope.other.carried.camera.as_ref(),
         }
     }
 
@@ -1338,7 +1276,7 @@ impl super::Production {
             Admitted::Scene(scope) => scope.other.progress.as_ref(),
             Admitted::FrontEnd(opening) => opening.snapshot.progress.as_ref(),
             Admitted::Played(scope) => Some(&scope.snapshot.progress),
-            Admitted::Composed { world, .. } => world.progress.as_ref(),
+            Admitted::Independent(scope) => scope.other.progress.as_ref(),
         }
     }
 }

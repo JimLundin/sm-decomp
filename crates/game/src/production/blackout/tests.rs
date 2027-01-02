@@ -418,7 +418,7 @@ fn played_refuses_blackout_state_even_with_the_room_identity() {
         state: blackout.save().unwrap().state,
         ..before.clone()
     };
-    assert_eq!(live.composed(), None);
+    assert_eq!(live.independent(), None);
     let reason = crate::production::scope::RoomState::decode(&foreign.state).unwrap_err();
     let fault = AdmissionFault::Checkpoint(reason);
     assert_eq!(entry.restore(&foreign).err().as_ref(), Some(&fault));

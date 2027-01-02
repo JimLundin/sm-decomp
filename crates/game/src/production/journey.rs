@@ -275,9 +275,7 @@ impl Production {
                 Ok(Bus::default())
             }
             Admitted::Progress(state) => ProgressScope::new(state, &rules.progress).advance(input),
-            Admitted::Composed { world, selection } => {
-                FrameWork::advance_systems(world, *selection, &self.context, input)
-            }
+            Admitted::Independent(scope) => scope.advance(&self.context, input),
         }
     }
 

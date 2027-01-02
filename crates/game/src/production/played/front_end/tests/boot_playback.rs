@@ -224,7 +224,7 @@ fn opening_refuses_room_bytes_with_its_own_identity_and_resumes() {
         state: room.save().unwrap().state,
         ..before.clone()
     };
-    assert_eq!(live.composed(), None);
+    assert_eq!(live.independent(), None);
     let refused = live.restore_from(&foreign);
     let reason = canonical::from_bytes::<
         crate::production::front_end_admission::scope::Snapshot<flow::modes::SavedOpeningMusic>,

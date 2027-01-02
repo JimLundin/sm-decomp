@@ -20,9 +20,9 @@ fn changing_only_the_first_tile_keeps_motion_contacts_holds_and_sound() {
     for turn in 1..=16 {
         let report = advance(&mut gold);
         assert_eq!(report, advance(&mut green), "turn {turn}");
-        assert_eq!(
-            gold.game().composed().unwrap(),
-            green.game().composed().unwrap()
+        assert!(
+            gold.game().has_same_state(green.game()),
+            "authored state diverged"
         );
         assert_eq!(gold.cursor, green.cursor);
         let movement = report.movement.unwrap();
@@ -34,7 +34,7 @@ fn changing_only_the_first_tile_keeps_motion_contacts_holds_and_sound() {
                 None
             }
         );
-        let player = gold.game().composed().unwrap().movement.unwrap();
+        let player = gold.game().movement().unwrap();
         if turn == 1 {
             assert_eq!(player.position.y.words().pixel, 115);
         }
@@ -88,7 +88,7 @@ fn check_picture(gold: &Run, green: &Run, turn: usize) {
     assert_eq!(piece.look.picture.get(), u16::from(!first));
     let point = piece.decoded.point().unwrap();
     assert_eq!(point.x, 64);
-    let player = gold.game().composed().unwrap().movement.unwrap();
+    let player = gold.game().movement().unwrap();
     assert_eq!(point.y, player.position.y.words().pixel.cast_signed());
     let colour = |art: &authored::Art| {
         let ink = art.piece(piece.look).unwrap();
@@ -160,9 +160,9 @@ fn the_selected_table_changes_only_the_capped_draw() {
     let mut large = start(expanded.clone());
     for _ in 1..=12 {
         assert_eq!(advance(&mut ordinary), advance(&mut large));
-        assert_eq!(
-            ordinary.game().composed().unwrap(),
-            large.game().composed().unwrap()
+        assert!(
+            ordinary.game().has_same_state(large.game()),
+            "authored state diverged"
         );
         let default = ordinary.picture().unwrap().sprites;
         let larger = large.picture().unwrap().sprites;

@@ -1245,7 +1245,7 @@ fn mixed_opening_commits_progress_only_with_a_complete_cut() {
         live.full_context().rules,
     )
     .unwrap();
-    assert_eq!(mixed.composed(), None);
+    assert_eq!(mixed.independent(), None);
     assert_eq!(mixed.save().unwrap().state, bytes);
     let before = mixed.save().unwrap();
     let reports = [session::progress::Report::ZebetiteDestroyed];

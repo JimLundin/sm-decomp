@@ -21,18 +21,6 @@ impl<Opening> State<Opening> {
         self.frame_clock = Some(clock);
     }
 
-    pub(crate) const fn hold_camera(&mut self, camera: camera::Camera) {
-        self.camera = Some(camera);
-    }
-
-    pub(crate) const fn hold_figure(&mut self, figure: player::appearance::Figure) {
-        self.figure = Some(figure);
-    }
-
-    pub(crate) const fn hold_appearance(&mut self, appearance: player::appearance::Appearance) {
-        self.appearance = Some(appearance);
-    }
-
     pub fn keep_progress(&mut self, progress: session::progress::Progress) {
         self.progress = Some(progress);
     }
