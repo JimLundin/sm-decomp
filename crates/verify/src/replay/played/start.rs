@@ -47,7 +47,7 @@ pub(super) enum Arrival<'seed> {
         render::light::ScreenLight,
     ),
     Flight {
-        production: game::production::Production,
+        production: Box<game::production::Production>,
         input: ArrivalInputs,
     },
 }
@@ -99,7 +99,10 @@ impl Arrival<'_> {
                 input,
             } => {
                 rooms.after_flight(&mut production).map_err(bad)?;
-                Entering { production, input }
+                Entering {
+                    production: *production,
+                    input,
+                }
             }
         };
         let current = super::room(&production)?;

@@ -106,7 +106,7 @@ fn authored_keys_load_through_the_same_checked_decoder_and_room_loader() {
         Some(Fault::Fingerprint)
     );
     let restored = cache::decode(expected, &encoded).unwrap();
-    assert!(restored == content);
+    assert!(restored == content, "authored content changed on load");
     let live = Production::load(expected, &encoded).unwrap();
     let plans = &live.station().unwrap().content().loader;
     assert_eq!(
@@ -237,12 +237,11 @@ fn new_keys_can_extend_the_imported_content_without_replacing_other_rooms() {
     let expected = digest(&content);
     let wire = cache::encode(expected, &content).unwrap();
     let decoded = cache::decode(expected, &wire).unwrap();
-    assert!(decoded == content);
-    let rooms = decoded.rooms;
-    let place = rooms.starts.named(NamedStart::Elsewhere).unwrap();
-    assert_eq!(place.room, Some(SOURCE));
-    assert_eq!(place.doorway, Some(ENTRY));
-    assert_eq!(rooms.actors.species(ACTOR), Some(&actor().value));
+    assert!(decoded == content, "extended content changed on load");
+    let selected = decoded.rooms.starts.named(NamedStart::Elsewhere).unwrap();
+    assert_eq!(selected.room, Some(SOURCE));
+    assert_eq!(selected.doorway, Some(ENTRY));
+    assert_eq!(decoded.rooms.actors.species(ACTOR), Some(&actor().value));
 }
 
 #[test]

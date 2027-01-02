@@ -86,9 +86,9 @@ struct NativeRoom {
 impl NativeRoom {
     const fn new(id: RoomId, name: &'static str, address: u16, enemy_tiles: EnemyTiles) -> Self {
         Self {
+            name,
             id,
             address,
-            name,
             enemy_tiles,
         }
     }

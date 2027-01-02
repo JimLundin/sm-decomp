@@ -531,7 +531,7 @@ fn new_game(
     let incoming = match flight.arrival {
         Arrival::Running(witness) => super::Start::Live(flight.production, witness),
         Arrival::Seed(input) => super::Start::Preparing(super::start::Arrival::Flight {
-            production: flight.production,
+            production: Box::new(flight.production),
             input,
         }),
     };

@@ -195,20 +195,25 @@ impl Rooms {
             .and_then(|room| self.world.room(room))
             .ok_or(InvalidContent::NamedStart(types::NamedStart::StationStart))?;
         for row in self.starts.places().iter() {
-            let invalid = InvalidContent::Start(row.key);
-            if let Some(room) = row.value.room
-                && !self.world.contains(room)
-            {
-                return Err(invalid);
-            }
-            if let Some(door) = row.value.doorway {
-                let destination = self.world.doorway(door).ok_or(invalid)?;
-                if row.value.room.is_some_and(|room| room != destination.room) {
-                    return Err(invalid);
-                }
-            }
+            self.check_start(row)?;
         }
         Ok(())
+    }
+
+    fn check_start(&self, row: &start::PlaceRow) -> Result<(), InvalidContent> {
+        let invalid = InvalidContent::Start(row.key);
+        if matches!(row.value.room, Some(room) if !self.world.contains(room)) {
+            return Err(invalid);
+        }
+        let Some(door) = row.value.doorway else {
+            return Ok(());
+        };
+        let destination = self.world.doorway(door).ok_or(invalid)?;
+        if matches!(row.value.room, Some(room) if room != destination.room) {
+            Err(invalid)
+        } else {
+            Ok(())
+        }
     }
 
     fn validate_versions(

@@ -178,14 +178,14 @@ fn destination_lighting_is_independent_of_source_and_import_order() {
     }
 }
 
-fn assert_destination_lighting(source: &Room, destination: &Room) {
+fn assert_destination_lighting(from: &Room, into: &Room) {
     let source = RoomRow {
         key: rooms::CERES_ELEVATOR_ROOM,
-        value: source.clone(),
+        value: from.clone(),
     };
     let destination = RoomRow {
         key: rooms::FALLING_TILE_ROOM,
-        value: destination.clone(),
+        value: into.clone(),
     };
     for records in [
         Vec::from([source.clone(), destination.clone()]),

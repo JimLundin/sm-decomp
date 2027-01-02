@@ -83,10 +83,10 @@ fn species_row(
         sets.actors_by_number.push(None);
     }
     let SpeciesId(number) = species;
-    let owner = assign(sets, owner, ActorSet::Sprite(row))?;
+    let colour = assign(sets, owner, ActorSet::Sprite(row))?;
     Some(SpeciesRow {
         species: actors::Species(number),
-        owner,
+        owner: colour,
     })
 }
 

@@ -93,10 +93,10 @@ impl SavedProduction {
 
     fn restore_journey(&self, live: Option<&Journey>) -> Result<Option<Journey>, AdmissionFault> {
         match (live, &self.file) {
+            (Some(journey), Some(checkpoint)) if checkpoint.payload != journey.payload => {
+                Err(AdmissionFault::ContentChanged)
+            }
             (Some(journey), Some(checkpoint)) => {
-                if checkpoint.payload != journey.payload {
-                    return Err(AdmissionFault::ContentChanged);
-                }
                 checkpoint
                     .opening
                     .check_content(journey.opening.identity.content)?;

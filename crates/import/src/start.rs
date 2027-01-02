@@ -96,7 +96,7 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
 pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
     let read = Reader::new(rom, "load station lists");
     let lists = StationLists::read(read)?;
-    let places = lists
+    let rows = lists
         .areas
         .iter()
         .map(|list| area_places(read, &lists, list))
@@ -104,7 +104,7 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
         .into_iter()
         .flatten()
         .collect();
-    let places = Table::new(places).map_err(|_| read.refused(Why::Layout))?;
+    let places = Table::new(rows).map_err(|_| read.refused(Why::Layout))?;
     Starts::new(places, NAMED).map_err(|_| read.refused(Why::Unknown))
 }
 

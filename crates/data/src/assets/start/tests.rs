@@ -21,7 +21,11 @@ fn place(key: StartKey) -> PlaceRow {
     PlaceRow {
         key,
         value: StartPlace {
-            room: (key.area == Area::Ceres).then_some(CERES_ELEVATOR_ROOM),
+            room: if key.area == Area::Ceres {
+                Some(CERES_ELEVATOR_ROOM)
+            } else {
+                None
+            },
             doorway: None,
             view: types::Pair {
                 x: key.number,

@@ -76,10 +76,11 @@ const NAMES: [NamedStart; 3] = [
 
 impl Starts {
     pub fn new(places: Table<StartKey, StartPlace>, names: Names) -> Result<Self, InvalidContent> {
-        for name in NAMES {
-            if let Some(key) = names.key(name) {
-                let _ = places.get(key).ok_or(InvalidContent::NamedStart(name))?;
-            }
+        for (name, key) in NAMES
+            .into_iter()
+            .filter_map(|name| Some((name, names.key(name)?)))
+        {
+            let _ = places.get(key).ok_or(InvalidContent::NamedStart(name))?;
         }
         Ok(Self { places, names })
     }

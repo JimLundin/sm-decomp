@@ -295,20 +295,10 @@ impl TryFrom<WorldRows> for World {
             unloaded,
         };
         for row in world.rooms() {
-            let room = &row.value;
-            if world.unloaded.contains(&row.key) {
-                return Err(Inconsistent::ConflictingRoom(row.key));
-            }
-            let _ = u16::try_from(room.doors.len().saturating_sub(1))
-                .map_err(|_| Inconsistent::DoorCapacity(row.key))?;
-            world.validate_doorways(row.key, room)?;
-            room.validate_footprints(row.key)?;
-            room.validate_sheets(row.key, &world.enemy_sheets)?;
+            world.check_room(row)?;
         }
-        for row in world.doorways() {
-            if !world.contains(row.value.room) {
-                return Err(Inconsistent::MissingDestination(row.key));
-            }
+        if let Some(row) = world.doorways().find(|row| !world.contains(row.value.room)) {
+            return Err(Inconsistent::MissingDestination(row.key));
         }
         Ok(world)
     }
@@ -342,6 +332,19 @@ impl World {
     #[must_use]
     pub const fn unloaded(&self) -> &BTreeSet<RoomId> {
         &self.unloaded
+    }
+
+    fn check_room(&self, row: &RoomRow) -> Result<(), Inconsistent> {
+        let room = &row.value;
+        if self.unloaded.contains(&row.key) {
+            return Err(Inconsistent::ConflictingRoom(row.key));
+        }
+        let _ = u16::try_from(room.doors.len().saturating_sub(1))
+            .map_err(|_| Inconsistent::DoorCapacity(row.key))?;
+        self.validate_doorways(row.key, room)?;
+        room.validate_footprints(row.key)?;
+        room.validate_sheets(row.key, &self.enemy_sheets)?;
+        Ok(())
     }
 
     fn validate_doorways(&self, source: RoomId, room: &Room) -> Result<(), Inconsistent> {

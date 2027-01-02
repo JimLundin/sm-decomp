@@ -501,7 +501,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
             falling_tile::TO_ELEVATOR => DoorRule::ToCeresShaft,
             _ => DoorRule::Nothing,
         };
-        assert_eq!(rule, Some(expected), "{:?}", id);
+        assert_eq!(rule, Some(expected), "{id:?}");
     }
     let first = DOORWAYS.first().expect("first registered doorway");
     let header = RomAddress::new(DOOR_BANK, first.address);
