@@ -37,6 +37,7 @@ def output(repo: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
+BOOLEAN_VALUES: Final = (False, True)
 FIXTURE_LIMITS: Final = Limits(reserve=0, lane=0, most=LANE_MAX)
 FAIL: Final = FrozenList(executable, "-c", "raise SystemExit(3)")
 FAILING: Final = FrozenList(FAIL)
@@ -764,7 +765,7 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("dry_run", BOOLEAN_VALUES)
 def test_only_explicit_diagnostics_run_full_local_checks(
     tmp_path: Path,
     *,

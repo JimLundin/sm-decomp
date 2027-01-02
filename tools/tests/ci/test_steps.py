@@ -68,6 +68,7 @@ def terminal(status: str) -> str:
     )
 
 
+BOOLEAN_VALUES: Final = (False, True)
 PASSED: Final = (
     line("lint", "recorded"),
     terminal("passed"),
@@ -458,7 +459,7 @@ def toy_install(install: Path) -> Pins:
     return pins
 
 
-@pytest.mark.parametrize("nightly", [False, True])
+@pytest.mark.parametrize("nightly", BOOLEAN_VALUES)
 def test_required_checks_repeat_with_verified_inputs(
     tmp_path: Path,
     *,
@@ -647,7 +648,7 @@ fi
     )
 
 
-@pytest.mark.parametrize("isolated", [False, True])
+@pytest.mark.parametrize("isolated", BOOLEAN_VALUES)
 def test_trusted_checks_run_and_verify_with_one_fixture_lease(
     tmp_path: Path,
     *,
