@@ -548,8 +548,8 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = "room_loading::items_dark(world, self.room.id)"
 after = '''room_loading::items_dark(world, self.room.entered_through
-                    .and_then(|entry| world.rooms().find(|room| room.doors.iter().any(|door| door.exit == data::assets::world::Door::To(entry))))
-                    .map_or(self.room.id, |previous| previous.id))'''
+                    .and_then(|entry| world.rooms().find(|room| room.value.doors.iter().any(|door| door.exit == data::assets::world::Door::To(entry))))
+                    .map_or(self.room.id, |previous| previous.key))'''
 case = "chain-any-0003-DFD7/0-2541"
 
 [[fault]]
