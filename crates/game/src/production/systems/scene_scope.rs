@@ -266,6 +266,13 @@ impl Content {
     }
 }
 
+impl Other {
+    pub(super) fn commit(&mut self, carried: Carried, progress: Option<Progress>) {
+        self.carried = carried;
+        self.progress = progress;
+    }
+}
+
 impl From<State<OpeningMusicState>> for Other {
     fn from(world: State<OpeningMusicState>) -> Self {
         Self {

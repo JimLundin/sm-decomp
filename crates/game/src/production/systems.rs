@@ -550,8 +550,7 @@ impl Independent {
         let mut progress = self.other.progress.clone();
         let mut turns = self.before;
         let bus = turns.advance((&mut carried, progress.as_mut()), inputs, input)?;
-        self.other.carried = carried;
-        self.other.progress = progress;
+        self.other.commit(carried, progress);
         self.before = turns;
         Ok(bus)
     }
@@ -965,7 +964,7 @@ impl FrameWork<'_> {
                 };
                 let movement = bus.movement.as_ref().ok_or(wrong)?;
                 let touchdown = super::movement_touchdown::publish(owners, movement, input)?;
-                *self.figure = Some(touchdown.figure);
+                let _ = self.figure.insert(touchdown.figure);
                 Bus {
                     touchdown: Some(touchdown.publications),
                     ..bus
@@ -1118,7 +1117,12 @@ impl super::Production {
             Admitted::Scene(scope) => Some(&scope.other),
             Admitted::Projectiles(scope) => Some(&scope.other),
             Admitted::Independent(scope) => Some(&scope.other),
-            _ => None,
+            Admitted::Escape(_)
+            | Admitted::FrontEnd(_)
+            | Admitted::Played(_)
+            | Admitted::Appearance(_)
+            | Admitted::Camera(_)
+            | Admitted::Progress(_) => None,
         }
     }
 

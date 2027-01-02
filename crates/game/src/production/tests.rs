@@ -1,3 +1,4 @@
+use super::systems::Admitted;
 use super::{
     AdmissionFault, Content, FrameInput, MovementContent, MovementFrame, MovementInputs,
     Production, ProductionFault, Rules, State, System, Unsupported, movement, played, world,
@@ -15,6 +16,12 @@ pub(super) mod fixtures;
 mod intro_checkpoint;
 mod playback;
 mod weapons;
+
+impl Production {
+    pub(crate) fn state_bytes(&self) -> canonical::CheckpointBytes {
+        self.save().unwrap().state
+    }
+}
 
 impl super::SceneOutputs {
     pub(crate) fn played(self) -> Option<Box<super::RoomOutput>> {
@@ -221,8 +228,15 @@ fn unknown_movement_pose_refuses_without_committing() {
         ..
     } = movement();
     let samus = match &mut production.admitted {
-        super::systems::Admitted::Independent(scope) => scope.other.carried.movement.as_mut(),
-        _ => None,
+        Admitted::Independent(scope) => scope.other.carried.movement.as_mut(),
+        Admitted::Escape(_)
+        | Admitted::FrontEnd(_)
+        | Admitted::Played(_)
+        | Admitted::Appearance(_)
+        | Admitted::Camera(_)
+        | Admitted::Progress(_)
+        | Admitted::Projectiles(_)
+        | Admitted::Scene(_) => None,
     }
     .unwrap();
     samus.face(types::Facing::Screen);

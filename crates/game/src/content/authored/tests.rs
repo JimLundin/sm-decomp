@@ -20,10 +20,7 @@ fn changing_only_the_first_tile_keeps_motion_contacts_holds_and_sound() {
     for turn in 1..=16 {
         let report = advance(&mut gold);
         assert_eq!(report, advance(&mut green), "turn {turn}");
-        assert!(
-            gold.game().has_same_state(green.game()),
-            "authored state diverged"
-        );
+        assert_eq!(gold.game().state_bytes(), green.game().state_bytes());
         assert_eq!(gold.cursor, green.cursor);
         let movement = report.movement.unwrap();
         assert_eq!(
@@ -160,10 +157,7 @@ fn the_selected_table_changes_only_the_capped_draw() {
     let mut large = start(expanded.clone());
     for _ in 1..=12 {
         assert_eq!(advance(&mut ordinary), advance(&mut large));
-        assert!(
-            ordinary.game().has_same_state(large.game()),
-            "authored state diverged"
-        );
+        assert_eq!(ordinary.game().state_bytes(), large.game().state_bytes());
         let default = ordinary.picture().unwrap().sprites;
         let larger = large.picture().unwrap().sprites;
         assert_eq!(default.writes.len(), 128);
