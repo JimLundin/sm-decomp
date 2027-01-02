@@ -131,42 +131,71 @@ fn authored_keys_load_through_the_same_checked_decoder_and_room_loader() {
     );
 }
 
+fn reject(content: &Content, expected: InvalidContent) {
+    let payload = canonical::try_to_bytes(content).unwrap().into_vec();
+    let digest = ContentDigest::of(&payload);
+    let wire = canonical::try_to_bytes(&(*b"SMCACHE1", payload)).unwrap();
+    assert_eq!(
+        cache::decode(digest, &wire).err(),
+        Some(Fault::Content(expected))
+    );
+}
+
 #[test]
 #[ignore = "player ROM supplies the unrelated assets"]
 fn an_authored_reference_must_resolve_even_under_its_own_digest() {
     let mut content = fixture(assets());
     let missing = start(rooms::loader::RoomId(910), ENTRY);
     content.rooms.starts = starts(missing);
-    assert_eq!(
-        cache::encode(digest(&content), &content).err(),
-        Some(Fault::Content(InvalidContent::NamedStart(
-            NamedStart::StationStart
-        )))
+    reject(
+        &content,
+        InvalidContent::NamedStart(NamedStart::StationStart),
     );
-    let place = start(SOURCE, types::DoorwayId(910));
-    content.rooms.starts = starts(place);
-    assert_eq!(
-        cache::encode(digest(&content), &content).err(),
-        Some(Fault::Content(InvalidContent::Start(START)))
-    );
+    content.rooms.starts = starts(start(SOURCE, types::DoorwayId(910)));
+    reject(&content, InvalidContent::Start(START));
     content.rooms.starts = starts(start(SOURCE, ENTRY));
     content.rooms.actors.species = Table::default();
-    assert_eq!(
-        cache::encode(digest(&content), &content).err(),
-        Some(Fault::Content(InvalidContent::Species(ACTOR)))
-    );
+    reject(&content, InvalidContent::Species(ACTOR));
+    content.rooms.actors.species = Table::new(vec![actor()]).unwrap();
     content.rooms.tilesets.sets = Table::default();
-    assert_eq!(
-        cache::encode(digest(&content), &content).err(),
-        Some(Fault::Content(InvalidContent::Tileset(ART)))
-    );
+    reject(&content, InvalidContent::Tileset(ART));
+}
+
+#[test]
+#[ignore = "player ROM supplies the unrelated assets"]
+fn a_start_doorway_must_enter_the_supplied_room() {
+    let mut content = fixture(assets());
+    let other = rooms::loader::RoomId(919);
+    let source = content.rooms.world.rooms().next().unwrap().clone();
+    let target = RoomRow {
+        key: other,
+        value: source.value.clone(),
+    };
+    let door = doorway(ENTRY, other, Heading::Right);
+    content.rooms.world = World::new(vec![source, target], vec![door]).unwrap();
+    reject(&content, InvalidContent::Start(START));
+}
+
+fn with_row<K: Copy + Ord, V: Clone>(table: &Table<K, V>, row: Row<K, V>) -> Table<K, V> {
+    Table::new(table.iter().cloned().chain([row]).collect()).unwrap()
 }
 
 #[test]
 #[ignore = "player ROM supplies the original rows"]
 fn new_keys_can_extend_the_imported_content_without_replacing_other_rooms() {
     let mut content = assets();
-    let rooms = &mut content.rooms;
+    extend(&mut content.rooms);
+    let expected = digest(&content);
+    let wire = cache::encode(expected, &content).unwrap();
+    let decoded = cache::decode(expected, &wire).unwrap();
+    assert!(decoded == content, "extended content changed on load");
+    let selected = decoded.rooms.starts.named(NamedStart::Elsewhere).unwrap();
+    assert_eq!(selected.room, Some(SOURCE));
+    assert_eq!(selected.doorway, Some(ENTRY));
+    assert_eq!(decoded.rooms.actors.species(ACTOR), Some(&actor().value));
+}
+
+fn extend(rooms: &mut Rooms) {
     let mut extra = authored(rooms);
     let room = &mut extra.value;
     room.default.population.push(PopulationEntry {
@@ -196,16 +225,7 @@ fn new_keys_can_extend_the_imported_content_without_replacing_other_rooms() {
         key: START,
         value: start(SOURCE, ENTRY),
     };
-    let places = Table::new(
-        rooms
-            .starts
-            .places()
-            .iter()
-            .cloned()
-            .chain([place])
-            .collect(),
-    )
-    .unwrap();
+    let places = with_row(rooms.starts.places(), place);
     rooms.starts = Starts::new(
         places,
         Names {
@@ -214,34 +234,8 @@ fn new_keys_can_extend_the_imported_content_without_replacing_other_rooms() {
         },
     )
     .unwrap();
-    rooms.tilesets.sets = Table::new(
-        rooms
-            .tilesets
-            .sets
-            .iter()
-            .cloned()
-            .chain([art(rooms)])
-            .collect(),
-    )
-    .unwrap();
-    rooms.actors.species = Table::new(
-        rooms
-            .actors
-            .species
-            .iter()
-            .cloned()
-            .chain([actor()])
-            .collect(),
-    )
-    .unwrap();
-    let expected = digest(&content);
-    let wire = cache::encode(expected, &content).unwrap();
-    let decoded = cache::decode(expected, &wire).unwrap();
-    assert!(decoded == content, "extended content changed on load");
-    let selected = decoded.rooms.starts.named(NamedStart::Elsewhere).unwrap();
-    assert_eq!(selected.room, Some(SOURCE));
-    assert_eq!(selected.doorway, Some(ENTRY));
-    assert_eq!(decoded.rooms.actors.species(ACTOR), Some(&actor().value));
+    rooms.tilesets.sets = with_row(&rooms.tilesets.sets, art(rooms));
+    rooms.actors.species = with_row(&rooms.actors.species, actor());
 }
 
 #[test]
