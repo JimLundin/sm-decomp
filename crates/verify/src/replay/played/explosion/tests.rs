@@ -238,21 +238,21 @@ fn check_dispatch_owners(
     input: &game::production::played::departure::Input,
     cut: u64,
 ) -> Result<(), super::Outcome> {
+    use game::production::SceneFrame;
     use game::production::played::departure::Scene;
-    use game::production::{SceneContent, SceneFrame};
 
     let mut world = seed_world(shaft);
     let Some(game::VideoState::Platform(video)) = &mut world.video else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
-    let Some(SceneContent::Escape(content)) = &shaft.content().scene else {
+    let Some(content) = shaft.escape_content() else {
         return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let flipped = crate::replay::played::tests::flipped_colour(&video.memory.cgram, PROBE, 1);
     let game::state::video::CgramWord(expected) = video.memory.cgram[PROBE];
     video.memory.show_colours(flipped);
     let preserved = edit_preserved(&mut world, input);
-    let mut live = super::shaft::admit_owned(world, content.as_ref().clone(), cut)?;
+    let mut live = super::shaft::admit_owned(world, content.clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     for production in [&mut live, &mut restored] {
         let _ = production
@@ -416,9 +416,7 @@ fn publication_assets(
     live: &game::production::Production,
     cut: u64,
 ) -> Result<&game::production::escape_departure::Content, super::Outcome> {
-    use game::production::SceneContent;
-
-    let Some(game::VideoState::Platform(video)) = live.video_state() else {
+    let Some(video) = live.video() else {
         return Err(crate::replay::data_failure(
             Some(cut),
             "shaft publication video",
@@ -428,7 +426,7 @@ fn publication_assets(
         video.batch.standing_strips,
         game::state::video::StandingStrips::default()
     );
-    let Some(SceneContent::Escape(assets)) = &live.content().scene else {
+    let Some(assets) = live.escape_content() else {
         return Err(crate::replay::data_failure(
             Some(cut),
             "shaft publication content",
@@ -516,7 +514,7 @@ fn check_retried_publication(
         "retried world at {cut}"
     );
     let checkpoint = retried.save().map_err(fail)?;
-    let resumed = Production::restore(&checkpoint, direct.content().clone(), Rules::default())
+    let resumed = Production::restore(&checkpoint, direct.checkpoint_content(), Rules::default())
         .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
     assert_eq!(
         seed_world(&resumed),

@@ -160,14 +160,6 @@ impl Production {
     }
 
     #[must_use]
-    pub fn escape(&self) -> Option<&escape_departure::State> {
-        let crate::ModeState::Escape(state) = self.mode()? else {
-            return None;
-        };
-        Some(state)
-    }
-
-    #[must_use]
     pub fn scoped_blackout(&self) -> Option<&blackout::State> {
         let crate::ModeState::Blackout(state) = self.mode()? else {
             return None;
@@ -177,7 +169,7 @@ impl Production {
 
     #[must_use]
     pub fn blackout(&self) -> Option<&blackout::State> {
-        if let Some(escape_departure::State::Shaft(shaft)) = self.escape() {
+        if let Some(shaft) = self.escape_shaft() {
             return Some(&shaft.blackout);
         }
         self.scoped_blackout()
@@ -185,7 +177,7 @@ impl Production {
 
     #[must_use]
     pub fn blackout_supplies(&self) -> Option<types::supplies::Supplies> {
-        if let Some(escape_departure::State::Shaft(_)) = self.escape() {
+        if self.escape_shaft().is_some() {
             return self.progress().map(|progress| progress.inventory.supplies);
         }
         let content = self.content();
@@ -196,31 +188,18 @@ impl Production {
     }
 
     #[must_use]
-    pub fn departure(&self) -> Option<&departure::Run> {
-        match self.escape()? {
-            escape_departure::State::Departure(run) | escape_departure::State::Cinematics(run) => {
-                Some(run)
-            }
-            escape_departure::State::Shaft(_)
-            | escape_departure::State::Zebes(_)
-            | escape_departure::State::LandingSite(_) => None,
-        }
-    }
-
-    #[must_use]
     pub fn battery(&self) -> Option<crate::exact::save_files::BatteryImage> {
         let cartridge = self.cartridge()?;
+        if let Some(content) = self.escape_content() {
+            return cartridge.image(&content.shaft.format);
+        }
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
             return self
                 .scoped_blackout()
                 .and_then(|_| cartridge.image(&content.format));
         }
-        let SceneContent::Escape(content) = scene else {
-            return None;
-        };
-        let _ = self.escape()?;
-        cartridge.image(&content.shaft.format)
+        None
     }
 
     #[must_use]

@@ -69,7 +69,8 @@ impl Production {
             (systems::Admitted::Played(scope), None) => {
                 std::sync::Arc::make_mut(&mut scope.admission).switch_look(pack)
             }
-            (systems::Admitted::Played(_), Some(_)) | (systems::Admitted::Intro(_), _) => {
+            (systems::Admitted::Played(_), Some(_))
+            | (systems::Admitted::Intro(_) | systems::Admitted::Escape(_), _) => {
                 Err(looks::Fault::NoAppearance)
             }
             (systems::Admitted::FrontEnd(scope), _) => match scope.turn {
@@ -597,7 +598,8 @@ impl systems::Admitted {
                     Some(_) => None,
                 }
             }
-            Self::Intro(_)
+            Self::Escape(_)
+            | Self::Intro(_)
             | Self::FrontEnd(_)
             | Self::Appearance(_)
             | Self::Progress(_)

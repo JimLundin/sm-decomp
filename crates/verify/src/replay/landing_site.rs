@@ -293,7 +293,7 @@ fn carry_flight(
         last,
     } = carry_zebes(sources, rows, seed.saturating_add(1)..=departure, record)?;
     let missing = || data_failure(Some(departure), "landing departure production scope");
-    let Some(escape_departure::State::Zebes(state)) = production.escape() else {
+    let Some(state) = production.zebes() else {
         return Err(missing());
     };
     let run = landing_run(state, &last, &crateria, departure)?;
@@ -307,7 +307,11 @@ fn carry_flight(
             mode: Some(game::ModeState::Escape(Box::new(
                 escape_departure::State::LandingSite(Box::new(run)),
             ))),
-            video: production.video_state().cloned(),
+            video: production
+                .video()
+                .cloned()
+                .map(Box::new)
+                .map(game::VideoState::Platform),
             frame_clock: Some(clock),
             progress: production.progress().cloned(),
             ..game::State::default()
@@ -594,7 +598,7 @@ fn payload(semantics: Vec<Observation>, outputs: Vec<Observation>) -> ExpectedCu
 
 pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let missing = || data_failure(None, "landing selected scope");
-    let Some(escape_departure::State::LandingSite(run)) = production.escape() else {
+    let Some(run) = production.landing_site() else {
         return Err(missing());
     };
     let clock = production.frame_clock().ok_or_else(missing)?;

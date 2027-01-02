@@ -494,7 +494,7 @@ impl PageChange {
             .bitxor_assign(mask);
         Production::admit_scene_state(
             world,
-            production.content().scene.clone().unwrap(),
+            production.checkpoint_content().scene.unwrap(),
             game::production::Rules::default(),
         )
         .unwrap()

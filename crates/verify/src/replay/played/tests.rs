@@ -1342,37 +1342,13 @@ pub(super) fn restored_shaft(
         "shaft controls at cut {cut}"
     );
 
-    let found = escape_content(carried.content().scene.as_ref());
+    let found = carried.escape_content();
     assert_ne!(found, None, "missing shaft context at cut {cut}");
     let assets = found.expect("a shaft context");
     assert_eq!(&assets.departure, departure);
     let resumed = restore_escape(&carried, assets, content, rules);
     assert!(carried == resumed, "saved shaft changed at cut {cut}");
     resumed
-}
-
-fn escape_content(
-    scene: Option<&game::production::SceneContent>,
-) -> Option<&game::production::escape_departure::Content> {
-    use game::production::SceneContent;
-    match scene {
-        Some(SceneContent::Escape(assets)) => Some(assets),
-        Some(
-            SceneContent::IntroRooms(_)
-            | SceneContent::Playback(_)
-            | SceneContent::Flashback(_)
-            | SceneContent::Discovery(_)
-            | SceneContent::Intro(..)
-            | SceneContent::Departure(_)
-            | SceneContent::Zebes(_)
-            | SceneContent::LandingSite(_)
-            | SceneContent::Played(_)
-            | SceneContent::FrontEnd(_)
-            | SceneContent::Blackout(_)
-            | SceneContent::CeresFlight(_),
-        )
-        | None => None,
-    }
 }
 
 fn refuse_audio_scope(
@@ -2066,6 +2042,24 @@ fn check_room_offers(row: &str, cut: u64, offers: [sound::EffectOfferResult; 2])
     }
 }
 
+fn escape_seed(run: &game::production::Production) -> Option<game::ModeState<OpeningMusicState>> {
+    use game::production::escape_departure::State;
+    let escape = if let Some(shaft) = run.escape_shaft() {
+        State::Shaft(Box::new(shaft.clone()))
+    } else if let Some(departure) = run.departure() {
+        if run.escape_content().is_some() {
+            State::Cinematics(Box::new(departure.clone()))
+        } else {
+            State::Departure(Box::new(departure.clone()))
+        }
+    } else if let Some(zebes) = run.zebes() {
+        State::Zebes(Box::new(zebes.clone()))
+    } else {
+        State::LandingSite(Box::new(run.landing_site()?.clone()))
+    };
+    Some(game::ModeState::Escape(Box::new(escape)))
+}
+
 pub(crate) fn seed_world(run: &game::production::Production) -> game::State<OpeningMusicState> {
     game::State {
         movement: run.movement().copied(),
@@ -2082,6 +2076,7 @@ pub(crate) fn seed_world(run: &game::production::Production) -> game::State<Open
                     ))
                 })
             })
+            .or_else(|| escape_seed(run))
             .or_else(|| run.mode().cloned()),
         appearance: run.appearance().copied(),
         camera: run.camera().copied(),

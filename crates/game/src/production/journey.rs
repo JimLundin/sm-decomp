@@ -245,6 +245,7 @@ impl Production {
     fn advance_active(&mut self, active_input: super::FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
         match &mut self.admitted {
+            systems::Admitted::Escape(scope) => scope.advance(&self.context, active_input),
             systems::Admitted::Intro(scope) => scope.advance(&self.context, active_input),
             systems::Admitted::FrontEnd(scope) => {
                 let mut candidate = scope.clone();

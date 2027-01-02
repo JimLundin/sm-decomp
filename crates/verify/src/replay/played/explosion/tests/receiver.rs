@@ -52,7 +52,7 @@ fn advance(production: &mut Production, input: &Input) -> Bus {
 
 fn restart(sender: Production) -> Production {
     let saved = sender.save().unwrap();
-    let content = sender.content().clone();
+    let content = sender.checkpoint_content();
     drop(sender);
     Production::restore(&saved, content, Rules::default()).unwrap()
 }
@@ -118,9 +118,7 @@ impl Suspended {
         input: &Input,
         expected: &Bus,
     ) -> Result<(), Outcome> {
-        let (Input::Shaft { work, .. }, Some(game::production::SceneContent::Escape(content))) =
-            (input, control.content().scene.as_ref())
-        else {
+        let (Input::Shaft { work, .. }, Some(content)) = (input, control.escape_content()) else {
             return Err(crate::replay::data_failure(None, "suspended shaft"));
         };
         let report = self

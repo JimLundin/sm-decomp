@@ -433,11 +433,9 @@ impl StationWitness {
                 shaft::check(production, blackout, observed)
             }
             Some(escape_departure::Output::Explosion(explosion)) => {
-                let assets = match &production.content().scene {
-                    Some(SceneContent::Escape(escape)) => Ok(&escape.departure),
-                    Some(SceneContent::Departure(assets)) => Ok(assets.as_ref()),
-                    _ => Err(data_failure(Some(cut), "departure content")),
-                }?;
+                let assets = production
+                    .departure_content()
+                    .ok_or_else(|| data_failure(Some(cut), "departure content"))?;
                 compared(
                     cut,
                     &self.observed.read(previous, current)?.fields,

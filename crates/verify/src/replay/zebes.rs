@@ -317,9 +317,9 @@ fn capacity(production: &Production) -> Result<types::WholeEnergy, Outcome> {
 }
 
 fn state(production: &Production) -> Result<&State, Outcome> {
-    match production.escape() {
-        Some(escape_departure::State::Zebes(state)) => Ok(state),
-        _ => departed_state(production),
+    match production.zebes() {
+        Some(state) => Ok(state),
+        None => departed_state(production),
     }
 }
 

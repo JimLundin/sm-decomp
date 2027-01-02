@@ -758,21 +758,18 @@ impl Expected {
     }
 }
 
-fn zebes_colours(
-    state: &escape_departure::State,
-    cut: Option<u64>,
-) -> Result<Vec<Observation>, Outcome> {
-    let escape_departure::State::Zebes(zebes) = state else {
-        return Err(data_failure(cut, "recorded Zebes state"));
-    };
-    super::colour_effects::actual(zebes)
+fn zebes_colours(production: &Production, cut: Option<u64>) -> Result<Vec<Observation>, Outcome> {
+    let state = production
+        .zebes()
+        .ok_or_else(|| data_failure(cut, "recorded Zebes state"))?;
+    super::colour_effects::actual(state)
 }
 
 fn station(production: &Production) -> Result<&data::assets::explosion::Station, Outcome> {
-    match production.content().scene.as_ref() {
-        Some(SceneContent::Departure(departure)) => Ok(&departure.station),
-        _ => Err(data_failure(None, "recorded station content")),
-    }
+    production
+        .departure_content()
+        .map(|departure| &departure.station)
+        .ok_or_else(|| data_failure(None, "recorded station content"))
 }
 
 fn explosion(production: &Production, output: &Bus, cut: u64) -> Result<Vec<Observation>, Outcome> {
@@ -799,10 +796,7 @@ impl Actual {
             (Self::ColourEffects, output)
                 if matches!(output.escape(), Some(escape_departure::Output::Zebes(_))) =>
             {
-                let state = production
-                    .escape()
-                    .ok_or_else(|| data_failure(Some(cut), "flight scope"))?;
-                zebes_colours(state, Some(cut))
+                zebes_colours(production, Some(cut))
             }
             (Self::Explosion, output) => explosion(production, output, cut),
             (Self::Departure, output)
@@ -865,12 +859,7 @@ impl Actual {
                 .progress()
                 .ok_or_else(|| data_failure(None, "recorded progress state"))
                 .and_then(progress::actual),
-            Self::ColourEffects => zebes_colours(
-                production
-                    .escape()
-                    .ok_or_else(|| data_failure(None, "flight scope"))?,
-                None,
-            ),
+            Self::ColourEffects => zebes_colours(production, None),
             Self::Explosion => {
                 super::explosion::scoped::actual(production, None, station(production)?)
             }

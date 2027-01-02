@@ -43,7 +43,13 @@ pub enum Output {
     LandingSite,
 }
 
-impl State {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Journey {
+    Shaft(Box<Shaft>),
+    Cinematics(Box<departure::Run>),
+}
+
+impl Journey {
     pub(super) fn validate(
         &self,
         machine: blackout::MachineView<'_>,
@@ -67,9 +73,6 @@ impl State {
             Self::Cinematics(run) => run
                 .validate(machine.video, &content.departure, rules)
                 .map_err(AdmissionFault::Departure),
-            Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
-                Err(AdmissionFault::WrongScope)
-            }
         }
     }
 
@@ -80,7 +83,13 @@ impl State {
         input: departure::Input,
     ) -> Result<Output, ProductionFault> {
         match self {
-            Self::Shaft(_) => self.advance_shaft(machine, &scope, input),
+            Self::Shaft(shaft) => {
+                let (output, next) = shaft.advance_shaft(machine, &scope, input)?;
+                if let Some(run) = next {
+                    *self = Self::Cinematics(run);
+                }
+                Ok(output)
+            }
             Self::Cinematics(run) => run
                 .advance(
                     Screen {
@@ -91,21 +100,17 @@ impl State {
                     input,
                 )
                 .map_err(departure_fault),
-            Self::Departure(_) | Self::Zebes(_) | Self::LandingSite(_) => {
-                Err(ProductionFault::WrongScope)
-            }
         }
     }
+}
 
+impl Shaft {
     fn advance_shaft(
         &mut self,
         machine: blackout::MachineWork<'_>,
         scope: &Scope<'_>,
         input: departure::Input,
-    ) -> Result<Output, ProductionFault> {
-        let Self::Shaft(shaft) = self else {
-            return Err(ProductionFault::WrongScope);
-        };
+    ) -> Result<(Output, Option<Box<departure::Run>>), ProductionFault> {
         let departure::Input::Shaft { work, station } = input else {
             return Err(ProductionFault::WrongScope);
         };
@@ -114,7 +119,7 @@ impl State {
             cartridge,
             clock,
         } = machine;
-        let out = shaft.step_blackout(
+        let out = self.step_blackout(
             blackout::MachineWork {
                 video,
                 cartridge,
@@ -124,9 +129,9 @@ impl State {
             scope,
         )?;
         let Some(dispatch) = out.dispatch else {
-            return Ok(Output::Blackout(Box::new(out)));
+            return Ok((Output::Blackout(Box::new(out)), None));
         };
-        let mut run = shaft.departing_run(&dispatch, video, scope)?;
+        let mut run = self.departing_run(&dispatch, video, scope)?;
         let outcome = run
             .advance(
                 Screen { video, clock },
@@ -134,8 +139,7 @@ impl State {
                 departure::Input::Scene(station),
             )
             .map_err(departure_fault)?;
-        *self = Self::Cinematics(Box::new(run));
-        Ok(outcome)
+        Ok((outcome, Some(Box::new(run))))
     }
 }
 

@@ -218,10 +218,7 @@ pub(crate) fn check_cartridge(
     current: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let Some(state) = production.escape() else {
-        return Ok(());
-    };
-    if matches!(state, State::Shaft(_) | State::Cinematics(_)) {
+    if production.escape_content().is_some() {
         let image = production
             .battery()
             .ok_or_else(|| data_failure(Some(cut), "departure cartridge"))?;
