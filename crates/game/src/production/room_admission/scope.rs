@@ -167,20 +167,21 @@ impl Played {
     pub(in crate::production) fn save(
         &self,
     ) -> Result<canonical::CheckpointBytes, canonical::EncodeError> {
-        if self.before.selection != systems::scene_selection() {
+        if self.before.selection == systems::scene_selection() {
+            canonical::try_to_bytes(&RoomState {
+                snapshot: &self.snapshot,
+                carried: &self.carried,
+                shots: self.armed.as_ref().map(|armed| &armed.shots),
+            })
+        } else {
             let world = State {
                 mode: Some(ModeState::Played(Box::new(self.snapshot.room.clone()))),
                 video: Some(VideoState::Room(self.snapshot.video.clone())),
                 figure: self.before.figure,
                 ..self.leaving()
             };
-            return crate::exact::checkpoint::save_world(&world);
+            crate::exact::checkpoint::save_world(&world)
         }
-        canonical::try_to_bytes(&RoomState {
-            snapshot: &self.snapshot,
-            carried: &self.carried,
-            shots: self.armed.as_ref().map(|armed| &armed.shots),
-        })
     }
 
     pub(super) fn install_look(&mut self, station: RoomAdmission) {
@@ -201,8 +202,7 @@ impl Played {
             )));
         }
         let bus = self.before.advance(
-            &mut self.carried,
-            Some(&mut self.snapshot.progress),
+            (&mut self.carried, Some(&mut self.snapshot.progress)),
             inputs,
             input,
         )?;

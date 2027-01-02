@@ -205,8 +205,7 @@ impl Opening {
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         let bus = self.before.advance(
-            &mut self.snapshot.carried,
-            self.snapshot.progress.as_mut(),
+            (&mut self.snapshot.carried, self.snapshot.progress.as_mut()),
             inputs,
             input,
         )?;

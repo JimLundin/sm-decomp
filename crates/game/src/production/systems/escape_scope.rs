@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, Admitted, Bus, Content, FrameInput, ProductionFault, Rules, SceneContent,
-    SceneFrame, SceneOutputs, Selection, System, Unsupported, blackout, departure,
-    escape_departure, front_end, landing_site, played,
+    SceneFrame, SceneOutputs, System, Unsupported, blackout, departure, escape_departure,
+    front_end, landing_site, played,
 };
 use crate::production::{
     Context, Production,
@@ -194,7 +194,7 @@ impl Scope {
     pub(super) fn admit(
         state: escape_departure::State,
         world: State<OpeningMusicState>,
-        selection: Selection,
+        before: super::BeforeScene,
         inputs: &mut Context,
     ) -> Result<Admitted, AdmissionFault> {
         let wrong = || AdmissionFault::WrongScope;
@@ -223,10 +223,7 @@ impl Scope {
             video: video.ok_or_else(wrong)?,
             clock,
             progress,
-            before: super::BeforeScene {
-                selection,
-                figure: world.figure,
-            },
+            before,
             carried,
             shots: world.projectiles,
             spare,
@@ -264,7 +261,7 @@ impl Scope {
         let mut next = self.clone();
         let bus =
             next.before
-                .advance(&mut next.carried, Some(&mut next.progress), inputs, input)?;
+                .advance((&mut next.carried, Some(&mut next.progress)), inputs, input)?;
         let cut = input.required_scene()?;
         let screen = played::frame::Screen {
             video: &mut next.video,

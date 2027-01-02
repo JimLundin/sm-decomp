@@ -518,19 +518,28 @@ impl BeforeScene {
 
     pub(in crate::production) fn advance(
         &mut self,
-        carried: &mut super::scope::Carried,
-        progress: Option<&mut Progress>,
+        owners: (&mut super::scope::Carried, Option<&mut Progress>),
         inputs: &super::Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         if self.selection == scene_selection() {
             input.require_separate()?;
-            return Ok(Bus::default());
-        }
-        if self.selection == types::set_of([System::Scene, System::Progress]) {
+            Ok(Bus::default())
+        } else if self.selection == types::set_of([System::Scene, System::Progress]) {
+            let (_, progress) = owners;
             let state = progress.ok_or(ProductionFault::WrongScope)?;
-            return ProgressScope::new(state, &inputs.rules.progress).advance(input);
+            ProgressScope::new(state, &inputs.rules.progress).advance(input)
+        } else {
+            self.mixed(owners, inputs, input)
         }
+    }
+
+    fn mixed(
+        &mut self,
+        (carried, progress): (&mut super::scope::Carried, Option<&mut Progress>),
+        inputs: &super::Context,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
         let mut selection = self.selection;
         selection.remove(System::Scene);
         let mut world = State {
@@ -616,7 +625,7 @@ impl Admitted {
                     mode: None,
                     ..*world
                 };
-                escape_scope::Scope::admit(*state, rest, selection, context)
+                escape_scope::Scope::admit(*state, rest, before, context)
             }
             None => Err(AdmissionFault::MissingSystemState(System::Scene)),
         }
@@ -1141,7 +1150,7 @@ impl super::Production {
         saved: &super::SavedProduction,
         context: &mut super::Context,
     ) -> Result<Admitted, AdmissionFault> {
-        let content = &context.content;
+        let super::Context { content, .. } = context;
         if is_selected_only(saved.selection, System::Appearance) {
             saved.require_scoped()?;
             let _ = content

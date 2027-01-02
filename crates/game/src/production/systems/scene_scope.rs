@@ -381,8 +381,7 @@ impl Scope {
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
         let bus = self.before.advance(
-            &mut self.other.carried,
-            self.other.progress.as_mut(),
+            (&mut self.other.carried, self.other.progress.as_mut()),
             inputs,
             input,
         )?;
