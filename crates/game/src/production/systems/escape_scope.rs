@@ -76,15 +76,13 @@ impl Scene {
                 Ok(Self::Departure(run, Arc::from(assets), rules.departure))
             }
             (escape_departure::State::Zebes(run), SceneContent::Zebes(assets))
-                if Video::has_valid_image(platform.video) =>
+                if platform.video.is_some() =>
             {
                 run.validate(&assets, rules.zebes)
                     .map_err(AdmissionFault::Zebes)?;
                 Ok(Self::Zebes(run, Arc::from(assets), rules.zebes))
             }
-            (escape_departure::State::LandingSite(run), SceneContent::LandingSite(assets))
-                if Video::has_valid_image(platform.video) =>
-            {
+            (escape_departure::State::LandingSite(run), SceneContent::LandingSite(assets)) => {
                 Ok(Self::LandingSite(run, Arc::from(assets)))
             }
             _ => Err(AdmissionFault::WrongScope),
