@@ -591,12 +591,7 @@ fn begin_label(
 }
 
 fn dirty_station_map(run: &mut crate::production::Production) {
-    let world = run.admitted.composed_mut().unwrap();
-    let video = world
-        .video
-        .as_mut()
-        .and_then(crate::VideoState::platform_mut)
-        .unwrap();
+    let video = run.flight_video_mut().unwrap();
     video
         .memory
         .vram
@@ -700,14 +695,7 @@ fn station_letter_outside_the_label_refuses_the_whole_entry() {
 }
 
 fn replace_flight_output(run: &mut crate::production::Production) {
-    let video = run
-        .admitted
-        .composed_mut()
-        .unwrap()
-        .video
-        .as_mut()
-        .and_then(crate::VideoState::platform_mut)
-        .unwrap();
+    let video = run.flight_video_mut().unwrap();
     let test_palette = render::Palette(std::array::repeat(render::Colour::from_channels([24; 3])));
     video.batch.stage_palette(&test_palette);
     video.upload_cgram();

@@ -227,8 +227,8 @@ impl Production {
 
     pub(in crate::production) fn full_context(&self) -> Box<Context> {
         let mut context = self.context.clone();
-        if let Some(scope) = self.intro_scope() {
-            context.content.install_intro(scope);
+        if let Some(scope) = self.scene_scope() {
+            context.content.install_scene(scope);
         }
         if let Some(scope) = self.escape_scope() {
             context.content.install_escape(scope);
@@ -249,8 +249,8 @@ impl Production {
     #[must_use]
     pub fn checkpoint_content(&self) -> Content {
         let mut content = self.context.content.clone();
-        if let Some(scope) = self.intro_scope() {
-            content.install_intro(scope);
+        if let Some(scope) = self.scene_scope() {
+            content.install_scene(scope);
         }
         if let Some(scope) = self.escape_scope() {
             content.install_escape(scope);

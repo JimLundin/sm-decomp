@@ -459,26 +459,14 @@ impl CheckpointContent {
         Ok(candidate)
     }
 
-    fn begin_video(
-        &self,
-        world: &mut crate::State<OpeningMusicState>,
-    ) -> Result<(), AdmissionFault> {
-        let Some(crate::ModeState::CeresFlight(owners)) = &world.mode else {
-            return Err(AdmissionFault::WrongScope);
-        };
-        let video = world
-            .video
-            .as_mut()
-            .and_then(crate::VideoState::platform_mut)
-            .ok_or(AdmissionFault::WrongScope)?;
+    fn begin_video(&self, video: &mut Video, owners: &Continuation<OpeningMusicState>) {
         display::begin_ceres_flight(video, self.flight.sprite_budget, owners.starting_light());
-        Ok(())
     }
 
     pub(super) fn validate(
         &self,
         state: &Continuation<OpeningMusicState>,
-        video: Option<&Video>,
+        video: &Video,
     ) -> Result<(), AdmissionFault> {
         use canonical::DecodeError::Refused;
 
@@ -497,7 +485,7 @@ impl CheckpointContent {
             .map_err(|_| AdmissionFault::Checkpoint(Refused))?;
         if matches!(&state.sprites, Some(table) if table.rules()!=self.flight.sprite_budget)
             || !self.gunship.has_valid_layout()
-            || !matches!(video, Some(image) if image.has_sprite_rules(self.flight.sprite_budget))
+            || !video.has_sprite_rules(self.flight.sprite_budget)
             || state.journey.pending_arrival().is_some() != state.opening.pending_end().is_some()
         {
             Err(AdmissionFault::Checkpoint(Refused))
@@ -587,19 +575,21 @@ impl Production {
             flight.effects,
         )
         .ok_or(AdmissionFault::WrongScope)?;
-        let mut world = Box::new(
-            opening
-                .snapshot
-                .handoff(crate::ModeState::CeresFlight(Box::new(continuation))),
-        );
-        world
-            .cartridge
+        let mut cartridge = opening.snapshot.cartridge.clone();
+        cartridge
+            .state
+            .run
             .as_mut()
-            .and_then(|cartridge| cartridge.state.run.as_mut())
             .ok_or(AdmissionFault::WrongScope)?
             .profile
             .follow_controls(controls);
-        flight.begin_video(&mut world)?;
+        let mut video = opening.snapshot.video.clone();
+        flight.begin_video(&mut video, &continuation);
+        let world = Box::new(opening.snapshot.with_platform(
+            crate::ModeState::CeresFlight(Box::new(continuation)),
+            video,
+            cartridge,
+        ));
         let context = self.context.restore_flight_context(flight)?;
         let next = context.admit(world, self.selection())?;
         self.commit(next);
@@ -615,18 +605,22 @@ impl Production {
             ceres_flight: Some(flight.rules()),
             ..super::Rules::default()
         };
-        let mut world = crate::State {
+        let mut video = Box::<Video>::default();
+        flight.begin_video(&mut video, &owners);
+        let world = crate::State {
             mode: Some(crate::ModeState::CeresFlight(Box::new(owners))),
-            video: Some(Box::<Video>::default().into()),
+            video: Some(video.into()),
             frame_clock: Some(clock),
             ..crate::State::default()
         };
-        flight.begin_video(&mut world)?;
         Self::admit_scene_state(world, SceneContent::CeresFlight(Box::new(flight)), rules)
     }
 
     #[must_use]
     pub fn flight(&self) -> Option<&Continuation<OpeningMusicState>> {
+        if let Some(flight) = self.flight_scope() {
+            return Some(&flight.state);
+        }
         let crate::ModeState::CeresFlight(state) = self.mode()? else {
             return None;
         };

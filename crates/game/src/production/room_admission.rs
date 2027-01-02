@@ -70,7 +70,7 @@ impl Production {
                 std::sync::Arc::make_mut(&mut scope.admission).switch_look(pack)
             }
             (systems::Admitted::Played(_), Some(_))
-            | (systems::Admitted::Intro(_) | systems::Admitted::Escape(_), _) => {
+            | (systems::Admitted::Scene(_) | systems::Admitted::Escape(_), _) => {
                 Err(looks::Fault::NoAppearance)
             }
             (systems::Admitted::FrontEnd(scope), _) => match scope.turn {
@@ -232,37 +232,29 @@ impl RoomAdmission {
     }
 
     pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
-        let (
-            Some(SceneContent::CeresFlight(content)),
-            Some(
-                current @ crate::State {
-                    mode: Some(crate::ModeState::CeresFlight(state)),
-                    video: Some(crate::VideoState::Platform(outgoing)),
-                    frame_clock: Some(frame_clock),
-                    projectiles: None,
-                    figure: None,
-                    ..
-                },
-            ),
-        ) = (&flight.context.content.scene, flight.composed())
+        let Some(current) = flight
+            .scene_scope()
+            .filter(|scene| scene.other.shots.is_none() && scene.other.figure.is_none())
         else {
             return Err(AdmissionFault::WrongScope);
         };
-        systems::check_scope(flight.selection(), systems::scene_selection())?;
-        same_format(content.format(), &self.content.cartridge_format)?;
-        let mut clock = *frame_clock;
+        let admitted = flight.flight_scope().ok_or(AdmissionFault::WrongScope)?;
+        systems::check_scope(current.selection, systems::scene_selection())?;
+        same_format(admitted.content.format(), &self.content.cartridge_format)?;
+        let mut clock = admitted.clock;
         let played::start::StartedRoom { room, video } =
-            self.arrival(state, outgoing, &mut clock)?;
-        let arrived = RoomState::arrived(
-            current,
-            RoomSnapshot {
+            self.arrival(&admitted.state, &admitted.video, &mut clock)?;
+        let arrived = RoomState {
+            snapshot: Box::new(RoomSnapshot {
                 room,
                 video: Box::new(video),
                 clock,
-                cartridge: current.cartridge.clone(),
+                cartridge: admitted.cartridge.clone(),
                 progress: Progress::default(),
-            },
-        );
+            }),
+            carried: current.other.carried.clone(),
+            shots: None,
+        };
         let active = flight
             .context
             .for_scene(self.inputs(), flight.context.rules.departure)?;
@@ -599,7 +591,7 @@ impl systems::Admitted {
                 }
             }
             Self::Escape(_)
-            | Self::Intro(_)
+            | Self::Scene(_)
             | Self::FrontEnd(_)
             | Self::Appearance(_)
             | Self::Progress(_)
@@ -610,19 +602,6 @@ impl systems::Admitted {
 }
 
 impl RoomState<Box<RoomSnapshot>, scope::Carried, Box<projectiles::State>> {
-    fn arrived(current: &crate::State<OpeningMusicState>, snapshot: RoomSnapshot) -> Self {
-        Self {
-            snapshot: Box::new(snapshot),
-            carried: scope::Carried {
-                movement: current.movement,
-                appearance: current.appearance,
-                camera: current.camera,
-                audio: current.audio.clone(),
-            },
-            shots: None,
-        }
-    }
-
     fn production(self, mut context: Context) -> Result<Production, AdmissionFault> {
         Ok(Production {
             journey: None,

@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, Admitted, Bus, Content, FrameInput, FrameWork, ProductionFault, Rules,
     SceneContent, SceneFrame, SceneOutputs, Selection, System, Unsupported, discovery, flashback,
-    front_end, intro, intro_rooms, played,
+    flight_admission, front_end, intro, intro_rooms, played,
 };
 use crate::production::{
     AppearanceContent, Context, MovementContent, Production, playback, scope::Carried,
@@ -32,6 +32,7 @@ pub(in crate::production) struct Other {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Scene {
+    Flight(Box<Flight>),
     Rooms(Box<Room>),
     Playback(scenes::playback::ScenePhase, Arc<playback::Content>),
     Flashback {
@@ -190,6 +191,7 @@ impl Scene {
         rules: &Rules,
     ) -> Result<SceneOutputs, ProductionFault> {
         match (self, input) {
+            (Self::Flight(flight), SceneFrame::CeresFlight(cut)) => flight.advance(cut),
             (Self::Rooms(room), SceneFrame::IntroRooms(cut)) => room.advance(cut, rules),
             (Self::Playback(phase, pad), SceneFrame::Playback(cut)) => {
                 Ok(SceneOutputs::Playback(playback::advance(phase, pad, cut)))
@@ -231,20 +233,22 @@ impl Scene {
         }
     }
 
-    fn state(&self) -> IntroState<OpeningMusicState> {
+    fn mode(&self) -> ModeState<OpeningMusicState> {
         match self {
-            Self::Rooms(room) => IntroState::Rooms(room.state.clone()),
-            Self::Playback(phase, _) => IntroState::Playback(*phase),
-            Self::Flashback { state, .. } => IntroState::Flashback(state.clone()),
-            Self::Discovery(state, _) => IntroState::Discovery(state.clone()),
-            Self::Script { state, .. } => IntroState::Script(state.clone()),
+            Self::Flight(flight) => ModeState::CeresFlight(flight.state.clone()),
+            Self::Rooms(room) => ModeState::Intro(IntroState::Rooms(room.state.clone())),
+            Self::Playback(phase, _) => ModeState::Intro(IntroState::Playback(*phase)),
+            Self::Flashback { state, .. } => ModeState::Intro(IntroState::Flashback(state.clone())),
+            Self::Discovery(state, _) => ModeState::Intro(IntroState::Discovery(state.clone())),
+            Self::Script { state, .. } => ModeState::Intro(IntroState::Script(state.clone())),
         }
     }
 }
 
 impl Content {
-    pub(in crate::production) fn install_intro(&mut self, scope: &Scope) {
+    pub(in crate::production) fn install_scene(&mut self, scope: &Scope) {
         self.scene = Some(match &scope.scene {
+            Scene::Flight(flight) => SceneContent::CeresFlight(Box::new((*flight.content).clone())),
             Scene::Rooms(room) => {
                 self.movement = Some(Box::new((*room.movement).clone()));
                 self.appearance = Some(Box::new((*room.appearance).clone()));
@@ -299,7 +303,6 @@ impl From<Other> for State<OpeningMusicState> {
 
 impl Scope {
     pub(super) fn admit(
-        intro: IntroState<OpeningMusicState>,
         mut world: State<OpeningMusicState>,
         selection: Selection,
         inputs: &mut Context,
@@ -309,9 +312,21 @@ impl Scope {
             .scene
             .take()
             .ok_or(AdmissionFault::MissingSystemContent(System::Scene))?;
-        let scene = Scene::pair(intro, assets, &mut world, inputs)?;
+        let scene = match (world.mode.take(), assets) {
+            (Some(ModeState::Intro(intro)), assets) => {
+                Scene::pair(intro, assets, &mut world, inputs)
+            }
+            (Some(ModeState::CeresFlight(state)), SceneContent::CeresFlight(assets))
+                if inputs.rules.ceres_flight == Some(assets.rules()) =>
+            {
+                Flight::bind(state, assets, &mut world)
+                    .map(Box::new)
+                    .map(Scene::Flight)
+            }
+            _ => Err(AdmissionFault::WrongScope),
+        }?;
         let turn = super::SceneProgress::take(selection, &mut world.progress)?;
-        Ok(Admitted::Intro(Box::new(Self {
+        Ok(Admitted::Scene(Box::new(Self {
             scene,
             other: world.into(),
             selection,
@@ -322,8 +337,15 @@ impl Scope {
     pub(in crate::production) fn checkpoint(&self) -> State<OpeningMusicState> {
         let mut state = State::from(self.other.clone());
         self.turn.restore(&mut state);
-        let mode = Some(ModeState::Intro(self.scene.state()));
+        let mode = Some(self.scene.mode());
         match &self.scene {
+            Scene::Flight(flight) => State {
+                mode,
+                video: Some(flight.video.clone().into()),
+                cartridge: flight.cartridge.clone(),
+                frame_clock: Some(flight.clock),
+                ..state
+            },
             Scene::Rooms(room) => State {
                 mode,
                 movement: Some(room.samus.movement),
@@ -344,13 +366,11 @@ impl Scope {
         inputs: &Context,
         input: FrameInput<'_>,
     ) -> Result<Bus, ProductionFault> {
-        let mut candidate = self.clone();
-        let bus = candidate.before_scene(inputs, input)?;
+        let bus = self.before_scene(inputs, input)?;
         let cut = input.scene.ok_or(ProductionFault::Unsupported(
             Unsupported::MissingSystemInput(System::Scene),
         ))?;
-        let scene = candidate.scene.advance(cut, &inputs.rules)?;
-        *self = candidate;
+        let scene = self.scene.advance(cut, &inputs.rules)?;
         Ok(Bus {
             scene: Some(scene),
             ..bus
@@ -385,8 +405,8 @@ impl Scope {
 }
 
 impl Production {
-    pub(in crate::production) fn intro_scope(&self) -> Option<&Scope> {
-        let Admitted::Intro(scope) = &self.admitted else {
+    pub(in crate::production) fn scene_scope(&self) -> Option<&Scope> {
+        let Admitted::Scene(scope) = &self.admitted else {
             return None;
         };
         Some(scope)
@@ -394,7 +414,7 @@ impl Production {
 
     #[must_use]
     pub fn intro_script(&self) -> Option<&intro::Playback<OpeningMusicState>> {
-        let Scene::Script { state, .. } = &self.intro_scope()?.scene else {
+        let Scene::Script { state, .. } = &self.scene_scope()?.scene else {
             return None;
         };
         Some(state)
@@ -402,7 +422,7 @@ impl Production {
 
     #[must_use]
     pub fn intro_content(&self) -> Option<&scenes::intro::IntroContent> {
-        let Scene::Script { content, .. } = &self.intro_scope()?.scene else {
+        let Scene::Script { content, .. } = &self.scene_scope()?.scene else {
             return None;
         };
         Some(content)
@@ -410,7 +430,7 @@ impl Production {
 
     #[must_use]
     pub fn intro_rooms(&self) -> Option<&intro_rooms::Scoped> {
-        let Scene::Rooms(room) = &self.intro_scope()?.scene else {
+        let Scene::Rooms(room) = &self.scene_scope()?.scene else {
             return None;
         };
         Some(&room.state)
@@ -418,7 +438,7 @@ impl Production {
 
     #[must_use]
     pub fn flashback(&self) -> Option<&scenes::flashback::EncounterState> {
-        let Scene::Flashback { state, .. } = &self.intro_scope()?.scene else {
+        let Scene::Flashback { state, .. } = &self.scene_scope()?.scene else {
             return None;
         };
         Some(state)
@@ -426,7 +446,7 @@ impl Production {
 
     #[must_use]
     pub fn discovery(&self) -> Option<&scenes::discovery::state::DiscoveryState> {
-        let Scene::Discovery(state, _) = &self.intro_scope()?.scene else {
+        let Scene::Discovery(state, _) = &self.scene_scope()?.scene else {
             return None;
         };
         Some(state)
@@ -434,7 +454,7 @@ impl Production {
 
     #[must_use]
     pub fn discovery_content(&self) -> Option<&discovery::Discovery> {
-        let Scene::Discovery(_, art) = &self.intro_scope()?.scene else {
+        let Scene::Discovery(_, art) = &self.scene_scope()?.scene else {
             return None;
         };
         Some(art)
@@ -442,7 +462,7 @@ impl Production {
 
     #[must_use]
     pub fn playback_phase(&self) -> Option<scenes::playback::ScenePhase> {
-        let Scene::Playback(phase, _) = &self.intro_scope()?.scene else {
+        let Scene::Playback(phase, _) = &self.scene_scope()?.scene else {
             return None;
         };
         Some(*phase)
@@ -469,5 +489,81 @@ impl Scope {
             return Some(room.samus.figure);
         }
         self.other.figure
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::production) struct Flight {
+    pub state: Box<flight_admission::Continuation<OpeningMusicState>>,
+    pub content: Arc<flight_admission::CheckpointContent>,
+    pub video: Box<crate::state::video::Video>,
+    pub clock: played::frame::State,
+    pub cartridge: Option<Box<front_end::Cartridge>>,
+}
+
+impl Flight {
+    fn bind(
+        state: Box<flight_admission::Continuation<OpeningMusicState>>,
+        assets: Box<flight_admission::CheckpointContent>,
+        world: &mut State<OpeningMusicState>,
+    ) -> Result<Self, AdmissionFault> {
+        let clock = world.frame_clock.take().ok_or(AdmissionFault::WrongScope)?;
+        let video = world
+            .video
+            .take()
+            .and_then(VideoState::into_platform)
+            .ok_or(AdmissionFault::Checkpoint(canonical::DecodeError::Refused))?;
+        assets.validate(&state, &video)?;
+        Ok(Self {
+            state,
+            content: Arc::from(assets),
+            video,
+            clock,
+            cartridge: world.cartridge.take(),
+        })
+    }
+
+    fn advance(&mut self, cut: flight_admission::Cut) -> Result<SceneOutputs, ProductionFault> {
+        self.content
+            .advance(
+                flight_admission::FlightMachine {
+                    state: &mut self.state,
+                    video: &mut self.video,
+                    cartridge: self.cartridge.as_deref_mut(),
+                    clock: &mut self.clock,
+                },
+                cut,
+            )
+            .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
+            .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault)))
+    }
+}
+
+impl Production {
+    pub(in crate::production) fn flight_scope(&self) -> Option<&Flight> {
+        let Scene::Flight(flight) = &self.scene_scope()?.scene else {
+            return None;
+        };
+        Some(flight)
+    }
+
+    #[must_use]
+    pub fn flight_content(&self) -> Option<&flight_admission::CheckpointContent> {
+        Some(&self.flight_scope()?.content)
+    }
+}
+
+#[cfg(test)]
+impl Production {
+    pub(in crate::production) fn flight_video_mut(
+        &mut self,
+    ) -> Option<&mut crate::state::video::Video> {
+        let Admitted::Scene(scope) = &mut self.admitted else {
+            return None;
+        };
+        let Scene::Flight(flight) = &mut scope.scene else {
+            return None;
+        };
+        Some(&mut flight.video)
     }
 }

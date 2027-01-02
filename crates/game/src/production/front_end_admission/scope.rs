@@ -73,6 +73,15 @@ impl Snapshot<OpeningMusicState> {
         &self,
         mode: ModeState<OpeningMusicState>,
     ) -> State<OpeningMusicState> {
+        self.with_platform(mode, self.video.clone(), self.cartridge.clone())
+    }
+
+    pub(in crate::production) fn with_platform(
+        &self,
+        mode: ModeState<OpeningMusicState>,
+        video: Box<Video>,
+        cartridge: Box<front_end::Cartridge>,
+    ) -> State<OpeningMusicState> {
         State {
             mode: Some(mode),
             movement: self.carried.movement,
@@ -82,8 +91,8 @@ impl Snapshot<OpeningMusicState> {
             progress: self.progress.clone(),
             projectiles: self.projectiles.clone(),
             frame_clock: self.clock,
-            video: Some(VideoState::Platform(self.video.clone())),
-            cartridge: Some(self.cartridge.clone()),
+            video: Some(VideoState::Platform(video)),
+            cartridge: Some(cartridge),
             figure: None,
         }
     }

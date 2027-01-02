@@ -2072,6 +2072,10 @@ pub(crate) fn seed_world(run: &game::production::Production) -> game::State<Open
                     ))
                 })
             })
+            .or_else(|| {
+                run.flight()
+                    .map(|flight| game::ModeState::CeresFlight(Box::new(flight.clone())))
+            })
             .or_else(|| escape_seed(run))
             .or_else(|| run.mode().cloned()),
         appearance: run.appearance().copied(),

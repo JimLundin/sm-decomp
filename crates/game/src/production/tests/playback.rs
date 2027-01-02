@@ -367,7 +367,7 @@ fn playback_with_audio() -> Production {
     use super::fixtures;
     use crate::production::{Content, System};
     let original = paired_playback();
-    let seed = original.intro_scope().unwrap().checkpoint();
+    let seed = original.scene_scope().unwrap().checkpoint();
     let content = original.checkpoint_content();
     Production::admit_world(
         crate::State {

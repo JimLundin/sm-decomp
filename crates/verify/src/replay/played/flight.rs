@@ -654,12 +654,9 @@ impl Run {
     }
 
     fn content(&self) -> Result<&flight_admission::CheckpointContent, Outcome> {
-        let Some(game::production::SceneContent::CeresFlight(content)) =
-            &self.published().content().scene
-        else {
-            return Err(data_failure(None, "expected flight content"));
-        };
-        Ok(content)
+        self.published()
+            .flight_content()
+            .ok_or_else(|| data_failure(None, "expected flight content"))
     }
 
     const fn published(&self) -> &Production {

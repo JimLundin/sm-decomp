@@ -242,41 +242,52 @@ impl Production {
         })
     }
 
+    fn advance_camera(
+        &mut self,
+        current: camera::Camera,
+        input: FrameInput<'_>,
+    ) -> Result<Bus, ProductionFault> {
+        let next = systems::FrameWork::advance_camera(current, &self.context.rules.camera, input)?;
+        self.admitted = Admitted::Camera(next);
+        Ok(Bus::default())
+    }
+
     fn advance_active(&mut self, input: FrameInput) -> Result<Bus, ProductionFault> {
         let Context { content, rules, .. } = self.context.as_ref();
-        match &mut self.admitted {
-            Admitted::Escape(scope) => scope.advance(&self.context, input),
-            Admitted::Intro(scope) => scope.advance(&self.context, input),
-            Admitted::FrontEnd(scope) => {
+        match self.admitted {
+            Admitted::Escape(ref mut scope) => scope.advance(&self.context, input),
+            Admitted::Scene(ref mut scope) => {
+                let mut candidate = scope.clone();
+                let bus = candidate.advance(&self.context, input)?;
+                let previous = Admitted::Scene(std::mem::replace(scope, candidate));
+                self.finish_selected(bus, previous)
+            }
+            Admitted::FrontEnd(ref mut scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(input, rules)?;
                 let previous = Admitted::FrontEnd(std::mem::replace(scope, candidate));
                 self.finish_selected(bus, previous)
             }
-            Admitted::Played(scope) => {
+            Admitted::Played(ref mut scope) => {
                 let mut candidate = scope.clone();
                 let bus = candidate.advance(input)?;
                 let previous = Admitted::Played(std::mem::replace(scope, candidate));
                 self.finish_selected(bus, previous)
             }
-            Admitted::Appearance(state) => {
-                let current = *state;
-                self.advance_appearance(current, input)
+            Admitted::Appearance(state) => self.advance_appearance(state, input),
+            Admitted::Camera(state) => self.advance_camera(state, input),
+            Admitted::Progress(ref mut state) => {
+                ProgressScope::new(state, &rules.progress).advance(input)
             }
-            Admitted::Camera(state) => {
-                let next = systems::FrameWork::advance_camera(*state, &rules.camera, input)?;
-                self.admitted = Admitted::Camera(next);
-                Ok(Bus::default())
-            }
-            Admitted::Progress(state) => ProgressScope::new(state, &rules.progress).advance(input),
-            Admitted::Composed { world, selection } => {
+            Admitted::Composed {
+                ref mut world,
+                selection,
+            } => {
                 let mut candidate = world.clone();
                 let bus = systems::FrameWork::systems(&mut candidate, content, rules)
-                    .advance(*selection, input)?;
-                let previous = Admitted::Composed {
-                    world: std::mem::replace(world, candidate),
-                    selection: *selection,
-                };
+                    .advance(selection, input)?;
+                let world = std::mem::replace(world, candidate);
+                let previous = Admitted::Composed { world, selection };
                 self.finish_selected(bus, previous)
             }
         }

@@ -508,7 +508,10 @@ fn check_flight_entry(
     check_flying_run(&run.production);
     let opening = with_opening(run, state, exited.frame_clock());
     refuse_retired_intro(&opening);
-    let assets = flight_content(&run.production).expect("missing admitted flight");
+    let assets = run
+        .production
+        .flight_content()
+        .expect("missing admitted flight");
     let mut flight = opening.clone();
     flight.enter_flight(handoff, assets).unwrap();
     let controls = flight
@@ -575,7 +578,7 @@ fn refuse_retired_intro(opening: &Production) {
 
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
     use game::production::System;
-    let assets = flight_content(flight).expect("missing flight assets");
+    let assets = flight.flight_content().expect("missing flight assets");
     let super::super::tests::QueuedAudio { world, content } =
         super::super::tests::queued_audio(opening);
     let rules = super::super::tests::one_hit_opening();
@@ -661,7 +664,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     let mut ready = Production::admit_world(
         arrived_world(&trial, &seed),
         types::set_of([System::Scene]),
-        trial.content().clone(),
+        trial.checkpoint_content(),
         Rules {
             ceres_flight: Some(rules),
             ..Rules::default()
@@ -973,15 +976,6 @@ fn flight_mode(
         return None;
     };
     Some(state)
-}
-
-fn flight_content(
-    production: &Production,
-) -> Option<&game::production::flight_admission::CheckpointContent> {
-    let Some(SceneContent::CeresFlight(assets)) = &production.content().scene else {
-        return None;
-    };
-    Some(assets)
 }
 
 fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end::Cut) {
